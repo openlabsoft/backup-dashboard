@@ -1,11 +1,13 @@
 import { useContext, useEffect, useRef, useState } from "react";
+import { FIRST_PLACE, placesOf } from "@/lib/places";
 import type { Drive, Job } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
-import { Keep } from "./keep";
+import { Keep, Live } from "./keep";
 import Keys, { Ends } from "./Keys";
 import { GOOGLE } from "./places";
+import { signIn } from "./sign-in";
 import { beside, placeOf } from "./values";
 import { Source } from "./WebLink";
 
@@ -18,12 +20,12 @@ const STATE = {
 const MY_DRIVE = "https://drive.google.com/drive/my-drive";
 
 // `saved`: what this backup has; `lent`: another card has a client already, which this one can use too.
-type Props = { job: Job; saved?: Drive; lent?: Drive | false; connection?: Drive["connection"] };
+type Props = { place?: string; job: Job; saved?: Drive; lent?: Drive | false; connection?: Drive["connection"] };
 export type Begin = { current: (() => Promise<string>) | null }; // connects, for whoever needs that first
 
 // The button that connects, right under the choice of the place.
-export function Connect({ job, saved, lent, connection, beginRef }: Props & { beginRef: Begin }) {
-  const keep = useContext(Keep);
+export function Connect({ job, place = FIRST_PLACE, saved, lent, connection, beginRef }: Props & { beginRef: Begin }) {
+  const keep = useContext(Keep), live = useContext(Live);
   const near = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState({ text: "", at: connection });
   const setNote = (text: string) => { setSaid({ text, at: connection }); return text; };
@@ -36,29 +38,27 @@ export function Connect({ job, saved, lent, connection, beginRef }: Props & { be
     const borrows = !secret && lent && id === lent.clientId && lent.connection === "ok"; // connected already, once it is saved
     setNote("");
     if (borrows) return keep().then(() => setNote("다른 백업의 연결을 같이 씀"), (e: Error) => setNote(e.message));
-    const page = window.open("", "_blank", `popup,width=560,height=820,left=${Math.max(0, screenX + (outerWidth - 560) / 2)},top=${Math.max(0, screenY + (outerHeight - 820) / 2)}`); // opened before waiting, or the browser blocks it
-    try {
+    return setNote(await signIn(async () => {
       if (!saved || id !== saved.clientId || secret) await keep();
-      const { url } = await ask<{ url: string }>(`/api/jobs/${job.id}/connect`, "POST", { place: placeOf(near.current!) });
-      if (page) {
-        page.opener = null;
-        page.location.replace(url);
-        return setNote("새 창에서 구글 로그인과 허용 대기 중");
-      }
-      return setNote("새 창 차단됨. 브라우저에서 이 페이지의 팝업 허용 필요");
-    } catch (e) {
-      page?.close();
-      return setNote((e as Error).message);
-    }
+      return (await ask<{ url: string }>(`/api/jobs/${job.id}/connect`, "POST", { place: placeOf(near.current!) })).url;
+    }));
   }
+
+  // Another client took the place of the one in the fields, see Renew.tsx.
+  const now = live && placesOf(live).find(({ id }) => id === place)?.drive?.clientId;
+  const before = useRef(now);
+  useEffect(() => {
+    if (now && now !== before.current && near.current) Object.entries({ clientId: now, clientSecret: "" }).forEach(([name, value]) => { beside(near.current!, name).value = value; });
+    before.current = now;
+  }, [now]);
 
   useEffect(() => { beginRef.current = connect; });
 
   return (
     <div ref={near} className={styles.connect} data-off={connection !== "ok" || undefined}>
-      <button type="button" onClick={connect}>구글 드라이브 연결</button>
+      <button type="button" onClick={connect}>구글 드라이브 API 연결</button>
       <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection !== "ok" && lent && lent.connection === "ok" && <small>다른 백업에서 한 연결 사용 가능. 로그인 생략</small>}</p>
-      {connection === "ok" && saved?.ends && <Ends long ends={saved.ends} className={styles.ends} />}
+      {live && <Ends job={live} place={place} className={styles.ends} />}
       {note && <p className={styles.example} role="status">{note}</p>}
     </div>
   );

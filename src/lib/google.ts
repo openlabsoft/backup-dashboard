@@ -46,17 +46,21 @@ export function connection(drive: Drive): Drive["connection"] {
 
 // Returns the address of Google's sign-in page.
 // `at`: which of its places; the job is as if it went only there.
-export function beginLogin(job: Job, at: string | undefined, port: string): string {
+// `fresh`: with another client than the saved one, which takes its place only when Google has said yes.
+export function beginLogin(job: Job, at: string | undefined, port: string, fresh?: { clientId: string; clientSecret: string }): string {
   if (!job.drive || job.drive.s3) throw new Error("구글 드라이브 설정 저장 필요");
-  if (!job.drive.clientId || !job.drive.clientSecret) throw new Error("클라이언트 ID와 보안 비밀 저장 필요");
+  if (fresh) {
+    checkClientId(fresh.clientId);
+    if (!fresh.clientSecret || fresh.clientSecret.length > 200 || /\s/.test(fresh.clientSecret)) throw new Error("클라이언트 보안 비밀이 올바르지 않음. 비밀 값만 입력 가능");
+  } else if (!job.drive.clientId || !job.drive.clientSecret) throw new Error("클라이언트 ID와 보안 비밀 저장 필요");
   for (const [key, l] of shared.logins) if (l.jobId === job.id || Date.now() - l.at > LOGIN_TIME) shared.logins.delete(key);
   const state = random();
   const verifier = random();
   const redirect = `http://127.0.0.1:${port}`;
   const { clientId } = job.drive;
-  shared.logins.set(state, { jobId: job.id, place: at, clientId, verifier, redirect, at: Date.now() });
+  shared.logins.set(state, { jobId: job.id, place: at, clientId, fresh, verifier, redirect, at: Date.now() });
   return `${SIGN_IN}?${new URLSearchParams({
-    client_id: clientId,
+    client_id: fresh?.clientId ?? clientId,
     redirect_uri: redirect,
     response_type: "code",
     scope: SCOPE,
@@ -85,7 +89,7 @@ export async function finishLogin(query: URLSearchParams) {
   };
   const drive = find((await read()).jobs);
   const before = drive.refreshToken;
-  const tokens = await askTokens(drive, { grant_type: "authorization_code", code, code_verifier: login.verifier, redirect_uri: login.redirect });
+  const tokens = await askTokens({ ...drive, ...login.fresh }, { grant_type: "authorization_code", code, code_verifier: login.verifier, redirect_uri: login.redirect });
   if (!tokens.scope?.split(" ").includes(SCOPE)) throw new Error("구글 드라이브 권한이 빠짐. 드라이브 권한을 허용해서 다시 연결 필요");
   const refreshToken = tokens.refresh_token;
   if (!refreshToken) throw new Error("구글이 계속 쓸 수 있는 연결을 주지 않음. 다시 연결 필요");
@@ -95,11 +99,11 @@ export async function finishLogin(query: URLSearchParams) {
     throw new Error(/accessNotConfigured|SERVICE_DISABLED/.test(why) ? "구글 프로젝트에서 Google Drive API가 꺼져 있음. 켠 뒤 다시 연결 필요" : `구글 드라이브를 열 수 없음. (${about.status})`);
   }
   await update((d) => {
-    const drive = find(d.jobs);
+    const drive = find(d.jobs), { clientSecret } = drive;
     // Others that used the same connection, or have the same client and none yet, use this one too.
-    for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === drive.clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
-    Object.assign(drive, { refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
-    addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 연결 완료");
+    for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
+    Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
+    addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료");
   });
   remember(refreshToken, tokens);
 }
@@ -111,7 +115,7 @@ export const forget = (job: Job) => shared.access.delete(job.drive?.refreshToken
 // A pass for about an hour. Marks the connection when Google no longer accepts it.
 export async function accessToken(job: Job): Promise<string> {
   const refreshToken = job.drive?.refreshToken;
-  if (!job.drive || !refreshToken) throw new Error("구글 드라이브가 연결되어 있지 않음");
+  if (!job.drive || !refreshToken) throw new Error("구글 드라이브 API가 연결되어 있지 않음");
   const known = shared.access.get(refreshToken);
   if (known && known.until > Date.now()) return known.token;
   try {
@@ -130,7 +134,7 @@ export async function accessToken(job: Job): Promise<string> {
   }
 }
 
-const NOT_CONNECTED = "구글 드라이브 연결 후 테스트 가능";
+const NOT_CONNECTED = "구글 드라이브 API 연결 후 테스트 가능";
 
 // Asks Google for a pass with what is typed now. Nothing is saved or marked.
 export async function testClient(job: Job | undefined, id: unknown, secret: unknown): Promise<string> {
@@ -138,12 +142,12 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
   if (!clientId) throw new Error("클라이언트 ID 필요");
   checkClientId(clientId);
   const saved = job?.drive;
-  if (saved?.clientId && saved.clientId !== clientId) throw new Error("저장된 것과 다른 ID. 저장과 구글 드라이브 연결 후 테스트 가능");
+  if (saved?.clientId && saved.clientId !== clientId) throw new Error("저장된 것과 다른 ID. 저장과 구글 드라이브 API 연결 후 테스트 가능");
   const clientSecret = text(secret) || saved?.clientSecret;
   if (!clientSecret) throw new Error("클라이언트 보안 비밀 필요");
   if (!saved?.refreshToken || connection(saved) !== "ok") throw new Error(NOT_CONNECTED);
   await askTokens({ ...saved, clientId, clientSecret }, { grant_type: "refresh_token", refresh_token: saved.refreshToken }).catch((e) => {
-    throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 드라이브 연결 끊김. 다시 연결 필요") : e;
+    throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 드라이브 API 연결 끊김. 다시 연결 필요") : e;
   });
   return "정상";
 }

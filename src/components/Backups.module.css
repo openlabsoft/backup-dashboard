@@ -367,6 +367,7 @@
 .sure { width: 290px; font-size: 0.86rem; }
 .sure b { color: var(--ink); font-size: 0.93rem; }
 .sure > p { color: var(--soft); font-size: 0.82rem; }
+.main .group .sure button.danger { background: var(--failed); }
 .sure > div { display: flex; justify-content: flex-end; gap: 7px; margin-top: 9px; }
 .main .sure button { padding: 5px 14px; font-size: 0.82rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
@@ -612,3 +613,4 @@
 .main .form .ends b { margin-inline-start: 8px; padding: 2px 9px; border-radius: 99px; background: light-dark(#a34a00, #f0ad5e); color: var(--solid); font-size: 0.8rem; }
 .guide:has(span) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .guide:has(span) a { margin-top: 0; }
+.main .badges .tight b { margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: #fff; color: #a34a00; }

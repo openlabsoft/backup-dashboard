@@ -21,10 +21,10 @@ import { boxOf } from "./values";
 import { HowTo } from "./WebLink";
 
 // What is asked of one place.
-type One = { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onStore: (store: string) => void };
+type One = { job: Job; place?: string; lender?: Drive; method: string; connection?: Drive["connection"]; onStore: (store: string) => void };
 
 // Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here.
-function PlaceFields({ job, lender, method, connection: known, onStore }: One) {
+function PlaceFields({ job, place, lender, method, connection: known, onStore }: One) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const lent = !saved?.hasSecret && !lender?.s3 && lender; // another card has them already
@@ -46,7 +46,7 @@ function PlaceFields({ job, lender, method, connection: known, onStore }: One) {
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
         </select>
       </label>
-      {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
+      {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       <div hidden={drive || !!kind}>
         <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", systemOf() === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
@@ -107,7 +107,7 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
             <h4>{`저장 위치 ${i + 2}`}</h4>
             <button type="button" onClick={(e) => close(boxOf(e.currentTarget)!).then(() => onRemove(id))}><Sign of="remove" />삭제</button>
           </header>
-          <PlaceFields job={job} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} />
+          <PlaceFields job={job} place={id} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} />
         </section>
       ))}
       {locked && <Locked />}

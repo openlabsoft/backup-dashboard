@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Put } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Post, Put } from "@nestjs/common";
 import { autostart, setAutostart } from "../lib/autostart";
 import { limitsNow } from "../lib/limits";
 import { addAct, read, update } from "../lib/store";
+import { stop } from "../lib/stop";
 import { parseLimits } from "../lib/validate";
 
 // Settings of the dashboard itself.
@@ -17,6 +18,13 @@ export class SettingsController {
     if (typeof body.on !== "boolean") throw new Error("켜기 또는 끄기 값 필요");
     const message = await setAutostart(body.on);
     return { on: await autostart(), message };
+  }
+
+  @Post("stop")
+  @HttpCode(200)
+  async stop() {
+    await stop();
+    return { ok: true };
   }
 
   // How much can be entered in the settings of a backup.

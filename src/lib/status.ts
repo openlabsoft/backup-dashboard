@@ -77,7 +77,7 @@ function judgeOne(job: Job, state: RunState | undefined, due: number | null, see
   if (job.drive && job.drive.connection !== "ok") {
     if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결 끊김. 설정에서 다시 연결 필요` : `${cloudName(job.drive)} 연결 안 됨. 설정에서 연결 필요` };
     if (job.drive.s3) return { status: "disconnected", detail: "비밀 키가 비어 있음. 설정에서 입력 필요" };
-    return { status: "disconnected", detail: job.drive.connection === "expired" ? "구글 드라이브 연결 끊김. 설정에서 다시 연결 필요" : "구글 드라이브 연결 안 됨. 설정에서 구글 연결 필요" };
+    return { status: "disconnected", detail: job.drive.connection === "expired" ? "구글 드라이브 API 연결 끊김. 설정에서 다시 연결 필요" : "구글 드라이브 API 연결 안 됨. 설정에서 구글 연결 필요" };
   }
   if (seen && !seen.destOk) return { status: "disconnected", detail: `저장할 위치를 열 수 없음: ${job.dest}` };
   if (state?.status === "failed" && state.noSpace) return { status: "space", detail: state.message };

@@ -18,7 +18,7 @@ export async function tellCuts() {
     if (!drive || !secret) continue;
     const gone = connection(drive) === "expired";
     if (!gone && !(drive.ends && Date.parse(drive.ends) - Date.now() < SOON)) continue;
-    const id = mark(secret), one = all.get(id) ?? { cloud: cloudName(drive), ends: drive.ends, level: gone ? 2 as const : 1 as const, names: [] };
+    const id = mark(secret), one = all.get(id) ?? { cloud: drive.s3 ? cloudName(drive) : "구글 드라이브 API", ends: drive.ends, level: gone ? 2 as const : 1 as const, names: [] };
     if (!one.names.includes(job.name)) one.names.push(job.name);
     all.set(id, one);
   }

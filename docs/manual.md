@@ -129,6 +129,7 @@
 - **First visit:** administrator
 - **Sign-up:** approval by the administrator
 - **Levels:** view, change settings, delete. A member who can change settings can back up every folder of the PC and choose programs to run
+- **Stop:** **Dashboard settings > Start and stop**, or `stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). Not while a backup runs
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
 - **Open dashboard:** a button on the card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through

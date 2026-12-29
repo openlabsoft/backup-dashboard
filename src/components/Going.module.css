@@ -14,13 +14,13 @@
 .about header { display: flex; align-items: center; gap: 9px; font-size: 0.95rem; }
 .about header > span { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--tone); color: var(--solid); }
 .about header svg { width: 16px; height: 16px; }
-.going .about header b { min-width: 0; padding: 0; overflow: hidden; background: none; color: var(--ink); font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.about.about header b { min-width: 0; padding: 0; overflow: hidden; background: none; color: var(--ink); font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .about header small { color: var(--soft); white-space: nowrap; }
 .about header strong { margin-inline-start: auto; color: var(--tone); font-size: 1.1rem; }
 .whole { height: 7px; margin: 10px 0 11px; border-radius: 99px; background: color-mix(in srgb, var(--tone) 15%, var(--solid)); overflow: hidden; }
 .whole i { display: block; height: 100%; border-radius: inherit; background: var(--tone); transition: width 0.8s; }
 .about footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .about footer > span { flex: 1 0 100%; color: var(--failed); }
-.going .about footer button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-size: 0.82rem; }
-.going .about footer .first { background: var(--accent); color: var(--on-accent); }
+.about.about footer button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-size: 0.82rem; }
+.about.about footer .first { background: var(--accent); color: var(--on-accent); }
 .about footer svg { width: 15px; height: 15px; }

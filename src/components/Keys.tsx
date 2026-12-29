@@ -1,34 +1,29 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import type { S3 } from "@/lib/types";
+import { placesOf } from "@/lib/places";
+import type { JobView, S3 } from "@/lib/types";
 import { CLOUDS } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import Look from "./Look";
+import { may } from "./me";
 import { googlePictures, lostPictures, type Picture, PICTURES } from "./pictures";
 import { BUCKETS, GOOGLE } from "./places";
 import Popup from "./Popup";
+import Renew from "./Renew";
 import { HowTo } from "./WebLink";
 
 const Steps = ({ steps, pictures }: { steps: string[]; pictures: Record<number, Picture> }) => <ol className={styles.steps}>{steps.map((step, i) => <li key={step}>{step}{pictures[i] && <Look of={pictures[i]} />}</li>)}</ol>;
 
-// A connection that Google ends after seven days: the one picture that helps, and the way there.
-function Forever() {
-  return (
-    <>
-      <p className={styles.guide}><span>{GOOGLE.week}</span><a href={GOOGLE.start} target="_blank" rel="noopener noreferrer">7일 끊김 없애러 가기</a></p>
-      <Look of={googlePictures()[1]} />
-      {GOOGLE.forever.map((line) => <p key={line}>{line}</p>)}
-    </>
-  );
-}
 const daysLeft = (ends: string) => Math.max(0, Math.ceil((Date.parse(ends) - Date.now()) / 86_400_000));
-// long: in the settings, where there is room to say what a press does.
-export function Ends({ ends, className, long }: { ends: string; className?: string; long?: boolean }) {
-  const [open, setOpen] = useState(false);
+// That Google ends the connection of this backup, or of one of its places, and the way out of it. The window stays when that is done, to say so.
+export function Ends({ job, place, className }: { job: Pick<JobView, "id" | "dest" | "drive" | "more">; place?: string; className?: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const all = placesOf(job);
+  const [next] = all.filter(({ id, drive }) => (!place || id === place) && drive?.ends && drive.connection === "ok").sort((a, b) => Date.parse(a.drive!.ends!) - Date.parse(b.drive!.ends!));
   return (
     <>
-      <button type="button" className={className} aria-haspopup="dialog" onClick={() => setOpen(true)}>{`구글 드라이브 연결 ${daysLeft(ends)}일 뒤 끊김`}{long && <b>해결하러 가기</b>}</button>
-      {open && createPortal(<Popup title="7일마다 끊기는 구글 연결" sign="help" onClose={() => setOpen(false)}><Forever /></Popup>, document.querySelector(`.${styles.main}`) ?? document.body)}
+      {next && <button type="button" className={className} aria-haspopup="dialog" disabled={!may("edit")} onClick={() => setOpen(next.id)}>{`구글 드라이브 API 연결 ${daysLeft(next.drive!.ends!)}일 뒤 끊김`}{may("edit") && <b>해결하러 가기</b>}</button>}
+      {open && createPortal(<Popup title="구글 드라이브 API 7일 끊김 해결" sign="help" kept onClose={() => setOpen(null)}><Renew job={job.id} place={open} drive={all.find(({ id }) => id === open)?.drive} onDone={() => setOpen(null)} /></Popup>, document.querySelector(`.${styles.main}`) ?? document.body)}
     </>
   );
 }
@@ -50,8 +45,6 @@ export default function Keys({ kind, secret }: { kind?: S3["kind"]; secret?: boo
             <h3>보안 비밀을 잃어버렸을 때</h3>
             <p className={styles.guide}><a href={GOOGLE.url} target="_blank" rel="noopener noreferrer">클라이언트 화면 열기</a></p>
             <Steps steps={GOOGLE.lost} pictures={lostPictures()} />
-            <h3>7일마다 연결이 끊길 때</h3>
-            <Forever />
           </>}
         </Popup>
       )}

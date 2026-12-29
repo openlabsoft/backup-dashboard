@@ -263,7 +263,8 @@ export class JobsController {
     const job = await find(id), at = text(body.place) || undefined;
     if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
     const port = text(body.port); // of the PC in front of the person, when that is another one
-    return { url: beginLogin(placed(job, at), at, /^\d{1,5}$/.test(port) ? port : host.split(":")[1] ?? "80") };
+    const clientId = text(body.clientId);
+    return { url: beginLogin(placed(job, at), at, /^\d{1,5}$/.test(port) ? port : host.split(":")[1] ?? "80", clientId ? { clientId, clientSecret: text(body.clientSecret) } : undefined) };
   }
 
   // What Google said there.

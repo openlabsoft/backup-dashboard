@@ -32,7 +32,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
   const groups = GROUPS.map(({ name, types }) => ({ name, types: types.filter((type) => !wanted || plain(`${TYPE_NAME[type]} ${ALSO[type]} ${name}`).includes(wanted)) })).filter(({ types }) => types.length);
   const search = <label className={look.seek}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder="검색" aria-label="백업 종류 검색" /><Sign of="search" /></label>;
   const kinds = (
-    <div className={look.kinds}>
+    <div className={look.kinds} data-list>
       {groups.map(({ name, types }) => (
         <section key={name} aria-label={name}>
           <h4>{name}</h4>
@@ -47,9 +47,9 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
     <div className={styles.add}>
       <button data-tour="add" className={styles.primary} aria-haspopup="dialog" onClick={start}>+ 백업 추가</button>
       {open && (
-        <Popup wide title="백업 추가" sign="add" onClose={() => setOpen(false)}>
+        <Popup wide sized="backup-add-size" title="백업 추가" sign="add" onClose={() => setOpen(false)}>
           {several ? (
-            <div className={`${look.halves} ${look.uneven}`}>
+            <div className={`${look.halves} ${look.uneven} ${look.full}`}>
               <section aria-label="백업할 PC">
                 <h3><i>1</i>백업할 PC</h3>
                 <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} disabled={!p.online} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
@@ -59,7 +59,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
                 {kinds}
               </section>
             </div>
-          ) : <div className={`${look.halves} ${look.single}`}><section aria-label="백업 종류"><h3>백업 종류{search}</h3>{kinds}</section></div>}
+          ) : <div className={`${look.halves} ${look.single} ${look.full}`}><section aria-label="백업 종류"><h3>백업 종류{search}</h3>{kinds}</section></div>}
         </Popup>
       )}
     </div>

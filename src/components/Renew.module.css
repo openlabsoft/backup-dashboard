@@ -1,0 +1,18 @@
+/* The steps to a connection that stays. The window keeps its size from step to step. */
+.renew { display: flex; flex-direction: column; gap: 14px; height: min(720px, calc(100dvh - 140px)); }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.renew .steps button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 40px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--well); color: var(--soft); font-size: 0.83rem; font-weight: 650; }
+.steps i { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 0.76rem; font-style: normal; }
+.renew .steps [data-done] { color: var(--accent-strong); }
+.steps [data-done] i { background: color-mix(in srgb, var(--accent) 30%, var(--panel)); }
+.renew .steps [aria-current] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--ink); }
+.steps [aria-current] i { background: var(--accent); color: var(--on-accent); }
+.step { display: grid; flex: 1; align-content: start; gap: 12px; min-height: 0; overflow-y: auto; }
+.step > * { margin: 0; }
+.step img { width: auto; max-width: 100%; max-height: max(260px, calc(min(720px, 100dvh - 140px) - 185px)); justify-self: center; }
+.lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; font-weight: 600; }
+.lead a { flex: none; padding: 8px 15px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; }
+.done { padding: 30px 0; font-size: 1rem; font-weight: 700; text-align: center; }
+.foot { display: flex; flex: none; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); }
+.foot button { min-width: 92px; }
+@media (max-width: 560px) { .renew .steps button { flex-direction: column; gap: 2px; height: 54px; font-size: 0.72rem; } }

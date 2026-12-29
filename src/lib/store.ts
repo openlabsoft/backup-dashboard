@@ -117,7 +117,7 @@ export async function emptyTrash() {
   });
   for (const id of gone) await removeHistory(id).catch((e) => console.error("log not removed", e));
 }
-type GoogleLogin = { jobId: string; place?: string; clientId: string; verifier: string; redirect: string; at: number };
+type GoogleLogin = { jobId: string; place?: string; clientId: string; fresh?: { clientId: string; clientSecret: string }; verifier: string; redirect: string; at: number };
 type Kakao = { looked: number; login?: { state: string; restKey: string; at: number }; access?: { token: string; until: number } };
 type Shared = { reach?: (open: boolean) => Promise<void>; kakao: Kakao; started: number; changed?: () => void; updating?: boolean; version?: { at: number; value: Promise<Pick<VersionView, "number" | "date" | "behind" | "commits" | "error">> }; logins: Map<string, GoogleLogin>; access: Map<string, { token: string; until: number }>; lock: Promise<unknown>; queue: Promise<unknown>; active: Set<string>; runs: Map<string, Run>; probes: Map<string, { place: string; at: number; busy: boolean; value: Probe | null }>; timer?: NodeJS.Timeout };
 

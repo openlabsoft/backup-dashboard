@@ -11,6 +11,7 @@ import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Hint, type Telling } from "./JobCard";
 import JobForm from "./JobForm";
+import { Live } from "./keep";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import { All } from "./Log";
@@ -185,6 +186,7 @@ export default function Backups() {
   const close = () => setTelling(null);
   const editingNow = jobs?.find((j) => j.id === editing?.id);
   const form = editing && (
+    <Live.Provider value={editingNow}>
     <JobForm
       key={editing.id}
       job={editing}
@@ -201,6 +203,7 @@ export default function Backups() {
         if (wrong) setMistakes({ name: nameOf(editing), wrong });
       }}
     />
+    </Live.Provider>
   );
 
   return (

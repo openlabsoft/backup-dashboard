@@ -6,7 +6,7 @@ import { handed } from "../lib/pcs";
 export async function googleReturn(req: Request, res: Response, next: NextFunction) {
   const url = new URL(req.originalUrl, "http://127.0.0.1");
   if (req.method !== "GET" || url.pathname !== "/" || !url.searchParams.has("state")) return next();
-  return answerPage(res, "구글 드라이브 연결 완료", async () => { if (!(await handed(url.searchParams))) await finishLogin(url.searchParams); });
+  return answerPage(res, "구글 드라이브 API 연결 완료", async () => { if (!(await handed(url.searchParams))) await finishLogin(url.searchParams); });
 }
 
 // The small page at the end of a sign-in elsewhere: what `work` did, or why it did not.

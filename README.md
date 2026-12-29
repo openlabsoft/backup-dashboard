@@ -25,6 +25,12 @@
 - **macOS:** `start.command`
 - **Linux:** `start.sh`
 
+**Stop**
+
+- **Windows:** `stop.bat`
+- **macOS:** `stop.command`
+- **Linux:** `stop.sh`
+
 **Start and open the web browser**
 
 - **Windows:** `start-with-open-browser.bat`

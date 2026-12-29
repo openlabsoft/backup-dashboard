@@ -12,7 +12,7 @@ import { may } from "./me";
 const MOST = 24; // small pictures, before the rest are only three dots
 
 // What is told of one of them, and what can be done with it from here.
-function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
+export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
   const [at, setAt] = useState(Date.now);
   const [said, setSaid] = useState("");
   useEffect(() => {
