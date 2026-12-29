@@ -42,7 +42,7 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
   return (
     <>
       <button type="button" aria-haspopup="dialog" onClick={(e) => open(e.currentTarget)}>찾아보기</button>
-      {said && <p className={form.failed} role="status">{said}</p>}
+      {said && <p className={`${form.failed} ${form.below}`} title={said} role="status">{said}</p>}
       {list && <Popup title={title} sign="folder" onClose={() => setList(null)}><div className={form.stack}>
         {list.length > 8 && <div className={styles.bar}><label className={styles.search}><input type="search" autoFocus value={word} onChange={(e) => setWord(e.target.value)} placeholder="이름으로 검색" aria-label="이름으로 검색" /><Sign of="search" /></label></div>}
         <div className={styles.list}>{shown!.map(({ value, text, note, best }) => <button key={value} type="button" className={best ? styles.best : undefined} onClick={() => take(value)}>{text}{best && <em>추천</em>}{note && <small data-keep>{note}</small>}</button>)}</div>

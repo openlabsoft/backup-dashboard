@@ -410,6 +410,9 @@
 .main .head button.bad, .main .head button.bad:hover:enabled { background: color-mix(in srgb, var(--failed) 14%, var(--panel)); color: var(--failed); }
 .head p { min-width: 0; overflow-wrap: anywhere; }
 .head p:empty { display: none; }
+/* What is wrong goes in the gap under the field, so that nothing moves when it comes. */
+.field { position: relative; }
+.field > .head > p.below { position: absolute; top: 100%; inset-inline: 2px; overflow: hidden; font-size: 0.72rem; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .about { margin: 0; padding: 11px 15px 12px; border-radius: 10px; background: var(--panel); color: var(--soft); font-size: 0.84rem; line-height: 1.55; }
 /* A line that opens. */
 .about:has(> .asks) { padding: 0; }
@@ -435,7 +438,8 @@
 .pages > fieldset { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; }
 .pages > fieldset[inert] { visibility: hidden; }
 .group > [data-off="true"] { visibility: hidden; }
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 17px; }
+.settings :is(.fields, .pair) { row-gap: 23px; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 23px; }
 .tabs input { position: absolute; opacity: 0; pointer-events: none; }
 .tabs em { padding: 1px 8px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 0.7rem; font-style: normal; }
 .form .ways label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--solid); color: var(--soft); font-size: 0.82rem; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
@@ -504,7 +508,7 @@
 .settings .head button, .settings .head a { font-size: 0.82rem; }
 .settings .group > h3 { font-size: 1.04rem; }
 .settings .form form { gap: 18px; }
-.settings .group { gap: 17px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.settings .group { gap: 23px; padding-bottom: 23px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .settings p a { color: var(--accent-strong); font-weight: 600; }
 
 @media (max-width: 680px) {
