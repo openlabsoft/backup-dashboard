@@ -10,6 +10,8 @@ Pick a time, and the dashboard takes it from there. Drop by now and then to watc
 
 **Runs on Windows, macOS and Linux**, and saves to a disk, a shared folder or [nine clouds](#where-should-it-all-go), from Google Drive to Amazon S3. If something goes wrong, it tells you.
 
+**Setting it up is easy.** Perforce, Gitea and SVN on this PC are found and filled in for you, folders are picked from a list, and every field tells you right away whether it is right.
+
 **Free, at home and at work.** Open source under the MIT license.
 
 **Speaks 64 languages.** It starts in the language of your browser.
@@ -148,6 +150,7 @@ Choose the place for each backup by itself.
 
 - **Shows every step.** Boxes and arrows show what a backup does, where it is now and where it stopped. Click a box to read more.
 - **Test run.** Checks folders, free space, services, server answers and the connection to the cloud without stopping a server or saving anything.
+- **Easy settings.** Finds the servers on this PC and fills in the fields. Folders, buckets and regions are chosen from lists, and every field has a test.
 - **Schedule.** Every few days or on chosen weekdays, with retries after a failure. Missed backups are caught up.
 - **Keeps as many as you want.** Only backups this program made are ever deleted.
 - **Nine clouds.** Google Drive, Amazon S3, Microsoft Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2, without a drive letter. Buckets, regions and Google Drive folders are chosen from a list, and every place has a link that shows how to set it up.
