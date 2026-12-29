@@ -5,11 +5,21 @@ import path from "node:path";
 import { exec } from "./exec";
 import { exe, system, windows } from "./platform";
 import { findRepos } from "./svn";
-import type { Found, JobType } from "./types";
+import { said } from "./call";
+import { type Held, isHeld } from "./held";
+import { wrong } from "./remote";
+import type { Found, Job, JobType } from "./types";
+import { heldFields } from "./validate";
 
 // Looks for the servers that are installed on this PC, so that their settings need not be typed. Only looks; whatever is not sure is left out.
 type Service = { name: string; line: string; dir?: string; env: Record<string, string> };
-const WANTED: Partial<Record<JobType, RegExp>> = { perforce: /p4d|p4s|perforce/i, gitea: /gitea/i, svn: /svnserve|visualsvn/i };
+const WANTED: Partial<Record<JobType, RegExp>> = { perforce: /p4d|p4s|perforce/i, gitea: /gitea/i, svn: /svnserve|visualsvn/i,
+  jenkins: /jenkins/i, oracle: /^OracleService|oracle.*(db|rdbms)|^oracle/i, postgres: /postgres/i, mssql: /^MSSQL(\$|SERVER)|sqlservr|mssql-server/i, mongodb: /mongod(b|\b)/i, mysql: /mysql/i, mariadb: /maria/i,
+  redis: /redis|memurai|valkey/i, elasticsearch: /elasticsearch/i, cassandra: /cassandra/i };
+// The same for the image of a container.
+const IMAGES: Partial<Record<JobType, RegExp>> = { gitea: /(^|\/)gitea(\/gitea)?(:|@|$)/i, forgejo: /forgejo(?!.*runner)/i, gitlab: /gitlab\/gitlab-|gitlab-(ce|ee)/i, jenkins: /jenkins\/jenkins|(^|\/)jenkins(:|@|$)/i,
+  oracle: /oracle.*(free|xe|database|enterprise)/i, postgres: /postg(res|is)|timescale|pgvector/i, mssql: /mssql|azure-sql-edge/i, mongodb: /(^|\/)mongo(db)?(-.*)?(:|@|$)/i, mysql: /(^|\/)(mysql|percona)(-server)?(:|@|$)/i, mariadb: /mariadb/i,
+  redis: /(^|\/)(redis|valkey|redis-stack.*)(:|@|$)/i, elasticsearch: /(^|\/)elasticsearch(:|@|$)/i, cassandra: /cassandra/i };
 
 const there = (p: string | undefined) => (p && existsSync(p) ? p : undefined);
 const ask = (file: string, args: string[]) => exec(file, args, { timeout: 20000 }).then((r) => (r.code === 0 ? r.output : ""));
@@ -159,7 +169,56 @@ async function svn(): Promise<Found[]> {
   return found.length || !admin ? found : [{ title: admin, values: { program: admin } }];
 }
 
+// All containers of Docker on this PC, or of the one that is reached over SSH.
+type Box = { name: string; image: string; on: boolean };
+async function boxes(form: Record<string, unknown> = {}): Promise<Box[]> {
+  const { via, host, port, keyFile } = heldFields("docker", { ...form, container: "" });
+  if (via === "ssh" && !host) throw new Error("SSH 주소 필요");
+  const { code, output } = await said({ type: "docker", via, host, port, keyFile } as Job, ["ps", "-a", "--format", "{{.Names}}\t{{.Image}}\t{{.State}}"], { raw: true });
+  if (code !== 0) throw wrong("컨테이너 목록을 가져오지 못함.", output);
+  return output.split(/\r?\n/).filter((l) => l.includes("\t")).map((l) => { const [name, image, state] = l.split("\t"); return { name, image, on: state === "running" }; });
+}
+const inDocker = () => boxes().catch(() => []);
+export async function containers(form: Record<string, unknown>) {
+  const wanted = IMAGES[form.type as JobType];
+  return (await boxes(form)).map(({ name, image, on }) => ({ value: name, text: name, note: `${image}${on ? "" : " (꺼짐)"}`, best: !!wanted?.test(image) }))
+    .sort((a, b) => Number(b.best) - Number(a.best) || a.text.localeCompare(b.text));
+}
+
+async function held(type: Held): Promise<Found[]> {
+  const found: Found[] = [];
+  if (type !== "sqlite" && type !== "docker") for (const s of await services(WANTED[type]!)) {
+    const [run = ""] = words(s.line), beside = path.isAbsolute(run) ? path.dirname(run) : undefined;
+    if (type === "mysql" && /maria/i.test(`${s.name} ${s.line}`)) continue; // calls itself so on some systems
+    if (type === "oracle" && windows && !/^OracleService/i.test(s.name)) continue;
+    if (type === "jenkins") {
+      const own = beside && await fs.readFile(path.join(beside, "jenkins.xml"), "utf8").catch(() => "");
+      const said = own && /name="JENKINS_HOME"\s+value="([^"]+)"/i.exec(own)?.[1]?.replace(/%BASE%/gi, beside).replace(/%LocalAppData%/gi, process.env.LOCALAPPDATA ?? "").replace(/%ProgramData%/gi, process.env.ProgramData ?? "");
+      const home = [s.env.JENKINS_HOME, said || undefined, ...(windows ? ["C:\\ProgramData\\Jenkins\\.jenkins"] : ["/var/lib/jenkins", path.join(os.homedir(), ".jenkins")])].find((p) => p && existsSync(path.join(p, "config.xml")));
+      if (home) found.push({ title: s.name, values: { via: "local", source: home, service: s.name } });
+      continue;
+    }
+    if (type === "elasticsearch" || type === "cassandra" || !beside) { found.push({ title: s.name, values: { via: "local" } }); continue; }
+    found.push({ title: s.name, values: { via: "local", instance: /^MSSQL\$(.+)$/i.exec(s.name)?.[1], tools: windows && type !== "mssql" && type !== "mongodb" && type !== "oracle" ? there(beside) : undefined } });
+  }
+  const wanted = IMAGES[type];
+  for (const box of wanted || type === "docker" ? await inDocker() : []) if (type === "docker" || (wanted!.test(box.image) && box.on)) found.push({ title: `${box.name} (${box.image})`, values: { via: "docker", container: box.name } });
+  return found;
+}
+
+// Which kinds are on this PC, for the list of what can be backed up.
+export async function present(): Promise<JobType[]> {
+  const all = (await allServices("folder").catch(() => [])).map((s) => s.value);
+  const docker = await boxes().catch(() => null);
+  const names = (docker ?? []).map((b) => b.image);
+  return [...(Object.keys({ ...WANTED, ...IMAGES }) as JobType[]).filter((type) => {
+    const own = all.some((n) => WANTED[type]?.test(n) && !(type === "mysql" && /maria/i.test(n)) && !(type === "oracle" && windows && !/^OracleService/i.test(n)));
+    return own || names.some((n) => IMAGES[type]?.test(n));
+  }), ...(docker ? ["docker" as const] : [])];
+}
+
 export async function findServers(type: JobType): Promise<Found[]> {
+  if (isHeld(type)) return held(type);
   const found = type === "perforce" ? await perforce() : type === "gitea" ? await gitea() : type === "svn" ? await svn() : [];
   return found.filter((f) => Object.values(f.values).filter(Boolean).length > (type === "svn" ? 0 : 1));
 }

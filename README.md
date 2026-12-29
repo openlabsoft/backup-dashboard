@@ -6,7 +6,7 @@
 
 - **Automatic backup:** day and time schedule, automatic retry after failure
 - **Status:** backup history, backup schedule, backup progress
-- **Server data backup:** official backup method of each server
+- **Server data backup:** official backup method of each server and database
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test
 - **Several PCs:** the backups of all PCs on one page, status board, remote settings and start
@@ -48,6 +48,9 @@ http://localhost:3011
 - Gitea server data
 - Forgejo server data
 - GitLab server data
+- Databases: Oracle Database, PostgreSQL, Microsoft SQL Server, MongoDB, MySQL, MariaDB, Redis, SQLite, Elasticsearch, Apache Cassandra
+- Jenkins (settings, jobs, plugins; build records, workspaces, logs and caches optional)
+- Docker containers (volumes and settings; image optional)
 
 ### Backup storage locations
 
@@ -66,7 +69,7 @@ http://localhost:3011
 
 ### Backup file formats
 
-- Dump (official backup method of the server)
+- Dump or snapshot (official backup method of the server or database)
 - ZIP file
 - Uncompressed folder copy
 
@@ -74,6 +77,8 @@ http://localhost:3011
 
 - Forgejo server in a Docker container
 - GitLab server in a Docker container
+- Databases and Jenkins in a Docker container
+- Any container with its volumes: only that container is stopped during the backup, automatic restart
 
 ### Notifications
 

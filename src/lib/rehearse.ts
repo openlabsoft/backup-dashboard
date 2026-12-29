@@ -19,6 +19,9 @@ import { unixMay } from "./services";
 import { gb, needsTemp, packsTwice, steps } from "./steps";
 import { findRepos } from "./svn";
 import type { Job, StepId } from "./types";
+import { isOn } from "./containers";
+import { isAway, isHeld } from "./held";
+import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
 import { walk } from "./zip";
 
@@ -81,6 +84,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
   const many = isMany(job), twice = spread(job).some(packsTwice);
   const work = needsTemp(job) && (job.drive || many) ? job.tempDir! : many ? "" : job.dest; // where the big files are written on this PC; nowhere when a folder goes to Google Drive from where it is
   const notes: string[] = [];
+  let heldSaid = "";
 
   let original: number | undefined; // how big it is, once it was measured
   const cloud = async (one: Job) => {
@@ -124,7 +128,8 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
   const checks: Partial<Record<StepId, () => Promise<unknown>>> = {
     latest: async () => { const said = await fetchLatest(job.source, job.skip, true); if (said) notes.push(said); },
     look: async () => {
-      if (isRemote(job.type)) await testRemote(job);
+      if (isHeld(job.type)) heldSaid = await testHeld(job);
+      else if (isRemote(job.type)) await testRemote(job);
       else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${code(e)})`); })).length) throw new Error("원본 폴더가 비어 있음");
       if (job.type === "perforce") await checkPerforce(job);
       if (job.type === "gitea") {
@@ -144,7 +149,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     ...(!twice && { zip: () => whole(job.method === "zip") }),
     ...(!server && { copy: () => whole(false) }),
     off: async () => {
-      if (isRemote(job.type)) return lookPower(job);
+      if (isAway(job)) return lookPower(job);
       await serviceState(job.service!);
       if (!windows) return unixMay(job.service!);
       const { output } = await exec("whoami.exe", ["/groups"]);
@@ -159,7 +164,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       else await room(known.size, true); // the server itself was asked in the first step
     },
     answer: async () => {
-      if (isRemote(job.type)) return remoteAnswers(job);
+      if (isAway(job)) return job.container && !(await isOn(job)) ? undefined : remoteAnswers(job);
       if (job.type === "gitea") await testHealth(job.healthUrl);
       else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않음: ${job.address}`);
     },
@@ -187,5 +192,5 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     else skip(id);
     await sleep(Math.max(0, SHOWN - (Date.now() - began)));
   }
-  return ["백업 준비 완료. 저장한 것은 없음", ...notes].join(". ");
+  return ["백업 준비 완료. 저장한 것은 없음", ...(heldSaid && heldSaid !== "정상" ? [heldSaid.replace(/^정상(\.? )?/, "").replace(/^\((.*)\)/, "$1")] : []), ...notes].join(". ");
 }

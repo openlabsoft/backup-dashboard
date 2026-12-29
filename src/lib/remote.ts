@@ -8,21 +8,22 @@ export type Remote = Pick<Job, "type" | "via" | "container" | "host" | "port" | 
 const FORGEJO_USER = "git"; // Forgejo refuses to run as root
 const SECRETS = "/etc/gitlab/gitlab-secrets.json";
 
-const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+export const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+
+// How to reach the other computer. Never asks anything: signing in works with a key, and the account may use sudo without a password.
+export const reach = (r: Remote) => ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30", "-o", "StrictHostKeyChecking=accept-new", ...(r.port ? ["-p", String(r.port)] : []), ...(r.keyFile ? ["-i", r.keyFile] : []), "--", r.host!];
 
 // A command there; `raw`: one of Docker itself instead of one inside the container.
 function line(r: Remote, cmd: string[], user?: string, raw = false): [string, string[]] {
   const inside = raw ? cmd : r.container ? ["exec", ...(user ? ["-u", user] : []), r.container, ...cmd] : cmd;
   if (r.via !== "ssh") return ["docker", inside];
-  // Never asks anything: signing in works with a key, and the account may use sudo without a password.
-  const options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30", "-o", "StrictHostKeyChecking=accept-new", ...(r.port ? ["-p", String(r.port)] : []), ...(r.keyFile ? ["-i", r.keyFile] : [])];
   const there = ["sudo", "-n", ...(r.container ? ["docker"] : user ? ["-u", user] : []), ...inside];
-  return ["ssh", [...options, "--", r.host!, there.map(quote).join(" ")]];
+  return ["ssh", [...reach(r), there.map(quote).join(" ")]];
 }
 
 function reason(output: string): string | undefined {
   if (/ENOENT/.test(output)) return /docker/.test(output) ? "이 PC에 도커가 없음" : "이 PC에 SSH 프로그램이 없음";
-  if (/no such container/i.test(output)) return "그 이름의 컨테이너가 없음";
+  if (/no such (container|object)/i.test(output)) return "그 이름의 컨테이너가 없음";
   if (/is not running/i.test(output)) return "컨테이너가 꺼져 있음";
   if (/docker (api|daemon)|error during connect/i.test(output)) return "도커가 켜져 있지 않거나 쓸 권한이 없음";
   if (/identification has changed|host key verification failed/i.test(output)) return "서버의 신원이 전과 다름. 서버를 새로 설치한 경우 이 PC의 known_hosts 파일에서 그 서버 삭제 필요";
@@ -32,7 +33,7 @@ function reason(output: string): string | undefined {
   if (/no space left/i.test(output)) return "서버의 용량이 모자람";
 }
 
-const wrong = (what: string, output: string) => new Error(reason(output) ?? `${what} ${output.trim().slice(-300)}`.trim());
+export const wrong = (what: string, output: string) => new Error(reason(output) ?? `${what} ${output.trim().slice(-300)}`.trim());
 
 async function ask(r: Remote, cmd: string[], what: string, user?: string, raw = false) {
   const { code, output } = await exec(...line(r, cmd, user, raw));
@@ -40,7 +41,7 @@ async function ask(r: Remote, cmd: string[], what: string, user?: string, raw = 
   return output;
 }
 
-const docker = (r: Remote, cmd: string[], what: string) => ask(r, cmd, what, undefined, true);
+export const docker = (r: Remote, cmd: string[], what: string) => ask(r, cmd, what, undefined, true);
 
 // Writes what the command prints to a file here.
 async function fetchTo(r: Remote, cmd: string[], target: string, what: string, user?: string, total?: number, raw = false) {
@@ -94,7 +95,8 @@ export async function dumpForgejo(r: Remote, target: string) {
 // Switching the server off and on again, so that nobody changes anything while it is backed up. Of GitLab only the two parts through which people work: its own backup needs the others.
 export const REMOTE = "/remote"; // instead of the name of a service of this PC
 const PARTS = ["puma", "sidekiq"];
-const unit = (r: Remote) => r.service || "forgejo";
+const nameOf = (r: Remote) => (r.type === "jenkins" ? "젠킨스" : "Forgejo");
+const unit = (r: Remote) => r.service || (r.type === "jenkins" ? "jenkins" : "forgejo");
 const START = 3 * 60 * 1000;
 
 export async function lookPower(r: Remote) {
@@ -108,14 +110,14 @@ export async function lookPower(r: Remote) {
 export async function stopRemote(r: Remote) {
   if (r.type === "gitlab") for (const part of PARTS) await ask(r, ["gitlab-ctl", "stop", part], "GitLab을 끄지 못함");
   else if (r.container) await docker(r, ["stop", "-t", "60", r.container], "컨테이너를 끄지 못함");
-  else await ask(r, ["systemctl", "stop", unit(r)], "Forgejo를 끄지 못함");
+  else await ask(r, ["systemctl", "stop", unit(r)], `${nameOf(r)}를 끄지 못함`);
 }
 
 export async function startRemote(r: Remote) {
   const start = async () => {
     if (r.type === "gitlab") for (const part of [...PARTS].reverse()) await ask(r, ["gitlab-ctl", "start", part], "GitLab");
-    else if (r.container) await docker(r, ["start", r.container], "Forgejo");
-    else await ask(r, ["systemctl", "start", unit(r)], "Forgejo");
+    else if (r.container) await docker(r, ["start", r.container], nameOf(r));
+    else await ask(r, ["systemctl", "start", unit(r)], nameOf(r));
   };
   for (const end = Date.now() + START; ; await sleep(3000)) { // the line to the server can be down for a moment
     try {

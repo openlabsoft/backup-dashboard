@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
+import { isHeld } from "@/lib/held";
 import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
 import Also from "./Also";
 import styles from "./Backups.module.css";
@@ -8,6 +9,7 @@ import { check } from "./check";
 import { fill } from "./Choose";
 import Dim from "./Dim";
 import { Finder } from "./Finder";
+import Held from "./Held";
 import Ignored from "./Ignored";
 import { TYPE_NAME } from "./kinds";
 import Latest from "./Latest";
@@ -28,6 +30,7 @@ type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; co
 // What the backup files are like (the choice itself comes as `children`), what is backed up, and where it goes.
 export default function Page({ job, lender, method, untouched, connections, places, onStore, onAdd, onRemove, children, onAll, onFilled }: Props) {
   const { type } = job;
+  const held = isHeld(type);
   const page = useRef<HTMLDivElement>(null);
   const [first, ...more] = places;
   const [from, setFrom] = useState(job.source); // what is to be backed up, as typed now
@@ -75,7 +78,8 @@ export default function Page({ job, lender, method, untouched, connections, plac
       </div>
       <div className={styles.group} data-box>
         <h3>{type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>}</h3>
-        {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
+        {type === "perforce" || type === "gitea" || type === "svn" || (held && type !== "sqlite") ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
+        {held && <Held job={job} type={type} onSource={setFrom} />}
         {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
         {type === "svn" && <ServiceField job={job.id} type={type} value={job.service} of="SVN" example={forPc("예: VisualSVNServer (서버 없이 폴더로만 쓰면 비워 둠)", systemOf() === "mac" ? "예: homebrew.mxcl.subversion (서버 없이 폴더로만 쓰면 비워 둠)" : "예: svnserve (서버 없이 폴더로만 쓰면 비워 둠)")} />}
         {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
@@ -87,7 +91,7 @@ export default function Page({ job, lender, method, untouched, connections, plac
         )}
         {type === "perforce" && <Dim off={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} example={forPc("예: C:\\Program Files\\Perforce\\Server\\p4d.exe", "예: /opt/perforce/sbin/p4d")} defaultValue={job.program} use="p4d" /></Dim>}
         {type === "gitea" && <Dim off={method !== "dump"}><CheckField name="program" text="실행 파일 위치" example={forPc("예: D:\\Gitea\\gitea-28.4.0-windows-amd64.exe", "예: /usr/local/bin/gitea")} defaultValue={job.program} use="program" /></Dim>}
-        {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={source()[type].label} example={source()[type].example} defaultValue={job.source} use={type} onChange={(e) => { setFrom(e.target.value); nameAfter(e.target.value); }} />}
+        {type !== "forgejo" && type !== "gitlab" && !held && <CheckField name="source" text={source()[type].label} example={source()[type].example} defaultValue={job.source} use={type} onChange={(e) => { setFrom(e.target.value); nameAfter(e.target.value); }} />}
         {type === "folder" && <><Ignored saved={job.skip ?? []} at={from} /><Latest saved={!!job.latest} at={from} /></>}
         {type === "gitea" && (
           <>

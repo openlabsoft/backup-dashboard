@@ -9,9 +9,11 @@ import { placed } from "../lib/places";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
 import { findCopies } from "../lib/latest";
-import { allServices, browse, findServers, holds, makeFolder } from "../lib/find";
-import type { CheckUse, JobType } from "../lib/types";
-import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
+import { allServices, browse, containers, findServers, holds, makeFolder, present } from "../lib/find";
+import { isHeld } from "../lib/held";
+import { testHeld } from "../lib/test-held";
+import type { CheckUse, Job, JobType } from "../lib/types";
+import { checkPrefix, folder, heldFields, remoteFields, bucketFields, text } from "../lib/validate";
 
 type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; place?: string; // which of its places
   clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
@@ -31,6 +33,7 @@ export class CheckController {
   async choices(@Body() body: Question = {}) {
     const { jobs } = await read();
     const found = jobs.find((j) => j.id === body.job), job = found && placed(found, body.place);
+    if (body.use === "container") return { choices: await containers(body.form ?? {}) };
     if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
     if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키 필요");
@@ -42,6 +45,13 @@ export class CheckController {
   @HttpCode(200)
   async find(@Body() body: { type?: JobType } = {}) {
     return { found: body.type ? await findServers(body.type) : [] };
+  }
+
+  // Which kinds of servers are on this PC.
+  @Post("present")
+  @HttpCode(200)
+  async present() {
+    return { types: await present() };
   }
 
   // The folders of this PC, to choose one instead of typing it.
@@ -88,6 +98,9 @@ export class CheckController {
     switch (use) {
       case "folder": case "gitea": case "perforce": case "svn": case "save": case "program": case "p4d": case "svnadmin": case "file":
         return body.open === true ? openFolder(value, use) : testPath(value, use);
+      case "sqlite": case "jenkins":
+        if (body.open === true) return openFolder(value, "file");
+        return testHeld({ type: use, via: "local", source: folder(value, use === "sqlite" ? "파일 위치" : "폴더") } as Job);
       case "service": return testService(value);
       case "address": return testAddress(value);
       case "health": return testHealth(value);
@@ -113,7 +126,15 @@ export class CheckController {
         // What is typed in the form now, or the saved settings.
         if (!body.form) {
           if (!job) throw new Error("없는 백업");
+          if (isHeld(job.type)) return testHeld(job);
           return testRemote(job);
+        }
+        const type = text(body.form.type);
+        if (isHeld(type)) {
+          const fields = heldFields(type, body.form, undefined, found);
+          if (fields.via === "docker" && !fields.container) throw new Error("컨테이너 이름 필요");
+          if (fields.via === "ssh" && (!fields.host || (type === "docker" && !fields.container))) throw new Error(fields.host ? "컨테이너 이름 필요" : "SSH 주소 필요");
+          return testHeld({ type, id: "", ...fields, source: text(body.form.source) } as Job);
         }
         const remote = remoteFields(body.form);
         if (remote.via === "docker" ? !remote.container : !remote.host) throw new Error(remote.via === "docker" ? "컨테이너 이름 필요" : "SSH 주소 필요");

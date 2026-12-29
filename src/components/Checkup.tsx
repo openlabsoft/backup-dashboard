@@ -1,8 +1,10 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { placesOf } from "@/lib/places";
+import { isAway, isHeld, viaOf } from "@/lib/held";
 import { alsoOf, cloudName, needsTemp, signsIn } from "@/lib/steps";
 import { check } from "./check";
+import { TYPE_NAME } from "./kinds";
 import { exe } from "./me";
 import styles from "./Backups.module.css";
 
@@ -11,7 +13,10 @@ export type Checked = { of: string; problems: string[] | null }; // null: still 
 
 // The saved settings that can be tested. Empty ones are left out.
 function settings(job: JobView): { text: string; use: CheckUse; value: string; place?: string }[] {
-  const all: [text: string, use: CheckUse, value: string | undefined, place?: string][] = job.type === "forgejo" || job.type === "gitlab" ? [
+  const all: [text: string, use: CheckUse, value: string | undefined, place?: string][] = isHeld(job.type) ? [
+    [TYPE_NAME[job.type], "remote", job.draft ? "" : JSON.stringify([job.via, job.container, job.host, job.port, job.keyFile, job.remotePath, job.source, job.user, job.hasPassword, job.dbPort, job.instance, job.tools, job.extras])],
+    ["서비스 이름", "service", job.type === "jenkins" && !isAway(job) ? job.service : ""],
+  ] : job.type === "forgejo" || job.type === "gitlab" ? [
     ["서버 연결", "remote", job.draft ? "" : `${job.via} ${job.container} ${job.host} ${job.port} ${job.keyFile} ${job.remotePath} ${job.service}`],
   ] : job.type === "svn" ? [
     [`${exe("svnadmin", job)} 위치`, "svnadmin", job.program],
@@ -44,15 +49,15 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string; p
 
 // The settings of a draft that are still empty, by the names they have in the form.
 function missing(job: JobView): string[] {
-  const remote = job.type === "forgejo" || job.type === "gitlab";
+  const held = isHeld(job.type), remote = isAway(job), via = viaOf(job);
   const all: [string, unknown][] = [
     ...(job.type === "perforce" ? [["서버 주소", job.address]] as [string, unknown][] : []),
-    ...(remote ? [[job.via === "ssh" ? "SSH 주소" : "컨테이너 이름", job.via === "ssh" ? job.host : job.container]] as [string, unknown][] : []),
-    ...(remote && job.via ? [["서버 안의 위치", job.remotePath]] as [string, unknown][] : []),
+    ...(remote && via !== "local" ? [[via === "ssh" ? "SSH 주소" : "컨테이너 이름", via === "ssh" ? job.host : job.container], ...(job.type === "docker" && via === "ssh" ? [["컨테이너 이름", job.container]] : [])] as [string, unknown][] : []),
+    ...(remote && job.via && (!held || job.type === "jenkins") ? [["서버 안의 위치", job.remotePath]] as [string, unknown][] : []),
     ...(job.type === "svn" ? [[`${exe("svnadmin", job)} 위치`, job.program]] as [string, unknown][] : []),
     ...(job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint" ? [[`${exe("p4d", job)} 위치`, job.program]] as [string, unknown][] : []),
     ...(job.type === "gitea" && (job.method ?? "dump") === "dump" ? [["실행 파일 위치", job.program]] as [string, unknown][] : []),
-    ...(remote ? [] : [[{ folder: "원본 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더" }[job.type as "folder"], job.source]] as [string, unknown][]),
+    ...(remote ? [] : [[{ folder: "원본 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더", sqlite: "SQLite 파일 위치", jenkins: "젠킨스 홈 폴더" }[job.type as "folder"], job.source]] as [string, unknown][]),
     ...(job.type === "gitea" ? [["설정 파일 위치", job.configFile], ["상태 확인 주소", job.healthUrl]] as [string, unknown][] : []),
     ...(needsTemp(job) ? [["중간 저장 폴더", job.tempDir]] as [string, unknown][] : []),
     ...(job.time === undefined ? [] : [["백업 파일 이름", job.prefix]] as [string, unknown][]),
@@ -68,10 +73,14 @@ function missing(job: JobView): string[] {
   return all.flatMap(([name, value]) => (value ? [] : [name]));
 }
 
-// Tests the saved settings once when the page opens, and again only when they change. Waits for a running backup, which keeps the server off.
+const AGAIN = 10_000;
+const CUT = "PC와 연결이 끊김"; // what another PC that cannot be reached is answered for
+
+// Tests the saved settings once when the page opens, and again only when they change. Waits for a running backup, which keeps the server off, and for a PC that is away.
 export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean; onChecked: (id: string, checked: Checked) => void }) {
   const now = JSON.stringify([settings(job), placesOf(job).map((p) => p.drive?.connection ?? null)]);
   const asked = useRef("");
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (busy || asked.current === now) return;
     asked.current = now;
@@ -81,8 +90,13 @@ export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean;
     Promise.all(list.map(async ({ text, use, value, place }) => {
       const { good, text: said } = await check({ value, use, job: job.id, place, clientId: use === "client" ? value : undefined });
       return good ? [] : [`${text}: ${said}`];
-    })).then((found) => { if (asked.current === now) onChecked(job.id, { of: now, problems: found.flat() }); });
-  }, [now, busy, job.id, onChecked]);
+    })).then((found) => {
+      if (asked.current !== now) return;
+      const wrong = found.flat(), cut = wrong.some((one) => one.endsWith(CUT));
+      onChecked(job.id, { of: now, problems: wrong.filter((one) => !one.endsWith(CUT)) }); // that says nothing about the settings
+      if (cut) setTimeout(() => { if (asked.current === now) { asked.current = ""; setRound((n) => n + 1); } }, AGAIN);
+    });
+  }, [now, busy, round, job.id, onChecked]);
   return null;
 }
 

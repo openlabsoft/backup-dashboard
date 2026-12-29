@@ -1,10 +1,11 @@
+import { type Held, HELD, isAway, isHeld, viaOf } from "./held";
 import { isMany, placesOf } from "./places";
 import type { Drive, Job, JobType, Progress, S3, StepId } from "./types";
 
 // What the place on the internet is called.
 export const CLOUDS = { aws: "아마존 S3", naver: "네이버 클라우드", b2: "백블레이즈 B2", wasabi: "와사비", r2: "클라우드플레어 R2", azure: "마이크로소프트 애저", onedrive: "원드라이브", dropbox: "드롭박스" };
 // What the files and folders of a backup are called: a start of one's own, then the date. No two backups share a start.
-export const FIRST: Record<JobType, string> = { folder: "my-backup-data", perforce: "perforce", svn: "svn", gitea: "gitea", forgejo: "forgejo", gitlab: "gitlab" };
+export const FIRST: Record<JobType, string> = { folder: "my-backup-data", perforce: "perforce", svn: "svn", gitea: "gitea", forgejo: "forgejo", gitlab: "gitlab", docker: "docker", jenkins: "jenkins", oracle: "oracle", postgres: "postgresql", mssql: "mssql", mongodb: "mongodb", mysql: "mysql", mariadb: "mariadb", redis: "redis", sqlite: "sqlite", elasticsearch: "elasticsearch", cassandra: "cassandra" };
 // What the files of a folder are called when nobody says: after the folder. Only a name that was given by itself is replaced.
 export const givenName = (prefix?: string) => /^(my-backup-data|folder)(-\d\d+)?$/.test(prefix ?? "");
 export const folderName = (source: string) => (source.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/[:*?"<>|\x00-\x1f]/g, "").trim().slice(0, 50);
@@ -42,7 +43,7 @@ const whileOff = (server: string, work: Step[], answers = true): Step[] => [
 type Kind = Pick<Job, "type" | "method">;
 const checkpoints = ({ type, method }: Kind) => type === "perforce" && (method ?? "checkpoint") === "checkpoint";
 // In Google Drive: what is more than one file by nature stays one folder there for each backup.
-export const onlyFiles = (job: Kind) => job.type === "gitlab" || (job.type === "svn" && job.method !== "dump") || job.method === "sync" || job.method === "copy";
+export const onlyFiles = (job: Kind) => job.type === "gitlab" || isHeld(job.type) || (job.type === "svn" && job.method !== "dump") || job.method === "sync" || job.method === "copy";
 // A folder that is saved as it is needs nothing made first: with several places it goes to each from where it is.
 export const isStraight = (job: Kind) => job.type === "folder" && job.method !== "zip";
 // Several files that go up as one: they are made first and packed then, so there is room needed for both.
@@ -54,9 +55,9 @@ export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: unkn
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
 // Whether something is switched off for the backup, and what it is called.
-export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "svn" && job.service ? "SVN" : null);
+export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "docker" ? "컨테이너" : job.type === "jenkins" ? "젠킨스" : job.type === "svn" && job.service ? "SVN" : null);
 
-export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more">>): Step[] {
+export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more" | "via" | "extras">>): Step[] {
   if (isMany(job)) return stepsOfMany(job);
   const list = stepsOf(job);
   return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
@@ -72,6 +73,37 @@ function stepsOfMany(job: Parameters<typeof steps>[0]): Step[] {
     ...made.slice(0, made.findIndex((s) => s.id === "drive")).filter((s) => !straight || s.id !== "same").map((s) => (s.id === "same" ? { ...s, about: "지난 백업 뒤로 바뀐 것이 없고 모든 저장 위치의 백업도 그대로이면 여기서 종료" } : s)),
     ...places.map(({ drive }, i): Step => ({ id: `to${i}`, name: `저장 위치 ${i + 1}`, short: drive ? cloudName(drive) : "폴더", about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true })),
   ];
+}
+
+// Each database is saved with the tool that comes with it. It stays on.
+const TOOL: Record<Exclude<Held, "docker" | "jenkins">, [name: string, dump: string, verify: string]> = {
+  oracle: ["Data Pump로 백업", "expdp로 데이터베이스 전체를 덤프로 만들고, 되살릴 수 있는지 impdp로 읽어 본 뒤 이 PC로 가져옴. 서버의 덤프는 삭제", "원본과 가져온 파일이 같은지 확인"],
+  postgres: ["덤프 받아 오기", "pg_dumpall로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
+  mssql: ["데이터베이스마다 백업", "BACKUP DATABASE로 데이터베이스마다 백업 파일을 만들고, RESTORE VERIFYONLY로 검사한 뒤 이 PC로 가져옴. 서버의 백업 파일은 삭제", "원본과 가져온 파일이 같은지 확인"],
+  mongodb: ["덤프 받아 오기", "mongodump로 모든 데이터베이스를 이 PC에 바로 저장. 서버에는 남지 않음. 복제 세트이면 모두 같은 시점의 내용", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
+  mysql: ["덤프 받아 오기", "mysqldump로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
+  mariadb: ["덤프 받아 오기", "mariadb-dump로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
+  redis: ["RDB 파일 받아 오기", "redis-cli로 메모리의 데이터 전체를 RDB 파일로 이 PC에 바로 저장. 서버에는 남지 않음", "RDB 파일이 끝까지 들어 있고 깨진 곳이 없는지 확인"],
+  sqlite: ["데이터베이스 복사", "SQLite가 지원하는 방법으로 복사. 다른 프로그램이 쓰는 중이어도 내용이 서로 맞음. 복사한 파일마다 integrity_check로 검사", "모든 파일의 검사 결과 확인"],
+  elasticsearch: ["스냅샷 만들기", "Elasticsearch가 지원하는 스냅샷으로 모든 인덱스와 설정을 path.repo 폴더에 저장", "가져온 파일을 끝까지 읽어 깨진 곳이 없는지 확인"],
+  cassandra: ["스냅샷 만들기", "nodetool snapshot으로 이 서버의 모든 데이터와 구조를 저장", "가져온 파일을 끝까지 읽어 깨진 곳이 없는지 확인"],
+};
+function heldSteps(job: { type: Held; via?: Job["via"]; extras?: Job["extras"] }): Step[] {
+  const { type } = job;
+  const look = (about: string): Step => ({ id: "look", name: "연결 확인", short: "백업할 수 있는지", about });
+  const verify = (about: string): Step => ({ ...VERIFY_ZIP, name: "백업 파일 검사", about });
+  if (type === "docker") return [look("컨테이너와 볼륨을 확인. 바꾸는 것은 없음"),
+    ...whileOff("컨테이너", [{ id: "dump", name: "볼륨 복사", short: "끈 채로", about: "컨테이너가 쓰는 볼륨과 폴더를 하나씩 압축 파일로 저장. 이 컨테이너만 정지. 원래 꺼져 있던 컨테이너는 켜지 않음", long: true }]),
+    ...(job.extras?.includes("image") ? [{ id: "fetch", name: "이미지 저장", short: "다시 켠 뒤", about: "컨테이너를 만든 이미지와 볼륨 밖에서 바뀐 파일을 압축 파일로 저장", long: true }] as Step[] : []),
+    verify("압축 파일을 끝까지 읽어 깨진 곳이 없는지 확인하고, 컨테이너 설정과 복원 명령을 함께 저장")];
+  if (type === "jenkins") return [look("젠킨스 홈 폴더를 확인. 바꾸는 것은 없음"),
+    ...whileOff("젠킨스", [{ id: "dump", name: "홈 폴더 압축", short: "끈 채로", about: "젠킨스 홈 폴더에서 고른 것을 압축 파일 하나로 만듦. 설정, 작업, 플러그인, 비밀 키는 항상 포함. 진행 중이던 빌드는 중단됨", long: true }], isAway(job)),
+    verify("압축 파일을 끝까지 읽어 깨진 곳이 없는지 확인")];
+  const [name, dump, last] = TOOL[type];
+  return [look(viaOf(job) === "local" && type !== "sqlite" ? "데이터베이스에 연결하고 권한을 확인. 바꾸는 것은 없음" : type === "sqlite" ? "SQLite 파일을 열 수 있는지 확인" : "서버의 데이터베이스에 연결하고 권한을 확인. 바꾸는 것은 없음"),
+    { id: "dump", name, short: `${HELD[type]}는 켜 둔 채로`, about: dump, long: true },
+    ...(type === "elasticsearch" || type === "cassandra" ? [{ id: "fetch", name: "이 PC로 가져오기", short: "만든 파일 받기", about: "스냅샷을 압축 파일로 가져오고 원본과 같은지 확인. 서버의 스냅샷은 삭제", long: true }] as Step[] : []),
+    verify(last)];
 }
 
 function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
@@ -124,6 +156,8 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
     { id: "config", name: "설정과 비밀키 가져오기", short: "되살릴 때 필요", about: "백업 파일에 들어가지 않는 설정과 비밀키(/etc/gitlab)도 따로 가져옴" },
     { id: "compare", name: "원본과 비교", short: "똑같은지", about: "원본과 가져온 파일이 같은지 확인하고 서버의 백업 파일을 지움. 실패해도 지움" }, ...(drive ? uploadFolder : [OLD, SIZE])];
 
+  if (isHeld(type)) return [...heldSteps({ ...job, type }), ...(drive ? uploadFolder : [OLD, SIZE])];
+
   const diff: Step = { id: "diff", name: "바뀐 것 확인", short: "지난번과 비교", about: sync && type === "folder" ? "원본과 \"동기화\" 폴더를 비교. 날짜별로 만들지 않고 폴더 하나만 둠" : "지난 백업 뒤로 바뀐 것이 없으면 여기서 종료" };
   if (type === "folder" && job.latest) {
     const [first, ...rest] = stepsOf({ ...job, latest: undefined });
@@ -147,9 +181,9 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
 }
 
 // What one step works with on this PC or elsewhere, for under it on the card. Empty while that is not filled in.
-export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | "dest" | "tempDir" | "service" | "address" | "healthUrl" | "keep" | "container" | "host" | "more">, id: StepId): string[] {
+export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | "dest" | "tempDir" | "service" | "address" | "healthUrl" | "keep" | "container" | "host" | "more" | "via">, id: StepId): string[] {
   const { type, source, dest, drive } = job;
-  const remote = type === "forgejo" || type === "gitlab";
+  const remote = isAway(job);
   const made = needsTemp(job) ? job.tempDir : dest; // where it is made
   const cloud = cloudName(drive);
   if (id.startsWith("to")) {

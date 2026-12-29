@@ -30,6 +30,17 @@
 | **Gitea** | `gitea dump`. The server is stopped |
 | **Forgejo** | `forgejo dump` over Docker or SSH. The server is stopped |
 | **GitLab** | `gitlab-backup` with settings and secrets, over Docker or SSH. The parts used by people are stopped |
+| **Oracle** | Data Pump (`expdp`) of every open database, read again with `impdp`. The server stays on |
+| **PostgreSQL** | `pg_dumpall`. The server stays on |
+| **MS SQL** | `BACKUP DATABASE` for every database, checked with `RESTORE VERIFYONLY`. The server stays on |
+| **MongoDB** | `mongodump`, of one moment with a replica set. The server stays on |
+| **MySQL, MariaDB** | `mysqldump` or `mariadb-dump` of everything. The server stays on; writing waits only when there are tables without transactions (MyISAM) |
+| **Redis** | RDB file with `redis-cli`. The server stays on. `redis.conf` is not part of it |
+| **SQLite** | Backup function of SQLite for one file, or for all in a folder, each checked with `integrity_check` |
+| **Elasticsearch** | Snapshot into the folder of `path.repo`, which has to be set in `elasticsearch.yml`. The server stays on |
+| **Cassandra** | `nodetool snapshot` of one server. The server stays on. One backup for each server of a cluster |
+| **Jenkins** | Home folder. Settings, jobs, plugins and secrets always; build records, workspaces, logs and caches by choice. Jenkins is stopped, and builds that run are cut off |
+| **Docker** | Every volume of one container, its settings, `restore.txt` with the commands to bring it back, and by choice the image. Only this container is stopped |
 
 - **Server restart:** automatic after the backup, also after a failure or cancellation
 - **SVN service name:** required for stopping the server. Empty only for a repository folder without a server
@@ -45,6 +56,12 @@
 | Gitea | `gitea dump` (recommended) | yes | yes |
 | Forgejo | `forgejo dump` | | |
 | GitLab | `gitlab-backup` | | |
+| Databases | tool of each database | | |
+| Jenkins, Docker | | yes | |
+
+- **Databases, Jenkins and Docker:** on this PC, in Docker on this PC, or on a Linux computer over SSH. SQLite only on this PC
+- **Account of a database:** for a container the one it was made with is used when the fields are empty. A password stays on this PC
+- **Not supported:** containers with `--rm`, containers of Docker Swarm, Cassandra installed on Windows, the lite image of Oracle without `expdp`
 
 - **Gitea ZIP file and uncompressed copy:** only with SQLite. Folders outside of the Gitea folder (repositories, database, LFS) can be added, as many as there are; those in `app.ini` are offered. Each then has its own folder in the backup, with `원래 위치.txt` telling where it belongs
 - **File name:** name and date, for example `perforce-20261228-103000`

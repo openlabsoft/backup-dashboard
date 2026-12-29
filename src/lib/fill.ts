@@ -1,10 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { always, count, isCancel, stopped } from "./cancel";
+import { always, count, isCancel, remark, stopped } from "./cancel";
 import { exec, NoSpace } from "./exec";
 import { onlyParts, partsOf, tellParts } from "./extra";
 import { giteaOff, hash, serviceState, startService, stopService } from "./gitea";
 import { isRoot, windows } from "./platform";
+import { WAYS } from "./databases";
+import { fillContainer, fillJenkins } from "./containers";
+import { isDatabase, viaOf } from "./held";
 import { answers, waitForAnswer } from "./perforce";
 import { backupGitlab, dumpForgejo, lookPower, REMOTE, remoteAnswers, startRemote, stopRemote } from "./remote";
 import { additive, COMMON, copy, STRICT } from "./robocopy";
@@ -151,6 +154,16 @@ export async function fillGitlab(job: Job, folder: string, phase: Phase, mark: M
   const { size } = await fs.stat(backup);
   let done = 0;
   if (original !== (await hash(backup, undefined, (bytes) => count((done += bytes), size)))) throw new Error("가져온 파일이 원본과 다름");
+}
+
+// Databases, containers and Jenkins.
+export async function fillHeld(job: Job, folder: string, phase: Phase, mark: Mark): Promise<void> {
+  const id = job.id.replaceAll("-", "").slice(0, 8);
+  if (isDatabase(job.type)) return remark(await WAYS[job.type].save(job, { dir: folder, phase, id }));
+  if (job.type === "docker") return remark(await fillContainer(job, folder, id, phase, remoteOff(job, phase, mark)));
+  const off = viaOf(job) !== "local" ? remoteOff(job, phase, mark) : (work: () => Promise<void>) =>
+    turnedOff({ name: job.service!, look: () => serviceState(job.service!), stop: () => stopService(job.service!), start: () => startService(job.service!) }, phase, mark, work);
+  return fillJenkins(job, folder, phase, off);
 }
 
 export function stamp() {

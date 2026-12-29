@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
+import { EXTRAS, isAway, isHeld, viaOf } from "@/lib/held";
 import { placesOf } from "@/lib/places";
 import type { JobView, Progress as Now } from "@/lib/types";
 import { Needs } from "./Checkup";
@@ -86,17 +87,24 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
 
 const DAYS = "일월화수목금토";
 
+// What a database, a container or Jenkins is saved as.
+function wayOf({ type, extras }: Pick<JobView, "type" | "extras">) {
+  if (type === "docker" || type === "jenkins") return [type === "docker" ? "볼륨" : "설정", ...EXTRAS[type]!.filter(({ id }) => extras?.includes(id)).map(({ name }) => name)].join(", ");
+  return { oracle: "Data Pump 덤프", postgres: "pg_dumpall 덤프 (압축 파일 하나)", mssql: "데이터베이스마다 백업 파일 하나", mongodb: "mongodump 덤프 (압축 파일 하나)", mysql: "mysqldump 덤프 (압축 파일 하나)", mariadb: "mariadb-dump 덤프 (압축 파일 하나)", redis: "RDB 파일", sqlite: "데이터베이스 파일", elasticsearch: "스냅샷", cassandra: "스냅샷" }[type as string] ?? "";
+}
+
 // What is set for this backup: a name and a value on every line, no sentences.
 function plan(job: JobView): [string, React.ReactNode][] {
   const { method, type } = job;
   const server = serverOf(job);
   const at = job.time ? ` ${clock(job.time)}` : "";
   const every = job.weekdays?.length ? (job.weekdays.length === 7 ? `매일${at}` : `매주 ${[...job.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join("·")}요일${at}`) : job.days === 1 ? `매일${at}` : `${job.days}일마다${at}`;
-  const remote = type === "forgejo" || type === "gitlab";
+  const remote = isAway(job);
   const how = method === "sync" ? "동기화 (원본과 같은 폴더 하나, 바뀐 파일만 복사)"
     : type === "svn" ? (method === "dump" ? "덤프 (저장소마다 파일 하나)" : "저장소 복사 (바뀐 기록만 복사)")
     : type === "forgejo" ? "Forgejo 덤프 (압축 파일 하나)"
     : type === "gitlab" ? "GitLab 백업 파일, 설정, 비밀 키"
+    : isHeld(type) ? wayOf(job)
     : type === "gitea" && (method ?? "dump") === "dump" ? "Gitea 덤프 (압축 파일 하나)"
     : method === "zip" ? "폴더 압축 (압축 파일 하나)"
     : type === "perforce" && (method ?? "checkpoint") === "checkpoint" ? "퍼포스 체크포인트와 파일"
@@ -108,13 +116,13 @@ function plan(job: JobView): [string, React.ReactNode][] {
     ["다음 백업", job.enabled && job.next ? (Date.parse(job.next) <= Date.now() ? "곧 시작" : time(job.next)) : "자동 백업 꺼짐"],
     ["백업 주기", every],
     ["실행 조건", "PC와 백업 대시보드가 켜져 있을 때"],
-    [remote ? "백업할 서버" : "원본 폴더", remote ? (job.via === "ssh" ? job.host : `도커 컨테이너 ${job.container}`) : job.source],
+    [remote ? "백업할 서버" : "원본 폴더", remote ? (viaOf(job) === "ssh" ? [job.host, job.container].filter(Boolean).join(" ") : viaOf(job) === "docker" ? `도커 컨테이너 ${job.container}` : "이 PC") : job.source],
     ...placesOf(job).map(({ dest, drive }, i, places): [string, React.ReactNode] => [places.length > 1 ? `저장 위치 ${i + 1}` : "저장 위치", drive ? (drive.s3 ? `${cloudName(drive)} (${drive.folder})` : "구글 드라이브 API") : dest]),
     ["중간 저장 폴더", needsTemp(job) && job.tempDir ? `${job.tempDir} (백업 후 자동 삭제)` : ""],
     ["백업 방식", how],
     ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개 (초과 시 오래된 백업부터 삭제)`],
     ["삭제된 원본 파일", method !== "sync" ? "" : job.gone === "delete" ? "백업에서도 삭제" : job.gone === "keep" ? "백업에는 유지" : job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일 보관" : `${job.goneDays}일 보관`],
-    ["서버 정지", off ? (server && !long ? `${off}, 마지막 단계에서 잠시 정지 후 자동 시작` : `${off}, 백업 파일 생성 중 정지 후 자동 시작`) : type === "folder" ? "" : "없음 (서비스 이름 미설정)"],
+    ["서버 정지", off ? (server && !long ? `${off}, 마지막 단계에서 잠시 정지 후 자동 시작` : `${off}, 백업 파일 생성 중 정지 후 자동 시작`) : type === "folder" ? "" : isHeld(type) ? "없음" : "없음 (서비스 이름 미설정)"],
   ].filter(([, text]) => text) as [string, React.ReactNode][];
 }
 

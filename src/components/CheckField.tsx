@@ -17,20 +17,21 @@ type Props = {
   type?: JobType; // for "remote", which tests the whole form
   stamp?: string; // a result is dropped when this changes
   connect?: () => Promise<string>; // there while the cloud is not connected: a test connects first. Says how that goes
+  browse?: boolean; // a folder, though the test looks at more than that
   children?: React.ReactNode; // more buttons
 } & React.InputHTMLAttributes<HTMLInputElement>;
 
-const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "program", "p4d", "svnadmin", "file"];
+const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "program", "p4d", "svnadmin", "file", "sqlite", "jenkins"];
 
 // A field with a button that tests what is typed now, saved or not. Folders and files can be opened too.
-export default function CheckField({ text, example, use, job, type, stamp, connect, children, onChange, ...input }: Props) {
+export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, onChange, ...input }: Props) {
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; tone?: string; stamp?: string } | null>(null);
   const [passed, setPassed] = useState<boolean | null>(null); // the last test of what is typed now
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
-  const wantsFile = use === "program" || use === "p4d" || use === "svnadmin" || use === "file";
+  const wantsFile = use === "program" || use === "p4d" || use === "svnadmin" || use === "file" || use === "sqlite";
   const now = said?.stamp === stamp ? said : null;
   const result = now ? passed : null;
 
@@ -41,6 +42,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
       if (box.current?.value !== typed) return;
       setSaid({ text, tone: good ? styles.ok : styles.failed, stamp });
       if (!open) setPassed(good);
+      if (!open && good) box.current?.closest("[data-wrong]")?.removeAttribute("data-wrong"); // right after all
     };
     setBusy(true);
     if (!open || !now) setPassed(null);
@@ -75,7 +77,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
       <div className={styles.head}>
         <label htmlFor={id}><Caption text={text} example={example} /></label>
         {children}
-        {FILES.includes(use) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
+        {(browse || FILES.includes(use)) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
         {opens() && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
         <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={(e) => void test(e.nativeEvent.isTrusted)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
         <p className={now?.tone === styles.failed ? `${styles.failed} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>

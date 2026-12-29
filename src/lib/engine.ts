@@ -20,6 +20,8 @@ import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
+import { isHeld } from "./held";
+import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
 import type { Act, Drive, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
@@ -36,8 +38,8 @@ async function checkSource(job: Job) {
 
 async function run(job: Job, phase: Phase, auto: boolean): Promise<Done> {
   await phase("look");
-  const remote = isRemote(job.type);
-  if (!remote) await checkSource(job);
+  if (isHeld(job.type)) await testHeld(job);
+  else if (!isRemote(job.type)) await checkSource(job);
   const mark: Mark = (stoppedService) => setState(job.id, { stoppedService });
   if (job.type === "gitea") {
     checkSettings(job);
@@ -142,7 +144,8 @@ export async function start(id: string, auto = false): Promise<boolean> {
       list = steps(job);
       current.progress.began = current.progress.since = began;
       current.tell = () => shared.changed?.();
-      const { message, size, count, same, names } = await within(current, () => run(job, phase, auto));
+      const { size, count, same, names, ...done } = await within(current, () => run(job, phase, auto));
+      const message = [done.message, ...current.notes].join(". ");
       const now = new Date().toISOString();
       const durationMs = Date.now() - began;
       const last = current.progress.step;
@@ -232,7 +235,7 @@ function cancelView(id: string): JobView["cancel"] {
 }
 
 // Without what has to stay on this PC.
-const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), connection: connection(drive) });
+const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, connection: connection(drive) });
 
 // While a backup runs, its own files are in the way for a moment.
 const calm = (rooms: Record<string, RoomView>) => Object.fromEntries(Object.entries(rooms).map(([id, r]) => [id, { ...r, short: 0 as const }]));
@@ -258,7 +261,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
   const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
   return jobs.map((full) => {
-    const job: Job = { ...full, tempDir: full.tempDir || tempHome, ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
+    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: full.tempDir || tempHome, ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
     const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));

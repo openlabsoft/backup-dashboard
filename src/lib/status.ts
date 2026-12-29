@@ -6,7 +6,7 @@ import { alsoOf, cloudName, gb, placeName, signsIn } from "./steps";
 import { diskOf } from "./platform";
 import { shared } from "./store";
 import { MIRROR } from "./sync";
-import { isRemote } from "./validate";
+import { isAway } from "./held";
 import type { Job, JobStatus, Probe, RoomView, RunState } from "./types";
 
 export const MARKER = "backup-dashboard.json";
@@ -27,7 +27,7 @@ async function look(job: Job): Promise<Probe> {
   const isFolder = (p: string) => within(fs.stat(p), 5000).then((s) => s.isDirectory(), () => false);
   if (job.drive && !job.drive.s3 && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
   // One elsewhere is tested on the page, and by the backup itself.
-  const missing = async () => { for (const at of isRemote(job.type) ? [] : [job.source, ...alsoOf(job)]) if (!(await isFolder(at))) return at; };
+  const missing = async () => { for (const at of isAway(job) ? [] : [job.source, ...alsoOf(job)]) if (!(await (job.type === "sqlite" ? isThere : isFolder)(at))) return at; };
   if (job.drive) return { missing: await missing(), destOk: true, count: null };
   const root = diskOf(job.dest);
   const [gone, destExists, rootOk] = await Promise.all([missing(), isFolder(job.dest), isFolder(root)]);

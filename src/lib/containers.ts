@@ -1,0 +1,154 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { createGzip } from "node:zlib";
+import { ask, fetchTo } from "./call";
+import { always } from "./cancel";
+import type { Phase } from "./fill";
+import { jenkinsLeft, viaOf } from "./held";
+import { windows } from "./platform";
+import { quote } from "./remote";
+import { readTar, Tar } from "./tar";
+import type { Job } from "./types";
+import { readZip, zipFolder } from "./zip";
+
+// A container is stopped for its backup, so that its files belong together; nothing else is. Docker itself hands out its folders, whatever is installed inside.
+type Mount = { Type: string; Name?: string; Source: string; Destination: string; RW: boolean };
+type Inside = {
+  Id: string; Name: string; Image: string;
+  State: { Running: boolean };
+  Config: { Image: string; Env: string[] | null; Cmd: string[] | null; Entrypoint: string[] | null; User: string; WorkingDir: string; Labels: Record<string, string> | null };
+  HostConfig: { AutoRemove: boolean; NetworkMode: string; Privileged: boolean; RestartPolicy: { Name: string; MaximumRetryCount: number }; PortBindings: Record<string, { HostIp: string; HostPort: string }[] | null> | null; CapAdd: string[] | null };
+  Mounts: Mount[];
+};
+const pack = () => createGzip({ level: 1 });
+const raw = { raw: true };
+
+export async function inspect(job: Job): Promise<{ all: Inside; text: string }> {
+  const text = await ask(job, ["inspect", "--type", "container", job.container!], "컨테이너의 설정을 읽을 수 없음.", raw);
+  const [all] = JSON.parse(text) as [Inside];
+  if (all.HostConfig.AutoRemove) throw new Error("멈추면 지워지는 컨테이너(--rm)라서 백업 불가");
+  if (all.Config.Labels?.["com.docker.swarm.service.name"]) throw new Error("도커 스웜이 관리하는 컨테이너라서 백업 불가. 멈추면 새 컨테이너로 바뀜");
+  return { all, text };
+}
+
+// Parts of the computer itself that a container was let into are not its data.
+const OURS = /^(\/|\/(proc|sys|dev|run|var\/run)(\/.*)?|\/etc\/(localtime|timezone|hosts|resolv\.conf)|.*docker\.sock|\\\\\.\\pipe\\.*)$/i;
+const own = (m: Mount) => (m.Type === "volume" || m.Type === "bind") && !OURS.test(m.Source.replace(/^\/\//, "/"));
+
+// Others that are on and may write to the same volume.
+async function sharing(job: Job, all: Inside) {
+  const names = new Set<string>();
+  for (const m of all.Mounts.filter((one) => own(one) && one.Type === "volume" && one.Name)) {
+    const ids = (await ask(job, ["ps", "-q", "--no-trunc", "--filter", `volume=${m.Name}`], "", raw)).split(/\s+/).filter((id) => id && id !== all.Id);
+    if (!ids.length) continue;
+    for (const other of JSON.parse(await ask(job, ["inspect", ...ids], "", raw)) as Inside[]) if (other.Mounts.some((o) => o.Name === m.Name && o.RW)) names.add(other.Name.slice(1));
+  }
+  return [...names];
+}
+
+export async function testContainer(job: Job): Promise<string> {
+  const { all } = await inspect(job);
+  const mounts = all.Mounts.filter(own), left = all.Mounts.length - mounts.length, others = await sharing(job, all);
+  if (!mounts.length && !job.extras?.includes("image")) throw new Error("볼륨이 없는 컨테이너. 이미지를 빼면 백업할 것이 없음");
+  return [`정상 (볼륨과 폴더 ${mounts.length}개${left ? `, 제외 ${left}개` : ""})`, others.length && `같은 볼륨을 쓰는 다른 컨테이너: ${others.join(", ")}`].filter(Boolean).join(". ");
+}
+
+export const isOn = async (job: Job) => (await inspect(job)).all.State.Running;
+
+const parent = (at: string) => path.posix.dirname(at.replace(/\/+$/, "") || "/");
+
+// How to make it again, to be copied line by line.
+function recipe(job: Job, all: Inside, image: string | undefined, files: { mount: Mount; file: string }[]) {
+  const q = windows && viaOf(job) === "docker" ? (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : `"${s.replace(/(["\\])/g, "\\$1")}"`) : (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : quote(s));
+  const { Config: c, HostConfig: h } = all, name = all.Name.slice(1), from = image ?? c.Image;
+  const at = (m: Mount, free: boolean) => ["-v", q(`${m.Type === "volume" ? m.Name : m.Source}:${m.Destination}${m.RW || free ? "" : ":ro"}`)];
+  const net = h.NetworkMode && !["default", "bridge"].includes(h.NetworkMode) ? h.NetworkMode : "";
+  const ports = Object.entries(h.PortBindings ?? {}).flatMap(([inside, all]) => (all ?? []).flatMap(({ HostIp, HostPort }) => ["-p", q(`${HostIp ? `${HostIp}:` : ""}${HostPort}:${inside}`)]));
+  const [entry, ...words] = c.Entrypoint ?? [];
+  const set = image ? [] : [...(c.Env ?? []).flatMap((e) => ["-e", q(e)]), ...(c.User ? ["-u", q(c.User)] : []), ...(c.WorkingDir ? ["-w", q(c.WorkingDir)] : []), ...(entry ? ["--entrypoint", q(entry)] : [])];
+  const run = image ? [] : [...words, ...(c.Cmd ?? [])].map(q);
+  const restart = h.RestartPolicy?.Name && h.RestartPolicy.Name !== "no" ? ["--restart", h.RestartPolicy.Name + (h.RestartPolicy.MaximumRetryCount ? `:${h.RestartPolicy.MaximumRetryCount}` : "")] : [];
+  const compose = c.Labels?.["com.docker.compose.project.config_files"];
+  const helper = `${name}-restore`;
+  return [
+    `# ${name}`,
+    ...(compose ? [`# docker compose: ${compose}`] : []),
+    ...(image ? ["docker load -i image.tar.gz"] : []),
+    ...(files.length ? [["docker create --name", q(helper), ...files.flatMap(({ mount }) => at(mount, true)), q(from)].join(" "),
+      ...files.map(({ mount, file }) => `docker cp - ${q(`${helper}:${parent(mount.Destination)}`)} < ${file}`), `docker rm ${q(helper)}`] : []),
+    ...(net && !["host", "none"].includes(net) && !net.startsWith("container:") ? [`docker network create ${q(net)}`] : []),
+    ["docker create --name", q(name), ...restart, ...(net ? ["--network", q(net)] : []), ...(h.Privileged ? ["--privileged"] : []), ...(h.CapAdd ?? []).flatMap((one) => ["--cap-add", one]), ...ports, ...all.Mounts.filter((m) => m.Type === "volume" || m.Type === "bind").flatMap((m) => at(m, false)), ...set, q(from), ...run].join(" "),
+    `docker start ${q(name)}`, "",
+  ].join("\n");
+}
+
+type Off = (work: () => Promise<void>) => Promise<void>;
+export async function fillContainer(job: Job, dir: string, id: string, phase: Phase, off: Off): Promise<string> {
+  const { all, text } = await inspect(job);
+  const wanted = job.extras?.includes("image"), mounts = all.Mounts.filter(own), others = await sharing(job, all);
+  const image = `backup-dashboard/${all.Name.slice(1).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "container"}:${id}`;
+  const files = mounts.map((mount, i) => ({ mount, file: `data-${String(i + 1).padStart(2, "0")}.tar.gz` }));
+  const tars = new Map<string, Tar>();
+  const tidy = () => ask(job, ["image", "rm", image], "", raw).then(() => {}, () => {}); // only its name and what is in no other image
+  const work = async () => {
+    await phase("dump");
+    if (wanted) await ask(job, ["commit", all.Id, image], "컨테이너를 이미지로 만들지 못함.", raw);
+    for (const { mount, file } of files) {
+      const tar = new Tar();
+      await fetchTo(job, ["cp", `${all.Id}:${mount.Destination}`, "-"], path.join(dir, file), `"${mount.Destination}" 볼륨을 복사하지 못함.`, [tar, pack()], raw);
+      tars.set(file, tar);
+    }
+  };
+  await tidy();
+  try {
+    await (all.State.Running ? off(work) : work()); // one that was off stays off
+    if (wanted) {
+      await phase("fetch");
+      const tar = new Tar();
+      await fetchTo(job, ["save", image], path.join(dir, "image.tar.gz"), "이미지를 저장하지 못함.", [tar, pack()], raw);
+      tars.set("image.tar.gz", tar);
+    }
+  } finally {
+    await always(tidy);
+  }
+  await fs.writeFile(path.join(dir, "container.json"), text);
+  await fs.writeFile(path.join(dir, "restore.txt"), recipe(job, all, wanted ? image : undefined, files));
+  await phase("verify");
+  for (const [file, tar] of tars) await readTar(path.join(dir, file), tar);
+  return others.length ? `같은 볼륨을 쓰는 ${others.join(", ")} 컨테이너는 켜져 있어서, 그동안 바뀐 파일은 섞일 수 있음` : "";
+}
+
+const HOME = "연결됐지만 젠킨스 홈 폴더가 아님. config.xml이 없음";
+export async function testJenkins(job: Job): Promise<string> {
+  if (viaOf(job) === "local") {
+    const names = await fs.readdir(job.source).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === "ENOENT" ? "폴더가 없음" : `폴더를 읽을 수 없음. (${e.code})`); });
+    if (!names.includes("config.xml")) throw new Error("젠킨스 홈 폴더가 아님. config.xml이 없음");
+    return "정상";
+  }
+  if (job.container) await inspect(job);
+  await ask(job, ["test", "-f", `${job.remotePath}/config.xml`], HOME);
+  return "정상";
+}
+export async function fillJenkins(job: Job, dir: string, phase: Phase, off: Off) {
+  const leave = jenkinsLeft(job.extras);
+  if (viaOf(job) === "local") {
+    const file = path.join(dir, "jenkins-home.zip");
+    let count = 0;
+    await off(async () => { await phase("dump"); count = await zipFolder(job.source, file, leave); });
+    await phase("verify");
+    return readZip(file, { count });
+  }
+  const file = path.join(dir, "jenkins-home.tar.gz"), home = job.remotePath!.replace(/\/+$/, "");
+  const top = job.container ? `${path.posix.basename(home)}/` : "";
+  const tar = new Tar((name) => name.startsWith(top) && leave(name.slice(top.length)));
+  const id = job.container && (await inspect(job)).all.Id;
+  const work = async () => {
+    await phase("dump");
+    if (id) await fetchTo(job, ["cp", `${id}:${home}`, "-"], file, "젠킨스 홈 폴더를 복사하지 못함.", [tar, pack()], raw);
+    else await fetchTo(job, ["tar", "-cf", "-", "-C", home, "."], file, "젠킨스 홈 폴더를 복사하지 못함.", [tar, pack()]);
+  };
+  await (job.container && !(await isOn(job)) ? work() : off(work));
+  if (!tar.top.has(`${top}config.xml`)) throw new Error("백업에 젠킨스 설정(config.xml)이 없음");
+  await phase("verify");
+  await readTar(file, tar);
+}

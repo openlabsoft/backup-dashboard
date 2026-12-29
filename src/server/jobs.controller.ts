@@ -6,6 +6,7 @@ import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
+import { type Held, HELD } from "../lib/held";
 import { FIRST, fileOf } from "../lib/steps";
 import { beginLogin, finishLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
@@ -16,14 +17,15 @@ import { asDownload } from "./as-download";
 import { checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 // A backup is added first and filled in later. The name each kind starts with.
-const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab" };
-const NUMBERED: Record<JobType, (n: string) => string> = { folder: (n) => `일반 폴더 ${n}`, perforce: (n) => `퍼포스 ${n}`, svn: (n) => `SVN ${n}`, gitea: (n) => `Gitea ${n}`, forgejo: (n) => `Forgejo ${n}`, gitlab: (n) => `GitLab ${n}` };
+const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab", ...HELD };
+const NUMBERED: Record<JobType, (n: string) => string> = { folder: (n) => `일반 폴더 ${n}`, perforce: (n) => `퍼포스 ${n}`, svn: (n) => `SVN ${n}`, gitea: (n) => `Gitea ${n}`, forgejo: (n) => `Forgejo ${n}`, gitlab: (n) => `GitLab ${n}`, ...(Object.fromEntries(Object.entries(HELD).map(([type, name]) => [type, (n: string) => `${name} ${n}`])) as Record<Held, (n: string) => string>) };
 const OK = { ok: true };
 
 // What was changed in the settings, in words.
 const PARTS: [string, (keyof Job)[]][] = [
   ["이름", ["name"]],
-  ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath"]],
+  ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath", "user", "password", "dbPort", "instance"]],
+  ["함께 백업할 것", ["extras"]],
   ["저장할 위치", ["dest", "drive", "more"]],
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
@@ -32,7 +34,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["깃, SVN 최신으로", ["latest"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes", "wait"]],
   ["백업 파일 최대 보관 개수", ["keep"]],
-  ["서버 설정", ["program", "service", "configFile", "healthUrl", "prefix", "tempDir"]],
+  ["서버 설정", ["program", "tools", "service", "configFile", "healthUrl", "prefix", "tempDir"]],
 ];
 function changes(old: Job, job: Job) {
   const same = (key: keyof Job) => JSON.stringify(old[key] ?? "") === JSON.stringify(job[key] ?? "");
@@ -101,7 +103,7 @@ export class JobsController {
       const state = d.state[id];
       if (state) {
         // Other files or another original: all places get the next one. What was known of a place goes with it.
-        if (job.method !== old.method || JSON.stringify([job.skip, job.also]) !== JSON.stringify([old.skip, old.also])) delete state.round;
+        if (job.method !== old.method || JSON.stringify([job.skip, job.also, job.extras]) !== JSON.stringify([old.skip, old.also, old.extras])) delete state.round;
         const where = (j: Job) => new Map(placesOf(j).map((p) => [p.id, p.drive?.folder ?? p.dest]));
         const now = where(job), before = where(old);
         const gone = (at: string) => now.get(at) !== before.get(at);

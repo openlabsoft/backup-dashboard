@@ -17,7 +17,8 @@ const SCOPE = "https://www.googleapis.com/auth/drive";
 
 const random = () => randomBytes(32).toString("base64url");
 
-type Tokens = { access_token: string; refresh_token?: string; expires_in: number; scope?: string };
+type Tokens = { access_token: string; refresh_token?: string; expires_in: number; scope?: string; refresh_token_expires_in?: number };
+const endOf = (t: Tokens) => (t.refresh_token_expires_in ? new Date(Date.now() + t.refresh_token_expires_in * 1000).toISOString() : undefined);
 
 export class Refused extends Error {
   constructor(public code: string) {
@@ -96,8 +97,8 @@ export async function finishLogin(query: URLSearchParams) {
   await update((d) => {
     const drive = find(d.jobs);
     // Others that used the same connection, or have the same client and none yet, use this one too.
-    for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === drive.clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { refreshToken, scope: SCOPE, expired: undefined });
-    Object.assign(drive, { refreshToken, scope: SCOPE, expired: undefined });
+    for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === drive.clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
+    Object.assign(drive, { refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
     addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 연결 완료");
   });
   remember(refreshToken, tokens);
@@ -116,6 +117,8 @@ export async function accessToken(job: Job): Promise<string> {
   try {
     const tokens = await askTokens(job.drive, { grant_type: "refresh_token", refresh_token: refreshToken });
     remember(refreshToken, tokens);
+    const ends = endOf(tokens);
+    if (ends && !job.drive.ends) await update((d) => { for (const drive of drivesOf(d.jobs)) if (drive.refreshToken === refreshToken) drive.ends = ends; });
     return tokens.access_token;
   } catch (e) {
     if (e instanceof Refused) {

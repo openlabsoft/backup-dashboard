@@ -124,7 +124,7 @@
 
 .job { position: relative; box-shadow: var(--lift); }
 /* A card that was just added: it pops up, then its mark does. */
-.badges { position: absolute; z-index: 2; top: -10px; left: -10px; display: flex; gap: 5px; }
+.badges { position: absolute; z-index: 2; top: -14px; left: -10px; display: flex; gap: 5px; }
 .new { padding: 3px 11px; border-radius: 99px; background: linear-gradient(120deg, #ff6b8b, #ff9a4d); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 3px 10px rgb(255 107 107 / 0.4); transform: rotate(-6deg); }
 .main .badges button { padding: 3px 11px; border-radius: 99px; color: #fff; font-weight: 800; transition: transform 0.15s; }
 .main .badges button:hover { transform: rotate(-6deg) scale(1.1); }
@@ -606,3 +606,6 @@
 .sweep { align-items: center; justify-content: flex-end; margin: 10px 0; font-size: 0.88rem; }
 .mistakes { display: grid; gap: 6px; padding-inline-start: 1.3em; color: var(--failed); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .needs { color: var(--soft); font-weight: 500; }
+.along { display: grid; gap: 8px; }
+.along > b { font-size: 0.9rem; }
+.main .form .ends { border: 1.5px solid light-dark(#a34a00, #f0ad5e); background: transparent; color: light-dark(#a34a00, #f0ad5e); }

@@ -38,12 +38,12 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
   function values() {
     const { current } = form;
     const more = [...current!.querySelectorAll<HTMLElement>("[data-place]")].map((box) => ({ id: box.dataset.place, ...valuesIn(current!, box) }));
-    return { ...valuesIn(current!, null), weekdays: new FormData(current!).getAll("weekdays"), more };
+    return { ...valuesIn(current!, null), weekdays: new FormData(current!).getAll("weekdays"), extras: new FormData(current!).getAll("extras"), more };
   }
   async function keep() {
     await onKeep(values());
     setKept(true);
-    for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey]")) box.value = ""; // saved, and never shown again
+    for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey], [name=password]")) box.value = ""; // saved, and never shown again
     before.current = filled();
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {

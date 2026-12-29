@@ -1,9 +1,11 @@
+import { placesOf } from "@/lib/places";
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { Heading, Info, Switch } from "./Card";
 import { type Checked, Checkup, Faults, Todo } from "./Checkup";
 import Eggs from "./Eggs";
 import { Sign } from "./Icon";
+import { Ends } from "./Keys";
 import { nameOf } from "./kinds";
 import Log from "./Log";
 import { may } from "./me";
@@ -44,6 +46,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
   const bad = problems.length > 0;
   const tight = Math.max(0, ...Object.values(job.rooms ?? {}).map((r) => r.short));
+  const ends = placesOf(job).flatMap(({ drive }) => (drive?.ends && drive.connection === "ok" ? [drive.ends] : [])).sort()[0];
   const fresh = job.draft && !job.log.length;
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
   const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
@@ -52,11 +55,12 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       <div className={styles.badges}>
         {added && <span className={styles.new}>NEW</span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
+        {ends && <Ends ends={ends} className={`${styles.new} ${styles.need} ${styles.tight}`} />}
         {(bad || job.draft) && (may("edit")
           ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" onClick={onSettings}>{bad ? "BAD" : "설정 필요"}</button>
           : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
       </div>
-      {may("edit") && <Checkup job={job} busy={busy} onChecked={onChecked} />}
+      {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
       <div className={`${styles.title} ${short ? styles.line : ""}`}>
         <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
         {short && <Brief job={job} wrong={problems} />}

@@ -40,7 +40,7 @@ const brief = (say: Say, j: JobView) => ({
 
 function build(level: "view" | "edit") {
   const server = new McpServer({ name: "backup-dashboard", version: "1.0.0" }, {
-    instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab) and folders on one PC. A real backup of any of these servers stops it for a while and starts it again, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. To set one up: find_servers or list_folders, then add_backup; it tells what is still missing. When the person did not say where to save, look at the disks with list_folders and ask. Passwords, keys and connecting a cloud belong on the page: never ask for them.",
+    instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab), databases, Jenkins, Docker containers and folders on one PC. Databases stay on. If a database asks for a password, the person types it on the page: never ask for it. A real backup of any repository server, Jenkins or a container stops it for a while and starts it again, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. To set one up: find_servers or list_folders, then add_backup; it tells what is still missing. When the person did not say where to save, look at the disks with list_folders and ask. Passwords, keys and connecting a cloud belong on the page: never ask for them.",
   });
   const tool = <S extends z.ZodObject>(name: string, description: string, inputSchema: S, annotations: Record<string, boolean>, work: (input: z.infer<S>, say: Say) => Promise<unknown>) =>
     server.registerTool(name, { description, inputSchema, annotations }, (async (input: z.infer<S>) => {
@@ -64,7 +64,7 @@ function build(level: "view" | "edit") {
   tool("get_log", "Finished runs of one backup, newest first, with the reason of every failure.", which.extend({ limit: z.number().int().min(1).max(100).default(20) }), LOOKS, async ({ backup, limit }, say) => (await readHistory((await find(backup)).id)).slice(0, limit).map((e) => entry(say, e)));
   if (level === "view") return server;
 
-  tool("find_servers", "Perforce, Gitea or SVN servers that are installed on this PC, with their settings.", z.object({ kind: z.enum(["perforce", "gitea", "svn"]) }), LOOKS, async ({ kind }) => findServers(kind));
+  tool("find_servers", "Perforce, Gitea or SVN servers, databases, Jenkins and Docker containers that are on this PC, with their settings.", z.object({ kind: z.enum(KINDS).exclude(["folder", "sqlite"]) }), LOOKS, async ({ kind }) => findServers(kind));
   tool("list_folders", "The folders inside a folder of this PC. Without a path: the disks.", z.object({ path: z.string().default("") }), LOOKS, async ({ path }) => { const { at, items } = await browse(path && folder(path, "폴더"), false); return { at, folders: items.slice(0, 500).map((i) => i.path) }; });
 
   const DOES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };

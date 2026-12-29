@@ -32,6 +32,17 @@
 | **Gitea** | 서비스를 끄고 `gitea dump`를 만든 뒤, 다시 켜고 응답할 때까지 확인합니다 |
 | **Forgejo** | 도커나 SSH로 Forgejo를 끄고 `forgejo dump`를 만들어 가져온 뒤, 다시 켭니다 |
 | **GitLab** | 사람들이 쓰는 부분을 끄고 `gitlab-backup`을 만든 뒤 다시 켭니다. 설정과 비밀키까지 넣습니다. 이것이 없으면 되살릴 수 없습니다 |
+| **오라클** | 열려 있는 데이터베이스마다 Data Pump(`expdp`)로 덤프를 만들고 `impdp`로 다시 읽어 확인. 서버 정지 없음 |
+| **PostgreSQL** | `pg_dumpall`. 서버 정지 없음 |
+| **MS SQL** | 데이터베이스마다 `BACKUP DATABASE`, `RESTORE VERIFYONLY`로 검사. 서버 정지 없음 |
+| **MongoDB** | `mongodump`. 복제 세트이면 모두 같은 시점. 서버 정지 없음 |
+| **MySQL, MariaDB** | `mysqldump`, `mariadb-dump`로 전체. 서버 정지 없음. 트랜잭션을 지원하지 않는 테이블(MyISAM)이 있을 때만 쓰기 대기 |
+| **Redis** | `redis-cli`로 RDB 파일. 서버 정지 없음. `redis.conf`는 포함되지 않음 |
+| **SQLite** | 파일 하나 또는 폴더 안의 모든 SQLite 파일. SQLite의 백업 기능으로 복사하고 `integrity_check`로 검사 |
+| **Elasticsearch** | `path.repo` 폴더에 스냅샷. `elasticsearch.yml`에 `path.repo` 설정 필요. 서버 정지 없음 |
+| **Cassandra** | 서버 한 대의 `nodetool snapshot`. 서버가 여러 대이면 서버마다 백업 하나. 서버 정지 없음 |
+| **젠킨스** | 홈 폴더. 설정, 작업, 플러그인, 비밀 키는 항상 포함. 빌드 기록, 작업 공간, 로그와 캐시는 선택. 젠킨스 정지, 진행 중이던 빌드는 중단됨 |
+| **도커** | 컨테이너 하나의 볼륨과 설정, 복원 명령(`restore.txt`), 선택하면 이미지까지. 이 컨테이너만 정지 |
 
 카드마다 되살리는 순서도 나옵니다.
 
@@ -245,6 +256,7 @@ PC에서 파일을 직접 고쳤다면 먼저 커밋해서 자기 포크에 푸�
 - `src/lib/bucket.ts`, `bucket-folder.ts`: 버킷에 올리기. `s3.ts`는 S3 방식, `azure.ts`는 애저, `onedrive.ts`는 원드라이브, `dropbox.ts`는 드롭박스, `signin.ts`는 그 둘의 로그인, `sums.ts`는 그 둘이 쓰는 검사값
 - `src/lib/svn.ts`: SVN 백업
 - `src/lib/remote.ts`: Forgejo와 GitLab 연결과 백업
+- `src/lib/held.ts`, `databases.ts`, `containers.ts`: 데이터베이스, 도커, 젠킨스 백업. `call.ts`는 이 PC, 컨테이너, SSH에서 명령 실행, `tar.ts`는 묶음 파일 검사
 - `src/lib/perforce.ts`: 퍼포스 확인 (백업 순서는 `fill.ts`의 `fillPerforce`)
 - `src/lib/gitea.ts`: Gitea 백업 순서, 서비스 끄고 켜기
 - `src/lib/version.ts`, `run.mjs`: 버전업. `run.mjs`가 설치하고 만들고 켭니다

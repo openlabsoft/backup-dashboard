@@ -2,9 +2,10 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { commit, sleep } from "./cancel";
-import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, whileOff, zipStamp } from "./fill";
+import { type Done, fillForgejo, fillGitlab, fillHeld, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, whileOff, zipStamp } from "./fill";
 import { zipStart } from "./filename";
 import { partsOf } from "./extra";
+import { isHeld } from "./held";
 import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
 import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder, STRICT } from "./robocopy";
@@ -180,8 +181,9 @@ async function runForgejo(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   return keepZip(job, marker, work, phase);
 }
 
-async function runGitlab(job: Job, phase: Phase, mark: Mark): Promise<Done> {
-  const { marker, work } = await fromNothing(job, false, (folder) => fillGitlab(job, folder, phase, mark));
+// GitLab, databases, containers and Jenkins: a folder with what was made for it.
+async function runMade(job: Job, phase: Phase, mark: Mark): Promise<Done> {
+  const { marker, work } = await fromNothing(job, false, (folder) => (isHeld(job.type) ? fillHeld : fillGitlab)(job, folder, phase, mark));
   return keepFolder(job, marker, work, phase);
 }
 
@@ -203,7 +205,7 @@ async function runGitea(job: Job, phase: Phase, mark: Mark): Promise<Done> {
 // Every way of backing up to a disk. The rest of it is for folders with a date, of which the oldest is brought up to date when there are enough.
 export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   if (job.type === "forgejo") return runForgejo(job, phase, mark);
-  if (job.type === "gitlab") return runGitlab(job, phase, mark);
+  if (job.type === "gitlab" || isHeld(job.type)) return runMade(job, phase, mark);
   if (job.type === "gitea" && byItself(job)) return runGitea(job, phase, mark);
   if (job.method === "sync") return runSync(job, phase, mark);
   if (job.method === "zip") return runZip(job, phase, mark);

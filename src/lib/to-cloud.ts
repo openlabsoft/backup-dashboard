@@ -5,9 +5,10 @@ import { saveFolderToBucket } from "./bucket-folder";
 import { check } from "./cancel";
 import { checkDrive, intact, saveToDrive } from "./drive";
 import { type How, saveFolderToDrive } from "./drive-folder";
-import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, svnOff, whileOff, zipStamp } from "./fill";
+import { type Done, fillForgejo, fillGitlab, fillHeld, fillPerforce, fillServer, type Mark, type Phase, svnOff, whileOff, zipStamp } from "./fill";
 import { cloudStart } from "./filename";
 import { backupGitea, inTemp } from "./gitea";
+import { isHeld } from "./held";
 import { cloudName, needsTemp, packsTwice } from "./steps";
 import { checkSvn, dump, findRepos, hotcopy } from "./svn";
 import { MIRROR } from "./sync";
@@ -49,7 +50,8 @@ export async function sendZip(job: Job, zip: string, phase: Phase, print?: strin
 export async function makeFolder(job: Job, work: string, phase: Phase, mark: Mark): Promise<How | undefined> {
   const { type, method } = job;
   await fs.mkdir(work);
-  if (type === "gitlab") await fillGitlab(job, work, phase, mark);
+  if (isHeld(type)) await fillHeld(job, work, phase, mark);
+  else if (type === "gitlab") await fillGitlab(job, work, phase, mark);
   else if (type === "svn") {
     await (method === "dump" ? dump : hotcopy)(job.program, job.source, work, phase, svnOff(job, phase, mark));
     if (method === "dump") return;

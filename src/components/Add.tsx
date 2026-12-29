@@ -1,62 +1,65 @@
 import { useEffect, useRef, useState } from "react";
 import type { JobType, PcView } from "@/lib/types";
+import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Icon, { Sign } from "./Icon";
-import { TYPE_NAME, TYPES } from "./kinds";
+import { ALSO, GROUPS, TYPE_NAME } from "./kinds";
+import { at } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
 import Popup from "./Popup";
 
-// The add button with the kinds in a small popup right below it. Closes on a choice, a click elsewhere or Escape.
-// With several PCs it is a popup of two halves: the PC first, then the kind. `first`: the only PC that is shown on the page.
+const plain = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
+
+// The add button with a window of the kinds, in groups. With several PCs the PC comes first. `first`: the only PC that is shown on the page.
 export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: string | null; onPick: (type: JobType, pc: string) => void }) {
   const several = pcs.length > 1;
   const [pc, setPc] = useState<string | null>(null);
-  const on = pcs.find((p) => p.id === pc && p.online);
+  const on = several ? pcs.find((p) => p.id === pc && p.online) : { id: "", name: "" };
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
+  const [word, setWord] = useState("");
+  // Which kinds are installed there. Known a moment after the window opens; nothing moves for it.
+  const [there, setThere] = useState<Record<string, JobType[]>>({});
+  const asked = useRef(new Set<string>());
+  const id = open ? on?.id : undefined;
   useEffect(() => {
-    if (!open || several) return;
-    const outside = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open, several]);
+    if (id === undefined || asked.current.has(id)) return;
+    asked.current.add(id);
+    ask<{ types: JobType[] }>(at(id, "/api/check/present"), "POST").then(({ types }) => setThere((all) => ({ ...all, [id]: types })), () => asked.current.delete(id)); // one with an older version does not know
+  }, [id]);
+  const start = () => { asked.current.clear(); setPc(first); setWord(""); setOpen(true); };
+  const wanted = plain(word);
+  const groups = GROUPS.map(({ name, types }) => ({ name, types: types.filter((type) => !wanted || plain(`${TYPE_NAME[type]} ${ALSO[type]} ${name}`).includes(wanted)) })).filter(({ types }) => types.length);
+  const search = <label className={look.seek}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder="검색" aria-label="백업 종류 검색" /><Sign of="search" /></label>;
+  const kinds = (
+    <div className={look.kinds}>
+      {groups.map(({ name, types }) => (
+        <section key={name} aria-label={name}>
+          <h4>{name}</h4>
+          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} disabled={!on} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b>{on && there[on.id]?.includes(type) && <em>설치되어 있음</em>}</button>)}</div>
+        </section>
+      ))}
+      {!groups.length && <p className={styles.soft}>검색 결과 없음</p>}
+    </div>
+  );
 
   return (
-    <div className={styles.add} ref={box}>
-      <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => { setPc(first); setOpen(!open); }}>+ 백업 추가</button>
-      {open && !several && (
-        <div className={styles.pick}>
-          {TYPES.map((type) => (
-            <button key={type} className={type === "gitea" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type, ""); }}><Icon type={type} />{TYPE_NAME[type]}</button>
-          ))}
-        </div>
-      )}
-      {open && several && (
-        <Popup wide title="백업 추가" sign="pc" onClose={() => setOpen(false)}>
-          <div className={look.halves}>
-            <section aria-label="백업할 PC">
-              <h3><i>1</i>백업할 PC</h3>
-              <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} disabled={!p.online} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
-            </section>
-            <section aria-label="백업 종류" data-off={!on || undefined}>
-              <h3><i>2</i>백업 종류{on && <span className={look.onto} title={on.name}><Sign of="pc" /><span>{on.name}</span></span>}</h3>
-              <div>{TYPES.map((type) => <button key={type} type="button" className={look.half} disabled={!on} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b></button>)}</div>
-            </section>
-          </div>
+    <div className={styles.add}>
+      <button data-tour="add" className={styles.primary} aria-haspopup="dialog" onClick={start}>+ 백업 추가</button>
+      {open && (
+        <Popup wide title="백업 추가" sign="add" onClose={() => setOpen(false)}>
+          {several ? (
+            <div className={`${look.halves} ${look.uneven}`}>
+              <section aria-label="백업할 PC">
+                <h3><i>1</i>백업할 PC</h3>
+                <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} disabled={!p.online} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
+              </section>
+              <section aria-label="백업 종류" data-off={!on || undefined}>
+                <h3><i>2</i>백업 종류{search}</h3>
+                {kinds}
+              </section>
+            </div>
+          ) : <div className={`${look.halves} ${look.single}`}><section aria-label="백업 종류"><h3>백업 종류{search}</h3>{kinds}</section></div>}
         </Popup>
       )}
     </div>

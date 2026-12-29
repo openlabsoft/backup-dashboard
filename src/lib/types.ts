@@ -1,9 +1,10 @@
+import type { Extra, Held } from "./held";
 import type { Limits } from "./limits";
 // What a test button looks at: a folder read from or written to, a file, a service, a server or web address, the Google client, a Drive folder.
 export type PathUse = "folder" | "gitea" | "perforce" | "svn" | "save" | "program" | "p4d" | "svnadmin" | "file";
-export type CheckUse = PathUse | "service" | "address" | "health" | "client" | "drive" | "s3" | "prefix" | "remote";
+export type CheckUse = PathUse | "service" | "address" | "health" | "client" | "drive" | "s3" | "prefix" | "remote" | "sqlite" | "jenkins" | "container";
 
-export type JobType = "folder" | "perforce" | "svn" | "gitea" | "forgejo" | "gitlab";
+export type JobType = "folder" | "perforce" | "svn" | "gitea" | "forgejo" | "gitlab" | Held;
 
 // A place on the internet that is not Google's: Amazon S3, others that work the same way, Microsoft Azure, or OneDrive and Dropbox, where one signs in.
 export type S3 = {
@@ -29,6 +30,7 @@ export type Drive = {
   refreshToken?: string; // the connection to Google; kept on this PC, never sent to the page
   scope?: string; // what the connection may do; an older, narrower one does not count
   expired?: boolean; // Google no longer accepts it
+  ends?: string; // when Google will end the connection by itself: an app that is still being tested gets seven days
   connection?: "none" | "ok" | "expired"; // only in what the page gets
 };
 
@@ -45,13 +47,20 @@ export type JobInput = {
   dest: string; // empty when drive is set
   drive?: Drive;
   more?: { id: string; dest: string; drive?: Drive }[]; // where it goes as well; see places.ts
-  // Forgejo and GitLab.
-  via?: "docker" | "ssh"; // Docker on this PC, or a Linux computer
+  // Forgejo, GitLab, and what is in held.ts.
+  via?: "local" | "docker" | "ssh"; // installed on this PC, in Docker on this PC, or on a Linux computer
   container?: string; // may be empty with ssh: installed there without Docker
   host?: string; // user@computer
   port?: number;
   keyFile?: string; // on this PC; empty: the key of the account this runs as
   remotePath?: string; // there: app.ini of Forgejo, or the folder GitLab writes its backups to
+  user?: string; // of a database; empty: what the container was made with, or the usual one
+  password?: string; // kept on this PC, never sent to the page
+  hasPassword?: boolean; // only in what the page gets
+  dbPort?: number; // empty: the usual one
+  instance?: string; // MS SQL on this PC: the name of the instance
+  tools?: string; // the folder with the programs of the database; empty: looked for
+  extras?: Extra[]; // what goes along; see EXTRAS in held.ts
   also?: string[]; // gitea: folders outside of its own that belong to it; see alsoOf in steps.ts
   tempDir?: string; // where a backup is made before it goes to its place; see needsTemp in steps.ts
   // Gitea only.
@@ -193,4 +202,4 @@ export type JobView = Job & {
 };
 
 export type System = "windows" | "mac" | "linux"; // what the PC with the dashboard runs
-export type Found = { title: string; values: Partial<Record<"service" | "source" | "address" | "program" | "configFile" | "healthUrl", string>> }; // a server that is on this PC: what to put into the fields of its settings
+export type Found = { title: string; values: Partial<Record<"service" | "source" | "address" | "program" | "configFile" | "healthUrl" | "via" | "container" | "instance" | "tools" | "remotePath", string>> }; // a server that is on this PC: what to put into the fields of its settings

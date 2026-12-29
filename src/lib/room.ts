@@ -7,7 +7,7 @@ import { placesOf, spread } from "./places";
 import { alsoOf, needsTemp, packsTwice, signsIn } from "./steps";
 import { read, shared, tempHome } from "./store";
 import type { Job, Room, RoomView, RunState } from "./types";
-import { isRemote } from "./validate";
+import { isAway } from "./held";
 import { walk } from "./zip";
 
 // How much room there is where a backup goes and where it is made, and whether that is enough for the next ones.
@@ -79,7 +79,7 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
   const size = state?.size ?? null;
   const each = spread(full);
   // The original: only to be seen.
-  if (!isRemote(full.type) && full.source) {
+  if (!isAway(full) && full.source) {
     const { skip = [] } = full;
     [full.source, ...alsoOf(full)].forEach((at, i) => {
       const disk = known(at, DISK, () => onDisk(at)), its = known(`size ${at}|${skip.join()}`, SIZE, () => sizeOf(at, skip));
@@ -96,7 +96,7 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
   placesOf(full).forEach(({ id }, i) => {
     const job = each[i], { method, keep } = job, count = counts[i] ?? 0;
     // One that goes on with an older backup needs room only for what is new. All others are there beside the old ones, before the oldest goes.
-    const inside = method === "sync" || (!job.drive && !isRemote(job.type) && method !== "zip" && method !== "dump" && (job.type !== "gitea" || method === "copy"));
+    const inside = method === "sync" || (!job.drive && !isAway(job) && method !== "zip" && method !== "dump" && (job.type !== "gitea" || method === "copy"));
     const left = Math.max(0, (method === "sync" ? 1 : keep) - count);
     const next = inside && !left ? SPARE - 1 : SPARE;
     add(id, roomAt(job), next, Math.max(next, (left + (inside ? 0 : 1)) * SPARE));

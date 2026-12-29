@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Progress, StepId } from "./types";
 
 // The backup that is running, known to everything it calls.
-export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; trial?: boolean; tell?: () => void };
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; tell?: () => void };
 
 const current = new AsyncLocalStorage<Run | undefined>();
 
@@ -12,7 +12,7 @@ export class Cancelled extends Error {
   }
 }
 
-export const newRun = (): Run => ({ abort: new AbortController(), begun: false, final: false, progress: { step: "look", began: Date.now(), since: Date.now() }, laps: {}, told: 0 });
+export const newRun = (): Run => ({ abort: new AbortController(), begun: false, final: false, progress: { step: "look", began: Date.now(), since: Date.now() }, laps: {}, told: 0, notes: [] });
 export const within = <T>(run: Run, work: () => Promise<T>) => current.run(run, work);
 
 // For what has to be done even after a cancel: switching a service on again, tidying up.
@@ -22,6 +22,11 @@ export const signal = () => current.getStore()?.abort.signal;
 
 export function check() {
   if (signal()?.aborted) throw new Cancelled();
+}
+
+// What is worth knowing about a backup that went well: it is said behind its message.
+export function remark(text: string | void) {
+  if (text) current.getStore()?.notes.push(text);
 }
 
 // The new backup is complete: from here on it can no longer be cancelled.

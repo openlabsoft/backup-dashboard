@@ -96,3 +96,18 @@ button.small.small { padding: 4px 7px; }
 .small span { display: none; }
 @media (max-width: 600px) { button.open.open { padding: 4px 7px; } .open span { display: none; } }
 .open svg { width: 14px; height: 14px; }
+/* The kinds of backups, in groups. The window keeps its height, whatever is searched for. */
+.uneven { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.single { grid-template-columns: minmax(0, 1fr); }
+.halves .kinds { gap: 14px; height: min(640px, 70vh); }
+.uneven > section > div { height: min(640px, 70vh); }
+.halves .kinds section { overflow: visible; border: 0; border-radius: 0; background: none; }
+.kinds h4 { margin: 0 0 7px; padding-inline-start: 2px; color: var(--soft); font-size: 0.83rem; font-weight: 700; }
+.halves .kinds section > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; height: auto; padding: 0; overflow: visible; }
+.halves.single .kinds section > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kinds .half svg { color: var(--own, var(--accent-strong)); }
+.kinds .half em { flex: none; margin-inline-start: auto; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent-strong); font-size: 0.72rem; font-style: normal; font-weight: 700; white-space: nowrap; }
+.seek { position: relative; display: block; width: 190px; margin-inline-start: auto; font-weight: 400; }
+.halves .seek input { width: 100%; height: 32px; padding-block: 4px; padding-inline: 32px 10px; font-size: 0.88rem; }
+.seek svg { position: absolute; inset-inline-start: 10px; top: 9px; width: 14px; height: 14px; color: var(--soft); pointer-events: none; }
+@media (max-width: 700px) { .uneven { grid-template-columns: minmax(0, 1fr); } .uneven > section:first-child > div { height: auto; max-height: 180px; } .halves .kinds section > div, .halves.single .kinds section > div { grid-template-columns: minmax(0, 1fr); } }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HIGHEST, type Limits, MOST, START } from "./limits";
 import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
+import { asksUser, EXTRAS, fromDisk, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import { tempHome } from "./store";
@@ -13,9 +14,9 @@ function after(word: string, closed: string, open: string) {
   return `${word}${last >= 0 && last < 11172 && last % 28 ? closed : open}`;
 }
 
-const TYPES: JobType[] = ["folder", "perforce", "svn", "gitea", "forgejo", "gitlab"];
+const TYPES: JobType[] = ["folder", "perforce", "svn", "gitea", "forgejo", "gitlab", ...(Object.keys(HELD) as Held[])];
 export const isRemote = (type: JobType) => type === "forgejo" || type === "gitlab";
-const SOURCE: Partial<Record<JobType, string>> = { folder: "원본 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더" };
+const SOURCE: Partial<Record<JobType, string>> = { folder: "원본 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더", sqlite: "SQLite 파일 또는 폴더", jenkins: "젠킨스 홈 폴더" };
 // The first is the one used when nothing was chosen.
 const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["dump", "hotcopy", "sync"], gitea: ["dump", "copy", "sync", "zip"] };
 const PROGRAM = { perforce: exe("p4d"), svn: exe("svnadmin") } as const;
@@ -108,7 +109,7 @@ function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old:
   // The connection stays as long as the client stays.
   const same = old?.clientId === clientId && old.refreshToken;
   const from = same ? old : lender?.clientSecret === clientSecret ? lender : undefined;
-  const kept = { clientId, clientSecret, ...(from?.refreshToken && { refreshToken: from.refreshToken, scope: from.scope, expired: from.expired }) };
+  const kept = { clientId, clientSecret, ...(from?.refreshToken && { refreshToken: from.refreshToken, scope: from.scope, expired: from.expired, ...(from.ends && { ends: from.ends }) }) };
   const folder = text(b.driveFolder);
   if (!folder) gaps.found = true;
   else gaps.ask(() => driveFolderId(folder), undefined);
@@ -224,19 +225,45 @@ function svnService(b: Record<string, unknown>, gaps: Gaps) {
 }
 
 // Where Forgejo or GitLab runs. What does not belong to the chosen way is left out.
-export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
+export function remoteFields(b: Record<string, unknown>, gaps = new Gaps(), needsPath = true) {
   const via = b.via === "ssh" ? "ssh" as const : "docker" as const;
   const container = text(b.container);
   if (!container && via === "docker") gaps.found = true;
   if (container && !/^[a-z0-9][\w.-]*$/i.test(container)) gaps.bad("컨테이너 이름이 올바르지 않음");
   const remotePath = text(b.remotePath);
-  if (!remotePath) gaps.found = true;
+  if (!remotePath) gaps.found ||= needsPath;
   else if (!/^\/[^\0-\x1f]*$/.test(remotePath) || remotePath.split("/").includes("..")) gaps.bad("서버 안의 위치는 / 로 시작하는 전체 경로");
   if (via === "docker") return { via, container, remotePath };
   const host = text(b.host);
   if (!host) gaps.found = true;
   else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) gaps.bad("SSH 주소는 계정@서버 형식. 예: root@192.168.0.10");
   return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? gaps.ask(() => whole(b.port, "SSH 포트", MOST.port), undefined) : undefined, keyFile: gaps.ask(() => (text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined), text(b.keyFile)) };
+}
+
+// Databases, containers and Jenkins. The password stays the saved one when it is left empty, as long as it is for the same place and account.
+export function heldFields(type: Held, b: Record<string, unknown>, gaps = new Gaps(), old?: Job): Partial<JobInput> {
+  const via = viaOf({ type, via: b.via as JobInput["via"] });
+  const away = via !== "local" && type !== "sqlite";
+  const there = away ? remoteFields({ ...b, via, ...(type !== "jenkins" && type !== "cassandra" && { remotePath: "" }), ...(type !== "jenkins" && { service: "" }) }, gaps, type === "jenkins") : { ...(type !== "sqlite" && { via }) };
+  if (type === "docker" && away && !text(b.container)) gaps.found = true;
+  const extras = EXTRAS[type]?.map(({ id }) => id).filter((id) => (Array.isArray(b.extras) ? b.extras : [b.extras]).includes(id));
+  const user = text(b.user), typed = typeof b.password === "string" ? b.password : "";
+  if (user.length > 128 || /[\0-\x1f]|^-/.test(user)) gaps.bad("계정 이름이 올바르지 않음");
+  if (typed.length > 500 || /[\0-\x1f]/.test(typed)) gaps.bad("비밀번호에 쓸 수 없는 글자가 있음");
+  const same = old && (old.user ?? "") === user && viaOf(old) === via && (old.host ?? "") === (away && via === "ssh" ? text(b.host) : "") && (old.container ?? "") === (away ? text(b.container) : "");
+  const password = typed || (same ? old.password : "");
+  const instance = text(b.instance);
+  if (instance && !/^[\w$#-]{1,16}$/.test(instance)) gaps.bad("인스턴스 이름이 올바르지 않음");
+  return {
+    ...there,
+    ...(type === "cassandra" && !away && text(b.remotePath) && { remotePath: gaps.ask(() => folder(b.remotePath, "데이터 폴더"), text(b.remotePath)) }),
+    ...(asksUser(type) && { ...(user && { user }), ...(password && { password }) }),
+    ...((asksUser(type)) && text(b.dbPort) && { dbPort: gaps.ask(() => whole(b.dbPort, "데이터베이스 포트", MOST.port), undefined) }),
+    ...(type === "mssql" && !away && instance && { instance }),
+    ...(isHeld(type) && type !== "sqlite" && type !== "jenkins" && type !== "docker" && !away && text(b.tools) && { tools: gaps.ask(() => folder(b.tools, "도구 폴더"), text(b.tools)) }),
+    ...(extras && { extras }),
+    ...(type === "jenkins" && !away && serviceField(b, gaps)),
+  };
 }
 
 // "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
@@ -327,7 +354,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const fill = gaps.fill.bind(gaps) as typeof gaps.fill;
   const name = (b.name === undefined && old ? old.name : text(b.name)).slice(0, 80); // the page changes it at the title of the card
   if (!name) gaps.found = true;
-  const remote = isRemote(type);
+  const held = isHeld(type), remote = isRemote(type) || (held && !fromDisk({ type, via: b.via as JobInput["via"] }));
   const source = remote ? "" : fill(b.source, "", () => folder(b.source, SOURCE[type]!));
   const methods = METHODS[type];
   const method = methods?.find((m) => m === b.method) ?? methods?.[0];
@@ -340,7 +367,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   if (type === "perforce" && !address) gaps.found = true;
   else if (address) gaps.ask(() => checkAddress(address), undefined);
   const wanted = type === "perforce" || type === "svn" ? PROGRAM[type] : undefined;
-  const program = type === "folder" || remote || method === "zip" || method === "copy" || (method === "sync" && type !== "svn") ? "" : fill(b.program, "", () => folder(b.program, `${wanted ?? "실행 파일"} 위치`));
+  const program = type === "folder" || held || remote || method === "zip" || method === "copy" || (method === "sync" && type !== "svn") ? "" : fill(b.program, "", () => folder(b.program, `${wanted ?? "실행 파일"} 위치`));
   if (windows && type === "gitea" && program && !/\.exe$/i.test(program)) gaps.bad("Gitea 실행 파일(.exe)의 전체 경로 필요");
   if (wanted && program && fold(path.basename(program)) !== wanted) gaps.bad(`${wanted} 파일의 전체 경로 필요`);
   if (source && dests.some((dest) => key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
@@ -354,7 +381,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
     ...(type === "folder" && { ...skipField(b.skip, gaps), ...(b.latest === "yes" && { latest: true as const }) }),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
     ...(type === "svn" && svnService(b, gaps)), // empty: there is no server, only the folder
-    ...(remote && remoteFields(b, gaps)),
+    ...(held ? heldFields(type, b, gaps, old) : remote && remoteFields(b, gaps)),
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", all.every((p) => p.drive && !p.drive.s3))),
     ...prefixField(b, others, old, gaps),
     ...scheduleFields(b, gaps),

@@ -4,6 +4,8 @@ import { findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
 import { testAddress } from "../lib/perforce";
+import { FIRST_EXTRAS, type Held, HELD, isAway, isHeld } from "../lib/held";
+import { testHeld } from "../lib/test-held";
 import { free, starts } from "../lib/filename";
 import { drivesOf, placesOf } from "../lib/places";
 import { placeForm } from "../lib/validate";
@@ -16,7 +18,7 @@ import { JobsController } from "./jobs.controller";
 // Secrets never come this way. A cloud is taken over from a backup that is connected already. Programs and services are only those found on this PC.
 const jobs = new JobsController();
 
-export const KINDS = ["folder", "perforce", "gitea", "svn"] as const;
+export const KINDS = ["folder", "perforce", "gitea", "svn", ...(Object.keys(HELD) as Held[])] as const;
 export const SETTINGS = z.object({
   name: z.string().max(80).optional(),
   fileName: z.string().max(60).optional().describe("What the backup files are called; the date is put behind it. No two backups may share one. Leave it out for a name of its own such as perforce, perforce-02 or the name of the folder"),
@@ -36,6 +38,8 @@ export const SETTINGS = z.object({
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
   alsoFolders: z.array(z.string()).optional().describe("gitea with copy or zip only: full paths of all folders outside of its own that it uses, such as the repositories. test_backup names one that is missing"),
   updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
+  container: z.string().max(128).optional().describe("Databases, jenkins and docker only: the name of the container, one of those that find_servers told of"),
+  include: z.array(z.enum(["image", "builds", "workspace", "caches"])).optional().describe("What goes along. docker: image (the image and what was changed outside of volumes). jenkins: builds (logs and results, big), workspace, caches. Everything else always does"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
   deletedDays: z.number().int().min(1).max(MOST.goneDays).optional(),
 });
@@ -48,6 +52,7 @@ function formOf(job: Job): Record<string, unknown> {
     keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30, miss: job.wait ? "wait" : "retry",
     skip: job.skip?.join(", "), also: job.also?.join("\n"), latest: job.latest ? "yes" : "no", gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
     ...placeForm(job),
+    user: job.user, dbPort: job.dbPort, instance: job.instance, tools: job.tools, extras: job.extras ?? (isHeld(job.type) ? FIRST_EXTRAS[job.type] : undefined),
     via: job.via, container: job.container, host: job.host, port: job.port, keyFile: job.keyFile, remotePath: job.remotePath,
   };
 }
@@ -64,6 +69,14 @@ async function merge(job: Job, w: Wanted) {
   const server = job.type === "perforce" || job.type === "gitea" || job.type === "svn";
   if (server && (w.server || !job.source)) for (const [key, value] of Object.entries(pick(await findServers(job.type), job.type, w.server).values)) if (value) form[key] = value;
   for (const key of ["name", "source", "tempDir", "method", "keep", "time", "retryMinutes"] as const) if (w[key] !== undefined) form[key] = w[key];
+  if (isHeld(job.type) && job.type !== "sqlite" && (w.server || w.container || job.draft)) {
+    const all = await findServers(job.type);
+    const one = w.container ? all.find((f) => f.values.container === w.container) : pick(all, job.type, w.server);
+    if (!one) throw new Error(`There is no container called "${w.container}" for this kind on this PC. Look at find_servers.`);
+    for (const [key, value] of Object.entries(one.values)) if (value) form[key] = value;
+    if (form.via === "docker" && job.type === "jenkins") Object.assign(form, { source: "", service: "", remotePath: job.remotePath || "/var/jenkins_home" });
+  }
+  if (w.include) form.extras = w.include;
   if (w.fileName) form.prefix = w.fileName;
   else if (job.type === "folder" && w.source && !job.source && givenName(job.prefix) && folderName(w.source)) form.prefix = free(folderName(w.source), [...starts((await read()).jobs.filter((j) => j.id !== job.id)).values()]);
   if (w.skip) form.skip = w.skip.join(", ");
@@ -91,7 +104,7 @@ async function merge(job: Job, w: Wanted) {
 async function report(id: string) {
   const job = (await read()).jobs.find((j) => j.id === id)!;
   const empty = [
-    !job.source && job.type !== "forgejo" && job.type !== "gitlab" && "source",
+    !job.source && !isAway(job) && "source",
     !job.dest && !job.drive && "saveTo or cloudOf",
     needsTemp(job) && !job.tempDir && "tempDir",
     (job.type === "perforce" || job.type === "gitea") && !job.service && "service (on the page)",
@@ -102,7 +115,8 @@ async function report(id: string) {
   ].filter(Boolean);
   const checks: Record<string, string> = {};
   const look = async (what: string, value: string | undefined, test: () => Promise<string>) => { if (value) checks[what] = await test().catch((e: Error) => `WRONG: ${e.message}`); };
-  await look("source", job.source, () => testPath(job.source, job.type as PathUse));
+  if (isHeld(job.type)) await look("server", job.draft ? "" : "yes", () => testHeld(job));
+  else await look("source", job.source, () => testPath(job.source, job.type as PathUse));
   for (const { dest } of placesOf(job)) await look(dest === job.dest ? "saveTo" : dest, dest, () => testPath(dest, "save"));
   await look("tempDir", needsTemp(job) ? job.tempDir : "", () => testPath(job.tempDir, "save"));
   await look("service", job.service, () => testService(job.service));

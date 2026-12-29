@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Job } from "@/lib/types";
 import { placed, placesOf } from "@/lib/places";
+import { fromDisk, isHeld } from "@/lib/held";
 import styles from "./Backups.module.css";
 import { alsoOf, cloudName, signsIn } from "@/lib/steps";
 import { forPc, type On, systemOf } from "./me";
@@ -36,6 +37,40 @@ const GUIDES: Record<string, Guide> = {
     steps: ["Gitea 서비스 끄기", "압축 파일 풀기", "data의 내용은 데이터 폴더에, repos의 내용은 저장소 폴더에 넣기", "app.ini와 custom을 원래 위치에 넣기", "Gitea 서비스 켜기"],
     url: "https://docs.gitea.com/administration/backup-and-restore",
   },
+  oracle: {
+    steps: ["같은 버전이거나 더 새로운 오라클 준비", "백업의 dump_01.dmp 같은 파일을 모두 서버의 덤프 폴더(DATA_PUMP_DIR)에 넣기", "오라클 계정에서 아래 명령 실행. 이미 있는 테이블은 건너뜀. 계정 하나만 되살릴 때는 full=y 대신 schemas=계정이름"],
+    command: 'export ORACLE_PDB_SID=데이터베이스이름\nimpdp \\"/ as sysdba\\" full=y directory=DATA_PUMP_DIR dumpfile=dump_%U.dmp',
+    note: "덤프 폴더 위치: select directory_path from dba_directories where directory_name = 'DATA_PUMP_DIR'",
+    url: "https://docs.oracle.com/en/database/oracle/oracle-database/23/sutil/oracle-data-pump-import-utility.html",
+  },
+  postgres: { steps: ["같은 버전이거나 더 새로운 PostgreSQL을 빈 상태로 준비", "all.sql.gz의 압축 풀기", "아래 명령 실행"], command: "psql -U postgres -d postgres -f all.sql", url: "https://www.postgresql.org/docs/current/app-pg-dumpall.html" },
+  mssql: {
+    steps: ["같은 버전이거나 더 새로운 MS SQL 준비", "되살릴 데이터베이스의 .bak 파일을 서버가 읽을 수 있는 폴더에 넣기", "SSMS나 sqlcmd에서 아래 명령 실행. 파일 위치가 달라졌으면 WITH MOVE 필요"],
+    command: "RESTORE DATABASE [이름] FROM DISK = N'서버의 폴더\\이름.bak'",
+    note: "master에는 로그인 계정, msdb에는 예약 작업이 들어 있음. 이 둘은 백업할 때와 똑같은 버전에서만 복구 가능",
+    url: "https://learn.microsoft.com/sql/t-sql/statements/restore-statements-transact-sql",
+  },
+  mongodb: { steps: ["백업할 때와 같은 버전의 MongoDB를 빈 상태로 준비", "all.archive.gz의 압축 풀기", "아래 명령 실행. 복제 세트에서 만든 백업이면 뒤에 --oplogReplay 추가"], command: "mongorestore --archive=all.archive", url: "https://www.mongodb.com/docs/database-tools/mongorestore/" },
+  mysql: { steps: ["같은 버전의 MySQL을 빈 상태로 준비", "all.sql.gz의 압축 풀기", "명령 프롬프트에서 아래 명령 실행", "MySQL 다시 시작. 백업할 때의 계정과 비밀번호로 바뀜"], command: "mysql -u root -p < all.sql", url: "https://dev.mysql.com/doc/refman/8.4/en/reloading-sql-format-dumps.html" },
+  mariadb: { steps: ["같은 버전의 MariaDB를 빈 상태로 준비", "all.sql.gz의 압축 풀기", "명령 프롬프트에서 아래 명령 실행", "MariaDB 다시 시작. 백업할 때의 계정과 비밀번호로 바뀜"], command: "mariadb -u root -p < all.sql", url: "https://mariadb.com/kb/en/restoring-data-from-dump-files/" },
+  redis: { steps: ["Redis 끄기", "dump.rdb.gz의 압축을 풀어 Redis 데이터 폴더의 dump.rdb와 교체", "AOF를 쓰면 redis.conf에서 appendonly를 no로 바꾸고 켠 뒤, CONFIG SET appendonly yes 실행", "Redis 켜기"], url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/" },
+  sqlite: { steps: ["그 파일을 쓰는 프로그램 끄기", "원래 파일 옆에 이름이 -wal, -shm으로 끝나는 파일이 있으면 함께 옮겨 두기", "백업의 파일을 원래 위치에 넣기", "프로그램 켜기"] },
+  elasticsearch: {
+    steps: ["같은 버전이거나 한 단계 새로운 Elasticsearch 준비", "path.repo 폴더 안에 restore 폴더를 만들고 snapshot 파일의 압축 풀기", "Kibana의 Dev Tools에서 아래 명령을 차례로 실행"],
+    command: 'PUT _snapshot/restore\n{ "type": "fs", "settings": { "location": "restore" } }\n\nPOST _snapshot/restore/all/_restore\n{ "indices": "되살릴 인덱스 이름" }',
+    note: "이미 같은 이름의 인덱스가 있으면 먼저 닫거나 삭제 필요",
+    url: "https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/restore-snapshot",
+  },
+  cassandra: {
+    steps: ["백업할 때와 같은 버전의 Cassandra를 빈 상태로 준비하고 끄기", "data.tar.gz의 압축을 빈 데이터 폴더(예: /var/lib/cassandra/data)에 풀기", "그 폴더에서 아래 명령을 실행해 snapshots 폴더의 파일을 한 단계씩 위로 옮기기", "폴더의 주인을 cassandra로 바꾸고 Cassandra 켜기"],
+    command: "find . -type d -path '*/snapshots/*' -prune -exec sh -c 'for d; do mv \"$d\"/* \"$d/../..\"; done' sh {} +\nfind . -depth -name snapshots -exec rm -r {} +\nchown -R cassandra:cassandra .",
+    url: "https://cassandra.apache.org/doc/latest/cassandra/managing/operating/backups.html",
+  },
+  docker: {
+    steps: ["백업 폴더에서 명령 프롬프트나 터미널 열기", "같은 이름의 컨테이너가 남아 있으면 이름 변경. 예: docker rename 이름 이름-old", "restore.txt에 있는 명령을 위에서부터 차례로 실행. #으로 시작하는 줄은 설명"],
+    note: "restore.txt에는 이 컨테이너에 맞는 이미지, 볼륨, 포트 명령이 모두 들어 있음. data로 시작하는 압축 파일은 볼륨 하나씩, container.json은 컨테이너의 모든 설정",
+  },
+  jenkins: { steps: ["젠킨스 끄기", "빈 젠킨스 홈 폴더를 새로 만들고 jenkins-home 파일의 압축 풀기", "폴더의 주인을 젠킨스가 쓰는 계정으로 변경", "젠킨스 켜기"], note: "백업할 때와 같은 버전이거나 더 새로운 젠킨스 필요", url: "https://www.jenkins.io/doc/book/system-administration/backing-up/" },
   forgejo: { steps: ["Forgejo 끄기", "압축 파일 풀기", "data, repos, app.ini를 원래 위치에 넣기", "Forgejo 켜기"], url: "https://forgejo.org/docs/latest/admin/setup/backup/" },
   gitlab: {
     steps: ["백업할 때와 똑같은 버전, 같은 종류(CE/EE)의 GitLab 준비", "etc-gitlab.tar 안의 gitlab-secrets.json과 gitlab.rb를 서버의 /etc/gitlab에 넣기", "이름이 _gitlab_backup.tar로 끝나는 파일을 서버의 백업 폴더에 넣기", "서버에서 아래 명령 실행"],
@@ -71,7 +106,7 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 복원 방법`} sign="restore" onClose={onClose}>
       {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }, i) => <option key={id} value={id}>{`저장 위치 ${i + 1}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
-      <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>
+      {(!isHeld(job.type) || fromDisk(job)) && <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>}
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command), job)}</pre>}
       {systemOf(job) !== "windows" && first && <p className={styles.soft}>되살린 폴더의 주인을 서버가 쓰는 계정으로 변경. 예: sudo chown -R git:git 폴더</p>}

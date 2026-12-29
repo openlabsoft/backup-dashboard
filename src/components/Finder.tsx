@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { HELD } from "@/lib/held";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
 import styles from "./Choose.module.css";
@@ -13,6 +14,7 @@ import Tree, { type Here } from "./Tree";
 const ABOUT: Partial<Record<JobType, string>> = {
   perforce: "이 PC에서 퍼포스의 주소, 서비스 이름, 실행 파일, 데이터 폴더를 찾아 자동 입력",
   gitea: "이 PC에서 Gitea의 실행 파일, 폴더, 설정 파일, 서비스 이름을 찾아 자동 입력",
+  ...(Object.fromEntries(Object.entries(HELD).map(([type, name]) => [type, type === "docker" ? "이 PC의 도커에서 컨테이너를 찾아 자동 입력" : `이 PC와 이 PC의 도커에서 ${name} 서버를 찾아 자동 입력`])) as Partial<Record<JobType, string>>),
   svn: "이 PC에서 SVN의 실행 파일과 저장소 폴더를 찾아 자동 입력",
 };
 
@@ -28,9 +30,16 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
   const begun = useRef(false);
   const take = useCallback((found: Found) => {
     const inside = box.current!.closest<HTMLElement>("[data-page]")!;
+    // Where it is comes first: the fields depend on it.
+    const via = inside.querySelector<HTMLSelectElement>('select[name="via"]'), typed = ["container", "host", "source", "tools"].some((name) => inside.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value.trim());
+    if (found.values.via && via && via.value !== found.values.via && !typed) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(via, found.values.via);
+      via.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     let filled = 0;
     const differ: Other[] = [];
     for (const [name, value] of Object.entries(found.values)) {
+      if (name === "via") continue;
       const input = inside.querySelector<HTMLInputElement>(`input[name="${name}"]`);
       if (!value || !input) continue;
       const typed = input.value.trim();

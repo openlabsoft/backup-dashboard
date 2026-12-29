@@ -15,13 +15,15 @@ const HELD = Number(process.env.BACKUP_HELD_MS) || 30 * 1000;
 const LIMIT = 12 * 60 * 60 * 1000; // one that hangs must not keep a server off
 
 // robocopy's /XD does the same for a copy.
-export const left = (skip: string[], name: string) => {
+export type Skip = string[] | ((name: string) => boolean);
+export const left = (skip: Skip, name: string) => {
+  if (typeof skip === "function") return skip(name);
   const inside = name.toLowerCase().replaceAll("/", "\\");
   return skip.some((s) => s.toLowerCase() === (s.includes("\\") ? inside : inside.split("\\").at(-1)));
 };
 
 // Everything in the folder, with / between the names. Links to other places are left out.
-export async function* walk(root: string, skip: string[]) {
+export async function* walk(root: string, skip: Skip) {
   const folders = [""];
   while (folders.length) {
     check();
@@ -32,7 +34,7 @@ export async function* walk(root: string, skip: string[]) {
         if (left(skip, name)) continue;
         folders.push(`${name}/`);
         yield { name, folder: true };
-      } else if (e.isFile()) yield { name, folder: false };
+      } else if (e.isFile() && !(typeof skip === "function" && skip(name))) yield { name, folder: false };
     }
   }
 }
@@ -57,7 +59,7 @@ export async function fingerprint(root: string, skip: string[]): Promise<string>
 
 // Windows' own tar cannot store every file name, Korean ones included, so the zip is made here.
 // Gives back how many files and folders are in it.
-export async function zipFolder(from: string | Part[], target: string, skip: string[] = [], compress = true): Promise<number> {
+export async function zipFolder(from: string | Part[], target: string, skip: Skip = [], compress = true): Promise<number> {
   const parts = typeof from === "string" ? [{ from, as: "" }] : from;
   const zip = new yazl.ZipFile();
   const out = zip.outputStream as Readable;
