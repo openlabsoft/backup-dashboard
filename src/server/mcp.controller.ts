@@ -10,10 +10,13 @@ import { speaker } from "../lib/notify";
 import { cloudName, stepEntry, steps } from "../lib/steps";
 import { read, readHistory } from "../lib/store";
 import type { JobView, LogEntry } from "../lib/types";
+import { browse, findServers } from "../lib/find";
+import { folder } from "../lib/validate";
 import { JobsController } from "./jobs.controller";
+import { addBackup, changeBackup, KINDS, SETTINGS } from "./mcp-settings";
 
-// The dashboard for programs such as Claude and Codex, over MCP. They can look, start, try and cancel backups and switch the schedule,
-// as far as their key goes. Settings, secrets, members and deleting stay with the page.
+// The dashboard for programs such as Claude and Codex, over MCP. They can look, set up, start, try and cancel backups, as far as their key goes.
+// Secrets, members and deleting stay with the page.
 const jobs = new JobsController();
 const which = z.object({ backup: z.string().describe("Name or id of the backup, as in list_backups") });
 const LOOKS = { readOnlyHint: true, openWorldHint: false };
@@ -36,7 +39,7 @@ const brief = (say: Say, j: JobView) => ({
 
 function build(level: "view" | "edit") {
   const server = new McpServer({ name: "backup-dashboard", version: "1.0.0" }, {
-    instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab) and folders on one PC. A real backup of Perforce or Gitea stops that server for a while, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. Settings can only be changed on the page of the dashboard.",
+    instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab) and folders on one PC. A real backup of Perforce or Gitea stops that server for a while, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. To set one up: find_servers or list_folders, then add_backup; it tells what is still missing. When the person did not say where to save, look at the disks with list_folders and ask. Passwords, keys and connecting a cloud belong on the page: never ask for them.",
   });
   const tool = <S extends z.ZodObject>(name: string, description: string, inputSchema: S, annotations: Record<string, boolean>, work: (input: z.infer<S>, say: Say) => Promise<unknown>) =>
     server.registerTool(name, { description, inputSchema, annotations }, (async (input: z.infer<S>) => {
@@ -59,7 +62,12 @@ function build(level: "view" | "edit") {
   tool("get_log", "Finished runs of one backup, newest first, with the reason of every failure.", which.extend({ limit: z.number().int().min(1).max(100).default(20) }), LOOKS, async ({ backup, limit }, say) => (await readHistory((await find(backup)).id)).slice(0, limit).map((e) => entry(say, e)));
   if (level === "view") return server;
 
+  tool("find_servers", "Perforce, Gitea or SVN servers that are installed on this PC, with their settings.", z.object({ kind: z.enum(["perforce", "gitea", "svn"]) }), LOOKS, async ({ kind }) => findServers(kind));
+  tool("list_folders", "The folders inside a folder of this PC. Without a path: the disks.", z.object({ path: z.string().default("") }), LOOKS, async ({ path }) => { const { at, items } = await browse(path && folder(path, "폴더"), false); return { at, folders: items.slice(0, 500).map((i) => i.path) }; });
+
   const DOES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+  tool("add_backup", "Sets up a new backup. Perforce, Gitea and SVN on this PC are found by themselves, so often only where to save is needed. Without a schedule: Wednesday and Saturday at 21:30, three kept.", SETTINGS.extend({ kind: z.enum(KINDS) }), DOES, async ({ kind, ...wanted }) => addBackup(kind, wanted));
+  tool("change_backup", "Changes settings of a backup. Only what is given changes.", which.extend(SETTINGS.shape), { ...DOES, destructiveHint: true }, async ({ backup, ...wanted }) => changeBackup((await find(backup)).id, wanted));
   tool("test_backup", "Goes through the steps of a backup without stopping a server or saving anything. Look at get_backup for how it went.", which, DOES, async ({ backup }) => {
     const j = await find(backup);
     await jobs.try(j.id);

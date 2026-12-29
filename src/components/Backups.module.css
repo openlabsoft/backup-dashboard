@@ -12,6 +12,9 @@
 .stay p { flex: 1 1 260px; }
 .main .stay button { background: #a85a00; color: #fff; }
 .main .stay button:hover:enabled { background: #8d4b00; }
+.says { display: flex; flex-wrap: wrap; gap: 7px; padding: 0; list-style: none; }
+.says li { padding: 6px 13px; border-radius: 14px 14px 14px 3px; background: var(--tint); color: var(--accent-strong); font-size: 0.87rem; font-weight: 600; }
+.says q { quotes: "“" "”"; }
 .stack { display: grid; gap: 14px; }
 .together { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -5px; color: var(--soft); font-size: 0.9rem; }
 .main .together > button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 0.8rem; }

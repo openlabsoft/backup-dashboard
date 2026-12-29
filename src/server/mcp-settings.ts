@@ -1,0 +1,123 @@
+import * as z from "zod";
+import { findServers } from "../lib/find";
+import { testPath } from "../lib/folder";
+import { testHealth, testService } from "../lib/gitea";
+import { testAddress } from "../lib/perforce";
+import { needsTemp } from "../lib/steps";
+import { read, update } from "../lib/store";
+import type { Found, Job, JobType, PathUse } from "../lib/types";
+import { JobsController } from "./jobs.controller";
+
+// Settings over MCP: what somebody asks for in words becomes the same form that the page sends, and is checked in the same way.
+// Secrets never come this way. A cloud is taken over from a backup that is connected already. Programs and services are only those found on this PC.
+const jobs = new JobsController();
+
+export const KINDS = ["folder", "perforce", "gitea", "svn"] as const;
+export const SETTINGS = z.object({
+  name: z.string().max(80).optional(),
+  source: z.string().optional().describe("Full path of the folder to back up. For perforce, gitea and svn it is found by itself"),
+  server: z.string().optional().describe("Which server, by its title in find_servers, when there are several"),
+  saveTo: z.string().optional().describe("Full path of the folder to save to: on another disk than the source if possible, not inside it, and not used by another backup"),
+  cloudOf: z.string().optional().describe("Save to the cloud that this other backup (name or id) is already connected to, instead of saveTo"),
+  cloudFolder: z.string().optional().describe("With cloudOf: the address of another Google Drive folder, or another folder in the bucket"),
+  tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs. Needed for gitea and for .zip files that go to a cloud"),
+  method: z.enum(["copy", "sync", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("Leave it out for the recommended one. folder: copy, sync, zip. perforce: checkpoint, copy, sync, zip. gitea: dump, copy, sync, zip. svn: hotcopy, sync, dump"),
+  keep: z.number().int().min(1).max(100).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
+  time: z.string().optional().describe("HH:MM, 24 hours"),
+  weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
+  everyDays: z.number().int().min(1).max(365).optional(),
+  retryMinutes: z.number().int().min(1).max(10080).optional(),
+  skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
+  deleted: z.enum(["trash", "delete", "keep"]).optional().describe("sync only: what happens to files that were deleted from the source"),
+  deletedDays: z.number().int().min(1).max(3650).optional(),
+});
+type Wanted = z.infer<typeof SETTINGS>;
+
+// The settings as the page would send them again unchanged. Secrets stay out: the saved ones are kept.
+function formOf(job: Job): Record<string, unknown> {
+  const { drive } = job;
+  const s3 = drive?.s3;
+  return {
+    name: job.name, source: job.source, dest: job.dest, address: job.address, program: job.program, method: job.method, service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
+    keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30,
+    skip: job.skip?.join(", "), gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
+    storage: s3?.kind ?? (drive ? "drive" : "folder"), upload: drive?.files ? "files" : drive?.split ? "split" : "whole", splitGb: drive?.splitGb,
+    clientId: drive?.clientId, driveFolder: s3 ? undefined : drive?.folder,
+    s3Region: s3?.region, s3Bucket: s3?.bucket, s3Prefix: s3?.prefix, s3AccessKey: s3?.accessKey,
+    via: job.via, container: job.container, host: job.host, port: job.port, keyFile: job.keyFile, remotePath: job.remotePath,
+  };
+}
+
+function pick(found: Found[], type: JobType, server?: string) {
+  const one = server ? found.find((f) => f.title === server) : found.length === 1 ? found[0] : undefined;
+  if (one) return one;
+  if (found.length) throw new Error(`There are several here. Set "server" to one of: ${found.map((f) => `"${f.title}"`).join(", ")}`);
+  throw new Error(`No ${type} server was found on this PC. The person has to add it on the page of the dashboard and fill in the fields there.`);
+}
+
+async function merge(job: Job, w: Wanted) {
+  const form = formOf(job);
+  const server = job.type === "perforce" || job.type === "gitea" || job.type === "svn";
+  if (server && (w.server || !job.source)) for (const [key, value] of Object.entries(pick(await findServers(job.type), job.type, w.server).values)) if (value) form[key] = value;
+  for (const key of ["name", "source", "tempDir", "method", "keep", "time", "retryMinutes"] as const) if (w[key] !== undefined) form[key] = w[key];
+  if (w.skip) form.skip = w.skip.join(", ");
+  if (w.deleted) form.gone = w.deleted;
+  if (w.deletedDays) form.goneDays = w.deletedDays;
+  if (w.weekdays) Object.assign(form, { repeat: "weekdays", weekdays: w.weekdays });
+  else if (w.everyDays) Object.assign(form, { repeat: "days", days: w.everyDays });
+  if (w.saveTo) Object.assign(form, { storage: "folder", dest: w.saveTo });
+  else if (w.cloudOf) {
+    const { jobs: all } = await read();
+    const alike = (s: string) => s.trim().normalize("NFC").toLowerCase();
+    const lender = all.find((j) => j.id === w.cloudOf) ?? all.find((j) => alike(j.name) === alike(w.cloudOf!));
+    if (!lender?.drive) throw new Error(`"${w.cloudOf}" does not save to a cloud. Look at list_backups and get_backup.`);
+    const { storage, upload, splitGb, clientId, driveFolder, s3Region, s3Bucket, s3Prefix, s3AccessKey } = formOf(lender);
+    Object.assign(form, { storage, clientId, driveFolder, s3Region, s3Bucket, s3Prefix, s3AccessKey, splitGb, upload: job.type === "folder" && (form.method ?? "copy") === "copy" ? "files" : upload === "files" ? "whole" : upload });
+  }
+  if (w.cloudFolder) form[form.storage === "drive" ? "driveFolder" : "s3Prefix"] = w.cloudFolder;
+  return form;
+}
+
+// How it stands after saving: what is still empty, and whether what is there is right.
+async function report(id: string) {
+  const job = (await read()).jobs.find((j) => j.id === id)!;
+  const empty = [
+    !job.source && job.type !== "forgejo" && job.type !== "gitlab" && "source",
+    !job.dest && !job.drive && "saveTo or cloudOf",
+    needsTemp(job) && !job.tempDir && "tempDir",
+    (job.type === "perforce" || job.type === "gitea") && !job.service && "service (on the page)",
+    job.type === "perforce" && !job.address && "address (on the page)",
+    job.type === "gitea" && !job.configFile && "configuration file (on the page)",
+    job.type === "gitea" && !job.healthUrl && "health address (on the page)",
+  ].filter(Boolean);
+  const checks: Record<string, string> = {};
+  const look = async (what: string, value: string | undefined, test: () => Promise<string>) => { if (value) checks[what] = await test().catch((e: Error) => `WRONG: ${e.message}`); };
+  await look("source", job.source, () => testPath(job.source, job.type as PathUse));
+  await look("saveTo", job.dest, () => testPath(job.dest, "save"));
+  await look("tempDir", needsTemp(job) ? job.tempDir : "", () => testPath(job.tempDir, "save"));
+  await look("service", job.service, () => testService(job.service));
+  await look("address", job.address, () => testAddress(job.address));
+  await look("health", job.healthUrl, () => testHealth(job.healthUrl));
+  const cloud = job.drive && !(job.drive.s3 ? job.drive.s3.secretKey : job.drive.refreshToken) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
+  return {
+    id, name: job.name, ready: !job.draft && !cloud, ...(empty.length && { stillEmpty: empty }), ...(cloud && { cloud }), checks,
+    settings: { source: job.source, savesTo: job.drive ? job.drive.folder : job.dest, method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
+    next: job.draft ? "Fill in what is still empty with change_backup." : "Suggest test_backup. It stops nothing and saves nothing.",
+  };
+}
+
+export async function addBackup(kind: JobType, wanted: Wanted) {
+  const { id } = await jobs.add({ type: kind });
+  try {
+    await jobs.change(id, await merge((await read()).jobs.find((j) => j.id === id)!, wanted));
+  } catch (e) {
+    await update((d) => { d.jobs = d.jobs.filter((j) => j.id !== id); }); // nothing half made stays behind
+    throw e;
+  }
+  return report(id);
+}
+
+export async function changeBackup(id: string, wanted: Wanted) {
+  await jobs.change(id, await merge((await read()).jobs.find((j) => j.id === id)!, wanted));
+  return report(id);
+}

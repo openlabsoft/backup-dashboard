@@ -20,7 +20,7 @@ Pick a time, and the dashboard takes it from there. Drop by now and then to watc
 
 ## Just tell Claude or Codex
 
-Connect once, then just ask: "Did last night's backups work?" or "Back up my documents now."
+Connect once, then say what you want: **"Set up a backup of Perforce."** **"Back up this folder to E: every night."** It finds the server, fills in the settings, checks them, and you are done.
 
 **Let it do the installing.** Paste this into Claude Code or Codex on the PC:
 
@@ -39,6 +39,10 @@ Then say it like this:
 
 | What you want | Say |
 |---|---|
+| Set up Perforce | "Set up a backup of Perforce to E:\Backup." |
+| Set up Gitea | "Set up a backup of Gitea, every night at 2, keep ten." |
+| Set up a folder | "Back up D:\Work to E:\Backup every day." |
+| Change something | "Keep ten backups of my documents instead of three." |
 | See how things stand | "Did all backups go well yesterday?" |
 | See what comes next | "Which backups run next, and when?" |
 | Find out what went wrong | "Did any backup fail? Tell me why." |
@@ -49,7 +53,7 @@ Then say it like this:
 | Automatic backups | "Switch off automatic backups for Gitea." |
 | Get a report | "Check every backup and sum up what I should look at." |
 
-Treat the key like a password. Changing settings, deleting and members stay with the page.
+Treat the key like a password. Deleting, members, passwords and connecting a cloud stay with the page. Once one backup is connected to a cloud, new ones can use the same: "Save it to the same Google Drive as Gitea."
 
 ## Install and start it yourself
 
@@ -156,7 +160,7 @@ Choose the place for each backup by itself.
 - **Nine clouds.** Google Drive, Amazon S3, Microsoft Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2, without a drive letter. Buckets, regions and Google Drive folders are chosen from a list, and every place has a link that shows how to set it up.
 - **Eggs.** One for each backup that is kept. Press one to see when it was made, where it is and how big it is.
 - **Notices** by e-mail, Slack, Discord, Telegram, Microsoft Teams, KakaoTalk or any webhook.
-- **MCP** for Claude, Codex and other programs.
+- **MCP** for Claude, Codex and other programs: they set up, start and check backups for you.
 - **Members.** People sign up, and the administrator decides: look only, change settings, or also delete.
 - **Backup queue.** The next seven days with a backup in one line at the top, and everything of the next 30 days in a list. A failed backup turns red there and on its card until it works again.
 - **Compact view.** One line for each backup.
