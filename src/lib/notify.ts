@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { dictionary, compose, composeCut, composePcs, composeRoom, type Ended, type Short, speaker, type Words } from "./notify-words";
 import { Final, NAME, need, type Way, WAYS } from "./notify-base";
 import { isHook, readHook, sendHook } from "./notify-hooks";
@@ -10,7 +11,7 @@ import { text } from "./validate";
 
 // Tells how a backup ended, by e-mail, KakaoTalk (to oneself), Slack, Discord, Telegram, Teams or any address that takes a message. Never waited for by a backup.
 const DAY = 24 * 60 * 60 * 1000;
-const WAITS = (process.env.BACKUP_NOTIFY_WAITS ?? "10000,60000,300000").split(",").map(Number); // before each new try
+const WAITS = process.env.BACKUP_NOTIFY_WAITS?.split(",").map(Number) ?? FIXED.notifyAgain; // before each new try
 const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
 const connection = (k?: KakaoWay): NotifyView["kakao"]["connection"] => (!k?.refreshToken ? "none" : k.expired ? "expired" : "ok");

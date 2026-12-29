@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
@@ -11,8 +12,7 @@ import { check, count as tell, signal, sleep } from "./cancel";
 import { type Part, TOLD, toldOf } from "./extra";
 
 const LOCKED = ["EBUSY", "EPERM", "EACCES"];
-const HELD = Number(process.env.BACKUP_HELD_MS) || 30 * 1000;
-const LIMIT = 12 * 60 * 60 * 1000; // one that hangs must not keep a server off
+const HELD = Number(process.env.BACKUP_HELD_MS) || FIXED.held;
 
 // robocopy's /XD does the same for a copy.
 export type Skip = string[] | ((name: string) => boolean);
@@ -64,9 +64,8 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
   const zip = new yazl.ZipFile();
   const out = zip.outputStream as Readable;
   zip.on("error", (e: Error) => out.destroy(e));
-  const late = AbortSignal.timeout(LIMIT);
   const stop = signal();
-  const written = pipeline(out, createWriteStream(target), { signal: stop ? AbortSignal.any([stop, late]) : late });
+  const written = pipeline(out, createWriteStream(target), { signal: stop });
   written.catch(() => {}); // looked at below, after the folders were read
   let count = 0, total = 0, done = 0, all = false;
   const seen = (part: Buffer) => {
@@ -119,7 +118,6 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
     out.destroy();
     await written.catch(() => {}); // the file is closed only now
     check();
-    if (late.aborted) throw new Error("압축이 너무 오래 걸려서 멈춤");
     const { code = "", path: at, message } = e as NodeJS.ErrnoException;
     if (/unexpected number of bytes/i.test(message)) throw new Error("압축하는 동안 내용이 바뀐 파일이 있음");
     if (at !== target && code === "ENOENT") throw new Error(`압축하는 동안 없어진 파일이 있음: ${at}`);

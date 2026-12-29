@@ -1,5 +1,7 @@
+import { limitsNow } from "./limits";
+import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
-import { Cancelled, check, enter, isCancel, newRun, within } from "./cancel";
+import { Cancelled, check, enter, isCancel, newRun, watch, within } from "./cancel";
 import { type Done, type Mark, type Phase, ranOut, startContainers } from "./fill";
 import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
@@ -27,7 +29,7 @@ import { isRemote } from "./validate";
 import type { Act, Drive, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
-const TICK = Number(process.env.BACKUP_TICK_MS) || 60000;
+const TICK = Number(process.env.BACKUP_TICK_MS) || FIXED.tick;
 
 async function checkSource(job: Job) {
   const items = await fs.readdir(job.source).catch((e: NodeJS.ErrnoException) => {
@@ -129,7 +131,7 @@ export async function start(id: string, auto = false): Promise<boolean> {
     await settled(current.abort.signal);
     if (current.abort.signal.aborted) return; // cancelled while it waited
     current.begun = true;
-    const began = Date.now();
+    const began = Date.now(), unwatch = watch(current, limitsNow().hours);
     let ended: LogEntry | undefined; // not for a cancelled one: whoever did that knows
     let list: ReturnType<typeof steps> = [];
     const nameOf = (step?: StepId) => list.find((s) => s.id === step)?.name;
@@ -154,12 +156,13 @@ export async function start(id: string, auto = false): Promise<boolean> {
       const laps = last === list.at(-1)?.id && { laps: current.laps }; // not when it ended early because nothing changed
       await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names }));
     } catch (e) {
-      if (isCancel(e)) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step).catch(console.error));
+      if (isCancel(e) && !current.late) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step).catch(console.error));
       console.error("backup failed", id, e);
-      const message = (e as Error).message;
+      const message = current.late ?? (e as Error).message;
       const step = current.progress.stopped ?? current.progress.step;
       await setState(id, { status: "failed", phase: undefined, step, message, noSpace: ranOut(e), finishedAt: new Date().toISOString() }, (ended = { ok: false, at: new Date(began).toISOString(), message, ...stepEntry(list, step), durationMs: Date.now() - began })).catch(console.error);
     } finally {
+      unwatch();
       shared.active.delete(id);
       shared.runs.delete(id);
       for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);

@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -7,7 +8,7 @@ import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
 
 const AGAIN = 75; // start.mjs starts the program afresh when it ends with this
-const EVERY = 50 * 1000; // ask the repository about once a minute, however many pages are open: a page looks every minute, and the button on it asks at once
+const EVERY = FIXED.version - 10 * 1000; // ask the repository about once a minute, however many pages are open: a page looks every minute, and the button on it asks at once
 const root = process.cwd();
 const file = path.join(dataDir, "update.json");
 const run = promisify(execFile);

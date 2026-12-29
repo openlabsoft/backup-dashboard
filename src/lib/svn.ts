@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -7,7 +8,7 @@ import { exec, stream } from "./exec";
 import { exe } from "./platform";
 import type { Job, StepId } from "./types";
 
-const DEEP = 5; // repositories can be grouped in folders
+const DEEP = FIXED.svnDeep; // repositories can be grouped in folders
 
 const isRepo = (dir: string) => existsSync(path.join(dir, "format")) && existsSync(path.join(dir, "db", "format"));
 

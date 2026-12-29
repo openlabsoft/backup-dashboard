@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { randomBytes } from "node:crypto";
 import { Final } from "./notify-base";
 import { addAct, read, shared, update } from "./store";
@@ -8,7 +9,7 @@ const SIGN_IN = "https://kauth.kakao.com/oauth/authorize";
 const TOKEN = "https://kauth.kakao.com/oauth/token";
 const MEMO = "https://kapi.kakao.com/v2/api/talk/memo/default/send";
 const SCOPE = "talk_message";
-const LOGIN_TIME = 10 * 60 * 1000;
+const LOGIN_TIME = FIXED.signIn;
 const DAY = 24 * 60 * 60 * 1000;
 
 const home = () => `http://localhost:${process.env.PORT}`;

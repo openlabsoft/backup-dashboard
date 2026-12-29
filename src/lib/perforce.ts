@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { existsSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -5,7 +6,7 @@ import { sleep } from "./cancel";
 import type { Job } from "./types";
 import { checkAddress, text } from "./validate";
 
-const WAIT = 2 * 60 * 1000; // for Perforce to answer after its service was started
+const WAIT = FIXED.service; // for Perforce to answer after its service was started
 
 // Accepts "host:1666", "ssl:host:1666" or just "1666".
 export function answers(address: string) {

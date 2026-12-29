@@ -17,7 +17,6 @@ import { readZip } from "./zip";
 import type { Job, RunState, StepId } from "./types";
 
 // What the ways of saving have in common: a server is switched off and on again, and a folder or a file is filled with what it needs.
-const CHECKPOINT_LIMIT = 2 * 60 * 60 * 1000; // one that hangs must not keep Perforce off
 export type Phase = (step: StepId) => Promise<void>;
 export type Mark = (stoppedService?: string) => Promise<void>; // remembers that a service (or the server elsewhere, see REMOTE) is off, in case this program is closed meanwhile
 export type Done = { message: string; size?: number; count?: number; same?: RunState["same"]; names?: Record<string, string> };
@@ -127,7 +126,7 @@ export async function fillPerforce(job: Job, work: string, phase: Phase, mark: M
   });
   await whileOff(job, phase, mark, async () => {
     await phase("checkpoint");
-    const dump = await exec(p4d, ["-r", job.source, "-z", "-jd", checkpoint], { timeout: CHECKPOINT_LIMIT });
+    const dump = await exec(p4d, ["-r", job.source, "-z", "-jd", checkpoint]);
     await giveBack(job.source);
     if (dump.code !== 0) throw new Error(`체크포인트를 만들지 못함: ${dump.output.slice(0, 200)}`);
     await phase("copy");

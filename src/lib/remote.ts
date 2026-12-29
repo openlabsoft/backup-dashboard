@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { always, check, sleep } from "./cancel";
 import { docker as local, quote } from "./docker";
 import { exec, stream } from "./exec";
@@ -100,7 +101,7 @@ export const REMOTE = "/remote"; // instead of the name of a service of this PC
 const PARTS = ["puma", "sidekiq"];
 const nameOf = (r: Remote) => (r.type === "jenkins" ? "젠킨스" : r.type === "teamcity" ? "팀시티" : "Forgejo");
 const unit = (r: Remote) => r.service || (r.type === "jenkins" || r.type === "teamcity" ? r.type : "forgejo");
-const START = 3 * 60 * 1000;
+const START = FIXED.away;
 
 export async function lookPower(r: Remote) {
   if (r.type === "gitlab") {

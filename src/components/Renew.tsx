@@ -29,11 +29,11 @@ export default function Renew({ job, place = FIRST_PLACE, drive, onDone }: { job
       <ol className={look.steps}>{STEPS.map((name, i) => <li key={name}><button type="button" aria-current={i === at ? "step" : undefined} data-done={done || i < at || undefined} disabled={i > 1 && !ready && !done} onClick={() => go(i)}><i>{i + 1}</i>{name}</button></li>)}</ol>
       <div className={look.step} key={at}>
         {at === 0 && <>
-          <p className={look.lead}><span>표시된 1, 2, 3 순서. 만든 뒤 나오는 창은 그대로 두고 2단계</span><a href={GOOGLE.start} target="_blank" rel="noopener noreferrer">구글에서 새로 만들기</a></p>
+          <p className={look.lead}><span>표시된 1, 2, 3 순서. 만든 뒤 나오는 창은 그대로 두고 2단계</span><a href={GOOGLE.start} target="_blank" rel="noopener noreferrer">구글 클라우드에 해결하러 가기</a></p>
           <Look of={pictures[1]} />
         </>}
         {at === 1 && <>
-          <p>만든 뒤 나온 창의 두 값</p>
+          <p className={look.lead}><span>구글 창의 1번, 2번 복사 단추 &gt; 아래 1번, 2번 칸에 붙여넣기 &gt; 다음</span></p>
           <div className={look.both}><Look of={pictures[2]} /></div>
           <label><span><i>1</i>클라이언트 ID</span><input value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} autoComplete="off" /></label>
           <label><span><i>2</i>클라이언트 보안 비밀</span><input value={secret} onChange={(e) => setSecret(e.target.value)} className={styles.secret} spellCheck={false} autoComplete="off" /></label>

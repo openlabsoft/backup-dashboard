@@ -1,0 +1,16 @@
+// What was set once and cannot be changed in the settings: how long something may take, how many there may be, how often is looked.
+// The page shows all of it under Dashboard settings > Fixed limits, see Fixed.tsx. Whatever is added here belongs there too, and so does everything the program decides by itself. Nothing here may need Node.
+const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
+export const FIXED = {
+  // How long a backup may take is not here: that can be changed, see limits.ts.
+  // Waiting for a server to be on or off again, and for a file that another program holds.
+  service: 2 * M, away: 3 * M, held: 30 * S,
+  // Clouds: without progress, for a whole backup to be read, for somebody to sign in.
+  stuck: 10 * M, reading: D, signIn: 10 * M, signInCode: 15 * M,
+  tick: M, quiet: M, late: 90 * S, version: M,
+  notifyAgain: [10 * S, M, 5 * M], pcGone: 5 * M, cutSoon: 2 * D,
+  spare: 0.2, little: 0.05, disk: 30 * S, cloud: 5 * M, original: 6 * H,
+  members: 50, keys: 20, password: 8, tries: 5, rest: M, stay: 30 * D,
+  trash: 500, activity: 365 * D,
+  repoDeep: 6, svnDeep: 5,
+};

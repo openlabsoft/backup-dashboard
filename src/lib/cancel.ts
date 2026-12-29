@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Progress, StepId } from "./types";
 
 // The backup that is running, known to everything it calls.
-export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; tell?: () => void };
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; late?: string; tell?: () => void };
 
 const current = new AsyncLocalStorage<Run | undefined>();
 
@@ -10,6 +10,17 @@ export class Cancelled extends Error {
   constructor() {
     super("백업 취소");
   }
+}
+
+// Stops a backup that takes longer than it may. Not while it is being finished: that has to end well. Gives back what ends the watch.
+export function watch(run: Run, hours: number) {
+  const until = Date.now() + hours * 3_600_000;
+  const timer = setInterval(() => {
+    if (Date.now() < until || run.final) return;
+    run.late ??= `백업 최대 시간(${hours}시간)을 넘어서 중단`;
+    run.abort.abort();
+  }, 1000);
+  return () => clearInterval(timer);
 }
 
 export const newRun = (): Run => ({ abort: new AbortController(), begun: false, final: false, progress: { step: "look", began: Date.now(), since: Date.now() }, laps: {}, told: 0, notes: [] });

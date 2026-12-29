@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import fs from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
@@ -14,12 +15,12 @@ export type Login = { open: boolean; key: string; members: Member[]; keys?: Key[
 type Older = { open: boolean; name: string; salt: string; hash: string; key: string }; // up to version 21 there was only one name
 
 const COOKIE = "backup_dashboard";
-const STAY = 30 * 24 * 60 * 60 * 1000;
-const TRIES = 5; // wrong ones, or new names, from one device
-const REST = 60 * 1000; // that it then has to wait
-const SHORTEST = 8;
-const MOST = 50; // members, with those who wait
-const MOST_KEYS = 20; // of one member
+const STAY = FIXED.stay;
+const TRIES = FIXED.tries; // wrong ones, or new names, from one device
+const REST = FIXED.rest; // that it then has to wait
+const SHORTEST = FIXED.password;
+const MOST = FIXED.members; // members, with those who wait
+const MOST_KEYS = FIXED.keys; // of one member
 const ORDER: Level[] = ["view", "edit", "delete", "admin"];
 
 let login: Login | undefined; // as in the settings file: looked at for every request

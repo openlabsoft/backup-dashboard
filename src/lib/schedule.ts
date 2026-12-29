@@ -1,9 +1,10 @@
+import { FIXED } from "./fixed";
 import type { Job, RunState } from "./types";
 
 // When a backup is due.
 const DAY = 24 * 60 * 60 * 1000;
 const RETRY = 60 * 60 * 1000; // after a failure, try again an hour later
-const QUIET = Number(process.env.BACKUP_QUIET_MS ?? 60 * 1000); // no backup this soon after the dashboard came on: the servers and the network may still be starting
+const QUIET = Number(process.env.BACKUP_QUIET_MS ?? FIXED.quiet); // no backup this soon after the dashboard came on: the servers and the network may still be starting
 let awake = Date.now(); // when the dashboard came on, or the PC woke up
 
 // Waits until the dashboard has been on long enough: a backup asked for before that is booked.

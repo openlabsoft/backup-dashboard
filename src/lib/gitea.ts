@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
@@ -15,8 +16,7 @@ import type { Job, StepId } from "./types";
 import { checkHealthUrl, text } from "./validate";
 import { readZip, zipFolder } from "./zip";
 
-const WAIT = 2 * 60 * 1000; // for the service to stop, to start, and for Gitea to answer
-const DUMP_LIMIT = 2 * 60 * 60 * 1000; // a dump that hangs must not keep Gitea off
+const WAIT = FIXED.service; // for the service to stop, to start, and for Gitea to answer
 const DENIED = 5; // Windows error codes
 const NOT_FOUND = 1060;
 
@@ -79,7 +79,7 @@ async function asOwner(job: Job, folders: string[]) {
 
 async function dump(job: Job, zip: string, temp: string) {
   const args = ["dump", "-c", job.configFile!, "--work-path", job.source, "--type", "zip", "--file", zip, "--tempdir", temp, "--quiet"];
-  const { code, output } = await exec(job.program, args, { cwd: temp, timeout: DUMP_LIMIT, ...(await asOwner(job, [path.dirname(zip), temp])) });
+  const { code, output } = await exec(job.program, args, { cwd: temp, ...(await asOwner(job, [path.dirname(zip), temp])) });
   if (code === 0) return;
   if (/not enough space|no space left|공간이 부족/i.test(output)) throw new NoSpace("중간 저장 폴더의 용량이 모자람");
   throw new Error(`gitea dump가 실패함. ${output.slice(-300)}`.trim());

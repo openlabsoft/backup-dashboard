@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
 import { drivesOf, placesOf } from "./places";
 import { addAct, read, shared, update } from "./store";
@@ -10,7 +11,7 @@ const SIGN_IN = "https://accounts.google.com/o/oauth2/v2/auth";
 const TEST = process.env.BACKUP_GOOGLE_ENDPOINT; // another server, for tests
 const TOKEN = `${TEST ?? "https://oauth2.googleapis.com"}/token`;
 export const DRIVE = `${TEST ?? "https://www.googleapis.com"}/drive/v3`;
-const LOGIN_TIME = 10 * 60 * 1000;
+const LOGIN_TIME = FIXED.signIn;
 
 // The whole drive: with less, Google does not let a program into a folder the person made.
 const SCOPE = "https://www.googleapis.com/auth/drive";

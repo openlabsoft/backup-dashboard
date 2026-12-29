@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash, createHmac } from "node:crypto";
 import { check, Cancelled, signal } from "./cancel";
 import { NoSpace } from "./exec";
@@ -24,8 +25,8 @@ export type Talk = {
   mark?: (file: string) => Promise<string>; // the etag that a file on this PC would get
 };
 
-export const PATIENCE = Number(process.env.BACKUP_PATIENCE_MS) || 10 * 60 * 1000; // without any progress
-export const LONG = 24 * 60 * 60 * 1000; // for reading a whole backup
+export const PATIENCE = Number(process.env.BACKUP_PATIENCE_MS) || FIXED.stuck; // without any progress
+export const LONG = FIXED.reading; // for reading a whole backup
 const TEST = process.env.BACKUP_S3_ENDPOINT; // another server, for tests
 
 // Amazon S3, and those that understand the same requests. Only what all of them know is used: the old way of listing, and no copying in parts.

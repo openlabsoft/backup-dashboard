@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
 import { addAct, read, shared, update } from "./store";
 import { drivesOf } from "./places";
@@ -10,7 +11,7 @@ type Signed = "onedrive" | "dropbox";
 const MICROSOFT = process.env.BACKUP_ONEDRIVE_ENDPOINT ?? "https://login.microsoftonline.com"; // the others are servers for tests
 const DROPBOX = process.env.BACKUP_DROPBOX_ENDPOINT ?? "https://api.dropboxapi.com";
 const SCOPE = "Files.ReadWrite offline_access";
-const TIME = 15 * 60 * 1000;
+const TIME = FIXED.signInCode;
 
 type Tokens = { access_token: string; refresh_token?: string; expires_in?: number };
 type Begun = { jobId: string; kind: Signed; app: string; secret: string; at: number }; // secret: Microsoft's device code, or what proves to Dropbox that it was asked from here

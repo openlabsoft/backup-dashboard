@@ -1,3 +1,5 @@
+import { FIXED } from "./fixed";
+import { MOST } from "./limits";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
@@ -8,7 +10,8 @@ import { exe, isRoot, system, windows } from "./platform";
 
 // The working copies of Git and SVN in a folder: fetched up to date before the folder is backed up. Work that was not sent yet is never touched, and what cannot be fetched is backed up as it is.
 export type Copy = { dir: string; kind: "git" | "svn" }; // dir: inside the folder; "" is the folder itself
-const DEEP = 6;
+const longest = () => MOST.hours * 60 * 60 * 1000; // as long as the whole backup may take
+const DEEP = FIXED.repoDeep;
 const plain = (s: string) => s.replaceAll("/", "\\").toLowerCase();
 
 export async function findCopies(root: string, skip: string[] = [], ms = 15000): Promise<Copy[]> {
@@ -48,7 +51,7 @@ async function owner(dir: string): Promise<Run> {
 }
 
 // Not stopped by a cancel: cut off in the middle it would leave the working copy locked.
-const whole = (file: string, args: string[], run: Run) => new Promise<Result>((done) => execFile(file, args, { ...run, windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 32 * 1024 * 1024 }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : -1) : 0, output: `${out}${err}`.trim() || String(e?.message ?? "") })));
+const whole = (file: string, args: string[], run: Run) => new Promise<Result>((done) => execFile(file, args, { ...run, windowsHide: true, timeout: longest(), maxBuffer: 32 * 1024 * 1024 }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : -1) : 0, output: `${out}${err}`.trim() || String(e?.message ?? "") })));
 
 const why = (output: string) => {
   if (/ENOENT|not recognized/i.test(output)) return "프로그램 미설치";
@@ -61,7 +64,7 @@ const why = (output: string) => {
 function git(dir: string, run: Run) {
   // What the copy itself could start stays off: hooks and the like.
   const set = [`safe.directory=${dir.replaceAll("\\", "/")}`, `core.hooksPath=${windows ? "NUL" : "/dev/null"}`, "core.fsmonitor=false", "merge.autoStash=false", "submodule.recurse=false", "gc.auto=0", "maintenance.auto=false"].flatMap((s) => ["-c", s]);
-  return { ask: (...args: string[]) => exec("git", [...set, "-C", dir, ...args], { ...run, timeout: 15 * 60 * 1000 }), whole: (...args: string[]) => whole("git", [...set, "-C", dir, ...args], run) };
+  return { ask: (...args: string[]) => exec("git", [...set, "-C", dir, ...args], { ...run, timeout: longest() }), whole: (...args: string[]) => whole("git", [...set, "-C", dir, ...args], run) };
 }
 
 async function pull(dir: string, only: boolean): Promise<string | null> {
@@ -82,9 +85,9 @@ const svnProgram = () => (windows ? [process.env.ProgramFiles, process.env.Progr
 async function svnUpdate(dir: string, only: boolean): Promise<string | null> {
   const run = await owner(dir);
   const file = svnProgram();
-  const reach = await exec(file, ["info", "--non-interactive", "-r", "HEAD", dir], { ...run, timeout: 5 * 60 * 1000 });
+  const reach = await exec(file, ["info", "--non-interactive", "-r", "HEAD", dir], { ...run, timeout: longest() });
   if (reach.code !== 0) return why(reach.output);
-  const changed = await exec(file, ["status", "-q", "--ignore-externals", dir], { ...run, timeout: 15 * 60 * 1000 });
+  const changed = await exec(file, ["status", "-q", "--ignore-externals", dir], { ...run, timeout: longest() });
   if (changed.code !== 0) return why(changed.output);
   if (/^[^X\s]/m.test(changed.output)) return "올리지 않은 작업 있음"; // merging into it could leave conflicts
   if (only) return null;

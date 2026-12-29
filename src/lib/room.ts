@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { roomInBucket } from "./bucket";
@@ -11,9 +12,9 @@ import { isAway } from "./held";
 import { walk } from "./zip";
 
 // How much room there is where a backup goes and where it is made, and whether that is enough for the next ones.
-const DISK = 30 * 1000, CLOUD = 5 * 60 * 1000, SIZE = 6 * 60 * 60 * 1000; // looked at again after this long
-const SPARE = 1.2; // a backup can be bigger than the last one
-const LITTLE = 0.05; // of all there is, as long as no backup tells how much is needed
+const DISK = FIXED.disk, CLOUD = FIXED.cloud, SIZE = FIXED.original; // looked at again after this long
+const SPARE = 1 + FIXED.spare; // a backup can be bigger than the last one
+const LITTLE = FIXED.little; // of all there is, as long as no backup tells how much is needed
 
 const rooms = new Map<string, { at: number; busy: boolean; value?: Room | null }>(); // null: it cannot be known
 

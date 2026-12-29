@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -13,7 +14,7 @@ export const FILES = `${DRIVE}/files`;
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?supportsAllDrives=true&fields=id,sha256Checksum&uploadType=";
 const SMALL = 4 * 1024 * 1024; // sent in one request, up to here
 const CHUNK = 16 * 1024 * 1024; // Google wants a multiple of 256 KB
-const PATIENCE = Number(process.env.BACKUP_PATIENCE_MS) || 10 * 60 * 1000; // without any progress
+const PATIENCE = Number(process.env.BACKUP_PATIENCE_MS) || FIXED.stuck; // without any progress
 export const TAG = "backupDashboard"; // marks the files of a backup with its id; only this Google project can see it
 export const TREE = "backupDashboardTree"; // marks what is inside a backup that is a folder, with the id of that backup
 export const FOLDER = "application/vnd.google-apps.folder";

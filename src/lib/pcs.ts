@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
@@ -24,7 +25,7 @@ const WAY = 2; // how the two talk; another number does not understand this one
 const HEAD = "backup-dashboard-pc:";
 const BEAT = 20 * 1000; // ms between two signs of life
 const PATIENCE = 60 * 1000; // for an answer
-const AWAY = Number(process.env.BACKUP_AWAY_MS) || 5 * 60 * 1000; // that a PC may be gone before it is told: it can be starting again, or be updated
+const AWAY = Number(process.env.BACKUP_AWAY_MS) || FIXED.pcGone; // that a PC may be gone before it is told: it can be starting again, or be updated
 const GLANCE = Math.min(30 * 1000, AWAY / 4);
 const RARELY = 10 * 1000; // how often a PC tells how it stands while nobody looks
 

@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { type Limits, setLimits } from "./limits";
 import type { Login } from "./login";
 import type { Boss, Known } from "./pcs";
@@ -21,7 +22,7 @@ const LOG_KEEP = 3; // sent with every look at the list; the history file has th
 const historyFile = (id: string) => path.join(dataDir, "history", `${id}.jsonl`);
 
 const actsFile = path.join(dataDir, "history", "activity.jsonl");
-const YEAR = 365 * 24 * 60 * 60 * 1000;
+const YEAR = FIXED.activity;
 
 const lines = <T>(text: string): T[] => text.split("\n").flatMap((line) => {
   try {
@@ -103,7 +104,7 @@ export const forgetFile = (id: string, message: string) => update(async (d) => {
 
 export const removeHistory = (id: string) => fs.rm(historyFile(id), { force: true });
 
-const TRASH_KEEP = 500;
+const TRASH_KEEP = FIXED.trash;
 export const trashView = (trash: Trashed[] = []): TrashView[] => trash.map(({ job, at }) => ({ id: job.id, name: job.name, type: job.type, at }));
 
 // The newest ones stay in the trash, what is more goes with its log. The files that were backed up are never touched.

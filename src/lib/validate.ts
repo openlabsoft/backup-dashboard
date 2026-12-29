@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { HIGHEST, type Limits, MOST, START } from "./limits";
+import { HIGHEST, limitsNow, type Limits, MOST, START } from "./limits";
 import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
@@ -43,7 +43,10 @@ function whole(value: unknown, label: string, max: number): number {
   return n;
 }
 
-export const parseLimits = (b: Record<string, unknown>): Limits => ({ keep: whole(b.keep, "백업 파일 최대 보관 개수", HIGHEST.keep), skip: whole(b.skip, "제외할 폴더 개수", HIGHEST.skip), places: whole(b.places, "저장 위치 개수", HIGHEST.places) });
+export function parseLimits(b: Record<string, unknown>): Limits {
+  const now = limitsNow(), of = (id: keyof Limits, name: string) => (b[id] === undefined ? now[id] : whole(b[id], name, HIGHEST[id]));
+  return { keep: of("keep", "백업 파일 최대 보관 개수"), skip: of("skip", "제외할 폴더 개수"), places: of("places", "저장 위치 개수"), hours: of("hours", "백업 최대 시간") };
+}
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
 

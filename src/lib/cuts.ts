@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import { createHash } from "node:crypto";
 import { connection } from "./google";
 import { tellCut } from "./notify";
@@ -6,7 +7,7 @@ import { cloudName } from "./steps";
 import { addAct, read, update } from "./store";
 
 // A cloud that no longer lets this program in would only be noticed when a backup fails. So it is told at once, and when Google will end a connection by itself, two days before.
-const SOON = 2 * 24 * 60 * 60 * 1000;
+const SOON = FIXED.cutSoon;
 const mark = (secret: string) => createHash("sha256").update(secret).digest("hex").slice(0, 16); // the connection itself is not written down twice
 
 export async function tellCuts() {

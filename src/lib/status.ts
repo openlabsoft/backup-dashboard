@@ -1,3 +1,4 @@
+import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
@@ -13,7 +14,7 @@ export const MARKER = "backup-dashboard.json";
 export const QUEUED = "차례 기다리는 중";
 
 const FRESH = 30 * 1000; // look at the folders again after this long
-const LATE = 90 * 1000; // the schedule is checked once a minute, so allow a little more
+const LATE = FIXED.late; // the schedule is checked once a minute, so allow a little more
 
 const within = <T>(work: Promise<T>, ms: number) =>
   new Promise<T>((done, no) => {
