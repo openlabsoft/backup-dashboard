@@ -15,6 +15,7 @@ import { useLive } from "./live";
 import Log, { All } from "./Log";
 import { may } from "./me";
 import Popup from "./Popup";
+import { TRAVEL, travel } from "./travel";
 import Preferences from "./Preferences";
 import { morph } from "./morph";
 import { hold } from "./still";
@@ -120,7 +121,7 @@ export default function Backups() {
       const { id } = await ask<{ id: string }>("/api/jobs", "POST", { type, draft: true });
       setAdded((ids) => [...ids, id]);
       setPopping(id);
-      setTimeout(() => setPopping((now) => (now === id ? "" : now)), POP);
+      setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
     } catch (e) {
       wrong(e);
     }
@@ -167,7 +168,8 @@ export default function Backups() {
 
   const there = !!jobs?.some((j) => j.id === popping);
   useEffect(() => {
-    if (there) document.getElementById(popping)?.scrollIntoView({ block: "center" });
+    const card = there && document.getElementById(popping);
+    if (card) travel(card);
   }, [there, popping]);
 
   const running = (status?: JobStatus) => status === "running" || status === "queued";
