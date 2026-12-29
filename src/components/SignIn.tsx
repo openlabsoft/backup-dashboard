@@ -77,7 +77,7 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
         )}
         {state === "out" && <button type="button" className={styles.quiet} onClick={() => go("join")}>회원 가입</button>}
         {(state === "join" || state === "wait") && <button type="button" className={styles.quiet} onClick={() => go("out")}>로그인으로 돌아가기</button>}
-        {state === "out" && <p className={styles.soft}>관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.cmd(맥과 리눅스는 reset-login.sh)를 실행하고 이 화면을 새로 고치세요.</p>}
+        {state === "out" && <p className={styles.soft}>관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.bat(맥과 리눅스는 reset-login.sh)를 실행하고 이 화면을 새로 고치세요.</p>}
       </section>
     </main>
   );

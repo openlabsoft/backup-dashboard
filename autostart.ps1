@@ -28,7 +28,7 @@ try {
   } else {
     $node = (Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $node) { throw "Node.js를 찾을 수 없습니다." }
-    if (-not (Test-Path (Join-Path $PSScriptRoot "dist\server\main.js"))) { throw "프로그램이 아직 만들어지지 않았습니다. start.cmd로 한 번 켠 뒤에 하세요." }
+    if (-not (Test-Path (Join-Path $PSScriptRoot "dist\server\main.js"))) { throw "프로그램이 아직 만들어지지 않았습니다. start.bat로 한 번 켠 뒤에 하세요." }
     $action = New-ScheduledTaskAction -Execute "`"$node`"" -Argument "`"$(Join-Path $PSScriptRoot 'start.mjs')`"" -WorkingDirectory $PSScriptRoot
     $trigger = New-ScheduledTaskTrigger -AtStartup # at once; only the backups wait: see QUIET in src/lib/engine.ts
     # The system account: runs before anyone signs in and may stop and start services.

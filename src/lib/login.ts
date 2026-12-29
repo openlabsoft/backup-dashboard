@@ -198,7 +198,7 @@ export function keyLevel(req: IncomingMessage): "view" | "edit" | undefined {
   return who && (found.level === "edit" && atLeast(who, "edit") ? "edit" : "view");
 }
 
-// reset-login.cmd leaves this file for an administrator who forgot the password: only someone at this PC can.
+// reset-login.bat leaves this file for an administrator who forgot the password: only someone at this PC can.
 const FORGOTTEN = path.join(dataDir, "reset-login");
 export async function lookForgotten() {
   if (!login || !(await fs.rm(FORGOTTEN).then(() => true, () => false))) return;

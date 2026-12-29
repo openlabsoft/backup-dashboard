@@ -6,7 +6,7 @@
 
 | Operating system | Start | Start with administrator privileges |
 |---|---|---|
-| **Windows** | `start.cmd` | `start.cmd` > right-click > **Run as administrator** |
+| **Windows** | `start.bat` | `start.bat` > right-click > **Run as administrator** |
 | **macOS** | `start.command` or `./start.sh` | `sudo ./start.sh` |
 | **Linux** | `./start.sh` | `sudo ./start.sh` |
 
@@ -108,7 +108,7 @@
 - **First visit:** administrator
 - **Sign-up:** approval by the administrator
 - **Levels:** view, change settings, delete. A member who can change settings can back up every folder of the PC and choose programs to run
-- **Forgotten administrator password:** `reset-login.cmd` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
+- **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
 - **Encryption:** none (http). For a private network only, not for the internet
 

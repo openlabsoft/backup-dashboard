@@ -85,13 +85,13 @@ git clone https://github.com/openlabsoft/backup-dashboard
 
 **Start**
 
-- **Windows:** `start.cmd`
+- **Windows:** `start.bat`
 - **macOS:** `start.command`
 - **Linux:** `start.sh`
 
 **Start and open the web browser**
 
-- **Windows:** `start-with-open-browser.cmd`
+- **Windows:** `start-with-open-browser.bat`
 - **macOS:** `start-with-open-browser.command`
 - **Linux:** `start-with-open-browser.sh`
 

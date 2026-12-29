@@ -727,7 +727,7 @@
  "가입 신청": "Sign up",
  "회원 가입": "Sign up",
  "로그인으로 돌아가기": "Back to signing in",
- "관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.cmd(맥과 리눅스는 reset-login.sh)를 실행하고 이 화면을 새로 고치세요.": "Forgot the administrator password? Run reset-login.cmd (reset-login.sh on macOS and Linux) in the program folder on the PC with the dashboard, then reload this page.",
+ "관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.bat(맥과 리눅스는 reset-login.sh)를 실행하고 이 화면을 새로 고치세요.": "Forgot the administrator password? Run reset-login.bat (reset-login.sh on macOS and Linux) in the program folder on the PC with the dashboard, then reload this page.",
  "자동 시작이 꺼져 있습니다.": "Autostart is off.",
  "PC를 껐다 켜면 대시보드가 켜지지 않아서 자동 백업도 되지 않습니다.": "After the PC was switched off and on the dashboard does not start, so there are no automatic backups.",
  "자동 시작 켜기": "Turn on autostart",

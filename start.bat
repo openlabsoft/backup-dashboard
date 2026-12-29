@@ -12,6 +12,6 @@ exit /b
 echo.
 echo   Node.js 24 or newer is needed, and it was not found on this PC.
 echo   1. Install the LTS version from https://nodejs.org
-echo   2. Double-click start.cmd again.
+echo   2. Double-click start.bat again.
 echo.
 pause
