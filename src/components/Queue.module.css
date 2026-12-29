@@ -16,15 +16,16 @@
 @keyframes alarm { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--failed) 55%, transparent); } 60%, to { box-shadow: 0 0 0 9px transparent; } }
 @media (prefers-reduced-motion: reduce) { .queue .band .alarm { animation: none; } }
 
-/* The next one is at the right end, what comes later goes to the left. Every day has the size it has in a full line, and room for all its places, so nothing moves when days or backups come and go. */
-.days { direction: rtl; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }
+/* The next one comes first, what comes later goes on from there, the way one reads. Every day has the size it has in a full line, and room for all its places, so nothing moves when days or backups come and go. */
+.days { --side: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }
 .days { position: relative; }
-.days li { position: relative; direction: ltr; display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
-[dir="rtl"] .days li { direction: rtl; }
-/* When the page opens they come one at a time: today first at the right end, then each flies in from the left and claps against the one before, until the row is full. */
-.days li { transform-origin: 100% 50%; animation: stack 0.42s calc(0.15s + var(--nth) * 0.24s) backwards; }
+.days li { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
+[dir="rtl"] .days { --side: -1; }
+/* When the page opens they come one at a time: today first, then each flies in from the far end and claps against the one before, until the row is full. */
+.days li { transform-origin: 0 50%; animation: stack 0.42s calc(0.15s + var(--nth) * 0.24s) backwards; }
+[dir="rtl"] .days li { transform-origin: 100% 50%; }
 @keyframes stack {
-  0% { opacity: 0; transform: translateX(calc((var(--nth) - var(--days)) * 100%)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  0% { opacity: 0; transform: translateX(calc((var(--days) - var(--nth)) * var(--side) * 100%)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
   25% { opacity: 1; }
   62% { transform: translateX(0) scaleX(1); animation-timing-function: ease-out; }
   76% { transform: translateX(0) scaleX(0.9); }
@@ -48,7 +49,7 @@
 html:not(:lang(ko)) .day { padding-inline: 9px; gap: 3px; }
 html:not(:lang(ko)) .day b { font-size: 0.8rem; }
 html:not(:lang(ko)) .day span { font-size: 0.75rem; }
-/* The next day with a backup, at the right end. */
+/* The next day with a backup. */
 .days .first { box-shadow: 0 0 0 2px var(--accent), 0 4px 12px color-mix(in srgb, var(--accent) 25%, transparent); }
 .days .first .day { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .none { height: 206px; } /* as high as with the days in it */

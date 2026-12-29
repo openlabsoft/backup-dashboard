@@ -239,11 +239,11 @@
 .trouble { outline: 2px solid var(--failed); outline-offset: -1px; }
 .title.line { flex-wrap: nowrap; }
 .line .name { flex: 0 1 190px; }
-.line .name.wide { flex-basis: 250px; }
+.line .name.wide { flex-basis: 256px; }
 .line .name h2 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job:has(> .line) { --py: 0px; --px: 0px; padding: 0; }
 .title.line { padding: 11.6px 20px 11.6px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
-.brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 18px; font-size: 0.86rem; }
+.brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 12px; font-size: 0.86rem; }
 .brief dt { color: var(--soft); font-size: 0.76rem; white-space: nowrap; }
 .brief dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .brief > div { width: 9.4em; }

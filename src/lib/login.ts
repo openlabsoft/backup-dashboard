@@ -80,6 +80,7 @@ export function needs(method: string, url: string): Level {
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/check(\/|$)/.test(url)) return "edit";
   if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";
+  if (look && /^\/api\/pcs\/[^/]+\/page$/.test(url)) return "view";
   return "admin";
 }
 

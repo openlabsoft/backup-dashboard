@@ -33,10 +33,12 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 
 // ---- The PC that looks after others ----
 
-type Line = { socket: WebSocket; way: Sealed; alive: boolean; waits: Map<number, { done: (answer: { status: number; body: unknown }) => void; no: (e: Error) => void }> };
+type Page = { port: number; open: boolean }; // of a dashboard, and whether other devices get to it
+type Line = { from: string; socket: WebSocket; way: Sealed; alive: boolean; waits: Map<number, { done: (answer: { status: number; body: unknown }) => void; no: (e: Error) => void }> };
 const lines = new Map<string, Line>();
 const states = new Map<string, State>(); // what each said last, also of one that is away
 const versions = new Map<string, number | null>();
+const pages = new Map<string, Page>();
 let watched = false;
 let orders = 0;
 
@@ -53,11 +55,11 @@ export async function admit(socket: WebSocket, req: IncomingMessage) {
   let id = "";
   way.hear((news) => {
     if (id) return listen(id, news);
-    void welcome(socket, way, news as unknown as Hello).then((known) => { id = known; }, (e) => { console.error("PC not taken", e); socket.terminate(); });
+    void welcome(socket, way, news as unknown as Hello, req.socket.remoteAddress ?? "").then((known) => { id = known; }, (e) => { console.error("PC not taken", e); socket.terminate(); });
   });
 }
 
-async function welcome(socket: WebSocket, way: Sealed, hello: Hello): Promise<string> {
+async function welcome(socket: WebSocket, way: Sealed, hello: Hello, from: string): Promise<string> {
   const { id, secret } = hello;
   const refuse = (why: string, gone = false) => { way.end({ no: why, gone }); return ""; };
   if (hello.v !== WAY) return refuse("두 PC의 프로그램 버전이 맞지 않음. 둘 다 최신 버전 필요");
@@ -77,7 +79,7 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello): Promise<st
   if (why === "gone") return refuse("본부 PC에서 연결을 끊음", true);
   if (why) return refuse(why);
   lines.get(id)?.socket.terminate(); // the same one, come back before the old line was seen to be dead
-  const line: Line = { socket, way, alive: true, waits: new Map() };
+  const line: Line = { from, socket, way, alive: true, waits: new Map() };
   lines.set(id, line);
   socket.on("pong", () => { line.alive = true; });
   const beat = setInterval(() => {
@@ -100,6 +102,7 @@ function listen(id: string, news: Record<string, unknown>) {
   if (news.state) {
     states.set(id, news.state as State);
     versions.set(id, (news.version as number | null) ?? null);
+    if (news.page) pages.set(id, news.page as Page);
     return shared.changed?.();
   }
   if (news.bye) return void forget(id, false).catch(console.error);
@@ -191,6 +194,18 @@ export async function handed(query: URLSearchParams): Promise<boolean> {
   return true;
 }
 
+// The address of the dashboard on another PC, once it was seen to answer.
+export async function pageOf(id: string): Promise<string> {
+  const line = lines.get(id), page = pages.get(id);
+  if (!line) throw new Error("PC와 연결이 끊김");
+  if (!page) throw new Error("그 PC의 프로그램 버전업 필요");
+  if (!page.open) throw new Error("그 PC에서 \"다른 PC나 폰에서도 열기\"가 꺼져 있음. 위치는 그 PC의 대시보드 설정 > 로그인");
+  const from = line.from.replace(/^::ffff:/, "");
+  const url = `http://${from.includes(":") ? `[${from}]` : from}:${page.port}`;
+  await fetch(url, { signal: AbortSignal.timeout(4000) }).catch(() => { throw new Error(`그 PC의 방화벽에서 포트 ${page.port}번 닫힘 (${url})`); });
+  return url;
+}
+
 // The text for the other PCs. It stays the same, for as many as there are.
 export async function invite(host?: string): Promise<string> {
   if (!isOpen()) throw new Error("\"다른 기기에서 열기\"가 꺼져 있어 연결 불가. 대시보드 설정 > 로그인");
@@ -215,6 +230,7 @@ export async function forget(id: string, tell = true) {
   line?.way.end(tell ? { no: "본부 PC에서 연결을 끊음", gone: true } : undefined);
   states.delete(id);
   versions.delete(id);
+  pages.delete(id);
   shared.changed?.();
 }
 
@@ -237,8 +253,8 @@ export function pcsView(known: Known | undefined, bosses: Boss[] = [], own: JobV
 
 // ---- A PC that is looked after ----
 
-// One for each PC that looks after this one, by the id this one has there. line: once that has said yes; eager: somebody looks there.
-type Link = { line: Sealed | null; eager: boolean; told: number; before: string; tries: number; again?: NodeJS.Timeout; over: boolean };
+// One for each PC that looks after this one, by the id this one has there. line: once that has said yes; eager: somebody looks there; open: what was told of how this one is opened.
+type Link = { open?: boolean; line: Sealed | null; eager: boolean; told: number; before: string; tries: number; again?: NodeJS.Timeout; over: boolean };
 const links = new Map<string, Link>();
 const linkOf = (): Link => ({ line: null, eager: false, told: 0, before: "", tries: 0, over: false });
 
@@ -251,16 +267,17 @@ class Refused extends Error {
 }
 
 // Whether another PC should hear now how this one stands.
-const due = (link: Link) => !!link.line && (link.eager || Date.now() - link.told > RARELY);
+const due = (link: Link) => !!link.line && (link.eager || link.open !== isOpen() || Date.now() - link.told > RARELY);
 export const wanted = () => [...links.values()].some(due);
 export async function report({ jobs, trash }: State) {
   if (!jobs) return;
   const number = await version(false).then((v) => v.number, () => null);
-  const news = { state: { jobs, trash, limits: limitsNow() }, version: number };
+  const news = { state: { jobs, trash, limits: limitsNow() }, version: number, page: { port: Number(process.env.PORT), open: isOpen() } satisfies Page };
   const text = JSON.stringify(news);
   for (const link of links.values()) {
     if (!due(link)) continue;
     link.told = Date.now();
+    link.open = isOpen();
     if (text === link.before) continue;
     link.before = text;
     link.line!.say(news);

@@ -112,6 +112,7 @@
 - **Levels:** view, change settings, delete. A member who can change settings can back up every folder of the PC and choose programs to run
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
+- **Open dashboard:** a button on the card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
 - **Clouds:** every kind can be connected for another PC from the managing PC. The connection is kept on that PC only. Google needs the page opened at `http://localhost` on the managing PC
 - **Encryption:** none (http). For a private network only, not for the internet
 
@@ -161,6 +162,7 @@
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
 - **Managing PC off:** the other PCs go on with their backups
 - **Google Drive:** connecting the account only on the PC itself
+- **Open dashboard:** a button on the card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
 - **Clouds:** every kind can be connected for another PC from the managing PC. The connection is kept on that PC only. Google needs the page opened at `http://localhost` on the managing PC
 - **Encryption:** everything between the PCs is encrypted (TLS), with the key in the connection text. The key itself is never sent
 - **Connection text:** no time limit. Whoever has it can add a PC to the page

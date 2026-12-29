@@ -29,15 +29,17 @@ function dueTime(job: Job, state?: RunState): number {
   if (!job.time && state?.status === "cancelled" && state.finishedAt) return Date.parse(state.finishedAt) + job.days * DAY;
   if (!job.time) return state?.lastSuccess ? Date.parse(state.lastSuccess) + job.days * DAY : 0;
   const last = state?.lastSuccessStart;
+  // A set time that came while that backup was still running is passed over: the next one counts.
+  const ended = Date.parse(state?.lastSuccess ?? "") || 0;
   if (job.weekdays) {
     // The first chosen weekday at the set time after the last success, or after it was switched on or changed.
-    const after = Math.max(Date.parse(last ?? "") || 0, Date.parse(job.scheduledFrom ?? "") || 0);
+    const after = Math.max(Date.parse(last ?? "") || 0, ended, Date.parse(job.scheduledFrom ?? "") || 0);
     for (let i = 0; i <= 7; i++) {
       const t = atTime(after, i, job.time);
       if (t > after && job.weekdays.includes(new Date(t).getDay())) return t;
     }
   }
-  const due = last ? atTime(Date.parse(last), job.days, job.time) : 0;
+  const due = last ? following(job, atTime(Date.parse(last), job.days, job.time), ended) : 0;
   // Switched on or changed after that moment: wait for the next time the clock shows the set time.
   const from = Date.parse(job.scheduledFrom ?? "") || 0;
   if (due >= from && due > 0) return due;

@@ -5,7 +5,7 @@ import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
 import { firewall, openFirewall } from "../lib/firewall";
 import { isHere, member } from "../lib/login";
-import { admit, forget, handOn, invite, join, leave, startPcs, stopPcs, through } from "../lib/pcs";
+import { admit, forget, handOn, invite, join, leave, pageOf, startPcs, stopPcs, through } from "../lib/pcs";
 
 const OK = { ok: true };
 
@@ -51,6 +51,12 @@ export class PcsController {
   async leave(@Param("id") id: string) {
     await leave(id);
     return OK;
+  }
+
+  // Where the dashboard of another PC is opened.
+  @Get("pcs/:id/page")
+  async page(@Param("id") id: string) {
+    return { url: await pageOf(id) };
   }
 
   @Delete("pcs/:id")
