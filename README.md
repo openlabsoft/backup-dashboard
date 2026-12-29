@@ -28,21 +28,15 @@
 
 ## Installation
 
-**1. Install these first**
+You need [Node.js and Git](#required).
 
-| | Node.js (24 or newer) | Git |
-|---|---|---|
-| **Windows** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/win) |
-| **macOS** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/mac) |
-| **Linux** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/linux) |
-
-**2. Get it**
+**1. Get it**
 
 ```sh
 git clone https://github.com/openlabsoft/backup-dashboard
 ```
 
-**3. Start it**
+**2. Start it**
 
 In the new `backup-dashboard` folder, run just this. It installs the rest by itself and starts.
 
@@ -53,6 +47,14 @@ In the new `backup-dashboard` folder, run just this. It installs the rest by its
 | **Linux** | `./start.sh` | `sudo ./start.sh` |
 
 Then open http://localhost:3011 on the same PC.
+
+### Required
+
+| | Node.js (24 or newer) | Git |
+|---|---|---|
+| **Windows** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/win) |
+| **macOS** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/mac) |
+| **Linux** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/linux) |
 
 ## Claude and Codex (MCP)
 

@@ -28,21 +28,15 @@
 
 ## 설치
 
-**1. 필수로 설치할 것**
+[Node.js와 Git](#필수로-설치할-것)이 있어야 합니다.
 
-| | Node.js (24 이상) | Git |
-|---|---|---|
-| **윈도우** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/win) |
-| **맥** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/mac) |
-| **리눅스** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/linux) |
-
-**2. 받기**
+**1. 받기**
 
 ```sh
 git clone https://github.com/openlabsoft/backup-dashboard
 ```
 
-**3. 실행하기**
+**2. 실행하기**
 
 새로 생긴 `backup-dashboard` 폴더에서 이것만 실행하세요. 나머지는 알아서 설치하고 켜집니다.
 
@@ -53,6 +47,14 @@ git clone https://github.com/openlabsoft/backup-dashboard
 | **리눅스** | `./start.sh` | `sudo ./start.sh` |
 
 실행한 PC에서 http://localhost:3011 을 엽니다.
+
+### 필수로 설치할 것
+
+| | Node.js (24 이상) | Git |
+|---|---|---|
+| **윈도우** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/win) |
+| **맥** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/mac) |
+| **리눅스** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/linux) |
 
 ## 클로드, 코덱스 연결 (MCP)
 
