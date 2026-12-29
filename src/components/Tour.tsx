@@ -3,16 +3,18 @@ import styles from "./Tour.module.css";
 import { place } from "./Bubble";
 
 // Shows the dashboard to somebody who sees it for the first time: one thing after the other is lit up and told about.
-type Stop = { at?: string; title: string; text: string }; // at: the data-tour of what is lit up; without it the text stands in the middle
+// at: the data-tour of what is lit up; without it the text stands in the middle. press: it is there to be pressed, which ends the tour.
+type Stop = { at?: string; title: string; text: string; press?: boolean };
 export const TOURS = {
-  // While there is no backup yet.
+  // The only one that comes by itself, once in each browser.
+  hello: [{ at: "guide", title: "사용법을 확인하세요", text: "여기를 누르면 처음 하는 순서와 설정하는 법이 나옵니다.", press: true }],
+  // The other two are asked for in the popup of the guide.
   start: [
     { title: "백업 대시보드에 오신 것을 환영합니다", text: "어디를 누르면 되는지 잠깐 보여 드릴게요. 1분이면 됩니다." },
     { at: "add", title: "여기서 시작합니다", text: "추가를 누르고 백업할 것을 고르세요. 퍼포스, Gitea, SVN 같은 서버나 일반 폴더를 고를 수 있습니다." },
     { at: "prefs", title: "대시보드 설정", text: "PC를 켤 때 저절로 켜지게 하고, 백업이 실패하면 폰으로 알려 주게 할 수 있습니다." },
     { at: "guide", title: "막히면 여기를 누르세요", text: "사용법이 적혀 있고, 이 안내도 다시 볼 수 있습니다." },
   ],
-  // When the first card is there.
   card: [
     { at: "settings", title: "1. 설정을 채웁니다", text: "무엇을 어디에 저장할지 적으세요. 칸 옆의 테스트를 누르면 맞게 적었는지 바로 알려 줍니다." },
     { at: "try", title: "2. 시험 백업을 해 봅니다", text: "저장하지 않고 모든 단계가 되는지만 봅니다. 서버도 끄지 않습니다." },
@@ -54,19 +56,20 @@ export default function Tour({ names, onClose }: { names: TourName[]; onClose: (
   }, [stop]);
 
   const end = () => { names.forEach(remember); onClose(); };
+  const press = () => { const target = find(stop?.at); end(); target?.click(); };
   if (!stop) return null;
   const last = n === stops.length - 1;
   return (
     <dialog ref={dialog} className={styles.tour} aria-labelledby="tour-title" onClose={end}>
-      <div ref={light} className={styles.light} />
+      <div ref={light} className={`${styles.light} ${stop.press ? styles.press : ""}`} onClick={stop.press ? press : undefined} />
       <div ref={card} className={styles.card} key={n}>
         <b id="tour-title">{stop.title}</b>
         <p>{stop.text}</p>
         <footer>
-          <small>{n + 1} / {stops.length}</small>
-          {!last && <button type="button" className={styles.skip} onClick={end}>그만 보기</button>}
+          <small>{stops.length > 1 && `${n + 1} / ${stops.length}`}</small>
+          {(!last || stop.press) && <button type="button" className={styles.skip} onClick={end}>{last ? "나중에" : "그만 보기"}</button>}
           {n > 0 && <button type="button" onClick={() => go(n - 1)}>이전</button>}
-          <button type="button" className={styles.next} autoFocus onClick={() => (last ? end() : go(n + 1))}>{last ? "알겠어요" : "다음"}</button>
+          <button type="button" className={styles.next} autoFocus onClick={() => (stop.press ? press() : last ? end() : go(n + 1))}>{stop.press ? "사용법 보기" : last ? "알겠어요" : "다음"}</button>
         </footer>
       </div>
     </dialog>

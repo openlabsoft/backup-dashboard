@@ -118,7 +118,7 @@ Choose the place for each backup by itself.
 - **Members.** People sign up, and the administrator decides: look only, change settings, or also delete.
 - **Backup queue.** The next seven days with a backup in one line at the top, and everything of the next 30 days in a list. A failed backup turns red there and on its card until it works again.
 - **Compact view.** One line for each backup.
-- **Guide.** A short tour on the first start, and **How to use** at the top of the page whenever you need it.
+- **Guide.** **How to use** at the top of the page explains the first steps and every setting, with a short tour if you want one.
 - **Update button** for new versions.
 - **Themes**, and Tori, a small gardener who tells you how the backups are doing.
 

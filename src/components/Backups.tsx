@@ -80,14 +80,14 @@ export default function Backups() {
   const [logOf, setLogOf] = useState<string | null>(null);
 
   const [updating, setUpdating] = useState(false);
-  // The first time, the dashboard is shown around: once when it is still empty, and once more when the first card is there.
+  // The first time in this browser, only the button of the guide is pointed at.
   const [tour, setTour] = useState<TourName[]>([]);
-  const first: TourName | undefined = !jobs || !may("edit") ? undefined : !jobs.length ? "start" : jobs.length === 1 && jobs[0].draft && !brief ? "card" : undefined;
+  const loaded = !!jobs;
   useEffect(() => {
-    if (!first || seen(first)) return;
-    const timer = setTimeout(() => { if (!document.querySelector("dialog[open]")) setTour([first]); }, POP + 300);
+    if (!loaded || seen("hello")) return;
+    const timer = setTimeout(() => { if (!document.querySelector("dialog[open]")) setTour(["hello"]); }, POP + 300);
     return () => clearTimeout(timer);
-  }, [first]);
+  }, [loaded]);
   async function act(method: string, url: string, body?: unknown) {
     setError("");
     try {
