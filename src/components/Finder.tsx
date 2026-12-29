@@ -181,8 +181,8 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
         </div>
       )}
       <div className={form.tabs} role="group" aria-label="보기">
-        <button type="button" aria-pressed={!tree} onClick={() => view(false)}>목록 보기</button>
-        <button type="button" aria-pressed={tree} onClick={() => view(true)}>트리 보기</button>
+        <button type="button" aria-pressed={!tree} onClick={() => view(false)}>목록뷰</button>
+        <button type="button" aria-pressed={tree} onClick={() => view(true)}>트리뷰</button>
       </div>
       {/* What is searched for comes as a list. */}
       {tree && !word.trim() ? here && <Tree at={here.at} above={steps(here.at).map((s) => s.path)} files={files} round={round} onGo={(at) => void go(at)} onPick={onPick} onSaid={setSaid} /> : <div className={`${styles.list} ${styles.folders}`} data-keep>
