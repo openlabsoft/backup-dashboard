@@ -2,11 +2,13 @@
 
 **English** | [한국어](README.ko.md)
 
-## Backups run by themselves. You see it all at a glance.
+## That boring thing you never want to do. The one that nags at you when you don't.
+
+**Backup automation is back.** Backups run by themselves, and you see it all at a glance.
 
 Pick a time, and the dashboard takes it from there. Drop by now and then to watch: what was backed up and when, what comes next, and how far the current one is.
 
-**Back up any folder, and repository servers the professional way.** Your documents, photos and projects work as they are. For Perforce, SVN, Gitea, Forgejo and GitLab it also knows how each server wants to be backed up.
+**Backs up folders and the data of repository servers.** Documents, photos, projects: any folder works as it is. Repository servers get professional support: for Perforce, SVN, Gitea, Forgejo and GitLab it also knows how each server wants to be backed up.
 
 **Runs on Windows, macOS and Linux**, and saves to a disk, a shared folder or [nine clouds](#where-should-it-all-go), from Google Drive to Amazon S3. If something goes wrong, it tells you.
 
@@ -17,6 +19,34 @@ Pick a time, and the dashboard takes it from there. Drop by now and then to watc
 **Speaks 64 languages.** It starts in the language of your browser.
 
 ![The dashboard with example backups](docs/dashboard.png)
+
+## What is supported
+
+**Data it backs up**
+
+- Any ordinary folder
+- Perforce (Helix Core)
+- SVN (Subversion, VisualSVN Server)
+- Gitea
+- Forgejo
+- GitLab
+
+**Places it saves to**
+
+- A disk in the PC, an external disk, a shared folder
+- Google Drive
+- OneDrive
+- Dropbox
+- Amazon S3
+- Microsoft Azure (Blob Storage)
+- NAVER Cloud (Object Storage)
+- Backblaze B2
+- Wasabi
+- Cloudflare R2
+
+**Systems it runs on:** Windows, macOS, Linux
+
+More in [What can it back up?](#what-can-it-back-up) and [Where should it all go?](#where-should-it-all-go)
 
 ## Just tell Claude or Codex
 

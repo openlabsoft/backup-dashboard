@@ -358,6 +358,11 @@
 .form .method { display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 17px; border: 1.5px solid var(--accent); border-radius: 11px; background: var(--tint); color: var(--accent-strong); font-weight: 700; white-space: nowrap; }
 .form .method select { flex: 1; min-width: 0; background: var(--panel); color: var(--ink); font-weight: 600; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
+.either { display: grid; }
+.either > * { grid-area: 1 / 1; align-self: start; }
+.either > label { width: min(100%, 240px); }
+.either > [data-off="true"] { visibility: hidden; }
+.right { display: flex; justify-content: flex-end; }
 .weekdays { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
 .weekdays legend { margin-bottom: 6px; font-weight: 600; }
 .form .weekdays label { display: flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 9px; background: var(--well); font-weight: 500; cursor: pointer; }

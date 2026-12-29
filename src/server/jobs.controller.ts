@@ -20,7 +20,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["뺄 폴더", ["skip"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes"]],
-  ["보관 개수", ["keep"]],
+  ["백업 파일 보관 개수", ["keep"]],
   ["서버 설정", ["program", "service", "configFile", "healthUrl", "prefix", "tempDir"]],
 ];
 function changes(old: Job, job: Job) {

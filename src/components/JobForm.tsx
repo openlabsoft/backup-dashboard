@@ -80,6 +80,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   useEffect(() => testAll(false), []); // once, when the settings open
   const tested = useCallback(() => { setTimeout(() => testAll(false)); }, []); // after the fields have their new values
 
+  const all = <button type="button" onClick={() => testAll(true)}>모두 테스트</button>;
   const sync = method === "sync"; // always exactly one
   const server = type === "perforce" || type === "gitea";
   const notes = [
@@ -96,36 +97,33 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
       <form onSubmit={submit} ref={form}>
         {locked && <p className={styles.locked} role="status">백업 중에는 설정을 바꿀 수 없습니다.</p>}
         <fieldset className={styles.lock} disabled={locked}>
-        <div className={styles.heading}>
-          <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
-          <button type="button" onClick={() => testAll(true)}>모두 테스트</button>
-        </div>
-        {(type === "perforce" || type === "gitea" || type === "svn") && <Finder type={type} now={!!untouched} onFilled={tested} />}
+        <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
         {/* How many are kept is one thing, when it runs another. Both up here: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <div className={`${styles.group} ${styles.lead}`} hidden={sync}>
-          <label>보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
+          <label>백업 파일 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
           <p className={styles.soft}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
         </div>
         <div className={`${styles.group} ${styles.lead}`}>
           <div className={styles.across}>
-            <label>주기
+            <label>백업 주기
               <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
                 <option value="days">며칠마다</option>
                 <option value="weekdays">요일</option>
               </select>
             </label>
-            {repeat === "days" && <label>며칠마다 (일)<input name="days" type="number" min={1} max={365} defaultValue={days} /></label>}
             <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
             <label>실패하면 다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
           </div>
-          {repeat === "weekdays" && (
-            <fieldset className={styles.weekdays}>
+          {/* Both are always there, one on the other, so that nothing below moves when the other is chosen. */}
+          <div className={styles.either}>
+            <label data-off={repeat !== "days"}>며칠마다 (일)<input name="days" type="number" min={1} max={365} defaultValue={days} disabled={repeat !== "days"} /></label>
+            <fieldset className={styles.weekdays} data-off={repeat !== "weekdays"} disabled={repeat !== "weekdays"}>
               <legend>요일</legend>
               {[1, 2, 3, 4, 5, 6, 0].map((d) => (
                 <label key={d}><input type="checkbox" name="weekdays" value={d} defaultChecked={weekdays.includes(d)} />{WEEKDAYS[d]}</label>
               ))}
             </fieldset>
-          )}
+          </div>
         </div>
         {/* Up here because the rest of the form follows from it. */}
         {methods.length > 0 && (
@@ -140,6 +138,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
         </div>
         <div className={styles.group}>
+          {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={!!untouched} onFilled={tested}>{all}</Finder> : <div className={styles.right}>{all}</div>}
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
           {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
           {type === "perforce" && (

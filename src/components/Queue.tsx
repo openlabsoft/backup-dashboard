@@ -84,7 +84,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
         {line.map(({ day, n, list: unsorted }, i) => {
           const list = sorted(unsorted);
           return (
-            <li key={day.toDateString()} className={n === 0 ? styles.today : undefined} style={{ "--nth": line.length - 1 - i } as CSSProperties}>
+            <li key={day.toDateString()} className={n === 0 ? styles.today : undefined} style={{ "--nth": i } as CSSProperties}>
               <p className={styles.day}>{label(day, n)}</p>
               {list.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t, i) => (
                 <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={`${hour(t.at)} ${nameOf(t.job)} ${WORD[t.state]}`} onClick={() => show(t.job.id)}>

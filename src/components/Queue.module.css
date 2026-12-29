@@ -20,10 +20,10 @@
 .days { direction: rtl; display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }
 .days li { direction: ltr; display: flex; flex-direction: column; min-width: 0; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
 [dir="rtl"] .days li { direction: rtl; }
-/* When the page opens they come one at a time: each flies in from the right end and claps against the one before, until the row is full. */
-.days li { transform-origin: 0 50%; animation: stack 0.42s calc(0.15s + var(--nth) * 0.24s) backwards; }
+/* When the page opens they come one at a time: today first at the right end, then each flies in from the left and claps against the one before, until the row is full. */
+.days li { transform-origin: 100% 50%; animation: stack 0.42s calc(0.15s + var(--nth) * 0.24s) backwards; }
 @keyframes stack {
-  0% { opacity: 0; transform: translateX(calc((var(--days) - var(--nth)) * 100%)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  0% { opacity: 0; transform: translateX(calc((var(--nth) - var(--days)) * 100%)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
   25% { opacity: 1; }
   62% { transform: translateX(0) scaleX(1); animation-timing-function: ease-out; }
   76% { transform: translateX(0) scaleX(0.9); }

@@ -204,7 +204,7 @@ function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
   const time = text(b.time);
   if (!time) gaps.found = true;
   else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("백업 시작 시각이 올바르지 않습니다.");
-  if (b.repeat !== "days" && b.repeat !== "weekdays") throw new Error("주기를 고르세요.");
+  if (b.repeat !== "days" && b.repeat !== "weekdays") throw new Error("백업 주기를 고르세요.");
   const weekdays = b.repeat === "weekdays" ? [...new Set(Array.isArray(b.weekdays) ? b.weekdays.map(Number) : [])].sort() : undefined;
   if (weekdays && !weekdays.length) gaps.found = true;
   if (weekdays?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("요일을 고르세요.");
@@ -251,7 +251,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive && !drive.s3)),
     ...scheduleFields(b, gaps),
   };
-  const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "주기", 365));
-  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= 100) ? 3 : fill(b.keep, 0, () => whole(b.keep, "보관 개수", 100));
+  const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", 365));
+  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= 100) ? 3 : fill(b.keep, 0, () => whole(b.keep, "백업 파일 보관 개수", 100));
   return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
 }

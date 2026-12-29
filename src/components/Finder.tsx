@@ -7,8 +7,15 @@ import { Sign } from "./Icon";
 import Popup from "./Popup";
 import { ask } from "./SignIn";
 
+// What it looks for: the fields right below it.
+const ABOUT: Partial<Record<JobType, string>> = {
+  perforce: "이 PC에서 퍼포스의 주소, 서비스 이름, 실행 파일, 데이터 폴더를 찾아 아래 빈칸을 채웁니다",
+  gitea: "이 PC에서 Gitea의 실행 파일, 폴더, 설정 파일, 서비스 이름을 찾아 아래 빈칸을 채웁니다",
+  svn: "이 PC에서 SVN의 실행 파일과 저장소 폴더를 찾아 아래 빈칸을 채웁니다",
+};
+
 // Finds the server on this PC and fills in what is still empty. By itself when the settings were never saved.
-export function Finder({ type, now, onFilled }: { type: JobType; now: boolean; onFilled: () => void }) {
+export function Finder({ type, now, onFilled, children }: { type: JobType; now: boolean; onFilled: () => void; children?: React.ReactNode }) {
   const [said, setSaid] = useState<{ text: string; good?: boolean } | null>(null);
   const [several, setSeveral] = useState<Found[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -23,7 +30,7 @@ export function Finder({ type, now, onFilled }: { type: JobType; now: boolean; o
       if (input.offsetParent) filled++;
     }
     setSeveral(null);
-    setSaid({ text: filled ? `이 PC에서 찾아 ${filled}칸을 채웠습니다. 맞는지 확인하세요.` : "찾았지만 빈칸이 없어서 그대로 두었습니다.", good: true });
+    setSaid({ text: filled ? `이 PC에서 찾아 ${filled}칸을 채웠습니다. 맞는지 확인하세요.` : "찾았지만 아래 칸이 이미 다 차 있어서 그대로 두었습니다.", good: true });
     if (filled) onFilled();
   }, [onFilled]);
   const look = useCallback(async (quiet: boolean) => {
@@ -44,7 +51,8 @@ export function Finder({ type, now, onFilled }: { type: JobType; now: boolean; o
   return (
     <div ref={box} className={styles.finder}>
       <button type="button" onClick={() => look(false)}><Sign of="search" />자동으로 찾기</button>
-      <p className={said?.good ? form.ok : said?.good === false ? form.failed : form.soft} role="status">{said?.text ?? "이 PC에 설치된 것을 찾아 빈칸을 채웁니다"}</p>
+      <p className={said?.good ? form.ok : said?.good === false ? form.failed : form.soft} role="status">{said?.text ?? ABOUT[type]}</p>
+      {children}
       {several && <Popup title="어느 것을 백업할까요?" sign="search" onClose={() => setSeveral(null)}><div className={styles.list}>{several.map((one) => <button key={one.title} type="button" onClick={() => take(one)}>{one.title}{one.values.source && one.values.source !== one.title && <small>{one.values.source}</small>}</button>)}</div></Popup>}
     </div>
   );
