@@ -11,7 +11,7 @@ const PAUSE = [7000, 13000]; // ms: at least and at most between two of them
 function lines(job: JobView, mood: Mood, days: number): string[] {
   if (mood === "running") return ["영차, 영차!", "지금 열심히 옮기고 있어요!", "금방 끝나요!"];
   if (mood === "queued") return ["줄 서 있어요!", "다음은 저예요!"];
-  if (mood === "failed") return ["으앙, 실패했어요.", "저를 누르면 카드로 가요!"];
+  if (mood === "failed") return ["으앙, 실패했어요.", "저를 누르면 백업 카드로 가요!"];
   if (mood === "off") return ["이번에는 쉬었어요.", "다음에는 꼭 할게요!"];
   if (mood === "ok") return ["오늘 할 일 끝!", "잘 저장해 뒀어요.", ...(job.size ? [`${bytes(job.size)}나 옮겼어요!`] : []), ...(job.durationMs ? [`${took(job.durationMs)} 걸렸어요!`] : [])];
   if (days <= 0) return ["이따가 제 차례예요!", "준비 운동 중이에요!", ...(job.time ? [`${clock(job.time)}에 시작해요!`] : [])];

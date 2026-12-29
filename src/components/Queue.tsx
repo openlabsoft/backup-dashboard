@@ -7,7 +7,7 @@ import { took } from "./format";
 import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
-import Going, { About } from "./Going";
+import Going, { About, Done } from "./Going";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
@@ -67,13 +67,15 @@ function Turned({ turn: { job, at, state }, pc, day, onShow }: { turn: Turn; pc?
         <dt>걸린 시간</dt><dd>{entry ? took(entry.durationMs) : job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"}</dd>
         {entry && !entry.ok && <><dt>이유</dt><dd>{entry.message}</dd></>}
       </dl>
-      <footer><button type="button" className={look.first} onClick={onShow}><Sign of="open" />카드로 이동</button></footer>
+      <footer><button type="button" className={look.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button></footer>
     </div>
   );
 }
 
 // The queue of all backups, of every PC whatever is shown below: a line of the coming days at the top, and in a popup what comes after.
-export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
+export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; onAll?: () => void; ready: number }) {
+  const [asks, setAsks] = useState(false); // before all of them begin
+  const every = useRef<HTMLSpanElement>(null);
   const [now, setNow] = useState(Date.now);
   const [open, setOpen] = useState(false);
   const [brief, setBrief] = useState(() => { try { return localStorage.getItem(BRIEF) === "yes"; } catch { return false; } }); // each day in one small box
@@ -92,7 +94,7 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
   const day = line.find((one) => one.day.toDateString() === whole);
   const one = (brief ? [] : line).flatMap(({ list }) => list.filter((t) => placeOf(t, list) === picked))[0];
   const next = all.find((t) => t.state === "next");
-  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
+  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); const past = Math.round((new Date(at).setHours(12, 0, 0, 0) - days[0].getTime()) / 86_400_000); return past === -1 || (n >= 0 && n < 2) ? near.format(past === -1 ? -1 : n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
   // Everybody in the line at the top can speak.
   const seen = (brief ? [] : line).flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
   const said = useChatter(seen);
@@ -109,10 +111,24 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
         <h2 id="queue-title">백업 일정</h2>
         {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
         {next && <p>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</p>}
+        {onAll && <span ref={every} className={styles.all}>
+          <button type="button" className={styles.size} disabled={!ready} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="run" />전체 지금 백업</button>
+          {asks && <Bubble frame={every} onClose={() => setAsks(false)}>
+            <div className={form.sure}>
+              <b>{`백업 카드 ${ready}개를 차례로 백업`}</b>
+              <p>{pcOf ? "모든 PC의 백업 카드. 자동 백업이 꺼진 것도 포함" : "자동 백업이 꺼진 것도 포함"}</p>
+              <div>
+                <button type="button" onClick={() => setAsks(false)}>취소</button>
+                <button type="button" onClick={() => { setAsks(false); onAll(); }}>시작</button>
+              </div>
+            </div>
+          </Bubble>}
+        </span>}
         <button type="button" className={styles.size} aria-pressed={brief} onClick={() => { setWhole(null); pick(null); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Steady of={["간략히 보기", "모두 펼치기"]} now={brief ? "모두 펼치기" : "간략히 보기"} /></button>
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
       <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
+      <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, at) => <Turned turn={{ job, at, state: job.log.find((e) => Date.parse(e.at) === at)?.ok ? "ok" : "failed" }} pc={pcOf?.(job)} day={dayName(at)} onShow={() => onShow(job)} />} />
       {!line.length && <div className={brief ? styles.little : styles.none} />}
       {line.length > 0 && brief && <ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (

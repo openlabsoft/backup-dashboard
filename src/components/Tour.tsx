@@ -9,7 +9,7 @@ export const TOURS = {
   // The only one that comes by itself, once in each browser.
   hello: [
     { at: "guide", title: "사용법", text: "처음 하는 순서와 설정 방법", press: "사용법 보기" },
-    { at: "add", title: "백업 추가", text: "폴더나 서버를 선택하면 카드 생성. 설정을 채우면 백업 준비 완료", press: "백업 추가하기" },
+    { at: "add", title: "백업 추가", text: "폴더나 서버를 선택하면 백업 카드 생성. 설정을 채우면 백업 준비 완료", press: "백업 추가하기" },
   ],
   // The other two are asked for in the popup of the guide.
   start: [

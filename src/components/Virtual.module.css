@@ -1,0 +1,7 @@
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 20px; padding: 10px 16px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--solid)); border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.bar > b { color: var(--accent-strong); }
+.bar button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.82rem; }
+.bar svg { width: 14px; height: 14px; }
+.bar label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.bar label select { width: auto; margin: 0; padding-block: 5px; font-size: 0.82rem; }
+.bar small { color: var(--soft); }

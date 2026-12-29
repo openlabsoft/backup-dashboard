@@ -8,6 +8,10 @@
 .band p b { color: var(--accent-strong); font-weight: 700; }
 .queue .band .more { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
 .queue .band .size { margin-inline-start: auto; padding: 6px 13px; background: var(--solid); font-size: 0.82rem; }
+.all { margin-inline-start: auto; }
+.queue .band .all .size { display: inline-flex; align-items: center; gap: 6px; }
+.all .size svg { width: 13px; height: 13px; }
+.queue .band .all + .size { margin-inline-start: 0; }
 .queue .band .size + .more { margin-inline-start: 0; }
 .queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 /* What went wrong stands in the band until it works again; a press goes to its card. */

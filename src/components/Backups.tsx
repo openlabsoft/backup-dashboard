@@ -14,7 +14,7 @@ import JobForm from "./JobForm";
 import { Live } from "./keep";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
-import { All } from "./Log";
+import { All, History } from "./Log";
 import { at, may, visit } from "./me";
 import Pcs, { Board, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
 import look from "./Pcs.module.css";
@@ -33,6 +33,8 @@ import Trash from "./Trash";
 import { showCard } from "./show-card";
 import { TRAVEL, travel } from "./travel";
 import Version from "./Version";
+import Virtual, { useDev } from "./Virtual";
+import { useWith } from "./pretend";
 import type { Place } from "./Where";
 
 const POP = 900; // ms, a little longer than .pop in the styles
@@ -44,7 +46,10 @@ const UNFOLD = 300; // ms, the same as .unfold in the styles
 const FOLD = 1400; // ms, the same as .fold there and data-slow in globals.css
 
 export default function Backups() {
-  const { pcs, jobs, acts, trash, notify, waiting, problem } = useLive();
+  const { pcs: real, jobs: known, acts, trash, notify, waiting, problem } = useLive();
+  const dev = useDev();
+  const { list, jobs } = useWith(real.list, known);
+  const pcs = { ...real, list };
   const [error, setError] = useState("");
   // What could not be reached for a moment is told for a moment: the page connects again by itself.
   const away = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -184,6 +189,8 @@ export default function Backups() {
   const running = (status?: JobStatus) => status === "running" || status === "queued";
   const told = telling && (jobs?.find((j) => j.id === telling.job.id) ?? (telling.what === "log" ? undefined : telling.job)); // as it is now
   const close = () => setTelling(null);
+  // What can be backed up right now, on every PC that is there.
+  const ready = jobs?.filter((j) => !j.draft && !running(j.status) && !leaving.includes(j.id) && pcs.list.some((p) => p.id === (j.pc ?? "") && p.online)) ?? [];
   const editingNow = jobs?.find((j) => j.id === editing?.id);
   const form = editing && (
     <Live.Provider value={editingNow}>
@@ -211,7 +218,7 @@ export default function Backups() {
     <main className={styles.main}>
       <header className={styles.header}>
         <div className={styles.top}>
-          <Title busy={!!jobs?.some((j) => j.status === "running")} />
+          <Title key={String(dev)} dev={dev} busy={!!jobs?.some((j) => j.status === "running")} />
           <p className={look.here} title={pcName({})}><Sign of="pc" /><span data-keep>{pcName({}) || "\u00a0"}</span></p>
           {jobs && <Activity jobs={jobs} acts={acts} />}
         </div>
@@ -221,22 +228,26 @@ export default function Backups() {
         <div className={styles.tools}>
           <div className={styles.bar}>
             {jobs && may("delete") && <Trash trash={trash} pcOf={pcName} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={async () => (await Promise.all([...new Set(trash.map((t) => t.pc))].map((one) => quietly("DELETE", at(one, "/api/jobs/trash/all"))))).find(Boolean) ?? ""} />}
-            {may("admin") && <Pcs pcs={pcs} />}
+            {may("admin") && <Pcs pcs={real} />}
             <Preferences notify={notify} waiting={waiting} />
             <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-pressed={brief} onClick={() => { morph(() => { setBrief(!brief); setTurned([]); }); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of={brief ? "cards" : "lines"} />{brief ? "모두 펼치기" : "간략히 보기"}</button>
             <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
           </div>
+          <div className={styles.pushed}>
+          {jobs && <History jobs={jobs} pcOf={several ? pcName : undefined} />}
           {may("edit") && <Add pcs={pcs.list} first={one} onPick={add} />}
+          </div>
         </div>
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
+      {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} onView={(next) => morph(() => setView(next))} />
       {several && view === "all" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
-      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onShow={(job) => {
+      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={(job) => {
         const go = () => showCard(job.id);
         if (shown(job.pc)) return go();
         setWhich({ one: null, off: which.off.filter((id) => id !== (job.pc ?? "")) });

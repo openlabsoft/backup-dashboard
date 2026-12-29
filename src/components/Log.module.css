@@ -20,3 +20,8 @@
 .facts { display: flex; gap: 6px; }
 .facts span { padding: 1px 9px; border-radius: 6px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .days ol li { grid-template-columns: auto auto 1fr; } .facts { justify-self: end; } .days p { grid-column: 1 / -1; order: 1; } }
+.who { display: flex; align-items: center; gap: 7px; margin-bottom: 2px; }
+.who svg { flex: none; width: 21px; height: 21px; padding: 4px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
+.who small { color: var(--soft); }
+.of { display: block; margin-bottom: 12px; }
+.more { margin-top: 14px; text-align: center; }

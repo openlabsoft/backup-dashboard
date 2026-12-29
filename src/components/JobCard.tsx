@@ -50,6 +50,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
   return (
     <li id={job.id} data-kind={job.type} className={card} inert={leaving}>
+      {job.status === "running" && <span className={styles.round} aria-hidden="true" />}
       <div className={styles.badges}>
         {added && <span className={styles.new}>NEW</span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
@@ -83,7 +84,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
             )}
             <div className={styles.set}>
               <button aria-haspopup="dialog" onClick={() => onTell("process")}><Sign of="steps" />백업 프로세스</button>
-              {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("log")}><Sign of="log" />백업 로그</button>}
+              {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("log")}><Sign of="log" />백업 기록</button>}
               {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("restore")}><Sign of="restore" />복원 방법</button>}
             </div>
           </div>

@@ -34,6 +34,11 @@ export default function Fixed() {
       ["대시보드를 켠 뒤 백업 시작 대기", span(F.quiet)],
       ["밀림으로 표시하는 시간", span(F.late)],
     ]],
+    ["화면", [
+      ["진행 중에 보이는 아이콘", `${F.going}개`],
+      ["최근 완료에 보이는 아이콘", `${F.done}개`],
+      ["백업 기록에 한 번에 보이는 줄", `${F.lines}줄`],
+    ]],
     ["알림", [
       ["전송 실패 후 다시 보내기", F.notifyAgain.map(span).join(", ")],
       ["다른 PC 연결 끊김 알림", span(F.pcGone)],

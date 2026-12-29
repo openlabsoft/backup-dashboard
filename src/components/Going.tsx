@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { language } from "@/i18n";
 import { outlook, steps } from "@/lib/steps";
+import { FIXED } from "@/lib/fixed";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
@@ -8,21 +10,35 @@ import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
+import Ring from "./Ring";
 
-const MOST = 24; // small pictures, before the rest are only three dots
+const MOST = FIXED.going; // of those that run or wait, before the rest are only three dots
+const PAST = FIXED.done; // the same for those that are done
+
+// How far one is, in percent. A trial goes by its steps alone.
+function percentOf(job: JobView, at: number) {
+  if (job.status !== "running" || !job.progress) return 0;
+  const list = steps(job), seen = outlook(list, job.progress, job.laps ?? null, at);
+  return job.trying ? Math.floor((Math.max(0, seen.here) / list.length) * 100) : seen.percent;
+}
+function useClock(runs: boolean) {
+  const [at, setAt] = useState(Date.now);
+  useEffect(() => {
+    if (!runs) return;
+    const timer = setInterval(() => setAt(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [runs]);
+  return at;
+}
 
 // What is told of one of them, and what can be done with it from here.
 export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
-  const [at, setAt] = useState(Date.now);
+  const at = useClock(true);
   const [said, setSaid] = useState("");
-  useEffect(() => {
-    const timer = setInterval(() => setAt(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
   const list = steps(job);
   const now = job.status === "running" ? job.progress : null;
   const seen = now && outlook(list, now, job.laps ?? null, at);
-  const percent = !seen ? 0 : job.trying ? Math.floor((Math.max(0, seen.here) / list.length) * 100) : seen.percent;
+  const percent = percentOf(job, at);
   return (
     <div className={styles.about} data-kind={job.type} data-keep>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{seen ? `${percent}%` : ""}</strong></header>
@@ -33,7 +49,7 @@ export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: 
         <dt>남은 시간</dt><dd>{seen && !job.trying && seen.left !== null ? about(seen.left) : "\u00a0"}</dd>
       </dl>
       <footer>
-        <button type="button" className={styles.first} onClick={onShow}><Sign of="open" />카드로 이동</button>
+        <button type="button" className={styles.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button>
         {job.cancel && may("edit") && <button type="button" disabled={job.cancel === "going"} onClick={() => { setSaid(""); ask(`/api/jobs/${job.id}/cancel`, "POST").catch((e: Error) => setSaid(e.message)); }}><Sign of="stop" />{job.cancel === "going" ? "취소 중" : "취소"}</button>}
         {said && <span>{said}</span>}
       </footer>
@@ -41,22 +57,51 @@ export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: 
   );
 }
 
-// A thin line that is always there: how many backups run right now, on all PCs, and for each only its picture: a press tells the rest. Those that wait for their turn are pale.
+// A thin line that is always there: how many backups run right now, on all PCs, and for each its picture and how far it is: a press tells the rest. Those that wait for their turn are pale.
 export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; onMore: () => void }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const busy = [...jobs.filter((j) => j.status === "running"), ...jobs.filter((j) => j.status === "queued")];
   const shown = busy.slice(0, MOST);
   const told = shown.find((j) => j.id === picked);
+  const runs = busy.some((j) => j.status === "running");
+  const at = useClock(runs);
   return (
     <div className={styles.going} ref={frame} data-going>
+      <div className={styles.group}>
+      {runs && <Ring />}
       <span>진행 중{busy.length > 0 && <b>{busy.length}</b>}</span>
       {shown.map((job) => {
         const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ");
-        return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /></button>;
+        return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{`${percentOf(job, at)}%`}</em></button>;
       })}
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
+      </div>
       {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
+    </div>
+  );
+}
+
+const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+const nightOf = (at: number) => new Date(at).setHours(12, 0, 0, 0);
+
+// The same for those that are done, day by day, the newest first. One that failed has a mark.
+export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; pcOf?: (job: JobView) => string; tell: (job: JobView, at: number) => React.ReactNode }) {
+  const [picked, pick] = useState<string | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const all = jobs.flatMap((job) => job.log.filter((e) => !e.cancelled).map((e) => ({ job, ok: e.ok, at: Date.parse(e.at), key: `${job.id} ${e.at}` }))).sort((a, b) => b.at - a.at).slice(0, PAST);
+  const days = [...new Set(all.map((one) => nightOf(one.at)))];
+  const told = all.find((one) => one.key === picked);
+  const today = nightOf(now);
+  const dayName = (day: number) => { const ago = Math.round((today - day) / 86_400_000); return ago < 2 ? near.format(-ago, "day") : new Date(day).toLocaleDateString(language, { month: "numeric", day: "numeric" }).replace(/\.$/, ""); };
+  return (
+    <div className={`${styles.going} ${styles.done}`} ref={frame}>
+      <span>최근 완료</span>
+      {days.map((day) => <Fragment key={day}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
+        const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(" · ");
+        return <button key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} title={name} aria-label={name} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></button>;
+      })}</Fragment>)}
+      {told && <Bubble key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.at)}</Bubble>}
     </div>
   );
 }

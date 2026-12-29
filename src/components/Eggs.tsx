@@ -35,7 +35,7 @@ export default function Eggs({ job }: { job: JobView }) {
   useEffect(() => {
     if (!whole) return;
     let left = false;
-    fetch(to(`/api/jobs/${job.id}/log`)).then((r) => r.json()).then((body: { log?: LogEntry[] }) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
+    ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).then((body) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
     return () => { left = true; };
   }, [whole, job.id, newest]);
 

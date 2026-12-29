@@ -1,9 +1,11 @@
 import { language } from "@/i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { FIXED } from "@/lib/fixed";
 import { stepText } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import { bytes, time, took } from "./format";
+import Icon, { Sign } from "./Icon";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
 import look from "./Log.module.css";
@@ -33,29 +35,49 @@ type End = "ok" | "failed" | "off";
 const endOf = (e: LogEntry): End => (e.ok ? "ok" : e.cancelled ? "off" : "failed");
 const WORD: Record<End, string> = { ok: "성공", failed: "실패", off: "취소됨" };
 
-// All of them, in a popup.
-export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
-  const [log, setLog] = useState<LogEntry[] | null>(null);
+const FIRST = FIXED.lines; // lines, before more are asked for
+type Line = LogEntry & { job: JobView };
+
+// All of them, in a popup: of one backup card, or with a choice of them. Read again when a backup ends while this is open.
+function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; pcOf?: (job: JobView) => string; onClose: () => void }) {
+  const [log, setLog] = useState<(LogEntry & { of: string })[] | null>(null);
   const [error, setError] = useState("");
   const [only, setOnly] = useState<End | "all">("all");
-  const newest = job.log[0]?.at; // read again when a backup ends while this is open
+  const [of, setOf] = useState("");
+  const [most, setMost] = useState(FIRST);
+  const newest = jobs.map((job) => `${job.id} ${job.log[0]?.at ?? ""}`).join();
+  const now = useRef(jobs);
+  useEffect(() => { now.current = jobs; });
   useEffect(() => {
-    ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`)
-      .then((body) => { setLog(body.log); setError(""); })
-      .catch((e: Error) => setError(e.message));
-  }, [job.id, newest]);
-  const ends = (Object.keys(WORD) as End[]).filter((end) => log?.some((e) => endOf(e) === end));
-  const seen = log?.filter((e) => only === "all" || endOf(e) === only) ?? [];
+    let left = false;
+    // One that cannot be asked, such as on a PC that is off, is told with what is known of it.
+    void Promise.all(now.current.map((job) => ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`).then(({ log }) => ({ log, wrong: "" }), (e: Error) => ({ log: job.log, wrong: e.message })).then(({ log, wrong }) => ({ wrong, log: log.map((e) => ({ ...e, of: job.id })) })))).then((all) => {
+      if (left) return;
+      setLog(all.flatMap((one) => one.log).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
+      setError(all.find((one) => one.wrong)?.wrong ?? "");
+    });
+    return () => { left = true; };
+  }, [newest]);
+  const lines: Line[] = (log ?? []).flatMap((e) => { const job = jobs.find((j) => j.id === e.of); return job && (!of || of === e.of) ? [{ ...e, job }] : []; });
+  const ends = (Object.keys(WORD) as End[]).filter((end) => lines.some((e) => endOf(e) === end));
+  const all = lines.filter((e) => only === "all" || endOf(e) === only), seen = all.slice(0, most);
   const days = [...new Set(seen.map((e) => dayOf(e.at)))];
+  const many = !!pcOf || jobs.length > 1;
   return (
-    <Popup title={`${nameOf(job)} 백업 로그`} sign="log" onClose={onClose}>
+    <Popup title={title} sign="log" onClose={onClose}>
       {error && <p className={styles.alert} role="alert">{error}</p>}
       {!log && !error && <p className={styles.nothing}>불러오는 중</p>}
       {log?.length === 0 && <p className={styles.nothing}>백업 기록 없음</p>}
+      {many && !!log?.length && <label className={look.of}>백업 카드
+        <select value={of} onChange={(e) => { setOf(e.target.value); setOnly("all"); setMost(FIRST); }}>
+          <option value="">전체</option>
+          {jobs.map((job) => <option key={job.id} value={job.id}>{[nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ")}</option>)}
+        </select>
+      </label>}
       {log && ends.length > 0 && (
         <div className={look.sums} role="group" aria-label="골라 보기">
-          <button type="button" className={look.all} aria-pressed={only === "all"} onClick={() => setOnly("all")}>전체 <b>{log.length}</b></button>
-          {ends.map((end) => <button key={end} type="button" className={look[end]} aria-pressed={only === end} onClick={() => setOnly(only === end ? "all" : end)}>{WORD[end]} <b>{log.filter((e) => endOf(e) === end).length}</b></button>)}
+          <button type="button" className={look.all} aria-pressed={only === "all"} onClick={() => setOnly("all")}>전체 <b>{lines.length}</b></button>
+          {ends.map((end) => <button key={end} type="button" className={look[end]} aria-pressed={only === end} onClick={() => setOnly(only === end ? "all" : end)}>{WORD[end]} <b>{lines.filter((e) => endOf(e) === end).length}</b></button>)}
         </div>
       )}
       <ol className={look.days}>
@@ -64,10 +86,10 @@ export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
             <h3>{day}</h3>
             <ol>
               {seen.filter((e) => dayOf(e.at) === day).map((e) => (
-                <li key={e.at} className={look[endOf(e)]}>
+                <li key={`${e.job.id} ${e.at}`} className={look[endOf(e)]}>
                   <time dateTime={e.at}>{clockOf(e.at)}</time>
                   <span className={look.state}>{WORD[endOf(e)]}</span>
-                  <p>{e.step && <b>{stepText(e)}에서 멈춤 · </b>}{e.message}</p>
+                  <p>{many && <span className={look.who} data-kind={e.job.type}><Icon type={e.job.type} /><strong>{nameOf(e.job)}</strong>{pcOf && <small>{pcOf(e.job)}</small>}</span>}{e.step && <b>{stepText(e)}에서 멈춤 · </b>}{e.message}</p>
                   <div className={look.facts}>{e.size !== undefined && <span>{bytes(e.size)}</span>}{e.durationMs > 0 && <span>{`백업 시간 (${took(e.durationMs)})`}</span>}</div>
                 </li>
               ))}
@@ -75,7 +97,20 @@ export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
           </li>
         ))}
       </ol>
+      {all.length > most && <p className={look.more}><button type="button" onClick={() => setMost(most + FIRST)}>{`더보기 (${most}/${all.length})`}</button></p>}
     </Popup>
+  );
+}
+export const All = ({ job, onClose }: { job: JobView; onClose: () => void }) => <Told jobs={[job]} title={`${nameOf(job)} 백업 기록`} onClose={onClose} />;
+
+// The button for those of all backup cards together.
+export function History({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={styles.past} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="log" />백업 기록</button>
+      {open && <Told jobs={jobs.filter((job) => !job.draft || job.log.length)} title="백업 기록" pcOf={pcOf} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -83,7 +118,7 @@ export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
 export default function Log({ job }: { job: JobView }) {
   return (
     <section className={`${styles.log} ${styles.slab}`}>
-      <div className={styles.head}><h3>백업 로그</h3></div>
+      <div className={styles.head}><h3>백업 기록</h3></div>
       <Rows log={job.log} when={time} />
     </section>
   );
