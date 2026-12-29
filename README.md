@@ -30,6 +30,10 @@
 - **macOS:** `start-with-open-browser.command`
 - **Linux:** `start-with-open-browser.sh`
 
+## Web address
+
+http://localhost:3011
+
 ![Backup Dashboard](docs/dashboard.png)
 
 ## Supported data and services
@@ -86,10 +90,6 @@
 - English
 - Korean
 - 62 other languages (partial translation)
-
-## Web address
-
-http://localhost:3011
 
 ## Claude and Codex connection (MCP)
 
