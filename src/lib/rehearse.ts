@@ -15,7 +15,7 @@ import { lookPower, remoteAnswers, testRemote } from "./remote";
 import { isMany, spread } from "./places";
 import { readDest } from "./marker";
 import { unixMay } from "./services";
-import { needsTemp, packsTwice, steps } from "./steps";
+import { gb, needsTemp, packsTwice, steps } from "./steps";
 import { findRepos } from "./svn";
 import type { Job, StepId } from "./types";
 import { isRemote } from "./validate";
@@ -47,7 +47,6 @@ async function writable(dir: string, what: string) {
 }
 
 const freeAt = (dir: string) => fs.statfs(nearest(dir)).then((s) => s.bavail * s.bsize);
-const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}GB` : `${Math.ceil(n / 1024 ** 2).toLocaleString("ko-KR")}MB`);
 
 // How big the original is. `open`: also that every file can be read now, for a folder that nothing is switched off for.
 async function measure(job: Job, open: boolean) {

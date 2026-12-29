@@ -5,22 +5,23 @@ import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
 import { connection } from "./google";
 import { readDest } from "./marker";
-import { tell } from "./notify";
+import { tell, tellRoom } from "./notify";
 import { keepKakao } from "./notify-kakao";
 import { checkPerforce } from "./perforce";
+import { lookAgain, roomsOf, shortOnes } from "./room";
 import { rehearse } from "./rehearse";
 import { fetchLatest } from "./latest";
 import { REMOTE, startRemote } from "./remote";
 import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
-import { stepEntry, steps, stepText } from "./steps";
+import { placeName, stepEntry, steps, stepText } from "./steps";
 import { addAct, addLog, emptyTrash, read, shared, tempHome, tidyActs, update } from "./store";
 import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
 import { isRemote } from "./validate";
-import type { Act, Drive, Job, JobView, LogEntry, RunState, StepId, Trial } from "./types";
+import type { Act, Drive, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
 const TICK = Number(process.env.BACKUP_TICK_MS) || 60000;
@@ -140,13 +141,13 @@ export async function start(id: string, auto = false): Promise<boolean> {
       list = steps(job);
       current.progress.began = current.progress.since = began;
       current.tell = () => shared.changed?.();
-      const { message, size, count, same } = await within(current, () => run(job, phase, auto));
+      const { message, size, count, same, names } = await within(current, () => run(job, phase, auto));
       const now = new Date().toISOString();
       const durationMs = Date.now() - began;
       const last = current.progress.step;
       enter(current, last); // so that the last one is timed too
       const laps = last === list.at(-1)?.id && { laps: current.laps }; // not when it ended early because nothing changed
-      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs }));
+      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names }));
     } catch (e) {
       if (isCancel(e)) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step).catch(console.error));
       console.error("backup failed", id, e);
@@ -157,6 +158,8 @@ export async function start(id: string, auto = false): Promise<boolean> {
       shared.active.delete(id);
       shared.runs.delete(id);
       for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
+      lookAgain();
+      roomsTold = 0;
       shared.changed?.();
       if (ended) void report(id, ended).catch((e) => console.error("not told", e));
     }
@@ -230,6 +233,26 @@ function cancelView(id: string): JobView["cancel"] {
 // Without what has to stay on this PC.
 const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), connection: connection(drive) });
 
+// While a backup runs, its own files are in the way for a moment.
+const calm = (rooms: Record<string, RoomView>) => Object.fromEntries(Object.entries(rooms).map(([id, r]) => [id, { ...r, short: 0 as const }]));
+
+// Tells when room is getting short. Not while something runs: that needs room for a moment only.
+const ROOMS = 10 * 60 * 1000;
+let roomsTold = 0;
+async function tellRooms() {
+  if (Date.now() - roomsTold < ROOMS || shared.active.size) return;
+  await list(); // looks at them all in the background
+  await new Promise((done) => setTimeout(done, Math.min(10000, TICK / 2)));
+  if (shared.active.size) return;
+  roomsTold = Date.now();
+  const jobs = (await list()).filter((j) => j.enabled && !j.draft).map((j) => ({ ...j, rooms: j.rooms ?? {} }));
+  for (const { id, short, fresh } of await shortOnes(jobs)) {
+    await setState(id, { short });
+    const job = jobs.find((j) => j.id === id)!;
+    if (fresh.length) tellRoom(job, fresh.map((at) => ({ name: placeName(job, at), ...job.rooms[at] })));
+  }
+}
+
 export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
   const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
@@ -239,11 +262,13 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
     const due = nextTime(job, s);
     const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));
     const [seen] = each;
+    const counts = placesOf(full).map(({ id, drive }, i) => (drive ? s?.saved?.[id]?.count ?? (i ? null : s?.count ?? null) : each[i]?.count ?? null));
+    const rooms = shared.runs.has(job.id) || s?.status === "running" ? calm(roomsOf(full, s, counts)) : roomsOf(full, s, counts);
     const run = shared.runs.get(job.id);
     return {
       ...job,
       prefix: names.get(job.id),
-      ...judge(job, s, due, each),
+      ...judge(job, s, due, each, rooms),
       ...(run?.trial && (run.begun ? { status: "running" as const, detail: `${steps(job).find((one) => one.id === run.progress.step)?.name ?? ""} (테스트)` } : { status: "queued" as const, detail: "" })),
       next: due === null ? null : new Date(due || Date.now()).toISOString(),
       calm: !job.draft && !run?.begun && Date.now() < quietUntil() ? new Date(quietUntil()).toISOString() : null,
@@ -258,6 +283,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
       saved: isMany(job) ? s?.saved ?? {} : null,
+      rooms,
       log: logs?.[job.id] ?? [],
     };
   });
@@ -300,6 +326,7 @@ export async function startScheduler() {
         const next = nextTime(job, state[job.id]);
         if (next !== null && next <= Date.now()) await start(job.id, true);
       }
+      await tellRooms();
     } catch (e) {
       console.error("schedule check failed", e);
     }

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { stepText } from "./steps";
-import type { LogEntry } from "./types";
+import type { LogEntry, RoomView } from "./types";
 import { type Texts, translator } from "./words";
 
 // What is told about a backup that ended, in the language of the messages.
@@ -45,6 +45,16 @@ export async function composePcs(names: string[], back: boolean, since: number, 
   const title = `${back ? `✅ ${tr("PC 다시 연결됨")}` : `🔴 ${tr("PC 연결 끊김")}`}: ${name}`;
   const rest = [`${tr("끊긴 시각")}: ${when(since, language)}`, ...(back ? [] : [tr("PC 꺼짐, 네트워크 문제 또는 백업 대시보드 꺼짐")])].join("\n");
   return { name, ok: back, title, long: `${title}\n${rest}`, short: `${cut(title, LONGEST - rest.length - 1)}\n${rest}` };
+}
+
+// That there is little room left for a backup, at one or more of its places.
+export type Short = RoomView & { name: string };
+export async function composeRoom(name: string, places: Short[], language = "ko"): Promise<Words> {
+  const tr = await speaker(language);
+  const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, Math.max(0, most - 1))}…` : s);
+  const title = `${places.some((p) => p.short === 2) ? `🔴 ${tr("용량 부족")}` : `⚠️ ${tr("용량 얼마 안 남음")}`}: ${name}`;
+  const rest = places.map((p) => [p.name, `${tr("남은 용량")}: ${size(p.free ?? 0, language)} / ${size(p.total ?? 0, language)}`, ...(p.more ? [`${tr("더 필요한 용량")}: ${tr("약")} ${size(p.more, language)}`] : [])].map((s, i) => (i ? s : tr(s))).join("\n")).join("\n");
+  return { name, ok: false, title, long: `${title}\n${rest}`, short: cut(`${cut(title, 60)}\n${rest}`, LONGEST) };
 }
 
 // `next`: null when it is not going to run by itself.

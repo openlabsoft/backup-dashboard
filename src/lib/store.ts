@@ -90,6 +90,16 @@ export async function readHistory(id: string): Promise<LogEntry[]> {
   return lines<LogEntry>(text).reverse();
 }
 
+// The files of one backup are gone. What was said about it stays in the log. The message has the name of the file in it, so it is the only one.
+export const forgetFile = (id: string, message: string) => update(async (d) => {
+  const mark = (all: LogEntry[]) => all.map((e) => (e.ok && e.message === message ? { ...e, gone: true } : e));
+  if (d.logs?.[id]) d.logs[id] = mark(d.logs[id]);
+  const all = await readHistory(id);
+  if (!all.length) return;
+  await fs.writeFile(`${historyFile(id)}.tmp`, mark(all).reverse().map((e) => `${JSON.stringify(e)}\n`).join(""));
+  await replace(`${historyFile(id)}.tmp`, historyFile(id));
+});
+
 export const removeHistory = (id: string) => fs.rm(historyFile(id), { force: true });
 
 const TRASH_KEEP = 30;

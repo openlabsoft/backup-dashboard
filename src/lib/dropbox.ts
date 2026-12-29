@@ -15,10 +15,10 @@ type Entry = { ".tag"?: "file" | "folder" | "deleted"; name: string; path_lower:
 const clean = (key: string) => key.replace(/\/+$/, "");
 const at = (key: string) => (clean(key) ? `/${clean(key)}` : "");
 // It goes in a header, which takes no other letters.
-const plain = (value: object) => JSON.stringify(value).replace(/[\x7f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+const plain = (value: object | null) => JSON.stringify(value).replace(/[\x7f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 // With a body the question goes in a header, without in the body.
-async function ask(s3: S3, what: string, args: object, { body, content = !!body, timeout = 60000 }: { body?: Buffer; content?: boolean; timeout?: number } = {}, again = true): Promise<Response> {
+async function ask(s3: S3, what: string, args: object | null, { body, content = !!body, timeout = 60000 }: { body?: Buffer; content?: boolean; timeout?: number } = {}, again = true): Promise<Response> {
   check();
   const stop = signal();
   const limit = AbortSignal.timeout(timeout);
@@ -56,6 +56,10 @@ export function talkDropbox(s3: S3): Talk {
   const commit = (key: string) => ({ path: at(key), mode: "overwrite", mute: true });
 
   return {
+    async room() {
+      const { used, allocation: a } = await jsonOf<{ used: number; allocation: { allocated?: number; used?: number } }>(await ask(s3, "users/get_space_usage", null)); // a team shares its room
+      return a.allocated ? { total: a.allocated, free: Math.max(0, a.allocated - (a.used ?? used)) } : { total: null, free: null };
+    },
     async page(prefix, _, most) {
       if (most === 1) {
         await ask(s3, "files/list_folder", { path: "", limit: 1 }); // only whether it may be used

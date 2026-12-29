@@ -41,6 +41,7 @@ type Props = {
 export default function JobCard({ job, pc, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
   const busy = job.status === "running" || job.status === "queued";
   const bad = !busy && !!checked?.problems?.length;
+  const tight = Math.max(0, ...Object.values(job.rooms ?? {}).map((r) => r.short));
   const fresh = job.draft && !job.log.length;
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
   const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
@@ -48,6 +49,7 @@ export default function JobCard({ job, pc, checked, hint, form, open, short, add
     <li id={job.id} data-kind={job.type} className={card} inert={leaving}>
       <div className={styles.badges}>
         {added && <span className={styles.new}>NEW</span>}
+        {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
         {(bad || job.draft) && (may("edit")
           ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" onClick={onSettings}>{bad ? "BAD" : "설정 필요"}</button>
           : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}

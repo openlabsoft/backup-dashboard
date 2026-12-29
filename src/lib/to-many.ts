@@ -6,7 +6,7 @@ import { backupGitea, byItself, inTemp } from "./gitea";
 import { openDest } from "./marker";
 import { only, placesOf } from "./places";
 import { nextTime } from "./schedule";
-import { isStraight, packsTwice } from "./steps";
+import { fileOf, isStraight, packsTwice } from "./steps";
 import { checkSvn } from "./svn";
 import { isThere, makeFolder, makeZip, pack, printOf, reachCloud, runDrive, sendFolder, sendZip } from "./to-cloud";
 import { diskPrint, isKept, keepFolderOf, keepZipOf, runDisk, UNCHANGED } from "./to-disk";
@@ -127,5 +127,6 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
   await save({ round: undefined });
   const fresh = good.find((one) => one.message !== UNCHANGED && !one.message.startsWith("바뀐 것이 없어"));
   const { count, same } = saved[all[0].id];
-  return { message: fresh ? `${fresh.message}. 저장 위치 ${all.length}곳 모두 저장 완료` : UNCHANGED, size: good.find((one) => one.size !== undefined)?.size, count, same };
+  const names = Object.fromEntries(all.flatMap(({ id }) => { const name = fileOf(saved[id].message); return name ? [[id, name]] : []; }));
+  return { message: fresh ? `${fresh.message}. 저장 위치 ${all.length}곳 모두 저장 완료` : UNCHANGED, size: good.find((one) => one.size !== undefined)?.size, count, same, names };
 }

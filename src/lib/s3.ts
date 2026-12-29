@@ -2,7 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { check, Cancelled, signal } from "./cancel";
 import { NoSpace } from "./exec";
 import { cloudName } from "./steps";
-import type { S3 } from "./types";
+import type { Room, S3 } from "./types";
 
 // What every place that keeps files in a bucket can do. The rest of the program knows only this.
 export type Found = { key: string; size: number; etag: string };
@@ -19,6 +19,7 @@ export type Talk = {
   forget: (key: string, id: string) => Promise<void>;
   // Only where folders are real, and files have a checksum of a known kind for an etag.
   tree?: (key: string) => Promise<void>; // removes a folder with all that is in it
+  room?: () => Promise<Room>; // only where one signs in
   mark?: (file: string) => Promise<string>; // the etag that a file on this PC would get
 };
 

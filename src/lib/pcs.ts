@@ -21,7 +21,6 @@ type Order = { do: number; method: string; url: string; level: Level; body?: unk
 
 const WAY = 2; // how the two talk; another number does not understand this one
 const HEAD = "backup-dashboard-pc:";
-const MOST = 50;
 const BEAT = 20 * 1000; // ms between two signs of life
 const PATIENCE = 60 * 1000; // for an answer
 const AWAY = Number(process.env.BACKUP_AWAY_MS) || 5 * 60 * 1000; // that a PC may be gone before it is told: it can be starting again, or be updated
@@ -71,7 +70,6 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello): Promise<st
     const known = pcs.list.find((p) => p.id === id);
     if (known && !same(known.hash, hashOf(secret))) return "연결 정보가 올바르지 않음";
     if (known) return void Object.assign(known, { name, system: kind });
-    if (pcs.list.length >= MOST) return `연결 가능한 PC는 ${MOST}대까지`;
     pcs.list.push({ id, name, system: kind, hash: hashOf(secret) });
     addAct(d, null, `${name} PC 연결`);
   });

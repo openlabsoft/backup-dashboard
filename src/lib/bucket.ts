@@ -7,7 +7,7 @@ import { hash } from "./gitea";
 import { talkOneDrive } from "./onedrive";
 import { bucketsS3, Denied, Later, PATIENCE, talkS3, type Found, type Talk } from "./s3";
 import { cloudName } from "./steps";
-import type { Job, S3, StepId } from "./types";
+import type { Job, Room, S3, StepId } from "./types";
 
 // Backups in a place that takes files by their name: Amazon S3 and the like, Microsoft Azure, OneDrive or Dropbox.
 const PART = 20 * 1024 * 1024; // sent in one request, up to here; S3 wants 5 MB at least, Dropbox and OneDrive want something that 4 MB and 320 KB go into
@@ -22,6 +22,8 @@ function talk(s3: S3): Talk {
   talks.set(s3, now);
   return now;
 }
+
+export const roomInBucket = async (s3: S3): Promise<Room | null> => (await talk(s3).room?.()) ?? null;
 
 async function patiently<T>(work: () => Promise<T>, patience = PATIENCE): Promise<T> {
   const until = Date.now() + patience;

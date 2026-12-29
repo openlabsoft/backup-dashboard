@@ -46,9 +46,15 @@
 .eggs .told dl { gap: 6px 18px; padding: 0 16px 14px; font-size: 0.84rem; }
 .eggs .told dd { font-weight: 500; }
 .told footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 0.82rem; }
-.told footer:empty { display: none; }
+.told footer:empty, .told footer[hidden] { display: none; }
+.told .ask b { flex: 1 0 100%; color: var(--ink); }
+.eggs .told .ask p { flex: 1; padding: 0; color: var(--soft); font-size: 0.82rem; font-weight: 500; }
 .eggs .told footer :is(a, button) { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-weight: 600; text-decoration: none; }
 /* The first is what one mostly wants. */
 .eggs .told footer :is(a, button):first-child { background: var(--accent); color: var(--solid); }
 .eggs .told footer :is(a, button):hover { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .eggs .told footer :is(a, button):first-child:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.eggs .told footer .danger, .eggs .told footer .danger:hover { border-color: var(--failed); background: var(--failed); color: var(--on-accent); }
+.eggs .told .ask button:first-of-type, .eggs .told .ask button:first-of-type:hover { background: var(--solid); color: var(--accent-strong); }
+.eggs .told footer .drop, .eggs .told footer .drop:hover { margin-inline-start: auto; border-color: var(--failed); background: var(--solid); color: var(--failed); }
+.eggs .told footer button:disabled { opacity: 0.5; cursor: default; }

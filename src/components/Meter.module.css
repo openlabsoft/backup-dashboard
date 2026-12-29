@@ -1,0 +1,12 @@
+.meter { display: grid; grid-template-columns: 110px auto minmax(0, 1fr); align-items: center; gap: 3px 10px; margin-top: 5px; color: var(--soft); font-size: 0.8rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--soft) 22%, transparent); }
+.bar[data-none] { opacity: 0.4; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.left { color: var(--ink); white-space: nowrap; }
+.meter[data-short] .need, .meter[data-short] .left { font-weight: 700; }
+.meter .need b { margin-inline-end: 7px; padding: 1px 9px; border-radius: 99px; background: #a34a00; color: #fff; font-size: 0.76rem; }
+.meter[data-short="1"] .bar i { background: #d97a00; }
+.meter[data-short="2"] .bar i { background: var(--failed); }
+.meter[data-short="2"] :is(.need, .left) { color: var(--failed); }
+.meter[data-short="2"] .need b { background: #c62f27; }
+@media (max-width: 700px) { .meter { grid-template-columns: 90px minmax(0, 1fr); } .left { white-space: normal; } .need { grid-column: 1 / -1; } }

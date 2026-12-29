@@ -2,12 +2,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
 import { isMany, spread } from "./places";
-import { cloudName, signsIn } from "./steps";
+import { cloudName, gb, placeName, signsIn } from "./steps";
 import { diskOf } from "./platform";
 import { shared } from "./store";
 import { MIRROR } from "./sync";
 import { isRemote } from "./validate";
-import type { Job, JobStatus, Probe, RunState } from "./types";
+import type { Job, JobStatus, Probe, RoomView, RunState } from "./types";
 
 export const MARKER = "backup-dashboard.json";
 export const QUEUED = "차례 기다리는 중";
@@ -26,12 +26,11 @@ async function look(job: Job): Promise<Probe> {
   const isThere = (p: string) => within(fs.access(p), 5000).then(() => true, () => false);
   const isFolder = (p: string) => within(fs.stat(p), 5000).then((s) => s.isDirectory(), () => false);
   if (job.drive && !job.drive.s3 && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
-  if (job.drive) return { sourceOk: isRemote(job.type) || await isFolder(job.source), destOk: true, count: null, free: null };
+  if (job.drive) return { sourceOk: isRemote(job.type) || await isFolder(job.source), destOk: true, count: null };
   const remote = isRemote(job.type); // tested on the page, and by the backup itself
   const root = diskOf(job.dest);
   const [sourceOk, destExists, rootOk] = await Promise.all([remote || isFolder(job.source), isFolder(job.dest), isFolder(root)]);
   let count = 0;
-  let free: number | null = null;
   if (destExists) {
     try {
       const marker = JSON.parse(await fs.readFile(path.join(job.dest, MARKER), "utf8")) as { snapshots: string[]; synced?: boolean };
@@ -40,12 +39,8 @@ async function look(job: Job): Promise<Probe> {
       // No backup made here yet.
     }
   }
-  if (rootOk) {
-    const s = await fs.statfs(destExists ? job.dest : root).catch(() => null);
-    if (s) free = s.bavail * s.bsize;
-  }
   // The folder itself is made by the first backup, so its drive is enough.
-  return { sourceOk, destOk: destExists || rootOk, count, free };
+  return { sourceOk, destOk: destExists || rootOk, count };
 }
 
 // Answers at once with what was last seen and looks again in the background: a network folder can be slow.
@@ -67,12 +62,14 @@ export function probe(job: Job, at: string): Probe | null {
 }
 
 // The first one that applies is shown. With several places, one that is not there comes before how the last backup went. `seen`: one for each place.
-export function judge(job: Job, state: RunState | undefined, due: number | null, seen: (Probe | null)[]): ReturnType<typeof judgeOne> {
-  const all = spread(job).map((one, i) => judgeOne(one, state, due, seen[i]));
+export function judge(job: Job, state: RunState | undefined, due: number | null, seen: (Probe | null)[], rooms: Record<string, RoomView>): ReturnType<typeof judgeOne> {
+  const full = Object.entries(rooms).filter(([, r]) => r.short === 2);
+  const short = full.length ? `${full.map(([id]) => placeName(job, id)).join(", ")} 용량 부족. 약 ${gb(Math.max(...full.map(([, r]) => r.more)))} 더 필요` : "";
+  const all = spread(job).map((one, i) => judgeOne(one, state, due, seen[i], short));
   return (isMany(job) && (all.find((one) => one.status === "disconnected") ?? all.find((one) => one.status === "space"))) || all[0];
 }
 
-function judgeOne(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null): { status: JobStatus; detail: string } {
+function judgeOne(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null, short: string): { status: JobStatus; detail: string } {
   if (job.draft) return { status: "draft", detail: "" };
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
   if (seen && !seen.sourceOk) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${job.source}` };
@@ -83,10 +80,7 @@ function judgeOne(job: Job, state: RunState | undefined, due: number | null, see
   }
   if (seen && !seen.destOk) return { status: "disconnected", detail: `저장할 위치를 열 수 없음: ${job.dest}` };
   if (state?.status === "failed" && state.noSpace) return { status: "space", detail: state.message };
-  const needsNewFolder = seen && ((job.type === "gitea" && job.method !== "copy" && job.method !== "sync") || isRemote(job.type) || job.method === "zip" || job.method === "dump" || (seen.count ?? 0) < (job.method === "sync" ? 1 : job.keep));
-  if (needsNewFolder && seen.free !== null && state?.size && seen.free < state.size) {
-    return { status: "space", detail: "남은 공간이 지난 백업 용량보다 작음" };
-  }
+  if (short) return { status: "space", detail: short };
   if (state?.status === "failed") return { status: job.enabled && !job.wait ? "retry" : "failed", detail: state.message };
   if (state?.status === "cancelled") return { status: "cancelled", detail: state.message };
   if (!job.enabled) return { status: "off", detail: "" };

@@ -100,6 +100,7 @@ export type RunState = {
   lastSuccess?: string;
   lastSuccessStart?: string;
   noSpace?: boolean;
+  short?: Record<string, 1 | 2>; // where it was told that room is getting short: see room.ts
   size?: number; // bytes, newest backup
   count?: number; // backups in Google Drive after the last successful run
   same?: { print: string; set: string }; // what the original looked like for the newest backup in Google Drive
@@ -113,7 +114,7 @@ export type RunState = {
 export type Trial = { ok: boolean; at: string; message: string; step?: StepId; skipped?: StepId[] }; // step: where it failed
 
 // One finished backup, for the log on the card.
-export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number }; // at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
+export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number; names?: Record<string, string>; gone?: boolean }; // names: what it is called at each of several places; gone: its files were deleted by hand; at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
 
 // One thing that happened, for the line of recent activity: what was done on the page, and how a backup ended.
 export type Act = { id: string; job: string; name: string; text: string; tone: "did" | "ok" | "failed" | "off"; at: string }; // job: empty for the program itself
@@ -147,7 +148,12 @@ export type VersionView = {
 };
 
 // What was last seen of the folders.
-export type Probe = { sourceOk: boolean; destOk: boolean; count: number | null; free: number | null };
+export type Probe = { sourceOk: boolean; destOk: boolean; count: number | null };
+
+// How much room there is. No total: without a limit.
+export type Room = { total: number | null; free: number | null };
+// need: about that much for the next backups, more: what is missing for it. short: 1 when it will not do for all that are to be kept, 2 when not even for the next one.
+export type RoomView = Room & { known: boolean; need: number | null; more: number; short: 0 | 1 | 2 };
 
 // How much a member may do: only look; also change settings and start backups; also delete. The administrator also has the dashboard itself and the members.
 export type Level = "view" | "edit" | "delete" | "admin";
@@ -179,6 +185,7 @@ export type JobView = Job & {
   laps: RunState["laps"] | null;
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
   saved: RunState["saved"] | null; // with several places
+  rooms?: Record<string, RoomView>; // by the id of the place, and "temp"; none from a PC with an older version
   log: LogEntry[]; // newest first
 };
 

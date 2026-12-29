@@ -205,3 +205,15 @@ export function outlook(list: Step[], now: Progress, laps: Partial<Record<StepId
     left: laps ? Math.max(0, whole - spent) + after : null,
   };
 }
+
+export const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}GB` : `${Math.ceil(n / 1024 ** 2).toLocaleString("ko-KR")}MB`);
+
+// The file or folder that a finished backup was saved as, from what it says.
+export const fileOf = (message: string): string | undefined => /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip)?)/.exec(message)?.[1];
+
+// Where a room is, by its id: see room.ts.
+export function placeName(job: Pick<Job, "dest" | "drive" | "more">, id: string) {
+  if (id === "temp") return "중간 저장 폴더";
+  const places = placesOf(job), i = places.findIndex((p) => p.id === id), place = places[i];
+  return [...(places.length > 1 ? [`저장 위치 ${i + 1}`] : []), place?.drive ? cloudName(place.drive) : place?.dest].join(" ");
+}

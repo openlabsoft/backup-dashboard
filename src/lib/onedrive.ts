@@ -80,6 +80,10 @@ export function talkOneDrive(s3: S3): Talk {
   const infoOf = async (key: string) => itemOf(await ask(s3, `${at(key)}?$select=id,name,size,file,folder`));
 
   return {
+    async room() {
+      const { quota } = await (await ask(s3, `${GRAPH}?$select=quota`)).json() as { quota?: { total?: number; remaining?: number } };
+      return quota?.total ? { total: quota.total, free: Math.max(0, quota.remaining ?? 0) } : { total: null, free: null };
+    },
     async page(prefix, _, most) {
       if (most === 1) {
         await ask(s3, `${GRAPH}?$select=id`); // only whether it may be used

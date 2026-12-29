@@ -158,16 +158,20 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
             <Firewall />
             <div className={look.act}><button type="button" className={styles.primary} disabled={busy} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
             {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
-            <ul className={styles.members}>
-              {others.map((p) => <li key={p.id}><b>{p.name}</b><State online={p.online} />{p.version !== null && <span className={styles.soft}>버전 {p.version}</span>}{cut(p.id, `/api/pcs/${p.id}`, "list")}</li>)}
-            </ul>
+            <section className={look.linked} aria-label="연결된 PC">
+              <h4><Sign of="link" />연결된 PC<span>{others.length ? `${others.length}대` : "\u00a0"}</span></h4>
+              <ul>{others.map((p) => <li key={p.id}><Sign of="pc" /><b title={p.name}>{p.name}</b><State online={p.online} /><span>{p.version !== null ? `버전 ${p.version}` : "\u00a0"}</span>{cut(p.id, `/api/pcs/${p.id}`, "list")}</li>)}</ul>
+            </section>
             {said?.at === "list" && note("list")}
           </div>
           <div className={styles.group}>
             <h3>다른 PC에서 이 PC 관리 (일꾼)</h3>
             <p className={styles.soft}>본부 PC에서 복사한 연결 정보 붙여넣기. 본부 PC의 회원이 자기 권한만큼 이 PC의 백업을 보고 바꿀 수 있음</p>
             {pcs.boss
-              ? <ul className={styles.members}><li><b>{pcs.boss.name}</b><State online={pcs.boss.online} />{cut("boss", "/api/pcs/join", "take")}</li></ul>
+              ? <section className={look.linked} aria-label="연결된 본부">
+                  <h4><Sign of="link" />연결된 본부</h4>
+                  <ul><li><Sign of="pc" /><b title={pcs.boss.name}>{pcs.boss.name}</b><State online={pcs.boss.online} /><span />{cut("boss", "/api/pcs/join", "take")}</li></ul>
+                </section>
               : <div className={look.take}><input aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed.trim() && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="연결 정보 붙여넣기" /><button type="button" className={styles.primary} disabled={busy || !typed.trim()} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>}
             {note("take")}
           </div>

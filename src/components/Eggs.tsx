@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
-import { cloudName } from "@/lib/steps";
+import { cloudName, fileOf } from "@/lib/steps";
+import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { check } from "./check";
 import { copy, paste } from "./copy";
@@ -9,20 +10,21 @@ import { Sign } from "./Icon";
 import Mark from "./Mark";
 import { may, opens, systemOf, to } from "./me";
 import styles from "./Eggs.module.css";
+import Steady from "./Steady";
 import { useNowAndThen } from "./now-and-then";
 
 const MOST = 5; // eggs
 const DAY = 24 * 60 * 60 * 1000;
 const EGG = "M0-17C9-17 13-3.5 13 4A13 12.5 0 0 1-13 4C-13-3.5-9-17 0-17Z";
-const NAMED = /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip)?)/; // the file or folder it was saved as
 
 // The backups that were made, the newest first. A run that found nothing changed made no new one, so only those with a name count.
-const made = (job: JobView, log: LogEntry[]) => log.filter((e, i) => e.ok && (job.method === "sync" || (NAMED.test(e.message) && log.findIndex((o) => o.message === e.message) === i)));
+const made = (job: JobView, log: LogEntry[]) => log.filter((e, i) => e.ok && (job.method === "sync" || (!e.gone && fileOf(e.message) && log.findIndex((o) => o.message === e.message) === i)));
 
 // The backups that are kept, as eggs, the newest at the left: one for each, five at most. Its mark says where it is; a press tells the rest.
 export default function Eggs({ job }: { job: JobView }) {
   const [picked, pick] = useState<number | null>(null);
   const [said, setSaid] = useState("");
+  const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const [now] = useState(Date.now);
   const [log, setLog] = useState<LogEntry[]>(job.log);
   const frame = useRef<HTMLDivElement>(null);
@@ -50,16 +52,29 @@ export default function Eggs({ job }: { job: JobView }) {
   const kept = ones.slice(0, Math.min(most, count));
   const sum = kept.reduce((n, e) => n + (e.size ?? 0), 0);
   const total = `총 ${bytes(sum)}`;
-  const sure = kept.length === Math.min(most, count) && kept.every((e) => e.size !== undefined); // else the size of an older one was not written down
-  const press = (i: number) => { setSaid(""); pick(picked === i ? null : i); };
+  const exact = kept.length === Math.min(most, count) && kept.every((e) => e.size !== undefined); // else the size of an older one was not written down
+  const press = (i: number) => { setSaid(""); setSure(""); pick(picked === i ? null : i); };
   const place = job.drive ? cloudName(job.drive) : job.dest;
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
 
+  const drop = async (name: string) => {
+    setSaid("");
+    setSure("goes");
+    try {
+      await ask(to(`/api/jobs/${job.id}/files`), "DELETE", { name });
+      setLog((all) => all.map((e) => (fileOf(e.message) === name ? { ...e, gone: true } : e)));
+      pick(null);
+    } catch (e) {
+      setSaid((e as Error).message);
+    }
+    setSure("");
+  };
+
   const tell = (i: number) => {
     const one = ones[i];
-    const name = one && (sync ? "동기화" : NAMED.exec(one.message)?.[1]);
+    const name = one && (sync ? "동기화" : fileOf(one.message));
     const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
     const at = web || (job.drive ? [job.drive.folder, name].filter(Boolean).join("/") : name && !sync ? `${job.dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${name}` : job.dest);
@@ -74,10 +89,17 @@ export default function Eggs({ job }: { job: JobView }) {
           {one?.size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(one.size)}</dd></>}
           {one && one.durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(one.durationMs)}</dd></>}
         </dl>
-        <footer>
+        <footer className={styles.ask} hidden={!sure}>
+          <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
+          <p>{job.more?.length ? "모든 저장 위치에서 삭제. 되돌릴 수 없음" : "되돌릴 수 없음"}</p>
+          <button type="button" disabled={sure === "goes"} onClick={() => setSure("")}>취소</button>
+          <button type="button" className={styles.danger} disabled={sure === "goes"} onClick={() => drop(name!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
+        </footer>
+        <footer hidden={!!sure}>
           {web && <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />구글 드라이브 열기</a>}
           {job.dest && opens(job) && may("edit") && <button type="button" onClick={() => open(at)}><Sign of="folder" />저장된 곳 열기</button>}
           {at && may("edit") && <button type="button" onClick={() => take(at)}><Sign of="copy" />주소 복사</button>}
+          {name && !sync && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
           {said && <span>{said}</span>}
         </footer>
       </div>
@@ -86,7 +108,7 @@ export default function Eggs({ job }: { job: JobView }) {
 
   return (
     <div className={styles.eggs} ref={frame}>
-      <b className={styles.label}>{"백업 파일"}{job.keep > 0 && job.method !== "sync" && <small>{`최대 ${job.keep}개`}</small>}<small className={styles.total} title={job.more?.length ? "저장 위치 1곳의 용량" : undefined}>{sum ? (sure ? total : `${total} 이상`) : "\u00a0"}</small></b>
+      <b className={styles.label}>{"백업 파일"}{job.keep > 0 && job.method !== "sync" && <small>{`최대 ${job.keep}개`}</small>}<small className={styles.total} title={job.more?.length ? "저장 위치 1곳의 용량" : undefined}>{sum ? (exact ? total : `${total} 이상`) : "\u00a0"}</small></b>
       <svg viewBox={`0 0 ${eggs * 36} 40`} width={eggs * 45} height="50">
         {Array.from({ length: eggs }, (_, i) => (
           <g key={i} className={styles.place} transform={`translate(${18 + i * 36} 21)`} role="button" tabIndex={0} aria-expanded={picked === i} aria-label={`백업 알 ${i + 1}`}

@@ -17,7 +17,7 @@ export const TREE = "backupDashboardTree"; // marks what is inside a backup that
 export const FOLDER = "application/vnd.google-apps.folder";
 
 type Phase = (step: StepId) => Promise<void>;
-type Stored = { id: string; createdTime: string; sha256Checksum?: string; appProperties?: Record<string, string> };
+type Stored = { id: string; name: string; createdTime: string; sha256Checksum?: string; appProperties?: Record<string, string> };
 
 class Later extends Error {} // worth trying again
 class Denied extends Error {
@@ -135,7 +135,7 @@ async function list<T>(job: Job, q: string, fields: string): Promise<T[]> {
 
 async function own(job: Job, folder: string): Promise<Stored[]> {
   const q = `appProperties has { key='${TAG}' and value='${job.id}' } and '${folder}' in parents and trashed = false`;
-  const files = await list<Stored>(job, q, "id,createdTime,sha256Checksum,appProperties");
+  const files = await list<Stored>(job, q, "id,name,createdTime,sha256Checksum,appProperties");
   // Asked for above, and checked again because what is on this list may be deleted.
   return files.filter((f) => f.appProperties?.[TAG] === job.id);
 }

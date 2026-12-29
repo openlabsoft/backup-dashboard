@@ -15,7 +15,7 @@ import type { Job, RunState, StepId } from "./types";
 const CHECKPOINT_LIMIT = 2 * 60 * 60 * 1000; // one that hangs must not keep Perforce off
 export type Phase = (step: StepId) => Promise<void>;
 export type Mark = (stoppedService?: string) => Promise<void>; // remembers that a service (or the server elsewhere, see REMOTE) is off, in case this program is closed meanwhile
-export type Done = { message: string; size?: number; count?: number; same?: RunState["same"] };
+export type Done = { message: string; size?: number; count?: number; same?: RunState["same"]; names?: Record<string, string> };
 
 export const ranOut = (e: unknown) =>
   e instanceof NoSpace || (e as NodeJS.ErrnoException).code === "ENOSPC" || /disk is full/i.test((e as Error).message);

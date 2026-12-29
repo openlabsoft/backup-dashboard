@@ -1,4 +1,4 @@
-import { dictionary, compose, composePcs, type Ended, speaker, type Words } from "./notify-words";
+import { dictionary, compose, composePcs, composeRoom, type Ended, type Short, speaker, type Words } from "./notify-words";
 import { Final, NAME, need, type Way, WAYS } from "./notify-base";
 import { isHook, readHook, sendHook } from "./notify-hooks";
 import { kakaoReturn, sendKakao } from "./notify-kakao";
@@ -118,6 +118,8 @@ function spread(about: Pick<Job, "id" | "name">, make: (language?: string) => Pr
 }
 export const tell = (job: Pick<Job, "id" | "name">, entry: Ended, next: number | null) =>
   spread(job, async (language) => compose(job.name || (await speaker(language))("이름 없는 백업"), entry, next, language));
+export const tellRoom = (job: Pick<Job, "id" | "name">, places: Short[]) =>
+  spread(job, async (language) => composeRoom(job.name || (await speaker(language))("이름 없는 백업"), places, language));
 export const tellPcs = (names: string[], back: boolean, since: number) => spread({ id: "", name: "" }, (language) => composePcs(names, back, since, language));
 
 export async function testNotify(way: Way): Promise<string> {

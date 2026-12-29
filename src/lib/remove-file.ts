@@ -1,0 +1,74 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { backups as inBucket, drop } from "./bucket";
+import { backups as inDrive, remove } from "./drive";
+import { readDest, saveMarker } from "./marker";
+import { only, placesOf } from "./places";
+import { lookAgain } from "./room";
+import { cloudName } from "./steps";
+import { addAct, forgetFile, read, shared, update } from "./store";
+import type { Job, LogEntry } from "./types";
+import { driveFolderId } from "./validate";
+
+// Takes one kept backup away for good, wherever it was saved. Only what this program made for this very backup is ever found here.
+async function away(job: Job, name: string): Promise<boolean> {
+  const { drive } = job;
+  if (!drive) {
+    const marker = await readDest(job);
+    if (!marker.snapshots.includes(name)) return false;
+    await fs.rm(path.join(job.dest, name), { recursive: true, force: true, maxRetries: 3 });
+    marker.snapshots = marker.snapshots.filter((one) => one !== name);
+    await saveMarker(job, marker);
+    return true;
+  }
+  if (drive.s3) {
+    const found = (await inBucket(job)).filter((b) => !b.sync && b.name === name);
+    for (const b of found) await drop(job, b);
+    return found.length > 0;
+  }
+  const part = (file: string) => file === name || (file.startsWith(`${name}.`) && /^\d{3}$/.test(file.slice(name.length + 1)));
+  const found = (await inDrive(job, driveFolderId(drive.folder))).filter((b) => !b.sync && b.files.every((f) => part(f.name)));
+  for (const b of found) for (const f of b.files) await remove(job, f.id);
+  return found.length > 0;
+}
+
+export async function removeFile(id: string, entry: LogEntry, name: string) {
+  if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
+  shared.active.add(id); // no backup of it begins meanwhile
+  try {
+    const job = (await read()).jobs.find((j) => j.id === id);
+    if (!job) throw new Error("없는 백업");
+    if (job.method === "sync") throw new Error("동기화는 백업 파일 하나만 있어 삭제 불가");
+    const places = placesOf(job);
+    const failed: string[] = [];
+    let gone = 0;
+    for (const [i, place] of places.entries()) {
+      // Each place has a name of its own for it. An older entry only knows that of one place.
+      const called = entry.names ? entry.names[place.id] : name;
+      if (!called) continue;
+      try {
+        if (!(await away(only(job, place), called))) continue;
+        gone++;
+        const seen = shared.probes.get(`${id} ${place.id}`)?.value;
+        if (seen?.count) seen.count--; // until it is looked at again
+        if (place.drive) await update((d) => {
+          const s = d.state[id];
+          const less = (of?: { count?: number }) => { if (of?.count) of.count--; };
+          less(s?.saved?.[place.id]);
+          if (!i) less(s);
+        });
+      } catch (e) {
+        console.error("backup file not removed", id, place.id, e);
+        failed.push(`${places.length > 1 ? `저장 위치 ${i + 1} ` : ""}${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
+      }
+    }
+    if (failed.length) throw new Error(`백업 파일 삭제 실패. ${failed.join(". ")}`);
+    await forgetFile(id, entry.message);
+    await update((d) => addAct(d, job, gone ? `백업 파일 삭제 · ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 · ${name}`));
+  } finally {
+    shared.active.delete(id);
+    for (const [key, seen] of shared.probes) if (key.startsWith(id)) seen.at = 0; // looked at again, with the old answer until then
+    lookAgain();
+    shared.changed?.();
+  }
+}

@@ -2,7 +2,8 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } fr
 import { randomUUID } from "node:crypto";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
-import { FIRST } from "../lib/steps";
+import { removeFile } from "../lib/remove-file";
+import { FIRST, fileOf } from "../lib/steps";
 import { beginLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
 import { placed, placesOf } from "../lib/places";
@@ -145,6 +146,17 @@ export class JobsController {
       d.trash = d.trash!.filter((t) => t !== found);
       addAct(d, job, "휴지통에서 복구");
     });
+    return OK;
+  }
+
+  // One kept backup, with its files, for good. Only one that is in the log can be named.
+  @Delete(":id/files")
+  async file(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    await find(id);
+    const name = text(body.name);
+    const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
+    if (!entry) throw new Error("없는 백업 파일");
+    await removeFile(id, entry, name);
     return OK;
   }
 
