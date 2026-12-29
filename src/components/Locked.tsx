@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CLOUDS } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import Fold from "./Fold";
 import { Sign } from "./Icon";
@@ -6,7 +7,10 @@ import { me } from "./me";
 
 type Line = { what: string; more?: string; cure?: string };
 
-const works = (): Line[] => (me.system === "windows" ? [{ what: "이 PC의 디스크 (C:, D: 등)" }, { what: "이 PC에 꽂힌 외장 디스크" }] : [{ what: "이 PC의 디스크" }]);
+const works = (): Line[] => [
+  ...(me.system === "windows" ? ["이 PC의 디스크 (C:, D: 등)", "이 PC에 꽂힌 외장 디스크"] : ["이 PC의 디스크"]),
+  "구글 드라이브 API", ...Object.values(CLOUDS),
+].map((what) => ({ what }));
 const API = "저장 위치를 \"구글 드라이브 API\"로 변경";
 const fails = (): Line[] => (me.system === "windows" ? [
   { what: "구글 드라이브 앱의 폴더 (G: 등)", more: "로그인한 뒤에 앱이 켜지므로 그 전에는 G: 없음", cure: API },
@@ -30,7 +34,7 @@ function Part({ title, tone, lines }: { title: string; tone?: "yes" | "no"; line
   );
 }
 
-// Which folders work after the PC was switched on, while nobody has signed in yet, and what there is for the others. Only folders: what is on the internet always works.
+// Which folders work after the PC was switched on, while nobody has signed in yet, and what there is for the others. What is on the internet always works, and is told too.
 export default function Locked() {
   const [open, setOpen] = useState(false);
   return (
