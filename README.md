@@ -95,8 +95,6 @@ git clone https://github.com/openlabsoft/backup-dashboard
 - **macOS:** `start-with-open-browser.command`
 - **Linux:** `start-with-open-browser.sh`
 
-Perforce, Gitea and SVN server data backup: administrator privileges required
-
 ### Web address
 
 http://localhost:3011
