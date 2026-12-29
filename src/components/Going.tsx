@@ -9,7 +9,7 @@ import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
 
-const MOST = 8; // small pictures, before the rest are only three dots
+const MOST = 24; // small pictures, before the rest are only three dots
 
 // What is told of one of them, and what can be done with it from here.
 function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
@@ -41,17 +41,16 @@ function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => v
   );
 }
 
-// How many backups run right now, on all PCs, and for each only its picture: a press tells the rest. Those that wait for their turn are pale.
+// A thin line that is always there: how many backups run right now, on all PCs, and for each only its picture: a press tells the rest. Those that wait for their turn are pale.
 export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; onMore: () => void }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const busy = [...jobs.filter((j) => j.status === "running"), ...jobs.filter((j) => j.status === "queued")];
-  if (!busy.length) return null;
   const shown = busy.slice(0, MOST);
   const told = shown.find((j) => j.id === picked);
   return (
     <div className={styles.going} ref={frame} data-going>
-      <span>진행 중 <b>{busy.length}</b></span>
+      <span>진행 중{busy.length > 0 && <b>{busy.length}</b>}</span>
       {shown.map((job) => {
         const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ");
         return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /></button>;

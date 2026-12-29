@@ -22,7 +22,7 @@ type Props = { job: Job; saved?: Drive; lent?: Drive | false; connection?: Drive
 export type Begin = { current: (() => Promise<string>) | null }; // connects, for whoever needs that first
 
 // The button that connects, right under the choice of the place.
-export function Connect({ job, saved, lent, connection, shared, beginRef }: Props & { shared: boolean; beginRef: Begin }) {
+export function Connect({ job, saved, lent, connection, beginRef }: Props & { beginRef: Begin }) {
   const keep = useContext(Keep);
   const near = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState({ text: "", at: connection });
@@ -57,8 +57,8 @@ export function Connect({ job, saved, lent, connection, shared, beginRef }: Prop
   return (
     <div ref={near} className={styles.connect} data-off={connection !== "ok" || undefined}>
       <button type="button" onClick={connect}>구글 드라이브 연결</button>
-      <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection === "ok" ? shared && <small>다른 백업에서 한 연결을 같이 씀</small> : lent && lent.connection === "ok" && <small>다른 백업에서 한 연결 사용 가능. 로그인 생략</small>}</p>
-      {connection === "ok" && saved?.ends && <Ends ends={saved.ends} className={styles.ends} />}
+      <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection !== "ok" && lent && lent.connection === "ok" && <small>다른 백업에서 한 연결 사용 가능. 로그인 생략</small>}</p>
+      {connection === "ok" && saved?.ends && <Ends long ends={saved.ends} className={styles.ends} />}
       {note && <p className={styles.example} role="status">{note}</p>}
     </div>
   );

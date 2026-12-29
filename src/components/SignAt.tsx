@@ -70,6 +70,7 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
       <div className={styles.connect} data-off={state !== "ok" || undefined}>
         <button type="button" onClick={begin}>{`${name} 연결`}</button>
         <p className={state === "ok" ? styles.ok : state === "expired" ? styles.failed : styles.off}>{state === "ok" ? "연결됨" : state === "expired" ? "다시 연결 필요" : "연결 안 됨"}</p>
+        {kind === "onedrive" && <p className={styles.soft}>90일 넘게 사용하지 않으면 연결 끊김. 백업 주기는 90일 이내</p>}
         {said && <p className={styles.example} role="status">{said}</p>}
       </div>
     </div>

@@ -159,6 +159,7 @@ function Settings({ view }: { view: NotifyView }) {
       </Way>
       <Way way="kakao" hidden={part !== "kakao"} title="카카오톡 알림" on={kakao.on} saved={!!kakao.restKey} more={<><button type="button" disabled={!kakao.restKey} onClick={connect}>카카오 연결</button><span className={`${styles.dot} ${STATE[kakao.connection].tone}`}>{STATE[kakao.connection].text}</span></>} about={[
         "카카오톡의 \"나와의 채팅\"으로 전송. 실패는 맨 앞에 빨간 표시",
+        "2개월 넘게 사용하지 않으면 연결 끊김. 대시보드가 켜져 있으면 자동 연장",
         "카카오톡은 나에게 보낸 메시지에 소리나 팝업 알림이 없음. 폰에 바로 뜨는 알림은 메일",
         "카카오 개발자 사이트에서 앱 생성 > 카카오 로그인 켜기 > 동의항목의 \"카카오톡 메시지 전송\" 켜기 > 아래 칸 저장 > 카카오 연결",
       ]}>

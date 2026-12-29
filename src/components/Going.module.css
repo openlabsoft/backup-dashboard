@@ -1,5 +1,5 @@
-.going { display: inline-flex; flex: none; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 0.84rem; white-space: nowrap; }
-.going > span { margin-inline-end: 3px; font-weight: 650; }
+.going { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); font-size: 0.84rem; white-space: nowrap; }
+.going > span { display: inline-flex; align-items: center; gap: 7px; margin-inline-end: 3px; color: var(--soft); font-weight: 650; }
 .going b { padding: 1px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.78rem; }
 .going.going > button { --tone: var(--own, var(--accent)); position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; background: var(--tone); color: var(--solid); }
 .going.going > button:hover:enabled { background: color-mix(in srgb, var(--tone) 82%, var(--ink)); }

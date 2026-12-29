@@ -88,10 +88,10 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
         <h2 id="queue-title">백업 일정</h2>
         {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
         {next && <p>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</p>}
-        <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
         <button type="button" className={styles.size} aria-pressed={brief} onClick={() => { setWhole(null); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Steady of={["간략히 보기", "모두 펼치기"]} now={brief ? "모두 펼치기" : "간략히 보기"} /></button>
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
+      <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
       {!line.length && <div className={brief ? styles.little : styles.none} />}
       {line.length > 0 && brief && <ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (

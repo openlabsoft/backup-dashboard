@@ -8,7 +8,7 @@
 .band p b { color: var(--accent-strong); font-weight: 700; }
 .queue .band .more { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
 .queue .band .size { margin-inline-start: auto; padding: 6px 13px; background: var(--solid); font-size: 0.82rem; }
-.queue .band [data-going] ~ button, .queue .band .size + .more { margin-inline-start: 0; }
+.queue .band .size + .more { margin-inline-start: 0; }
 .queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 /* What went wrong stands in the band until it works again; a press goes to its card. */
 .queue .band .alarm { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 13px 5px 6px; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.82rem; animation: alarm 2.4s ease-out infinite; }

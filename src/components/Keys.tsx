@@ -11,23 +11,23 @@ import { HowTo } from "./WebLink";
 
 const Steps = ({ steps, pictures }: { steps: string[]; pictures: Record<number, Picture> }) => <ol className={styles.steps}>{steps.map((step, i) => <li key={step}>{step}{pictures[i] && <Look of={pictures[i]} />}</li>)}</ol>;
 
-// A connection that Google ends after seven days: why, and how it lasts.
+// A connection that Google ends after seven days: the one picture that helps, and the way there.
 function Forever() {
   return (
     <>
-      <p>{GOOGLE.week}</p>
-      <p className={styles.guide}><a href={GOOGLE.audience} target="_blank" rel="noopener noreferrer">대상(Audience) 화면 열기</a></p>
-      <Steps steps={GOOGLE.forever} pictures={{}} />
-      <p>{GOOGLE.other}</p>
+      <p className={styles.guide}><span>{GOOGLE.week}</span><a href={GOOGLE.start} target="_blank" rel="noopener noreferrer">7일 끊김 없애러 가기</a></p>
+      <Look of={googlePictures()[1]} />
+      {GOOGLE.forever.map((line) => <p key={line}>{line}</p>)}
     </>
   );
 }
-export const daysLeft = (ends: string) => Math.max(0, Math.ceil((Date.parse(ends) - Date.now()) / 86_400_000));
-export function Ends({ ends, className }: { ends: string; className?: string }) {
+const daysLeft = (ends: string) => Math.max(0, Math.ceil((Date.parse(ends) - Date.now()) / 86_400_000));
+// long: in the settings, where there is room to say what a press does.
+export function Ends({ ends, className, long }: { ends: string; className?: string; long?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} aria-haspopup="dialog" title="해결 방법" onClick={() => setOpen(true)}>{`구글 연결 ${daysLeft(ends)}일 뒤 끊김`}</button>
+      <button type="button" className={className} aria-haspopup="dialog" onClick={() => setOpen(true)}>{`구글 드라이브 연결 ${daysLeft(ends)}일 뒤 끊김`}{long && <b>해결하러 가기</b>}</button>
       {open && createPortal(<Popup title="7일마다 끊기는 구글 연결" sign="help" onClose={() => setOpen(false)}><Forever /></Popup>, document.querySelector(`.${styles.main}`) ?? document.body)}
     </>
   );
