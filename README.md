@@ -16,6 +16,20 @@
 - **Node.js 24 or later:** [Windows](https://nodejs.org/en/download) · [macOS](https://nodejs.org/en/download) · [Linux](https://nodejs.org/en/download)
 - **Git:** [Windows](https://git-scm.com/download/win) · [macOS](https://git-scm.com/download/mac) · [Linux](https://git-scm.com/download/linux)
 
+## Executable file
+
+**Start**
+
+- **Windows:** `start.bat`
+- **macOS:** `start.command`
+- **Linux:** `start.sh`
+
+**Start and open the web browser**
+
+- **Windows:** `start-with-open-browser.bat`
+- **macOS:** `start-with-open-browser.command`
+- **Linux:** `start-with-open-browser.sh`
+
 ![Backup Dashboard](docs/dashboard.png)
 
 ## Supported data and services
@@ -72,20 +86,6 @@
 - English
 - Korean
 - 62 other languages (partial translation)
-
-## Executable file
-
-**Start**
-
-- **Windows:** `start.bat`
-- **macOS:** `start.command`
-- **Linux:** `start.sh`
-
-**Start and open the web browser**
-
-- **Windows:** `start-with-open-browser.bat`
-- **macOS:** `start-with-open-browser.command`
-- **Linux:** `start-with-open-browser.sh`
 
 ## Web address
 
