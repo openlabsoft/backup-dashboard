@@ -1,8 +1,6 @@
-# Backup Dashboard
+# Backup Dashboard (Node.js web application)
 
 ## Backup automation and management software
-
-**Node.js web application**
 
 ## Supported features
 
