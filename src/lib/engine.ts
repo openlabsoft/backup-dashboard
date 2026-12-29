@@ -14,7 +14,7 @@ import { fetchLatest } from "./latest";
 import { REMOTE, startRemote } from "./remote";
 import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
-import { placeName, stepEntry, steps, stepText } from "./steps";
+import { alsoOf, placeName, stepEntry, steps, stepText } from "./steps";
 import { addAct, addLog, emptyTrash, read, shared, tempHome, tidyActs, update } from "./store";
 import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
@@ -31,6 +31,7 @@ async function checkSource(job: Job) {
     throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${e.code})`);
   });
   if (!items.length) throw new Error("원본 폴더가 비어 있어서 멈춤");
+  for (const also of alsoOf(job)) await fs.readdir(also).catch((e: NodeJS.ErrnoException) => { throw new Error(`추가한 폴더를 열 수 없음: ${also} (${e.code})`); });
 }
 
 async function run(job: Job, phase: Phase, auto: boolean): Promise<Done> {

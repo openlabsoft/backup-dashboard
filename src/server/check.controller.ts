@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Post } from "@nestjs/common";
 import { buckets, testBucket } from "../lib/bucket";
 import { openFolder, testPath } from "../lib/folder";
-import { testHealth, testService } from "../lib/gitea";
+import { outside, testHealth, testService } from "../lib/gitea";
 import { testClient, testDriveFolder } from "../lib/google";
 import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
@@ -64,6 +64,13 @@ export class CheckController {
   async holds(@Body() body: { at?: unknown; names?: unknown } = {}) {
     const names = Array.isArray(body.names) ? body.names.filter((n): n is string => typeof n === "string" && !!n.trim()) : [];
     return { found: await holds(folder(body.at, "폴더"), names) };
+  }
+
+  // The folders that a Gitea uses outside of its own.
+  @Post("outside")
+  @HttpCode(200)
+  async outside(@Body() body: { source?: unknown; configFile?: unknown } = {}) {
+    return { found: await outside(folder(body.source, "Gitea 폴더"), folder(body.configFile, "설정 파일 위치")).catch(() => []) };
   }
 
   // How many working copies of Git and SVN are in the folder of the backup.

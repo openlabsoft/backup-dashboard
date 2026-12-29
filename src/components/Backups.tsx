@@ -160,7 +160,7 @@ export default function Backups() {
   const [hint, setHint] = useState<(Hint & { id: string }) | null>(null);
   // Shows a folder of a backup in a window on this PC.
   async function openPlace(job: JobView, which: Place, at: string) {
-    const folder = { save: at, source: job.source, temp: job.tempDir ?? "" }[which];
+    const folder = { save: at, source: at, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true, job: job.id });
     if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
   }

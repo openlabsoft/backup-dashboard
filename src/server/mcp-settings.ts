@@ -34,6 +34,7 @@ export const SETTINGS = z.object({
   afterFailure: z.enum(["retry", "wait"]).optional().describe("What happens when a backup failed, or was missed because the PC was off. retry: again after retryMinutes until it works, and a missed one as soon as the PC is on. wait: not before the next set time"),
   retryMinutes: z.number().int().min(1).max(MOST.retryMinutes).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
+  alsoFolders: z.array(z.string()).optional().describe("gitea with copy or zip only: full paths of all folders outside of its own that it uses, such as the repositories. test_backup names one that is missing"),
   updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
   deletedDays: z.number().int().min(1).max(MOST.goneDays).optional(),
@@ -45,7 +46,7 @@ function formOf(job: Job): Record<string, unknown> {
   return {
     name: job.name, source: job.source, address: job.address, program: job.program, method: job.method ?? (job.type === "folder" && job.draft ? "zip" : undefined), service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
     keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30, miss: job.wait ? "wait" : "retry",
-    skip: job.skip?.join(", "), latest: job.latest ? "yes" : "no", gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
+    skip: job.skip?.join(", "), also: job.also?.join("\n"), latest: job.latest ? "yes" : "no", gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
     ...placeForm(job),
     via: job.via, container: job.container, host: job.host, port: job.port, keyFile: job.keyFile, remotePath: job.remotePath,
   };
@@ -66,6 +67,7 @@ async function merge(job: Job, w: Wanted) {
   if (w.fileName) form.prefix = w.fileName;
   else if (job.type === "folder" && w.source && !job.source && givenName(job.prefix) && folderName(w.source)) form.prefix = free(folderName(w.source), [...starts((await read()).jobs.filter((j) => j.id !== job.id)).values()]);
   if (w.skip) form.skip = w.skip.join(", ");
+  if (w.alsoFolders) form.also = w.alsoFolders.join("\n");
   if (w.updateFirst !== undefined) form.latest = w.updateFirst ? "yes" : "no";
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;

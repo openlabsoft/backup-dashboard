@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
+import Also from "./Also";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
 import { check } from "./check";
@@ -30,6 +31,7 @@ export default function Page({ job, lender, method, untouched, connections, plac
   const page = useRef<HTMLDivElement>(null);
   const [first, ...more] = places;
   const [from, setFrom] = useState(job.source); // what is to be backed up, as typed now
+  const [config, setConfig] = useState(job.configFile ?? "");
   const all = <button type="button" onClick={onAll}>모두 테스트</button>;
   const named = method !== "copy" && method !== "hotcopy" && method !== "sync"; // a folder that is copied as it is makes no file that has a name
 
@@ -89,7 +91,8 @@ export default function Page({ job, lender, method, untouched, connections, plac
         {type === "folder" && <><Ignored saved={job.skip ?? []} at={from} /><Latest saved={!!job.latest} at={from} /></>}
         {type === "gitea" && (
           <>
-            <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" />
+            <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" onChange={(e) => setConfig(e.target.value)} />
+            <Dim off={method === "dump"}><Also saved={job.also ?? []} source={from} configFile={config} /></Dim>
             <div className={styles.pair}>
               <ServiceField job={job.id} type={type} value={job.service} of="Gitea" example={forPc("예: gitea", systemOf() === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
               <CheckField name="healthUrl" text="상태 확인 주소" example="예: http://localhost:3100/api/healthz" defaultValue={job.healthUrl} use="health" />

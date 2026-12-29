@@ -4,7 +4,7 @@ import { roomInBucket } from "./bucket";
 import { ask } from "./drive";
 import { connection, DRIVE } from "./google";
 import { placesOf, spread } from "./places";
-import { needsTemp, packsTwice, signsIn } from "./steps";
+import { alsoOf, needsTemp, packsTwice, signsIn } from "./steps";
 import { read, shared, tempHome } from "./store";
 import type { Job, Room, RoomView, RunState } from "./types";
 import { isRemote } from "./validate";
@@ -80,9 +80,11 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
   const each = spread(full);
   // The original: only to be seen.
   if (!isRemote(full.type) && full.source) {
-    const { source, skip = [] } = full;
-    const disk = known(source, DISK, () => onDisk(source)), its = known(`size ${source}|${skip.join()}`, SIZE, () => sizeOf(source, skip));
-    if (disk !== undefined) all.source = { ...view(disk, null, null), short: 0, ...(its && { size: its.total! }) };
+    const { skip = [] } = full;
+    [full.source, ...alsoOf(full)].forEach((at, i) => {
+      const disk = known(at, DISK, () => onDisk(at)), its = known(`size ${at}|${skip.join()}`, SIZE, () => sizeOf(at, skip));
+      if (disk !== undefined) all[i ? `also${i}` : "source"] = { ...view(disk, null, null), short: 0, ...(its && { size: its.total! }) };
+    });
   }
   const add = (id: string, room: Room | null | undefined, next: number, whole: number) => {
     if (room !== undefined) all[id] = view(room, size && size * next, size && size * whole);

@@ -173,21 +173,33 @@ export function checkPrefix(prefix: string, others: Job[]) {
 }
 
 // Only what is made before it goes to its place needs somewhere to be made.
-function tempField(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
+function tempField(b: Record<string, unknown>, sources: string[], dests: string[], gaps: Gaps) {
   const wanted = text(b.tempDir) || tempHome;
   const tempDir = gaps.fill(wanted, "", () => folder(wanted, "중간 저장 폴더"));
-  if (tempDir && [source, ...dests].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
+  if (tempDir && [...sources, ...dests].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
     gaps.bad("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   }
   return { tempDir };
 }
 
-function giteaFields(b: Record<string, unknown>, gaps: Gaps) {
+// "D:\\repos", one on each line. Gitea can keep its repositories or its database outside of its folder.
+function alsoField(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
+  const also = [...new Map(text(b.also).split("\n").map((s) => s.trim()).filter(Boolean).map((one) => gaps.ask(() => folder(one, "추가할 폴더"), one)).map((one) => [key(one), one])).values()];
+  const clash = (a: string, others: string[]) => others.some((o) => o && (key(a).startsWith(key(o)) || key(o).startsWith(key(a))));
+  for (const [i, one] of also.entries()) {
+    if (clash(one, [source])) gaps.bad(`추가할 폴더가 Gitea 폴더와 겹침: ${one}`);
+    else if (clash(one, also.filter((_, n) => n !== i))) gaps.bad(`추가할 폴더끼리 겹침: ${one}`);
+    if (clash(one, dests)) gaps.bad(`추가할 폴더와 저장할 위치가 겹침: ${one}`);
+  }
+  return also.length ? { also } : {};
+}
+
+function giteaFields(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
   const configFile = gaps.fill(b.configFile, "", () => folder(b.configFile, "설정 파일 위치"));
   const healthUrl = text(b.healthUrl);
   if (!healthUrl) gaps.found = true;
   else gaps.ask(() => checkHealthUrl(healthUrl), undefined);
-  return { configFile, healthUrl };
+  return { configFile, healthUrl, ...alsoField(b, source, dests, gaps) };
 }
 
 // Not sent: it stays as it is.
@@ -336,8 +348,8 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const taken = clash({ dest, more }, others);
   if (taken) gaps.bad(`"${taken.name}" 백업이 이미 쓰는 저장 위치`);
   const extra: Partial<JobInput> = {
-    ...(type === "gitea" && giteaFields(b, gaps)),
-    ...(needsTemp({ type, method, drive, more }) && tempField(b, source, dests, gaps)),
+    ...(type === "gitea" && giteaFields(b, source, dests, gaps)),
+    ...(needsTemp({ type, method, drive, more }) && tempField(b, [source, ...(type === "gitea" ? text(b.also).split("\n").map((s) => s.trim()) : [])], dests, gaps)),
     ...(type === "folder" && { ...skipField(b.skip, gaps), ...(b.latest === "yes" && { latest: true as const }) }),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
     ...(type === "svn" && svnService(b, gaps)), // empty: there is no server, only the folder

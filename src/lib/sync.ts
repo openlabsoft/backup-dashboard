@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { check } from "./cancel";
+import { type Part, TOLD } from "./extra";
 import { fold } from "./platform";
 import type { Job } from "./types";
 import { left } from "./zip";
@@ -28,6 +29,17 @@ export async function names(root: string, skip: string[] = []): Promise<Names> {
       if (kind === "folder") folders.push(`${name}/`);
       all.set(fold(name), { name, kind });
     }
+  }
+  return all;
+}
+
+// The same for several folders that stand beside each other in the copy, with the text that says where they belong.
+export async function namesOf(parts: Part[]): Promise<Names> {
+  if (!parts[0].as) return names(parts[0].from);
+  const all: Names = new Map([[fold(TOLD), { name: TOLD, kind: "file" }]]);
+  for (const { from, as } of parts) {
+    all.set(fold(as), { name: as, kind: "folder" });
+    for (const { name, kind } of (await names(from)).values()) all.set(fold(`${as}/${name}`), { name: `${as}/${name}`, kind });
   }
   return all;
 }

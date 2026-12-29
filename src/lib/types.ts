@@ -52,6 +52,7 @@ export type JobInput = {
   port?: number;
   keyFile?: string; // on this PC; empty: the key of the account this runs as
   remotePath?: string; // there: app.ini of Forgejo, or the folder GitLab writes its backups to
+  also?: string[]; // gitea: folders outside of its own that belong to it; see alsoOf in steps.ts
   tempDir?: string; // where a backup is made before it goes to its place; see needsTemp in steps.ts
   // Gitea only.
   configFile?: string; // full path of app.ini
@@ -149,7 +150,8 @@ export type VersionView = {
 };
 
 // What was last seen of the folders.
-export type Probe = { sourceOk: boolean; destOk: boolean; count: number | null };
+export type Probe = { missing?: string; // the folder to be backed up that cannot be opened
+  destOk: boolean; count: number | null };
 
 // How much room there is. No total: without a limit.
 export type Room = { total: number | null; free: number | null };

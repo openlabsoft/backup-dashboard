@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
 import { isMany, spread } from "./places";
-import { cloudName, gb, placeName, signsIn } from "./steps";
+import { alsoOf, cloudName, gb, placeName, signsIn } from "./steps";
 import { diskOf } from "./platform";
 import { shared } from "./store";
 import { MIRROR } from "./sync";
@@ -26,10 +26,11 @@ async function look(job: Job): Promise<Probe> {
   const isThere = (p: string) => within(fs.access(p), 5000).then(() => true, () => false);
   const isFolder = (p: string) => within(fs.stat(p), 5000).then((s) => s.isDirectory(), () => false);
   if (job.drive && !job.drive.s3 && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
-  if (job.drive) return { sourceOk: isRemote(job.type) || await isFolder(job.source), destOk: true, count: null };
-  const remote = isRemote(job.type); // tested on the page, and by the backup itself
+  // One elsewhere is tested on the page, and by the backup itself.
+  const missing = async () => { for (const at of isRemote(job.type) ? [] : [job.source, ...alsoOf(job)]) if (!(await isFolder(at))) return at; };
+  if (job.drive) return { missing: await missing(), destOk: true, count: null };
   const root = diskOf(job.dest);
-  const [sourceOk, destExists, rootOk] = await Promise.all([remote || isFolder(job.source), isFolder(job.dest), isFolder(root)]);
+  const [gone, destExists, rootOk] = await Promise.all([missing(), isFolder(job.dest), isFolder(root)]);
   let count = 0;
   if (destExists) {
     try {
@@ -40,7 +41,7 @@ async function look(job: Job): Promise<Probe> {
     }
   }
   // The folder itself is made by the first backup, so its drive is enough.
-  return { sourceOk, destOk: destExists || rootOk, count };
+  return { missing: gone, destOk: destExists || rootOk, count };
 }
 
 // Answers at once with what was last seen and looks again in the background: a network folder can be slow.
@@ -48,7 +49,7 @@ export function probe(job: Job, at: string): Probe | null {
   if (job.draft) return null;
   const key = `${job.id} ${at}`;
   const known = shared.probes.get(key);
-  const place = `${job.source}|${job.dest}|${job.method === "sync"}`;
+  const place = `${job.source}|${alsoOf(job).join("|")}|${job.dest}|${job.method === "sync"}`;
   const same = known?.place === place ? known : undefined;
   if (!same || (!same.busy && Date.now() - same.at > FRESH)) {
     const entry = { place, at: Date.now(), busy: true, value: same?.value ?? null };
@@ -72,7 +73,7 @@ export function judge(job: Job, state: RunState | undefined, due: number | null,
 function judgeOne(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null, short: string): { status: JobStatus; detail: string } {
   if (job.draft) return { status: "draft", detail: "" };
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
-  if (seen && !seen.sourceOk) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${job.source}` };
+  if (seen?.missing) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${seen.missing}` };
   if (job.drive && job.drive.connection !== "ok") {
     if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결 끊김. 설정에서 다시 연결 필요` : `${cloudName(job.drive)} 연결 안 됨. 설정에서 연결 필요` };
     if (job.drive.s3) return { status: "disconnected", detail: "비밀 키가 비어 있음. 설정에서 입력 필요" };

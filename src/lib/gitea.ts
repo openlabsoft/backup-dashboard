@@ -7,8 +7,10 @@ import { createInterface } from "node:readline";
 import { pipeline } from "node:stream/promises";
 import { always, check, count, signal, sleep, stopped } from "./cancel";
 import { exec, NoSpace } from "./exec";
+import { partsOf } from "./extra";
 import { fold, isRoot, windows } from "./platform";
 import { unixControl, unixState } from "./services";
+import { alsoOf } from "./steps";
 import type { Job, StepId } from "./types";
 import { checkHealthUrl, text } from "./validate";
 import { readZip, zipFolder } from "./zip";
@@ -133,15 +135,12 @@ export async function hash(file: string, range?: { start: number; end: number },
 // Gitea makes the backup itself, instead of its folder being taken.
 export const byItself = (job: Job) => job.method !== "copy" && job.method !== "zip" && job.method !== "sync";
 
-// The folder is a whole backup only when the database and everything else is inside it. Says so before Gitea is switched off for nothing.
-export async function checkInside(job: Job) {
+// Where Gitea keeps what, as its settings say: every folder that it uses, with the line that says so.
+async function placesIn(source: string, configFile: string) {
   const use = "해결 방법은 백업 파일 양식을 덤프로 변경.";
-  const top = fold(path.join(path.normalize(job.source), path.sep));
-  const inside = (p: string) => fold(path.normalize(p)).startsWith(top);
-  if (!inside(job.configFile!)) throw new Error(`설정 파일이 Gitea 폴더 밖에 있어 폴더만으로는 되살릴 수 없음. ${use}`);
-  const lines = (await fs.readFile(job.configFile!, "utf8")).split(/\r?\n/);
-  let section = "", base = job.source, database = "";
-  const places: { key: string; value: string }[] = [];
+  const lines = (await fs.readFile(configFile, "utf8")).split(/\r?\n/);
+  let section = "", base = source, database = "", elsewhere = "";
+  const places: { key: string; value: string; file: boolean }[] = [];
   for (const line of lines) {
     const head = line.match(/^\s*\[(.+?)\]\s*$/);
     if (head) { section = head[1].trim().toLowerCase(); continue; }
@@ -150,14 +149,31 @@ export async function checkInside(job: Job) {
     if (!value) continue;
     if (!section && key === "WORK_PATH") base = value;
     else if (section === "database" && key === "DB_TYPE") database = value.toLowerCase();
-    else if (key === "STORAGE_TYPE" && value !== "local") throw new Error(`일부 파일이 다른 저장소(${value})에 있어 폴더에 들어 있지 않음. ${use}`);
-    else if (section !== "git" && !section.startsWith("log") && /^(ROOT|PATH|APP_DATA_PATH|LFS_CONTENT_PATH|\w+_UPLOAD_PATH)$/.test(key)) places.push({ key: `[${section}] ${key}`, value });
+    else if (key === "STORAGE_TYPE" && value !== "local") elsewhere = `일부 파일이 다른 저장소(${value})에 있어 폴더에 들어 있지 않음. ${use}`;
+    else if (section !== "git" && !section.startsWith("log") && /^(ROOT|PATH|APP_DATA_PATH|LFS_CONTENT_PATH|\w+_UPLOAD_PATH)$/.test(key)) places.push({ key: `[${section}] ${key}`, value, file: section === "database" });
   }
-  if (database !== "sqlite3") throw new Error(`데이터베이스(${database || "종류 모름"})가 Gitea 폴더에 들어 있지 않음. ${use}`);
-  for (const { key, value } of [{ key: "WORK_PATH", value: base }, ...places]) {
-    const at = path.isAbsolute(value) ? value : path.join(base, value);
-    if (!inside(`${at}${path.sep}`)) throw new Error(`Gitea가 쓰는 폴더가 Gitea 폴더 밖에 있음: ${key} = ${value}. ${use}`);
-  }
+  if (database !== "sqlite3") elsewhere = `데이터베이스(${database || "종류 모름"})가 Gitea 폴더에 들어 있지 않음. ${use}`;
+  const all = [{ key: "WORK_PATH", value: base, file: false }, ...places].map(({ key, value, file }) => {
+    const at = path.normalize(path.isAbsolute(value) ? value : path.join(base, value));
+    return { key, value, folder: file ? path.dirname(at) : at };
+  });
+  return { all: [{ key: "설정 파일", value: configFile, folder: path.dirname(path.normalize(configFile)) }, ...all], elsewhere };
+}
+const within = (tops: string[], folder: string) => tops.some((top) => fold(path.join(folder, path.sep)).startsWith(fold(path.join(path.normalize(top), path.sep))));
+
+// The folders are a whole backup only when the database and everything else is inside them. Says so before Gitea is switched off for nothing.
+export async function checkInside(job: Job) {
+  const { all, elsewhere } = await placesIn(job.source, job.configFile!);
+  if (elsewhere) throw new Error(elsewhere);
+  const out = all.find(({ folder }) => !within([job.source, ...alsoOf(job)], folder));
+  if (out) throw new Error(`Gitea가 쓰는 폴더가 Gitea 폴더 밖에 있음: ${out.key} = ${out.value}. 해결 방법은 추가할 폴더에 넣기 또는 백업 파일 양식을 덤프로 변경`);
+}
+
+// Which folders have to be added for that, without one that lies in another.
+export async function outside(source: string, configFile: string): Promise<string[]> {
+  const { all } = await placesIn(source, configFile);
+  const out = [...new Map(all.filter(({ folder }) => !within([source], folder)).map(({ folder }) => [fold(folder), folder])).values()];
+  return out.filter((one) => !out.some((other) => other !== one && within([other], one)));
 }
 
 export function checkSettings(job: Job) {
@@ -235,7 +251,7 @@ export async function backupGitea<T>(job: Job, phase: Phase, mark: (service?: st
     await giteaOff(job, phase, mark, async () => {
       await phase(byItself(job) ? "dump" : "zip");
       if (byItself(job)) await dump(job, zip, path.join(own, "tmp"));
-      else count = await zipFolder(job.source, zip, [], job.method === "zip").catch((e: Error) => {
+      else count = await zipFolder(partsOf(job), zip, [], job.method === "zip").catch((e: Error) => {
         // Gitea is off by now: then it is another one, or something else, that has the file open.
         throw /읽지 못한 파일/.test(e.message) ? new Error(`${e.message}. "${job.service}" 서비스를 끈 뒤에도 파일이 잠겨 있음. 서비스 이름이 다르거나 Gitea가 하나 더 켜져 있음`) : e;
       });

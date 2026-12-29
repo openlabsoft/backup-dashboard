@@ -9,6 +9,7 @@ import { DRIVE } from "./google";
 import { exec, NoSpace } from "./exec";
 import { byItself, checkInside, checkSettings, serviceState, testHealth } from "./gitea";
 import { exe, windows } from "./platform";
+import { partsOf } from "./extra";
 import { fetchLatest } from "./latest";
 import { answers, checkPerforce } from "./perforce";
 import { lookPower, remoteAnswers, testRemote } from "./remote";
@@ -51,13 +52,12 @@ const freeAt = (dir: string) => fs.statfs(nearest(dir)).then((s) => s.bavail * s
 // How big the original is. `open`: also that every file can be read now, for a folder that nothing is switched off for.
 async function measure(job: Job, open: boolean) {
   const files: string[] = [];
-  for await (const e of walk(job.source, job.skip ?? [])) if (!e.folder) files.push(e.name);
+  for (const { from } of partsOf(job)) for await (const e of walk(from, job.skip ?? [])) if (!e.folder) files.push(path.join(from, e.name));
   let size = 0;
   const locked: string[] = [];
   for (let i = 0; i < files.length; i += 32) {
     check();
-    await Promise.all(files.slice(i, i + 32).map(async (name) => {
-      const file = path.join(job.source, name);
+    await Promise.all(files.slice(i, i + 32).map(async (file) => {
       try {
         if (open) await (await fs.open(file, "r")).close();
         const found = await fs.stat(file);

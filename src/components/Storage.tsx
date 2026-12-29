@@ -61,7 +61,7 @@ function PlaceFields({ job, lender, method, connection, onStore }: One) {
             <option value="split">ZIP 파일 분할</option>
           </select>
         </label>
-        <Dim off={!split}><label>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
+        <Dim off={!split}><label>{`압축 파일 하나당 최대 용량 (GB, 1~${MOST.splitGb})`}<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
       {drive && <HowTo of="구글 드라이브 API" url={GOOGLE.guide} />}

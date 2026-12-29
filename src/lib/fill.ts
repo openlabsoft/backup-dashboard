@@ -2,12 +2,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { always, count, isCancel, stopped } from "./cancel";
 import { exec, NoSpace } from "./exec";
+import { onlyParts, partsOf, tellParts } from "./extra";
 import { giteaOff, hash, serviceState, startService, stopService } from "./gitea";
 import { isRoot, windows } from "./platform";
 import { answers, waitForAnswer } from "./perforce";
 import { backupGitlab, dumpForgejo, lookPower, REMOTE, remoteAnswers, startRemote, stopRemote } from "./remote";
 import { additive, COMMON, copy, STRICT } from "./robocopy";
-import { names } from "./sync";
+import { type names, namesOf } from "./sync";
 import { readZip } from "./zip";
 import type { Job, RunState, StepId } from "./types";
 
@@ -121,13 +122,16 @@ export async function fillServer(job: Job, work: string, phase: Phase, mark: Mar
   const how = (flags: string[]) => (sync ? additive(flags) : flags);
   const { files, folders } = LIVE[job.type as keyof typeof LIVE];
   await phase("pre");
-  await copy(job, job.source, work, files, folders.map((f) => path.join(job.source, ...f.split("/"))), how(COMMON), true).catch((e) => {
+  const parts = partsOf(job);
+  if (!sync) await onlyParts(work, parts);
+  for (const { from, as } of parts) await copy(job, from, path.join(work, as), files, folders.map((f) => path.join(job.source, ...f.split("/"))), how(COMMON), true).catch((e) => {
     if (isCancel(e) || ranOut(e)) throw e;
   });
   await (job.type === "gitea" ? giteaOff : whileOff)(job, phase, mark, async () => {
     await phase("copy");
-    await sync?.(await names(job.source));
-    await copy(job, job.source, work, [], [], how(STRICT));
+    if (sync) await sync(await namesOf(parts));
+    for (const { from, as } of parts) await copy(job, from, path.join(work, as), [], [], how(STRICT));
+    await tellParts(work, parts);
   });
 }
 

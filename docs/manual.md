@@ -46,7 +46,7 @@
 | Forgejo | `forgejo dump` | | |
 | GitLab | `gitlab-backup` | | |
 
-- **Gitea ZIP file and uncompressed copy:** only with SQLite and all data inside the Gitea folder
+- **Gitea ZIP file and uncompressed copy:** only with SQLite. Folders outside of the Gitea folder (repositories, database, LFS) can be added, as many as there are; those in `app.ini` are offered. Each then has its own folder in the backup, with `원래 위치.txt` telling where it belongs
 - **File name:** name and date, for example `perforce-20261228-103000`
 - **Several places:** up to 10 folders and clouds for one backup, more in **Dashboard settings > Limits**. A server is stopped once and the backup is made once, then saved to each. The number to keep counts for each place. When one place fails, the others still get theirs, and only that one is tried again
 - **Number of backups:** adjustable maximum. The oldest backup is replaced or deleted. Only backups made by this program are deleted

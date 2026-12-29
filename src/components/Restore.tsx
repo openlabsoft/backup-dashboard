@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Job } from "@/lib/types";
 import { placed, placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
-import { cloudName, signsIn } from "@/lib/steps";
+import { alsoOf, cloudName, signsIn } from "@/lib/steps";
 import { forPc, type On, systemOf } from "./me";
 import Popup from "./Popup";
 import { TYPE_NAME } from "./kinds";
@@ -53,7 +53,9 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
   const [from, setFrom] = useState(places[0].id); // which of several places it is brought back from
   const job = placed(whole, from);
   const first = { folder: "copy", perforce: "checkpoint", svn: "hotcopy", gitea: "dump" }[job.type as string];
-  const guide = GUIDES[first ? `${job.type} ${job.method ?? first}` : job.type];
+  const usual = GUIDES[first ? `${job.type} ${job.method ?? first}` : job.type];
+  // With folders added, each one is a folder of its own in there.
+  const guide: Guide = alsoOf(job).length ? { ...usual, steps: ["Gitea 서비스 끄기", ...(job.method === "zip" ? ["새 폴더에 압축 풀기"] : job.method === "sync" ? ["저장 위치에서 \"동기화\" 폴더 열기"] : ["저장 위치에서 되살릴 날짜의 폴더 열기"]), "안의 \"원래 위치.txt\"에 적힌 대로, 폴더마다 원래 위치에 빈 폴더를 새로 만들고 내용을 그대로 복사", "Gitea 서비스 켜기"] } : usual;
   const cloud = cloudName(job.drive);
   const get = job.drive?.s3
     ? [`${cloud}의 "${job.drive.folder}"에서 되살릴 백업 선택. 점으로 시작하는 ".backup-dashboard" 폴더는 어느 백업이 다 올라갔는지 기록한 것으로, 삭제 금지`,

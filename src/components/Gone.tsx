@@ -39,7 +39,7 @@ export default function Gone({ job, drive }: { job: Job; drive: boolean }) {
         <p>{WAYS[way]}란?</p>
         <ul>{explain(way, drive, job.type === "svn").map((line) => <li key={line}>{line}</li>)}</ul>
       </div>
-      <label hidden={way !== "trash" || drive}>지운 파일을 보관할 날수 (일)<input name="goneDays" type="number" min={1} max={MOST.goneDays} defaultValue={job.goneDays ?? START.goneDays} /></label>
+      <label hidden={way !== "trash" || drive}>{`지운 파일을 보관할 날수 (일, 1~${MOST.goneDays})`}<input name="goneDays" type="number" min={1} max={MOST.goneDays} defaultValue={job.goneDays ?? START.goneDays} /></label>
     </>
   );
 }

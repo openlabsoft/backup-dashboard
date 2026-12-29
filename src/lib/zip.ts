@@ -7,7 +7,8 @@ import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import yauzl from "yauzl";
 import yazl from "yazl";
-import { check, count as told, signal, sleep } from "./cancel";
+import { check, count as tell, signal, sleep } from "./cancel";
+import { type Part, TOLD, toldOf } from "./extra";
 
 const LOCKED = ["EBUSY", "EPERM", "EACCES"];
 const HELD = Number(process.env.BACKUP_HELD_MS) || 30 * 1000;
@@ -56,7 +57,8 @@ export async function fingerprint(root: string, skip: string[]): Promise<string>
 
 // Windows' own tar cannot store every file name, Korean ones included, so the zip is made here.
 // Gives back how many files and folders are in it.
-export async function zipFolder(root: string, target: string, skip: string[] = [], compress = true): Promise<number> {
+export async function zipFolder(from: string | Part[], target: string, skip: string[] = [], compress = true): Promise<number> {
+  const parts = typeof from === "string" ? [{ from, as: "" }] : from;
   const zip = new yazl.ZipFile();
   const out = zip.outputStream as Readable;
   zip.on("error", (e: Error) => out.destroy(e));
@@ -67,7 +69,7 @@ export async function zipFolder(root: string, target: string, skip: string[] = [
   let count = 0, total = 0, done = 0, all = false;
   const seen = (part: Buffer) => {
     done += part.length;
-    told(done, all ? total : undefined);
+    tell(done, all ? total : undefined);
   };
   // A server that was just switched off can hold its files for some seconds more. All files together are waited for only so long.
   let until = 0;
@@ -81,8 +83,7 @@ export async function zipFolder(root: string, target: string, skip: string[] = [
       }
     }
   };
-  const add = async (name: string) => {
-    const file = path.join(root, name);
+  const add = async ({ file, name }: { file: string; name: string }) => {
     const { size, mtime, mode } = await fs.stat(file);
     total += size;
     // Fast rather than small: what takes the most room is mostly compressed already. The size makes sure that a file that changes meanwhile is noticed.
@@ -92,16 +93,22 @@ export async function zipFolder(root: string, target: string, skip: string[] = [
     }, (e) => zip.emit("error", e)));
   };
   try {
-    let files: string[] = [];
+    let files: { file: string; name: string }[] = [];
     const flush = async () => {
       await Promise.all(files.map(add));
       files = [];
     };
-    for await (const { name, folder } of walk(root, skip)) {
-      if (folder) zip.addEmptyDirectory(name);
-      else if (files.push(name) === 32) await flush();
-      count++;
+    for (const { from: root, as } of parts) {
+      const top = as && `${as}/`;
+      if (as) { zip.addEmptyDirectory(as); count++; }
+      for await (const { name, folder } of walk(root, skip)) {
+        if (folder) zip.addEmptyDirectory(top + name);
+        else if (files.push({ file: path.join(root, name), name: top + name }) === 32) await flush();
+        count++;
+      }
     }
+    const told = toldOf(parts);
+    if (told) { zip.addBuffer(Buffer.from(told), TOLD); count++; }
     await flush();
     all = true;
     zip.end();
@@ -155,7 +162,7 @@ export async function readZip(file: string, right: { count: number } | { needs: 
           check();
           sum = crc32(part, sum);
           inside += part.length;
-          told(done + (inside / entry.uncompressedSize) * entry.compressedSize, total);
+          tell(done + (inside / entry.uncompressedSize) * entry.compressedSize, total);
         }
         done += entry.compressedSize;
       } catch {

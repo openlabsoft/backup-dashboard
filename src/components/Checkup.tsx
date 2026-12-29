@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { placesOf } from "@/lib/places";
-import { cloudName, needsTemp, signsIn } from "@/lib/steps";
+import { alsoOf, cloudName, needsTemp, signsIn } from "@/lib/steps";
 import { check } from "./check";
 import { exe } from "./me";
 import styles from "./Backups.module.css";
@@ -27,6 +27,7 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string; p
   ] : [
     ["실행 파일 위치", "program", job.program],
     ["Gitea 폴더", "gitea", job.source],
+    ...alsoOf(job).map((at): [string, CheckUse, string] => ["추가한 폴더", "folder", at]),
     ["설정 파일 위치", "file", job.configFile],
     ["서비스 이름", "service", job.service],
     ["상태 확인 주소", "health", job.healthUrl],

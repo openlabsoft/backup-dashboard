@@ -24,6 +24,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["제외할 폴더", ["skip"]],
+  ["추가할 폴더", ["also"]],
   ["깃, SVN 최신으로", ["latest"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes", "wait"]],
   ["백업 파일 최대 보관 개수", ["keep"]],
@@ -96,7 +97,7 @@ export class JobsController {
       const state = d.state[id];
       if (state) {
         // Other files or another original: all places get the next one. What was known of a place goes with it.
-        if (job.method !== old.method || JSON.stringify(job.skip) !== JSON.stringify(old.skip)) delete state.round;
+        if (job.method !== old.method || JSON.stringify([job.skip, job.also]) !== JSON.stringify([old.skip, old.also])) delete state.round;
         const where = (j: Job) => new Map(placesOf(j).map((p) => [p.id, p.drive?.folder ?? p.dest]));
         const now = where(job), before = where(old);
         const gone = (at: string) => now.get(at) !== before.get(at);

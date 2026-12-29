@@ -4,6 +4,7 @@ import path from "node:path";
 import { commit, sleep } from "./cancel";
 import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, whileOff, zipStamp } from "./fill";
 import { zipStart } from "./filename";
+import { partsOf } from "./extra";
 import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
 import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder, STRICT } from "./robocopy";
@@ -39,7 +40,7 @@ async function runZip(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   try {
     const make = async () => {
       await phase("zip");
-      count = await zipFolder(job.source, work, job.skip);
+      count = await zipFolder(partsOf(job), work, job.skip);
     };
     await (job.type === "perforce" ? whileOff(job, phase, mark, make) : job.type === "gitea" ? giteaOff(job, phase, mark, make) : make());
     await phase("verify");

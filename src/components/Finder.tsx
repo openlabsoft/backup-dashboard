@@ -6,6 +6,7 @@ import { fill } from "./Choose";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
 import { ask } from "./ask";
+import { pcThere } from "./me";
 import Tree, { type Here } from "./Tree";
 
 // What it looks for: the fields right below it.
@@ -110,7 +111,7 @@ function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boole
   );
   return (
     <div ref={line} className={styles.address} data-keep title="빈 곳을 누르면 주소 직접 입력" onClick={(e) => { if (e.target === e.currentTarget) setTyped(at); }}>
-      <button type="button" onClick={() => onGo("")}>이 PC</button>
+      <button type="button" onClick={() => onGo("")}><span data-keep>{pcThere()}</span></button>
       {steps(at).map((s) => <Fragment key={s.path}><i aria-hidden="true">›</i><button type="button" onClick={() => onGo(s.path)}>{s.name}</button></Fragment>)}
     </div>
   );
@@ -155,7 +156,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
     }
     setMaking(false);
   }
-  const name = steps(here?.at ?? "").at(-1)?.name ?? "이 PC";
+  const name = steps(here?.at ?? "").at(-1)?.name ?? pcThere();
   const shown = here?.items.filter((i) => i.name.normalize("NFC").toLowerCase().includes(word.trim().normalize("NFC").toLowerCase())) ?? [];
   return (
     <Popup title={title} sign="folder" onClose={onClose}><div className={form.stack}>
@@ -190,7 +191,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
         {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
       </div>}
       {!files && <p className={styles.picked} title={here?.at || undefined}><b>경로</b><span data-keep>{here?.at || "\u00a0"}</span></p>}
-      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>이 폴더 고르기</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
+      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>폴더 선택</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
     </div></Popup>
   );
 }

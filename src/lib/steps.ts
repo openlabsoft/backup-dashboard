@@ -208,6 +208,9 @@ export function outlook(list: Step[], now: Progress, laps: Partial<Record<StepId
 
 export const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}GB` : `${Math.ceil(n / 1024 ** 2).toLocaleString("ko-KR")}MB`);
 
+// The folders beside the one of Gitea that are backed up with it. Its own dump takes everything along by itself.
+export const alsoOf = (job: Pick<Job, "type" | "method" | "also">): string[] => (job.type === "gitea" && (job.method ?? "dump") !== "dump" ? job.also ?? [] : []);
+
 // The file or folder that a finished backup was saved as, from what it says.
 export const fileOf = (message: string): string | undefined => /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip)?)/.exec(message)?.[1];
 

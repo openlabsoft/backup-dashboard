@@ -7,15 +7,16 @@ export const me: { name: string; level: Level; here: boolean; opens: boolean; sy
 
 // The other PCs on the page, and on which one each backup is. `there`: the PC whose settings are open, empty for this one.
 export type On = { pc?: string };
-const limits = new Map<string, Limits>();
+const limits = new Map<string, Limits>(), called = new Map<string, string>();
 const systems = new Map<string, System>(), owner = new Map<string, string>();
 const there = { pc: "" };
 export const visit = (pc = "") => { there.pc = pc; };
-export function learn(pcs: { id: string; system: System; limits?: Limits }[], all: ({ id: string } & On)[]) {
+export function learn(pcs: { id: string; name: string; system: System; limits?: Limits }[], all: ({ id: string } & On)[]) {
   systems.clear();
   owner.clear();
   limits.clear();
-  for (const { id, system, limits: its } of pcs) {
+  for (const { id, name, system, limits: its } of pcs) {
+    called.set(id, name);
     if (id) systems.set(id, system);
     if (its) limits.set(id, its);
   }
@@ -28,6 +29,9 @@ export function to(url: string, body?: unknown): string {
   return pc ? at(pc, url) : url;
 }
 export const at = (pc: string | undefined, url: string) => (pc ? `/api/pc/${pc}${url}` : url);
+
+// The name of the PC whose settings are open: its folders are the ones to choose from.
+export const pcThere = () => called.get(there.pc) || "PC";
 
 // The most that can be entered for a backup, as it was set on the PC whose settings are open.
 export const most = () => ({ ...MOST, ...limits.get(there.pc) });

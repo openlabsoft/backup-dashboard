@@ -35,7 +35,7 @@ export default function Schedule({ job, untouched, sync, onSync, drive }: Props)
       </div>
       {/* Both are always there, one on the other, so that nothing below moves when the other is chosen. */}
       <div className={styles.either}>
-        <label data-off={repeat !== "days"}>며칠마다 (일)<input name="days" type="number" min={1} max={MOST.days} defaultValue={days} disabled={repeat !== "days"} /></label>
+        <label data-off={repeat !== "days"}>{`며칠마다 (일, 1~${MOST.days})`}<input name="days" type="number" min={1} max={MOST.days} defaultValue={days} disabled={repeat !== "days"} /></label>
         <fieldset className={styles.weekdays} data-off={repeat !== "weekdays"} disabled={repeat !== "weekdays"}>
           <legend>요일</legend>
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
@@ -50,7 +50,7 @@ export default function Schedule({ job, untouched, sync, onSync, drive }: Props)
             <option value="wait">다음 백업 때까지 기다리기</option>
           </select>
         </label>
-        <label data-off={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={MOST.retryMinutes} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
+        <label data-off={miss === "wait"}>{`다시 할 간격 (분, 1~${MOST.retryMinutes})`}<input name="retryMinutes" type="number" min={1} max={MOST.retryMinutes} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
       </div>
     </div>
   );
