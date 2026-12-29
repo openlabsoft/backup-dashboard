@@ -4,12 +4,12 @@
 
 **Node.js web application**
 
-- **Automatic backups:** scheduled by day and time
-- **Status:** backup history, next backups, progress
+- **Automatic backups:** day and time schedule
+- **Status:** backup history, backup schedule, backup progress
 - **Server backups:** official backup method of each server
-- **Git and SVN folders:** updated to the latest version, then backed up
+- **Git and SVN folders:** update to the latest version before backup
 - **Setup:** automatic server detection, settings test
-- **Notifications:** e-mail and messenger alerts when a backup fails
+- **Notifications:** e-mail and messenger alerts for backup failures
 - **Price:** free for personal and business use (MIT License)
 
 ![Backup Dashboard](docs/dashboard.png)
@@ -19,7 +19,7 @@
 ### Backup sources
 
 - Any ordinary folder
-- Git and SVN folders (updated, then backed up)
+- Git and SVN folders (update to the latest version before backup)
 - Perforce (Helix Core)
 - SVN (Subversion, VisualSVN Server)
 - Gitea
@@ -66,7 +66,7 @@
 
 - English
 - Korean
-- 62 other languages (partly translated)
+- 62 other languages (partial translation)
 
 ## Installation
 
