@@ -1,13 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createGzip } from "node:zlib";
-import { ask, fetchTo } from "./call";
+import { ask, fetchTo, greet } from "./call";
 import { always } from "./cancel";
 import type { Phase } from "./fill";
 import { jenkinsLeft, viaOf } from "./held";
 import { windows } from "./platform";
 import { inWsl, quote } from "./docker";
 import { readTar, Tar } from "./tar";
+import { inBox, isFile, tarOf } from "./there";
 import type { Job } from "./types";
 import { readZip, zipFolder } from "./zip";
 
@@ -125,7 +126,8 @@ export async function testJenkins(job: Job): Promise<string> {
     return "정상";
   }
   if (job.container) await inspect(job);
-  await ask(job, ["test", "-f", `${job.remotePath}/config.xml`], HOME);
+  await greet(job);
+  await ask(job, isFile(inBox(job), `${job.remotePath!.replace(/[\\/]+$/, "")}/config.xml`), HOME);
   return "정상";
 }
 export async function fillJenkins(job: Job, dir: string, phase: Phase, off: Off) {
@@ -137,14 +139,15 @@ export async function fillJenkins(job: Job, dir: string, phase: Phase, off: Off)
     await phase("verify");
     return readZip(file, { count });
   }
-  const file = path.join(dir, "jenkins-home.tar.gz"), home = job.remotePath!.replace(/\/+$/, "");
+  const file = path.join(dir, "jenkins-home.tar.gz"), home = job.remotePath!.replace(/[\\/]+$/, "");
   const top = job.container ? `${path.posix.basename(home)}/` : "";
   const tar = new Tar((name) => name.startsWith(top) && leave(name.slice(top.length)));
   const id = job.container && (await inspect(job)).all.Id;
+  await greet(job);
   const work = async () => {
     await phase("dump");
     if (id) await fetchTo(job, ["cp", `${id}:${home}`, "-"], file, "젠킨스 홈 폴더를 복사하지 못함.", [tar, pack()], raw);
-    else await fetchTo(job, ["tar", "-cf", "-", "-C", home, "."], file, "젠킨스 홈 폴더를 복사하지 못함.", [tar, pack()]);
+    else await fetchTo(job, tarOf(job, home), file, "젠킨스 홈 폴더를 복사하지 못함.", [tar, pack()]);
   };
   await (job.container && !(await isOn(job)) ? work() : off(work));
   if (!tar.top.has(`${top}config.xml`)) throw new Error("백업에 젠킨스 설정(config.xml)이 없음");

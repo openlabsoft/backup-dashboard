@@ -48,7 +48,7 @@ export type JobInput = {
   drive?: Drive;
   more?: { id: string; dest: string; drive?: Drive }[]; // where it goes as well; see places.ts
   // Forgejo, GitLab, and what is in held.ts.
-  via?: "local" | "docker" | "ssh"; // installed on this PC, in Docker on this PC, or on a Linux computer
+  via?: "local" | "docker" | "ssh"; // installed on this PC, in Docker on this PC, or on another computer over SSH
   container?: string; // may be empty with ssh: installed there without Docker
   host?: string; // user@computer
   port?: number;

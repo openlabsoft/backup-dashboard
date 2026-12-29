@@ -20,11 +20,11 @@ export default function Bucket({ job, kind, connection, beginRef }: { job: Job; 
     <div className={styles.fields}>
       {asks.region && <label><Caption text={asks.region.text} example={asks.region.example} />{asks.region.list ? <Region list={asks.region.list} saved={kept?.region} /> : <input name="s3Region" defaultValue={kept?.region} autoComplete="off" spellCheck={false} />}</label>}
       <div className={styles.field}>
-        <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label><Keys kind={kind} />{!asks.secret && <Source url={asks.url} of={asks.access} />}</div>
+        <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label><Keys kind={kind} /><Source url={asks.url} of={asks.access} word={asks.open} /></div>
         <input id={`${id}-access`} name="s3AccessKey" defaultValue={kept?.accessKey} autoComplete="off" spellCheck={false} />
       </div>
       {asks.secret && <div className={styles.field}>
-        <div className={styles.head}><label htmlFor={`${id}-secret`}><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Keys kind={kind} secret /><Source url={asks.url} of={asks.secret} /></div>
+        <div className={styles.head}><label htmlFor={`${id}-secret`}><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Keys kind={kind} secret /><Source url={asks.url} of={asks.secret} word={asks.open} /></div>
         <input id={`${id}-secret`} name="s3SecretKey" placeholder={kept && job.drive?.hasSecret ? "•".repeat(35) : undefined} className={styles.secret} autoComplete="off" spellCheck={false} />
       </div>}
       {asks.bucket && <CheckField text={asks.bucket} example="찾아보기를 누르면 만들어 둔 것이 나옴" name="s3Bucket" defaultValue={kept?.bucket} use="s3" job={job.id} autoComplete="off" spellCheck={false}><Choose use="s3" into="s3Bucket" title={asks.bucket} job={job.id} /></CheckField>}

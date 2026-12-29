@@ -16,7 +16,7 @@ const USUAL = {
 export function Ssh({ job, type, container, must }: { job: Job; type: JobType; container: React.InputHTMLAttributes<HTMLInputElement>; must?: boolean }) {
   return (
     <>
-      <CheckField key="ssh" name="host" defaultValue={job.host} spellCheck={false} autoComplete="off" text="SSH 주소" example="예: root@192.168.0.10 (비밀번호 없이 sudo를 쓸 수 있는 계정)" use="remote" job={job.id} type={type} />
+      <CheckField key="ssh" name="host" defaultValue={job.host} spellCheck={false} autoComplete="off" text="SSH 주소" example="예: root@192.168.0.10 (리눅스와 맥은 비밀번호 없이 sudo를 쓸 수 있는 계정, 윈도우는 관리자 계정)" use="remote" job={job.id} type={type} />
       <div className={styles.pair}>
         <label>SSH 포트 (비우면 22)<input name="port" type="number" min={1} max={MOST.port} defaultValue={job.port} /></label>
         <label>{must ? "컨테이너 이름" : "컨테이너 이름 (도커로 설치했을 때만)"}<input {...container} /></label>
@@ -37,7 +37,7 @@ export default function Remote({ job, type }: { job: Job; type: "forgejo" | "git
       <label>서버가 있는 곳
         <select name="via" value={via} onChange={(e) => { const to = e.target.value as typeof via; resize(e.currentTarget, () => setVia(to)); }}>
           <option value="docker">이 PC의 도커</option>
-          <option value="ssh">다른 리눅스 서버 (SSH로 연결)</option>
+          <option value="ssh">다른 서버 (SSH로 연결)</option>
         </select>
       </label>
       {via === "docker"

@@ -458,13 +458,6 @@
 .field > .head > p.below { position: absolute; top: 100%; inset-inline: 2px; overflow: hidden; font-size: 0.72rem; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .about { margin: 0; padding: 11px 15px 12px; border-radius: 10px; background: var(--panel); color: var(--soft); font-size: 0.84rem; line-height: 1.55; }
 /* A line that opens. */
-.about:has(> .asks) { padding: 0; }
-.main .about .asks { display: flex; align-items: center; gap: 7px; width: 100%; padding: 9px 14px; border-radius: inherit; background: none; color: var(--soft); font-size: 0.86rem; font-weight: 600; text-align: start; }
-.main .about .asks:hover:enabled { background: var(--tint); color: var(--accent-strong); }
-.asks span { flex: 1; }
-.asks svg { flex: none; width: 16px; height: 16px; transition: transform 0.2s; }
-.asks[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
-.tells { padding: 0 15px 10px; }
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -530,6 +523,7 @@
 .settings > .form { box-shadow: none; font-size: 0.9rem; }
 .settings > .form h2 { font-size: 1.08rem; }
 .unfold { display: grid; animation: unfold 0.3s ease-out; }
+.steps ~ ul { display: grid; gap: 5px; margin: 6px 0 14px; padding-inline-start: 1.3em; font-size: 0.86rem; }
 .unfold[hidden] { display: none; }
 .unfold.fold { animation: fold 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 /* A little wider than what it holds, so the ring around a focused field is not cut off. */

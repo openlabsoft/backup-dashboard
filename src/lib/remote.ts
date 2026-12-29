@@ -1,7 +1,8 @@
 import { FIXED } from "./fixed";
 import { always, check, sleep } from "./cancel";
-import { docker as local, quote } from "./docker";
+import { docker as local } from "./docker";
 import { exec, stream } from "./exec";
+import { meet, reach, service, sudo, systemThere, unixLine, windowsLine, winThere } from "./there";
 import type { Job, StepId } from "./types";
 
 // Forgejo and GitLab run on Linux: in Docker on this PC, or on a computer reached over SSH (there in Docker too, or not).
@@ -11,15 +12,12 @@ const FORGEJO_USER = "git"; // Forgejo refuses to run as root
 const SECRETS = "/etc/gitlab/gitlab-secrets.json";
 
 
-// How to reach the other computer. Never asks anything: signing in works with a key, and the account may use sudo without a password.
-export const reach = (r: Remote) => ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30", "-o", "StrictHostKeyChecking=accept-new", ...(r.port ? ["-p", String(r.port)] : []), ...(r.keyFile ? ["-i", r.keyFile] : []), "--", r.host!];
-
 // A command there; `raw`: one of Docker itself instead of one inside the container.
 function line(r: Remote, cmd: string[], user?: string, raw = false): [string, string[]] {
   const inside = raw ? cmd : r.container ? ["exec", ...(user ? ["-u", user] : []), r.container, ...cmd] : cmd;
   if (r.via !== "ssh") { const { file, args } = local(inside); return [file, args]; }
-  const there = ["sudo", "-n", ...(r.container ? ["docker"] : user ? ["-u", user] : []), ...inside];
-  return ["ssh", [...reach(r), there.map(quote).join(" ")]];
+  if (winThere(r)) return ["ssh", [...reach(r), windowsLine(r.container ? ["docker", ...inside] : inside)]];
+  return ["ssh", [...reach(r), unixLine([...sudo(r, r.container ? undefined : user), ...(r.container ? ["docker"] : []), ...inside])]];
 }
 
 // WSL answers in letters of two bytes, with zeros between them, when there is no Linux in it.
@@ -33,6 +31,7 @@ function reason(output: string): string | undefined {
   if (/identification has changed|host key verification failed/i.test(output)) return "서버의 신원이 전과 다름. 서버를 새로 설치한 경우 이 PC의 known_hosts 파일에서 그 서버 삭제 필요";
   if (/permission denied \(/i.test(output)) return "SSH 로그인 실패. 계정 또는 키 파일 문제";
   if (/could not resolve|timed out|connection refused|no route to host|unreachable/i.test(output)) return "서버에 연결할 수 없음. 주소 또는 포트 문제";
+  if (/Access is denied|액세스가 거부|Cannot open .* service/i.test(output)) return "그 계정에 관리자 권한이 없음";
   if (/sudo: .*(password|askpass|terminal)/i.test(output)) return "그 계정이 비밀번호 없이 sudo를 쓸 수 없음";
   if (/no space left/i.test(output)) return "서버의 용량이 모자람";
 }
@@ -40,6 +39,8 @@ function reason(output: string): string | undefined {
 export const wrong = (what: string, output: string) => new Error(reason(output) ?? `${what} ${output.trim().slice(-300)}`.trim());
 
 async function ask(r: Remote, cmd: string[], what: string, user?: string, raw = false) {
+  const problem = await meet(r);
+  if (problem) throw wrong(what, problem);
   const { code, output } = await exec(...line(r, cmd, user, raw));
   if (code !== 0) throw wrong(what, output);
   return output;
@@ -100,28 +101,31 @@ export async function dumpForgejo(r: Remote, target: string) {
 export const REMOTE = "/remote"; // instead of the name of a service of this PC
 const PARTS = ["puma", "sidekiq"];
 const nameOf = (r: Remote) => (r.type === "jenkins" ? "젠킨스" : r.type === "teamcity" ? "팀시티" : "Forgejo");
-const unit = (r: Remote) => r.service || (r.type === "jenkins" || r.type === "teamcity" ? r.type : "forgejo");
+const unit = (r: Remote) => r.service || (r.type === "teamcity" && winThere(r) ? "TeamCity" : r.type === "jenkins" && systemThere(r) === "mac" ? "homebrew.mxcl.jenkins-lts" : r.type === "jenkins" || r.type === "teamcity" ? r.type : "forgejo");
 const START = FIXED.away;
 
 export async function lookPower(r: Remote) {
+  await meet(r); // the usual name of the service depends on it
   if (r.type === "gitlab") {
     const said = await ask(r, ["gitlab-ctl", "status", "puma"], "GitLab을 끄고 켤 수 없음");
     if (!/^run:/m.test(said)) throw new Error("GitLab이 켜져 있지 않음");
   } else if (r.container) await docker(r, ["inspect", "-f", "{{.State.Running}}", r.container], "컨테이너를 끄고 켤 수 없음");
-  else await ask(r, ["systemctl", "cat", unit(r)], `서버에서 "${unit(r)}" 서비스를 찾을 수 없음`);
+  else await ask(r, service(r, "look", unit(r)), `서버에서 "${unit(r)}" 서비스를 찾을 수 없음`);
 }
 
 export async function stopRemote(r: Remote) {
+  await meet(r);
   if (r.type === "gitlab") for (const part of PARTS) await ask(r, ["gitlab-ctl", "stop", part], "GitLab을 끄지 못함");
   else if (r.container) await docker(r, ["stop", "-t", "60", r.container], "컨테이너를 끄지 못함");
-  else await ask(r, ["systemctl", "stop", unit(r)], `${nameOf(r)}를 끄지 못함`);
+  else await ask(r, service(r, "stop", unit(r)), `${nameOf(r)}를 끄지 못함`);
 }
 
 export async function startRemote(r: Remote) {
   const start = async () => {
+    await meet(r);
     if (r.type === "gitlab") for (const part of [...PARTS].reverse()) await ask(r, ["gitlab-ctl", "start", part], "GitLab");
     else if (r.container) await docker(r, ["start", r.container], nameOf(r));
-    else await ask(r, ["systemctl", "start", unit(r)], nameOf(r));
+    else await ask(r, service(r, "start", unit(r)), nameOf(r));
   };
   for (const end = Date.now() + START; ; await sleep(3000)) { // the line to the server can be down for a moment
     try {
@@ -135,7 +139,7 @@ export async function startRemote(r: Remote) {
 export async function remoteAnswers(r: Remote) {
   const up = async () => {
     if (r.type === "gitlab") return /^run:/m.test(await ask(r, ["gitlab-ctl", "status", "puma"], ""));
-    if (!r.container) return (await ask(r, ["systemctl", "is-active", unit(r)], "")).trim() === "active";
+    if (!r.container) return (await ask(r, service(r, "state", unit(r)), "")).trim() === "active";
     return /^true (healthy|none)$/.test((await docker(r, ["inspect", "-f", "{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}", r.container], "")).trim());
   };
   for (const end = Date.now() + START; Date.now() < end; await sleep(2000)) if (await up().catch(() => false)) return;

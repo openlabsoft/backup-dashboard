@@ -5,10 +5,11 @@ import path from "node:path";
 import type { Transform } from "node:stream";
 import { always, sleep } from "./cancel";
 import { exec, stream } from "./exec";
-import { docker, quote } from "./docker";
+import { docker } from "./docker";
 import { type Held, HELD, viaOf } from "./held";
 import { exe, windows } from "./platform";
-import { reach, wrong } from "./remote";
+import { wrong } from "./remote";
+import { meet, ps, reach, sudo, unixLine, windowsLine, winThere } from "./there";
 import type { Job } from "./types";
 
 // A command where a database, a container or Jenkins is: on this PC, inside a container, or on another computer.
@@ -30,12 +31,20 @@ export function lineOf(job: Job, cmd: string[], { secret, env = {}, input, user,
     const { file, args, env: more } = docker(inside.slice(1), secret && [secret[0]]);
     return { file, args, env: { ...process.env, ...more, ...(secret && { [secret[0]]: secret[1] }) }, input };
   }
-  const there = ["sudo", "-n", ...(user && !job.container && !raw ? ["-u", user] : []),
+  if (winThere(job)) {
+    const line = windowsLine(raw || job.container ? inside : cmd, { secret: secret?.[0], env: job.container ? {} : env });
+    return { file: "ssh", args: [...reach(job), line], input: secret ? `${secret[1]}\n${input ?? ""}` : input };
+  }
+  const there = [...sudo(job, user && !job.container && !raw ? user : undefined),
     ...(secret ? ["sh", "-c", `IFS= read -r ${secret[0]}; export ${secret[0]}; exec "$@"`, "sh"] : []), ...inside];
-  return { file: "ssh", args: [...reach(job), there.map(quote).join(" ")], input: secret ? `${secret[1]}\n${input ?? ""}` : input };
+  return { file: "ssh", args: [...reach(job), unixLine(there)], input: secret ? `${secret[1]}\n${input ?? ""}` : input };
 }
 
+// Everything below first gets to know what kind of computer it is.
+export const greet = async (job: Job) => { const problem = await meet(job); if (problem) throw wrong("", problem); };
+
 export async function said(job: Job, cmd: string[], call?: Call) {
+  await greet(job);
   const { file, args, env, input } = lineOf(job, cmd, call);
   return exec(file, args, { env, input });
 }
@@ -46,6 +55,7 @@ export async function ask(job: Job, cmd: string[], what: string, call?: Call) {
 }
 // What it prints goes to a file here, through all of `change`.
 export async function fetchTo(job: Job, cmd: string[], target: string, what: string, change: Transform[], call?: Call) {
+  await greet(job);
   const { file, args, env, input } = lineOf(job, cmd, call);
   const { code, output } = await stream(file, args, target, change, undefined, { env, input });
   if (code !== 0) throw wrong(what, output);
@@ -54,6 +64,7 @@ export async function fetchTo(job: Job, cmd: string[], target: string, what: str
 // Keeps a program there running while `work` is done: one that says "BD-LOCKED" once it holds the database still, and lets go of it when its input ends.
 // Its input also ends when this program or the line to that computer breaks off, so nothing stays held.
 export async function hold(job: Job, cmd: string[], what: string, work: () => Promise<void>, call: Call) {
+  await greet(job);
   const { file, args, env, input = "" } = lineOf(job, cmd, { ...call, input: call.input ?? "" });
   const child = spawn(file, args, { windowsHide: true, env, stdio: ["pipe", "pipe", "pipe"] });
   let output = "", over = false;
@@ -101,6 +112,21 @@ async function here(job: Job, names: string[]) {
   }
 }
 
+// The same on another computer. The names come first, then the folders; the newest folder wins.
+const LOOK = `$i=[array]::IndexOf($args,'|');$names=$args[0..($i-1)];$dirs=@();if($i+1 -lt $args.Count){$dirs=$args[($i+1)..($args.Count-1)]}
+foreach($n in $names){$c=Get-Command $n -CommandType Application -ErrorAction SilentlyContinue|Select-Object -First 1;if($c){$c.Source;exit 0}}
+foreach($d in $dirs){foreach($f in (Get-Item ([Environment]::ExpandEnvironmentVariables($d)) -ErrorAction SilentlyContinue|Sort-Object {[regex]::Replace($_.FullName,'\\d+',{$args[0].Value.PadLeft(6,'0')})} -Descending)){foreach($n in $names){$p=Join-Path $f.FullName $n;if(Test-Path -LiteralPath $p){$p;exit 0}}}}
+exit 9`;
+const WINDOWS: [Held, string[]][] = [
+  ["postgres", ["%ProgramFiles%\\PostgreSQL\\*\\bin"]],
+  ["mysql", ["%ProgramFiles%\\MySQL\\MySQL Server *\\bin"]],
+  ["mariadb", ["%ProgramFiles%\\MariaDB *\\bin"]],
+  ["mongodb", ["%ProgramFiles%\\MongoDB\\Tools\\*\\bin", "%ProgramFiles%\\mongosh", "%LOCALAPPDATA%\\Programs\\mongosh"]],
+  ["mssql", ["%ProgramFiles%\\Microsoft SQL Server\\Client SDK\\ODBC\\*\\Tools\\Binn", "%ProgramFiles%\\Microsoft SQL Server\\*\\Tools\\Binn"]],
+  ["redis", ["%ProgramFiles%\\Redis", "%ProgramFiles%\\Memurai", "%ProgramFiles(x86)%\\Redis"]],
+];
+const UNIX = "/opt/homebrew/bin /usr/local/bin /opt/homebrew/opt/postgresql*/bin /usr/local/opt/postgresql*/bin /opt/homebrew/opt/mysql*/bin /opt/homebrew/opt/mariadb*/bin /usr/local/mysql/bin /usr/lib/postgresql/*/bin";
+
 // The first of these programs that is there.
 export async function program(job: Job, names: string[]): Promise<string> {
   const what = path.posix.basename(names[0]);
@@ -110,7 +136,10 @@ export async function program(job: Job, names: string[]): Promise<string> {
     if (!found) throw none();
     return found;
   }
-  const { code, output } = await said(job, shell('for p in "$@"; do command -v "$p" && exit 0; done; exit 9', ...names));
+  await greet(job);
+  const inWindows = winThere(job) && !job.container;
+  const { code, output } = await said(job, inWindows ? ps(LOOK, ...names.map((n) => `${path.posix.basename(n)}.exe`), "|", ...WINDOWS.flatMap(([type, dirs]) => (type === job.type ? dirs : [])))
+    : shell(`for p in "$@"; do command -v "$p" && exit 0; done; ${job.container ? "" : `for d in ${UNIX}; do for p in "$@"; do [ -x "$d/$p" ] && echo "$d/$p" && exit 0; done; done; `}exit 9`, ...names));
   if (code === 9) throw none();
   if (code !== 0) throw wrong(`${HELD[job.type as Held]}에 연결할 수 없음.`, output);
   return output.split("\n")[0].trim();

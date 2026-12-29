@@ -45,7 +45,7 @@
 
 - **Server restart:** automatic after the backup, also after a failure or cancellation
 - **SVN service name:** required for stopping the server. Empty only for a repository folder without a server
-- **SSH:** key authentication only, account with passwordless `sudo`
+- **SSH:** key authentication only. Linux and macOS: account with passwordless `sudo`. Windows: administrator account, OpenSSH Server
 
 ## Backup file formats
 
@@ -61,7 +61,7 @@
 | Jenkins, Docker | | yes | |
 | TeamCity | `maintainDB` | | |
 
-- **Databases, Jenkins, TeamCity and Docker:** on this PC, in Docker on this PC, or on a Linux computer over SSH. SQLite only on this PC
+- **Databases, Jenkins, TeamCity and Docker:** on this PC, in Docker on this PC, or on another Windows, macOS or Linux computer over SSH. SQLite only on this PC
 - **Account of a database:** for a container the one it was made with is used when the fields are empty. A password stays on this PC
 - **Not supported:** containers with `--rm`, containers of Docker Swarm, Cassandra installed on Windows, the lite image of Oracle without `expdp`
 

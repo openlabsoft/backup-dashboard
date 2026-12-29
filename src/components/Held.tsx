@@ -10,7 +10,7 @@ import { Ssh } from "./Remote";
 import { resize } from "./resize";
 import ServiceField from "./ServiceField";
 
-const VIA: Record<Via, string> = { local: "이 PC에 설치", docker: "이 PC의 도커", ssh: "다른 리눅스 서버 (SSH로 연결)" };
+const VIA: Record<Via, string> = { local: "이 PC에 설치", docker: "이 PC의 도커", ssh: "다른 서버 (SSH로 연결)" };
 const USER: Partial<Record<Kind, string>> = { postgres: "postgres", mssql: "sa", mongodb: "root", mysql: "root", mariadb: "root", redis: "default", elasticsearch: "elastic" };
 const PORT: Partial<Record<Kind, number>> = { postgres: 5432, mssql: 1433, mongodb: 27017, mysql: 3306, mariadb: 3306, redis: 6379, elasticsearch: 9200 };
 const TOOLS: Partial<Record<Kind, [windows: string, others: string]>> = {
@@ -77,7 +77,7 @@ export default function Held({ job, type, onSource }: { job: Job; type: Kind; on
           </div>
           <div className={styles.pair}>
             <label>포트 (비우면 {PORT[type]})<input name="dbPort" type="number" min={1} max={MOST.port} defaultValue={job.dbPort} /></label>
-            {type === "mssql" && here && <label>인스턴스 이름 (기본 인스턴스이면 비움)<input name="instance" defaultValue={job.instance} placeholder="SQLEXPRESS" spellCheck={false} autoComplete="off" /></label>}
+            {type === "mssql" && !inside && <label>인스턴스 이름 (기본 인스턴스이면 비움)<input name="instance" defaultValue={job.instance} placeholder="SQLEXPRESS" spellCheck={false} autoComplete="off" /></label>}
           </div>
         </>
       )}

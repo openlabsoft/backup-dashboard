@@ -13,6 +13,7 @@ import { hash } from "./gitea";
 import { type Database, USUAL_USER, viaOf } from "./held";
 import { windows } from "./platform";
 import { readGz, readTar, Tar } from "./tar";
+import { cat, drop as dropThere, dropFolder, list, meet, sumOf, systemThere, tarOf, winThere } from "./there";
 import type { Job } from "./types";
 import { readZip, zipFolder } from "./zip";
 
@@ -68,9 +69,10 @@ async function mustEnd(file: string, mark: RegExp) {
 
 const postgres: Way = (() => {
   const call = async (job: Job): Promise<{ base: string[]; call: Call }> => {
+    await meet(job);
     const { user, password } = await login(job);
     // Installed without a password, the account of the system called postgres is let in.
-    const own = !password && !job.container && !windows && viaOf(job) !== "docker";
+    const own = !password && !job.container && viaOf(job) !== "docker" && (viaOf(job) === "local" ? !windows : systemThere(job) === "linux");
     return { base: ["-U", user, "-w", ...(own ? (job.dbPort ? ["-p", String(job.dbPort)] : []) : tcp(job, "-h", "-p"))], call: { ...(password && { secret: ["PGPASSWORD", password] as [string, string] }), ...(own && { user: "postgres" }) } };
   };
   return {
@@ -206,6 +208,8 @@ const mongodb: Way = (() => {
 // ---- Databases that write their backup to a file on their own computer first.
 
 const away = (job: Job) => viaOf(job) !== "local";
+// How a path is written there.
+const pathOf = (job: Job) => ((away(job) ? winThere(job) && !job.container : windows) ? path.win32 : path.posix);
 
 // Copies a file from there. Gives back the checksum of the original.
 async function take(job: Job, there: string, target: string, call?: Call): Promise<string> {
@@ -216,8 +220,8 @@ async function take(job: Job, there: string, target: string, call?: Call): Promi
     const stop = signal();
     await pipeline(createReadStream(there, { highWaterMark: 1024 * 1024 }).on("data", (part) => { sum.update(part); count((done += part.length), size); }), createWriteStream(target), ...(stop ? [{ signal: stop }] : []));
   } else {
-    await fetchTo(job, ["cat", there], target, "만든 백업 파일을 가져오지 못함.", [], call);
-    return lines(await ask(job, ["sha256sum", there], "원본을 확인하지 못함.", call))[0].split(/\s/)[0].replace(/^\\/, "");
+    await fetchTo(job, cat(job, there), target, "만든 백업 파일을 가져오지 못함.", [], call);
+    return lines(await ask(job, sumOf(job, there), "원본을 확인하지 못함.", call))[0].split(/\s/)[0].replace(/^\\/, "");
   }
   return sum.digest("hex");
 }
@@ -230,7 +234,7 @@ async function same(files: Map<string, string>) {
 }
 const LEFT = "서버에 남은 백업 파일을 지우지 못함.";
 async function drop(job: Job, folder: string, mark: string, call?: Call) {
-  if (away(job)) return void await ask(job, shell('find "$1" -maxdepth 1 -name "$2*" -type f -exec rm -f {} +', folder, mark), LEFT, call);
+  if (away(job)) return void await ask(job, dropThere(job, folder, mark), LEFT, call);
   for (const name of await fs.readdir(folder)) if (name.startsWith(mark)) await fs.rm(path.join(folder, name), { force: true });
 }
 
@@ -240,7 +244,7 @@ const mssql: Way = (() => {
     const { user, password } = await login(job);
     const own = !job.container && !password; // the account of Windows
     const tool = await program(job, ["/opt/mssql-tools18/bin/sqlcmd", "/opt/mssql-tools/bin/sqlcmd", "sqlcmd"]);
-    const server = `${job.instance && !away(job) ? `.\\${job.instance}` : "localhost"}${job.dbPort ? `,${job.dbPort}` : ""}`;
+    const server = `${job.instance && !job.container ? `.\\${job.instance}` : "localhost"}${job.dbPort ? `,${job.dbPort}` : ""}`;
     const trust = lines((await said(job, [tool, "-?"])).output).some((l) => /\bC\b.*[Tt]rust/.test(l)); // it does not matter who the server is: it is on the same computer
     return lines(await ask(job, [tool, "-S", server, ...(own ? ["-E"] : ["-U", user]), ...(trust ? ["-C"] : []), "-b", "-r", "1", "-h", "-1", "-W", "-w", "2000", "-Q", `SET NOCOUNT ON; ${sql}`], what, own ? undefined : { secret: ["SQLCMDPASSWORD", password] }));
   };
@@ -259,7 +263,7 @@ const mssql: Way = (() => {
       const [folder] = await run(job, "SELECT CAST(COALESCE(SERVERPROPERTY('InstanceDefaultBackupPath'), SERVERPROPERTY('InstanceDefaultDataPath')) AS nvarchar(1000))", "");
       const [edition] = await run(job, "SELECT CAST(SERVERPROPERTY('EngineEdition') AS int)", "");
       if (!folder || folder === "NULL") throw new Error("서버의 백업 폴더를 알 수 없음");
-      const join = away(job) || !windows ? path.posix.join : path.win32.join;
+      const { join } = pathOf(job);
       const mark = `backup-dashboard-${id}-`;
       const tidy = () => drop(job, folder, mark), files = new Map<string, string>();
       await tidy();
@@ -285,9 +289,11 @@ const mssql: Way = (() => {
 
 const oracle: Way = (() => {
   // Its programs are set up for the account that Oracle was installed with.
-  const as = (job: Job, cmd: string[]): [string[], Call] => (viaOf(job) === "ssh" && !job.container ? [["bash", "-lc", 'exec "$@"', "bash", ...cmd], { user: "oracle" }] : [cmd, {}]);
+  const unixThere = (job: Job) => viaOf(job) === "ssh" && !job.container && !winThere(job);
+  const as = (job: Job, cmd: string[]): [string[], Call] => (unixThere(job) ? [["bash", "-lc", 'exec "$@"', "bash", ...cmd], { user: "oracle" }] : [cmd, {}]);
   const tool = async (job: Job, name: string, pdb?: string): Promise<(args: string[], call?: Call) => Promise<{ code: number; output: string }>> => {
-    const inside = viaOf(job) === "ssh" && !job.container;
+    await meet(job);
+    const inside = unixThere(job);
     const run = inside ? name : viaOf(job) === "local" ? await program(job, [name]) : name;
     return async (args, call = {}) => {
       const [cmd, own] = as(job, [...(inside && pdb ? ["env", `ORACLE_PDB_SID=${pdb}`] : []), run, ...args]);
@@ -336,14 +342,14 @@ const oracle: Way = (() => {
           const bad = errors.find((l) => !HARMLESS.test(l));
           if ((code !== 0 && code !== 5) || bad || !/successfully loaded\/unloaded/i.test(output)) throw new Error(`expdp가 실패함. ${bad ?? output.slice(-300)}`);
           if (errors.length) notes.add("오라클이 설치되지 않은 기능의 권한 일부를 건너뜀. 테이블 데이터는 모두 들어 있음");
-          const files = away(job) ? lines(await ask(job, shell('ls "$1"', folder), "덤프 폴더를 읽을 수 없음.", own)) : await fs.readdir(folder);
+          const files = away(job) ? lines(await ask(job, list(job, folder), "덤프 폴더를 읽을 수 없음.", own)) : await fs.readdir(folder);
           const dumps = files.filter((f) => f.toLowerCase().startsWith(mark) && /\.dmp$/i.test(f)).sort();
           if (!dumps.length) throw new Error("덤프는 만들어졌지만 서버의 덤프 폴더에 없음");
           const into = pdb ? path.join(dir, safe(pdb)) : dir;
           await fs.mkdir(into, { recursive: true });
           for (const file of dumps) {
             const target = path.join(into, `dump_${file.slice(mark.length)}`);
-            made.set(target, await take(job, (away(job) || !windows ? path.posix : path.win32).join(folder, file), target, own));
+            made.set(target, await take(job, pathOf(job).join(folder, file), target, own));
           }
           // Goes through the dump as for bringing it back, and only writes down what it would do.
           const again = await (await tool(job, "impdp", pdb))(['"/ as sysdba"', "full=y", "directory=DATA_PUMP_DIR", `dumpfile=${mark}%U.dmp`, `logfile=${mark}check.txt`, `sqlfile=${mark}check.sql`, `job_name=BD_${id.toUpperCase()}`]);
@@ -361,12 +367,17 @@ const oracle: Way = (() => {
 })();
 
 // Fetches a folder that nobody changes any more: once to keep it, and once more only to compare.
-async function takeFolder(job: Job, target: string, script: string, words: string[]) {
-  const sum = createHash("sha256"), tar = new Tar();
+async function takeFolder(job: Job, target: string, cmd: string[]) {
+  const [sum, again] = [createHash("sha256"), createHash("sha256")], tar = new Tar(), twin = `${target}.again`;
   const listen = new Transform({ transform(part: Buffer, _, done) { sum.update(part); done(null, part); } });
-  await fetchTo(job, shell(script, ...words), target, "만든 백업을 가져오지 못함.", [listen, tar, pack()]);
-  const [again] = lines(await ask(job, shell(`(${script}) | sha256sum`, ...words), "원본을 확인하지 못함."));
-  if (again.split(/\s/)[0] !== sum.digest("hex")) throw new Error("가져온 파일이 원본과 다름");
+  const only = new Transform({ transform(part: Buffer, _, done) { again.update(part); done(); } });
+  await fetchTo(job, cmd, target, "만든 백업을 가져오지 못함.", [listen, tar, pack()]);
+  try {
+    await fetchTo(job, cmd, twin, "원본을 확인하지 못함.", [only]);
+  } finally {
+    await fs.rm(twin, { force: true });
+  }
+  if (again.digest("hex") !== sum.digest("hex")) throw new Error("가져온 파일이 원본과 다름");
   return tar;
 }
 
@@ -412,11 +423,11 @@ const elasticsearch: Way = (() => {
     },
     async save(job, { dir, phase, id }) {
       const api = await reached(job), name = `backup-dashboard-${id}`, repo = `_snapshot/${name}`;
-      const folder = `${await home(api)}${away(job) || !windows ? "/" : "\\"}${name}`;
+      const folder = `${await home(api)}${pathOf(job).sep}${name}`;
       const tidy = async () => {
         await api("DELETE", `${repo}/all`, undefined, true);
         await api("DELETE", repo, undefined, true);
-        if (away(job)) await ask(job, ["rm", "-rf", folder], LEFT);
+        if (away(job)) await ask(job, dropFolder(job, folder), LEFT);
         else await fs.rm(folder, { recursive: true, force: true, maxRetries: 3 });
       };
       await phase("dump");
@@ -427,7 +438,7 @@ const elasticsearch: Way = (() => {
         if (snapshot.state !== "SUCCESS" || snapshot.shards.failed) throw new Error(`스냅샷이 끝까지 만들어지지 않음 (${snapshot.state}, 실패한 조각 ${snapshot.shards.failed}개)`);
         await phase("fetch");
         if (away(job)) {
-          const file = path.join(dir, "snapshot.tar.gz"), tar = await takeFolder(job, file, 'tar -cf - -C "$1" .', [folder]);
+          const file = path.join(dir, "snapshot.tar.gz"), tar = await takeFolder(job, file, tarOf(job, folder));
           await phase("verify");
           await readTar(file, tar);
         } else {
@@ -445,17 +456,17 @@ const elasticsearch: Way = (() => {
 const cassandra: Way = (() => {
   const data = (job: Job) => job.remotePath || "/var/lib/cassandra/data";
   const tool = (job: Job) => program(job, ["nodetool", "/opt/cassandra/bin/nodetool"]);
-  const only = (job: Job) => { if (windows && !away(job)) throw new Error("윈도우에 설치한 Cassandra는 지원하지 않음"); };
+  const only = async (job: Job) => { await meet(job); if (away(job) ? winThere(job) && !job.container : windows) throw new Error("윈도우에 설치한 Cassandra는 지원하지 않음"); };
   return {
     async test(job) {
-      only(job);
+      await only(job);
       const state = await ask(job, [await tool(job), "status"], "Cassandra가 응답하지 않음.");
       await ask(job, ["test", "-d", `${data(job)}/system_schema`], "연결됐지만 데이터 폴더가 없음. 위치 문제");
       const nodes = lines(state).filter((l) => /^[UD][NLJM]\s/.test(l)).length;
       return nodes > 1 ? `정상. 서버 ${nodes}대 중 이 서버의 데이터만 백업` : "정상";
     },
     async save(job, { dir, phase, id }) {
-      only(job);
+      await only(job);
       const run = await tool(job), tag = `backup-dashboard-${id}`, file = path.join(dir, "data.tar.gz");
       const tidy = () => ask(job, [run, "clearsnapshot", "-t", tag], "서버에 남은 스냅샷을 지우지 못함.").then(() => {});
       await phase("dump");
@@ -463,7 +474,7 @@ const cassandra: Way = (() => {
       try {
         await ask(job, [run, "snapshot", "-t", tag], "nodetool snapshot이 실패함.");
         await phase("fetch");
-        const tar = await takeFolder(job, file, 'cd "$1" && find . -type f -path "*/snapshots/$2/*" -print0 | sort -z | tar --null -T - -cf -', [data(job), tag]);
+        const tar = await takeFolder(job, file, shell('cd "$1" && find . -type f -path "*/snapshots/$2/*" -print0 | sort -z | COPYFILE_DISABLE=1 tar --null -T - -cf -', data(job), tag));
         if (!tar.files) throw new Error("스냅샷에 파일이 없음. 데이터 폴더 위치 문제");
         await phase("verify");
         await readTar(file, tar);

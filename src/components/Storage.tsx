@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import { MOST, START } from "@/lib/limits";
 import { CLOUDS, onlyFiles } from "@/lib/steps";
 import type { Drive, Job, S3 } from "@/lib/types";
-import About from "./About";
 import styles from "./Backups.module.css";
 import Bucket from "./Bucket";
 import CheckField from "./CheckField";
@@ -66,8 +65,7 @@ function PlaceFields({ job, place, lender, method, connection: known, onStore }:
         <Dim off={!split}><label>{`압축 파일 하나당 최대 용량 (GB, 1~${MOST.splitGb})`}<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
-      {drive && <HowTo of="구글 드라이브 API" url={GOOGLE.guide} />}
-      {kind && <About key={`about ${kind}`} title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{BUCKETS[kind].about.map((line) => <li key={line}>{line}</li>)}</ul><HowTo of={CLOUDS[kind]} url={BUCKETS[kind].guide} /></About>}
+      {(drive || kind) && <HowTo of={kind ? CLOUDS[kind] : "구글 드라이브 API"} url={kind ? BUCKETS[kind].guide : GOOGLE.guide} />}
     </>
   );
 }

@@ -227,28 +227,32 @@ function svnService(b: Record<string, unknown>, gaps: Gaps) {
   return text(b.service) ? serviceField(b, gaps) : { service: "" };
 }
 
+// A whole path on another computer.
+const WHOLE = "서버 안의 위치는 전체 경로. 예: /var/lib/jenkins, C:\\Jenkins";
+const whole_ = (at: string, windows: boolean) => (windows ? /^(\/|[a-z]:[\\/])[^\0-\x1f]*$/i : /^\/[^\0-\x1f]*$/).test(at) && !at.split(/[\\/]/).includes("..");
+
 // Where Forgejo or GitLab runs. What does not belong to the chosen way is left out.
-export function remoteFields(b: Record<string, unknown>, gaps = new Gaps(), needsPath = true) {
+export function remoteFields(b: Record<string, unknown>, gaps = new Gaps(), needsPath = true, windows = false) {
   const via = b.via === "ssh" ? "ssh" as const : "docker" as const;
   const container = text(b.container);
   if (!container && via === "docker") gaps.found = true;
   if (container && !/^[a-z0-9][\w.-]*$/i.test(container)) gaps.bad("컨테이너 이름이 올바르지 않음");
   const remotePath = text(b.remotePath);
   if (!remotePath) gaps.found ||= needsPath;
-  else if (!/^\/[^\0-\x1f]*$/.test(remotePath) || remotePath.split("/").includes("..")) gaps.bad("서버 안의 위치는 / 로 시작하는 전체 경로");
+  else if (!whole_(remotePath, windows && via === "ssh" && !container)) gaps.bad(WHOLE);
   if (via === "docker") return { via, container, remotePath };
   const host = text(b.host);
   if (!host) gaps.found = true;
-  else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) gaps.bad("SSH 주소는 계정@서버 형식. 예: root@192.168.0.10");
+  else if (!/^[\p{L}_][\p{L}\w.\\ -]*@[a-z0-9][\w.:-]*$/iu.test(host)) gaps.bad("SSH 주소는 계정@서버 형식. 예: root@192.168.0.10");
   return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? gaps.ask(() => whole(b.port, "SSH 포트", MOST.port), undefined) : undefined, keyFile: gaps.ask(() => (text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined), text(b.keyFile)) };
 }
 
-const there_ = (at: string) => { if (!/^\/[^\0-\x1f]*$/.test(at) || at.split("/").includes("..")) throw new Error("서버 안의 위치는 / 로 시작하는 전체 경로"); return at.replace(/\/+$/, ""); };
+const there_ = (at: string) => { if (!whole_(at, true)) throw new Error(WHOLE); return at.replace(/[\\/]+$/, ""); };
 // Databases, containers and Jenkins. The password stays the saved one when it is left empty, as long as it is for the same place and account.
 export function heldFields(type: Held, b: Record<string, unknown>, gaps = new Gaps(), old?: Job): Partial<JobInput> {
   const via = viaOf({ type, via: b.via as JobInput["via"] });
   const away = via !== "local" && type !== "sqlite";
-  const there = away ? remoteFields({ ...b, via, ...(!isBuilder(type) && type !== "cassandra" && { remotePath: "" }), ...(!isBuilder(type) && { service: "" }) }, gaps, isBuilder(type)) : { ...(type !== "sqlite" && { via }) };
+  const there = away ? remoteFields({ ...b, via, ...(!isBuilder(type) && type !== "cassandra" && { remotePath: "" }), ...(!isBuilder(type) && { service: "" }) }, gaps, isBuilder(type), isBuilder(type)) : { ...(type !== "sqlite" && { via }) };
   if (type === "docker" && away && !text(b.container)) gaps.found = true;
   const extras = EXTRAS[type]?.map(({ id }) => id).filter((id) => (Array.isArray(b.extras) ? b.extras : [b.extras]).includes(id));
   const user = text(b.user), typed = typeof b.password === "string" ? b.password : "";
@@ -263,7 +267,7 @@ export function heldFields(type: Held, b: Record<string, unknown>, gaps = new Ga
     ...(type === "cassandra" && !away && text(b.remotePath) && { remotePath: gaps.ask(() => folder(b.remotePath, "데이터 폴더"), text(b.remotePath)) }),
     ...(asksUser(type) && { ...(user && { user }), ...(password && { password }) }),
     ...((asksUser(type)) && text(b.dbPort) && { dbPort: gaps.ask(() => whole(b.dbPort, "데이터베이스 포트", MOST.port), undefined) }),
-    ...(type === "mssql" && !away && instance && { instance }),
+    ...(type === "mssql" && via !== "docker" && !text(b.container) && instance && { instance }),
     ...(isHeld(type) && type !== "sqlite" && type !== "jenkins" && type !== "docker" && (!away || (type === "teamcity" && !text(b.container))) && text(b.tools) && { tools: gaps.ask(() => (away ? there_(text(b.tools)) : folder(b.tools, "도구 폴더")), text(b.tools)) }),
     ...(extras && { extras }),
     ...(isBuilder(type) && !away && serviceField(b, gaps)),
