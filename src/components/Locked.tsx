@@ -47,7 +47,6 @@ export default function Locked() {
           <Part title="지원" tone="yes" lines={works()} />
           <Part title="미지원" tone="no" lines={fails()} />
           <Part title="필요한 조건" lines={needs()} />
-          {me.system === "windows" && <p className={styles.soft}>자동 시작된 대시보드에서는 로그인한 뒤에도 미지원 폴더 사용 불가</p>}
         </div>
       </Fold>
     </div>
