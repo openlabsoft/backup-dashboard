@@ -225,7 +225,6 @@
  "백업 추가": "Add backup",
  "있음": "is there",
  "제외할 폴더": "Excluded folders",
- "백업에서 제외. 이름만 적으면 그 이름의 폴더 모두 제외": "Folders added here are not backed up. A name alone leaves out every folder with that name",
  "자주 쓰는 것": "Often used",
  "예: .git": "For example .git",
  "+ 추가": "+ Add",
