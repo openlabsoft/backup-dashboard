@@ -77,42 +77,42 @@ export function Brief({ job }: { job: JobView }) {
     <dl className={styles.brief}>
       <div><dt>마지막 성공</dt><dd>{job.lastSuccess ? time(job.lastSuccess) : "아직 없음"}</dd></div>
       <div><dt>다음 백업</dt><dd>{job.next ? time(job.next) : "아직 없음"}</dd></div>
-      <div><dt>마지막 백업할 용량</dt><dd>{job.size === null ? "아직 없음" : bytes(job.size)}</dd></div>
+      <div><dt>마지막 백업 용량</dt><dd>{job.size === null ? "아직 없음" : bytes(job.size)}</dd></div>
     </dl>
   );
 }
 
 const DAYS = "일월화수목금토";
 
-// What will happen, in plain words. Every line comes from the settings.
+// What is set for this backup: a name and a value on every line, no sentences.
 function plan(job: JobView): [string, React.ReactNode][] {
   const { method, type } = job;
   const server = serverOf(job);
   const at = job.time ? ` ${clock(job.time)}` : "";
   const every = job.weekdays?.length ? (job.weekdays.length === 7 ? `매일${at}` : `매주 ${[...job.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join("·")}요일${at}`) : job.days === 1 ? `매일${at}` : `${job.days}일마다${at}`;
-  const first = !job.lastSuccess;
-  const when = job.enabled && job.next
-    ? `${first ? "첫" : "다음"} 백업은 ${Date.parse(job.next) <= Date.now() ? "곧" : `${time(job.next)}에`} 시작합니다. 그 뒤로는 ${every}에 저절로 합니다. 이 PC와 이 프로그램이 켜져 있어야 합니다. 이 프로그램이 켜지고 1분 동안은 서버가 다 켜지기를 기다리느라 시작하지 않습니다.`
-    : `자동 백업이 꺼져 있어 저절로 시작하지 않습니다. 켜면 ${every}에 저절로 합니다.`;
-  const from = type === "forgejo" || type === "gitlab" ? `${type === "forgejo" ? "Forgejo" : "GitLab"} 서버 (${job.via === "ssh" ? job.host : `도커 컨테이너 ${job.container}`})` : job.source;
-  const how = method === "sync" ? "원본과 똑같은 폴더 하나로 맞춥니다. 바뀐 파일만 복사합니다."
-    : type === "svn" ? (method === "dump" ? "저장소마다 덤프 파일 하나로 저장합니다." : "저장소를 그대로 복사합니다. 새로 생긴 기록만 복사해서 빠릅니다.")
-    : type === "forgejo" ? "압축 파일 하나로 받아 옵니다."
-    : type === "gitlab" ? "GitLab이 만든 백업 파일과 설정, 비밀키를 받아 옵니다."
-    : type === "gitea" && (method ?? "dump") === "dump" ? "Gitea가 만드는 압축 파일 하나로 저장합니다."
-    : method === "zip" ? "폴더 전체를 압축 파일 하나로 저장합니다."
-    : type === "perforce" && (method ?? "checkpoint") === "checkpoint" ? "기록 전체(체크포인트)와 파일을 함께 저장합니다."
-    : job.drive && !job.drive.files ? "폴더 전체를 압축하지 않은 묶음 파일 하나로 올립니다."
-    : job.drive ? "폴더 모양 그대로 올립니다. 바뀐 파일만 올려서 두 번째부터는 빠릅니다."
-    : "압축하지 않고 폴더 모양 그대로 복사합니다.";
+  const remote = type === "forgejo" || type === "gitlab";
+  const how = method === "sync" ? "동기화 (원본과 같은 폴더 하나, 바뀐 파일만 복사)"
+    : type === "svn" ? (method === "dump" ? "덤프 (저장소마다 파일 하나)" : "저장소 복사 (바뀐 기록만 복사)")
+    : type === "forgejo" ? "Forgejo 덤프 (압축 파일 하나)"
+    : type === "gitlab" ? "GitLab 백업 파일, 설정, 비밀 키"
+    : type === "gitea" && (method ?? "dump") === "dump" ? "Gitea 덤프 (압축 파일 하나)"
+    : method === "zip" ? "폴더 압축 (압축 파일 하나)"
+    : type === "perforce" && (method ?? "checkpoint") === "checkpoint" ? "퍼포스 체크포인트와 파일"
+    : job.drive && !job.drive.files ? "폴더 묶음 (압축하지 않은 파일 하나)"
+    : "폴더 그대로 (바뀐 파일만 복사)";
   const long = server && (method === "zip" || (type === "gitea" && (method ?? "dump") === "dump") || (method === "copy" && job.drive && !job.drive.files));
+  const off = server ?? offOf(job);
   return [
-    ["언제", when],
-    ["무엇을", from],
-    ["어디로", job.drive ? <>{job.drive.s3 ? `${cloudName(job.drive)} (${job.drive.folder})` : "구글 드라이브의 저장 폴더"}{needsTemp(job) && <> <span>{`(중간 저장 폴더 ${job.tempDir}에 먼저 만들고, 올린 뒤 지웁니다)`}</span></>}</> : job.dest],
-    ["방법", how],
-    ["보관", method === "sync" ? (job.gone === "delete" ? "하나만 둡니다. 원본에서 지운 파일은 백업에서도 지웁니다." : job.gone === "keep" ? "하나만 둡니다. 원본에서 지운 파일도 백업에는 남겨 둡니다." : `하나만 둡니다. 원본에서 지운 파일은 ${job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일" : `따로 ${job.goneDays}일`} 동안 둡니다.`) : `최근 ${job.keep}개를 둡니다. 넘으면 가장 오래된 것부터 지웁니다.`],
-    ["서버", server ? (long ? `백업 파일을 만드는 동안 ${server}를 껐다가 다시 켭니다. 그동안 쓸 수 없습니다.` : `켜 둔 채로 대부분 복사하고, 마지막에만 ${server}를 잠깐 껐다가 다시 켭니다.`) : offOf(job) ? `백업 파일을 만드는 동안 ${offOf(job)}를 껐다가 다시 켭니다. 그동안 쓸 수 없습니다.` : type === "folder" ? "" : "서비스 이름이 비어 있어서 끄지 않습니다."],
+    ["다음 백업", job.enabled && job.next ? (Date.parse(job.next) <= Date.now() ? "곧 시작" : time(job.next)) : "자동 백업 꺼짐"],
+    ["백업 주기", every],
+    ["실행 조건", "PC와 백업 대시보드가 켜져 있을 때"],
+    [remote ? "백업할 서버" : "원본 폴더", remote ? (job.via === "ssh" ? job.host : `도커 컨테이너 ${job.container}`) : job.source],
+    ["저장 위치", job.drive ? (job.drive.s3 ? `${cloudName(job.drive)} (${job.drive.folder})` : "구글 드라이브 API") : job.dest],
+    ["중간 저장 폴더", needsTemp(job) && job.tempDir ? `${job.tempDir} (백업 후 자동 삭제)` : ""],
+    ["백업 방식", how],
+    ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개 (초과 시 오래된 백업부터 삭제)`],
+    ["삭제된 원본 파일", method !== "sync" ? "" : job.gone === "delete" ? "백업에서도 삭제" : job.gone === "keep" ? "백업에는 유지" : job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일 보관" : `${job.goneDays}일 보관`],
+    ["서버 정지", off ? (server && !long ? `${off}, 마지막 단계에서 잠시 정지 후 자동 시작` : `${off}, 백업 파일 생성 중 정지 후 자동 시작`) : type === "folder" ? "" : "없음 (서비스 이름 미설정)"],
   ].filter(([, text]) => text) as [string, React.ReactNode][];
 }
 
@@ -192,9 +192,9 @@ export default function Progress({ job }: { job: JobView }) {
   const stopped = stoppedAt(job);
   return (
     <Fold open={show.steps || (show.detail && !job.draft)}><section data-tour="steps" className={`${styles.order} ${styles.slab}`}>
-      <div className={styles.head}><h3>{show.steps || !show.detail ? "백업 순서" : "백업 내용"}</h3></div>
+      <div className={styles.head}><h3>{show.steps || !show.detail ? "백업 순서" : "백업 정보"}</h3></div>
       <Fold open={show.steps}><Steps list={steps(job)} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped} stopped={stopped >= 0} trial={!!trial} skipped={trial?.skipped} /></Fold>
-      {!job.draft && <Fold open={show.detail}><div className={styles.more}><Lines job={job} />{isFirst(job) && stopped < 0 && <p className={styles.press}>{job.enabled ? "그냥 두면 됩니다. 바로 한 번 해 보려면 위의 \"지금 백업\"을 누르세요." : "저절로 하게 하려면 위의 \"자동 백업\"을 켜고, 바로 하려면 \"지금 백업\"을 누르세요."} 저장하지 않고 잘 되는지만 보려면 "시험 백업"을 누르세요.</p>}</div></Fold>}
+      {!job.draft && <Fold open={show.detail}><div className={styles.more}><Lines job={job} /></div></Fold>}
     </section></Fold>
   );
 }

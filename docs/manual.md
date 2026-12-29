@@ -66,7 +66,8 @@
 | Location | Required |
 |---|---|
 | **Disk, shared folder** | Path, for example `E:\Backup`, `\\server\backup` or `/mnt/backup` |
-| **Google Drive** | OAuth client and folder address |
+| **Google Drive** | Folder of the Google Drive desktop app, available only while signed in to the PC |
+| **Google Drive API** | OAuth client and folder address |
 | **OneDrive** | App ID and sign-in with a code |
 | **Dropbox** | App key and sign-in with a code |
 | **Amazon S3** | Bucket and access key |

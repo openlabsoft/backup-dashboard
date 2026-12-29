@@ -2,8 +2,6 @@
 
 ## Backup automation and management software
 
-![Backup Dashboard](docs/dashboard.png)
-
 ## Supported features
 
 - **Automatic backup:** day and time schedule, automatic retry after failure
@@ -17,6 +15,8 @@
 
 - **Node.js 24 or later:** [Windows](https://nodejs.org/en/download) · [macOS](https://nodejs.org/en/download) · [Linux](https://nodejs.org/en/download)
 - **Git:** [Windows](https://git-scm.com/download/win) · [macOS](https://git-scm.com/download/mac) · [Linux](https://git-scm.com/download/linux)
+
+![Backup Dashboard](docs/dashboard.png)
 
 ## Supported data and services
 
@@ -35,6 +35,7 @@
 - Internal disk, external disk
 - Shared folder
 - Google Drive
+- Google Drive API
 - OneDrive
 - Dropbox
 - Amazon S3
