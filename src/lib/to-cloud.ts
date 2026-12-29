@@ -19,9 +19,11 @@ import type { Job } from "./types";
 
 // Backups to a place on the internet.
 // Everything that goes to Google Drive: as one file, or as a folder. What has to be made first is made on this PC, so that a server is not off while it is sent.
+const also = (note: string) => note && `. ${note}`;
+
 export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const { type, method } = job;
-  if (needsTemp(job) && !job.tempDir) throw new Error("중간 저장 폴더가 비어 있습니다. 설정을 다시 저장하세요.");
+  if (needsTemp(job) && !job.tempDir) throw new Error("중간 저장 폴더가 비어 있음. 설정 저장 필요");
   const { s3 } = job.drive!;
   const cloud = cloudName(job.drive);
   await (s3 ? testBucket(s3) : checkDrive(job));
@@ -30,12 +32,12 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
 
   let print: string | undefined;
   if (type === "folder" || type === "svn") {
-    if (type === "svn" && !existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없습니다: ${job.program}`);
+    if (type === "svn" && !existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
     await phase("same");
     print = [method, files, folder, job.gone, await fingerprint(job.source, job.skip ?? [])].join(" ");
     const { same, count } = (await read()).state[job.id] ?? {};
     // Google cannot be asked: then the backup itself says so.
-    if (same?.print === print && (await (s3 ? intactBucket : intact)(job, same.set).catch((e) => { check(); return void console.error("not known whether it is still there", e); }))) return { message: "바뀐 것이 없어 새로 올리지 않았습니다.", count, same };
+    if (same?.print === print && (await (s3 ? intactBucket : intact)(job, same.set).catch((e) => { check(); return void console.error("not known whether it is still there", e); }))) return { message: "바뀐 것이 없어 새로 올리지 않음", count, same };
   }
   const known = (set: string) => (print ? { print, set } : undefined);
 
@@ -43,12 +45,12 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
     const fresh = `${cloudStart(job)}-${sync ? MIRROR : zipStamp()}`;
     const { note, count, size, changed, gone, set, name = fresh } = await (s3 ? saveFolderToBucket : saveFolderToDrive)(job, from, fresh, phase, how);
     const left = gone ? `, ${job.gone === "delete" ? "지운" : s3 ? "따로 옮긴" : "휴지통으로 옮긴"} 파일 ${gone.toLocaleString("ko-KR")}개` : "";
-    return { message: `${name} ${sync ? "폴더를 원본과 같게 맞췄습니다." : `폴더로 ${cloud}에 저장했습니다.`} (올린 파일 ${changed.toLocaleString("ko-KR")}개${left})${note}`, size, count, same: known(set) };
+    return { message: `${name} ${sync ? "폴더를 원본과 같게 맞춤" : `폴더로 ${cloud}에 저장 완료`} (올린 파일 ${changed.toLocaleString("ko-KR")}개${left})${also(note)}`, size, count, same: known(set) };
   };
   const sendZip = async (zip: string): Promise<Done> => {
     const name = `${cloudStart(job)}-${zipStamp()}.zip`;
     const { note, count, parts, set } = s3 ? { ...(await saveZipToBucket(job, zip, name, phase)), parts: 1 } : await saveToDrive(job, zip, name, phase);
-    return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장했습니다.${note}` : `${name} 파일을 ${cloud}에 저장했습니다.${note}`, size: (await fs.stat(zip)).size, count, same: known(set) };
+    return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장 완료${also(note)}` : `${name} 파일을 ${cloud}에 저장 완료${also(note)}`, size: (await fs.stat(zip)).size, count, same: known(set) };
   };
 
   if (type === "folder" && files) return sendFolder(job.source, { skip: job.skip, live: true });

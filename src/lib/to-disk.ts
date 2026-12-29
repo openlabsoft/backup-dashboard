@@ -15,7 +15,7 @@ import { fingerprint, readZip, zipFolder } from "./zip";
 import type { Job } from "./types";
 
 // Backups to a disk or a shared folder.
-const UNCHANGED = "바뀐 파일이 없어 새로 저장하지 않았습니다.";
+const UNCHANGED = "바뀐 파일이 없어 새로 저장하지 않음";
 
 async function isFolder(p: string) {
   return (await fs.stat(p).catch(() => null))?.isDirectory() ?? false;
@@ -76,7 +76,7 @@ async function keepZip(job: Job, marker: Marker, work: string, phase: Phase, pri
   Object.assign(marker, { print, of: print && name });
   await saveMarker(job, marker);
   await removeOld(job, marker, phase);
-  return { message: `${name} 파일로 저장했습니다.`, size: (await fs.stat(path.join(job.dest, name))).size };
+  return { message: `${name} 파일로 저장 완료`, size: (await fs.stat(path.join(job.dest, name))).size };
 }
 
 // The same for a finished folder.
@@ -97,7 +97,7 @@ async function keepFolder(job: Job, marker: Marker, work: string, phase: Phase, 
   await phase("size");
   // Only for display: the backup is already complete.
   const size = await folderSize(path.join(job.dest, name)).catch(() => undefined);
-  return { message: `${name} 폴더에 저장했습니다.`, size };
+  return { message: `${name} 폴더에 저장 완료`, size };
 }
 
 // The one folder that is kept equal to the original. What is gone from there leaves last, when everything else has arrived.
@@ -106,7 +106,7 @@ async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const mirror = path.join(job.dest, MIRROR);
   let print: string | undefined;
   if (job.type === "svn") {
-    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없습니다: ${job.program}`);
+    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
     await phase("diff");
     print = `sync ${await fingerprint(job.source, [])}`;
     if (marker.synced && marker.print === print && existsSync(mirror)) return { message: UNCHANGED };
@@ -146,8 +146,8 @@ async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   await phase("size");
   const size = await folderSize(mirror).catch(() => undefined);
   const what = job.type === "svn" ? "것" : "파일";
-  const left = gone ? ` 원본에서 지운 ${what} ${gone.toLocaleString("ko-KR")}개${job.gone === "delete" ? "는 함께 지웠습니다." : job.gone === "keep" ? "는 남겨 두었습니다." : "는 지운 파일 폴더로 옮겼습니다."}` : "";
-  return { message: `${same ? "바뀐 파일이 없습니다." : `${MIRROR} 폴더를 원본과 같게 맞췄습니다.`}${left}`, size };
+  const left = gone ? `원본에서 지운 ${what} ${gone.toLocaleString("ko-KR")}개${job.gone === "delete" ? "는 함께 삭제" : job.gone === "keep" ? "는 유지" : "는 지운 파일 폴더로 이동"}` : "";
+  return { message: `${same ? "바뀐 파일이 없음" : `${MIRROR} 폴더를 원본과 같게 맞춤`}${left && `. ${left}`}`, size };
 }
 
 // Starts with nothing: a new zip or folder, filled by `fill`. Nothing is left of it when that fails.
@@ -214,10 +214,10 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
   }
   let print: string | undefined;
   if (job.type === "svn") {
-    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없습니다: ${job.program}`);
+    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
     await phase("diff");
     print = `${job.method} ${await fingerprint(job.source, [])}`;
-    if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않았습니다." };
+    if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않음" };
     if (job.method === "dump") return runDump(job, phase, mark, print);
   }
   await saveMarker(job, marker);

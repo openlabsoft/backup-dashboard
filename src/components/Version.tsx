@@ -37,7 +37,7 @@ export default function Version({ busy, updating, onUpdating }: { busy: boolean;
       if (v && v.started !== seen.started) return location.reload();
       if (Date.now() - began < LONG) return;
       clearInterval(timer);
-      setNote("프로그램이 다시 켜지지 않습니다. 켜 둔 PC의 프로그램 창을 확인하세요.");
+      setNote("프로그램이 다시 켜지지 않음. 켜 둔 PC의 프로그램 창 확인 필요");
     }, 2000);
     return () => clearInterval(timer);
   }, [updating, seen]);
@@ -54,14 +54,14 @@ export default function Version({ busy, updating, onUpdating }: { busy: boolean;
     const r = await fetch("/api/version", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
     if (r?.ok) return;
     onUpdating(false);
-    setNote((await r?.json().catch(() => null))?.error ?? "프로그램에 연결할 수 없습니다.");
+    setNote((await r?.json().catch(() => null))?.error ?? "프로그램에 연결할 수 없음");
   }
 
   async function checkNow() {
     setNote("확인 중");
     const v = await ask(true);
     if (v) setSeen(v);
-    setNote(!v ? "프로그램에 연결할 수 없습니다." : v.error || (v.behind ? "" : "방금 확인했습니다."));
+    setNote(!v ? "프로그램에 연결할 수 없음" : v.error || (v.behind ? "" : "방금 확인함"));
   }
 
   if (!seen) return null;
@@ -70,7 +70,7 @@ export default function Version({ busy, updating, onUpdating }: { busy: boolean;
     <div className={styles.version}>
       {/* While it is updated the button stays as it is, only with a wheel on it, so that nothing around it moves. */}
       {updating || (seen.behind > 0 && may("admin"))
-          ? <button className={updating ? styles.turning : styles.newer} disabled={busy || updating} aria-label={updating ? "버전업 중" : undefined} title={updating ? undefined : busy ? "백업이 끝난 뒤에 할 수 있습니다." : seen.commits.join("\n")} onClick={update}><span>버전업 ({seen.behind})</span></button>
+          ? <button className={updating ? styles.turning : styles.newer} disabled={busy || updating} aria-label={updating ? "버전업 중" : undefined} title={updating ? undefined : busy ? "백업이 끝난 뒤 가능" : seen.commits.join("\n")} onClick={update}><span>버전업 ({seen.behind})</span></button>
           : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전이 있는지 지금 확인" onClick={checkNow}><span>버전 {seen.number ?? "모름"}</span><span className={seen.error ? styles.off : styles.ok}>{seen.error ? "확인 못 함" : "최신"}</span></button>}
       {(updating ? note : said) && <p className={styles.note} role="status">{updating ? note : said}</p>}
     </div>

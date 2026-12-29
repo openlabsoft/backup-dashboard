@@ -9,9 +9,9 @@ import { ask } from "./ask";
 
 // What it looks for: the fields right below it.
 const ABOUT: Partial<Record<JobType, string>> = {
-  perforce: "이 PC에서 퍼포스의 주소, 서비스 이름, 실행 파일, 데이터 폴더를 찾아 아래 빈칸을 채웁니다",
-  gitea: "이 PC에서 Gitea의 실행 파일, 폴더, 설정 파일, 서비스 이름을 찾아 아래 빈칸을 채웁니다",
-  svn: "이 PC에서 SVN의 실행 파일과 저장소 폴더를 찾아 아래 빈칸을 채웁니다",
+  perforce: "이 PC에서 퍼포스의 주소, 서비스 이름, 실행 파일, 데이터 폴더를 찾아 자동 입력",
+  gitea: "이 PC에서 Gitea의 실행 파일, 폴더, 설정 파일, 서비스 이름을 찾아 자동 입력",
+  svn: "이 PC에서 SVN의 실행 파일과 저장소 폴더를 찾아 자동 입력",
 };
 
 type Other = { input: HTMLInputElement; value: string; label: string };
@@ -41,12 +41,12 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
     }
     setSeveral(null);
     setOthers(differ);
-    setSaid({ text: differ.length ? `찾은 것과 다르게 적힌 칸이 ${differ.length}개 있습니다. 적용을 누르면 찾은 것으로 바꿉니다.` : filled ? `이 PC에서 찾아 ${filled}칸을 채웠습니다. 맞는지 확인하세요.` : "찾았습니다. 이미 맞게 적혀 있습니다.", good: true });
+    setSaid({ text: differ.length ? `찾은 것과 다른 칸 ${differ.length}개. 적용하면 찾은 것으로 바뀜` : filled ? `${filled}칸 자동 입력 완료` : "찾음. 이미 같은 값", good: true });
     if (filled) onFilled();
   }, [onFilled]);
   function replace() {
     for (const o of others) fill(o.input, o.value);
-    setSaid({ text: `찾은 것으로 ${others.length}칸을 바꿨습니다. 저장을 누르면 끝납니다.`, good: true });
+    setSaid({ text: `${others.length}칸 변경 완료. 저장하면 적용`, good: true });
     setOthers([]);
     onFilled();
   }
@@ -56,7 +56,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
     try {
       const { found } = await ask<{ found: Found[] }>("/api/check/find", "POST", { type });
       if (found.length === 1) take(found[0]);
-      else if (found.length) { setSaid(null); setSeveral(found); } else if (!quiet) setSaid({ text: "이 PC에서 찾지 못했습니다. 직접 넣어 주세요.", good: false });
+      else if (found.length) { setSaid(null); setSeveral(found); } else if (!quiet) setSaid({ text: "이 PC에서 찾지 못함. 직접 입력 필요", good: false });
     } catch (e) {
       if (!quiet) setSaid({ text: (e as Error).message, good: false });
     }
@@ -77,7 +77,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
           <button type="button" className={form.primary} onClick={replace}>적용</button>
         </div>
       )}
-      {several && <Popup title="어느 것을 백업할까요?" sign="search" onClose={() => setSeveral(null)}><div className={styles.list}>{several.map((one) => <button key={one.title} type="button" onClick={() => take(one)}>{one.title}{one.values.source && one.values.source !== one.title && <small>{one.values.source}</small>}</button>)}</div></Popup>}
+      {several && <Popup title="백업할 대상 선택" sign="search" onClose={() => setSeveral(null)}><div className={styles.list}>{several.map((one) => <button key={one.title} type="button" onClick={() => take(one)}>{one.title}{one.values.source && one.values.source !== one.title && <small>{one.values.source}</small>}</button>)}</div></Popup>}
     </div>
   );
 }
@@ -108,7 +108,7 @@ function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boole
     }} />
   );
   return (
-    <div ref={line} className={styles.address} data-keep title="빈 곳을 누르면 주소를 직접 쓸 수 있습니다" onClick={(e) => { if (e.target === e.currentTarget) setTyped(at); }}>
+    <div ref={line} className={styles.address} data-keep title="빈 곳을 누르면 주소 직접 입력" onClick={(e) => { if (e.target === e.currentTarget) setTyped(at); }}>
       <button type="button" onClick={() => onGo("")}>이 PC</button>
       {steps(at).map((s) => <Fragment key={s.path}><i aria-hidden="true">›</i><button type="button" onClick={() => onGo(s.path)}>{s.name}</button></Fragment>)}
     </div>
@@ -178,8 +178,8 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
       <div className={`${styles.list} ${styles.folders}`} data-keep>
         {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
       </div>
-      {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없습니다." : files ? "비어 있습니다." : "안에 폴더가 없습니다."}</p>}
-      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>이 폴더 고르기</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "먼저 만들 곳을 고르세요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
+      {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
+      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>이 폴더 고르기</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
     </div></Popup>
   );
 }

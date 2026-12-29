@@ -27,7 +27,7 @@ const code = (e: unknown) => (e as NodeJS.ErrnoException).code ?? (e as Error).m
 function nearest(dir: string): string {
   for (let at = dir; ; at = path.dirname(at)) {
     if (existsSync(at)) return at;
-    if (path.dirname(at) === at) throw new Error(`드라이브나 공유 폴더를 찾을 수 없습니다: ${at}`);
+    if (path.dirname(at) === at) throw new Error(`드라이브나 공유 폴더를 찾을 수 없음: ${at}`);
   }
 }
 
@@ -38,7 +38,7 @@ async function writable(dir: string, what: string) {
     await fs.mkdir(probe);
     await fs.writeFile(path.join(probe, "test"), "test");
   } catch (e) {
-    throw new Error(`${what}에 쓸 수 없습니다: ${dir} (${code(e)})`);
+    throw new Error(`${what}에 쓸 수 없음: ${dir} (${code(e)})`);
   } finally {
     await fs.rm(probe, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
@@ -67,7 +67,7 @@ async function measure(job: Job, open: boolean) {
     }));
     count(Math.min(i + 32, files.length), files.length, "files");
   }
-  if (locked.length) throw new Error(`읽지 못하는 파일이 ${locked.length.toLocaleString("ko-KR")}개 있습니다. 다른 프로그램이 쓰고 있거나 권한이 없습니다: ${locked[0]}`);
+  if (locked.length) throw new Error(`읽지 못하는 파일이 ${locked.length.toLocaleString("ko-KR")}개 있음. 다른 프로그램이 쓰고 있거나 권한이 없음: ${locked[0]}`);
   return { size, files: files.length };
 }
 
@@ -84,18 +84,18 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     if (!work) return;
     const free = await freeAt(work);
     if (need === undefined || free >= need) return;
-    if (sure) throw new NoSpace(`저장할 위치의 용량이 모자랍니다. 필요한 용량 ${gb(need)}, 남은 용량 ${gb(free)}`);
-    notes.push(`남은 용량(${gb(free)})이 원본(${gb(need)})보다 작아서 모자랄 수 있습니다.`);
+    if (sure) throw new NoSpace(`저장할 위치의 용량이 모자람. 필요한 용량 ${gb(need)}, 남은 용량 ${gb(free)}`);
+    notes.push(`남은 용량(${gb(free)})이 원본(${gb(need)})보다 작아서 모자랄 수 있음`);
   };
   const whole = async (packed: boolean) => {
     const { size, files } = await measure(job, !server && job.type !== "svn");
     if (!known.full) await room(size, !packed);
-    notes.push(`원본은 파일 ${files.toLocaleString("ko-KR")}개, ${gb(size)}입니다.`);
+    notes.push(`원본은 파일 ${files.toLocaleString("ko-KR")}개, ${gb(size)}`);
   };
   const program = async (args: string[], what: string) => {
-    if (!existsSync(job.program)) throw new Error(`${what} 파일이 없습니다: ${job.program}`);
+    if (!existsSync(job.program)) throw new Error(`${what} 파일이 없음: ${job.program}`);
     const { code: ended, output } = await exec(job.program, args, { timeout: 30000 });
-    if (ended !== 0) throw new Error(`${what}이 실행되지 않습니다. ${output.slice(-200)}`.trim());
+    if (ended !== 0) throw new Error(`${what}이 실행되지 않음. ${output.slice(-200)}`.trim());
   };
 
   // What is not in here can only be done for real.
@@ -103,7 +103,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     latest: async () => { const said = await fetchLatest(job.source, job.skip, true); if (said) notes.push(said); },
     look: async () => {
       if (isRemote(job.type)) await testRemote(job);
-      else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`원본 폴더를 열 수 없습니다: ${job.source} (${code(e)})`); })).length) throw new Error("원본 폴더가 비어 있습니다.");
+      else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${code(e)})`); })).length) throw new Error("원본 폴더가 비어 있음");
       if (job.type === "perforce") await checkPerforce(job);
       if (job.type === "gitea") {
         checkSettings(job);
@@ -114,7 +114,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
         await writable(job.dest, "백업 파일 폴더");
       }
       if (needsTemp(job)) {
-        if (!job.tempDir) throw new Error("중간 저장 폴더가 비어 있습니다. 설정을 다시 저장하세요.");
+        if (!job.tempDir) throw new Error("중간 저장 폴더가 비어 있음. 설정 저장 필요");
         await writable(job.tempDir, "중간 저장 폴더");
       }
     },
@@ -126,7 +126,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       await serviceState(job.service!);
       if (!windows) return unixMay(job.service!);
       const { output } = await exec("whoami.exe", ["/groups"]);
-      if (!/S-1-16-(12288|16384)/.test(output)) throw new Error(`"${job.service}" 서비스를 끄고 켤 권한이 없습니다. 프로그램을 관리자 권한으로 켜야 합니다.`);
+      if (!/S-1-16-(12288|16384)/.test(output)) throw new Error(`"${job.service}" 서비스를 끄고 켤 권한이 없음. 프로그램을 관리자 권한으로 켜야 함`);
     },
     checkpoint: () => program(["-V"], "퍼포스 서버 프로그램"),
     dump: async () => {
@@ -139,25 +139,25 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     answer: async () => {
       if (isRemote(job.type)) return remoteAnswers(job);
       if (job.type === "gitea") await testHealth(job.healthUrl);
-      else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않습니다: ${job.address}`);
+      else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않음: ${job.address}`);
     },
     drive: async () => {
       if (job.drive!.s3) return testBucket(job.drive!.s3);
       await checkDrive(job);
       const about = await ask(job, `${DRIVE}/about?fields=storageQuota`).then((r) => r.json() as Promise<{ storageQuota?: { limit?: string; usage?: string } }>, (e) => { check(); return void console.error("quota not known", e); });
       const { limit, usage } = about?.storageQuota ?? {};
-      if (limit && known.size && Number(limit) - Number(usage) < known.size) notes.push(`구글 드라이브에 남은 용량이 ${gb(Math.max(0, Number(limit) - Number(usage)))}라서 모자랄 수 있습니다.`);
+      if (limit && known.size && Number(limit) - Number(usage) < known.size) notes.push(`구글 드라이브에 남은 용량이 ${gb(Math.max(0, Number(limit) - Number(usage)))}라서 모자랄 수 있음`);
     },
     ...(job.type === "folder" && job.drive?.files && { same: () => whole(false) }),
     ...(job.type === "svn" && {
       [job.drive ? "same" : "diff"]: async () => {
         await program(["--version", "-q"], exe("svnadmin"));
         const { repos } = await findRepos(job.source);
-        if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없습니다.");
+        if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없음");
         for (const [i, repo] of repos.entries()) {
           count(i, repos.length, "repos");
           const { code: ended, output } = await exec(job.program, ["lstxns", path.join(job.source, repo)]);
-          if (ended !== 0) throw new Error(`"${repo || path.basename(job.source)}" 저장소를 열 수 없습니다. ${output.slice(-200)}`);
+          if (ended !== 0) throw new Error(`"${repo || path.basename(job.source)}" 저장소를 열 수 없음. ${output.slice(-200)}`);
         }
       },
     }),
@@ -170,5 +170,5 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     else skip(id);
     await sleep(Math.max(0, SHOWN - (Date.now() - began)));
   }
-  return ["백업할 준비가 되었습니다. 저장한 것은 없습니다.", ...notes].join(" ");
+  return ["백업 준비 완료. 저장한 것은 없음", ...notes].join(". ");
 }

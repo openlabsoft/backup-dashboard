@@ -99,7 +99,7 @@ export class McpController {
   @All()
   async serve(@Req() req: Request, @Res() res: Response) {
     const level = keyLevel(req);
-    if (!level) return void res.status(401).json({ error: "MCP 열쇠가 맞지 않습니다. 대시보드 설정의 MCP에서 새로 만드세요." });
+    if (!level) return void res.status(401).json({ error: "MCP 열쇠가 맞지 않음. 대시보드 설정의 MCP에서 새로 만들기 가능" });
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) if (name !== "authorization" && name !== "cookie" && name !== "content-length" && typeof value === "string") headers.set(name, value);
     const gone = new AbortController();

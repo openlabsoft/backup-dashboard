@@ -12,9 +12,9 @@ export async function sendMail(m: MailWay, title: string, words: string) {
   } catch (e) {
     const { code, responseCode = 0 } = e as { code?: string; responseCode?: number };
     // The answer of the server can hold the address, never the password; still only what helps is told.
-    if (code === "EAUTH" && (responseCode < 400 || responseCode >= 500)) throw new Final(host === MAIL_HOST ? "구글이 로그인을 받아 주지 않았습니다. 메일 주소와 앱 비밀번호를 확인하세요. 구글 비밀번호를 바꾸면 앱 비밀번호도 새로 만들어야 합니다." : "메일 서버가 로그인을 받아 주지 않았습니다. 주소와 비밀번호를 확인하세요.");
-    if (responseCode >= 500) throw new Final(`메일 서버가 메일을 받지 않았습니다. (${responseCode})`);
-    throw new Error(`메일 서버에 연결할 수 없습니다. (${code ?? (responseCode || "응답 없음")})`);
+    if (code === "EAUTH" && (responseCode < 400 || responseCode >= 500)) throw new Final(host === MAIL_HOST ? "구글이 로그인을 거절함. 메일 주소 또는 앱 비밀번호 문제. 구글 비밀번호를 바꿨으면 앱 비밀번호도 새로 필요" : "메일 서버가 로그인을 거절함. 주소 또는 비밀번호 문제");
+    if (responseCode >= 500) throw new Final(`메일 서버가 메일을 받지 않음. (${responseCode})`);
+    throw new Error(`메일 서버에 연결할 수 없음. (${code ?? (responseCode || "응답 없음")})`);
   } finally {
     way.close();
   }

@@ -17,9 +17,9 @@ const madeAt = (name: string) => (name.match(/\d{8}-\d{6}(?=(\.zip)?$)/)?.[0] ??
 export type Marker = { jobId: string; type: string; source: string; snapshots: string[]; synced?: boolean; print?: string; of?: string }; // synced: there is a finished one that is kept equal; print: what the folder looked like for the backup named in `of`
 
 export async function openDest(job: Job): Promise<Marker> {
-  if (!diskThere(job.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없습니다.");
+  if (!diskThere(job.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
   await fs.mkdir(job.dest, { recursive: true }).catch((e: NodeJS.ErrnoException) => {
-    throw new Error(`저장할 위치를 열 수 없습니다: ${job.dest} (${e.code})`);
+    throw new Error(`저장할 위치를 열 수 없음: ${job.dest} (${e.code})`);
   });
   return readDest(job);
 }
@@ -32,16 +32,16 @@ export async function readDest(job: Job): Promise<Marker> {
     throw e;
   });
   if (text === null) {
-    if (existsSync(path.join(job.dest, WORK))) throw new Error(`저장할 위치에 ${WORK} 폴더가 이미 있습니다.`);
-    if (existsSync(path.join(job.dest, MIRROR))) throw new Error(`저장할 위치에 ${MIRROR} 폴더가 이미 있습니다.`);
-    if (existsSync(path.join(job.dest, WORK_ZIP))) throw new Error(`저장할 위치에 ${WORK_ZIP} 파일이 이미 있습니다.`);
+    if (existsSync(path.join(job.dest, WORK))) throw new Error(`저장할 위치에 ${WORK} 폴더가 이미 있음`);
+    if (existsSync(path.join(job.dest, MIRROR))) throw new Error(`저장할 위치에 ${MIRROR} 폴더가 이미 있음`);
+    if (existsSync(path.join(job.dest, WORK_ZIP))) throw new Error(`저장할 위치에 ${WORK_ZIP} 파일이 이미 있음`);
     return { jobId: job.id, type: job.type, source: job.source, snapshots: [] };
   }
   const marker = JSON.parse(text) as Marker;
   if (marker.jobId !== job.id) {
     // A deleted and re-added backup may take over its own old folders, nobody else's.
     const same = marker.type === job.type && fold(marker.source) === fold(job.source);
-    if (!same || (await read()).jobs.some((j) => j.id === marker.jobId)) throw new Error("저장할 위치를 다른 백업이 쓰고 있습니다.");
+    if (!same || (await read()).jobs.some((j) => j.id === marker.jobId)) throw new Error("저장할 위치를 다른 백업이 쓰고 있음");
   }
   marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && existsSync(path.join(job.dest, s))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));
   return { ...marker, jobId: job.id, type: job.type, source: job.source };

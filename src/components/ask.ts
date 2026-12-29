@@ -4,8 +4,8 @@ export class Unreachable extends Error {}
 // Asks the program for something. What went wrong comes back in words for the person, never in those of the browser.
 export async function ask<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(url, method === "GET" ? undefined : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).catch(() => null);
-  if (!r) throw new Unreachable("프로그램에 연결할 수 없습니다.");
+  if (!r) throw new Unreachable("프로그램에 연결할 수 없음");
   const answer = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(answer?.error ?? "처리하지 못했습니다.");
+  if (!r.ok) throw new Error(answer?.error ?? "처리 실패");
   return answer as T;
 }

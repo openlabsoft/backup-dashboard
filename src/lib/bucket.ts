@@ -60,7 +60,7 @@ async function piece(file: fs.FileHandle, from: number, size: number) {
   const body = Buffer.allocUnsafe(size);
   for (let got = 0; got < size; ) {
     const { bytesRead } = await file.read(body, got, size - got, from + got);
-    if (!bytesRead) throw new Error("올릴 파일을 끝까지 읽지 못했습니다.");
+    if (!bytesRead) throw new Error("올릴 파일을 끝까지 읽지 못함");
     got += bytesRead;
   }
   return body;
@@ -81,7 +81,7 @@ export async function upload(s3: S3, file: string, size: number, key: string, su
     }
     const step = Math.ceil(size / PARTS / PART) * PART
     const id = await patiently(() => to.begin(key, sum, size));
-    if (!id) throw new Error(`${cloudName({ s3 })}가 올릴 곳을 알려 주지 않았습니다.`);
+    if (!id) throw new Error(`${cloudName({ s3 })}가 올릴 곳을 알려 주지 않음`);
     try {
       const parts: string[] = [];
       for (let at = 0; at < size; at += step) {
@@ -103,7 +103,7 @@ export async function upload(s3: S3, file: string, size: number, key: string, su
 }
 export class Changed extends Error {
   constructor() {
-    super("올리는 동안 파일의 내용이 바뀌었습니다.");
+    super("올리는 동안 파일의 내용이 바뀜");
   }
 }
 
@@ -160,7 +160,7 @@ export async function removeOldInBucket(job: Job, set: string, phase: Phase): Pr
     return { note: "", count: 1 + kept.length };
   } catch (e) {
     console.error("old backups not removed", e);
-    return { note: ` 오래된 백업은 지우지 못했습니다. ${(e as Error).message}` };
+    return { note: `오래된 백업은 지우지 못함. ${(e as Error).message}` };
   }
 }
 
@@ -180,7 +180,7 @@ export async function saveZipToBucket(job: Job, zip: string, name: string, phase
     await phase("finish");
     b.files[""] = [size, sum, etag];
     b.done = true;
-    if (!(await whole(job, b))) throw new Error("올린 파일이 원본과 다릅니다.");
+    if (!(await whole(job, b))) throw new Error("올린 파일이 원본과 다름");
     commit();
     await note(job, b);
   } catch (e) {
@@ -193,9 +193,9 @@ export async function saveZipToBucket(job: Job, zip: string, name: string, phase
 // To choose from in the settings.
 export async function buckets(s3: S3): Promise<string[]> {
   const names = await patiently(() => (s3.kind === "azure" ? bucketsAzure : bucketsS3)(s3), 5000).catch((e) => {
-    throw e instanceof Denied && e.status === 403 && !/Key|Signature|Authentication/.test(e.code) ? new Error("이 키로는 목록을 볼 수 없습니다. 이름을 직접 적으세요.") : e;
+    throw e instanceof Denied && e.status === 403 && !/Key|Signature|Authentication/.test(e.code) ? new Error("이 키로는 목록을 볼 수 없음. 이름 직접 입력 필요") : e;
   });
-  if (!names.length) throw new Error("아직 만든 것이 없습니다. 먼저 만드세요.");
+  if (!names.length) throw new Error("만든 것이 없음");
   return names.sort();
 }
 
@@ -205,6 +205,6 @@ export async function testBucket(s3: S3): Promise<string> {
   await patiently(() => to.page(rootOf(s3), "", 1), 5000);
   const key = `${rootOf(s3)}.backup-dashboard-test-${randomUUID().slice(0, 8)}`;
   await patiently(() => to.put(key, Buffer.from("test")), 5000);
-  await patiently(() => to.remove(key), 5000).catch(() => { throw new Error("올릴 수는 있지만 지울 권한이 없습니다. 오래된 백업을 정리하려면 지우는 권한도 있어야 합니다."); });
+  await patiently(() => to.remove(key), 5000).catch(() => { throw new Error("올릴 수는 있지만 지울 권한이 없음. 오래된 백업 정리에 지우는 권한 필요"); });
   return "정상";
 }

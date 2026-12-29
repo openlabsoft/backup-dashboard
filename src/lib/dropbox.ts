@@ -27,32 +27,32 @@ async function ask(s3: S3, what: string, args: object, { body, content = !!body,
     headers: { authorization: `Bearer ${await passOf(s3)}`, ...(content ? { "dropbox-api-arg": plain(args), ...(body && { "content-type": "application/octet-stream" }) } : { "content-type": "application/json" }) },
   }).catch(() => {
     if (stop?.aborted) throw new Cancelled();
-    throw new Later(`${NAME}에 연결할 수 없습니다. 인터넷을 확인하세요.`);
+    throw new Later(`${NAME}에 연결할 수 없음. 인터넷 문제`);
   });
   if (r.ok) return r;
   const said = await r.text().catch(() => "");
   const code = /"error_summary":\s*"([^"]*?)\/?\.*"/.exec(said)?.[1] ?? "";
-  if (r.status === 401 && /missing_scope/.test(code)) throw new Denied(401, code, "드롭박스 앱에 권한이 빠졌습니다. 앱의 Permissions에서 files.metadata.read, files.content.read, files.content.write를 켜고 다시 연결하세요.");
+  if (r.status === 401 && /missing_scope/.test(code)) throw new Denied(401, code, "드롭박스 앱 권한 부족. 앱의 Permissions에서 files.metadata.read, files.content.read, files.content.write를 켠 뒤 다시 연결 필요");
   if (r.status === 401 && again) {
     forgetPass(s3); // it ended early
     return ask(s3, what, args, { body, content, timeout }, false);
   }
   if (r.status === 429 || r.status >= 500 || /too_many_(write_operations|requests)/.test(code)) {
     await sleep(Math.min(Number(r.headers.get("retry-after")) || 0, 300) * 1000);
-    throw new Later(`${NAME}가 응답하지 못했습니다. (${code || r.status})`);
+    throw new Later(`${NAME}가 응답하지 못함. (${code || r.status})`);
   }
-  if (/insufficient_space/.test(code)) throw new NoSpace(`${NAME}의 용량이 모자랍니다.`);
-  if (/disallowed_name|malformed_path/.test(code)) throw new Denied(400, code, `${NAME}가 받지 않는 파일 이름입니다: ${JSON.stringify(args).match(/"path":"\/?([^"]*)/)?.[1] ?? ""}. 압축 파일 하나로 올리거나, 그 폴더를 빼세요.`);
-  throw new Denied(/not_found/.test(code) ? 404 : r.status, `${code} ${/"correct_offset":\s*(\d+)/.exec(said)?.[1] ?? ""}`, r.status === 401 ? `${NAME}에 저장할 권한이 없습니다.` : `${NAME}가 거절했습니다. (${code || r.status})`);
+  if (/insufficient_space/.test(code)) throw new NoSpace(`${NAME}의 용량이 모자람`);
+  if (/disallowed_name|malformed_path/.test(code)) throw new Denied(400, code, `${NAME}가 받지 않는 파일 이름: ${JSON.stringify(args).match(/"path":"\/?([^"]*)/)?.[1] ?? ""}. 해결 방법은 압축 파일 하나로 올리기 또는 그 폴더 제외`);
+  throw new Denied(/not_found/.test(code) ? 404 : r.status, `${code} ${/"correct_offset":\s*(\d+)/.exec(said)?.[1] ?? ""}`, r.status === 401 ? `${NAME}에 저장할 권한이 없음` : `${NAME}가 거절함. (${code || r.status})`);
 }
 
-const jsonOf = async <T>(r: Response) => (await r.json().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊겼습니다.`); })) as T;
+const jsonOf = async <T>(r: Response) => (await r.json().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); })) as T;
 const missing = (e: unknown) => { if (e instanceof Denied && e.status === 404) return undefined; throw e; };
 
 export function talkDropbox(s3: S3): Talk {
   const sessions = new Map<string, { at: number; sum: Sum; all?: string }>();
   const infoOf = async (key: string) => jsonOf<Entry>(await ask(s3, "files/get_metadata", { path: at(key) }));
-  const same = (e: Entry, sum: string) => { if (e.content_hash !== sum) throw new Later("올린 파일이 원본과 다릅니다."); return sum; };
+  const same = (e: Entry, sum: string) => { if (e.content_hash !== sum) throw new Later("올린 파일이 원본과 다름"); return sum; };
   const commit = (key: string) => ({ path: at(key), mode: "overwrite", mute: true });
 
   return {
@@ -86,7 +86,7 @@ export function talkDropbox(s3: S3): Talk {
       }
       return { found, next: "" };
     },
-    get: async (key) => (await ask(s3, "files/download", { path: at(key) }, { content: true })).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊겼습니다.`); }),
+    get: async (key) => (await ask(s3, "files/download", { path: at(key) }, { content: true })).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }),
     head: async (key) => ({ etag: (await infoOf(key)).content_hash ?? "" }),
     async put(key, body) {
       if (key.endsWith("/")) {
@@ -130,7 +130,7 @@ export function talkDropbox(s3: S3): Talk {
         if (there?.content_hash === sum) return there;
         throw e;
       });
-      if (done.content_hash !== sum) throw new Denied(0, "", "올린 파일이 원본과 다릅니다.");
+      if (done.content_hash !== sum) throw new Denied(0, "", "올린 파일이 원본과 다름");
       sessions.delete(id);
       return sum;
     },

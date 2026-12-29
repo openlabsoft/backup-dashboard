@@ -32,7 +32,7 @@ export class CheckController {
     if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
     if (body.use === "drive") return { choices: await driveFolders(job) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
-    if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키를 먼저 넣으세요.");
+    if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키 필요");
     return { choices: (await buckets(s3)).map((name) => ({ value: name, text: name })) };
   }
 
@@ -89,30 +89,30 @@ export class CheckController {
         // What is typed in the form now, or the saved settings.
         const s3 = body.form ? bucketFields(body.form, jobs, job?.drive?.s3) : job?.drive?.s3;
         if (s3 && signsIn(s3)) {
-          if (!s3.accessKey || !s3.secretKey) throw new Error("저장하고 연결하기를 한 뒤 테스트할 수 있습니다.");
+          if (!s3.accessKey || !s3.secretKey) throw new Error("저장과 연결 후 테스트 가능");
           return testBucket(s3);
         }
-        if (!s3 || (!s3.region && s3.kind !== "azure") || !s3.bucket || !s3.accessKey || !s3.secretKey) throw new Error("저장할 곳과 키를 모두 넣으세요.");
+        if (!s3 || (!s3.region && s3.kind !== "azure") || !s3.bucket || !s3.accessKey || !s3.secretKey) throw new Error("저장할 곳과 키 모두 필요");
         return testBucket(s3);
       }
       case "prefix": {
         const prefix = text(value);
-        if (!prefix) throw new Error("백업 파일 이름을 입력하세요.");
+        if (!prefix) throw new Error("백업 파일 이름 필요");
         checkPrefix(prefix, jobs.filter((j) => j !== job));
         return "정상";
       }
       case "remote": {
         // What is typed in the form now, or the saved settings.
         if (!body.form) {
-          if (!job) throw new Error("없는 백업입니다.");
+          if (!job) throw new Error("없는 백업");
           return testRemote(job);
         }
         const remote = remoteFields(body.form);
-        if (remote.via === "docker" ? !remote.container : !remote.host) throw new Error(remote.via === "docker" ? "컨테이너 이름을 입력하세요." : "SSH 주소를 입력하세요.");
-        if (!remote.remotePath) throw new Error("서버 안의 위치를 입력하세요.");
+        if (remote.via === "docker" ? !remote.container : !remote.host) throw new Error(remote.via === "docker" ? "컨테이너 이름 필요" : "SSH 주소 필요");
+        if (!remote.remotePath) throw new Error("서버 안의 위치 필요");
         return testRemote({ type: body.form.type === "gitlab" ? "gitlab" : "forgejo", ...remote });
       }
-      default: throw new Error("처리하지 못했습니다.");
+      default: throw new Error("처리 실패");
     }
   }
 }

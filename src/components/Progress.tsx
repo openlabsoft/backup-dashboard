@@ -153,8 +153,8 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   } else if (left > 0 && (job.status === "queued" || job.next === job.calm)) { // only when one really begins then
     const booked = job.status === "queued", what = job.trying ? "시험 백업" : "백업";
     tone = styles.running;
-    text = <><b>{booked ? `${left}초 뒤에 ${what}을 시작합니다` : `${left}초 뒤에 백업을 시작합니다`}</b> <span className={styles.soft}>{booked ? "예약해 두었습니다. 그만두려면 \"취소\"를 누르세요."
-      : "꺼져 있는 동안 놓친 백업입니다. 그냥 두면 됩니다."}</span></>;
+    text = <><b>{booked ? `${left}초 뒤 ${what} 시작` : `${left}초 뒤 백업 시작`}</b> <span className={styles.soft}>{booked ? "예약됨. \"취소\"로 중지 가능"
+      : "꺼져 있는 동안 놓친 백업. 자동 실행"}</span></>;
   } else if (job.status === "queued") {
     // It says so at the name.
   } else if (trial?.ok) {
@@ -163,14 +163,14 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   } else if (stopped >= 0) {
     const list = steps(job);
     tone = styles.failed;
-    text = <><b>{trial && "시험 백업: "}{list.length}단계 중 <b>{stopped + 1}단계</b> "{list[stopped].name}"에서 멈췄습니다</b> · {trial?.message ?? last?.message ?? job.detail}</>;
+    text = <><b>{trial && "시험 백업: "}{list.length}단계 중 <b>{stopped + 1}단계</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> · {trial?.message ?? last?.message ?? job.detail}</>;
     at = trial?.at ?? last?.at;
   } else if (trial) { // before its first step
     tone = styles.failed;
     text = <><b>시험 백업 실패</b> · {trial.message}</>;
     at = trial.at;
   } else if (isFirst(job) && !job.detail) {
-    text = <b>{`설정이 끝났습니다. ${job.next ? `첫 백업은 ${time(job.next)}에 합니다` : "자동 백업은 꺼져 있습니다"}`}</b>;
+    text = <b>{`설정 완료. ${job.next ? `첫 백업 ${time(job.next)}` : "자동 백업 꺼짐"}`}</b>;
   } else if (!hidden && job.detail && job.status !== "cancelled") {
     tone = ["failed", "retry", "late", "disconnected", "space"].includes(job.status) ? styles.failed : "";
     text = job.detail;

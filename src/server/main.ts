@@ -18,21 +18,21 @@ async function main() {
   app.use((req: Request, res: Response, next: NextFunction) => {
     // Another website can send a form here, but not JSON.
     const json = req.method === "GET" || req.method === "HEAD" || (req.headers["content-type"] ?? "").startsWith("application/json");
-    if (!isOwn(req) || !json) return void res.status(403).json({ error: "이 대시보드의 화면에서만 쓸 수 있습니다." });
+    if (!isOwn(req) || !json) return void res.status(403).json({ error: "이 대시보드의 화면에서만 사용 가능" });
     const here = isHere(req);
-    if (!here && !isOpen()) return void res.status(403).json({ error: "대시보드가 켜진 PC에서만 쓸 수 있습니다." });
+    if (!here && !isOpen()) return void res.status(403).json({ error: "대시보드가 켜진 PC에서만 사용 가능" });
     const api = req.path.toLowerCase().replace(/\/+$/, "");
     // Coming back from Kakao the browser leaves the cookie out; that has a secret of its own in the address.
     // MCP has a key of its own instead of the cookie: mcp.controller.ts looks at it.
     const free = api === "/api/mcp" || api === "/api/login" || api === "/api/signup" || (here && req.method === "GET" && api === "/api/notify/kakao");
     if (api.startsWith("/api") && !free) {
       const who = member(req);
-      if (!who) return void res.status(401).json({ error: "로그인하세요." });
-      if (!atLeast(who, needs(req.method, api))) return void res.status(403).json({ error: "이 일을 할 권한이 없습니다. 관리자에게 말하세요." });
+      if (!who) return void res.status(401).json({ error: "로그인 필요" });
+      if (!atLeast(who, needs(req.method, api))) return void res.status(403).json({ error: "권한 없음" });
     }
     if (!here) {
       // Google and Kakao come back to the address of the PC itself.
-      if (api.endsWith("/connect")) return void res.status(403).json({ error: "구글과 카카오 연결은 대시보드가 켜진 PC에서 http://localhost 주소로 열고 하세요." });
+      if (api.endsWith("/connect")) return void res.status(403).json({ error: "구글과 카카오 연결은 대시보드가 켜진 PC의 http://localhost 주소에서만 가능" });
     }
     if (req.path.startsWith("/api/")) res.setHeader("cache-control", "no-store");
     next();
@@ -59,7 +59,7 @@ async function main() {
       open = next;
     } catch (e) {
       await listen(open);
-      throw new Error(`포트 ${port}을 열지 못했습니다. (${(e as NodeJS.ErrnoException).code})`);
+      throw new Error(`포트 ${port}을 열지 못함. (${(e as NodeJS.ErrnoException).code})`);
     }
   };
   await app.init();

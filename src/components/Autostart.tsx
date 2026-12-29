@@ -45,17 +45,17 @@ export default function Autostart() {
           자동 시작 {on === null ? "확인 중" : on ? "켜짐" : "꺼짐"}
         </label>
       </div>
-      {on === false && !busy && <p className={styles.failed}>꺼져 있어서 PC를 껐다 켜면 자동 백업도 되지 않습니다.</p>}
+      {on === false && !busy && <p className={styles.failed}>꺼짐. PC를 껐다 켜면 자동 백업도 안 됨</p>}
       <div className={styles.about}>
-        {pc ? <p>켜 두면 PC가 켜질 때 대시보드가 바로 저절로 켜집니다. 윈도우에 로그인하지 않아도 됩니다.</p> : <p>켜 두면 PC가 켜질 때 대시보드가 저절로 켜집니다.</p>}
+        {pc ? <p>PC가 켜질 때 대시보드 자동 시작. 윈도우 로그인 불필요</p> : <p>PC가 켜질 때 대시보드 자동 시작</p>}
         <ul>
-          <li>대시보드가 켜지고 1분 동안은 서버가 다 켜지기를 기다리느라 백업을 시작하지 않습니다. 꺼져 있는 동안 놓친 백업과 그 사이에 누른 지금 백업은 1분이 지나면 시작합니다.</li>
-          <li>대시보드가 꺼져 있으면 자동 백업도 되지 않으니, 서버 PC에서는 켜 두는 것이 좋습니다.</li>
-          {pc ? <><li>바꿀 때 윈도우가 허용할지 묻습니다. &quot;예&quot;를 누르세요. 창이 안 보이면 작업 표시줄에서 깜빡이는 방패 모양을 누르세요.</li>
-          <li>저절로 켜진 대시보드는 시스템 계정으로 돌아서 다른 PC의 공유 폴더나 G: 같은 구글 드라이브 연결 드라이브는 쓰지 못할 수 있습니다.</li></> : <li>지금 대시보드를 켠 계정으로 켜집니다. 퍼포스나 Gitea처럼 서비스를 끄고 켜는 백업은 sudo로 켠 다음 여기서 등록하세요.</li>}
+          <li>대시보드가 켜진 뒤 1분 동안은 서버가 켜지는 시간으로 두고 백업을 시작하지 않음. 놓친 백업과 그 사이에 누른 지금 백업은 1분 뒤 시작</li>
+          <li>대시보드가 꺼져 있으면 자동 백업 안 됨. 서버 PC는 켜 두는 것을 권장</li>
+          {pc ? <><li>바꿀 때 윈도우 허용 창이 뜸. &quot;예&quot;를 눌러야 적용. 창이 안 보이면 작업 표시줄에서 깜빡이는 방패 모양에 있음</li>
+          <li>자동 시작된 대시보드는 시스템 계정으로 실행. 다른 PC의 공유 폴더나 G: 같은 구글 드라이브 연결 드라이브는 못 쓸 수 있음</li></> : <li>지금 대시보드를 켠 계정으로 실행. 퍼포스나 Gitea처럼 서비스를 끄고 켜는 백업은 sudo로 켠 상태에서 등록 필요</li>}
         </ul>
       </div>
-      {(busy || said) && <p className={busy ? styles.soft : said!.good ? styles.ok : styles.failed} role="status">{busy ? (pc ? "윈도우의 허용 창에서 \"예\"를 누르세요." : "등록하는 중입니다.") : said!.text}</p>}
+      {(busy || said) && <p className={busy ? styles.soft : said!.good ? styles.ok : styles.failed} role="status">{busy ? (pc ? "윈도우 허용 창에서 \"예\" 대기 중" : "등록 중") : said!.text}</p>}
     </div>
   );
 }

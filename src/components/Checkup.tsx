@@ -91,7 +91,7 @@ export function Faults({ problems, onOpen }: { problems: string[]; onOpen?: () =
   return (
     <div className={styles.faults} role="status">
       <div>
-        <b>설정에 잘못된 곳이 {problems.length}개 있어요. 설정을 확인하고 다시 저장해 주세요.</b>
+        <b>잘못된 설정 {problems.length}개</b>
         <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
       </div>
       {onOpen && <button type="button" onClick={onOpen}>설정 고치기</button>}

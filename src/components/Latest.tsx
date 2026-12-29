@@ -22,10 +22,10 @@ export default function Latest({ saved, at }: { saved: boolean; at: string }) {
   if (!git && !svn && on === "no") return <input type="hidden" name="latest" value="no" />;
   return (
     <div className={styles.ignored}>
-      <p><b>{itself ? (git ? "깃 폴더인 것 같습니다." : "SVN 폴더인 것 같습니다.") : git && svn ? `안에 깃 폴더 ${git}개, SVN 폴더 ${svn}개가 있습니다.` : git ? `안에 깃 폴더 ${git}개가 있습니다.` : svn ? `안에 SVN 폴더 ${svn}개가 있습니다.` : "깃, SVN 폴더"}</b>{(git || svn) ? " " + "추가로 지원하는 기능이 있습니다. 최신으로 받고 백업할 수 있어요." : null}</p>
+      <p><b>{itself ? (git ? "깃 폴더 감지" : "SVN 폴더 감지") : git && svn ? `하위 깃 폴더 ${git}개, SVN 폴더 ${svn}개 감지` : git ? `하위 깃 폴더 ${git}개 감지` : svn ? `하위 SVN 폴더 ${svn}개 감지` : "깃, SVN 폴더"}</b>{(git || svn) ? " " + "추가 지원 기능: 최신으로 받고 백업" : null}</p>
       <div className={styles.ways} role="radiogroup" aria-label="깃, SVN 폴더">
-        <Card group="latest" value="no" name="그대로 백업" about="지금 있는 그대로 백업합니다." can checked={on === "no"} onPick={() => setOn("no")} />
-        <Card group="latest" value="yes" name="최신으로 받고 백업" about="백업할 때마다 먼저 최신으로 받습니다. 아직 올리지 않은 작업이 있거나 받을 수 없는 곳은 건드리지 않고 그대로 백업합니다." can checked={on === "yes"} onPick={() => setOn("yes")} />
+        <Card group="latest" value="no" name="그대로 백업" about="지금 있는 그대로 백업" can checked={on === "no"} onPick={() => setOn("no")} />
+        <Card group="latest" value="yes" name="최신으로 받고 백업" about="백업할 때마다 먼저 최신으로 받음. 아직 올리지 않은 작업이 있거나 받을 수 없는 곳은 그대로 백업" can checked={on === "yes"} onPick={() => setOn("yes")} />
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ export default function Themes() {
   const chosen = useSyncExternalStore(theme.subscribe, theme.get);
   return (
     <>
-      <p className={styles.soft}>누르면 바로 바뀝니다. 이 브라우저에만 저장됩니다.</p>
+      <p className={styles.soft}>누르면 바로 적용. 이 브라우저에만 저장</p>
       <div className={look.all} role="radiogroup" aria-label="테마">
         {THEMES.map((t) => (
           <label key={t.id} className={look.one}>

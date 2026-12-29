@@ -40,36 +40,36 @@ const OF: Record<JobType, string> = { folder: "폴더", perforce: "서버 데이
 
 // What arrives in Drive, for each kind and way of backing up and of uploading. The rest of the page only names them.
 const file = (type: JobType, method: string) => (type === "forgejo" ? "Forgejo가 만든 압축 파일(.zip)을" : method === "dump" ? "Gitea가 만든 압축 파일(.zip)을" : method === "copy" ? `${OF[type]} 전체를 압축하지 않고 .zip 파일로 묶어서, 그 파일을` : `${OF[type]} 전체를 압축한 .zip 파일을`);
-const inside = (type: JobType, method: string) => (type === "gitlab" ? "GitLab이 만든 백업 파일과, 설정과 비밀키 파일을 날짜 폴더 하나에 넣어 올립니다."
-  : type === "svn" ? (method === "dump" ? "저장소마다 만든 덤프 파일과 설정을 날짜 폴더 하나에 넣어 올립니다." : "저장소를 모두 날짜 폴더 하나에 넣어, 있는 그대로 올립니다.")
-  : method === "checkpoint" ? "체크포인트 파일과 서버 파일을 날짜 폴더 하나에 넣어, 있는 그대로 올립니다." : `${OF[type]}를 압축하거나 묶지 않고, 폴더와 파일을 있는 그대로 하나씩 올립니다.`);
+const inside = (type: JobType, method: string) => (type === "gitlab" ? "GitLab이 만든 백업 파일과, 설정과 비밀키 파일을 날짜 폴더 하나에 넣어 올림"
+  : type === "svn" ? (method === "dump" ? "저장소마다 만든 덤프 파일과 설정을 날짜 폴더 하나에 넣어 올림" : "저장소를 모두 날짜 폴더 하나에 넣어, 있는 그대로 올림")
+  : method === "checkpoint" ? "체크포인트 파일과 서버 파일을 날짜 폴더 하나에 넣어, 있는 그대로 올림" : `${OF[type]}를 압축하거나 묶지 않고, 폴더와 파일을 있는 그대로 하나씩 올림`);
 const WAYS: Record<string, string> = { whole: "통으로 올리기", split: "분할해서 올리기", files: "폴더 그대로 올리기" };
 function explain(type: JobType, method: string, upload: string, bucket = false): string[] {
-  const direct = type === "folder" ? ["이 PC에 사본을 만들지 않고 원본에서 바로 올립니다. 올리는 동안 내용이 계속 바뀌는 파일이 있으면 실패할 수 있습니다."] : [];
+  const direct = type === "folder" ? ["이 PC에 사본을 만들지 않고 원본에서 바로 올림. 올리는 동안 내용이 계속 바뀌는 파일이 있으면 실패할 수 있음"] : [];
   if (method === "sync") return [
     ...direct,
-    "드라이브에 폴더 하나를 두고, 백업할 때마다 원본과 같아지도록 바뀐 파일만 올립니다.",
-    "압축하거나 묶지 않아서 원래와 똑같은 모양의 폴더로 보입니다.",
-    "파일이 수천 개면 처음 올릴 때 오래 걸립니다.",
-    bucket ? "중간에 멈추면 다음 백업 때 이어서 올립니다." : "올리는 동안에는 이름 앞에 \"(올리는 중)\"이 붙습니다. 중간에 멈추면 다음 백업 때 이어서 올립니다.",
+    "드라이브에 폴더 하나를 두고, 백업할 때마다 원본과 같아지도록 바뀐 파일만 올림",
+    "압축하거나 묶지 않아서 원래와 똑같은 모양의 폴더로 표시",
+    "파일이 수천 개면 처음 올릴 때 오래 걸림",
+    bucket ? "중간에 멈추면 다음 백업 때 이어서 올림" : "올리는 동안에는 이름 앞에 \"(올리는 중)\" 표시. 중간에 멈추면 다음 백업 때 이어서 올림",
   ];
   if (upload === "files") return [
     inside(type, method),
     ...direct,
-    "드라이브에는 폴더로 보이고, 안에 있는 파일 하나만 열어 보거나 받을 수도 있습니다.",
-    bucket ? "파일이 수천 개면 처음 올릴 때 오래 걸립니다. 두 번째부터는 바뀐 파일만 올리고, 나머지는 저장소 안에서 복사해서 빠릅니다." : "파일이 수천 개면 처음 올릴 때 오래 걸립니다. 보관 개수가 찬 뒤에는 가장 오래된 백업에서 바뀐 파일만 새로 올려 빨라집니다.",
-    bucket ? "중간에 멈추면 다음 백업 때 이어서 올립니다." : "중간에 멈추면 이름 앞에 \"(올리는 중)\"이 붙은 채 남고, 다음 백업 때 이어서 올립니다.",
+    "드라이브에는 폴더로 표시. 안에 있는 파일 하나만 열거나 받는 것도 가능",
+    bucket ? "파일이 수천 개면 처음 올릴 때 오래 걸림. 두 번째부터는 바뀐 파일만 올리고, 나머지는 저장소 안에서 복사해서 빠름" : "파일이 수천 개면 처음 올릴 때 오래 걸림. 보관 개수가 찬 뒤에는 가장 오래된 백업에서 바뀐 파일만 새로 올려 빨라짐",
+    bucket ? "중간에 멈추면 다음 백업 때 이어서 올림" : "중간에 멈추면 이름 앞에 \"(올리는 중)\"이 붙은 채 남고, 다음 백업 때 이어서 올림",
   ];
   if (upload === "split") return [
-    `${file(type, method)} 아래에 정한 용량씩 잘라서 여러 개로 올립니다. 정한 용량보다 작으면 자르지 않습니다.`,
-    "드라이브에는 이름 끝에 .001, .002처럼 번호가 붙은 파일들로 보입니다.",
-    "되살릴 때는 모두 내려받아 하나로 이어 붙인 뒤 풀어야 합니다. 하나라도 없으면 되살릴 수 없습니다.",
+    `${file(type, method)} 아래에 정한 용량씩 잘라서 여러 개로 올림. 정한 용량보다 작으면 자르지 않음`,
+    "드라이브에는 이름 끝에 .001, .002처럼 번호가 붙은 파일들로 표시",
+    "되살릴 때는 모두 내려받아 하나로 이어 붙인 뒤 풀기 필요. 하나라도 없으면 복구 불가",
   ];
   return [
-    `${file(type, method)} 자르지 않고 하나로 올립니다. 올리면서 또 압축하지는 않습니다.`,
-    "드라이브에는 파일 하나로 보입니다. 안의 내용은 내려받아서 풀어야 볼 수 있습니다.",
-    ...(method === "copy" ? ["압축하지 않으므로 크기는 원래 폴더와 거의 같습니다."] : []),
-    "받을 파일이 하나뿐이라 되살리기 쉽습니다. 보통은 이것을 고르면 됩니다.",
+    `${file(type, method)} 자르지 않고 하나로 올림. 올리면서 추가 압축 없음`,
+    "드라이브에는 파일 하나로 표시. 안의 내용은 내려받아서 풀어야 볼 수 있음",
+    ...(method === "copy" ? ["압축하지 않으므로 크기는 원래 폴더와 거의 같음"] : []),
+    "받을 파일이 하나뿐이라 되살리기 쉬움. 기본 추천",
   ];
 }
 
@@ -97,7 +97,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
 
   async function connect() {
     const value = (name: string) => box.current!.querySelector<HTMLInputElement>(`[name=${name}]`)!.value.trim();
-    if (!saved || value("clientId") !== saved.clientId || value("clientSecret")) return setNote("먼저 저장을 누른 뒤, 설정을 다시 열어 연결하세요.");
+    if (!saved || value("clientId") !== saved.clientId || value("clientSecret")) return setNote("저장한 뒤 설정을 다시 열면 연결 가능");
     setNote("");
     const page = window.open("", "_blank"); // opened before waiting, or the browser blocks it
     try {
@@ -105,8 +105,8 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
       if (page) {
         page.opener = null;
         page.location.replace(url);
-        setNote("새 창에서 구글에 로그인하고 허용하세요.");
-      } else setNote("새 창이 막혔습니다. 브라우저에서 이 페이지의 팝업을 허용하고 다시 누르세요.");
+        setNote("새 창에서 구글 로그인과 허용 대기 중");
+      } else setNote("새 창 차단됨. 브라우저에서 이 페이지의 팝업 허용 필요");
     } catch (e) {
       page?.close();
       setNote((e as Error).message);
@@ -138,7 +138,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
           {lent && lent.connection === "ok" && connection !== "ok" ? <p className={styles.ok}>저장하면 다른 백업의 연결을 같이 씀</p> : <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}</p>}
           {note && <p className={styles.example} role="status">{note}</p>}
         </div>
-        <p className={styles.soft}>구글 클라우드에서 앱의 게시 상태가 &quot;테스트&quot;이면 연결이 7일 만에 끊깁니다. <a href={AUDIENCE} target="_blank" rel="noopener noreferrer">대상 화면</a>에서 &quot;앱 게시&quot;를 눌러 &quot;프로덕션&quot;으로 바꾼 뒤 구글 연결을 누르세요. 회사 계정의 &quot;내부&quot; 앱은 괜찮습니다.</p>
+        <p className={styles.soft}>구글 클라우드에서 앱의 게시 상태가 &quot;테스트&quot;이면 연결이 7일 만에 끊김. <a href={AUDIENCE} target="_blank" rel="noopener noreferrer">대상 화면</a>의 &quot;앱 게시&quot;로 &quot;프로덕션&quot;으로 바꾼 뒤 구글 연결 필요. 회사 계정의 &quot;내부&quot; 앱은 해당 없음</p>
       </div>
       {/* Every kind has fields of its own; another one starts empty. */}
       {kind && <div className={styles.fields} key={kind}>
@@ -155,8 +155,8 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         {asks.bucket && <CheckField text={asks.bucket} example="찾아보기를 누르면 만들어 둔 것이 나옴" name="s3Bucket" defaultValue={kept?.bucket} use="s3" job={job.id} autoComplete="off" spellCheck={false}><Choose use="s3" into="s3Bucket" title={asks.bucket} job={job.id} /></CheckField>}
         {(kind === "onedrive" || kind === "dropbox") ? <>
           <SignAt job={job} kind={kind} connection={connection} />
-          <CheckField text="안에 만들 폴더" example="비워 두면 맨 위에 저장. 없으면 저절로 만듦" name="s3Prefix" defaultValue={kept ? kept.prefix : "backup"} use="s3" job={job.id} stamp={connection} autoComplete="off" spellCheck={false} />
-        </> : <label><Caption text="안에 만들 폴더" example="비워 두면 맨 위에 저장. 없으면 저절로 만듦" /><input name="s3Prefix" defaultValue={kept?.prefix} autoComplete="off" spellCheck={false} /></label>}
+          <CheckField text="안에 만들 폴더" example="비워 두면 맨 위에 저장. 없으면 자동 생성" name="s3Prefix" defaultValue={kept ? kept.prefix : "backup"} use="s3" job={job.id} stamp={connection} autoComplete="off" spellCheck={false} />
+        </> : <label><Caption text="안에 만들 폴더" example="비워 두면 맨 위에 저장. 없으면 자동 생성" /><input name="s3Prefix" defaultValue={kept?.prefix} autoComplete="off" spellCheck={false} /></label>}
       </div>}
       <div hidden={!drive && !kind}>
       <div className={styles.pair}>

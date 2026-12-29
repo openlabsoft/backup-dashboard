@@ -30,13 +30,13 @@ const PARTS: [string, (keyof Job)[]][] = [
 function changes(old: Job, job: Job) {
   const same = (key: keyof Job) => JSON.stringify(old[key] ?? "") === JSON.stringify(job[key] ?? "");
   const parts = PARTS.filter(([, keys]) => !keys.every(same)).map(([word]) => word);
-  if (old.draft && !job.draft) return "설정을 마쳤습니다.";
-  return parts.length ? `설정을 바꿨습니다. (${parts.join(", ")})` : "";
+  if (old.draft && !job.draft) return "설정 완료";
+  return parts.length ? `설정 변경 (${parts.join(", ")})` : "";
 }
 
 async function find(id: string) {
   const job = (await read()).jobs.find((j) => j.id === id);
-  if (!job) throw new Error("없는 백업입니다.");
+  if (!job) throw new Error("없는 백업");
   return job;
 }
 
@@ -51,12 +51,12 @@ export class JobsController {
   @HttpCode(200)
   async add(@Body() body: Record<string, unknown> = {}) {
     const type = body.type as JobType;
-    if (!Object.hasOwn(DRAFTS, type)) throw new Error("백업 종류를 고르세요.");
+    if (!Object.hasOwn(DRAFTS, type)) throw new Error("백업 종류 필요");
     const id = randomUUID();
     await update((d) => {
       const all = [...d.jobs, ...(d.trash ?? []).map((t) => t.job)]; // out of the trash it wants its name back
       const name = free(DRAFTS[type], all.map((j) => j.name), NUMBERED[type]);
-      addAct(d, { id, name }, "새로 추가했습니다.");
+      addAct(d, { id, name }, "새로 추가");
       d.jobs.push({ type, name, prefix: free(FIRST[type], [...starts(all).values()]), source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: true });
     });
     return { id };
@@ -67,20 +67,20 @@ export class JobsController {
   async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     await update((d) => {
       const i = d.jobs.findIndex((j) => j.id === id);
-      if (i < 0) throw new Error("없는 백업입니다.");
+      if (i < 0) throw new Error("없는 백업");
       const old = d.jobs[i];
       const scheduledFrom = new Date().toISOString();
       if (typeof body.enabled === "boolean") {
-        if (old.enabled !== body.enabled) addAct(d, old, `자동 백업을 ${body.enabled ? "켰습니다" : "껐습니다"}.`);
+        if (old.enabled !== body.enabled) addAct(d, old, `자동 백업을 ${body.enabled ? "켜짐" : "꺼짐"}.`);
         Object.assign(old, { enabled: body.enabled, scheduledFrom });
         return;
       }
-      if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
+      if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
       if (body.rename !== undefined) {
         const name = text(body.rename).slice(0, 80);
-        if (!name) throw new Error("이름을 입력하세요.");
+        if (!name) throw new Error("이름 필요");
         if (name === old.name) return;
-        addAct(d, { ...old, name }, `이름을 바꿨습니다. (전에는 ${old.name})`);
+        addAct(d, { ...old, name }, `이름 변경 (전에는 ${old.name})`);
         // Files in a cloud that are still called after the backup keep the name they have.
         Object.assign(old, { name, ...(old.drive && old.prefix === undefined && { prefix: starts(d.jobs).get(id) }) });
         return;
@@ -101,10 +101,10 @@ export class JobsController {
   @Delete(":id")
   async remove(@Param("id") id: string) {
     await update((d) => {
-      if (shared.active.has(id)) throw new Error("백업 중에는 삭제할 수 없습니다.");
+      if (shared.active.has(id)) throw new Error("백업 중에는 삭제 불가");
       const job = d.jobs.find((j) => j.id === id);
-      if (!job) throw new Error("없는 백업입니다.");
-      addAct(d, job, "삭제해서 휴지통으로 옮겼습니다.");
+      if (!job) throw new Error("없는 백업");
+      addAct(d, job, "삭제해서 휴지통으로 이동");
       d.trash = [{ job, state: d.state[id], log: d.logs?.[id], at: new Date().toISOString() }, ...(d.trash ?? [])];
       d.jobs = d.jobs.filter((j) => j.id !== id);
       delete d.state[id];
@@ -121,16 +121,16 @@ export class JobsController {
   async restore(@Param("id") id: string) {
     await update((d) => {
       const found = d.trash?.find((t) => t.job.id === id);
-      if (!found) throw new Error("휴지통에 없는 백업입니다.");
+      if (!found) throw new Error("휴지통에 없는 백업");
       const { job, state, log } = found;
       const other = clash(job, d.jobs);
-      if (other) throw new Error(`"${other.name}" 백업이 같은 저장할 위치를 쓰고 있어 되살릴 수 없습니다.`);
+      if (other) throw new Error(`"${other.name}" 백업이 같은 저장할 위치를 쓰고 있어 복구 불가`);
       if (job.prefix) checkPrefix(job.prefix, d.jobs);
       d.jobs.push({ ...job, scheduledFrom: new Date().toISOString() });
       if (state) d.state[id] = state;
       if (log) (d.logs ??= {})[id] = log;
       d.trash = d.trash!.filter((t) => t !== found);
-      addAct(d, job, "휴지통에서 되살렸습니다.");
+      addAct(d, job, "휴지통에서 복구");
     });
     return OK;
   }
@@ -140,9 +140,9 @@ export class JobsController {
   async erase(@Param("id") id: string) {
     await update((d) => {
       const found = d.trash?.find((t) => t.job.id === id);
-      if (!found) throw new Error("휴지통에 없는 백업입니다.");
+      if (!found) throw new Error("휴지통에 없는 백업");
       d.trash = d.trash!.filter((t) => t !== found);
-      addAct(d, found.job, "휴지통에서 완전히 지웠습니다.");
+      addAct(d, found.job, "휴지통에서 완전히 삭제");
     });
     await removeHistory(id).catch((e) => console.error("log not removed", e));
     return OK;
@@ -153,7 +153,7 @@ export class JobsController {
   async eraseAll() {
     const gone = await update((d) => {
       const all = d.trash ?? [];
-      if (all.length) addAct(d, null, `휴지통을 비웠습니다. (${all.length}개)`);
+      if (all.length) addAct(d, null, `휴지통 비움 (${all.length}개)`);
       d.trash = [];
       return all.map((t) => t.job.id);
     });
@@ -165,10 +165,10 @@ export class JobsController {
   @HttpCode(200)
   async run(@Param("id") id: string) {
     const job = await find(id);
-    if (job.draft) throw new Error("설정에 빈칸이 있습니다.");
-    if (shared.active.has(id)) throw new Error("이미 백업 중입니다.");
-    if (!shared.updating) await update((d) => addAct(d, job, "지금 백업을 눌렀습니다.")); // before the backup, which can end at once
-    if (!(await start(id))) throw new Error("이미 백업 중입니다.");
+    if (job.draft) throw new Error("설정에 빈칸이 있음");
+    if (shared.active.has(id)) throw new Error("이미 백업 중");
+    if (!shared.updating) await update((d) => addAct(d, job, "지금 백업 누름")); // before the backup, which can end at once
+    if (!(await start(id))) throw new Error("이미 백업 중");
     return OK;
   }
 
@@ -177,8 +177,8 @@ export class JobsController {
   @HttpCode(200)
   async try(@Param("id") id: string) {
     const job = await find(id);
-    if (job.draft) throw new Error("설정에 빈칸이 있습니다.");
-    if (!tryOut(id)) throw new Error("이미 백업 중입니다.");
+    if (job.draft) throw new Error("설정에 빈칸이 있음");
+    if (!tryOut(id)) throw new Error("이미 백업 중");
     return OK;
   }
 
@@ -186,7 +186,7 @@ export class JobsController {
   @HttpCode(200)
   async cancel(@Param("id") id: string) {
     const job = await find(id);
-    if (shared.runs.has(id) && !shared.runs.get(id)!.abort.signal.aborted && !shared.runs.get(id)!.final) await update((d) => addAct(d, job, "취소를 눌렀습니다."));
+    if (shared.runs.has(id) && !shared.runs.get(id)!.abort.signal.aborted && !shared.runs.get(id)!.final) await update((d) => addAct(d, job, "취소 누름"));
     await cancel(id);
     return OK;
   }
@@ -196,7 +196,7 @@ export class JobsController {
   @HttpCode(200)
   async connect(@Param("id") id: string, @Headers("host") host: string) {
     const job = await find(id);
-    if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
+    if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
     return { url: beginLogin(job, host.split(":")[1] ?? "80") };
   }
 
@@ -205,7 +205,7 @@ export class JobsController {
   @HttpCode(200)
   async signin(@Param("id") id: string) {
     const job = await find(id);
-    if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
+    if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
     return beginSignIn(job);
   }
 

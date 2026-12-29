@@ -23,7 +23,7 @@ function Others() {
     setSaid(null);
     try {
       setView(await ask<ReachView>("/api/reach", "PUT", { open }));
-      setSaid({ text: open ? "켰습니다. 위 주소로 들어오세요." : "껐습니다. 이제 이 PC에서만 열립니다.", good: true });
+      setSaid({ text: open ? "켜짐. 접속 주소는 위와 같음" : "꺼짐. 이 PC에서만 접속 가능", good: true });
     } catch (e) {
       setSaid({ text: (e as Error).message, good: false });
     }
@@ -41,9 +41,9 @@ function Others() {
       {view?.open && view.addresses.map((a) => <p key={a} className={styles.copy}>{a}</p>)}
       <div className={styles.about}>
         <ul>
-          {!me.here && <li>대시보드가 켜진 PC에서만 바꿀 수 있습니다.</li>}
-          {me.system === "windows" ? <li>안 열리면 이 PC의 윈도우 방화벽에서 포트 {location.port || 80}번을 여세요.</li> : <li>안 열리면 이 PC의 방화벽에서 포트 {location.port || 80}번을 여세요.</li>}
-          <li>집이나 회사 안에서만 쓰세요. 공유기에서 인터넷 쪽으로 열면 위험합니다.</li>
+          {!me.here && <li>대시보드가 켜진 PC에서만 변경 가능</li>}
+          {me.system === "windows" ? <li>안 열리면 이 PC의 윈도우 방화벽에서 포트 {location.port || 80}번 허용 필요</li> : <li>안 열리면 이 PC의 방화벽에서 포트 {location.port || 80}번 허용 필요</li>}
+          <li>집이나 회사 안에서만 사용. 공유기에서 인터넷 쪽으로 열면 위험</li>
         </ul>
       </div>
       <Told said={said} />
@@ -59,7 +59,7 @@ export default function Reach() {
     const form = e.currentTarget;
     setBusy(true);
     setSaid(null);
-    ask("/api/password", "PUT", Object.fromEntries(new FormData(form))).then(() => { form.reset(); setSaid({ text: "바꿨습니다. 다른 기기에서는 다시 로그인하세요.", good: true }); }, (e: Error) => setSaid({ text: e.message, good: false })).finally(() => setBusy(false));
+    ask("/api/password", "PUT", Object.fromEntries(new FormData(form))).then(() => { form.reset(); setSaid({ text: "변경 완료. 다른 기기는 다시 로그인 필요", good: true }); }, (e: Error) => setSaid({ text: e.message, good: false })).finally(() => setBusy(false));
   };
   return (
     <>

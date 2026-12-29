@@ -27,7 +27,7 @@ async function register(on: boolean): Promise<string> {
     if (system === "linux") await ask(["disable", NAME]);
     await fs.rm(file, { force: true });
     if (system === "linux") await ask(["daemon-reload"]);
-    return "자동 시작을 해제했습니다. 지금 켜져 있는 대시보드는 그대로 둡니다.";
+    return "자동 시작 해제 완료. 지금 켜져 있는 대시보드는 유지";
   }
   const root = process.cwd(), start = path.join(root, "start.mjs");
   const env = { PATH: [path.dirname(process.execPath), ...(process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin").split(":")].filter((one, i, all) => one && all.indexOf(one) === i).join(":"), HOME: os.homedir() };
@@ -44,7 +44,7 @@ async function register(on: boolean): Promise<string> {
   <key>RunAtLoad</key><true/>
 </dict></plist>
 `);
-    return isRoot() ? "등록했습니다. 맥이 켜지면 대시보드가 자동으로 켜집니다. 로그인하지 않아도 됩니다." : "등록했습니다. 맥에 로그인하면 대시보드가 자동으로 켜집니다.";
+    return isRoot() ? "등록 완료. 맥이 켜지면 대시보드 자동 시작. 로그인 불필요" : "등록 완료. 맥에 로그인하면 대시보드 자동 시작";
   }
   const q = (s: string) => `"${s.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("%", "%%")}"`;
   await fs.writeFile(file, `[Unit]
@@ -64,11 +64,11 @@ WantedBy=${isRoot() ? "multi-user" : "default"}.target
   const { code, output } = await ask(["enable", NAME]);
   if (code !== 0) {
     await fs.rm(file, { force: true });
-    throw new Error(`하지 못했습니다: ${output.trim().slice(-200)}`);
+    throw new Error(`실패: ${output.trim().slice(-200)}`);
   }
-  if (isRoot()) return "등록했습니다. PC가 켜지면 대시보드가 자동으로 켜집니다. 로그인하지 않아도 됩니다.";
+  if (isRoot()) return "등록 완료. PC가 켜지면 대시보드 자동 시작. 로그인 불필요";
   const stays = await run("loginctl", ["enable-linger"], 15000); // or else it waits until this account signs in
-  return stays.code === 0 ? "등록했습니다. PC가 켜지면 대시보드가 자동으로 켜집니다. 로그인하지 않아도 됩니다." : "등록했습니다. 이 PC에 로그인하면 대시보드가 자동으로 켜집니다.";
+  return stays.code === 0 ? "등록 완료. PC가 켜지면 대시보드 자동 시작. 로그인 불필요" : "등록 완료. 이 PC에 로그인하면 대시보드 자동 시작";
 }
 
 export async function autostart() {
@@ -79,12 +79,12 @@ export async function autostart() {
 
 let busy = false;
 export async function setAutostart(on: boolean) {
-  if (busy) throw new Error("윈도우가 띄운 허용 창에 먼저 답하세요. 안 보이면 작업 표시줄에서 깜빡이는 방패 모양을 누르세요.");
+  if (busy) throw new Error("윈도우 허용 창이 이미 떠 있음. 안 보이면 작업 표시줄에서 깜빡이는 방패 모양에 있음");
   busy = true;
   if (!windows) {
     try {
       const said = await register(on);
-      await update((d) => addAct(d, null, `자동 시작을 ${on ? "켰습니다" : "껐습니다"}.`));
+      await update((d) => addAct(d, null, `자동 시작을 ${on ? "켜짐" : "꺼짐"}.`));
       return said;
     } finally {
       busy = false;
@@ -94,9 +94,9 @@ export async function setAutostart(on: boolean) {
   try {
     await run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(process.cwd(), "autostart.ps1"), on ? "on" : "off", "-Say", file], 5 * 60 * 1000);
     const said = await fs.readFile(file, "utf8").then((t) => JSON.parse(t) as { ok: boolean; message: string }, () => null);
-    if (!said) throw new Error("윈도우의 답을 받지 못했습니다. 다시 눌러 보세요.");
+    if (!said) throw new Error("윈도우 허용 창의 답을 받지 못함");
     if (!said.ok) throw new Error(said.message);
-    await update((d) => addAct(d, null, `자동 시작을 ${on ? "켰습니다" : "껐습니다"}.`));
+    await update((d) => addAct(d, null, `자동 시작을 ${on ? "켜짐" : "꺼짐"}.`));
     return said.message;
   } finally {
     busy = false;

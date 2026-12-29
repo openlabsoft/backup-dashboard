@@ -14,7 +14,7 @@ export class VersionController {
   @HttpCode(200)
   async update() {
     await update();
-    await save((d) => addAct(d, null, "버전업을 눌렀습니다.")).catch(console.error); // the program ends right after this
+    await save((d) => addAct(d, null, "버전업 누름")).catch(console.error); // the program ends right after this
     return { ok: true };
   }
 }

@@ -103,7 +103,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const all = <button type="button" onClick={() => testAll(true)}>모두 테스트</button>;
 
   // What the number to keep means for the space, where the backups go.
-  const room = bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다.";
+  const room = bucket ? "새 백업을 다 올린 뒤 오래된 백업 삭제. 보관 개수보다 하나 더 들어갈 공간 필요" : drive ? (asFiles ? "보관 개수가 차면 드라이브의 가장 오래된 백업을 새 내용으로 교체. 1개만 보관하면 올리는 동안 온전한 백업 없음" : "새 백업을 다 올린 뒤 드라이브의 오래된 백업 삭제. 보관 개수보다 하나 더 들어갈 공간 필요") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 교체. 1개만 보관하면 백업하는 동안 온전한 백업 없음" : "새 백업이 끝난 뒤 오래된 백업 삭제. 저장할 위치에 보관 개수보다 하나 더 들어갈 공간 필요";
 
   return (
     <section className={styles.form} aria-labelledby="form-title">
@@ -111,14 +111,14 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
           <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>
-          <p>설정이 복잡하면 클로드나 코덱스에 부탁하세요.</p>
+          <p>클로드나 코덱스로도 설정 가능</p>
           <button type="button" data-close aria-expanded={asks} onClick={leave}><Sign of="close" />닫기</button>
         </header>
         {asks && (
           <Bubble frame={top} onClose={() => setAsks(false)}>
             <div className={styles.sure}>
-              <b>바꾼 내용을 저장할까요?</b>
-              <p>아직 저장하지 않았습니다.</p>
+              <b>바꾼 내용 저장</b>
+              <p>저장하지 않은 내용 있음</p>
               <div>
                 <button type="button" onClick={onClose}>저장 안 함</button>
                 <button type="button" className={styles.primary} onClick={() => { setAsks(false); form.current!.requestSubmit(); }}>저장</button>
@@ -126,7 +126,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             </div>
           </Bubble>
         )}
-        {locked && <p className={styles.locked} role="status">백업 중에는 설정을 바꿀 수 없습니다.</p>}
+        {locked && <p className={styles.locked} role="status">백업 중에는 설정 변경 불가</p>}
         <fieldset className={styles.lock} disabled={locked}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <Schedule job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={store === "drive"} room={room} />
@@ -136,7 +136,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <Form type={type} form={shape} one={sync} onForm={setShape} />
           <input type="hidden" name="method" value={method ?? ""} />
           {/* One folder on a disk that is kept in step has a name of its own. */}
-          <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜가 붙습니다. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
+          <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜 추가. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
         </div>
         <div className={styles.group}>
           <h3>{TYPE_NAME[type]} 위치 설정</h3>
@@ -170,12 +170,12 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <div className={styles.pair}>
             <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
             <About title="중간 저장 폴더란?">
-              <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
+              <p>백업하는 동안만 쓰는 폴더. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일 삭제</p>
               <ul>
-                <li>폴더가 없으면 백업을 시작할 때 저절로 만듭니다. 없는 드라이브는 만들지 못합니다.</li>
-                <li>실패하거나 취소해도 지웁니다. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 지웁니다.</li>
-                <li>이 프로그램이 만든 것만 지웁니다. 이 폴더와 안에 있던 다른 파일, 원본은 그대로 둡니다.</li>
-                <li>백업 하나가 통째로 들어갈 만큼 빈 공간이 있어야 합니다.</li>
+                <li>폴더가 없으면 백업을 시작할 때 자동 생성. 없는 드라이브는 생성 불가</li>
+                <li>실패하거나 취소해도 삭제. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 삭제</li>
+                <li>이 프로그램이 만든 것만 삭제. 폴더와 안에 있던 다른 파일, 원본은 유지</li>
+                <li>백업 하나가 통째로 들어갈 빈 공간 필요</li>
               </ul>
             </About>
           </div>

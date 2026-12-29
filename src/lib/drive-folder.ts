@@ -21,8 +21,8 @@ const change = (job: Job, id: string, body: object) =>
 // Which file it was, when one cannot be read.
 export function readable(e: unknown, at: string) {
   const { code = "" } = e as NodeJS.ErrnoException;
-  if (code === "ENOENT") return new Error(`백업하는 동안 없어진 파일이 있습니다: ${at}`);
-  if (["EBUSY", "EPERM", "EACCES"].includes(code)) return new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있습니다: ${at}`);
+  if (code === "ENOENT") return new Error(`백업하는 동안 없어진 파일이 있음: ${at}`);
+  if (["EBUSY", "EPERM", "EACCES"].includes(code)) return new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있음: ${at}`);
   return e;
 }
 
@@ -124,7 +124,7 @@ export async function saveFolderToDrive(job: Job, from: string, name: string, ph
       // Somebody saved it meanwhile: what arrived may be half old and half new.
       ours.delete(id);
       await remove(job, id);
-      if (left <= 1) throw new Error(`올리는 동안 내용이 계속 바뀌는 파일이 있습니다: ${at}`);
+      if (left <= 1) throw new Error(`올리는 동안 내용이 계속 바뀌는 파일이 있음: ${at}`);
       await sleep(2000);
     }
     count++;
@@ -139,7 +139,7 @@ export async function saveFolderToDrive(job: Job, from: string, name: string, ph
     const now = await tree(job, set, root);
     const twice = [...now.extra, ...now.found.values()].filter((item) => !ours.has(item.id));
     if (!twice.length && sumOf([...now.found].map(([at, item]) => [at, item.sha256Checksum])) === sum) break;
-    if (tries >= 10) throw new Error("드라이브에 올린 폴더가 원본과 다릅니다.");
+    if (tries >= 10) throw new Error("드라이브에 올린 폴더가 원본과 다름");
     await each(twice, async (item) => void (await remove(job, item.id)));
     await sleep(Math.min(1000 * 2 ** tries, 15000));
   }

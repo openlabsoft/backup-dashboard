@@ -31,7 +31,7 @@ export default function Ignored({ saved, at }: { saved: string[]; at: string }) 
   const left = OFTEN.filter((o) => !all.some((a) => same(a, o))).sort((a, b) => Number(has(b)) - Number(has(a)));
   return (
     <div className={styles.ignored}>
-      <label><Caption text="제외할 폴더 (없으면 비워 둠)" example="여기 더한 폴더는 백업하지 않습니다. 이름만 적으면 그 이름의 폴더를 모두 제외합니다" />
+      <label><Caption text="제외할 폴더 (없으면 비워 둠)" example="백업에서 제외. 이름만 적으면 그 이름의 폴더 모두 제외" />
         <span className={styles.plus}>
           <input ref={box} value={typed} placeholder="예: .git" autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
             if (e.key !== "Enter" || e.nativeEvent.isComposing) return;

@@ -81,7 +81,7 @@ export async function allServices(type: JobType): Promise<{ value: string; text:
     const said = await ask("systemctl", ["list-units", "--type=service", "--all", "--plain", "--no-legend", "--no-pager"]);
     all = [...said.matchAll(/^\s*(\S+)\.service\s+loaded\s+\S+\s+\S+\s+(.*)$/gm)].map(([, value, text]) => ({ value, text }));
   }
-  if (!all.length) throw new Error("서비스 목록을 가져오지 못했습니다. 직접 넣어 주세요.");
+  if (!all.length) throw new Error("서비스 목록을 가져오지 못함. 직접 입력 필요");
   const wanted = WANTED[type];
   return all.map((s) => ({ value: s.value, text: s.text || s.value, ...(s.text !== s.value && { note: s.value }), best: !!wanted && (wanted.test(s.value) || wanted.test(s.text)) }))
     .sort((a, b) => Number(b.best) - Number(a.best) || a.text.localeCompare(b.text));
@@ -193,11 +193,11 @@ export async function holds(at: string, wanted: string[]): Promise<string[]> {
 // Makes a new folder in one that is open there. Never touches what is there already.
 export async function makeFolder(at: string, wanted: unknown): Promise<string> {
   const name = typeof wanted === "string" ? wanted.trim().normalize("NFC") : "";
-  if (!name) throw new Error("폴더 이름을 입력하세요.");
-  if (/[\\/:*?"<>|\0-\x1f]/.test(name) || /^\.+$|\.$/.test(name) || Buffer.byteLength(name) > 240 || (windows && /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))) throw new Error('폴더 이름으로 쓸 수 없습니다. \\ / : * ? " < > | 를 빼고 적으세요.');
+  if (!name) throw new Error("폴더 이름 필요");
+  if (/[\\/:*?"<>|\0-\x1f]/.test(name) || /^\.+$|\.$/.test(name) || Buffer.byteLength(name) > 240 || (windows && /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))) throw new Error("폴더 이름으로 쓸 수 없음. \\ / : * ? \" < > | 사용 불가");
   const made = path.join(at, name);
   await fs.mkdir(made).catch((e: NodeJS.ErrnoException) => {
-    throw new Error(e.code === "EEXIST" ? "같은 이름이 이미 있습니다." : e.code === "ENOENT" ? "폴더가 없습니다." : ["EACCES", "EPERM", "EROFS"].includes(e.code ?? "") ? "여기에는 폴더를 만들 권한이 없습니다. 다른 곳에 만드세요." : `폴더를 만들지 못했습니다. (${e.code})`);
+    throw new Error(e.code === "EEXIST" ? "같은 이름이 이미 있음" : e.code === "ENOENT" ? "폴더가 없음" : ["EACCES", "EPERM", "EROFS"].includes(e.code ?? "") ? "여기에는 폴더를 만들 권한이 없음" : `폴더를 만들지 못함. (${e.code})`);
   });
   return made;
 }
@@ -208,7 +208,7 @@ export async function browse(at: string, files: boolean): Promise<{ at: string; 
     const known = await Promise.all(places.map((p) => Promise.race([fs.readdir(p).then((all) => !!all.length, () => false), new Promise<boolean>((done) => setTimeout(done, 3000, false))])));
     return { at: "", up: null, items: places.filter((_, i) => known[i]).map((p) => ({ name: p, path: p, folder: true })) };
   }
-  const all = await fs.readdir(at, { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === "ENOENT" ? "폴더가 없습니다." : `폴더를 읽을 수 없습니다. (${e.code})`); });
+  const all = await fs.readdir(at, { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === "ENOENT" ? "폴더가 없음" : `폴더를 읽을 수 없음. (${e.code})`); });
   const items = await Promise.all(all.map(async (e) => ({ name: e.name, path: path.join(at, e.name), folder: e.isDirectory() || (e.isSymbolicLink() && await fs.stat(path.join(at, e.name)).then((s) => s.isDirectory(), () => false)) })));
   const HIDDEN = /^(\$|System Volume Information$|\.Trash|lost\+found$)/i;
   const above = path.dirname(at);

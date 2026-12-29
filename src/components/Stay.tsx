@@ -39,7 +39,7 @@ export default function Stay() {
   return (
     <div className={styles.stay} role="status">
       <Sign of="power" />
-      <p><b>자동 시작이 꺼져 있습니다.</b> <span>{state === "busy" ? (me.system === "windows" ? "윈도우의 허용 창에서 \"예\"를 누르세요." : "등록하는 중입니다.") : said || "PC를 껐다 켜면 대시보드가 켜지지 않아서 자동 백업도 되지 않습니다."}</span></p>
+      <p><b>자동 시작 꺼짐</b> <span>{state === "busy" ? (me.system === "windows" ? "윈도우 허용 창에서 \"예\" 대기 중" : "등록 중") : said || "PC를 껐다 켜면 대시보드가 켜지지 않아 자동 백업도 안 됨"}</span></p>
       <button type="button" disabled={state === "busy"} onClick={turnOn}>자동 시작 켜기</button>
     </div>
   );

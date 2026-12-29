@@ -52,8 +52,8 @@ export default function Schedule({ job, untouched, sync, onSync, drive, room }: 
         <label data-off={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={MOST.retryMinutes} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
       </div>
       <div className={styles.either}>
-        <p className={styles.soft} data-off={miss !== "wait"}>실패하거나 PC가 꺼져 있어서 못 해도 다시 하지 않고, 다음 백업 시각까지 기다립니다.</p>
-        <p className={styles.soft} data-off={miss === "wait"}>실패하면 정한 간격마다 될 때까지 다시 합니다. PC가 꺼져 있어서 못 한 백업은 PC가 켜지면 합니다.</p>
+        <p className={styles.soft} data-off={miss !== "wait"}>실패하거나 PC가 꺼져 있어서 못 해도 다시 하지 않고, 다음 백업 시각까지 대기</p>
+        <p className={styles.soft} data-off={miss === "wait"}>실패하면 정한 간격마다 될 때까지 다시 실행. PC가 꺼져 있어서 못 한 백업은 PC가 켜지면 실행</p>
       </div>
       <p className={styles.soft} hidden={sync}>{room}</p>
     </div>

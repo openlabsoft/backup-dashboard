@@ -25,9 +25,9 @@ const TICK = Number(process.env.BACKUP_TICK_MS) || 60000;
 
 async function checkSource(job: Job) {
   const items = await fs.readdir(job.source).catch((e: NodeJS.ErrnoException) => {
-    throw new Error(`원본 폴더를 열 수 없습니다: ${job.source} (${e.code})`);
+    throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${e.code})`);
   });
-  if (!items.length) throw new Error("원본 폴더가 비어 있어서 멈췄습니다.");
+  if (!items.length) throw new Error("원본 폴더가 비어 있어서 멈춤");
 }
 
 async function run(job: Job, phase: Phase): Promise<Done> {
@@ -46,7 +46,7 @@ async function run(job: Job, phase: Phase): Promise<Done> {
     note = await fetchLatest(job.source, job.skip);
   }
   const done = await (job.drive ? runDrive : runDisk)(job, phase, mark);
-  return note ? { ...done, message: `${done.message} ${note}` } : done;
+  return note ? { ...done, message: `${done.message}. ${note}` } : done;
 }
 
 const setState = (id: string, change: Partial<RunState>, entry?: LogEntry) =>
@@ -78,8 +78,8 @@ const setCancelled = (id: string, began: number, step?: StepId) =>
 
 export async function cancel(id: string) {
   const current = shared.runs.get(id);
-  if (!current) throw new Error("백업 중이 아닙니다.");
-  if (current.final) throw new Error("백업이 이미 저장되어 취소할 수 없습니다.");
+  if (!current) throw new Error("백업 중이 아님");
+  if (current.final) throw new Error("백업이 이미 저장되어 취소할 수 없음");
   if (current.abort.signal.aborted) return;
   current.progress.stopped ??= current.progress.step;
   current.abort.abort();
@@ -103,7 +103,7 @@ export async function cancel(id: string) {
 let ticked = Date.now();
 
 export async function start(id: string): Promise<boolean> {
-  if (shared.updating) throw new Error("버전업하는 중입니다. 끝난 뒤에 누르세요.");
+  if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (shared.active.has(id)) return false;
   shared.active.add(id);
   const current = newRun();
@@ -162,7 +162,7 @@ export async function start(id: string): Promise<boolean> {
 
 // Goes through the steps to see whether a backup would work. It takes its turn like one, but leaves the state, the schedule and what is kept as they are.
 export function tryOut(id: string): boolean {
-  if (shared.updating) throw new Error("버전업하는 중입니다. 끝난 뒤에 누르세요.");
+  if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (shared.active.has(id)) return false;
   shared.active.add(id);
   const current = newRun();
@@ -203,7 +203,7 @@ export function tryOut(id: string): boolean {
       });
       await end({ ok: true, at: new Date().toISOString(), message }, `시험 백업 통과 · ${message}`, "ok");
     } catch (e) {
-      if (isCancel(e)) return void (await end(null, "시험 백업을 취소했습니다.", "off"));
+      if (isCancel(e)) return void (await end(null, "시험 백업을 취소함", "off"));
       console.error("trial failed", id, e);
       const { step, skipped } = current.progress;
       const { message } = e as Error;
@@ -305,7 +305,7 @@ export async function startScheduler() {
       const cut: [string, LogEntry][] = [];
       for (const [id, s] of Object.entries(d.state)) {
         if (s.status !== "running") continue;
-        const message = "프로그램이 꺼져서 중간에 멈췄습니다.";
+        const message = "프로그램이 꺼져서 중간에 멈춤";
         Object.assign(s, { status: "failed", phase: undefined, noSpace: false, message, finishedAt: new Date().toISOString() });
         const job = d.jobs.find((j) => j.id === id);
         const entry = { ok: false, at: s.startedAt, message, ...(job && stepEntry(steps(job), s.step)), durationMs: 0 }; // when it stopped is not known

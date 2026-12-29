@@ -22,7 +22,7 @@ type Stored = { id: string; createdTime: string; sha256Checksum?: string; appPro
 class Later extends Error {} // worth trying again
 class Denied extends Error {
   constructor(public status: number) {
-    super(`구글 드라이브가 거절했습니다. (${status})`);
+    super(`구글 드라이브가 거절함. (${status})`);
   }
 }
 
@@ -30,26 +30,26 @@ class Denied extends Error {
 export async function ask(job: Job, url: string, init: RequestInit = {}, timeout = 60000): Promise<Response> {
   check();
   const token = await accessToken(job).catch((e) => {
-    throw e instanceof Refused ? new Error("구글 연결이 끊겼습니다. 설정에서 구글 연결을 다시 누르세요.") : new Later((e as Error).message);
+    throw e instanceof Refused ? new Error("구글 연결 끊김. 설정에서 다시 연결 필요") : new Later((e as Error).message);
   });
   const stop = signal();
   const limit = AbortSignal.timeout(timeout);
   const headers = { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` };
   const r = await fetch(url, { ...init, headers, redirect: "manual", cache: "no-store", signal: stop ? AbortSignal.any([limit, stop]) : limit }).catch(() => {
     if (stop?.aborted) throw new Cancelled();
-    throw new Later("구글에 연결할 수 없습니다. 인터넷을 확인하세요.");
+    throw new Later("구글에 연결할 수 없음. 인터넷 문제");
   });
   if (r.ok || r.status === 308) return r;
   const why = await r.text().catch(() => "");
-  if (/storageQuotaExceeded/.test(why)) throw new NoSpace("구글 드라이브의 용량이 모자랍니다.");
+  if (/storageQuotaExceeded/.test(why)) throw new NoSpace("구글 드라이브의 용량이 모자람");
   if (r.status === 401) forget(job);
-  if (r.status === 401 || r.status === 408 || r.status === 429 || r.status >= 500 || /rateLimitExceeded/i.test(why)) throw new Later(`구글이 응답하지 못했습니다. (${r.status})`);
+  if (r.status === 401 || r.status === 408 || r.status === 429 || r.status >= 500 || /rateLimitExceeded/i.test(why)) throw new Later(`구글이 응답하지 못함. (${r.status})`);
   throw new Denied(r.status);
 }
 
 export async function json<T>(r: Response): Promise<T> {
   return (await r.json().catch(() => {
-    throw new Later("구글의 응답이 중간에 끊겼습니다.");
+    throw new Later("구글의 응답이 중간에 끊김");
   })) as T;
 }
 
@@ -82,7 +82,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
           body = Buffer.allocUnsafe(Math.min(CHUNK, size - at));
           for (let got = 0; got < body.length; ) {
             const { bytesRead } = await handle.read(body, got, body.length - got, from + at + got);
-            if (!bytesRead) throw new Error("올릴 파일을 끝까지 읽지 못했습니다.");
+            if (!bytesRead) throw new Error("올릴 파일을 끝까지 읽지 못함");
             got += bytesRead;
           }
         }
@@ -99,7 +99,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
           continue;
         }
         if (range.startsWith("bytes */")) continue; // only asked: send from there
-        problem = new Later("구글 드라이브로 보내는 것이 더 나아가지 않습니다.");
+        problem = new Later("구글 드라이브로 보내는 중 진행이 멈춤");
       } catch (e) {
         if (!(e instanceof Later)) throw e;
         problem = e;
@@ -142,7 +142,7 @@ async function own(job: Job, folder: string): Promise<Stored[]> {
 
 // Before Gitea is switched off for nothing.
 export async function checkDrive(job: Job) {
-  if (connection(job.drive!) !== "ok") throw new Error("구글 드라이브가 연결되지 않았습니다. 설정에서 구글 연결을 누르세요.");
+  if (connection(job.drive!) !== "ok") throw new Error("구글 드라이브 연결 안 됨. 설정에서 구글 연결 필요");
   await testDriveFolder(job, job.drive!.folder);
 }
 
@@ -219,7 +219,7 @@ export async function upload(job: Job, file: string, { from, size, sha256, meta 
     try {
       for (let got = 0; got < size; ) {
         const { bytesRead } = await handle.read(body, got, size - got, from + got);
-        if (!bytesRead) throw new Error("올릴 파일을 끝까지 읽지 못했습니다.");
+        if (!bytesRead) throw new Error("올릴 파일을 끝까지 읽지 못함");
         got += bytesRead;
       }
     } finally {
@@ -240,7 +240,7 @@ export async function upload(job: Job, file: string, { from, size, sha256, meta 
         body: JSON.stringify(meta),
       });
       const session = r.headers.get("location");
-      if (!session) throw new Later("구글이 올릴 곳을 알려 주지 않았습니다.");
+      if (!session) throw new Later("구글이 올릴 곳을 알려 주지 않음");
       return session;
     };
     for (let left = 3; !id; left--) {
@@ -257,7 +257,7 @@ export async function upload(job: Job, file: string, { from, size, sha256, meta 
     if (i) await sleep(2000);
     seen = await patiently(async () => json<typeof seen>(await ask(job, `${FILES}/${id}?supportsAllDrives=true&fields=sha256Checksum`)));
   }
-  if (seen.sha256Checksum !== sha256) throw new Error("드라이브에 올린 파일이 원본과 다릅니다.");
+  if (seen.sha256Checksum !== sha256) throw new Error("드라이브에 올린 파일이 원본과 다름");
   return sha256;
 }
 
@@ -274,7 +274,7 @@ export async function removeOld(job: Job, folder: string, set: string, phase: Ph
     return { note: "", count: 1 + kept.length };
   } catch (e) {
     console.error("old backups not removed", e);
-    return { note: ` 오래된 백업은 지우지 못했습니다. ${(e as Error).message}` };
+    return { note: `오래된 백업은 지우지 못함. ${(e as Error).message}` };
   }
 }
 

@@ -46,7 +46,7 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
       {list && <Popup title={title} sign="folder" onClose={() => setList(null)}><div className={form.stack}>
         {list.length > 8 && <div className={styles.bar}><label className={styles.search}><input type="search" autoFocus value={word} onChange={(e) => setWord(e.target.value)} placeholder="이름으로 검색" aria-label="이름으로 검색" /><Sign of="search" /></label></div>}
         <div className={styles.list}>{shown!.map(({ value, text, note, best }) => <button key={value} type="button" className={best ? styles.best : undefined} onClick={() => take(value)}>{text}{best && <em>추천</em>}{note && <small data-keep>{note}</small>}</button>)}</div>
-        {!shown!.length && <p className={form.soft}>그런 이름이 없습니다.</p>}
+        {!shown!.length && <p className={form.soft}>그런 이름이 없음</p>}
       </div></Popup>}
     </>
   );
@@ -58,7 +58,7 @@ export function Region({ list, saved }: { list: [string, string][]; saved?: stri
   if (own) return <input name="s3Region" defaultValue={saved} autoComplete="off" spellCheck={false} autoFocus={!saved} />;
   return (
     <select name="s3Region" defaultValue={saved ?? ""} onChange={(e) => { if (e.target.value === "own") setOwn(true); }}>
-      <option value="" disabled>고르세요</option>
+      <option value="" disabled>선택</option>
       {list.map(([id, name]) => <option key={id} value={id}>{name} ({id})</option>)}
       <option value="own">목록에 없음 (직접 입력)</option>
     </select>

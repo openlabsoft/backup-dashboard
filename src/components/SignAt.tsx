@@ -21,7 +21,7 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
 
   async function begin() {
     const now = box.current!.closest("form")!.querySelector<HTMLInputElement>("[name=s3AccessKey]")!.value.trim();
-    if (!saved?.accessKey || now !== saved.accessKey) return setSaid("먼저 저장을 누른 뒤, 설정을 다시 열어 연결하세요.");
+    if (!saved?.accessKey || now !== saved.accessKey) return setSaid("저장한 뒤 설정을 다시 열면 연결 가능");
     setSaid("");
     setDone(false);
     try {
@@ -52,9 +52,9 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
     <div ref={box}>
       {at && (
         <ol className={own.way}>
-          {at.code && <li>이 코드를 복사하세요. <b>{at.code}</b> <button type="button" onClick={async () => setSaid((await copy(at.code!)) ? "코드를 복사했습니다." : "복사하지 못했습니다. 코드를 직접 적으세요.")}>코드 복사</button></li>}
-          <li><a href={at.url} target="_blank" rel="noopener noreferrer">{name} 로그인 화면 열기</a>{at.code ? "에서 코드를 넣고 로그인한 뒤 허용하세요. 그러면 여기는 저절로 연결됩니다." : "에서 로그인하고 허용하세요."}</li>
-          {!at.code && <li>거기에 나온 코드를 여기에 붙여 넣으세요. <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); finish(typed); } }} autoComplete="off" spellCheck={false} aria-label="드롭박스가 보여 준 코드" /> <button type="button" onClick={() => finish(typed)}>확인</button></li>}
+          {at.code && <li>코드 <b>{at.code}</b> <button type="button" onClick={async () => setSaid((await copy(at.code!)) ? "코드 복사 완료" : "복사 실패. 코드 직접 입력 필요")}>코드 복사</button></li>}
+          <li><a href={at.url} target="_blank" rel="noopener noreferrer">{name} 로그인 화면 열기</a>{at.code ? "에서 코드 입력, 로그인, 허용을 마치면 여기는 자동 연결" : "에서 로그인하고 허용"}</li>
+          {!at.code && <li>드롭박스에 나온 코드 <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); finish(typed); } }} autoComplete="off" spellCheck={false} aria-label="드롭박스가 보여 준 코드" /> <button type="button" onClick={() => finish(typed)}>확인</button></li>}
         </ol>
       )}
       <div className={styles.connect}>

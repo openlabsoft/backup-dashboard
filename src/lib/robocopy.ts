@@ -66,9 +66,9 @@ export async function copy(job: Job, from: string, to: string, skipFiles: string
   const { code } = await exec("robocopy.exe", [from, to, ...how.filter((one) => one !== "/NFL"), "/BYTES", "/R:2", "/W:5", "/MT:8", `/UNILOG:${log}`, ...without]).finally(() => clearInterval(watch));
   if (code >= 0 && code < 8) return code;
   const wrong = await reader.end();
-  if (wrong.full) throw new NoSpace("저장할 위치의 용량이 모자랍니다.");
+  if (wrong.full) throw new NoSpace("저장할 위치의 용량이 모자람");
   const why = wrong.lines.map((l) => l.replace(/^[\d/ :]+/, "").trim());
-  throw new Error(`복사하지 못한 파일이 있습니다. ${why.join(" / ")}`.trim());
+  throw new Error(`복사하지 못한 파일이 있음. ${why.join(" / ")}`.trim());
 }
 
 export const robocopySkip = (job: Job) => (job.skip ?? []).map((s) => (s.includes("\\") ? path.join(job.source, ...s.split("\\")) : s));

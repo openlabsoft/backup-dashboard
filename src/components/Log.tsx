@@ -10,7 +10,7 @@ import look from "./Log.module.css";
 import { nameOf } from "./kinds";
 
 function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string }) {
-  if (!log.length) return <p className={styles.soft}>아직 백업한 기록이 없습니다.</p>;
+  if (!log.length) return <p className={styles.soft}>백업 기록 없음</p>;
   return (
     <ol>
       {log.map((entry) => (
@@ -49,7 +49,7 @@ export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
     <Popup title={`${nameOf(job)} 백업 로그`} sign="log" onClose={onClose}>
       {error && <p className={styles.alert} role="alert">{error}</p>}
       {!log && !error && <p className={styles.nothing}>불러오는 중</p>}
-      {log?.length === 0 && <p className={styles.nothing}>아직 백업한 기록이 없습니다.</p>}
+      {log?.length === 0 && <p className={styles.nothing}>백업 기록 없음</p>}
       {log && ends.length > 0 && (
         <div className={look.sums} role="group" aria-label="골라 보기">
           <button type="button" className={look.all} aria-pressed={only === "all"} onClick={() => setOnly("all")}>전체 <b>{log.length}</b></button>

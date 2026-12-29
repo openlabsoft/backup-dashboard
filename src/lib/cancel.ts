@@ -8,7 +8,7 @@ const current = new AsyncLocalStorage<Run | undefined>();
 
 export class Cancelled extends Error {
   constructor() {
-    super("백업을 취소했습니다.");
+    super("백업 취소");
   }
 }
 

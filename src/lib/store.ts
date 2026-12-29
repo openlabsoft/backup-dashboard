@@ -32,7 +32,7 @@ const lines = <T>(text: string): T[] => text.split("\n").flatMap((line) => {
 export async function readActs(): Promise<Act[]> {
   const text = await fs.readFile(actsFile, "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return "";
-    throw new Error(`로그를 읽을 수 없습니다. (${e.code})`);
+    throw new Error(`로그를 읽을 수 없음. (${e.code})`);
   });
   return lines<Act>(text).filter((a) => Date.now() - Date.parse(a.at) < YEAR).reverse();
 }
@@ -83,7 +83,7 @@ export function addLog(data: Data, id: string, entry: LogEntry) {
 export async function readHistory(id: string): Promise<LogEntry[]> {
   const text = await fs.readFile(historyFile(id), "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return "";
-    throw new Error(`로그를 읽을 수 없습니다. (${e.code})`);
+    throw new Error(`로그를 읽을 수 없음. (${e.code})`);
   });
   return lines<LogEntry>(text).reverse();
 }
@@ -98,7 +98,7 @@ export async function emptyTrash() {
   if (((await read()).trash?.length ?? 0) <= TRASH_KEEP) return;
   const gone = await update((d) => {
     const old = [...(d.trash ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(TRASH_KEEP);
-    for (const { job } of old) addAct(d, job, "휴지통이 30개를 넘어 가장 오래된 것을 지웠습니다.");
+    for (const { job } of old) addAct(d, job, "휴지통이 30개를 넘어 가장 오래된 것을 지움");
     d.trash = d.trash?.filter((t) => !old.includes(t));
     return old.map((t) => t.job.id);
   });
@@ -122,7 +122,7 @@ export async function read(): Promise<Data> {
   try {
     return JSON.parse(text.replace(/^\uFEFF/, "")) as Data;
   } catch {
-    throw new Error(`설정 파일을 읽을 수 없습니다: ${file}`);
+    throw new Error(`설정 파일을 읽을 수 없음: ${file}`);
   }
 }
 

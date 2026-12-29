@@ -31,7 +31,7 @@ export async function findRepos(root: string): Promise<Found> {
 
 async function sources(root: string) {
   const { repos, files } = await findRepos(root);
-  if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없습니다.");
+  if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없음");
   // One repository on its own keeps its name.
   return { files, repos: repos.map((name) => ({ from: path.join(root, name), name: name || path.basename(root) })) };
 }
@@ -73,7 +73,7 @@ export async function hotcopy(svnadmin: string, root: string, work: string, phas
       if (existsSync(to) && (await exec(svnadmin, ["hotcopy", "-q", "--incremental", from, to])).code !== 0) await drop(name, true); // another repository by the same name, or one cut off
       if (!existsSync(to)) {
         const { code, output } = await exec(svnadmin, ["hotcopy", "-q", from, to]);
-        if (code !== 0) throw new Error(`"${name}" 저장소를 복사하지 못했습니다. ${output.slice(-300)}`);
+        if (code !== 0) throw new Error(`"${name}" 저장소를 복사하지 못함. ${output.slice(-300)}`);
       }
     }
     await copyFiles(root, files, work);
@@ -82,7 +82,7 @@ export async function hotcopy(svnadmin: string, root: string, work: string, phas
   for (const [i, { name }] of repos.entries()) {
     count(i, repos.length, "repos");
     const { code, output } = await exec(svnadmin, ["verify", "-q", path.join(work, name)]);
-    if (code !== 0) throw new Error(`복사한 "${name}" 저장소가 올바르지 않습니다. ${output.slice(-300)}`);
+    if (code !== 0) throw new Error(`복사한 "${name}" 저장소가 올바르지 않음. ${output.slice(-300)}`);
   }
 }
 
@@ -96,7 +96,7 @@ export async function dump(svnadmin: string, root: string, work: string, phase: 
       const to = path.join(work, name);
       await fs.mkdir(path.dirname(to), { recursive: true });
       const { code, output } = await stream(svnadmin, ["dump", "-q", from], `${to}.svndump.gz`, createGzip({ level: 1 }));
-      if (code !== 0) throw new Error(`"${name}" 저장소를 덤프하지 못했습니다. ${output.slice(-300)}`);
+      if (code !== 0) throw new Error(`"${name}" 저장소를 덤프하지 못함. ${output.slice(-300)}`);
       for (const part of ["conf", "hooks"]) {
         if (existsSync(path.join(from, part))) await fs.cp(path.join(from, part), path.join(`${to}.settings`, part), { recursive: true });
       }

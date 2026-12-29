@@ -20,7 +20,7 @@ export function translator(...from: Texts[]): (text: string) => string {
     if (whole !== undefined) return whole;
     if (deep > 5) return undefined;
     const inner = (part: string): string | undefined => {
-      const [, before, middle, after]: string[] = /^(\s*)([\s\S]*?)(\s*)$/.exec(part)!;
+      const [, before, middle, after]: string[] = /^([\s.]*)([\s\S]*?)(\s*)$/.exec(part)!;
       const got = look(middle, deep + 1);
       return got === undefined ? undefined : before + got + after;
     };
@@ -32,8 +32,8 @@ export function translator(...from: Texts[]): (text: string) => string {
       const sure = parts.every(({ got }) => got !== undefined);
       if (!sure && (weak || rough !== undefined)) continue;
       const filled = into.replace(/\{(\d)\}/g, (_, n) => parts[Number(n)]?.got ?? parts[Number(n)]?.p ?? "").replace(/ {2,}/g, " ").trim();
-      if (sure) return filled;
-      rough = filled;
+      if (sure && !KOREAN.test(filled)) return filled;
+      rough ??= filled;
     }
     const [, mark, rest] = /^([→✓]\s+|[^:]{1,40}:\s+)([\s\S]+)$/.exec(text) ?? [];
     if (rest) {
@@ -41,8 +41,12 @@ export function translator(...from: Texts[]): (text: string) => string {
       const got = inner(rest);
       if (head !== undefined && got !== undefined) return /:\s+$/.test(mark) ? `${head}: ${got}` : mark + got;
     }
-    // Several texts put together: sentence by sentence, or part by part.
-    for (const cut of [/(?<=[.!?]["')]?)(\s+)/, /(\s*·\s*)/, /(,\s+)/, /(:\s+)/]) {
+    // Several texts put together: the longest beginning that is a text of its own, then the rest. After that sentence by sentence, or part by part.
+    for (const { index, 0: gap } of [...text.matchAll(/\.\s+/g)].reverse()) {
+      const head = look(text.slice(0, index), deep + 1), tail = head === undefined ? undefined : look(text.slice(index + gap.length), deep + 1);
+      if (head !== undefined && tail !== undefined && !KOREAN.test(head + tail)) return head + gap + tail;
+    }
+    for (const cut of [/(\.\s+)/, /(?<=[.!?]["')]?)(\s+)/, /(\s*·\s*)/, /(,\s+)/, /(:\s+)/]) {
       const pieces = text.split(cut);
       if (pieces.length < 2) continue;
       const got = pieces.map((p) => inner(p));

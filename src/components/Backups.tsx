@@ -141,7 +141,7 @@ export default function Backups() {
   // Something was pressed on a card that still has empty settings.
   const [hint, setHint] = useState<{ id: string; text: string; draft: boolean } | null>(null);
   function needsSettings(job: JobView, what: string) {
-    const text = `설정에 빈칸이 있어서 ${what} 수 없습니다. 설정을 먼저 채워 주세요.`;
+    const text = `설정에 빈칸이 있어서 ${what} 수 없음`;
     setHint({ id: job.id, text, draft: true });
     tori.hint(document.querySelector(`[id="${job.id}"] [data-settings]`));
   }
@@ -149,7 +149,7 @@ export default function Backups() {
   async function openPlace(job: JobView, which: Place) {
     const folder = { save: job.dest, source: job.source, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true });
-    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더가 아직 없습니다." ? "저장 위치가 아직 없습니다. 첫 백업 때 만들어집니다." : `폴더를 열지 못했습니다. ${text}`, draft: false });
+    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더가 아직 없음" ? "저장 위치가 아직 없음. 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
   }
   useEffect(() => {
     if (!hint) return;
@@ -200,14 +200,14 @@ export default function Backups() {
             <Preferences notify={notify} waiting={waiting} />
             <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-pressed={brief} onClick={() => { morph(() => { setBrief(!brief); setTurned([]); }); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of={brief ? "cards" : "lines"} />{brief ? "모두 펼치기" : "간략히 보기"}</button>
             <Guide onTour={setTour} />
-            <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 글을 남깁니다. 누구나 볼 수 있으니 비밀번호나 주소는 적지 마세요."><Sign of="tell" />문제 알리기</a>
+            <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
           </div>
           {may("edit") && <Add onPick={add} />}
         </div>
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
-      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업이 없습니다. + 백업 추가를 눌러 등록하세요.</p>}
+      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업 없음</p>}
       {jobs && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} />}
       <ul className={styles.list}>
         {jobs?.map((job) => {
@@ -225,7 +225,7 @@ export default function Backups() {
               <div className={styles.badges}>
                 {added.includes(job.id) && <span className={styles.new}>NEW</span>}
                 {(bad || job.draft) && (may("edit")
-                  ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="누르면 설정이 열립니다" onClick={() => show(here ? editing : job)}>{bad ? "BAD" : "설정 필요"}</button>
+                  ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" onClick={() => show(here ? editing : job)}>{bad ? "BAD" : "설정 필요"}</button>
                   : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
               </div>
               {may("edit") && <Checkup job={job} busy={busy} onChecked={onChecked} />}
@@ -248,7 +248,7 @@ export default function Backups() {
                     {(cancel || may("edit")) && (
                       <div className={styles.set}>
                         {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? needsSettings(job, "백업할") : act("POST", `${url}/run`))}><Sign of="run" />지금 백업</button>)}
-                        {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장하지 않고 단계마다 잘 되는지만 확인합니다" onClick={() => (job.draft ? needsSettings(job, "시험할") : act("POST", `${url}/try`))}><Sign of="try" />시험 백업</button>}
+                        {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장 없이 단계별 동작만 확인" onClick={() => (job.draft ? needsSettings(job, "시험할") : act("POST", `${url}/try`))}><Sign of="try" />시험 백업</button>}
                       </div>
                     )}
                     <div className={styles.set}>

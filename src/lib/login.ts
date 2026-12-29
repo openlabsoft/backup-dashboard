@@ -78,7 +78,7 @@ function slowDown(req: IncomingMessage, what: string) {
   for (const [who, t] of tries) if (now - t.at > REST) tries.delete(who);
   const who = `${what} ${at(req)}`;
   const before = tries.get(who);
-  if (before && before.count >= TRIES) throw new Error(`여러 번 하셨습니다. ${Math.ceil((before.at + REST - now) / 1000)}초 뒤에 다시 하세요.`);
+  if (before && before.count >= TRIES) throw new Error(`시도 횟수 초과. ${Math.ceil((before.at + REST - now) / 1000)}초 뒤 가능`);
   tries.set(who, { count: (before?.count ?? 0) + 1, at: now }); // counted before the slow part, or many at once would get through
   return () => tries.delete(who);
 }
@@ -99,16 +99,16 @@ export async function signIn(req: IncomingMessage, name: unknown, password: unkn
   const good = slowDown(req, "in");
   const who = login?.members.find((m) => alike(m.name, String(name ?? "").trim()));
   const { salt, hash } = who ?? NOBODY;
-  if (!same(await hashOf(String(password ?? "").slice(0, 200), salt), Buffer.from(hash, "base64")) || !who) throw new Error("아이디나 비밀번호가 맞지 않습니다.");
+  if (!same(await hashOf(String(password ?? "").slice(0, 200), salt), Buffer.from(hash, "base64")) || !who) throw new Error("아이디나 비밀번호가 맞지 않음");
   good();
-  if (who.waits) throw new Error("관리자가 아직 수락하지 않았습니다. 수락하면 들어올 수 있습니다.");
+  if (who.waits) throw new Error("관리자 수락 대기 중. 수락 후 로그인 가능");
   return cookieFor(who.id);
 }
 
 async function secret(password: unknown, again: unknown) {
   const text = String(password ?? "");
-  if (text.length < SHORTEST || text.length > 200) throw new Error(`비밀번호를 ${SHORTEST}자 이상으로 적으세요.`);
-  if (text !== again) throw new Error("비밀번호 두 칸이 서로 다릅니다.");
+  if (text.length < SHORTEST || text.length > 200) throw new Error(`비밀번호는 ${SHORTEST}자 이상`);
+  if (text !== again) throw new Error("비밀번호 두 칸이 서로 다름");
   const salt = randomBytes(16).toString("base64");
   return { salt, hash: (await hashOf(text, salt)).toString("base64") };
 }
@@ -117,13 +117,13 @@ async function secret(password: unknown, again: unknown) {
 export async function signUp(req: IncomingMessage, body: Record<string, unknown>): Promise<string | null> {
   slowDown(req, "up");
   const name = String(body.name ?? "").trim();
-  if (!name || name.length > 40) throw new Error("아이디를 1자에서 40자로 적으세요.");
+  if (!name || name.length > 40) throw new Error("아이디는 1자에서 40자");
   const made = await secret(body.password, body.again);
   const first = isFirst(req); // asked again after the slow part
-  if (login?.members.some((m) => alike(m.name, name))) throw new Error("이미 있는 아이디입니다. 다른 아이디로 하세요.");
-  if ((login?.members.length ?? 0) >= MOST) throw new Error("더 가입할 수 없습니다. 관리자에게 말하세요.");
+  if (login?.members.some((m) => alike(m.name, name))) throw new Error("이미 있는 아이디");
+  if ((login?.members.length ?? 0) >= MOST) throw new Error("가입 인원 초과");
   const id = randomUUID();
-  await change((l) => l.members.push({ id, name, ...made, level: first ? "admin" : "view", ...(!first && { waits: true }), at: new Date().toISOString() }), first ? "관리자를 정했습니다." : `${name} 님이 가입을 신청했습니다.`);
+  await change((l) => l.members.push({ id, name, ...made, level: first ? "admin" : "view", ...(!first && { waits: true }), at: new Date().toISOString() }), first ? "관리자 등록" : `${name} 가입 신청`);
   // Notices start in the language the dashboard was set up in.
   const { language } = body;
   if (first && typeof language === "string" && /^[a-zA-Z-]{2,8}$/.test(language)) await update((d) => { (d.notify ??= {}).language ??= language; });
@@ -133,7 +133,7 @@ export async function signUp(req: IncomingMessage, body: Record<string, unknown>
 export async function changePassword(req: IncomingMessage, body: Record<string, unknown>) {
   const who = member(req)!;
   const good = slowDown(req, "in");
-  if (!same(await hashOf(String(body.now ?? "").slice(0, 200), who.salt), Buffer.from(who.hash, "base64"))) throw new Error("지금 비밀번호가 맞지 않습니다.");
+  if (!same(await hashOf(String(body.now ?? "").slice(0, 200), who.salt), Buffer.from(who.hash, "base64"))) throw new Error("지금 비밀번호가 맞지 않음");
   good();
   const made = await secret(body.password, body.again);
   await change((l) => Object.assign(l.members.find((m) => m.id === who.id)!, made));
@@ -145,23 +145,23 @@ export const waiting = () => (login?.members ?? []).filter((m) => m.waits).lengt
 
 const find = (id: string) => {
   const who = login?.members.find((m) => m.id === id);
-  if (!who) throw new Error("없는 회원입니다.");
-  if (who.level === "admin") throw new Error("관리자는 바꿀 수 없습니다.");
+  if (!who) throw new Error("없는 회원");
+  if (who.level === "admin") throw new Error("관리자는 바꿀 수 없음");
   return who;
 };
 // Lets someone in, or changes how much they may do.
 export async function setLevel(id: string, level: unknown) {
   const who = find(id);
-  if (level !== "view" && level !== "edit" && level !== "delete") throw new Error("권한을 고르세요.");
+  if (level !== "view" && level !== "edit" && level !== "delete") throw new Error("권한 선택 필요");
   await change((l) => {
     const m = l.members.find((one) => one.id === id)!;
     m.level = level;
     delete m.waits;
-  }, who.waits ? `${who.name} 님의 가입을 수락했습니다.` : `${who.name} 님의 권한을 바꿨습니다.`);
+  }, who.waits ? `${who.name} 가입 수락` : `${who.name} 권한 변경`);
 }
 export async function removeMember(id: string) {
   const who = find(id);
-  await change((l) => { l.members = l.members.filter((m) => m.id !== id); l.keys = l.keys?.filter((k) => k.member !== id); }, who.waits ? `${who.name} 님의 가입을 거절했습니다.` : `${who.name} 님을 회원에서 뺐습니다.`, "off");
+  await change((l) => { l.members = l.members.filter((m) => m.id !== id); l.keys = l.keys?.filter((k) => k.member !== id); }, who.waits ? `${who.name} 가입 거절` : `${who.name} 회원 삭제`, "off");
 }
 
 // Keys for MCP. The key itself is shown once and not kept: 32 random bytes need no slow hash.
@@ -173,20 +173,20 @@ export const keysOf = (req: IncomingMessage): KeyView[] => {
 export async function addKey(req: IncomingMessage, body: Record<string, unknown>) {
   const who = member(req)!;
   const name = String(body.name ?? "").trim();
-  if (!name || name.length > 40) throw new Error("이름을 1자에서 40자로 적으세요.");
-  if (body.level !== "view" && body.level !== "edit") throw new Error("권한을 고르세요.");
-  if (body.level === "edit" && !atLeast(who, "edit")) throw new Error("내 권한보다 높은 열쇠는 만들 수 없습니다.");
-  if (keysOf(req).length >= MOST_KEYS) throw new Error("열쇠가 너무 많습니다. 안 쓰는 것을 지우세요.");
+  if (!name || name.length > 40) throw new Error("이름은 1자에서 40자");
+  if (body.level !== "view" && body.level !== "edit") throw new Error("권한 선택 필요");
+  if (body.level === "edit" && !atLeast(who, "edit")) throw new Error("내 권한보다 높은 열쇠는 만들 수 없음");
+  if (keysOf(req).length >= MOST_KEYS) throw new Error("열쇠 개수 초과");
   const key = `bd_${randomBytes(32).toString("base64url")}`;
   const made: Key = { id: randomUUID(), member: who.id, name, level: body.level, hash: keyHash(key), at: new Date().toISOString() };
-  await change((l) => (l.keys ??= []).push(made), `${who.name} 님이 MCP 열쇠를 만들었습니다. (${name})`);
+  await change((l) => (l.keys ??= []).push(made), `${who.name} MCP 열쇠 생성 (${name})`);
   return key;
 }
 export async function removeKey(req: IncomingMessage, id: string) {
   const who = member(req)!;
   const found = login!.keys?.find((k) => k.id === id && k.member === who.id);
-  if (!found) throw new Error("없는 열쇠입니다.");
-  await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} 님이 MCP 열쇠를 지웠습니다. (${found.name})`, "off");
+  if (!found) throw new Error("없는 열쇠");
+  await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} MCP 열쇠 삭제 (${found.name})`, "off");
 }
 // What the key in a request may do: undefined when there is no such key, or its member was taken out.
 export function keyLevel(req: IncomingMessage): "view" | "edit" | undefined {
@@ -202,7 +202,7 @@ export function keyLevel(req: IncomingMessage): "view" | "edit" | undefined {
 const FORGOTTEN = path.join(dataDir, "reset-login");
 export async function lookForgotten() {
   if (!login || !(await fs.rm(FORGOTTEN).then(() => true, () => false))) return;
-  await change((l) => { l.members = l.members.filter((m) => m.level !== "admin"); l.keys = l.keys?.filter((k) => l.members.some((m) => m.id === k.member)); }, "관리자를 초기화했습니다.", "off");
+  await change((l) => { l.members = l.members.filter((m) => m.level !== "admin"); l.keys = l.keys?.filter((k) => l.members.some((m) => m.id === k.member)); }, "관리자 초기화", "off");
 }
 
 // Where other devices find it. Networks inside this PC are left out.
@@ -211,5 +211,5 @@ const addresses = () => Object.entries(os.networkInterfaces()).flatMap(([name, l
 export const reachView = (): ReachView => ({ open: isOpen(), addresses: addresses() });
 export async function setReach(open: boolean) {
   await shared.reach?.(open); // first, so that nothing is said to be open that is not
-  if (open !== isOpen()) await change((l) => { l.open = open; }, `다른 기기에서 열기를 ${open ? "켰습니다" : "껐습니다"}.`, open ? "did" : "off");
+  if (open !== isOpen()) await change((l) => { l.open = open; }, `다른 기기에서 열기를 ${open ? "켜짐" : "꺼짐"}.`, open ? "did" : "off");
 }

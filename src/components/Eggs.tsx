@@ -45,7 +45,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const place = job.drive ? cloudName(job.drive) : job.dest;
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true })).text);
-  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste() : "주소를 복사했습니다.") : "주소를 복사하지 못했습니다.");
+  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste() : "주소 복사 완료") : "주소를 복사하지 못함");
 
   const tell = (i: number) => {
     const one = made[i];
@@ -57,7 +57,7 @@ export default function Eggs({ job }: { job: JobView }) {
     return (
       <div className={styles.told}>
         <header><Mark drive={job.drive} size={18} /><b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
-        {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있지만, 언제 만든 것인지 기록이 남아 있지 않습니다.</p>}
+        {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있음. 만든 날짜 기록은 없음</p>}
         <dl>
           <dt>위치</dt><dd>{place}</dd>
           {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{name}</dd></>}

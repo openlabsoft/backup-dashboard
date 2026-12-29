@@ -27,21 +27,21 @@ export async function waitForAnswer(address: string) {
   for (const end = Date.now() + WAIT; Date.now() < end; await sleep(2000)) {
     if (await answers(address)) return;
   }
-  throw new Error(`퍼포스를 켰지만 응답하지 않습니다: ${address}`);
+  throw new Error(`퍼포스를 켰지만 응답하지 않음: ${address}`);
 }
 
 export async function testAddress(value: unknown): Promise<string> {
   const address = text(value);
-  if (!address) throw new Error("서버 주소를 입력하세요.");
+  if (!address) throw new Error("서버 주소 필요");
   checkAddress(address);
-  if (!(await answers(address))) throw new Error("응답이 없습니다. 주소가 맞는지, 퍼포스가 켜져 있는지 확인하세요.");
+  if (!(await answers(address))) throw new Error("응답 없음. 주소가 다르거나 퍼포스가 꺼져 있음");
   return "정상";
 }
 
 // Before Perforce is switched off for nothing.
 export async function checkPerforce(job: Job) {
-  if (!job.service || !job.time) throw new Error("퍼포스 설정을 다시 저장하세요. 빠진 칸이 있습니다.");
-  if (job.method === "checkpoint" && !existsSync(job.program)) throw new Error(`퍼포스 서버 프로그램이 없습니다: ${job.program}`);
-  if (!existsSync(path.join(job.source, "db.user"))) throw new Error("퍼포스 서버 데이터 폴더가 아닙니다 (db.user 없음).");
-  if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않습니다: ${job.address}`);
+  if (!job.service || !job.time) throw new Error("퍼포스 설정에 빠진 칸이 있음");
+  if (job.method === "checkpoint" && !existsSync(job.program)) throw new Error(`퍼포스 서버 프로그램이 없음: ${job.program}`);
+  if (!existsSync(path.join(job.source, "db.user"))) throw new Error("퍼포스 서버 데이터 폴더가 아님 (db.user 없음)");
+  if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않음: ${job.address}`);
 }

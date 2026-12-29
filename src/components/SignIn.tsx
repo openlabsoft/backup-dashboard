@@ -9,10 +9,10 @@ export const leave = () => void ask("/api/login", "DELETE").finally(() => locati
 
 type State = "look" | "in" | "out" | "first" | "join" | "wait";
 const TELL: Partial<Record<State, string>> = {
-  out: "로그인하면 이 기기에서 30일 동안 유지됩니다.",
-  first: "처음 오셨네요. 먼저 관리자 아이디와 비밀번호를 정하세요.",
-  join: "가입을 신청하면 관리자가 수락한 뒤에 들어올 수 있습니다.",
-  wait: "가입을 신청했습니다. 관리자가 수락하면 들어올 수 있습니다.",
+  out: "로그인은 이 기기에서 30일 동안 유지",
+  first: "관리자 아이디와 비밀번호 등록",
+  join: "관리자가 가입 신청을 수락하면 로그인 가능",
+  wait: "가입 신청 완료. 관리자가 수락하면 로그인 가능",
 };
 
 // The dashboard, or for who is not let in the way to that.
@@ -65,14 +65,14 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
             <label>아이디<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} required autoFocus /></label>
             <label>{makes ? "비밀번호 (8자 이상)" : "비밀번호"}<input name="password" type="password" autoComplete={makes ? "new-password" : "current-password"} minLength={makes ? 8 : undefined} required /></label>
             {makes && <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>}
-            {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 저절로 켜기 (끄면 PC를 껐다 켰을 때 자동 백업이 되지 않습니다)</label>}
+            {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 자동 시작 (끄면 PC를 껐다 켰을 때 자동 백업 안 됨)</label>}
             {said && <p className={styles.alert} role="alert">{said}</p>}
             <button disabled={busy}>{busy ? "확인하는 중" : state === "first" ? "정하고 시작하기" : state === "join" ? "가입 신청" : "로그인"}</button>
           </form>
         )}
         {state === "out" && <button type="button" className={styles.quiet} onClick={() => go("join")}>회원 가입</button>}
         {(state === "join" || state === "wait") && <button type="button" className={styles.quiet} onClick={() => go("out")}>로그인으로 돌아가기</button>}
-        {state === "out" && <p className={styles.soft}>관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.bat(맥과 리눅스는 reset-login.sh)를 실행하고 이 화면을 새로 고치세요.</p>}
+        {state === "out" && <p className={styles.soft}>관리자 비밀번호 분실: 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.bat(맥과 리눅스는 reset-login.sh)를 실행한 뒤 새로 고침</p>}
       </section>
     </main>
   );

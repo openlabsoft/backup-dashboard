@@ -11,7 +11,7 @@ const PLACES: Partial<Record<HookName, RegExp>> = {
 };
 export function readHook(way: HookName, url: string) {
   if (!url) return "";
-  if (url.length > 2000 || !URL.canParse(url) || !(PLACES[way] ?? /^https?:\/\/\S+$/).test(url)) throw new Error(`${NAME[way]} 주소가 올바르지 않습니다. 받아 온 주소를 그대로 붙여 넣으세요.`);
+  if (url.length > 2000 || !URL.canParse(url) || !(PLACES[way] ?? /^https?:\/\/\S+$/).test(url)) throw new Error(`${NAME[way]} 주소가 올바르지 않음. 받아 온 주소 그대로 필요`);
   return url;
 }
 

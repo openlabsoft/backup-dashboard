@@ -64,17 +64,17 @@ export function probe(job: Job): Probe | null {
 export function judge(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null): { status: JobStatus; detail: string } {
   if (job.draft) return { status: "draft", detail: "" };
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
-  if (seen && !seen.sourceOk) return { status: "disconnected", detail: `원본 폴더를 열 수 없습니다: ${job.source}` };
+  if (seen && !seen.sourceOk) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${job.source}` };
   if (job.drive && job.drive.connection !== "ok") {
-    if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결이 끊겼습니다. 설정에서 연결하기를 다시 누르세요.` : `${cloudName(job.drive)}에 연결되지 않았습니다. 설정에서 연결하기를 누르세요.` };
-    if (job.drive.s3) return { status: "disconnected", detail: "비밀 키가 비어 있습니다. 설정에서 넣어 주세요." };
-    return { status: "disconnected", detail: job.drive.connection === "expired" ? "구글 드라이브 연결이 끊겼습니다. 설정에서 구글 연결을 다시 누르세요." : "구글 드라이브가 연결되지 않았습니다. 설정에서 구글 연결을 누르세요." };
+    if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결 끊김. 설정에서 다시 연결 필요` : `${cloudName(job.drive)} 연결 안 됨. 설정에서 연결 필요` };
+    if (job.drive.s3) return { status: "disconnected", detail: "비밀 키가 비어 있음. 설정에서 입력 필요" };
+    return { status: "disconnected", detail: job.drive.connection === "expired" ? "구글 드라이브 연결 끊김. 설정에서 다시 연결 필요" : "구글 드라이브 연결 안 됨. 설정에서 구글 연결 필요" };
   }
-  if (seen && !seen.destOk) return { status: "disconnected", detail: `저장할 위치를 열 수 없습니다: ${job.dest}` };
+  if (seen && !seen.destOk) return { status: "disconnected", detail: `저장할 위치를 열 수 없음: ${job.dest}` };
   if (state?.status === "failed" && state.noSpace) return { status: "space", detail: state.message };
   const needsNewFolder = seen && ((job.type === "gitea" && job.method !== "copy" && job.method !== "sync") || isRemote(job.type) || job.method === "zip" || job.method === "dump" || (seen.count ?? 0) < (job.method === "sync" ? 1 : job.keep));
   if (needsNewFolder && seen.free !== null && state?.size && seen.free < state.size) {
-    return { status: "space", detail: "남은 공간이 지난 백업 용량보다 작습니다." };
+    return { status: "space", detail: "남은 공간이 지난 백업 용량보다 작음" };
   }
   if (state?.status === "failed") return { status: job.enabled && !job.wait ? "retry" : "failed", detail: state.message };
   if (state?.status === "cancelled") return { status: "cancelled", detail: state.message };

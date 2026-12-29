@@ -9,6 +9,6 @@ export async function check(question: Question): Promise<{ good: boolean; text: 
     const answer = await r.json();
     return { good: r.ok, text: r.ok ? answer.message : answer.error };
   } catch {
-    return { good: false, text: "프로그램에 연결할 수 없습니다." };
+    return { good: false, text: "프로그램에 연결할 수 없음" };
   }
 }

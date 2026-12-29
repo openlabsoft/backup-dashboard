@@ -51,11 +51,11 @@ async function owner(dir: string): Promise<Run> {
 const whole = (file: string, args: string[], run: Run) => new Promise<Result>((done) => execFile(file, args, { ...run, windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 32 * 1024 * 1024 }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : -1) : 0, output: `${out}${err}`.trim() || String(e?.message ?? "") })));
 
 const why = (output: string) => {
-  if (/ENOENT|not recognized/i.test(output)) return "프로그램이 설치되어 있지 않습니다";
-  if (/authentication|could not read (username|password)|permission denied|authorization|access denied|terminal prompts|E170001|E215004|403|401/i.test(output)) return "로그인이 필요합니다";
-  if (/could not resolve|unable to (connect|access)|timed out|could not read from remote|E170013|E731001|E670|refused/i.test(output)) return "서버에 연결할 수 없습니다";
-  if (/would be overwritten|not possible to fast-forward|diverging|divergent/i.test(output)) return "아직 올리지 않은 작업이 있습니다";
-  return output.split("\n").filter(Boolean).at(-1)?.slice(0, 160) ?? "이유를 알 수 없습니다";
+  if (/ENOENT|not recognized/i.test(output)) return "프로그램 미설치";
+  if (/authentication|could not read (username|password)|permission denied|authorization|access denied|terminal prompts|E170001|E215004|403|401/i.test(output)) return "로그인 필요";
+  if (/could not resolve|unable to (connect|access)|timed out|could not read from remote|E170013|E731001|E670|refused/i.test(output)) return "서버에 연결할 수 없음";
+  if (/would be overwritten|not possible to fast-forward|diverging|divergent/i.test(output)) return "아직 올리지 않은 작업 있음";
+  return output.split("\n").filter(Boolean).at(-1)?.slice(0, 160) ?? "알 수 없는 이유";
 };
 
 function git(dir: string, run: Run) {
@@ -69,7 +69,7 @@ async function pull(dir: string, only: boolean): Promise<string | null> {
   const at = await ask("rev-parse", "HEAD");
   if (at.code !== 0) return why(at.output);
   const from = await ask("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}");
-  if (from.code !== 0) return "받아 올 곳이 정해져 있지 않습니다";
+  if (from.code !== 0) return "받아 올 곳이 정해져 있지 않음";
   const got = await ask("fetch", "--quiet", "--no-write-fetch-head", ...(only ? ["--dry-run"] : [])); // without the file that would make every backup look changed
   if (got.code !== 0) return why(got.output);
   if (only) return null;
@@ -86,7 +86,7 @@ async function svnUpdate(dir: string, only: boolean): Promise<string | null> {
   if (reach.code !== 0) return why(reach.output);
   const changed = await exec(file, ["status", "-q", "--ignore-externals", dir], { ...run, timeout: 15 * 60 * 1000 });
   if (changed.code !== 0) return why(changed.output);
-  if (/^[^X\s]/m.test(changed.output)) return "아직 올리지 않은 작업이 있습니다"; // merging into it could leave conflicts
+  if (/^[^X\s]/m.test(changed.output)) return "아직 올리지 않은 작업 있음"; // merging into it could leave conflicts
   if (only) return null;
   const { code, output } = await whole(file, ["update", "--quiet", "--non-interactive", "--accept", "postpone", dir], run);
   if (code === 0) return null;
@@ -110,7 +110,7 @@ export async function fetchLatest(root: string, skip: string[] = [], only = fals
   const names = failed.slice(0, 5).join(", ") + (failed.length > 5 ? " …" : "");
   const good = copies.length - failed.length;
   return [
-    good && (only ? `최신으로 받을 수 있는 곳 ${good}개.` : `최신으로 받은 곳 ${good}개.`),
+    good && (only ? `최신으로 받을 수 있는 곳 ${good}개` : `최신으로 받은 곳 ${good}개`),
     failed.length && (only ? `최신으로 받지 못해 그대로 백업할 곳 ${failed.length}개: ${names}` : `최신으로 받지 못해 그대로 백업한 곳 ${failed.length}개: ${names}`),
-  ].filter(Boolean).join(" ");
+  ].filter(Boolean).join(". ");
 }

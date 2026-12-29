@@ -11,7 +11,7 @@ export class SettingsController {
 
   @Put("autostart")
   async change(@Body() body: { on?: unknown } = {}) {
-    if (typeof body.on !== "boolean") throw new Error("켤지 끌지 고르세요.");
+    if (typeof body.on !== "boolean") throw new Error("켜기 또는 끄기 값 필요");
     const message = await setAutostart(body.on);
     return { on: await autostart(), message };
   }

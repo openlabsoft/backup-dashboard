@@ -18,12 +18,12 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
   const [open, setOpen] = useState(false);
   const [part, setPart] = useState<(typeof PARTS)[number][0]>(may("admin") ? "start" : "reach");
   const silent = !!notify && unheard(notify);
-  const mark = <span className={styles.gap} title="카카오톡이 연결되지 않았습니다.">!</span>;
+  const mark = <span className={styles.gap} title="카카오톡 연결 안 됨">!</span>;
   return (
     <>
       <button type="button" data-tour="prefs" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => { if (waiting) setPart("members"); else if (silent) setPart("notify"); setOpen(true); }}>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
-        대시보드 설정{waiting > 0 ? <span className={styles.gap} title="가입을 신청한 사람이 있습니다.">{waiting}</span> : silent && mark}
+        대시보드 설정{waiting > 0 ? <span className={styles.gap} title="가입 신청 있음">{waiting}</span> : silent && mark}
       </button>
       {open && (
         <Popup wide title="대시보드 설정" sign="settings" onClose={() => setOpen(false)}>

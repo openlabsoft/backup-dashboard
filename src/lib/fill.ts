@@ -55,7 +55,7 @@ export function whileOff(job: Job, phase: Phase, mark: Mark, work: () => Promise
     look: () => serviceState(service),
     stop: async () => {
       await stopService(service);
-      if (await answers(job.address)) throw new Error(`"${service}" 서비스를 껐는데도 퍼포스가 응답합니다. 서비스 이름과 서버 주소를 확인하세요.`);
+      if (await answers(job.address)) throw new Error(`"${service}" 서비스를 껐는데도 퍼포스가 응답함. 서비스 이름 또는 서버 주소 문제`);
     },
     start: () => startService(service),
     answer: () => waitForAnswer(job.address),
@@ -108,12 +108,12 @@ export async function fillPerforce(job: Job, work: string, phase: Phase, mark: M
     await phase("checkpoint");
     const dump = await exec(p4d, ["-r", job.source, "-z", "-jd", checkpoint], { timeout: CHECKPOINT_LIMIT });
     await giveBack(job.source);
-    if (dump.code !== 0) throw new Error(`체크포인트를 만들지 못했습니다: ${dump.output.slice(0, 200)}`);
+    if (dump.code !== 0) throw new Error(`체크포인트를 만들지 못함: ${dump.output.slice(0, 200)}`);
     await phase("copy");
     await copyFiles();
   });
   await phase("verify");
-  if ((await exec(p4d, ["-r", job.source, "-z", "-jv", checkpoint])).code !== 0) throw new Error("만든 체크포인트가 올바르지 않습니다.");
+  if ((await exec(p4d, ["-r", job.source, "-z", "-jv", checkpoint])).code !== 0) throw new Error("만든 체크포인트가 올바르지 않음");
 }
 
 // `sync` takes away what is gone by itself. It hears what there was while the server was off.
@@ -146,7 +146,7 @@ export async function fillGitlab(job: Job, folder: string, phase: Phase, mark: M
   const original = await backupGitlab(job, job.id, name, { backup, config: path.join(folder, "etc-gitlab.tar") }, phase, always, remoteOff(job, phase, mark));
   const { size } = await fs.stat(backup);
   let done = 0;
-  if (original !== (await hash(backup, undefined, (bytes) => count((done += bytes), size)))) throw new Error("가져온 파일이 원본과 다릅니다.");
+  if (original !== (await hash(backup, undefined, (bytes) => count((done += bytes), size)))) throw new Error("가져온 파일이 원본과 다름");
 }
 
 export function stamp() {

@@ -97,11 +97,11 @@ export async function zipFolder(root: string, target: string, skip: string[] = [
     out.destroy();
     await written.catch(() => {}); // the file is closed only now
     check();
-    if (late.aborted) throw new Error("압축이 너무 오래 걸려서 멈췄습니다.");
+    if (late.aborted) throw new Error("압축이 너무 오래 걸려서 멈춤");
     const { code = "", path: at, message } = e as NodeJS.ErrnoException;
-    if (/unexpected number of bytes/i.test(message)) throw new Error("압축하는 동안 내용이 바뀐 파일이 있습니다.");
-    if (at !== target && code === "ENOENT") throw new Error(`압축하는 동안 없어진 파일이 있습니다: ${at}`);
-    if (at !== target && ["EBUSY", "EPERM", "EACCES"].includes(code)) throw new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있습니다: ${at ?? ""}`);
+    if (/unexpected number of bytes/i.test(message)) throw new Error("압축하는 동안 내용이 바뀐 파일이 있음");
+    if (at !== target && code === "ENOENT") throw new Error(`압축하는 동안 없어진 파일이 있음: ${at}`);
+    if (at !== target && ["EBUSY", "EPERM", "EACCES"].includes(code)) throw new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있음: ${at ?? ""}`);
     throw e;
   }
   return count;
@@ -116,7 +116,7 @@ const content = (zip: yauzl.ZipFile, entry: yauzl.Entry) =>
 // Unpacks everything to nowhere and compares every file with its checksum.
 // `right`: how many files and folders have to be in it, or which ones.
 export async function readZip(file: string, right: { count: number } | { needs: string[] }) {
-  const broken = () => new Error("압축 파일이 깨졌습니다.");
+  const broken = () => new Error("압축 파일이 깨짐");
   const zip = await open(file).catch(() => { throw broken(); });
   try {
     const next = () =>
@@ -152,7 +152,7 @@ export async function readZip(file: string, right: { count: number } | { needs: 
       if (sum !== entry.crc32) throw broken();
     }
     if ("count" in right && seen !== right.count) throw broken();
-    if (missing.size) throw new Error(`압축 파일에 있어야 할 것이 없습니다: ${[...missing].join(", ")}`);
+    if (missing.size) throw new Error(`압축 파일에 있어야 할 것이 없음: ${[...missing].join(", ")}`);
   } finally {
     zip.close();
   }

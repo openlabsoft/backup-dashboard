@@ -22,13 +22,13 @@ export default function Trash({ trash, onRestore, onErase, onEmpty }: { trash: T
       </button>
       {open && (
         <Popup title="휴지통" sign="remove" onClose={close}>
-            <p className={styles.soft}>최대 30개까지 보관됩니다. 넘으면 가장 오래된 것부터 지웁니다. 저장된 백업 파일은 지우지 않습니다.</p>
+            <p className={styles.soft}>최대 30개까지 보관. 넘으면 가장 오래된 것부터 삭제. 저장된 백업 파일은 유지</p>
             {error && <p className={styles.alert} role="alert">{error}</p>}
-            {!trash.length && <p className={styles.nothing}>비어 있습니다.</p>}
+            {!trash.length && <p className={styles.nothing}>비어 있음</p>}
             {trash.length > 0 && (
               <div className={`${styles.actions} ${styles.sweep}`}>
                 {sure === ALL
-                  ? <><b>{trash.length}개를 모두 완전히 지울까요?</b><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onEmpty()); }}>예</button><button type="button" onClick={() => setSure("")}>아니요</button></>
+                  ? <><b>{trash.length}개 모두 완전히 삭제</b><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onEmpty()); }}>예</button><button type="button" onClick={() => setSure("")}>취소</button></>
                   : <button type="button" onClick={() => setSure(ALL)}>휴지통 비우기</button>}
               </div>
             )}

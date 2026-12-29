@@ -101,7 +101,7 @@ export async function saveFolderToBucket(job: Job, from: string, name: string, p
       } catch (e) {
         if (!(e instanceof Changed)) throw readable(e, at);
         // Somebody saved it meanwhile.
-        if (!live || tries <= 1) throw new Error(`올리는 동안 내용이 계속 바뀌는 파일이 있습니다: ${at}`);
+        if (!live || tries <= 1) throw new Error(`올리는 동안 내용이 계속 바뀌는 파일이 있음: ${at}`);
         sums.delete(at);
         await sleep(2000);
       }
@@ -116,7 +116,7 @@ export async function saveFolderToBucket(job: Job, from: string, name: string, p
   let now = await list(s3, base);
   // Where folders are real, one can be left empty by what was taken out of it, and then the one around it.
   for (let left: typeof now; (left = now.filter((f) => f.key.endsWith("/") && !files[f.key.slice(base.length)])).length; now = await list(s3, base)) await each(left, (f) => remove(s3, f.key));
-  if (now.length !== Object.keys(files).length || now.some((f) => { const known = files[f.key.slice(base.length)]; return !known || known[0] !== f.size || unlike(known[2], f.etag); })) throw new Error("올린 폴더가 원본과 다릅니다.");
+  if (now.length !== Object.keys(files).length || now.some((f) => { const known = files[f.key.slice(base.length)]; return !known || known[0] !== f.size || unlike(known[2], f.etag); })) throw new Error("올린 폴더가 원본과 다름");
   for (const f of now) files[f.key.slice(base.length)][2] ||= f.etag;
   Object.assign(b, { files, done: true, at: new Date().toISOString() });
   commit();
@@ -125,15 +125,15 @@ export async function saveFolderToBucket(job: Job, from: string, name: string, p
   if (!sync) return { ...(await removeOldInBucket(job, b.set, phase)), ...result };
 
   // What was deleted long enough ago goes for good. The backup itself is complete already.
-  let said = big ? ` 5GB보다 큰 지운 파일 ${big}개는 옮길 수 없어 그대로 두었습니다.` : "";
+  const said = big ? [`5GB보다 큰 지운 파일 ${big}개는 옮길 수 없어 그대로 둠`] : [];
   if (job.gone !== "delete" && job.gone !== "keep") {
     const until = new Date(Date.now() - (job.goneDays || 30) * 864e5).toLocaleDateString("sv-SE");
     try {
       for (const { key } of await list(s3, bin)) if (/^\d{4}-\d\d-\d\d$/.test(key.slice(bin.length).split("/")[0]) && key.slice(bin.length).split("/")[0] < until) await remove(s3, key);
     } catch (e) {
       console.error("deleted files not tidied up", e);
-      said += " 오래된 지운 파일은 정리하지 못했습니다.";
+      said.push("오래된 지운 파일은 정리하지 못함");
     }
   }
-  return { note: said, count: 1, ...result };
+  return { note: said.join(". "), count: 1, ...result };
 }

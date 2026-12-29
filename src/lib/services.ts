@@ -5,7 +5,7 @@ import { exec } from "./exec";
 import { isRoot, system } from "./platform";
 
 // The services of Linux (systemd) and the Mac (launchd), with the same names for their states as on Windows.
-const DENIED = (name: string) => new Error(`"${name}" 서비스를 끄고 켤 권한이 없습니다. 프로그램을 관리자 권한(sudo)으로 켜야 합니다.`);
+const DENIED = (name: string) => new Error(`"${name}" 서비스를 끄고 켤 권한이 없음. 프로그램을 관리자 권한(sudo)으로 켜야 함`);
 
 // On the Mac a service is known by its label, and its file is called the same. Those of Homebrew are in the folder of the person.
 function plist(label: string) {
@@ -14,7 +14,7 @@ function plist(label: string) {
   if (existsSync(everyone)) return { file: everyone, domain: "system" };
   const own = path.join(os.homedir(), "Library/LaunchAgents", file);
   if (existsSync(own)) return { file: own, domain: `gui/${process.getuid!()}` };
-  throw new Error(`서비스를 찾을 수 없습니다: ${label}`);
+  throw new Error(`서비스를 찾을 수 없음: ${label}`);
 }
 
 export async function unixState(name: string): Promise<string> {
@@ -26,9 +26,9 @@ export async function unixState(name: string): Promise<string> {
   }
   const { code, output } = await exec("systemctl", ["show", "-p", "LoadState", "-p", "ActiveState", "--", name]);
   const load = /^LoadState=(.*)$/m.exec(output)?.[1], active = /^ActiveState=(.*)$/m.exec(output)?.[1];
-  if (load === "not-found") throw new Error(`서비스를 찾을 수 없습니다: ${name}`);
+  if (load === "not-found") throw new Error(`서비스를 찾을 수 없음: ${name}`);
   const state = { active: "RUNNING", reloading: "RUNNING", inactive: "STOPPED", failed: "STOPPED", activating: "START_PENDING", deactivating: "STOP_PENDING" }[active ?? ""];
-  if (code !== 0 || !state) throw new Error(`서비스 상태를 확인하지 못했습니다: ${name} (${code})`);
+  if (code !== 0 || !state) throw new Error(`서비스 상태를 확인하지 못함: ${name} (${code})`);
   return state;
 }
 

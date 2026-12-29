@@ -51,7 +51,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
   const running = jobs.find((j) => j.status === "running");
   const last = acts[0];
   const name = running ? nameOf(running) : last?.name;
-  const what = running ? `백업 중 · ${running.detail}` : last?.text ?? "아직 활동이 없습니다.";
+  const what = running ? `백업 중 · ${running.detail}` : last?.text ?? "아직 활동이 없음";
   const tone = running ? `${styles.running} ${styles.busy}` : last ? styles[last.tone] : styles.off;
   return (
     <div className={styles.recent} ref={box}>
@@ -72,7 +72,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
               </button>
             </li>
           ))}
-          <li className={styles.year}>최근 1년까지 보관됩니다.</li>
+          <li className={styles.year}>최근 1년까지 보관됨</li>
         </ul>
       )}
     </div>

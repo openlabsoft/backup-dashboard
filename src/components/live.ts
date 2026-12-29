@@ -29,7 +29,7 @@ export function useLive() {
       socket.onclose = (e) => {
         if (left) return;
         if (e.code === 1008) return location.reload(); // signed out: the page asks to sign in
-        setProblem("프로그램에 연결할 수 없습니다. 꺼져 있는지 확인하세요.");
+        setProblem("프로그램에 연결할 수 없음. 꺼져 있을 수 있음");
         timer = setTimeout(connect, AGAIN);
       };
     };

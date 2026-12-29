@@ -11,11 +11,11 @@ export default function Language() {
         </select>
       </label>
       <div className={styles.about}>
-        <p>고르면 바로 바뀝니다.</p>
+        <p>선택하면 바로 적용</p>
         <ul>
-          <li>처음에는 이 컴퓨터의 언어로 나옵니다. 고른 언어는 이 브라우저만 기억합니다.</li>
-          <li>아직 옮기지 않은 글은 영어로 나옵니다.</li>
-          <li>알림의 언어는 알림 설정에서 따로 고릅니다.</li>
+          <li>기본값은 이 컴퓨터의 언어. 선택한 언어는 이 브라우저에만 저장</li>
+          <li>번역이 없는 글은 영어로 표시</li>
+          <li>알림 언어는 알림 설정에서 따로 선택</li>
         </ul>
       </div>
     </div>

@@ -62,7 +62,7 @@ export async function copyTree(from: string, to: string, { how, skipFiles, skipF
       } catch (e) {
         const { code } = e as NodeJS.ErrnoException;
         if (e instanceof Cancelled || signal()?.aborted) throw new Cancelled();
-        if (code === "ENOSPC" || code === "EDQUOT") throw new NoSpace("저장할 위치의 용량이 모자랍니다.");
+        if (code === "ENOSPC" || code === "EDQUOT") throw new NoSpace("저장할 위치의 용량이 모자람");
         if (code === "ENOENT" && !(await fs.lstat(at).catch(() => null))) return;
         if (n < TRIES && (code === "EACCES" || code === "EPERM")) await fs.rm(target, { force: true }).catch(() => {}); // an older copy that may not be written to
         else if (n < TRIES && wait(code)) await sleep(2000);
@@ -86,8 +86,8 @@ export async function copyTree(from: string, to: string, { how, skipFiles, skipF
     }
     const old = new Map((await fs.readdir(there, { withFileTypes: true }).catch(() => [])).map((e) => [fold(e.name), e]));
     if (!list) await fs.mkdir(there, { recursive: true }).catch((e: NodeJS.ErrnoException) => {
-      if (e.code === "ENOSPC" || e.code === "EDQUOT") throw new NoSpace("저장할 위치의 용량이 모자랍니다.");
-      throw new Error(`복사하지 못한 파일이 있습니다. ${there} (${e.code})`);
+      if (e.code === "ENOSPC" || e.code === "EDQUOT") throw new NoSpace("저장할 위치의 용량이 모자람");
+      throw new Error(`복사하지 못한 파일이 있음. ${there} (${e.code})`);
     });
     if (!list && here !== from) await fs.stat(here).then((now) => keepOwner(there, { ...now, mode: now.mode | 0o700 } as Stats), () => {});
     for (const e of entries) {
@@ -136,7 +136,7 @@ export async function copyTree(from: string, to: string, { how, skipFiles, skipF
       if (mirror && !list) await remove(target);
     }
   }
-  if (wrong.length) throw new Error(`복사하지 못한 파일이 있습니다. ${wrong.slice(0, 2).join(" / ")}`);
+  if (wrong.length) throw new Error(`복사하지 못한 파일이 있음. ${wrong.slice(0, 2).join(" / ")}`);
   return told;
 }
 

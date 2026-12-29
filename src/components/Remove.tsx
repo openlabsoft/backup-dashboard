@@ -15,10 +15,10 @@ export default function Remove({ name, disabled, onRemove }: { name: string; dis
       {asks && (
         <Bubble frame={frame} onClose={() => setAsks(false)}>
           <div className={styles.sure}>
-            <b>{`"${name}" 백업을 삭제할까요?`}</b>
-            <p>휴지통으로 옮깁니다. 저장된 백업 파일은 그대로입니다.</p>
+            <b>{`"${name}" 백업 삭제`}</b>
+            <p>휴지통으로 이동. 저장된 백업 파일은 유지</p>
             <div>
-              <button ref={no} type="button" onClick={() => setAsks(false)}>아니요</button>
+              <button ref={no} type="button" onClick={() => setAsks(false)}>취소</button>
               <button type="button" className={styles.danger} disabled={disabled} onClick={() => { setAsks(false); onRemove(); }}>삭제</button>
             </div>
           </div>

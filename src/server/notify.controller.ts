@@ -7,7 +7,7 @@ import { answerPage } from "./google";
 
 const known = (way: string): Way => {
   const found = WAYS.find((one) => one === way);
-  if (!found) throw new Error("없는 알림입니다.");
+  if (!found) throw new Error("없는 알림");
   return found;
 };
 
@@ -16,7 +16,7 @@ export class NotifyController {
   // Kakao's sign-in comes back here.
   @Get("kakao")
   back(@Req() req: Request, @Res() res: Response) {
-    return answerPage(res, "카카오톡에 연결했습니다.", () => finishKakao(new URL(req.originalUrl, "http://localhost").searchParams));
+    return answerPage(res, "카카오톡 연결 완료", () => finishKakao(new URL(req.originalUrl, "http://localhost").searchParams));
   }
 
   @Post("kakao/connect")

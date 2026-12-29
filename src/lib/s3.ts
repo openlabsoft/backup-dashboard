@@ -49,13 +49,13 @@ const pathOf = (key: string) => key.split("/").map(escape).join("/");
 function why(s3: S3, status: number, code: string): Error {
   const cloud = cloudName({ s3 });
   switch (code) {
-    case "InvalidAccessKeyId": return new Denied(status, code, "액세스 키가 맞지 않습니다.");
-    case "SignatureDoesNotMatch": return new Denied(status, code, "비밀 키가 맞지 않습니다.");
-    case "NoSuchBucket": return new Denied(status, code, `버킷이 없습니다: ${s3.bucket}`);
-    case "PermanentRedirect": case "AuthorizationHeaderMalformed": case "IllegalLocationConstraintException": return new Denied(status, code, "버킷이 있는 리전이 아닙니다. 리전을 확인하세요.");
-    case "RequestTimeTooSkewed": return new Denied(status, code, "이 PC의 시계가 맞지 않습니다. 윈도우의 시간을 맞추세요.");
-    case "QuotaExceeded": case "ServiceQuotaExceeded": return new NoSpace(`${cloud}의 용량이 모자랍니다.`);
-    default: return status === 403 ? new Denied(status, code, "이 키로는 버킷을 쓸 권한이 없습니다.") : new Denied(status, code, `${cloud}가 거절했습니다. (${code || status})`);
+    case "InvalidAccessKeyId": return new Denied(status, code, "액세스 키가 맞지 않음");
+    case "SignatureDoesNotMatch": return new Denied(status, code, "비밀 키가 맞지 않음");
+    case "NoSuchBucket": return new Denied(status, code, `버킷이 없음: ${s3.bucket}`);
+    case "PermanentRedirect": case "AuthorizationHeaderMalformed": case "IllegalLocationConstraintException": return new Denied(status, code, "버킷이 있는 리전이 아님");
+    case "RequestTimeTooSkewed": return new Denied(status, code, "이 PC의 시계가 맞지 않음. 윈도우 시간 맞춤 필요");
+    case "QuotaExceeded": case "ServiceQuotaExceeded": return new NoSpace(`${cloud}의 용량이 모자람`);
+    default: return status === 403 ? new Denied(status, code, "이 키로는 버킷을 쓸 권한이 없음") : new Denied(status, code, `${cloud}가 거절함. (${code || status})`);
   }
 }
 
@@ -85,11 +85,11 @@ async function ask(s3: S3, { method = "GET", key = "", query = {}, headers = {},
     headers: { ...rest, authorization: `AWS4-HMAC-SHA256 Credential=${s3.accessKey}/${scope}, SignedHeaders=${names.join(";")}, Signature=${signature}` },
   }).catch(() => {
     if (stop?.aborted) throw new Cancelled();
-    throw new Later(`${cloud}에 연결할 수 없습니다. 인터넷을 확인하세요.`);
+    throw new Later(`${cloud}에 연결할 수 없음. 인터넷 문제`);
   });
   if (r.ok) return r;
   const code = tag(await r.text().catch(() => ""), "Code") ?? (r.status === 301 ? "PermanentRedirect" : "");
-  if (r.status === 408 || r.status === 429 || r.status >= 500 || ["SlowDown", "RequestTimeout", "BadDigest", "XAmzContentSHA256Mismatch"].includes(code)) throw new Later(`${cloud}가 응답하지 못했습니다. (${code || r.status})`);
+  if (r.status === 408 || r.status === 429 || r.status >= 500 || ["SlowDown", "RequestTimeout", "BadDigest", "XAmzContentSHA256Mismatch"].includes(code)) throw new Later(`${cloud}가 응답하지 못함. (${code || r.status})`);
   throw why(s3, r.status, code);
 }
 
@@ -99,8 +99,8 @@ export const bare = (etag: string | null | undefined) => (etag ?? "").replace(/"
 
 // Some answers begin with "all is well" and tell of a problem further on.
 async function xmlOf(s3: S3, r: Response) {
-  const xml = await r.text().catch(() => { throw new Later(`${cloudName({ s3 })}의 응답이 중간에 끊겼습니다.`); });
-  if (/<Error>/.test(xml)) throw new Later(`${cloudName({ s3 })}가 응답하지 못했습니다. (${tag(xml, "Code")})`);
+  const xml = await r.text().catch(() => { throw new Later(`${cloudName({ s3 })}의 응답이 중간에 끊김`); });
+  if (/<Error>/.test(xml)) throw new Later(`${cloudName({ s3 })}가 응답하지 못함. (${tag(xml, "Code")})`);
   return xml;
 }
 
@@ -115,7 +115,7 @@ export const talkS3 = (s3: S3): Talk => ({
     const found = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, one]) => ({ key: name(tag(one, "Key")!), size: Number(tag(one, "Size")), etag: bare(tag(one, "ETag")) }));
     return { found, next: /<IsTruncated>true<\/IsTruncated>/i.test(xml) ? found.at(-1)?.key ?? "" : "" };
   },
-  get: async (key) => (await ask(s3, { key })).text().catch(() => { throw new Later(`${cloudName({ s3 })}의 응답이 중간에 끊겼습니다.`); }),
+  get: async (key) => (await ask(s3, { key })).text().catch(() => { throw new Later(`${cloudName({ s3 })}의 응답이 중간에 끊김`); }),
   head: async (key) => { const { headers } = await ask(s3, { method: "HEAD", key }); return { sum: headers.get("x-amz-meta-sha256") ?? undefined, etag: bare(headers.get("etag")) }; },
   put: async (key, body, sum) => bare((await ask(s3, { method: "PUT", key, body, headers: { ...(sum && { "x-amz-meta-sha256": sum }) }, timeout: PATIENCE })).headers.get("etag")),
   remove: async (key) => void (await ask(s3, { method: "DELETE", key })),

@@ -82,7 +82,7 @@ export class LoginController {
 
   @Put("reach")
   async change(@Req() req: Request, @Body() body: Record<string, unknown> = {}) {
-    if (!isHere(req)) throw new ForbiddenException("대시보드가 켜진 PC에서만 바꿀 수 있습니다.");
+    if (!isHere(req)) throw new ForbiddenException("대시보드가 켜진 PC에서만 변경 가능");
     await setReach(body.open === true);
     return reachView();
   }

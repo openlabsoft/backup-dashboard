@@ -46,7 +46,7 @@ export function dropper(job: Job, stamp: string): Drop {
     const to = path.join(job.dest, GONE, stamp, name);
     await fs.mkdir(path.dirname(to), { recursive: true });
     await fs.rename(from, to).catch((e: NodeJS.ErrnoException) => {
-      throw new Error(`지운 파일을 옮기지 못했습니다: ${name} (${e.code})`);
+      throw new Error(`지운 파일을 옮기지 못함: ${name} (${e.code})`);
     });
   };
 }

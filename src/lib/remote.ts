@@ -21,15 +21,15 @@ function line(r: Remote, cmd: string[], user?: string, raw = false): [string, st
 }
 
 function reason(output: string): string | undefined {
-  if (/ENOENT/.test(output)) return /docker/.test(output) ? "이 PC에 도커가 없습니다." : "이 PC에 SSH 프로그램이 없습니다.";
-  if (/no such container/i.test(output)) return "그 이름의 컨테이너가 없습니다.";
-  if (/is not running/i.test(output)) return "컨테이너가 꺼져 있습니다.";
-  if (/docker (api|daemon)|error during connect/i.test(output)) return "도커가 켜져 있지 않거나 쓸 권한이 없습니다.";
-  if (/identification has changed|host key verification failed/i.test(output)) return "서버의 신원이 전과 다릅니다. 서버를 새로 설치한 것이 맞으면 이 PC의 known_hosts 파일에서 그 서버를 지우세요.";
-  if (/permission denied \(/i.test(output)) return "SSH로 로그인하지 못했습니다. 계정과 키 파일을 확인하세요.";
-  if (/could not resolve|timed out|connection refused|no route to host|unreachable/i.test(output)) return "서버에 연결할 수 없습니다. 주소와 포트를 확인하세요.";
-  if (/sudo: .*(password|askpass|terminal)/i.test(output)) return "그 계정이 비밀번호 없이 sudo를 쓸 수 없습니다.";
-  if (/no space left/i.test(output)) return "서버의 용량이 모자랍니다.";
+  if (/ENOENT/.test(output)) return /docker/.test(output) ? "이 PC에 도커가 없음" : "이 PC에 SSH 프로그램이 없음";
+  if (/no such container/i.test(output)) return "그 이름의 컨테이너가 없음";
+  if (/is not running/i.test(output)) return "컨테이너가 꺼져 있음";
+  if (/docker (api|daemon)|error during connect/i.test(output)) return "도커가 켜져 있지 않거나 쓸 권한이 없음";
+  if (/identification has changed|host key verification failed/i.test(output)) return "서버의 신원이 전과 다름. 서버를 새로 설치한 경우 이 PC의 known_hosts 파일에서 그 서버 삭제 필요";
+  if (/permission denied \(/i.test(output)) return "SSH 로그인 실패. 계정 또는 키 파일 문제";
+  if (/could not resolve|timed out|connection refused|no route to host|unreachable/i.test(output)) return "서버에 연결할 수 없음. 주소 또는 포트 문제";
+  if (/sudo: .*(password|askpass|terminal)/i.test(output)) return "그 계정이 비밀번호 없이 sudo를 쓸 수 없음";
+  if (/no space left/i.test(output)) return "서버의 용량이 모자람";
 }
 
 const wrong = (what: string, output: string) => new Error(reason(output) ?? `${what} ${output.trim().slice(-300)}`.trim());
@@ -56,30 +56,30 @@ const folder = (r: Remote) => r.remotePath!.replace(/\/+$/, "") || "/";
 
 // A backup written to another folder than the one that is looked in would stay on the server every time.
 async function checkFolder(r: Remote) {
-  const settings = await ask(r, ["cat", "/opt/gitlab/embedded/service/gitlab-rails/config/gitlab.yml"], "연결됐지만 GitLab의 설정을 읽을 수 없습니다.");
+  const settings = await ask(r, ["cat", "/opt/gitlab/embedded/service/gitlab-rails/config/gitlab.yml"], "연결됐지만 GitLab의 설정을 읽을 수 없음");
   const real = settings.match(/^ {2}backup:\s*\n(?:(?: {4}.*| *#.*|\s*)\n)*? {4}path: *["']?([^"'\n#]+)/m)?.[1].trim().replace(/\/+$/, "");
-  if (real && real !== folder(r)) throw new Error(`GitLab은 백업을 다른 폴더에 저장합니다: ${real}`);
-  await ask(r, ["test", "-d", folder(r)], "연결됐지만 GitLab의 백업 폴더가 없습니다. 위치를 확인하세요.");
+  if (real && real !== folder(r)) throw new Error(`GitLab은 백업을 다른 폴더에 저장함: ${real}`);
+  await ask(r, ["test", "-d", folder(r)], "연결됐지만 GitLab의 백업 폴더가 없음. 위치 문제");
 }
 
 // Only looks: nothing is written.
 export async function testRemote(r: Remote): Promise<string> {
   await ask(r, ["true"], "");
   if (r.type === "forgejo") {
-    await ask(r, ["test", "-r", r.remotePath!], "연결됐지만 설정 파일을 읽을 수 없습니다. 설정 파일 위치를 확인하세요.", FORGEJO_USER);
-    await ask(r, [forgejo(r), "--version"], "연결됐지만 Forgejo를 찾을 수 없습니다.", FORGEJO_USER);
+    await ask(r, ["test", "-r", r.remotePath!], "연결됐지만 설정 파일을 읽을 수 없음. 설정 파일 위치 문제", FORGEJO_USER);
+    await ask(r, [forgejo(r), "--version"], "연결됐지만 Forgejo를 찾을 수 없음", FORGEJO_USER);
     return "정상";
   }
-  await ask(r, ["test", "-f", SECRETS], "연결됐지만 GitLab을 찾을 수 없습니다.");
+  await ask(r, ["test", "-f", SECRETS], "연결됐지만 GitLab을 찾을 수 없음");
   await checkFolder(r);
   return "정상";
 }
 
 // One zip with the database, the repositories and app.ini. It is sent here while it is made and leaves nothing behind there. The server is off meanwhile: in Docker a second container with the same files makes it.
 export async function dumpForgejo(r: Remote, target: string) {
-  const dump = ["dump", "--config", r.remotePath!, "--type", "zip", "--file", "-", "--quiet"], failed = "forgejo dump가 실패했습니다.";
+  const dump = ["dump", "--config", r.remotePath!, "--type", "zip", "--file", "-", "--quiet"], failed = "forgejo dump가 실패함";
   if (!r.container) return fetchTo(r, [forgejo(r), ...dump], target, failed, FORGEJO_USER);
-  const [image, network, ...env] = (await docker(r, ["inspect", "-f", "{{.Image}}{{println}}{{.HostConfig.NetworkMode}}{{println}}{{range .Config.Env}}{{println .}}{{end}}", r.container], "컨테이너의 설정을 읽을 수 없습니다.")).split(/\r?\n/).map((l) => l.trim());
+  const [image, network, ...env] = (await docker(r, ["inspect", "-f", "{{.Image}}{{println}}{{.HostConfig.NetworkMode}}{{println}}{{range .Config.Env}}{{println .}}{{end}}", r.container], "컨테이너의 설정을 읽을 수 없음")).split(/\r?\n/).map((l) => l.trim());
   const helper = `${r.container}-backup-dashboard`;
   const away = () => docker(r, ["rm", "-f", helper], "").then(() => {}, () => {});
   await away(); // left by a backup that was cut off
@@ -99,16 +99,16 @@ const START = 3 * 60 * 1000;
 
 export async function lookPower(r: Remote) {
   if (r.type === "gitlab") {
-    const said = await ask(r, ["gitlab-ctl", "status", "puma"], "GitLab을 끄고 켤 수 없습니다.");
-    if (!/^run:/m.test(said)) throw new Error("GitLab이 켜져 있지 않습니다.");
-  } else if (r.container) await docker(r, ["inspect", "-f", "{{.State.Running}}", r.container], "컨테이너를 끄고 켤 수 없습니다.");
-  else await ask(r, ["systemctl", "cat", unit(r)], `서버에서 "${unit(r)}" 서비스를 찾을 수 없습니다.`);
+    const said = await ask(r, ["gitlab-ctl", "status", "puma"], "GitLab을 끄고 켤 수 없음");
+    if (!/^run:/m.test(said)) throw new Error("GitLab이 켜져 있지 않음");
+  } else if (r.container) await docker(r, ["inspect", "-f", "{{.State.Running}}", r.container], "컨테이너를 끄고 켤 수 없음");
+  else await ask(r, ["systemctl", "cat", unit(r)], `서버에서 "${unit(r)}" 서비스를 찾을 수 없음`);
 }
 
 export async function stopRemote(r: Remote) {
-  if (r.type === "gitlab") for (const part of PARTS) await ask(r, ["gitlab-ctl", "stop", part], "GitLab을 끄지 못했습니다.");
-  else if (r.container) await docker(r, ["stop", "-t", "60", r.container], "컨테이너를 끄지 못했습니다.");
-  else await ask(r, ["systemctl", "stop", unit(r)], "Forgejo를 끄지 못했습니다.");
+  if (r.type === "gitlab") for (const part of PARTS) await ask(r, ["gitlab-ctl", "stop", part], "GitLab을 끄지 못함");
+  else if (r.container) await docker(r, ["stop", "-t", "60", r.container], "컨테이너를 끄지 못함");
+  else await ask(r, ["systemctl", "stop", unit(r)], "Forgejo를 끄지 못함");
 }
 
 export async function startRemote(r: Remote) {
@@ -121,7 +121,7 @@ export async function startRemote(r: Remote) {
     try {
       return await start();
     } catch (e) {
-      if (Date.now() > end) throw new Error(`서버를 다시 켜지 못했습니다. 직접 켜야 합니다. ${(e as Error).message}`);
+      if (Date.now() > end) throw new Error(`서버를 다시 켜지 못함. 직접 켜야 함. ${(e as Error).message}`);
     }
   }
 }
@@ -133,7 +133,7 @@ export async function remoteAnswers(r: Remote) {
     return /^true (healthy|none)$/.test((await docker(r, ["inspect", "-f", "{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}", r.container], "")).trim());
   };
   for (const end = Date.now() + START; Date.now() < end; await sleep(2000)) if (await up().catch(() => false)) return;
-  throw new Error("서버를 켰지만 아직 응답하지 않습니다. 서버를 확인하세요.");
+  throw new Error("서버를 켰지만 아직 응답하지 않음. 서버 확인 필요");
 }
 
 type Phase = (step: StepId) => Promise<void>;
@@ -143,23 +143,23 @@ export async function backupGitlab(r: Remote, id: string, stamp: string, files: 
   const mark = `dashboard-${id.slice(0, 8)}`;
   const dir = folder(r);
   const there = `${dir}/${mark}-${stamp}_gitlab_backup.tar`;
-  const tidy = () => ask(r, ["find", dir, "-maxdepth", "1", "-name", `${mark}-*_gitlab_backup.tar`, "-delete"], "서버에 남은 백업 파일을 지우지 못했습니다.").then(() => {});
+  const tidy = () => ask(r, ["find", dir, "-maxdepth", "1", "-name", `${mark}-*_gitlab_backup.tar`, "-delete"], "서버에 남은 백업 파일을 지우지 못함").then(() => {});
   await checkFolder(r);
   await tidy(); // left by a backup that was cut off
   try {
     await off(async () => {
       await phase("dump");
       // The copy strategy: files that change meanwhile do not make it fail.
-      await ask(r, ["gitlab-backup", "create", `BACKUP=${mark}-${stamp}`, "STRATEGY=copy"], "gitlab-backup이 실패했습니다.");
+      await ask(r, ["gitlab-backup", "create", `BACKUP=${mark}-${stamp}`, "STRATEGY=copy"], "gitlab-backup이 실패함");
     });
-    await ask(r, ["test", "-s", there], "백업은 만들어졌지만 백업 폴더에 없습니다. GitLab의 백업 폴더 위치를 확인하세요.");
+    await ask(r, ["test", "-s", there], "백업은 만들어졌지만 백업 폴더에 없음. GitLab의 백업 폴더 위치 문제");
     await phase("fetch");
     const size = Number(await ask(r, ["stat", "-c", "%s", there], "").catch((e) => { check(); return void console.error("size not known", e); })); // only to show how far it is
-    await fetchTo(r, ["cat", there], files.backup, "백업 파일을 가져오지 못했습니다.", undefined, size || undefined);
+    await fetchTo(r, ["cat", there], files.backup, "백업 파일을 가져오지 못함", undefined, size || undefined);
     await phase("config");
-    await fetchTo(r, ["tar", "-cf", "-", "-C", "/etc", "gitlab"], files.config, "설정과 비밀키를 가져오지 못했습니다.");
+    await fetchTo(r, ["tar", "-cf", "-", "-C", "/etc", "gitlab"], files.config, "설정과 비밀키를 가져오지 못함");
     await phase("compare");
-    return (await ask(r, ["sha256sum", there], "원본을 확인하지 못했습니다.")).trim().split(/\s/)[0];
+    return (await ask(r, ["sha256sum", there], "원본을 확인하지 못함")).trim().split(/\s/)[0];
   } finally {
     await always(() => tidy().catch(console.error));
   }

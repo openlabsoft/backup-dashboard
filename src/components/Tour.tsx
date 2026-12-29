@@ -8,22 +8,22 @@ type Stop = { at?: string; no?: number; title: string; text: string; press?: str
 export const TOURS = {
   // The only one that comes by itself, once in each browser.
   hello: [
-    { at: "guide", title: "사용법을 확인하세요", text: "여기를 누르면 처음 하는 순서와 설정하는 법이 나옵니다.", press: "사용법 보기" },
-    { at: "add", title: "여기서 백업을 추가하세요", text: "폴더든 서버든 백업할 것을 고르면 카드가 생깁니다. 그다음 설정만 채우면 됩니다.", press: "백업 추가하기" },
+    { at: "guide", title: "사용법", text: "처음 하는 순서와 설정 방법", press: "사용법 보기" },
+    { at: "add", title: "백업 추가", text: "폴더나 서버를 선택하면 카드 생성. 설정을 채우면 백업 준비 완료", press: "백업 추가하기" },
   ],
   // The other two are asked for in the popup of the guide.
   start: [
-    { title: "백업 대시보드에 오신 것을 환영합니다", text: "어디를 누르면 되는지 잠깐 보여 드릴게요. 1분이면 됩니다." },
-    { at: "add", title: "여기서 시작합니다", text: "백업 추가를 누르고 백업할 것을 고르세요. 퍼포스, Gitea, SVN 같은 서버나 일반 폴더를 고를 수 있습니다." },
-    { at: "prefs", title: "대시보드 설정", text: "PC를 켤 때 저절로 켜지게 하고, 백업이 실패하면 폰으로 알려 주게 할 수 있습니다." },
-    { at: "guide", title: "막히면 여기를 누르세요", text: "사용법이 적혀 있고, 이 안내도 다시 볼 수 있습니다." },
+    { title: "백업 대시보드 안내", text: "주요 기능 안내. 약 1분" },
+    { at: "add", title: "백업 추가 버튼", text: "백업할 대상 선택. 퍼포스, Gitea, SVN 같은 서버와 일반 폴더 지원" },
+    { at: "prefs", title: "대시보드 설정", text: "PC를 켤 때 자동 시작, 백업 실패 알림 설정" },
+    { at: "guide", title: "사용법과 안내", text: "사용법 보기, 이 안내 다시 보기" },
   ],
   card: [
-    { at: "settings", no: 1, title: "설정을 채웁니다", text: "무엇을 어디에 저장할지 적으세요. 칸 옆의 테스트를 누르면 맞게 적었는지 바로 알려 줍니다." },
-    { at: "try", no: 2, title: "시험 백업을 해 봅니다", text: "저장하지 않고 모든 단계가 되는지만 봅니다. 서버도 끄지 않습니다." },
-    { at: "run", no: 3, title: "백업합니다", text: "지금 백업을 누르거나, 정한 시각에 저절로 되게 두세요." },
-    { at: "steps", title: "어디까지 했는지 보입니다", text: "백업은 이 순서대로 합니다. 칸을 누르면 무엇을 하는지 나옵니다." },
-    { at: "queue", title: "백업 큐", text: "앞으로 언제 무엇을 백업하는지 보입니다. 실패한 것은 빨갛게 나옵니다." },
+    { at: "settings", no: 1, title: "설정 입력", text: "백업할 대상과 저장할 위치. 칸 옆의 테스트로 값 확인" },
+    { at: "try", no: 2, title: "시험 백업", text: "저장 없이 모든 단계의 동작만 확인. 서버도 끄지 않음" },
+    { at: "run", no: 3, title: "지금 백업", text: "바로 백업. 정한 시각에는 자동 백업" },
+    { at: "steps", title: "백업 진행 순서", text: "백업은 이 순서대로 진행. 칸을 누르면 설명 표시" },
+    { at: "queue", title: "백업 큐", text: "앞으로 할 백업의 날짜와 시각. 실패한 것은 빨간색" },
   ],
 } satisfies Record<string, Stop[]>;
 export type TourName = keyof typeof TOURS;
@@ -72,7 +72,7 @@ export default function Tour({ names, onClose }: { names: TourName[]; onClose: (
           <small>{stops.length > 1 && `${n + 1} / ${stops.length}`}</small>
           {(!last || stop.press) && <button type="button" className={styles.skip} onClick={end}>{stop.press ? "나중에" : "그만 보기"}</button>}
           {n > 0 && <button type="button" onClick={() => go(n - 1)}>이전</button>}
-          <button type="button" className={styles.next} autoFocus onClick={() => (!last ? go(n + 1) : stop.press ? press() : end())}>{!last ? "다음" : stop.press ?? "알겠어요"}</button>
+          <button type="button" className={styles.next} autoFocus onClick={() => (!last ? go(n + 1) : stop.press ? press() : end())}>{!last ? "다음" : stop.press ?? "확인"}</button>
         </footer>
       </div>
     </dialog>

@@ -60,18 +60,18 @@ export default function Mcp() {
   return (
     <>
       <div className={styles.group}>
-        <h3>원하는 것을 말해 보세요</h3>
+        <h3>말로 할 수 있는 일</h3>
         <ul className={styles.says}>{SAYS.map((one) => <li key={one}><q>{one}</q></li>)}</ul>
-        <p className={styles.soft}>한 번 연결해 두면 클로드나 코덱스에 이렇게 말하는 것만으로 바로 됩니다.</p>
+        <p className={styles.soft}>한 번 연결하면 클로드나 코덱스에 말하는 것만으로 실행</p>
       </div>
       <div className={styles.group}>
         <h3>MCP로 연결하기</h3>
         <div className={styles.about}>
-          <p>열쇠를 만들고, 나온 명령을 클로드나 코덱스가 있는 PC에서 한 번 실행하면 연결됩니다.</p>
+          <p>열쇠를 만든 뒤 나온 명령을 클로드나 코덱스가 있는 PC에서 한 번 실행하면 연결</p>
           <ul>
-            <li>클로드나 코덱스에게 말로 백업을 시킬 수 있습니다.</li>
-            <li>백업을 새로 추가하고 설정하고, 시작하거나 취소하고, 상태와 기록을 볼 수 있습니다.</li>
-            <li>삭제하는 일, 비밀번호와 클라우드 연결, 회원은 이 화면에서만 할 수 있습니다.</li>
+            <li>클로드나 코덱스에 말로 백업 실행</li>
+            <li>백업 추가, 설정, 시작, 취소, 상태와 기록 보기 가능</li>
+            <li>삭제, 비밀번호와 클라우드 연결, 회원은 이 화면에서만 가능</li>
           </ul>
         </div>
         <form onSubmit={add}>
@@ -89,7 +89,7 @@ export default function Mcp() {
       {made && (
         <div className={styles.group} role="status">
           <h3>새 열쇠</h3>
-          <p className={styles.soft}>지금 한 번만 보입니다. 비밀번호처럼 다루고, 쓰는 프로그램에 맞는 것을 복사하세요.</p>
+          <p className={styles.soft}>지금 한 번만 표시. 비밀번호와 같은 값이라 공개 금지</p>
           <b>클로드: 명령 창에서 실행</b>
           <Command text={`claude mcp add --transport http backup-dashboard ${url} --header "Authorization: Bearer ${made}"`} />
           <b>코덱스: 설정 파일(config.toml)에 넣기</b>
@@ -103,11 +103,11 @@ export default function Mcp() {
             {keys.map((k) => (
               <li key={k.id}>
                 <b>{k.name}</b><span className={styles.soft}>{LEVELS[k.level]}</span><time dateTime={k.at}>{time(k.at)}</time>
-                <button type="button" className={styles.quiet} disabled={busy} onClick={() => (sure === k.id ? void run(() => ask(`/api/keys/${k.id}`, "DELETE")) : setSure(k.id))}>{sure === k.id ? "한 번 더 누르세요" : "지우기"}</button>
+                <button type="button" className={styles.quiet} disabled={busy} onClick={() => (sure === k.id ? void run(() => ask(`/api/keys/${k.id}`, "DELETE")) : setSure(k.id))}>{sure === k.id ? "한 번 더 누르면 삭제" : "지우기"}</button>
               </li>
             ))}
           </ul>
-        ) : <p className={styles.soft}>아직 없습니다.</p>}
+        ) : <p className={styles.soft}>없음</p>}
       </div>
     </>
   );

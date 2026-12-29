@@ -29,12 +29,12 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
     <dl className={styles.where}>
       <div>
         <dt>백업 파일 양식</dt>
-        <dd className={form ? undefined : styles.none}>{form ? <b>{form}</b> : <span>아직 정하지 않았습니다</span>}</dd>
+        <dd className={form ? undefined : styles.none}>{form ? <b>{form}</b> : <span>설정 안 됨</span>}</dd>
       </div>
       {lines.map(({ of, label, at, cloud, left }) => (
         <div key={of}>
           <dt>{label}</dt>
-          <dd className={at ? undefined : styles.none}>{cloud && <b>{cloud}</b>}<span data-keep title={at}>{at || "아직 정하지 않았습니다"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}</dd>
+          <dd className={at ? undefined : styles.none}>{cloud && <b>{cloud}</b>}<span data-keep title={at}>{at || "설정 안 됨"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}</dd>
           {at && (
             <div className={styles.set}>
               {of === "save" && web ? <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>

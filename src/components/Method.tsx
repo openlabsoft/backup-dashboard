@@ -7,17 +7,17 @@ type Choice = null | { way?: Way; about: string; update?: boolean; own?: true };
 
 // Every kind shows the same three forms, with the same names and in the same order, as far as it can do them.
 const FORMS = ["덤프", "폴더 압축", "폴더 그대로"];
-const EASY = "압축하지 않고 폴더 모양 그대로 복사합니다. 되살리기 쉽습니다.";
-const ZIP = "폴더 전체를 압축 파일 하나로 만듭니다. 그동안 서버가 꺼집니다.";
+const EASY = "압축 없이 폴더 모양 그대로 복사. 되살리기 쉬움";
+const ZIP = "폴더 전체를 압축 파일 하나로 만듦. 그동안 서버 정지";
 const CHOICES: Record<JobType, [Choice, Choice, Choice]> = {
-  folder: [null, { way: "zip", about: "폴더 전체를 압축 파일 하나로 만듭니다." }, { way: "copy", about: "압축하지 않고 폴더 모양 그대로 복사합니다. 바뀐 파일만 복사해서 빠릅니다.", update: true }],
-  perforce: [{ way: "checkpoint", about: "퍼포스가 지원하는 체크포인트로 만듭니다. 서버가 꺼지는 시간이 짧습니다.", update: true }, { way: "zip", about: ZIP }, { way: "copy", about: EASY, update: true }],
-  gitea: [{ way: "dump", about: "Gitea가 지원하는 gitea dump로 만듭니다. 그동안 서버가 꺼집니다." }, { way: "zip", about: ZIP }, { way: "copy", about: EASY, update: true }],
-  svn: [{ way: "dump", about: "SVN이 지원하는 svnadmin dump로 만듭니다. 그동안 서버가 꺼집니다. 다른 버전의 SVN으로도 되살릴 수 있습니다." }, null, { way: "hotcopy", about: "저장소를 폴더 모양 그대로 복사합니다. 그동안 서버가 꺼집니다. 저장소가 크면 이것이 더 빠릅니다.", update: true }],
-  forgejo: [{ own: true, about: "Forgejo가 지원하는 forgejo dump로 만듭니다. 그동안 서버가 꺼집니다." }, null, null],
-  gitlab: [{ own: true, about: "GitLab이 지원하는 gitlab-backup에 설정과 비밀키까지 넣습니다. 그동안 서버가 꺼집니다." }, null, null],
+  folder: [null, { way: "zip", about: "폴더 전체를 압축 파일 하나로 만듦" }, { way: "copy", about: "압축 없이 폴더 모양 그대로 복사. 바뀐 파일만 복사해서 빠름", update: true }],
+  perforce: [{ way: "checkpoint", about: "퍼포스가 지원하는 체크포인트. 서버 정지 시간이 짧음", update: true }, { way: "zip", about: ZIP }, { way: "copy", about: EASY, update: true }],
+  gitea: [{ way: "dump", about: "Gitea가 지원하는 gitea dump. 그동안 서버 정지" }, { way: "zip", about: ZIP }, { way: "copy", about: EASY, update: true }],
+  svn: [{ way: "dump", about: "SVN이 지원하는 svnadmin dump. 그동안 서버 정지. 다른 버전의 SVN으로도 복구 가능" }, null, { way: "hotcopy", about: "저장소를 폴더 모양 그대로 복사. 그동안 서버 정지. 저장소가 크면 더 빠름", update: true }],
+  forgejo: [{ own: true, about: "Forgejo가 지원하는 forgejo dump. 그동안 서버 정지" }, null, null],
+  gitlab: [{ own: true, about: "GitLab이 지원하는 gitlab-backup에 설정과 비밀키 포함. 그동안 서버 정지" }, null, null],
 };
-const ONE_ONLY = "\"하나만 두고 맞추기\"에서는 폴더 그대로만 됩니다.";
+const ONE_ONLY = "\"하나만 두고 맞추기\"는 폴더 그대로만 지원";
 
 const best = (type: JobType) => (type === "folder" ? 1 : 0); // what a new backup starts with
 export const firstForm = (type: JobType) => CHOICES[type][best(type)]!.way;
@@ -40,8 +40,8 @@ export const Card = ({ group, value, name, about, checked, can, best: suggested,
 export function Keeping({ one, onOne }: { one: boolean; onOne: (one: boolean) => void }) {
   return (
     <div className={styles.ways} role="radiogroup" aria-label="보관 방식">
-      <Card group="keeping" name="날짜별로 여러 개" about="백업할 때마다 날짜를 붙여 따로 남깁니다. 지난 백업으로 돌아갈 수 있습니다." best can checked={!one} onPick={() => onOne(false)} />
-      <Card group="keeping" name="하나만 두고 맞추기" about="백업을 하나만 두고 원본과 같게 맞춥니다(동기화). 자리는 적게 쓰지만 지난 백업으로 돌아갈 수 없습니다." can checked={one} onPick={() => onOne(true)} />
+      <Card group="keeping" name="날짜별로 여러 개" about="백업할 때마다 날짜를 붙여 따로 보관. 지난 백업으로 복구 가능" best can checked={!one} onPick={() => onOne(false)} />
+      <Card group="keeping" name="하나만 두고 맞추기" about="백업을 하나만 두고 원본과 같게 맞춤(동기화). 공간은 적게 쓰지만 지난 백업으로 복구 불가" can checked={one} onPick={() => onOne(true)} />
     </div>
   );
 }

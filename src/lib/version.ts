@@ -21,11 +21,11 @@ async function git(...args: string[]) {
 
 function reason(e: unknown) {
   const { code, stderr = "", message } = e as { code?: string | number; stderr?: string; message: string };
-  if (code === "ENOENT") return "이 PC에 Git이 없습니다.";
-  if (/could not read (username|password)|authentication failed|access denied|40[13]/i.test(stderr)) return "저장소에 로그인할 수 없습니다. 자동 시작으로 켜졌으면 저장된 로그인을 쓰지 못합니다.";
-  if (/could not read from remote|could not resolve|failed to connect|unable to access|timed out/i.test(stderr)) return "저장소에 연결할 수 없습니다.";
-  if (/not a git repository/i.test(stderr)) return "저장소에서 받은 폴더가 아니어서 버전업할 수 없습니다.";
-  if (/would be overwritten|not possible to fast-forward|diverging/i.test(stderr)) return "이 PC에서 고친 내용과 겹쳐서 받지 못했습니다.";
+  if (code === "ENOENT") return "이 PC에 Git이 없음";
+  if (/could not read (username|password)|authentication failed|access denied|40[13]/i.test(stderr)) return "저장소에 로그인할 수 없음. 자동 시작된 상태에서는 저장된 로그인 사용 불가";
+  if (/could not read from remote|could not resolve|failed to connect|unable to access|timed out/i.test(stderr)) return "저장소에 연결할 수 없음";
+  if (/not a git repository/i.test(stderr)) return "저장소에서 받은 폴더가 아니어서 버전업할 수 없음";
+  if (/would be overwritten|not possible to fast-forward|diverging/i.test(stderr)) return "이 PC에서 고친 내용과 겹쳐서 받지 못함";
   return (stderr || message).trim().split("\n")[0];
 }
 
@@ -36,7 +36,7 @@ async function announce(installed: string) {
   if ((await read()).told === installed) return;
   await save((d) => {
     d.told = installed;
-    addAct(d, null, "최신 버전이 나왔어요. 버전업을 눌러서 버전업해 주세요.");
+    addAct(d, null, "최신 버전 있음");
   });
 }
 
@@ -65,15 +65,15 @@ export async function version(now = false): Promise<VersionView> {
 
 // Takes the new code, then ends the program; run.mjs builds it and starts again.
 export async function update() {
-  if (process.env.BACKUP_RESTART !== "yes") throw new Error(`${windows ? "start.bat" : "start.sh"}로 켠 프로그램에서만 버전업할 수 있습니다.`);
-  if (shared.updating) throw new Error("이미 버전업하는 중입니다.");
+  if (process.env.BACKUP_RESTART !== "yes") throw new Error(`${windows ? "start.bat" : "start.sh"}로 켠 프로그램에서만 버전업 가능`);
+  if (shared.updating) throw new Error("이미 버전업 중");
   shared.updating = true; // no backup begins from here on
   try {
     // A service that a backup switched off would stay off.
-    if (shared.active.size || Object.values((await read()).state).some((s) => s.stoppedService)) throw new Error("백업 중에는 버전업할 수 없습니다. 끝난 뒤에 누르세요.");
+    if (shared.active.size || Object.values((await read()).state).some((s) => s.stoppedService)) throw new Error("백업 중에는 버전업 불가. 끝난 뒤 가능");
     const { behind, error } = await version(true);
     if (error) throw new Error(error);
-    if (!behind) throw new Error("이미 최신 버전입니다.");
+    if (!behind) throw new Error("이미 최신 버전");
     const from = await git("rev-parse", "HEAD");
     const before = await fs.readFile(file, "utf8").catch(() => null);
     await fs.mkdir(dataDir, { recursive: true });

@@ -84,7 +84,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
         {next && <p>{next.state === "next" ? <>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</> : <>{WORD[next.state]} <b>{nameOf(next.job)}</b></>}</p>}
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
-      {!line.length && <p className={styles.none}>예정된 백업이 없습니다. 자동 백업을 켜면 여기에 나옵니다.</p>}
+      {!line.length && <p className={styles.none}>예정된 백업 없음</p>}
       {line.length > 0 && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
         {line.map(({ day, n, list: unsorted }, i) => {
           const list = sorted(unsorted);
@@ -104,7 +104,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
       {said && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
         <Popup title={`백업 큐 (앞으로 ${LIST}일)`} sign="queue" onClose={() => setOpen(false)}>
-            {!all.length && <p className={form.nothing}>예정된 백업이 없습니다. 자동 백업을 켜면 여기에 나옵니다.</p>}
+            {!all.length && <p className={form.nothing}>예정된 백업 없음</p>}
             <ol className={styles.list}>
               {full.map(({ day, n, list }) => (
                 <li key={day.toDateString()} className={n === 0 ? styles.today : undefined}>

@@ -5,17 +5,17 @@ import { finishLogin } from "../lib/google";
 export async function googleReturn(req: Request, res: Response, next: NextFunction) {
   const url = new URL(req.originalUrl, "http://127.0.0.1");
   if (req.method !== "GET" || url.pathname !== "/" || !url.searchParams.has("state")) return next();
-  return answerPage(res, "구글 드라이브에 연결했습니다.", () => finishLogin(url.searchParams));
+  return answerPage(res, "구글 드라이브 연결 완료", () => finishLogin(url.searchParams));
 }
 
 // The small page at the end of a sign-in elsewhere: what `work` did, or why it did not.
 export async function answerPage(res: Response, done: string, work: () => Promise<void>) {
   let title = done;
-  let text = "이 창을 닫고 대시보드로 돌아가세요.";
+  let text = "이 창은 닫아도 됨";
   try {
     await work();
   } catch (e) {
-    title = "연결하지 못했습니다.";
+    title = "연결 실패";
     text = (e as Error).message;
   }
   const safe = text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
