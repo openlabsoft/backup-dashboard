@@ -8,9 +8,10 @@ import { needsTemp, packsTwice, signsIn } from "./steps";
 import { read, shared, tempHome } from "./store";
 import type { Job, Room, RoomView, RunState } from "./types";
 import { isRemote } from "./validate";
+import { walk } from "./zip";
 
 // How much room there is where a backup goes and where it is made, and whether that is enough for the next ones.
-const DISK = 30 * 1000, CLOUD = 5 * 60 * 1000; // looked at again after this long
+const DISK = 30 * 1000, CLOUD = 5 * 60 * 1000, SIZE = 6 * 60 * 60 * 1000; // looked at again after this long
 const SPARE = 1.2; // a backup can be bigger than the last one
 const LITTLE = 0.05; // of all there is, as long as no backup tells how much is needed
 
@@ -28,7 +29,19 @@ function known(key: string, fresh: number, look: () => Promise<Room | null>): Ro
   return now.value;
 }
 // After a backup there is less.
-export const lookAgain = () => { for (const one of rooms.values()) one.at = 0; };
+export const lookAgain = () => { for (const [key, one] of rooms) if (!key.startsWith("size ")) one.at = 0; };
+
+// How big the original is, without what is left out. Only looks at the files, one folder after the other, which takes a while for a big one.
+async function sizeOf(root: string, skip: string[]): Promise<Room> {
+  let size = 0, files: string[] = [];
+  const flush = async () => {
+    for (const s of await Promise.all(files.map((f) => fs.stat(path.join(root, f)).catch(() => null)))) size += s?.size ?? 0;
+    files = [];
+  };
+  for await (const { name, folder } of walk(root, skip)) if (!folder && files.push(name) === 32) await flush();
+  await flush();
+  return { total: size, free: null };
+}
 
 // The folder itself may only be made by the first backup.
 async function onDisk(dir: string): Promise<Room | null> {
@@ -65,6 +78,12 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
   if (full.draft) return all;
   const size = state?.size ?? null;
   const each = spread(full);
+  // The original: only to be seen.
+  if (!isRemote(full.type) && full.source) {
+    const { source, skip = [] } = full;
+    const disk = known(source, DISK, () => onDisk(source)), its = known(`size ${source}|${skip.join()}`, SIZE, () => sizeOf(source, skip));
+    if (disk !== undefined) all.source = { ...view(disk, null, null), short: 0, ...(its && { size: its.total! }) };
+  }
   const add = (id: string, room: Room | null | undefined, next: number, whole: number) => {
     if (room !== undefined) all[id] = view(room, size && size * next, size && size * whole);
   };

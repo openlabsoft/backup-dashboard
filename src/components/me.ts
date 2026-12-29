@@ -1,3 +1,4 @@
+import { type Limits, MOST } from "@/lib/limits";
 import type { Level, System } from "@/lib/types";
 
 // stay: the administrator was just chosen and wants the dashboard to start with the PC.
@@ -6,13 +7,18 @@ export const me: { name: string; level: Level; here: boolean; opens: boolean; sy
 
 // The other PCs on the page, and on which one each backup is. `there`: the PC whose settings are open, empty for this one.
 export type On = { pc?: string };
+const limits = new Map<string, Limits>();
 const systems = new Map<string, System>(), owner = new Map<string, string>();
 const there = { pc: "" };
 export const visit = (pc = "") => { there.pc = pc; };
-export function learn(pcs: { id: string; system: System }[], all: ({ id: string } & On)[]) {
+export function learn(pcs: { id: string; system: System; limits?: Limits }[], all: ({ id: string } & On)[]) {
   systems.clear();
   owner.clear();
-  for (const { id, system } of pcs) if (id) systems.set(id, system);
+  limits.clear();
+  for (const { id, system, limits: its } of pcs) {
+    if (id) systems.set(id, system);
+    if (its) limits.set(id, its);
+  }
   for (const { id, pc } of all) if (pc) owner.set(id, pc);
 }
 // What a request about a backup, or about the PC whose settings are open, has to be sent to.
@@ -22,6 +28,9 @@ export function to(url: string, body?: unknown): string {
   return pc ? at(pc, url) : url;
 }
 export const at = (pc: string | undefined, url: string) => (pc ? `/api/pc/${pc}${url}` : url);
+
+// The most that can be entered for a backup, as it was set on the PC whose settings are open.
+export const most = () => ({ ...MOST, ...limits.get(there.pc) });
 
 // The names and examples of the PC that a backup is on, or without one of that whose settings are open.
 export const systemOf = (job: On = there): System => systems.get(job.pc ?? "") ?? me.system;

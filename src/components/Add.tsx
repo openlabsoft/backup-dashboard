@@ -53,7 +53,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
               <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} disabled={!p.online} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
             </section>
             <section aria-label="백업 종류" data-off={!on || undefined}>
-              <h3><i>2</i>백업 종류</h3>
+              <h3><i>2</i>백업 종류{on && <span className={look.onto} title={on.name}><Sign of="pc" /><span>{on.name}</span></span>}</h3>
               <div>{TYPES.map((type) => <button key={type} type="button" className={look.half} disabled={!on} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b></button>)}</div>
             </section>
           </div>

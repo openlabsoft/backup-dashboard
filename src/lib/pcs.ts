@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import { WebSocket } from "ws";
+import { type Limits, limitsNow } from "./limits";
 import { INSIDE, isOpen, isOwn, reachView } from "./login";
 import { tellPcs } from "./notify";
 import { system } from "./platform";
@@ -15,7 +16,7 @@ import { version } from "./version";
 // The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for. It also makes the connection private: see sealed.ts.
 export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
-type State = { jobs?: JobView[]; trash?: TrashView[] };
+type State = { jobs?: JobView[]; trash?: TrashView[]; limits?: Limits };
 type Hello = { v: number; id: string; secret: string; name: string; system: System };
 type Order = { do: number; method: string; url: string; level: Level; body?: unknown };
 
@@ -209,9 +210,9 @@ function sum(jobs: JobView[] = []) {
 // How all of them stand, this one first.
 export function pcsView(known: Known | undefined, bosses: Boss[] = [], own: JobView[] | undefined): PcsView {
   const list = known?.list ?? [];
-  const here: PcView = { id: "", name: os.hostname(), system, online: true, version: null, ...sum(own) };
+  const here: PcView = { id: "", name: os.hostname(), system, online: true, version: null, limits: limitsNow(), ...sum(own) };
   return {
-    list: [here, ...list.map(({ id, name, system: kind }): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, ...sum(states.get(id)?.jobs) }))],
+    list: [here, ...list.map(({ id, name, system: kind }): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) }))],
     bosses: bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line })),
   };
 }
@@ -237,7 +238,7 @@ export const wanted = () => [...links.values()].some(due);
 export async function report({ jobs, trash }: State) {
   if (!jobs) return;
   const number = await version(false).then((v) => v.number, () => null);
-  const news = { state: { jobs, trash }, version: number };
+  const news = { state: { jobs, trash, limits: limitsNow() }, version: number };
   const text = JSON.stringify(news);
   for (const link of links.values()) {
     if (!due(link)) continue;

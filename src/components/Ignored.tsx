@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./Backups.module.css";
+import { most } from "./me";
 import { Sign } from "./Icon";
 import { ask } from "./ask";
 
@@ -31,7 +32,7 @@ export default function Ignored({ saved, at }: { saved: string[]; at: string }) 
   const often = [...OFTEN].sort((a, b) => Number(has(b)) - Number(has(a)));
   return (
     <div className={styles.ignored}>
-      <label htmlFor={id}>제외할 폴더</label>
+      <label htmlFor={id}>{`제외할 폴더 (${all.length} / 최대 ${most().skip}개)`}</label>
       {/* One that is left out already stays in its place, dimmed, so that nothing moves. */}
       <p className={styles.often}><span>자주 쓰는 것</span>{often.map((o) => { const used = all.some((a) => same(a, o)); return <button key={o} type="button" className={used ? styles.dim : undefined} disabled={used} onClick={() => setAll([...all, o])}><span data-keep>+ {o}</span>{mark(o)}</button>; })}</p>
       <span className={styles.plus}>

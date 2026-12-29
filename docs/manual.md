@@ -48,7 +48,7 @@
 
 - **Gitea ZIP file and uncompressed copy:** only with SQLite and all data inside the Gitea folder
 - **File name:** name and date, for example `perforce-20261228-103000`
-- **Several places:** up to 10 folders and clouds for one backup. A server is stopped once and the backup is made once, then saved to each. The number to keep counts for each place. When one place fails, the others still get theirs, and only that one is tried again
+- **Several places:** up to 10 folders and clouds for one backup, more in **Dashboard settings > Limits**. A server is stopped once and the backup is made once, then saved to each. The number to keep counts for each place. When one place fails, the others still get theirs, and only that one is tried again
 - **Number of backups:** adjustable maximum. The oldest backup is replaced or deleted. Only backups made by this program are deleted
 
 ## Schedule

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { MOST, START } from "@/lib/limits";
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
+import { most } from "./me";
 import Gone from "./Gone";
 import { Keeping } from "./Method";
 
@@ -30,7 +31,7 @@ export default function Schedule({ job, untouched, sync, onSync, drive }: Props)
           </select>
         </label>
         <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
-        <label data-off={sync}>백업 파일 최대 보관 개수<input name="keep" type="number" min={1} max={MOST.keep} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
+        <label data-off={sync}>{`백업 파일 최대 보관 개수 (1~${most().keep})`}<input name="keep" type="number" min={1} max={most().keep} defaultValue={untouched ? Math.min(START.keep, most().keep) : job.keep || undefined} /></label>
       </div>
       {/* Both are always there, one on the other, so that nothing below moves when the other is chosen. */}
       <div className={styles.either}>

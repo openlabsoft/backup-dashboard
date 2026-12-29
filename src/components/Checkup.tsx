@@ -101,7 +101,8 @@ export function Faults({ problems, onOpen }: { problems: string[]; onOpen?: () =
 // How many settings are still empty, and which.
 export function Needs({ job }: { job: JobView }) {
   const left = missing(job);
-  if (!left.length) return "잘못된 설정";
+  if (job.wrong?.length) return <span className={styles.failed}>{`잘못된 설정 ${job.wrong.length}개`} <span className={styles.needs}>({job.wrong.map((one, i) => <Fragment key={one}>{i > 0 && ", "}{one}</Fragment>)})</span></span>;
+  if (!left.length) return "설정 다시 저장 필요";
   return <>{`백업에 필요한 설정 ${left.length}개`} <span className={styles.needs}>({left.map((name, i) => <Fragment key={name}>{i > 0 && ", "}{name}</Fragment>)})</span></>;
 }
 

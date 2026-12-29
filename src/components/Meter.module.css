@@ -1,4 +1,4 @@
-.meter { display: grid; grid-template-columns: 110px auto minmax(0, 1fr); align-items: center; gap: 3px 10px; margin-top: 5px; color: var(--soft); font-size: 0.8rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.meter { display: grid; grid-template-columns: 110px minmax(200px, auto) minmax(0, 1fr); align-items: center; gap: 3px 10px; margin: 1px 0 3px; color: var(--soft); font-size: 0.8rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .bar { height: 8px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--soft) 22%, transparent); }
 .bar[data-none] { opacity: 0.4; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }

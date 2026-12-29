@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
@@ -7,8 +7,10 @@ import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import yauzl from "yauzl";
 import yazl from "yazl";
-import { check, count as told, signal } from "./cancel";
+import { check, count as told, signal, sleep } from "./cancel";
 
+const LOCKED = ["EBUSY", "EPERM", "EACCES"];
+const HELD = Number(process.env.BACKUP_HELD_MS) || 30 * 1000;
 const LIMIT = 12 * 60 * 60 * 1000; // one that hangs must not keep a server off
 
 // robocopy's /XD does the same for a copy.
@@ -67,16 +69,27 @@ export async function zipFolder(root: string, target: string, skip: string[] = [
     done += part.length;
     told(done, all ? total : undefined);
   };
+  // A server that was just switched off can hold its files for some seconds more. All files together are waited for only so long.
+  let until = 0;
+  const free = async (file: string): Promise<Readable> => {
+    for (;;) {
+      try {
+        return (await fs.open(file, "r")).createReadStream();
+      } catch (e) {
+        if (!LOCKED.includes((e as NodeJS.ErrnoException).code ?? "") || Date.now() > (until ||= Date.now() + HELD)) throw e;
+        await sleep(500);
+      }
+    }
+  };
   const add = async (name: string) => {
     const file = path.join(root, name);
     const { size, mtime, mode } = await fs.stat(file);
     total += size;
     // Fast rather than small: what takes the most room is mostly compressed already. The size makes sure that a file that changes meanwhile is noticed.
-    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => {
-      const from = createReadStream(file);
+    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => void free(file).then((from) => {
       from.on("error", (e) => zip.emit("error", e)).on("data", (part) => seen(part as Buffer));
       go(null as never, from);
-    });
+    }, (e) => zip.emit("error", e)));
   };
   try {
     let files: string[] = [];
@@ -101,7 +114,7 @@ export async function zipFolder(root: string, target: string, skip: string[] = [
     const { code = "", path: at, message } = e as NodeJS.ErrnoException;
     if (/unexpected number of bytes/i.test(message)) throw new Error("압축하는 동안 내용이 바뀐 파일이 있음");
     if (at !== target && code === "ENOENT") throw new Error(`압축하는 동안 없어진 파일이 있음: ${at}`);
-    if (at !== target && ["EBUSY", "EPERM", "EACCES"].includes(code)) throw new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있음: ${at ?? ""}`);
+    if (at !== target && LOCKED.includes(code)) throw new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있음: ${at ?? ""}`);
     throw e;
   }
   return count;

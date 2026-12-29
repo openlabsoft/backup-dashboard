@@ -190,6 +190,7 @@ export default function Backups() {
       lender={jobs?.filter((j) => j.id !== editing.id && j.pc === editing.pc && j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
       connections={Object.fromEntries(placesOf(editingNow ?? editing).map((p) => [p.id, p.drive?.connection]))}
       locked={running(editingNow?.status)}
+      wrong={[...new Set([...(editingNow?.wrong ?? []), ...(checks[editing.id]?.problems ?? [])])]}
       onClose={hide}
       onSave={async (values) => {
         const { wrong } = await ask<{ wrong?: string[] }>(`/api/jobs/${editing.id}`, "PUT", { ...values, loose: true });
@@ -262,7 +263,7 @@ export default function Backups() {
               onChecked={onChecked}
               onSettings={() => show(here ? editing : job)}
               onFold={(pressed) => fold(job.id, here, pressed)}
-              onNeeds={(what) => setHint({ id: job.id, text: `설정에 빈칸이 있어서 ${what} 수 없음`, draft: true })}
+              onNeeds={(what) => setHint({ id: job.id, text: `${job.wrong?.length ? "잘못된 설정이 있어서" : "설정에 빈칸이 있어서"} ${what} 수 없음`, draft: true })}
               onPlace={(which, at) => void openPlace(job, which, at)}
               onTell={(what) => setTelling({ what, job })}
               onRemove={() => void remove(job.id)}

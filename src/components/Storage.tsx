@@ -11,7 +11,7 @@ import Dim from "./Dim";
 import GoogleDrive, { Connect } from "./GoogleDrive";
 import { Sign } from "./Icon";
 import Locked from "./Locked";
-import { forPc, systemOf } from "./me";
+import { forPc, systemOf, most } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
 import { close, open, resize } from "./resize";
 import SignAt from "./SignAt";
@@ -92,7 +92,7 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
     <div className={styles.group} data-storage data-box ref={all}>
       <div className={styles.heading}>
         <h3>저장 위치 설정</h3>
-        <button type="button" disabled={more.length + 1 >= MOST.places} onClick={add}><Sign of="add" />저장 위치 추가</button>
+        <button type="button" disabled={more.length + 1 >= most().places} onClick={add}><Sign of="add" />{`저장 위치 추가 (${more.length + 1} / 최대 ${most().places}곳)`}</button>
       </div>
       {temp}
       <section className={styles.extra} data-box>

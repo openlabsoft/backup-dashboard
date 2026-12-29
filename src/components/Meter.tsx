@@ -3,7 +3,7 @@ import { bytes } from "./format";
 import styles from "./Meter.module.css";
 
 // How full a place is, and how much the backups need there. Its line is there from the start, so that nothing moves once it is known.
-export default function Meter({ room }: { room?: RoomView }) {
+export default function Meter({ room, original }: { room?: RoomView; original?: boolean }) {
   const { known, total, free, need, more, short } = room ?? { known: false, total: null, free: null, need: null, more: 0, short: 0 };
   const left = total ? free! / total : 1;
   return (
@@ -12,7 +12,7 @@ export default function Meter({ room }: { room?: RoomView }) {
       <span className={styles.left}>{!room ? "\u00a0" : total ? `남은 용량 ${bytes(free!)} / 전체 ${bytes(total)}` : known ? "용량 한도 없음" : "남은 용량 확인 불가"}</span>
       <span className={styles.need} title={need ? "마지막 백업 용량으로 계산한 예상값. 보관 개수를 다 채우고 20% 여유를 둔 용량" : undefined}>
         {short > 0 && <b>{short === 2 ? "용량 부족" : "용량 얼마 안 남음"}</b>}
-        {need === null ? "\u00a0" : more ? `약 ${bytes(more)} 더 필요` : `약 ${bytes(need)} 필요`}
+        {original ? (room?.size === undefined ? "\u00a0" : `원본 용량 ${bytes(room.size)}`) : need === null ? "\u00a0" : more ? `약 ${bytes(more)} 더 필요` : `약 ${bytes(need)} 필요`}
       </span>
     </span>
   );

@@ -41,7 +41,8 @@ type Props = {
 // The card of one backup.
 export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
   const busy = job.status === "running" || job.status === "queued";
-  const bad = !busy && !!checked?.problems?.length;
+  const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
+  const bad = problems.length > 0;
   const tight = Math.max(0, ...Object.values(job.rooms ?? {}).map((r) => r.short));
   const fresh = job.draft && !job.log.length;
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
@@ -57,8 +58,8 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       </div>
       {may("edit") && <Checkup job={job} busy={busy} onChecked={onChecked} />}
       <div className={`${styles.title} ${short ? styles.line : ""}`}>
-        <Heading job={job} pc={pc} online={online} checked={checked} short={short} />
-        {short && <Brief job={job} />}
+        <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
+        {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
         {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
@@ -88,7 +89,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       </div>
       <Info job={job} />
       <Where job={job} onOpen={onPlace} />
-      {bad && <Faults problems={checked!.problems!} onOpen={open ? undefined : onSettings} />}
+      {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
       {fresh ? <Todo job={job} /> : <Log job={job} />}
       </>}

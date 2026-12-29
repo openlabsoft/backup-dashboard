@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { MOST } from "../lib/limits";
+import { HIGHEST, MOST } from "../lib/limits";
 import { findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
@@ -27,7 +27,7 @@ export const SETTINGS = z.object({
   cloudFolder: z.string().optional().describe("With cloudOf: the address of another Google Drive folder, or another folder in the bucket"),
   tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs. Needed for gitea and for .zip files that go to a cloud"),
   method: z.enum(["copy", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("What the backup files look like. Leave it out for the recommended one. folder: zip, copy. perforce: checkpoint, copy, zip. gitea: dump, copy, zip. svn: dump, hotcopy (faster for big repositories)"),
-  keep: z.number().int().min(1).max(MOST.keep).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
+  keep: z.number().int().min(1).max(HIGHEST.keep).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
   time: z.string().optional().describe("HH:MM, 24 hours"),
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
   everyDays: z.number().int().min(1).max(MOST.days).optional(),

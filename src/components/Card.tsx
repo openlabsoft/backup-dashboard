@@ -1,6 +1,5 @@
 import type { JobStatus, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
-import { type Checked } from "./Checkup";
 import { bytes, time, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { TYPE_NAME } from "./kinds";
@@ -49,9 +48,8 @@ export function Info({ job }: { job: JobView }) {
   );
 }
 
-export function Heading({ job, pc, online, checked, short }: { job: JobView; pc: string; online?: boolean; checked?: Checked; short: boolean }) {
-  // A wrong setting comes before how the last backup went.
-  const wrong = !!checked?.problems?.length && job.status !== "running" && job.status !== "queued";
+// `wrong`: some of its settings are, which comes before how the last backup went.
+export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: string; online?: boolean; wrong: boolean; short: boolean }) {
   const now = shown(job);
   return (
     <>
@@ -65,7 +63,7 @@ export function Heading({ job, pc, online, checked, short }: { job: JobView; pc:
         <p className={`${styles.soft} ${look.line}`}><span>{TYPE_NAME[job.type]}</span><span className={look.on} title={pc}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span></span>{online !== undefined && <State online={online} />}</p>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
-      {!job.draft && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
+      {(!job.draft || wrong) && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
     </>
   );
 }

@@ -235,7 +235,10 @@ export async function backupGitea<T>(job: Job, phase: Phase, mark: (service?: st
     await giteaOff(job, phase, mark, async () => {
       await phase(byItself(job) ? "dump" : "zip");
       if (byItself(job)) await dump(job, zip, path.join(own, "tmp"));
-      else count = await zipFolder(job.source, zip, [], job.method === "zip");
+      else count = await zipFolder(job.source, zip, [], job.method === "zip").catch((e: Error) => {
+        // Gitea is off by now: then it is another one, or something else, that has the file open.
+        throw /읽지 못한 파일/.test(e.message) ? new Error(`${e.message}. "${job.service}" 서비스를 끈 뒤에도 파일이 잠겨 있음. 서비스 이름이 다르거나 Gitea가 하나 더 켜져 있음`) : e;
+      });
     });
     await phase("verify");
     await (byItself(job) ? checkZip(zip) : readZip(zip, { count }));

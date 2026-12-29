@@ -204,8 +204,14 @@
 .faults > div { flex: 1 1 300px; min-width: 0; }
 .faults b { color: var(--failed); }
 .faults ul { margin: 3px 0 0 1.1em; overflow-wrap: anywhere; }
-.main .faults button { background: var(--failed); color: var(--panel); }
-.main .faults button:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
+.main .faults > button { background: var(--failed); color: var(--panel); }
+.main .faults > button:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
+.inform { margin: 0 0 4px; }
+.main .inform li button { padding: 1px 4px; border-radius: 5px; background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
+.main .inform li button:hover { background: color-mix(in srgb, var(--failed) 14%, transparent); }
+/* A field with something wrong in it. */
+.form [data-wrong] { border-radius: 10px; outline: 2.5px solid var(--failed); outline-offset: 5px; }
+.form [data-wrong] > label, .form label[data-wrong] { color: var(--failed); }
 /* What is still to be filled in: small cards with a number, in the colour of a backup that is not set up yet. */
 .slab.todo { --unset: light-dark(#a34a00, #f0ad5e); padding: 11px 16px; border: 1.5px solid var(--unset); background: color-mix(in srgb, var(--unset) 11%, var(--panel)); }
 .todo h3 { color: var(--unset); }
@@ -315,11 +321,15 @@
 /* The address of every folder, a line for each. */
 /* The first column is as wide as its longest word. */
 .where { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
-.where > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; gap: 10px; min-height: 47px; padding: 7px 16px; }
+.where > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; gap: 4px 14px; min-height: 47px; padding: 9px 16px; }
 .where > div + div { border-top: 1px solid var(--line); }
 .where > div > div { justify-self: end; }
-.where dt { color: var(--soft); font-size: 0.85rem; }
-.where dd { font-size: 0.88rem; font-weight: 600; overflow-wrap: anywhere; }
+.where dt { color: var(--soft); font-size: 0.85rem; line-height: 28px; }
+.where dd { min-width: 0; font-size: 0.88rem; font-weight: 600; line-height: 28px; }
+/* One line each: what does not fit is cut off, the button copies all of it. */
+.address { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.address > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.address > :is(b, small) { flex: none; line-height: 1.6; }
 .where dd b { margin-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
 .where dd small { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
 .where dd small.failed { color: var(--failed); font-weight: 700; }

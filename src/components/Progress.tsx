@@ -58,7 +58,7 @@ function Running({ job, now }: { job: JobView; now: Now }) {
 }
 
 // The same card in one line: what runs now or went wrong, or else when it was last and is next.
-export function Brief({ job }: { job: JobView }) {
+export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
   const [at, setAt] = useState(Date.now);
   const runs = !!job.progress;
   useEffect(() => {
@@ -72,6 +72,7 @@ export function Brief({ job }: { job: JobView }) {
     const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole;
     return <div className={styles.brief}><p className={styles.going}><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
   }
+  if (wrong.length) return <div className={styles.brief}><p className={styles.failed} title={wrong.join("\n")}>{wrong[0]}{wrong.length > 1 && ` 외 ${wrong.length - 1}개`}</p></div>;
   if (job.draft) return <div className={styles.brief}><p className={styles.soft}><Needs job={job} /></p></div>;
   const trouble = ["failed", "retry", "late", "disconnected", "space"].includes(job.status) && (job.log[0] && !job.log[0].ok ? job.log[0].message : job.detail);
   if (trouble) return <div className={styles.brief}><p className={styles.failed} title={trouble}>{trouble}</p></div>;

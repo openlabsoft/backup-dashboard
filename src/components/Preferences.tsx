@@ -4,6 +4,7 @@ import type { NotifyView } from "@/lib/types";
 import Autostart from "./Autostart";
 import styles from "./Backups.module.css";
 import Language from "./Language";
+import Limits from "./Limits";
 import Notify, { unheard } from "./Notify";
 import { may } from "./me";
 import Mcp from "./Mcp";
@@ -12,7 +13,7 @@ import Popup from "./Popup";
 import Reach from "./Reach";
 import Themes from "./Themes";
 
-const PARTS = [["start", "자동 시작", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"]] as const;
+const PARTS = [["start", "자동 시작", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["limits", "개수 제한", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"]] as const;
 
 // The settings of the dashboard itself, all in one place. What belongs to one backup is on its card.
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
@@ -36,6 +37,7 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
               {/* Kept while another part is looked at, so that nothing typed is lost. */}
               {may("admin") && <div hidden={part !== "start"}><Autostart /></div>}
               {may("admin") && <div hidden={part !== "members"}><Members waiting={waiting} /></div>}
+              {may("admin") && <div hidden={part !== "limits"}><Limits /></div>}
               <div hidden={part !== "notify"}>{notify && <Notify view={notify} />}</div>
               <div hidden={part !== "reach"}><Reach /></div>
               <div hidden={part !== "mcp"}><Mcp shown={part === "mcp"} /></div>

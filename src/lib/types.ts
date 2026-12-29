@@ -1,3 +1,4 @@
+import type { Limits } from "./limits";
 // What a test button looks at: a folder read from or written to, a file, a service, a server or web address, the Google client, a Drive folder.
 export type PathUse = "folder" | "gitea" | "perforce" | "svn" | "save" | "program" | "p4d" | "svnadmin" | "file";
 export type CheckUse = PathUse | "service" | "address" | "health" | "client" | "drive" | "s3" | "prefix" | "remote";
@@ -66,7 +67,7 @@ export type JobInput = {
   keep: number;
 };
 
-export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean }; // draft: some settings are still empty, so it cannot run
+export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean; wrong?: string[] }; // wrong: what was wrong in the settings when they were saved; // draft: some settings are still empty, so it cannot run
 
 // One step of a backup; src/lib/steps.ts says which ones there are for a job.
 export type StepId = "look" | "latest" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size" | `to${number}`; // to0, to1…: one of several places
@@ -153,7 +154,7 @@ export type Probe = { sourceOk: boolean; destOk: boolean; count: number | null }
 // How much room there is. No total: without a limit.
 export type Room = { total: number | null; free: number | null };
 // need: about that much for the next backups, more: what is missing for it. short: 1 when it will not do for all that are to be kept, 2 when not even for the next one.
-export type RoomView = Room & { known: boolean; need: number | null; more: number; short: 0 | 1 | 2 };
+export type RoomView = Room & { known: boolean; need: number | null; more: number; short: 0 | 1 | 2; size?: number }; // size: of the original, once it was measured
 
 // How much a member may do: only look; also change settings and start backups; also delete. The administrator also has the dashboard itself and the members.
 export type Level = "view" | "edit" | "delete" | "admin";
@@ -163,7 +164,7 @@ export type KeyView = { id: string; name: string; level: "view" | "edit"; at: st
 export type ReachView = { open: boolean; addresses: string[] };
 
 // Several PCs looked after from one page. id: empty for the one that is asked.
-export type PcView = { id: string; name: string; system: System; online: boolean; version: number | null; count: number; ok: number; bad: number; busy: number; next: string | null };
+export type PcView = { id: string; name: string; system: System; online: boolean; version: number | null; count: number; ok: number; bad: number; busy: number; next: string | null; limits?: Limits }; // limits: none from an older version
 export type PcsView = { list: PcView[]; bosses: { id: string; name: string; online: boolean }[] }; // bosses: this one is looked after from there
 
 export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";

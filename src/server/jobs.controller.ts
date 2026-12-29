@@ -190,7 +190,7 @@ export class JobsController {
   @HttpCode(200)
   async run(@Param("id") id: string) {
     const job = await find(id);
-    if (job.draft) throw new Error("설정에 빈칸이 있음");
+    if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정에 빈칸이 있음");
     if (shared.active.has(id)) throw new Error("이미 백업 중");
     if (!shared.updating) await update((d) => addAct(d, job, "지금 백업 누름")); // before the backup, which can end at once
     if (!(await start(id))) throw new Error("이미 백업 중");
@@ -202,7 +202,7 @@ export class JobsController {
   @HttpCode(200)
   async try(@Param("id") id: string) {
     const job = await find(id);
-    if (job.draft) throw new Error("설정에 빈칸이 있음");
+    if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정에 빈칸이 있음");
     if (!tryOut(id)) throw new Error("이미 백업 중");
     return OK;
   }

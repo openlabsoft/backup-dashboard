@@ -1,5 +1,8 @@
 import { Body, Controller, Get, Put } from "@nestjs/common";
 import { autostart, setAutostart } from "../lib/autostart";
+import { limitsNow } from "../lib/limits";
+import { addAct, read, update } from "../lib/store";
+import { parseLimits } from "../lib/validate";
 
 // Settings of the dashboard itself.
 @Controller("api/settings")
@@ -14,5 +17,19 @@ export class SettingsController {
     if (typeof body.on !== "boolean") throw new Error("켜기 또는 끄기 값 필요");
     const message = await setAutostart(body.on);
     return { on: await autostart(), message };
+  }
+
+  // How much can be entered in the settings of a backup.
+  @Get("limits")
+  async limits() {
+    await read();
+    return limitsNow();
+  }
+
+  @Put("limits")
+  async limit(@Body() body: Record<string, unknown> = {}) {
+    const limits = parseLimits(body);
+    await update((d) => { d.limits = limits; addAct(d, null, "개수 제한 변경"); });
+    return this.limits();
   }
 }

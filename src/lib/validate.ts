@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { MOST, START } from "./limits";
+import { HIGHEST, type Limits, MOST, START } from "./limits";
 import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
@@ -41,6 +41,8 @@ function whole(value: unknown, label: string, max: number): number {
   if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`${after(label, "은", "는")} 1~${max} 사이의 숫자여야 함`);
   return n;
 }
+
+export const parseLimits = (b: Record<string, unknown>): Limits => ({ keep: whole(b.keep, "백업 파일 최대 보관 개수", HIGHEST.keep), skip: whole(b.skip, "제외할 폴더 개수", HIGHEST.skip), places: whole(b.places, "저장 위치 개수", HIGHEST.places) });
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
 
@@ -228,7 +230,7 @@ export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
 // "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
 function skipField(value: unknown, gaps: Gaps) {
   const skip = [...new Set(text(value).split(/[,\n]/).map((s) => s.trim().replaceAll("/", "\\").replace(/^\\+|\\+$/g, "")).filter(Boolean))];
-  if (skip.length > 50) gaps.bad("제외할 폴더는 50개까지");
+  if (skip.length > MOST.skip) gaps.bad(`제외할 폴더는 ${MOST.skip}개까지`);
   const bad = skip.find((s) => /[<>:"|?*\x00-\x1f]/.test(s) || s.split("\\").some((part) => !part || /^\.+$/.test(part)));
   if (bad) gaps.bad(`제외할 폴더가 올바르지 않음: ${bad}`);
   return { skip };
@@ -304,7 +306,7 @@ function apart(places: Omit<Place, "id">[], gaps: Gaps) {
 }
 
 // `wrong` is told what is not right; without it that is refused.
-export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string[]): JobInput & { draft?: true } {
+export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string[]): JobInput & { draft?: true; wrong?: string[] } {
   const b = (body ?? {}) as Record<string, unknown>;
   const type = b.type as JobType;
   if (!TYPES.includes(type)) throw new Error("백업 종류 필요");
@@ -345,7 +347,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
     ...scheduleFields(b, gaps),
   };
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", MOST.days));
-  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= MOST.keep) ? START.keep : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", MOST.keep));
+  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= MOST.keep) ? Math.min(START.keep, MOST.keep) : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", MOST.keep));
   wrong?.push(...new Set(gaps.wrong));
-  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(more.length && { more }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
+  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(more.length && { more }), ...extra, days, keep, ...(gaps.found && { draft: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
 }
