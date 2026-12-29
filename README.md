@@ -4,17 +4,17 @@
 
 ## Backups run by themselves. You see it all at a glance.
 
-See what was backed up and when, what comes next and how far the current backup is. It runs at the times you choose and keeps as many backups as you want.
+Pick a time, and the dashboard takes it from there. Drop by now and then to watch: what was backed up and when, what comes next, and how far the current one is.
 
-**Backup Dashboard is made for repository servers: Perforce, SVN, Gitea, Forgejo and GitLab.** It backs each one up the way it needs, shows every step on one page, and tells you when something goes wrong. It runs on Windows and saves to a disk, a shared folder, Google Drive, Amazon S3, Microsoft Azure and [other places](#where-backups-go).
+**Backup Dashboard is made for repository servers: Perforce, SVN, Gitea, Forgejo and GitLab.** It backs each one up the way it needs, shows every step on one page, and tells you when something goes wrong. It runs on Windows and saves to a disk, a shared folder, Google Drive, Amazon S3, Microsoft Azure and [other places](#where-should-it-all-go).
 
-**Free for personal and business use.** Open source under the MIT license.
+**Free, at home and at work.** Open source under the MIT license.
 
-**Available in 64 languages.** It starts in the language of your browser.
+**Speaks 64 languages.** It starts in the language of your browser.
 
 ![The dashboard with example backups](docs/dashboard.png)
 
-## Install
+## Install: once, step by step
 
 There is no .exe. You get the source and Node.js runs it, so you can read what the program does.
 
@@ -37,7 +37,7 @@ There is no .exe. You get the source and Node.js runs it, so you can read what t
 
 To start it with the PC, turn on autostart in the dashboard settings. To back up Perforce or Gitea, right-click `start.cmd` and choose **Run as administrator**: their services have to be stopped and started.
 
-## Use it with Claude or Codex
+## Just tell Claude or Codex
 
 Works well together with Claude or Codex. Connect them over **MCP** and just ask: "Did last night's backups work?" or "Do a test run of Perforce."
 
@@ -59,7 +59,7 @@ Then say it like this:
 
 Looking works with every key. The ones from the test run down to automatic backups need a key that may also start backups.
 
-## Who it is for
+## Does this sound like you?
 
 - You **run your own Perforce, SVN, Gitea, Forgejo or GitLab**, at home, in a small team or in a company.
 - You back up **by hand** and sometimes forget.
@@ -68,7 +68,7 @@ Looking works with every key. The ones from the test run down to automatic backu
 - You want a copy **outside the building**, in the cloud you already use.
 - You work with **big game or art files** and do not want the server off for hours.
 
-## Made for repositories
+## Repositories are its thing
 
 Copying the folder of a running server often gives a backup that cannot be restored: the database and the files no longer match. This dashboard knows each server and backs it up the way that server needs.
 
@@ -82,7 +82,7 @@ Copying the folder of a running server often gives a backup that cannot be resto
 
 Each card also tells you, step by step, how to restore that server. Plain folders work too.
 
-## Where backups go
+## Where should it all go?
 
 Choose the place for each backup by itself.
 
@@ -155,7 +155,7 @@ The language of the notices is chosen separately in **Dashboard settings > Notic
 - Forgot the administrator password? Run `reset-login.cmd` in the program folder and reload the page. Everything else stays.
 - The port is in `settings.json`. Restart after changing it.
 
-## Update
+## Update: one button
 
 When a new version is out, an **Update** button appears next to the version at the top of the page. Press it: the program fetches the new version, builds it and starts again in about a minute. Your settings and backups stay. If the new version does not build, it goes back to the one before. Nothing is updated by itself.
 
@@ -170,7 +170,7 @@ The button takes new versions from the repository you cloned, so with a fork tha
 
 If you changed files on the PC itself, commit and push them to your fork first. When the PC and the repository have gone different ways, the button stops and changes nothing; merge them with Git yourself.
 
-## Restore
+## Restore: the whole point of a backup
 
 You get a **guide for every backup**. Press **How to restore** on its card and follow the steps for that server. With Claude or Codex restoring is very convenient: show them the guide and let them help you through it.
 
