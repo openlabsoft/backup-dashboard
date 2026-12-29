@@ -13,12 +13,14 @@
 .number { fill: var(--on-accent); font-size: 9px; font-weight: 800; text-anchor: middle; }
 .fresh rect { fill: #e5484d; }
 .fresh text { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }
-.fresh { transform-box: fill-box; transform-origin: 50% 50%; animation: stamp 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) 0.75s backwards, blink 1.8s ease-in-out 1.4s infinite; }
+.fresh { transform-box: fill-box; transform-origin: 50% 50%; animation: stamp 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) 0.75s backwards; }
+.fresh[data-blink] { animation: stamp 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) 0.75s backwards, blink 1.8s ease-in-out 2; }
 /* Ta-da: rays and a flash as it appears. */
 .flash { fill: none; stroke: #ffc93c; stroke-width: 2.4; stroke-linecap: round; opacity: 0; transform-origin: 0 0; animation: rays 0.8s ease-out calc(0.35s + var(--i) * 0.14s); }
 
-/* Laid one after the other; then now and then one of them stirs. */
-.egg { animation: lay 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 0.14s) backwards, stir 9s ease-in-out calc(3s + var(--i) * 2.3s) infinite; }
+/* Laid one after the other; then now and then one of them stirs: see now-and-then.ts. */
+.egg { animation: lay 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 0.14s) backwards; }
+.egg[data-stir] { animation: lay 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 0.14s) backwards, stir 0.72s ease-in-out; } /* the first one again, or it would be laid once more */
 .place:hover .egg { animation: wobble 0.7s ease-in-out; }
 .place[aria-expanded="true"] .egg { animation: hop 0.6s cubic-bezier(0.3, 0.7, 0.4, 1); }
 .spark { transform-origin: 50% 50%; fill: #ffc93c; opacity: 0; animation: spark 0.9s ease-out calc(0.45s + var(--i) * 0.14s); }
@@ -27,7 +29,7 @@
 @keyframes rays { 0% { opacity: 0; transform: scale(0.5); } 35% { opacity: 1; transform: scale(1); } 60% { opacity: 0.3; } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.18); } }
 @keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(-20deg); } }
 @keyframes blink { 50% { opacity: 0.55; } }
-@keyframes stir { 0%, 8%, 100% { transform: rotate(0); } 2%, 6% { transform: rotate(-7deg); } 4% { transform: rotate(7deg); } }
+@keyframes stir { 25%, 75% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 @keyframes wobble { 0%, 60%, 100% { transform: rotate(0); } 12%, 36% { transform: rotate(-9deg); } 24%, 48% { transform: rotate(9deg); } }
 @keyframes hop { 0%, 100% { transform: none; } 20% { transform: scale(1.12, 0.86); } 50% { transform: translateY(-13px) scale(0.95, 1.07); } 82% { transform: scale(1.08, 0.92); } }
 @keyframes spark { 0% { opacity: 0; transform: scale(0.2); } 40% { opacity: 1; transform: scale(1.3) rotate(40deg); } 100% { opacity: 0; transform: scale(0.4) rotate(90deg); } }

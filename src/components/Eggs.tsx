@@ -9,6 +9,7 @@ import { Sign } from "./Icon";
 import Mark from "./Mark";
 import { may, me } from "./me";
 import styles from "./Eggs.module.css";
+import { useNowAndThen } from "./now-and-then";
 
 const MOST = 5; // eggs
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,6 +33,9 @@ export default function Eggs({ job }: { job: JobView }) {
   }, [shown, job.id, newest]);
 
   const { count } = job;
+  const laid = `${count} ${job.keep} ${job.draft} ${newest}`;
+  useNowAndThen(() => frame.current?.getElementsByClassName(styles.egg), "stir", (i) => ({ first: 3000 + i * 3600, every: 18000, lasts: 720 }), laid);
+  useNowAndThen(() => frame.current?.getElementsByClassName(styles.fresh), "blink", () => ({ first: 1400, every: 9000, lasts: 3600 }), laid);
   if (count === null || job.draft) return null;
   const sync = job.method === "sync";
   const most = sync ? 1 : job.keep;

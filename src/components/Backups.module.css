@@ -81,10 +81,13 @@
 .acts time { color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .fresh { animation: none; } }
 .tune { cursor: default; }
-.tune span { display: inline-block; animation: tune 11s ease-in-out calc(3s + var(--i) * 0.11s) infinite, tint 17s ease-in-out calc(9s + var(--i) * 0.13s) infinite; }
-@keyframes tune { 0%, 9%, 100% { transform: none; } 3% { transform: translateY(-9px) rotate(-3deg); } 6% { transform: translateY(3px); } }
-@keyframes tint { 0%, 24%, 100% { color: inherit; } 5% { color: #0c9a86; } 10% { color: #3f8fd6; } 15% { color: #9a6fe0; } 20% { color: #f2895a; } }
-@media (prefers-reduced-motion: reduce) { .tune span { animation: none; } }
+/* Only while it is marked: see now-and-then.ts. */
+.tune span { display: inline-block; animation: none, none; animation-duration: 1s, 4.1s; animation-timing-function: ease-in-out; animation-delay: calc(var(--i) * 0.11s), calc(var(--i) * 0.13s); }
+.tune[data-tune] span { animation-name: tune, none; }
+.tune[data-tint] span { animation-name: none, tint; }
+.tune[data-tune][data-tint] span { animation-name: tune, tint; }
+@keyframes tune { 33% { transform: translateY(-9px) rotate(-3deg); } 67% { transform: translateY(3px); } }
+@keyframes tint { 21% { color: #0c9a86; } 42% { color: #3f8fd6; } 62% { color: #9a6fe0; } 83% { color: #f2895a; } }
 .header h1 { font-size: 2rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.25; }
 
 .main button { padding: 7px 13px; border: 0; border-radius: 9px; background: var(--tint); color: var(--accent-strong); font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 0.15s, color 0.15s; }
@@ -141,7 +144,8 @@
 .icon { position: relative; }
 .icon:has(.ring) { isolation: isolate; background: none; }
 .icon:has(.ring)::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--tint); }
-.ring { position: absolute; z-index: -2; inset: -5px; border-radius: 17px; background: conic-gradient(from var(--turn), transparent 25%, var(--accent) 97%, transparent), color-mix(in srgb, var(--accent) 15%, var(--panel)); animation: round 1.8s linear infinite; }
+.ring { position: absolute; z-index: -2; inset: -5px; border-radius: 17px; background: color-mix(in srgb, var(--accent) 15%, var(--panel)); overflow: hidden; }
+.ring::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 25%, var(--accent) 97%, transparent); animation: round 1.8s linear infinite; }
 .ring::after { content: ""; position: absolute; inset: 2px; border-radius: 15px; background: var(--panel); }
 .now { margin-top: 12px; padding: 9px 16px 12px; border-radius: 12px; background: var(--tint); animation: arrive 0.35s ease-out; }
 .now p { color: var(--accent-strong); font-weight: 600; overflow-wrap: anywhere; }
@@ -176,13 +180,15 @@
 [data-open="true"] > div > .more > .plan > :nth-child(n + 6) { animation-delay: 0.38s; }
 @keyframes line { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { [data-open="true"] > div > .more > .plan > div { animation: none; } }
-@keyframes round { to { --turn: 1turn; } }
+@keyframes round { to { transform: rotate(1turn); } }
 @keyframes arrive { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .now, .ring { animation: none; } .whole span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .now, .ring::before { animation: none; } .whole span { transition: none; } }
 .main button[aria-disabled="true"] { opacity: 0.5; }
 /* Blinks until the settings are open. */
-.main .title button.point { animation: blink 1.3s ease-in-out infinite; }
-@keyframes blink { 50% { background: #bd5f00; color: #fff; box-shadow: 0 0 0 4px rgb(189 95 0 / 0.28); } }
+/* The colour lies over the button and only fades in and out: that is work for the graphics card, not for the page. */
+.main .title button.point { position: relative; isolation: isolate; }
+.main .title button.point::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #bd5f00; box-shadow: 0 0 0 4px rgb(189 95 0 / 0.28); opacity: 0; animation: blink 1.3s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 1; } }
 /* What belongs to the whole page, together like the buttons of a card. */
 .main .bar { display: inline-flex; gap: 0; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 11px; background: var(--solid); box-shadow: 0 1px 3px rgb(8 40 34 / 0.08); overflow: hidden; }
 .main .bar .bin { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 0; background: none; color: var(--accent-strong); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
@@ -204,7 +210,7 @@
 .trash li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .trash .name { flex: 1 1 150px; overflow-wrap: anywhere; }
 .nothing { padding: 26px 0 8px; color: var(--soft); text-align: center; }
-@media (prefers-reduced-motion: reduce) { .main .title button.point { animation: none; background: #bd5f00; color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .main .title button.point::before { animation: none; opacity: 1; } }
 .leaving { overflow: hidden; pointer-events: none; animation: leave 0.65s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
 @keyframes leave {
   0% { height: var(--tall); }
