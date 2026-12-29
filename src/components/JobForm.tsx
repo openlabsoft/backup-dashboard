@@ -61,7 +61,8 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
 
   return (
     <section className={styles.form} aria-labelledby="form-title">
-      <form onSubmit={submit} ref={form}>
+      {/* Enter in a field does not save and close: only the button does. */}
+      <form onSubmit={submit} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }} ref={form}>
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
           <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>
