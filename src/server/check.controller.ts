@@ -8,7 +8,7 @@ import { testRemote } from "../lib/remote";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
 import { findCopies } from "../lib/latest";
-import { allServices, browse, findServers, holds } from "../lib/find";
+import { allServices, browse, findServers, holds, makeFolder } from "../lib/find";
 import type { CheckUse, JobType } from "../lib/types";
 import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
 
@@ -48,6 +48,13 @@ export class CheckController {
   @HttpCode(200)
   async browse(@Body() body: { at?: unknown; files?: unknown } = {}) {
     return browse(text(body.at) && folder(body.at, "폴더"), body.files === true);
+  }
+
+  // A new folder to save to, made where the person is looking.
+  @Post("new-folder")
+  @HttpCode(200)
+  async makeFolder(@Body() body: { at?: unknown; name?: unknown } = {}) {
+    return { at: await makeFolder(folder(body.at, "폴더"), body.name) };
   }
 
   // Which of the folders to leave out are in the folder of the backup.

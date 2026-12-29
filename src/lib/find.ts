@@ -190,6 +190,18 @@ export async function holds(at: string, wanted: string[]): Promise<string[]> {
 }
 
 // What is in a folder, to go through the disk step by step. Without a folder: the disks, or where people keep theirs.
+// Makes a new folder in one that is open there. Never touches what is there already.
+export async function makeFolder(at: string, wanted: unknown): Promise<string> {
+  const name = typeof wanted === "string" ? wanted.trim().normalize("NFC") : "";
+  if (!name) throw new Error("폴더 이름을 입력하세요.");
+  if (/[\\/:*?"<>|\0-\x1f]/.test(name) || /^\.+$|\.$/.test(name) || Buffer.byteLength(name) > 240 || (windows && /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))) throw new Error('폴더 이름으로 쓸 수 없습니다. \\ / : * ? " < > | 를 빼고 적으세요.');
+  const made = path.join(at, name);
+  await fs.mkdir(made).catch((e: NodeJS.ErrnoException) => {
+    throw new Error(e.code === "EEXIST" ? "같은 이름이 이미 있습니다." : e.code === "ENOENT" ? "폴더가 없습니다." : ["EACCES", "EPERM", "EROFS"].includes(e.code ?? "") ? "여기에는 폴더를 만들 권한이 없습니다. 다른 곳에 만드세요." : `폴더를 만들지 못했습니다. (${e.code})`);
+  });
+  return made;
+}
+
 export async function browse(at: string, files: boolean): Promise<{ at: string; up: string | null; items: { name: string; path: string; folder: boolean }[] }> {
   if (!at) {
     const places = windows ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((d) => `${d}:\\`) : ["/", os.homedir(), "/Volumes", "/mnt", "/media", "/srv", "/opt"];

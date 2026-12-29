@@ -57,7 +57,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
         <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}>{result && "✓ "}테스트</button>
         <p className={now?.tone} role="status">{now?.text}</p>
       </div>
-      {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void ask(false); }} />}
+      {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} make={use === "save"} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void ask(false); }} />}
       <input id={id} ref={box} {...input} onChange={(e) => { setSaid(null); setPassed(null); onChange?.(e); }} />
     </div>
   );

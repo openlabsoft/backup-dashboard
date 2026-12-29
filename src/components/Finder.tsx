@@ -115,16 +115,19 @@ function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boole
   );
 }
 
-// Goes through the folders of the PC with the dashboard, for a field that wants one of them.
-export function Browse({ title, start, files, onPick, onClose }: { title: string; start: string; files: boolean; onPick: (path: string) => void; onClose: () => void }) {
+// Goes through the folders of the PC with the dashboard, for a field that wants one of them. make: a new one can be made on the way.
+export function Browse({ title, start, files, make, onPick, onClose }: { title: string; start: string; files: boolean; make?: boolean; onPick: (path: string) => void; onClose: () => void }) {
   const [here, setHere] = useState<Here | null>(null);
   const [said, setSaid] = useState("");
   const [word, setWord] = useState("");
+  const [fresh, setFresh] = useState<string | null>(null); // the name of the folder to be made
+  const [making, setMaking] = useState(false);
   const go = useCallback(async (at: string) => {
     try {
       setHere(await ask<Here>("/api/check/browse", "POST", { at, files }));
       setSaid("");
       setWord("");
+      setFresh(null);
     } catch (e) {
       setSaid((e as Error).message);
       return false;
@@ -137,6 +140,16 @@ export function Browse({ title, start, files, onPick, onClose }: { title: string
     begun.current = true;
     void go(start).then((ok) => { if (!ok) void go(""); }); // what is typed is not there (yet)
   }, [go, start]);
+  async function create() {
+    if (making) return;
+    setMaking(true);
+    try {
+      await go((await ask<{ at: string }>("/api/check/new-folder", "POST", { at: here!.at, name: fresh })).at); // and into it, so that it only has to be chosen
+    } catch (e) {
+      setSaid((e as Error).message);
+    }
+    setMaking(false);
+  }
   const name = steps(here?.at ?? "").at(-1)?.name ?? "이 PC";
   const shown = here?.items.filter((i) => i.name.normalize("NFC").toLowerCase().includes(word.trim().normalize("NFC").toLowerCase())) ?? [];
   return (
@@ -147,11 +160,26 @@ export function Browse({ title, start, files, onPick, onClose }: { title: string
         <label className={styles.search}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder={`${name} 검색`} aria-label={`${name} 검색`} /><Sign of="search" /></label>
       </div>
       {said && <p className={form.failed} role="alert">{said}</p>}
+      {fresh !== null && (
+        <div className={styles.fresh}>
+          <Sign of="folder" />
+          <input autoFocus aria-label="새 폴더 이름" value={fresh} maxLength={120} spellCheck={false} autoComplete="off" onFocus={(e) => e.target.select()} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+            e.preventDefault(); // neither saves the settings nor closes the window
+            e.stopPropagation();
+            if (e.key === "Enter") return void create();
+            setFresh(null);
+            setSaid("");
+          }} />
+          <button type="button" className={form.primary} disabled={making || !fresh.trim()} onClick={create}>만들기</button>
+          <button type="button" onClick={() => { setFresh(null); setSaid(""); }}>취소</button>
+        </div>
+      )}
       <div className={`${styles.list} ${styles.folders}`} data-keep>
         {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
       </div>
       {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없습니다." : files ? "비어 있습니다." : "안에 폴더가 없습니다."}</p>}
-      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at} onClick={() => onPick(here!.at)}>이 폴더 고르기</button></div>}
+      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>이 폴더 고르기</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "먼저 만들 곳을 고르세요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
     </div></Popup>
   );
 }

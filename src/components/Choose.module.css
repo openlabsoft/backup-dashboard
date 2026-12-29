@@ -26,3 +26,6 @@ input.address { padding: 0 12px; background: var(--solid); }
 .folders { height: 46vh; align-content: start; gap: 2px; }
 .folders.folders.folders button { display: flex; align-items: center; gap: 9px; padding: 7px 11px; border-color: transparent; background: none; font-weight: 500; }
 .folders button svg { flex: none; color: var(--accent); }
+.fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid var(--accent); border-radius: 9px; background: var(--tint); }
+.fresh > svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.fresh > input { flex: 1 1 100px; min-width: 0; margin: 0; }
