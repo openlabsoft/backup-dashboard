@@ -105,7 +105,6 @@ http://localhost:3011
 
 - **Connection:** **Connect MCP** in the dashboard > **Make a key** > run the displayed command in a terminal
 - **Example requests:** "Set up a Perforce backup", "Start the backup"
-- **Example installation request:** "Install https://github.com/openlabsoft/backup-dashboard on this PC and start it, as described in AGENTS.md."
 
 ## More information
 
