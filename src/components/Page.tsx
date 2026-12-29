@@ -61,6 +61,27 @@ export default function Page({ job, lender, method, untouched, connection, place
   }
   useEffect(() => () => clearTimeout(wait.current), []);
 
+  // Used only while a backup runs. It stands above the way of uploading: where that choice makes it needless, its place stays, so that nothing moves.
+  const needed = needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined });
+  const keeps = drive && method === "copy";
+  const temp = (
+    <div className={styles.group} hidden={!needed && !keeps} data-off={!needed} inert={!needed}>
+      <h3>중간 저장 폴더 설정</h3>
+      <div className={styles.pair}>
+        <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
+        <About title="중간 저장 폴더란?">
+          <p>백업하는 동안만 쓰는 폴더. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일 삭제</p>
+          <ul>
+            <li>폴더가 없으면 백업을 시작할 때 자동 생성. 없는 드라이브는 생성 불가</li>
+            <li>실패하거나 취소해도 삭제. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 삭제</li>
+            <li>이 프로그램이 만든 것만 삭제. 폴더와 안에 있던 다른 파일, 원본은 유지</li>
+            <li>{packsTwice({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined }) ? "백업 두 개가 들어갈 빈 공간 필요" : "백업 하나가 통째로 들어갈 빈 공간 필요"}</li>
+          </ul>
+        </About>
+      </div>
+    </div>
+  );
+
   return (
     <div className={styles.page} ref={page}>
       {named ? <CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜 추가. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /> : <input type="hidden" name="prefix" defaultValue={job.prefix} />}
@@ -90,23 +111,7 @@ export default function Page({ job, lender, method, untouched, connection, place
           </>
         )}
       </div>
-      {/* Used only while a backup runs: a part of its own, between what is backed up and where it goes. */}
-      <div className={styles.group} data-temp hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
-        <h3>중간 저장 폴더 설정</h3>
-        <div className={styles.pair}>
-          <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
-          <About title="중간 저장 폴더란?">
-            <p>백업하는 동안만 쓰는 폴더. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일 삭제</p>
-            <ul>
-              <li>폴더가 없으면 백업을 시작할 때 자동 생성. 없는 드라이브는 생성 불가</li>
-              <li>실패하거나 취소해도 삭제. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 삭제</li>
-              <li>이 프로그램이 만든 것만 삭제. 폴더와 안에 있던 다른 파일, 원본은 유지</li>
-              <li>{packsTwice({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined }) ? "백업 두 개가 들어갈 빈 공간 필요" : "백업 하나가 통째로 들어갈 빈 공간 필요"}</li>
-            </ul>
-          </About>
-        </div>
-      </div>
-      <Storage job={job} lender={lender} method={method ?? ""} connection={connection} onDrive={(store) => onPlace({ ...place, store })} onFiles={(files) => onPlace({ ...place, files })} />
+      <Storage job={job} lender={lender} method={method ?? ""} connection={connection} temp={temp} onDrive={(store) => onPlace({ ...place, store })} onFiles={(files) => onPlace({ ...place, files })} />
     </div>
   );
 }

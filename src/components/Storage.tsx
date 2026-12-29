@@ -40,7 +40,7 @@ const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP �
 const ONLY: Record<string, string> = { whole: "ZIP 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
 
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
-export default function Storage({ job, lender, method, connection, onDrive, onFiles }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
+export default function Storage({ job, lender, method, connection, temp, onDrive, onFiles }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; temp: React.ReactNode; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
   const id = useId();
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
@@ -86,12 +86,13 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
     <div className={styles.group} data-storage>
       <h3>저장 위치 설정</h3>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target, field = e.currentTarget; glide(field, () => [field.closest<HTMLElement>("[data-storage]"), field.closest("[data-page]")!.querySelector<HTMLElement>("[data-temp]")], () => { setStorage(value); onDrive(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target, field = e.currentTarget; glide(field, () => [field.closest<HTMLElement>("[data-storage]")], () => { setStorage(value); onDrive(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
         </select>
       </label>
+      {temp}
       <div hidden={drive || !!kind}>
         <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
