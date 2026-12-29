@@ -20,7 +20,7 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
   const state = done ? "ok" : saved ? connection ?? "none" : "none";
 
   async function begin() {
-    const now = box.current!.closest("form")!.querySelector<HTMLInputElement>("[name=s3AccessKey]")!.value.trim();
+    const now = box.current!.closest("[data-page]")!.querySelector<HTMLInputElement>("[name=s3AccessKey]")!.value.trim();
     if (!saved?.accessKey || now !== saved.accessKey) return setSaid("저장한 뒤 설정을 다시 열면 연결 가능");
     setSaid("");
     setDone(false);

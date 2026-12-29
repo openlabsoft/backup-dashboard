@@ -7,11 +7,11 @@ import { Keeping } from "./Method";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
-type Props = { job: Job; untouched: boolean; sync: boolean; onSync: (on: boolean) => void; drive: boolean; room: string };
+type Props = { job: Job; untouched: boolean; sync: boolean; onSync: (on: boolean) => void; drive: boolean };
 
 // The part of the form about when a backup runs, how many are kept, and what happens when one fails.
 // untouched: never saved, so it starts with what a new one is offered. The days of the way of repeating that was not chosen stay on offer after that.
-export default function Schedule({ job, untouched, sync, onSync, drive, room }: Props) {
+export default function Schedule({ job, untouched, sync, onSync, drive }: Props) {
   const weekdays = untouched || !job.weekdays ? START.weekdays : job.weekdays;
   const days = untouched || job.weekdays ? START.days : job.days || undefined;
   const [repeat, setRepeat] = useState(untouched || job.weekdays ? "weekdays" : "days");
@@ -51,11 +51,6 @@ export default function Schedule({ job, untouched, sync, onSync, drive, room }: 
         </label>
         <label data-off={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={MOST.retryMinutes} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
       </div>
-      <div className={styles.either}>
-        <p className={styles.soft} data-off={miss !== "wait"}>실패하거나 PC가 꺼져 있어서 못 해도 다시 하지 않고, 다음 백업 시각까지 대기</p>
-        <p className={styles.soft} data-off={miss === "wait"}>실패하면 정한 간격마다 될 때까지 다시 실행. PC가 꺼져 있어서 못 한 백업은 PC가 켜지면 실행</p>
-      </div>
-      <p className={styles.soft} hidden={sync}>{room}</p>
     </div>
   );
 }

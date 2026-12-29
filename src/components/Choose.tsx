@@ -25,7 +25,7 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
     setSaid("가져오는 중");
     try {
       const answer = await request<{ choices: One[] }>("/api/check/choices", "POST", { use, job, form: { ...Object.fromEntries(new FormData(form!)), type } });
-      setBox(form!.querySelector<HTMLInputElement>(`[name="${into}"]`));
+      setBox(button.closest("[data-page]")!.querySelector<HTMLInputElement>(`[name="${into}"]`));
       setList(answer.choices);
       setWord("");
       setSaid("");

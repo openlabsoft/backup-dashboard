@@ -1,9 +1,9 @@
 import { MOST, START } from "@/lib/limits";
 import { ask } from "./ask";
 import { forPc, me } from "./me";
-import { useEffect, useRef, useState } from "react";
-import type { Drive, Job, JobType, S3 } from "@/lib/types";
-import { CLOUDS, inCloud, onlyFiles } from "@/lib/steps";
+import { useEffect, useId, useRef, useState } from "react";
+import type { Drive, Job, S3 } from "@/lib/types";
+import { CLOUDS, onlyFiles } from "@/lib/steps";
 import Caption from "./Caption";
 import CheckField from "./CheckField";
 import { Choose, Region } from "./Choose";
@@ -22,7 +22,6 @@ const STATE = {
 };
 
 const CLIENTS = "https://console.cloud.google.com/auth/clients";
-const AUDIENCE = "https://console.cloud.google.com/auth/audience";
 const MY_DRIVE = "https://drive.google.com/drive/my-drive";
 
 // Opens the page where the value of a field is found.
@@ -37,46 +36,12 @@ const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href=
 export const startsAsFiles = (job: Job) => (job.drive ? !!job.drive.files : job.type === "folder");
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 
-const OF: Record<JobType, string> = { folder: "폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소", gitea: "Gitea 폴더", forgejo: "Forgejo", gitlab: "GitLab" };
-
-// What arrives in Drive, for each kind and way of backing up and of uploading. The rest of the page only names them.
-const file = (type: JobType, method: string) => (method === "checkpoint" ? "체크포인트 파일과 서버 파일을 압축한 .zip 파일을" : type === "forgejo" ? "Forgejo가 만든 압축 파일(.zip)을" : type === "svn" ? "저장소마다 만든 덤프 파일과 설정을 .zip 파일 하나로 묶어서, 그 파일을" : method === "dump" ? "Gitea가 만든 압축 파일(.zip)을" : method === "copy" ? `${OF[type]} 전체를 압축하지 않고 .zip 파일로 묶어서, 그 파일을` : `${OF[type]} 전체를 압축한 .zip 파일을`);
-const inside = (type: JobType) => (type === "gitlab" ? "GitLab이 만든 백업 파일과, 설정과 비밀키 파일을 날짜 폴더 하나에 넣어 올림"
-  : type === "svn" ? "저장소를 모두 날짜 폴더 하나에 넣어, 있는 그대로 올림"
-  : `${OF[type]}를 압축하거나 묶지 않고, 폴더와 파일을 있는 그대로 하나씩 올림`);
 const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP 파일 분할", files: "폴더 그대로 올리기" };
 const ONLY: Record<string, string> = { whole: "ZIP 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
-function explain(type: JobType, method: string, upload: string, bucket = false): string[] {
-  const direct = type === "folder" ? ["이 PC에 사본을 만들지 않고 원본에서 바로 올림. 올리는 동안 내용이 계속 바뀌는 파일이 있으면 실패할 수 있음"] : [];
-  if (method === "sync") return [
-    ...direct,
-    "드라이브에 폴더 하나를 두고, 백업할 때마다 원본과 같아지도록 바뀐 파일만 올림",
-    "압축하거나 묶지 않아서 원래와 똑같은 모양의 폴더로 표시",
-    "파일이 수천 개면 처음 올릴 때 오래 걸림",
-    bucket ? "중간에 멈추면 다음 백업 때 이어서 올림" : "올리는 동안에는 이름 앞에 \"(올리는 중)\" 표시. 중간에 멈추면 다음 백업 때 이어서 올림",
-  ];
-  if (upload === "files") return [
-    inside(type),
-    ...direct,
-    "드라이브에는 폴더로 표시. 안에 있는 파일 하나만 열거나 받는 것도 가능",
-    bucket ? "파일이 수천 개면 처음 올릴 때 오래 걸림. 두 번째부터는 바뀐 파일만 올리고, 나머지는 저장소 안에서 복사해서 빠름" : "파일이 수천 개면 처음 올릴 때 오래 걸림. 보관 개수가 찬 뒤에는 가장 오래된 백업에서 바뀐 파일만 새로 올려 빨라짐",
-    bucket ? "중간에 멈추면 다음 백업 때 이어서 올림" : "중간에 멈추면 이름 앞에 \"(올리는 중)\"이 붙은 채 남고, 다음 백업 때 이어서 올림",
-  ];
-  if (upload === "split") return [
-    `${file(type, method)} 아래에 정한 용량씩 잘라서 여러 개로 올림. 정한 용량보다 작으면 자르지 않음`,
-    "드라이브에는 이름 끝에 .001, .002처럼 번호가 붙은 파일들로 표시",
-    "되살릴 때는 모두 내려받아 하나로 이어 붙인 뒤 풀기 필요. 하나라도 없으면 복구 불가",
-  ];
-  return [
-    `${file(type, method)} 자르지 않고 하나로 올림. 올리면서 추가 압축 없음`,
-    "드라이브에는 파일 하나로 표시. 안의 내용은 내려받아서 풀어야 볼 수 있음",
-    ...(method === "copy" ? ["압축하지 않으므로 크기는 원래 폴더와 거의 같음"] : []),
-    "받을 파일이 하나뿐이라 되살리기 쉬움. 기본 추천",
-  ];
-}
 
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
 export default function Storage({ job, lender, method, connection, onDrive, onFiles }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
+  const id = useId();
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const { type } = job;
@@ -92,7 +57,6 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
   const asks = BUCKETS[kind ?? "aws"];
   const kept = s3?.kind === kind ? s3 : undefined; // what was saved, but only for the same place
-  const cloud = kind ? { s3: { kind } as S3 } : undefined;
   const box = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState({ text: "", at: connection });
   const setNote = (text: string) => setSaid({ text, at: connection });
@@ -122,7 +86,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
     <div className={styles.group} data-storage>
       <h3>저장 위치 설정</h3>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target, field = e.currentTarget; glide(field, () => [field.closest<HTMLElement>("[data-storage]"), field.form!.querySelector<HTMLElement>("[data-temp]")], () => { setStorage(value); onDrive(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target, field = e.currentTarget; glide(field, () => [field.closest<HTMLElement>("[data-storage]"), field.closest("[data-page]")!.querySelector<HTMLElement>("[data-temp]")], () => { setStorage(value); onDrive(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
@@ -143,19 +107,18 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
           {lent && lent.connection === "ok" && connection !== "ok" ? <p className={styles.ok}>저장하면 다른 백업의 연결을 같이 씀</p> : <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}</p>}
           {note && <p className={styles.example} role="status">{note}</p>}
         </div>
-        <p className={styles.soft}>구글 클라우드에서 앱의 게시 상태가 &quot;테스트&quot;이면 연결이 7일 만에 끊김. <a href={AUDIENCE} target="_blank" rel="noopener noreferrer">대상 화면</a>의 &quot;앱 게시&quot;로 &quot;프로덕션&quot;으로 바꾼 뒤 구글 연결 필요. 회사 계정의 &quot;내부&quot; 앱은 해당 없음</p>
       </div>
       {/* Every kind has fields of its own; another one starts empty. */}
       {kind && <div className={styles.fields} key={kind}>
         <About title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{asks.about.map((line) => <li key={line}>{line}</li>)}</ul><Guide url={asks.guide} /></About>
         {asks.region && <label><Caption text={asks.region.text} example={asks.region.example} />{asks.region.list ? <Region list={asks.region.list} saved={kept?.region} /> : <input name="s3Region" defaultValue={kept?.region} autoComplete="off" spellCheck={false} />}</label>}
         <div className={styles.field}>
-          <div className={styles.head}><label htmlFor="s3-access"><Caption text={asks.access} example={asks.example ?? ""} /></label>{!asks.secret && <Source url={asks.url} of={asks.access} word="앱 만드는 곳" />}</div>
-          <input id="s3-access" name="s3AccessKey" defaultValue={kept?.accessKey} autoComplete="off" spellCheck={false} />
+          <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label>{!asks.secret && <Source url={asks.url} of={asks.access} word="앱 만드는 곳" />}</div>
+          <input id={`${id}-access`} name="s3AccessKey" defaultValue={kept?.accessKey} autoComplete="off" spellCheck={false} />
         </div>
         {asks.secret && <div className={styles.field}>
-          <div className={styles.head}><label htmlFor="s3-secret"><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Source url={asks.url} of={asks.secret} word="키 만드는 곳" /></div>
-          <input id="s3-secret" name="s3SecretKey" placeholder={kept && job.drive?.hasSecret ? "•".repeat(35) : undefined} className={styles.secret} autoComplete="off" spellCheck={false} />
+          <div className={styles.head}><label htmlFor={`${id}-secret`}><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Source url={asks.url} of={asks.secret} word="키 만드는 곳" /></div>
+          <input id={`${id}-secret`} name="s3SecretKey" placeholder={kept && job.drive?.hasSecret ? "•".repeat(35) : undefined} className={styles.secret} autoComplete="off" spellCheck={false} />
         </div>}
         {asks.bucket && <CheckField text={asks.bucket} example="찾아보기를 누르면 만들어 둔 것이 나옴" name="s3Bucket" defaultValue={kept?.bucket} use="s3" job={job.id} autoComplete="off" spellCheck={false}><Choose use="s3" into="s3Bucket" title={asks.bucket} job={job.id} /></CheckField>}
         {(kind === "onedrive" || kind === "dropbox") ? <>
@@ -166,16 +129,11 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
       <div hidden={!drive && !kind}>
       <div className={styles.pair}>
         {/* With only one way there is nothing to choose: it is told in one line. */}
-        {ways.length === 1 ? <p>{ONLY[upload]}<input type="hidden" name="upload" value={upload} /></p> : <>
-          <label>올리는 방법
+        {ways.length === 1 ? <p>{ONLY[upload]}<input type="hidden" name="upload" value={upload} /></p> : <label>올리는 방법
             <select name="upload" value={upload} onChange={(e) => { setChosen(e.target.value); onFiles(e.target.value === "files"); }}>
               {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
             </select>
-          </label>
-          <About title={`${WAYS[upload]}란?`}>
-            <ul>{explain(type, method, upload, !!kind).map((line) => <li key={line}>{inCloud(line, cloud)}</li>)}</ul>
-          </About>
-        </>}
+          </label>}
         <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label>
       </div>
       </div>

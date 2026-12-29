@@ -26,7 +26,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
   const box = useRef<HTMLDivElement>(null);
   const begun = useRef(false);
   const take = useCallback((found: Found) => {
-    const inside = box.current!.closest("form")!;
+    const inside = box.current!.closest<HTMLElement>("[data-page]")!;
     let filled = 0;
     const differ: Other[] = [];
     for (const [name, value] of Object.entries(found.values)) {
