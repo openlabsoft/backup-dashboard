@@ -137,7 +137,7 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
   await askTokens({ ...saved, clientId, clientSecret }, { grant_type: "refresh_token", refresh_token: saved.refreshToken }).catch((e) => {
     throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 연결이 끊겼습니다. 구글 연결을 다시 누르세요.") : e;
   });
-  return "정상입니다. 구글이 ID와 보안 비밀을 받아들였습니다.";
+  return "정상";
 }
 
 // The folders at the top of the drive and those shared with it, to choose from in the settings. The newest first.
@@ -168,5 +168,5 @@ export async function testDriveFolder(job: Job | undefined, value: unknown): Pro
   if (found.mimeType !== "application/vnd.google-apps.folder") throw new Error("폴더가 아닙니다.");
   if (found.trashed) throw new Error("휴지통에 있는 폴더입니다.");
   if (!found.capabilities?.canAddChildren) throw new Error("이 폴더에 저장할 권한이 없습니다.");
-  return `정상입니다. "${found.name}" 폴더에 저장할 수 있습니다.`;
+  return "정상";
 }

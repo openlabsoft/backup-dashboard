@@ -67,12 +67,12 @@ export async function testRemote(r: Remote): Promise<string> {
   await ask(r, ["true"], "");
   if (r.type === "forgejo") {
     await ask(r, ["test", "-r", r.remotePath!], "연결됐지만 설정 파일을 읽을 수 없습니다. 설정 파일 위치를 확인하세요.", FORGEJO_USER);
-    const version = (await ask(r, [forgejo(r), "--version"], "연결됐지만 Forgejo를 찾을 수 없습니다.", FORGEJO_USER)).match(/\d+\.\d+\.\d+/)?.[0];
-    return `정상입니다. Forgejo ${version ?? ""}에 연결했습니다.`.replace(" 에", "에");
+    await ask(r, [forgejo(r), "--version"], "연결됐지만 Forgejo를 찾을 수 없습니다.", FORGEJO_USER);
+    return "정상";
   }
   await ask(r, ["test", "-f", SECRETS], "연결됐지만 GitLab을 찾을 수 없습니다.");
   await checkFolder(r);
-  return "정상입니다. GitLab에 연결했습니다.";
+  return "정상";
 }
 
 // One zip with the database, the repositories and app.ini. It is sent here while it is made and leaves nothing behind there. The server is off meanwhile: in Docker a second container with the same files makes it.

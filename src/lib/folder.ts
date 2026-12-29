@@ -52,7 +52,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
         throw new Error(`파일을 읽을 수 없습니다. (${e.code})`);
       });
       await file.close();
-      return "정상입니다. 파일이 있고 읽을 수 있습니다.";
+      return "정상";
     }
     if (found === false) throw new Error("폴더가 아니라 파일입니다.");
     if (use === "folder") {
@@ -61,7 +61,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
         throw new Error(`폴더를 읽을 수 없습니다. (${e.code})`);
       });
       if (!items.length) throw new Error("폴더가 비어 있습니다.");
-      return "정상입니다. 폴더를 읽을 수 있습니다.";
+      return "정상";
     }
     if (use === "svn") {
       if (found === null) throw new Error("폴더가 없습니다.");
@@ -69,12 +69,12 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
         throw new Error(`폴더를 읽을 수 없습니다. (${e.code})`);
       });
       if (!repos.length) throw new Error("폴더는 열리지만 안에 SVN 저장소가 없습니다.");
-      return `정상입니다. SVN 저장소가 ${repos.length}개 있습니다.`;
+      return "정상";
     }
     if (use === "perforce") {
       if (found === null) throw new Error("폴더가 없습니다.");
       if ((await isFolder(path.join(p, "db.user"))) === null) throw new Error("폴더는 열리지만 안에 db.user 파일이 없습니다.");
-      return "정상입니다. db.user 파일이 있습니다.";
+      return "정상";
     }
     if (use === "gitea") {
       if (found === null) throw new Error("폴더가 없습니다.");
@@ -83,7 +83,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
       });
       const missing = ["custom", "data"].filter((name) => !items.some((i) => i.toLowerCase() === name));
       if (missing.length) throw new Error(`폴더는 열리지만 안에 ${missing.join(", ")} 폴더가 없습니다.`);
-      return "정상입니다. custom, data 폴더가 있습니다.";
+      return "정상";
     }
     // Only told by the test: the backups would end up in the middle of the project, and in its next commit.
     if (use === "save" && found) for (const [mark, name] of [[".git", "깃"], [".svn", "SVN"]]) {
@@ -93,6 +93,6 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
       if (!(await isFolder(diskOf(p)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없습니다.");
       return "아직 없는 폴더입니다. 첫 백업 때 만듭니다.";
     }
-    return "정상입니다. 폴더가 있습니다.";
+    return "정상";
   })());
 }

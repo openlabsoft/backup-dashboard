@@ -206,5 +206,5 @@ export async function testBucket(s3: S3): Promise<string> {
   const key = `${rootOf(s3)}.backup-dashboard-test-${randomUUID().slice(0, 8)}`;
   await patiently(() => to.put(key, Buffer.from("test")), 5000);
   await patiently(() => to.remove(key), 5000).catch(() => { throw new Error("올릴 수는 있지만 지울 권한이 없습니다. 오래된 백업을 정리하려면 지우는 권한도 있어야 합니다."); });
-  return `정상입니다. "${s3.bucket || cloudName({ s3 })}"에 저장하고 지울 수 있습니다.`;
+  return "정상";
 }

@@ -35,7 +35,7 @@ export async function testAddress(value: unknown): Promise<string> {
   if (!address) throw new Error("서버 주소를 입력하세요.");
   checkAddress(address);
   if (!(await answers(address))) throw new Error("응답이 없습니다. 주소가 맞는지, 퍼포스가 켜져 있는지 확인하세요.");
-  return "정상입니다. 이 주소가 응답합니다.";
+  return "정상";
 }
 
 // Before Perforce is switched off for nothing.

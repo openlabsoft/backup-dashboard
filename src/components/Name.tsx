@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
-import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
 import { ask } from "./ask";
@@ -38,7 +37,7 @@ export default function Name({ job }: { job: JobView }) {
   );
   return (
     <>
-      <h2>{may("edit") ? <button type="button" className={styles.rename} title="누르면 이름을 바꿀 수 있습니다" onClick={() => { setSaid(""); setTyped(shown); }}><span>{shown}</span><Sign of="pen" /></button> : shown}</h2>
+      <h2>{may("edit") ? <button type="button" className={styles.rename} title="누르면 이름을 바꿀 수 있습니다" onClick={() => { setSaid(""); setTyped(shown); }}><span>{shown}</span></button> : shown}</h2>
       {said && <p className={styles.failed} role="alert">{said}</p>}
     </>
   );

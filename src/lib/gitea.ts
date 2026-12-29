@@ -36,8 +36,8 @@ export async function testService(value: unknown): Promise<string> {
   if (!name) throw new Error("서비스 이름을 입력하세요.");
   if (name.length > 256 || /[\\/"\0]|^-/.test(name)) throw new Error("서비스 이름이 올바르지 않습니다.");
   const state = await serviceState(name);
-  if (state === "RUNNING") return "정상입니다. 서비스가 있고 켜져 있습니다.";
-  return state === "STOPPED" ? "서비스가 있지만 지금은 꺼져 있습니다." : "정상입니다. 서비스가 있습니다.";
+  if (state === "RUNNING") return "정상";
+  return state === "STOPPED" ? "서비스가 있지만 지금은 꺼져 있습니다." : "정상";
 }
 
 async function control(name: string, verb: "stop" | "start") {
@@ -91,7 +91,7 @@ export async function testHealth(value: unknown): Promise<string> {
     throw new Error("응답이 없습니다. 주소가 맞는지, Gitea가 켜져 있는지 확인하세요.");
   });
   if (!r.ok) throw new Error(`응답이 정상이 아닙니다. (${r.status})`);
-  return "정상입니다. 이 주소가 응답합니다.";
+  return "정상";
 }
 
 async function answers(url: string) {

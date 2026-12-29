@@ -99,7 +99,7 @@ export class CheckController {
         const prefix = text(value);
         if (!prefix) throw new Error("백업 파일 이름을 입력하세요.");
         checkPrefix(prefix, jobs.filter((j) => j !== job));
-        return "정상입니다. 다른 백업과 겹치지 않습니다.";
+        return "정상";
       }
       case "remote": {
         // What is typed in the form now, or the saved settings.

@@ -244,9 +244,7 @@
 .name { min-width: 0; }
 .main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 16px); margin: -3px -8px; padding: 3px 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
 .rename span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rename svg { flex: none; width: 15px; height: 15px; opacity: 0.45; }
 .main .title .rename:hover:enabled { background: color-mix(in srgb, currentColor 11%, transparent); }
-.rename:hover svg, .rename:focus-visible svg { opacity: 1; }
 .naming input { width: min(300px, 60vw); padding: 3px 9px; border: 2px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--ink); font: inherit; }
 .title h2 { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 
