@@ -28,7 +28,7 @@ Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a
 
 ## Installation
 
-You need [Node.js and Git](#required).
+**This program runs on Node.js.** Install [Node.js and Git](#required) first.
 
 **1. Get it**
 
@@ -38,13 +38,15 @@ git clone https://github.com/openlabsoft/backup-dashboard
 
 **2. Start it**
 
-In the new `backup-dashboard` folder, run just this. It installs the rest by itself and starts.
+Run it in the `backup-dashboard` folder.
 
-| | Run | To back up a Perforce, Gitea or SVN server |
-|---|---|---|
-| **Windows** | Double-click `start.cmd` | Right-click it and choose **Run as administrator** |
-| **macOS** | `./start.sh`, or double-click `start.command` | `sudo ./start.sh` |
-| **Linux** | `./start.sh` | `sudo ./start.sh` |
+| | File |
+|---|---|
+| **Windows** | `start.cmd` |
+| **macOS** | `start.command` |
+| **Linux** | `start.sh` |
+
+To back up a Perforce, Gitea or SVN server, run it as administrator.
 
 Then open http://localhost:3011 on the same PC.
 

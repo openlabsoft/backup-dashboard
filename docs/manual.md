@@ -4,6 +4,12 @@
 
 ## After the installation
 
+| | Run | To back up a Perforce, Gitea or SVN server |
+|---|---|---|
+| **Windows** | Double-click `start.cmd` | Right-click it and choose **Run as administrator** |
+| **macOS** | `./start.sh`, or double-click `start.command` | `sudo ./start.sh` |
+| **Linux** | `./start.sh` | `sudo ./start.sh` |
+
 1. The first start downloads and builds what it needs and takes a few minutes.
 2. Open http://localhost:3011 **on the same PC** and choose the name and password of the administrator. On a server without a desktop, run `ssh -L 3011:localhost:3011 you@server` on your own PC and open the same address there.
 3. Press **+ Add backup** and choose what to back up. Perforce, Gitea and SVN on this PC are found and filled in by themselves; folders are picked with **Browse**. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.

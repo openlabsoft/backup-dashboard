@@ -28,7 +28,7 @@
 
 ## 설치
 
-[Node.js와 Git](#필수로-설치할-것)이 있어야 합니다.
+**Node.js로 실행하는 프로그램입니다.** 먼저 [Node.js와 Git](#필수로-설치할-것)을 설치해야 합니다.
 
 **1. 받기**
 
@@ -38,13 +38,15 @@ git clone https://github.com/openlabsoft/backup-dashboard
 
 **2. 실행하기**
 
-새로 생긴 `backup-dashboard` 폴더에서 이것만 실행하세요. 나머지는 알아서 설치하고 켜집니다.
+`backup-dashboard` 폴더에서 실행합니다.
 
-| | 실행할 것 | 퍼포스, Gitea, SVN 서버를 백업할 때 |
-|---|---|---|
-| **윈도우** | `start.cmd` 더블클릭 | 오른쪽 단추로 눌러 **관리자 권한으로 실행** |
-| **맥** | `./start.sh` 또는 `start.command` 더블클릭 | `sudo ./start.sh` |
-| **리눅스** | `./start.sh` | `sudo ./start.sh` |
+| | 실행 파일 |
+|---|---|
+| **윈도우** | `start.cmd` |
+| **맥** | `start.command` |
+| **리눅스** | `start.sh` |
+
+퍼포스, Gitea, SVN 서버를 백업하려면 관리자 권한으로 실행하세요.
 
 실행한 PC에서 http://localhost:3011 을 엽니다.
 
