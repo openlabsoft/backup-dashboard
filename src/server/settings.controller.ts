@@ -20,6 +20,20 @@ export class SettingsController {
     return { on: await autostart(), message };
   }
 
+  // Developer mode: a new version is looked for all the time.
+  @Get("dev")
+  async dev() {
+    return { on: !!(await read()).dev };
+  }
+
+  @Put("dev")
+  async setDev(@Body() body: { on?: unknown } = {}) {
+    if (typeof body.on !== "boolean") throw new Error("켜기 또는 끄기 값 필요");
+    const on = body.on;
+    await update((d) => { d.dev = on; addAct(d, null, `개발 모드를 ${on ? "켜짐" : "꺼짐"}.`); });
+    return { on };
+  }
+
   @Post("stop")
   @HttpCode(200)
   async stop() {

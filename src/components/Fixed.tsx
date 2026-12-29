@@ -1,6 +1,7 @@
 import { language } from "@/i18n";
 import { FIXED as F } from "@/lib/fixed";
 import { HIGHEST, MOST, START } from "@/lib/limits";
+import Dev from "./Dev";
 import { Longest } from "./Limits";
 import styles from "./Backups.module.css";
 import look from "./Fixed.module.css";
@@ -68,6 +69,8 @@ export default function Fixed() {
     ]],
     ["그 밖", [
       ["새 버전 확인 주기", span(F.version)],
+      ["새 버전 확인 주기 (개발 모드)", span(F.versionDev)],
+      ["개발 모드의 짧은 주기 유지", span(F.versionDevFor)],
       ["깃, SVN 폴더를 찾는 깊이", `${F.repoDeep}단계`],
       ["SVN 저장소를 찾는 깊이", `${F.svnDeep}단계`],
     ]],
@@ -83,9 +86,10 @@ export default function Fixed() {
     "카카오톡 연결은 끊기기 전에 자동 연장",
     "처음 설치할 때 자동 시작과 다른 기기에서 열기가 켜진 상태",
     `새 백업의 처음 값: 보관 ${START.keep}개, 시작 ${START.time}, 다시 할 간격 ${span(START.retryMinutes * 60_000)}`,
+    "새 버전 확인은 대시보드 화면이 열려 있을 때만",
     "보이지 않는 화면의 움직임은 멈춤",
   ];
-  return <><Longest />{groups.map(([name, rows]) => (
+  return <><Longest /><Dev />{groups.map(([name, rows]) => (
     <div key={name} className={styles.group}>
       <h3>{name}</h3>
       <dl className={look.rows}>{rows.map(([what, value]) => <div key={what}><dt>{what}</dt><dd>{value}</dd></div>)}</dl>

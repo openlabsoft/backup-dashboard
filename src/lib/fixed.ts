@@ -7,7 +7,7 @@ export const FIXED = {
   service: 2 * M, away: 3 * M, held: 30 * S,
   // Clouds: without progress, for a whole backup to be read, for somebody to sign in.
   stuck: 10 * M, reading: D, signIn: 10 * M, signInCode: 15 * M,
-  tick: M, quiet: M, late: 90 * S, version: M,
+  tick: M, quiet: M, late: 90 * S, version: 5 * M, versionDev: 5 * S, versionDevFor: 30 * M,
   notifyAgain: [10 * S, M, 5 * M], pcGone: 5 * M, cutSoon: 2 * D,
   spare: 0.2, little: 0.05, disk: 30 * S, cloud: 5 * M, original: 6 * H,
   members: 50, keys: 20, password: 8, tries: 5, rest: M, stay: 30 * D,

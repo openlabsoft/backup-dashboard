@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
+import { FIXED } from "@/lib/fixed";
 import type { VersionView } from "@/lib/types";
 import { may } from "./me";
 import styles from "./Backups.module.css";
 
+// Developer mode asks often only for a while after the page was opened, which an update does too, or after the mode was switched on.
+let since = Date.now();
+export const PACE = "backup-version-pace"; // developer mode was switched on or off
 const LONG = 10 * 60 * 1000; // an update that takes longer went wrong
 
 async function ask(now = false): Promise<VersionView | null> {
@@ -21,11 +25,21 @@ export default function Version({ busy, updating, onUpdating }: { busy: boolean;
 
   useEffect(() => {
     if (updating) return;
-    let stopped = false;
-    const look = () => ask().then((v) => { if (v && !stopped) setSeen(v); });
-    look();
-    const timer = setInterval(look, 60000);
-    return () => { stopped = true; clearInterval(timer); };
+    let turn = 0, every: number = FIXED.version;
+    let timer: ReturnType<typeof setTimeout>;
+    // Looks, and then again after a while. Only the newest round goes on.
+    const look = async () => {
+      const mine = ++turn;
+      clearTimeout(timer);
+      const v = await ask();
+      if (mine !== turn) return;
+      if (v) { setSeen(v); every = v.every ?? every; }
+      timer = setTimeout(look, Date.now() - since < FIXED.versionDevFor ? every : FIXED.version);
+    };
+    const again = () => { since = Date.now(); void look(); };
+    void look();
+    window.addEventListener(PACE, again);
+    return () => { turn++; clearTimeout(timer); window.removeEventListener(PACE, again); };
   }, [updating]);
 
   // The program is back once it reports another start than before.

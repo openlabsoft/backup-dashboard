@@ -148,7 +148,8 @@ export type NotifyView = {
 // A removed backup, as the page gets it. Until: when it is gone for good.
 export type TrashView = { pc?: string; id: string; name: string; type: JobType; at: string };
 
-export type VersionView = {
+export type VersionView = { every: number; // ms until the page asks again
+ 
   number: number | null; // how many commits
   date: string | null;
   behind: number; // commits in the repository that are not here yet

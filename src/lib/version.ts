@@ -8,7 +8,8 @@ import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
 
 const AGAIN = 75; // start.mjs starts the program afresh when it ends with this
-const EVERY = FIXED.version - 10 * 1000; // ask the repository about once a minute, however many pages are open: a page looks every minute, and the button on it asks at once
+// How often the repository is asked, while a page is open: often in developer mode. The button on the page asks at once.
+const every = async () => ((await read()).dev ? FIXED.versionDev : FIXED.version);
 const root = process.cwd();
 const file = path.join(dataDir, "update.json");
 const run = promisify(execFile);
@@ -69,10 +70,16 @@ async function look(): Promise<Seen> {
   return seen;
 }
 
+let looking = false;
 export async function version(now = false): Promise<VersionView> {
-  if (now || !shared.version || Date.now() - shared.version.at > EVERY) shared.version = { at: Date.now(), value: look() };
+  const pace = await every();
+  // One look at a time: with a slow repository it can take longer than the time between two.
+  if (!shared.version || (!looking && (now || Date.now() - shared.version.at > pace * 0.8))) {
+    looking = true;
+    shared.version = { at: Date.now(), value: look().finally(() => { looking = false; }) };
+  }
   const last = await fs.readFile(file, "utf8").then((t) => JSON.parse(t) as { ok?: boolean; message?: string }, () => null);
-  return { ...(await shared.version.value), started: shared.started, failed: last?.ok === false ? last.message ?? "" : null };
+  return { every: pace, ...(await shared.version.value), started: shared.started, failed: last?.ok === false ? last.message ?? "" : null };
 }
 
 // Takes the new code, then ends the program; run.mjs builds it and starts again.

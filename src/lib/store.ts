@@ -15,7 +15,7 @@ export const tempHome = path.resolve(dataDir, "temp"); // where backups are made
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
-type Data = { jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; told?: string; cuts?: Record<string, 1 | 2> }; // cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); told: the commit that was installed when a newer version was last announced
+type Data = { dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; told?: string; cuts?: Record<string, 1 | 2> }; // cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has a year of them
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
