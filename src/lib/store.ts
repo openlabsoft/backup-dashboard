@@ -11,7 +11,7 @@ export const dataDir = process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
-type Data = { jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login };
+type Data = { jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; told?: string }; // told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has a year of them
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all

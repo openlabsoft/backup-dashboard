@@ -33,6 +33,10 @@
 .header h1 { flex: none; }
 .version { position: relative; flex: none; }
 .main .version button.quiet { padding: 6px 4px; font-size: 0.85rem; }
+.main .version button.turning { position: relative; opacity: 1; }
+.turning span { visibility: hidden; }
+.turning::after { content: ""; position: absolute; inset: 0; width: 1.15em; height: 1.15em; margin: auto; border: 2.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: wheel 0.8s linear infinite; }
+@keyframes wheel { to { transform: rotate(1turn); } }
 .main .version button.chip { display: flex; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 0.76rem; line-height: 1.6; }
 .chip span { padding: 1px 9px; }
 .chip span + span { padding-right: 10px; background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 650; }

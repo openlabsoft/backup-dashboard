@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { windows } from "./platform";
-import { dataDir, read, shared } from "./store";
+import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
 
 const AGAIN = 75; // start.mjs starts the program afresh when it ends with this
@@ -31,6 +31,15 @@ function reason(e: unknown) {
 
 type Seen = Pick<VersionView, "number" | "date" | "behind" | "commits" | "error">;
 
+// Once for each version that is installed, however many newer ones follow.
+async function announce(installed: string) {
+  if ((await read()).told === installed) return;
+  await save((d) => {
+    d.told = installed;
+    addAct(d, null, "최신 버전이 나왔어요. 버전업을 눌러서 버전업해 주세요.");
+  });
+}
+
 async function look(): Promise<Seen> {
   const seen: Seen = { number: null, date: null, behind: 0, commits: [] };
   try {
@@ -41,6 +50,7 @@ async function look(): Promise<Seen> {
     await git("fetch", "--quiet");
     seen.behind = Number(await git("rev-list", "--count", "HEAD..@{u}"));
     if (seen.behind) seen.commits = (await git("log", "--format=%s", "-5", "HEAD..@{u}")).split("\n");
+    if (seen.behind) await announce(await git("rev-parse", "HEAD")).catch((e) => console.error("new version not announced", e));
   } catch (e) {
     seen.error = reason(e);
   }
