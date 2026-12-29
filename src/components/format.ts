@@ -1,0 +1,37 @@
+import { language } from "@/i18n";
+
+// In Korean by hand, in other languages by the browser.
+const unit = (n: number, of: string) => new Intl.NumberFormat(language, { style: "unit", unit: of, unitDisplay: "short" }).format(n);
+const before = (n: number, of: Intl.RelativeTimeFormatUnit) => new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" }).format(-n, of);
+
+export const time = (iso: string) => new Date(iso).toLocaleString(language, { month: language === "ko" ? "long" : "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+export function bytes(n: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${n.toLocaleString(language, { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })}${units[i]}`;
+}
+
+export function took(ms: number) {
+  const s = Math.max(1, Math.round(ms / 1000));
+  const m = Math.floor(s / 60);
+  if (language !== "ko") return s < 60 ? unit(s, "second") : m < 60 ? `${unit(m, "minute")} ${unit(s % 60, "second")}` : `${unit(Math.floor(m / 60), "hour")} ${unit(m % 60, "minute")}`;
+  if (s < 60) return `${s}초`;
+  return m < 60 ? `${m}분 ${s % 60}초` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
+}
+
+export function ago(at: number) {
+  const m = Math.floor((Date.now() - at) / 60000);
+  if (language !== "ko") return m < 1 ? before(0, "second") : m < 60 ? before(m, "minute") : m < 24 * 60 ? before(Math.floor(m / 60), "hour") : before(Math.floor(m / 60 / 24), "day");
+  if (m < 1) return "방금";
+  if (m < 60) return `${m}분 전`;
+  return m < 24 * 60 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 60 / 24)}일 전`;
+}
+
+// A time of day that is set, "21:30".
+export function clock(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  if (language !== "ko") return new Date(2026, 0, 1, h, m).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" });
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시${m ? ` ${m}분` : ""}`;
+}

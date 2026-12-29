@@ -1,0 +1,65 @@
+@font-face { font-family: Pretendard; src: url("pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; font-display: swap; }
+@property --turn { syntax: "<angle>"; inherits: false; initial-value: 0turn; } /* so that an angle can be animated */
+/* The themes. A part of the page can wear one too: that is how the pictures in Themes.tsx are made. */
+:root, [data-theme="base"] {
+  --sky: none;
+  color-scheme: light;
+  --bg: #eaf2f0; --panel: #ffffff; --well: #f4f8f7; --ink: #10231f; --soft: #536a65; --line: #d5e2df; --field: #8ba19c;
+  --accent: #0c6b5e; --accent-strong: #08574c; --on-accent: #ffffff; --tint: #dcefeb;
+  --ok: #0c6b5e; --failed: #b3322a; --running: #2359a8; --off: #536a65;
+}
+[data-theme="night"] {
+  --sky: none;
+  color-scheme: dark;
+  --bg: #000000; --panel: #0e0e10; --well: #17171a; --ink: #f4f4f5; --soft: #a8a8b0; --line: #2a2a2f; --field: #6d6d76;
+  --accent: #4d9bff; --accent-strong: #8dc0ff; --on-accent: #001634; --tint: #1f2229;
+  --ok: #63d48f; --failed: #ff8a80; --running: #8dc0ff; --off: #a8a8b0;
+}
+/* Liquid glass: thick clear cards over a sky of colours, see glass.css. */
+[data-theme="glass"] {
+  color-scheme: light;
+  --bg: #bcd8f2; --panel: #f6faff; --well: #eaf2fb; --ink: #0b1c33; --soft: #33475f; --line: #c3d5e8; --field: #6d87a3;
+  --accent: #0b5cad; --accent-strong: #084684; --on-accent: #ffffff; --tint: #d3e6fa;
+  --ok: #0b5cad; --failed: #a8201a; --running: #5a34a8; --off: #33475f;
+  --sky:
+    radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.9) 0 2%, transparent 12%) 6vw 12vh / 24vmax 24vmax no-repeat,
+    radial-gradient(circle, #7fd9f2 0 46%, transparent 47%) 4vw 10vh / 26vmax 26vmax no-repeat,
+    radial-gradient(circle, #b3a0ff 0 46%, transparent 47%) 78vw -6vh / 34vmax 34vmax no-repeat,
+    radial-gradient(circle, #ffb3ca 0 46%, transparent 47%) 62vw 58vh / 22vmax 22vmax no-repeat,
+    radial-gradient(circle, #8fe6cc 0 46%, transparent 47%) 12vw 70vh / 30vmax 30vmax no-repeat,
+    linear-gradient(135deg, #8fd0ff, #c3c9ff 52%, #9beff0);
+}
+/* 3D: dark glass over the scenes of components/waves.ts and space.ts. */
+[data-theme="waves"], [data-theme="space"], [data-theme="neon"] {
+  color-scheme: dark;
+  --bg: #0a1026; --panel: #141b38; --well: #1c2547; --ink: #f0f4ff; --soft: #bcc7e8; --line: #34406c; --field: #7a88b8;
+  --accent: #5fe3d6; --accent-strong: #8df0e6; --on-accent: #04231f; --tint: #20436a;
+  --ok: #5fe3d6; --failed: #ff9c93; --running: #9cc4ff; --off: #bcc7e8;
+  --sky: linear-gradient(160deg, #0a1026 30%, #2b3a9a 60%, #27d3c6 85%, #ff7ac0);
+}
+[data-theme="space"] {
+  --bg: #070617; --panel: #191634; --well: #221e45; --line: #3d366c; --field: #8a80bb; --soft: #c5bee6;
+  --accent: #b7a2ff; --accent-strong: #cfc0ff; --on-accent: #1a1040; --tint: #3a2f74; --ok: #b7a2ff; --off: #c5bee6;
+  --sky: radial-gradient(circle at 84% 24%, #7a5cff 0 14%, transparent 15%), radial-gradient(circle at 12% 74%, #1fb6d9 0 10%, transparent 11%), radial-gradient(circle at 30% 14%, #fff 0 1%, transparent 1.6%), radial-gradient(circle at 60% 9%, #fff 0 0.8%, transparent 1.4%), linear-gradient(130deg, #070617, #2a1a5e 60%, #0b2f55);
+}
+[data-theme="neon"] {
+  --bg: #14042c; --panel: #1a0b35; --well: #240f47; --line: #57287f; --field: #a06cc9; --ink: #fbf1ff; --soft: #d9b9ee;
+  --accent: #ff4fb0; --accent-strong: #ff94d0; --on-accent: #2c0119; --tint: #4a1762; --ok: #35e8ff; --failed: #ffb03a; --running: #35e8ff; --off: #d9b9ee;
+  --sky: linear-gradient(0deg, #ff2fa0 0 3%, transparent 3%), linear-gradient(90deg, #19e6ff 0 4%, transparent 4% 90%, #ffd34a 90% 93%, transparent 93%), radial-gradient(circle at 50% 100%, #c22c9c, #3b1175 55%, #14042c);
+}
+/* Dots of an old game; the letters are Galmuri (fonts/Galmuri-LICENSE.txt). */
+@font-face { font-family: Galmuri; src: url("./fonts/Galmuri11.woff2") format("woff2"); font-weight: 400 599; font-display: swap; }
+@font-face { font-family: Galmuri; src: url("./fonts/Galmuri11-Bold.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+[data-theme="retro"] {
+  color-scheme: dark;
+  --bg: #1a1147; --panel: #1f1a4d; --well: #2a2463; --line: #5a52a8; --field: #8d84d8; --ink: #ffffff; --soft: #cbc6f2;
+  --accent: #ffd23f; --accent-strong: #ffe07a; --on-accent: #2a1a00; --tint: #3d3588;
+  --ok: #74f08c; --failed: #ff8b8b; --running: #7fe0ff; --off: #cbc6f2;
+  --sky: linear-gradient(0deg, #a4552f 0 12%, #59c36a 12% 17%, transparent 17%), radial-gradient(circle at 86% 20%, #ffe9a8 0 9%, transparent 9.5%), linear-gradient(#120c33, #5a2f86);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Pretendard, sans-serif; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.55; word-break: keep-all; -webkit-font-smoothing: antialiased; }
+[data-theme="glass"] body { background: none; }
+[data-theme="glass"] body::before { content: ""; position: fixed; z-index: -1; inset: 0; background: var(--sky); }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

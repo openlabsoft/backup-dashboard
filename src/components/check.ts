@@ -1,0 +1,14 @@
+import type { CheckUse } from "@/lib/types";
+
+type Question = { value: string; use: CheckUse; open?: boolean; job?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
+
+// Asks the program to test one setting. Nothing is saved.
+export async function check(question: Question): Promise<{ good: boolean; text: string }> {
+  try {
+    const r = await fetch("/api/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(question) });
+    const answer = await r.json();
+    return { good: r.ok, text: r.ok ? answer.message : answer.error };
+  } catch {
+    return { good: false, text: "프로그램에 연결할 수 없습니다." };
+  }
+}

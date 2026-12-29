@@ -1,0 +1,154 @@
+// What a test button looks at: a folder read from or written to, a file, a service, a server or web address, the Google client, a Drive folder.
+export type PathUse = "folder" | "gitea" | "perforce" | "svn" | "save" | "program" | "p4d" | "svnadmin" | "file";
+export type CheckUse = PathUse | "service" | "address" | "health" | "client" | "drive" | "prefix" | "remote";
+
+export type JobType = "folder" | "perforce" | "svn" | "gitea" | "forgejo" | "gitlab";
+
+export type Drive = {
+  clientId: string;
+  clientSecret?: string; // kept on this PC, never sent to the page
+  folder: string; // address of the folder
+  files?: boolean; // upload a folder as it is, file by file, instead of one file; see onlyFiles in steps.ts
+  split?: boolean; // upload a zip bigger than splitGb in files of that size; otherwise always as one file
+  splitGb?: number;
+  hasSecret?: boolean; // only in what the page gets
+  refreshToken?: string; // the connection to Google; kept on this PC, never sent to the page
+  scope?: string; // what the connection may do; an older, narrower one does not count
+  expired?: boolean; // Google no longer accepts it
+  connection?: "none" | "ok" | "expired"; // only in what the page gets
+};
+
+export type JobInput = {
+  type: JobType;
+  name: string;
+  source: string; // empty for Forgejo and GitLab
+  address: string; // Perforce only
+  method?: "checkpoint" | "copy" | "sync" | "zip" | "hotcopy" | "dump"; // copy: the folder as it is; sync: the same, but only one, kept equal to the original; zip: the folder in one file. Perforce also has checkpoint (and the files), Gitea dump, SVN hotcopy or dump
+  gone?: "trash" | "delete" | "keep"; // sync only: what happens to what is no longer in the original
+  goneDays?: number; // trash only: how long it stays; Google Drive has its own 30 days
+  skip?: string[]; // plain folder only: folders to leave out, by name anywhere or by path inside the source
+  program: string; // full path of p4d.exe, svnadmin.exe or the Gitea program
+  dest: string; // empty when drive is set
+  drive?: Drive;
+  // Forgejo and GitLab.
+  via?: "docker" | "ssh"; // Docker on this PC, or a Linux computer
+  container?: string; // may be empty with ssh: installed there without Docker
+  host?: string; // user@computer
+  port?: number;
+  keyFile?: string; // on this PC; empty: the key of the account this runs as
+  remotePath?: string; // there: app.ini of Forgejo, or the folder GitLab writes its backups to
+  tempDir?: string; // where a backup is made before it goes to its place; see needsTemp in steps.ts
+  // Gitea only.
+  configFile?: string; // full path of app.ini
+  healthUrl?: string;
+  prefix?: string; // start of the name of the backup file; "gitea" when never set
+  service?: string; // Windows service name; Gitea and Perforce
+  time?: string; // HH:MM
+  retryMinutes?: number;
+  weekdays?: number[]; // 0 = Sunday; when set, used instead of days
+  days: number;
+  keep: number;
+};
+
+export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean }; // draft: some settings are still empty, so it cannot run
+
+// One step of a backup; src/lib/steps.ts says which ones there are for a job.
+export type StepId = "look" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size";
+
+// Where a running backup is. Only known while the program runs.
+export type Progress = {
+  step: StepId;
+  began: number; // the backup
+  since: number; // this step
+  done?: number;
+  total?: number; // unknown for some steps
+  unit?: "bytes" | "files" | "repos";
+  share?: number; // 0 to 1, when done of total alone does not say it
+  more?: string;
+  skipped?: StepId[]; // a trial: only a real backup does these
+  laps?: RunState["laps"]; // how long the steps before this one took
+  stopped?: StepId; // where it failed or was cancelled: a server is still switched on after that
+};
+
+export type RunState = {
+  status: "running" | "ok" | "failed" | "cancelled";
+  phase?: string;
+  step?: StepId; // the one it is at, or where it stopped
+  laps?: Partial<Record<StepId, number>>; // how long each step took in the last whole run, in ms
+  message: string;
+  startedAt: string;
+  finishedAt?: string;
+  lastSuccess?: string;
+  lastSuccessStart?: string;
+  noSpace?: boolean;
+  size?: number; // bytes, newest backup
+  count?: number; // backups in Google Drive after the last successful run
+  same?: { print: string; set: string }; // what the original looked like for the newest backup in Google Drive
+  stoppedService?: string; // switched off for a backup and not on again yet
+  durationMs?: number; // last successful run
+};
+
+// How the last trial went: every step was looked at without saving anything.
+export type Trial = { ok: boolean; at: string; message: string; step?: StepId; skipped?: StepId[] }; // step: where it failed
+
+// One finished backup, for the log on the card.
+export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number }; // at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
+
+// One thing that happened, for the line of recent activity: what was done on the page, and how a backup ended.
+export type Act = { id: string; job: string; name: string; text: string; tone: "did" | "ok" | "failed" | "off"; at: string }; // job: empty for the program itself
+
+// Where the end of a backup is told. The secrets stay on this PC and are never sent to the page.
+export type KakaoWay = { on: boolean; restKey: string; clientSecret?: string; refreshToken?: string; until?: string; expired?: boolean }; // until: when the connection runs out unless it is renewed
+export type MailWay = { on: boolean; user: string; password: string; to: string; host: string }; // host: with :port when it is not 465
+// url: the secret address at Slack, Discord, Teams or anywhere else that takes messages.
+export type HookWay = { on: boolean; url: string };
+export type TelegramWay = { on: boolean; token: string; chat: string };
+export type HookName = "slack" | "discord" | "teams" | "webhook";
+export type NotifySettings = { language?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay } & Partial<Record<HookName, HookWay>>;
+export type NotifyView = {
+  language: string;
+  telegram: { on: boolean; hasToken: boolean; chat: string };
+  kakao: { on: boolean; restKey: string; hasSecret: boolean; connection: "none" | "ok" | "expired"; redirect: string };
+  mail: { on: boolean; user: string; hasPassword: boolean; to: string; host: string };
+} & Record<HookName, { on: boolean; hasUrl: boolean }>;
+
+// A removed backup, as the page gets it. Until: when it is gone for good.
+export type TrashView = { id: string; name: string; type: JobType; until: string };
+
+export type VersionView = {
+  number: number | null; // how many commits
+  date: string | null;
+  behind: number; // commits in the repository that are not here yet
+  commits: string[]; // their titles, newest first, 5 at most
+  error?: string;
+  started: number; // when the program was started
+  failed: string | null; // why the last update was taken back
+};
+
+// What was last seen of the folders.
+export type Probe = { sourceOk: boolean; destOk: boolean; count: number | null; free: number | null };
+
+// How much a member may do: only look; also change settings and start backups; also delete. The administrator also has the dashboard itself and the members.
+export type Level = "view" | "edit" | "delete" | "admin";
+export type MemberView = { id: string; name: string; level: Level; waits: boolean; at: string };
+export type ReachView = { open: boolean; addresses: string[] };
+
+export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";
+
+export type JobView = Job & {
+  status: JobStatus;
+  detail: string;
+  calm: string | null; // the dashboard has only just come on: no backup begins before then
+  next: string | null;
+  lastSuccess: string | null;
+  count: number | null;
+  size: number | null;
+  durationMs: number | null;
+  progress: Progress | null; // while it runs
+  trying: boolean; // what runs or waits is only a trial
+  trial: Trial | null; // until the next backup or change of the settings
+  stopped: StepId | null; // where the last one failed or was cancelled
+  laps: RunState["laps"] | null;
+  cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
+  log: LogEntry[]; // newest first
+};

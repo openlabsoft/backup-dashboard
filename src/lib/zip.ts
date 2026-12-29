@@ -1,0 +1,159 @@
+import { createHash } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { crc32 } from "node:zlib";
+import yauzl from "yauzl";
+import yazl from "yazl";
+import { check, count as told, signal } from "./cancel";
+
+const LIMIT = 12 * 60 * 60 * 1000; // one that hangs must not keep a server off
+
+// robocopy's /XD does the same for a copy.
+export const left = (skip: string[], name: string) => {
+  const inside = name.toLowerCase().replaceAll("/", "\\");
+  return skip.some((s) => s.toLowerCase() === (s.includes("\\") ? inside : inside.split("\\").at(-1)));
+};
+
+// Everything in the folder, with / between the names. Links to other places are left out.
+export async function* walk(root: string, skip: string[]) {
+  const folders = [""];
+  while (folders.length) {
+    check();
+    const folder = folders.pop()!;
+    for (const e of await fs.readdir(path.join(root, folder), { withFileTypes: true })) {
+      const name = folder + e.name;
+      if (e.isDirectory()) {
+        if (left(skip, name)) continue;
+        folders.push(`${name}/`);
+        yield { name, folder: true };
+      } else if (e.isFile()) yield { name, folder: false };
+    }
+  }
+}
+
+// The same as long as no file was added, removed or changed.
+export async function fingerprint(root: string, skip: string[]): Promise<string> {
+  const names: string[] = [];
+  for await (const e of walk(root, skip)) names.push(e.folder ? `${e.name}/` : e.name);
+  names.sort();
+  const sum = createHash("sha256");
+  for (let i = 0; i < names.length; i += 32) {
+    check();
+    const lines = await Promise.all(names.slice(i, i + 32).map(async (name) => {
+      if (name.endsWith("/")) return name;
+      const s = await fs.stat(path.join(root, name)).catch(() => null); // gone meanwhile: different next time
+      return `${name}|${s?.size}|${s?.mtimeMs}`;
+    }));
+    sum.update(lines.join("\n") + "\n");
+  }
+  return sum.digest("hex");
+}
+
+// Windows' own tar cannot store every file name, Korean ones included, so the zip is made here.
+// Gives back how many files and folders are in it.
+export async function zipFolder(root: string, target: string, skip: string[] = [], compress = true): Promise<number> {
+  const zip = new yazl.ZipFile();
+  const out = zip.outputStream as Readable;
+  zip.on("error", (e: Error) => out.destroy(e));
+  const late = AbortSignal.timeout(LIMIT);
+  const stop = signal();
+  const written = pipeline(out, createWriteStream(target), { signal: stop ? AbortSignal.any([stop, late]) : late });
+  written.catch(() => {}); // looked at below, after the folders were read
+  let count = 0, total = 0, done = 0, all = false;
+  const seen = (part: Buffer) => {
+    done += part.length;
+    told(done, all ? total : undefined);
+  };
+  const add = async (name: string) => {
+    const file = path.join(root, name);
+    const { size, mtime, mode } = await fs.stat(file);
+    total += size;
+    // Fast rather than small: what takes the most room is mostly compressed already. The size makes sure that a file that changes meanwhile is noticed.
+    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => {
+      const from = createReadStream(file);
+      from.on("error", (e) => zip.emit("error", e)).on("data", (part) => seen(part as Buffer));
+      go(null as never, from);
+    });
+  };
+  try {
+    let files: string[] = [];
+    const flush = async () => {
+      await Promise.all(files.map(add));
+      files = [];
+    };
+    for await (const { name, folder } of walk(root, skip)) {
+      if (folder) zip.addEmptyDirectory(name);
+      else if (files.push(name) === 32) await flush();
+      count++;
+    }
+    await flush();
+    all = true;
+    zip.end();
+    await written;
+  } catch (e) {
+    out.destroy();
+    await written.catch(() => {}); // the file is closed only now
+    check();
+    if (late.aborted) throw new Error("압축이 너무 오래 걸려서 멈췄습니다.");
+    const { code = "", path: at, message } = e as NodeJS.ErrnoException;
+    if (/unexpected number of bytes/i.test(message)) throw new Error("압축하는 동안 내용이 바뀐 파일이 있습니다.");
+    if (at !== target && code === "ENOENT") throw new Error(`압축하는 동안 없어진 파일이 있습니다: ${at}`);
+    if (at !== target && ["EBUSY", "EPERM", "EACCES"].includes(code)) throw new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있습니다: ${at ?? ""}`);
+    throw e;
+  }
+  return count;
+}
+
+const open = (file: string) =>
+  new Promise<yauzl.ZipFile>((done, no) => yauzl.open(file, { lazyEntries: true, autoClose: false }, (e, zip) => (e ? no(e) : done(zip))));
+
+const content = (zip: yauzl.ZipFile, entry: yauzl.Entry) =>
+  new Promise<Readable>((done, no) => zip.openReadStream(entry, (e, stream) => (e ? no(e) : done(stream))));
+
+// Unpacks everything to nowhere and compares every file with its checksum.
+// `right`: how many files and folders have to be in it, or which ones.
+export async function readZip(file: string, right: { count: number } | { needs: string[] }) {
+  const broken = () => new Error("압축 파일이 깨졌습니다.");
+  const zip = await open(file).catch(() => { throw broken(); });
+  try {
+    const next = () =>
+      new Promise<yauzl.Entry | null>((done, no) => {
+        const end = (work: () => void) => () => {
+          zip.removeAllListeners();
+          work();
+        };
+        zip.once("entry", (entry: yauzl.Entry) => end(() => done(entry))()).once("end", end(() => done(null))).once("error", end(() => no(broken())));
+        zip.readEntry();
+      });
+    let seen = 0, done = 0; // done: bytes of the zip
+    const { size: total } = await fs.stat(file);
+    const missing = new Set("needs" in right ? right.needs : []);
+    for (let entry = await next(); entry; entry = await next()) {
+      check();
+      seen++;
+      missing.delete(entry.fileName);
+      if (entry.fileName.endsWith("/")) continue;
+      let sum = 0, inside = 0;
+      try {
+        for await (const part of await content(zip, entry)) {
+          check();
+          sum = crc32(part, sum);
+          inside += part.length;
+          told(done + (inside / entry.uncompressedSize) * entry.compressedSize, total);
+        }
+        done += entry.compressedSize;
+      } catch {
+        check();
+        throw broken();
+      }
+      if (sum !== entry.crc32) throw broken();
+    }
+    if ("count" in right && seen !== right.count) throw broken();
+    if (missing.size) throw new Error(`압축 파일에 있어야 할 것이 없습니다: ${[...missing].join(", ")}`);
+  } finally {
+    zip.close();
+  }
+}

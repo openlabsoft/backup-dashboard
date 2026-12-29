@@ -1,0 +1,208 @@
+import path from "node:path";
+import { needsTemp, onlyFiles } from "./steps";
+import type { Drive, Job, JobInput, JobType } from "./types";
+
+// 은 or 는, 을 or 를: goes by whether the last letter ends in a consonant.
+function after(word: string, closed: string, open: string) {
+  const last = word.charCodeAt(word.length - 1) - 0xac00;
+  return `${word}${last >= 0 && last < 11172 && last % 28 ? closed : open}`;
+}
+
+const TYPES: JobType[] = ["folder", "perforce", "svn", "gitea", "forgejo", "gitlab"];
+export const isRemote = (type: JobType) => type === "forgejo" || type === "gitlab";
+const SOURCE: Partial<Record<JobType, string>> = { folder: "백업할 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더" };
+// The first is the one used when nothing was chosen.
+const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["hotcopy", "sync", "dump"], gitea: ["dump", "copy", "sync", "zip"] };
+const PROGRAM = { perforce: "p4d.exe", svn: "svnadmin.exe" } as const;
+const key = (p: string) => `${p.toLowerCase().replace(/\\+$/, "")}\\`;
+
+export function folder(value: unknown, label: string): string {
+  const text = typeof value === "string" ? value.trim().replace(/^"|"$/g, "") : "";
+  if (!text) throw new Error(`${after(label, "을", "를")} 입력하세요.`);
+  const p = path.win32.normalize(text);
+  if (!/^([a-z]:\\|\\\\[^\\?.][^\\]*\\[^\\]+)/i.test(p) || /[<>"|?*\0]/.test(p)) {
+    throw new Error(`${after(label, "은", "는")} D:\\폴더 또는 \\\\PC이름\\폴더 형식의 전체 경로여야 합니다.`);
+  }
+  return /^[a-z]:\\$/i.test(p) ? p : p.replace(/\\+$/, "");
+}
+
+function whole(value: unknown, label: string, max: number): number {
+  const n = typeof value === "number" ? value : Number(String(value ?? "").trim() || NaN);
+  if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`${after(label, "은", "는")} 1~${max} 사이의 숫자여야 합니다.`);
+  return n;
+}
+
+export const text = (value: unknown) => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
+
+// A backup can be saved half filled in: an empty field is noted, a wrong value is still refused.
+class Gaps {
+  found = false;
+  fill<T, E>(value: unknown, empty: E, check: () => T): T | E {
+    if (text(value)) return check();
+    this.found = true;
+    return empty;
+  }
+}
+
+const CLIENT_ID = /^[\w-]+\.apps\.googleusercontent\.com$/;
+
+export function checkClientId(clientId: string) {
+  if (!CLIENT_ID.test(clientId)) throw new Error("클라이언트 ID는 .apps.googleusercontent.com 으로 끝나야 합니다.");
+}
+
+// The id in the address of a Drive folder.
+export function driveFolderId(address: string): string {
+  const id = address.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?(?:[?#]\S*)?$/)?.[1];
+  if (!id) throw new Error("폴더 주소는 구글 드라이브에서 폴더를 열었을 때 나오는 주소여야 합니다.");
+  return id;
+}
+
+export function checkHealthUrl(url: string) {
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error("상태 확인 주소는 http:// 또는 https:// 로 시작하는 주소여야 합니다.");
+}
+
+export function checkAddress(address: string) {
+  if (!/^[a-z0-9][\w.:-]*$/i.test(address)) throw new Error("서버 주소가 올바르지 않습니다. 예: 서버이름:1666");
+}
+
+function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: Drive | undefined, files: boolean): Drive {
+  const clientId = text(b.clientId);
+  if (!clientId) gaps.found = true;
+  else checkClientId(clientId);
+  // Left empty: keep the saved one, but only for the same client, or when no client was saved yet.
+  // Another backup with the same client can lend its secret and its connection: they need not be got again for each.
+  const lender = clientId ? others.map((o) => o.drive).filter((d) => d?.clientId === clientId && d.clientSecret).sort((a, c) => Number(!!c!.refreshToken && !c!.expired) - Number(!!a!.refreshToken && !a!.expired))[0] : undefined;
+  const clientSecret = text(b.clientSecret) || (old && (!old.clientId || old.clientId === clientId) ? old.clientSecret : "") || lender?.clientSecret || "";
+  if (!clientSecret) gaps.found = true;
+  else if (clientSecret.length > 200 || /\s/.test(clientSecret)) throw new Error("클라이언트 보안 비밀이 올바르지 않습니다. 비밀 값만 넣으세요.");
+  // The connection stays as long as the client stays.
+  const same = old?.clientId === clientId && old.refreshToken;
+  const from = same ? old : lender?.clientSecret === clientSecret ? lender : undefined;
+  const kept = { clientId, clientSecret, ...(from?.refreshToken && { refreshToken: from.refreshToken, scope: from.scope, expired: from.expired }) };
+  const folder = text(b.driveFolder);
+  if (!folder) gaps.found = true;
+  else driveFolderId(folder);
+  const split = !files && b.upload === "split";
+  const splitGb = split && text(b.splitGb) ? whole(b.splitGb, "압축 파일 하나당 최대 용량", 5000) : undefined;
+  if (split && !splitGb) gaps.found = true;
+  return { ...kept, folder, split, splitGb, ...(files && { files }) };
+}
+
+export function checkPrefix(prefix: string, others: Job[]) {
+  if (prefix.length > 60 || /[\\/:*?"<>|\x00-\x1f]/.test(prefix)) throw new Error('파일 이름 접두사는 60자까지이고 \\ / : * ? " < > | 는 쓸 수 없습니다.');
+  // One saved before there was a prefix uses "gitea"; one that was only added has none yet.
+  const same = others.find((o) => o.type === "gitea" && (o.prefix ?? (o.configFile === undefined ? "" : "gitea")).toLowerCase() === prefix.toLowerCase());
+  if (same) throw new Error(`"${same.name || "Gitea"}" 백업이 이미 "${prefix}" 접두사를 쓰고 있습니다. 다른 이름으로 정하세요.`);
+}
+
+// Only what is made before it goes to its place needs somewhere to be made.
+function tempField(b: Record<string, unknown>, source: string, dest: string, gaps: Gaps) {
+  const tempDir = gaps.fill(b.tempDir, "", () => folder(b.tempDir, "중간 저장 폴더"));
+  if (tempDir && [source, dest].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
+    throw new Error("중간 저장 폴더는 백업할 폴더, 저장할 위치와 서로 안에 들어 있을 수 없습니다.");
+  }
+  return { tempDir };
+}
+
+function giteaFields(b: Record<string, unknown>, others: Job[], gaps: Gaps) {
+  const configFile = gaps.fill(b.configFile, "", () => folder(b.configFile, "설정 파일 위치"));
+  const healthUrl = text(b.healthUrl);
+  if (!healthUrl) gaps.found = true;
+  else checkHealthUrl(healthUrl);
+  const prefix = b.prefix === undefined ? "gitea" : text(b.prefix);
+  if (!prefix) gaps.found = true;
+  else checkPrefix(prefix, others);
+  return { configFile, healthUrl, prefix };
+}
+
+function serviceField(b: Record<string, unknown>, gaps: Gaps) {
+  const service = text(b.service);
+  if (!service) gaps.found = true;
+  if (service.length > 256 || /[\\/"\0]/.test(service)) throw new Error("서비스 이름이 올바르지 않습니다.");
+  return { service };
+}
+
+// Where Forgejo or GitLab runs. What does not belong to the chosen way is left out.
+export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
+  const via = b.via === "ssh" ? "ssh" as const : "docker" as const;
+  const container = text(b.container);
+  if (!container && via === "docker") gaps.found = true;
+  if (container && !/^[a-z0-9][\w.-]*$/i.test(container)) throw new Error("컨테이너 이름이 올바르지 않습니다.");
+  const remotePath = text(b.remotePath);
+  if (!remotePath) gaps.found = true;
+  else if (!/^\/[^\0-\x1f]*$/.test(remotePath) || remotePath.split("/").includes("..")) throw new Error("서버 안의 위치는 / 로 시작하는 전체 경로여야 합니다.");
+  if (via === "docker") return { via, container, remotePath };
+  const host = text(b.host);
+  if (!host) gaps.found = true;
+  else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) throw new Error("SSH 주소는 계정@서버 형식이어야 합니다. 예: root@192.168.0.10");
+  return { via, container, remotePath, host, port: text(b.port) ? whole(b.port, "SSH 포트", 65535) : undefined, keyFile: text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined };
+}
+
+// "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
+function skipField(value: unknown) {
+  const skip = [...new Set(text(value).split(/[,\n]/).map((s) => s.trim().replaceAll("/", "\\").replace(/^\\+|\\+$/g, "")).filter(Boolean))];
+  if (skip.length > 50) throw new Error("뺄 폴더는 50개까지 적을 수 있습니다.");
+  const bad = skip.find((s) => /[<>:"|?*\x00-\x1f]/.test(s) || s.split("\\").some((part) => !part || /^\.+$/.test(part)));
+  if (bad) throw new Error(`뺄 폴더가 올바르지 않습니다: ${bad}`);
+  return { skip };
+}
+
+// What is left over of a server can harm it when it is restored: a file of a database that no longer belongs to it.
+function goneFields(b: Record<string, unknown>, gaps: Gaps, server: boolean, drive: boolean): Partial<JobInput> {
+  const gone = b.gone === "delete" ? "delete" : b.gone === "keep" && !server ? "keep" : "trash";
+  return { gone, ...(gone === "trash" && !drive && { goneDays: gaps.fill(b.goneDays, 0, () => whole(b.goneDays, "보관할 날수", 3650)) }) };
+}
+
+function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
+  const time = text(b.time);
+  if (!time) gaps.found = true;
+  else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("백업 시작 시각이 올바르지 않습니다.");
+  if (b.repeat !== "days" && b.repeat !== "weekdays") throw new Error("주기를 고르세요.");
+  const weekdays = b.repeat === "weekdays" ? [...new Set(Array.isArray(b.weekdays) ? b.weekdays.map(Number) : [])].sort() : undefined;
+  if (weekdays && !weekdays.length) gaps.found = true;
+  if (weekdays?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("요일을 고르세요.");
+  return { time, weekdays, retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "실패하면 다시 할 간격", 10080)) };
+}
+
+// Another backup that already keeps its files in the same place.
+export const clash = ({ dest }: Pick<Job, "dest">, others: Job[]) => others.find((o) => dest && o.dest && key(o.dest) === key(dest));
+
+export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { draft?: true } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const type = b.type as JobType;
+  if (!TYPES.includes(type)) throw new Error("백업 종류를 고르세요.");
+  const gaps = new Gaps();
+  const fill = gaps.fill.bind(gaps) as typeof gaps.fill;
+  const name = text(b.name).slice(0, 80);
+  if (!name) gaps.found = true;
+  const remote = isRemote(type);
+  const source = remote ? "" : fill(b.source, "", () => folder(b.source, SOURCE[type]!));
+  const methods = METHODS[type];
+  const method = methods?.find((m) => m === b.method) ?? methods?.[0];
+  const drive = b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, onlyFiles({ type, method }) || (method === "copy" && b.upload === "files")) : undefined;
+  const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "저장할 위치"));
+  const address = type === "perforce" ? text(b.address) : "";
+  if (type === "perforce" && !address) gaps.found = true;
+  else if (address) checkAddress(address);
+  const wanted = type === "perforce" || type === "svn" ? PROGRAM[type] : undefined;
+  const program = type === "folder" || remote || method === "zip" || method === "copy" || (method === "sync" && type !== "svn") ? "" : fill(b.program, "", () => folder(b.program, `${wanted ?? "실행 파일"} 위치`));
+  if (type === "gitea" && program && !/\.exe$/i.test(program)) throw new Error("Gitea 실행 파일(.exe)의 전체 경로를 입력하세요.");
+  if (wanted && program && path.win32.basename(program).toLowerCase() !== wanted) throw new Error(`${wanted} 파일의 전체 경로를 입력하세요.`);
+  if (source && dest && (key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
+    throw new Error("백업할 폴더와 저장할 위치는 서로 안에 들어 있을 수 없습니다.");
+  }
+  const taken = clash({ dest }, others);
+  if (taken) throw new Error(`"${taken.name}" 백업이 이미 쓰는 저장 위치입니다. 다른 폴더를 정하세요.`);
+  const extra: Partial<JobInput> = {
+    ...(type === "gitea" && giteaFields(b, others, gaps)),
+    ...(needsTemp({ type, method, drive }) && tempField(b, source, dest, gaps)),
+    ...(type === "folder" && skipField(b.skip)),
+    ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
+    ...(remote && remoteFields(b, gaps)),
+    ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive)),
+    ...scheduleFields(b, gaps),
+  };
+  const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "주기", 365));
+  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= 100) ? 3 : fill(b.keep, 0, () => whole(b.keep, "보관 개수", 100));
+  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
+}

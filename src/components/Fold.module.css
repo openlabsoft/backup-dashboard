@@ -1,0 +1,6 @@
+.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.25s; }
+.open { grid-template-rows: 1fr; opacity: 1; }
+/* Room at the sides for the glow of a box and the arrow at the end of a row. */
+.fold > div { min-height: 0; margin: 0 -22px; padding: 0 22px; overflow: hidden; }
+.open > div { padding-block: 8px; margin-block: -8px; }
+@media (prefers-reduced-motion: reduce) { .fold { transition: none; } }

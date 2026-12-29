@@ -1,0 +1,79 @@
+import { useEffect, useState } from "react";
+import type { VersionView } from "@/lib/types";
+import { may } from "./me";
+import styles from "./Backups.module.css";
+
+const LONG = 10 * 60 * 1000; // an update that takes longer went wrong
+
+async function ask(now = false): Promise<VersionView | null> {
+  try {
+    const r = await fetch(`/api/version${now ? "?now=1" : ""}`);
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null; // not running, or being updated
+  }
+}
+
+// The version, and in its place a button when the repository has a newer one. Nothing is taken without the button.
+export default function Version({ busy, updating, onUpdating }: { busy: boolean; updating: boolean; onUpdating: (on: boolean) => void }) {
+  const [seen, setSeen] = useState<VersionView | null>(null);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (updating) return;
+    let stopped = false;
+    const look = () => ask().then((v) => { if (v && !stopped) setSeen(v); });
+    look();
+    const timer = setInterval(look, 60000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [updating]);
+
+  // The program is back once it reports another start than before.
+  useEffect(() => {
+    if (!updating || !seen) return;
+    const began = Date.now();
+    const timer = setInterval(async () => {
+      const v = await ask();
+      if (v && v.started !== seen.started) return location.reload();
+      if (Date.now() - began < LONG) return;
+      clearInterval(timer);
+      setNote("프로그램이 다시 켜지지 않습니다. 켜 둔 PC의 프로그램 창을 확인하세요.");
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [updating, seen]);
+
+  useEffect(() => {
+    if (!note || updating) return;
+    const timer = setTimeout(() => setNote(""), 7000);
+    return () => clearTimeout(timer);
+  }, [note, updating]);
+
+  async function update() {
+    setNote("");
+    onUpdating(true);
+    const r = await fetch("/api/version", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+    if (r?.ok) return;
+    onUpdating(false);
+    setNote((await r?.json().catch(() => null))?.error ?? "프로그램에 연결할 수 없습니다.");
+  }
+
+  async function checkNow() {
+    setNote("확인 중");
+    const v = await ask(true);
+    if (v) setSeen(v);
+    setNote(!v ? "프로그램에 연결할 수 없습니다." : v.error || (v.behind ? "" : "방금 확인했습니다."));
+  }
+
+  if (!seen) return null;
+  const said = note || seen.failed; // why the repository could not be asked is told when the version is pressed
+  return (
+    <div className={styles.version}>
+      {updating
+        ? <p className={styles.soft} role="status">{note || "버전업하는 중입니다. 1분쯤 걸립니다."}</p>
+        : seen.behind > 0 && may("admin")
+          ? <button disabled={busy} title={busy ? "백업이 끝난 뒤에 할 수 있습니다." : seen.commits.join("\n")} onClick={update}>버전업 ({seen.behind})</button>
+          : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전이 있는지 지금 확인" onClick={checkNow}><span>버전 {seen.number ?? "모름"}</span><span className={seen.error ? styles.off : styles.ok}>{seen.error ? "확인 못 함" : "최신"}</span></button>}
+      {said && !updating && <p className={styles.note} role="status">{said}</p>}
+    </div>
+  );
+}

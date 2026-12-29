@@ -1,0 +1,72 @@
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { WsAdapter } from "@nestjs/platform-ws";
+import type { NextFunction, Request, Response } from "express";
+import type { Server } from "node:http";
+import path from "node:path";
+import "reflect-metadata";
+import { atLeast, isHere, isOpen, isOwn, loadLogin, member, needs } from "../lib/login";
+import { shared } from "../lib/store";
+import { AppModule } from "./app.module";
+import { ErrorFilter } from "./error.filter";
+import { googleReturn } from "./google";
+
+async function main() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ["error", "warn"] });
+  app.useWebSocketAdapter(new WsAdapter(app));
+  app.disable("x-powered-by");
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    // Another website can send a form here, but not JSON.
+    const json = req.method === "GET" || req.method === "HEAD" || (req.headers["content-type"] ?? "").startsWith("application/json");
+    if (!isOwn(req) || !json) return void res.status(403).json({ error: "이 대시보드의 화면에서만 쓸 수 있습니다." });
+    const here = isHere(req);
+    if (!here && !isOpen()) return void res.status(403).json({ error: "대시보드가 켜진 PC에서만 쓸 수 있습니다." });
+    const api = req.path.toLowerCase().replace(/\/+$/, "");
+    // Coming back from Kakao the browser leaves the cookie out; that has a secret of its own in the address.
+    const free = api === "/api/login" || api === "/api/signup" || (here && req.method === "GET" && api === "/api/notify/kakao");
+    if (api.startsWith("/api") && !free) {
+      const who = member(req);
+      if (!who) return void res.status(401).json({ error: "로그인하세요." });
+      if (!atLeast(who, needs(req.method, api))) return void res.status(403).json({ error: "이 일을 할 권한이 없습니다. 관리자에게 말하세요." });
+    }
+    if (!here) {
+      // Google and Kakao come back to the address of the PC itself.
+      if (api.endsWith("/connect")) return void res.status(403).json({ error: "구글과 카카오 연결은 대시보드가 켜진 PC에서 http://localhost 주소로 열고 하세요." });
+    }
+    if (req.path.startsWith("/api/")) res.setHeader("cache-control", "no-store");
+    next();
+  });
+  app.use((req: Request, res: Response, next: NextFunction) => (isHere(req) ? void googleReturn(req, res, next) : next()));
+  app.useStaticAssets(path.join(process.cwd(), "dist", "web"));
+  app.useGlobalFilters(new ErrorFilter());
+  const port = Number(process.env.PORT);
+  const server = app.getHttpServer() as Server;
+  const listen = (open: boolean) =>
+    new Promise<void>((done, no) => {
+      server.once("error", no).listen(port, open ? "0.0.0.0" : "127.0.0.1", () => {
+        server.off("error", no);
+        done();
+      });
+    });
+  // Without waiting for the open connections: the one that asks for this is one of them.
+  let open = await loadLogin();
+  shared.reach = async (next) => {
+    if (next === open) return;
+    server.close();
+    try {
+      await listen(next);
+      open = next;
+    } catch (e) {
+      await listen(open);
+      throw new Error(`포트 ${port}을 열지 못했습니다. (${(e as NodeJS.ErrnoException).code})`);
+    }
+  };
+  await app.init();
+  await listen(open);
+  console.log(`백업 대시보드: http://localhost:${port}`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

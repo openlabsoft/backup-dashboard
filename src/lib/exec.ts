@@ -1,0 +1,47 @@
+import { execFile, spawn } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import type { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { Cancelled, check, count, signal } from "./cancel";
+
+export type Result = { code: number; output: string };
+
+export const exec = (file: string, args: string[], options: { cwd?: string; timeout?: number } = {}) =>
+  new Promise<Result>((done, no) => {
+    check();
+    const stop = signal();
+    const kill = () => child.kill();
+    const child = execFile(file, args, { windowsHide: true, maxBuffer: 32 * 1024 * 1024, ...options }, (error, out, err) => {
+      stop?.removeEventListener("abort", kill);
+      if (stop?.aborted) return no(new Cancelled()); // only now has the program really ended
+      const code = error ? (typeof error.code === "number" ? error.code : -1) : 0;
+      done({ code, output: `${out}${err}`.trim() || (code === -1 ? String(error?.message) : "") });
+    });
+    stop?.addEventListener("abort", kill, { once: true });
+  });
+
+// What the program prints goes to a file, through `change` when given; without it, how much has come is counted, of `total` if that is known. The output in the answer is only its messages.
+export async function stream(file: string, args: string[], target: string, change?: Transform, total?: number): Promise<Result> {
+  check();
+  const stop = signal();
+  const child = spawn(file, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+  let output = "";
+  child.stderr.setEncoding("utf8").on("data", (text: string) => { output = (output + text).slice(-4000); });
+  const ended = new Promise<number>((done) => child.once("error", (e) => { output = e.message; done(-1); }).once("close", (code) => done(code ?? -1)));
+  const out = createWriteStream(target);
+  const watch = change ? undefined : setInterval(() => count(out.bytesWritten, total), 1000);
+  const options = stop ? { signal: stop } : {};
+  try {
+    await (change ? pipeline(child.stdout, change, out, options) : pipeline(child.stdout, out, options));
+  } catch (e) {
+    child.kill();
+    await ended;
+    check();
+    throw e;
+  } finally {
+    clearInterval(watch);
+  }
+  return { code: await ended, output };
+}
+
+export class NoSpace extends Error {}

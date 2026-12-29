@@ -1,0 +1,180 @@
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { cancel, list, start, tryOut } from "../lib/engine";
+import { beginLogin } from "../lib/google";
+import { addAct, read, readHistory, removeHistory, shared, update } from "../lib/store";
+import type { Job, JobType } from "../lib/types";
+import { checkPrefix, clash, parseJob } from "../lib/validate";
+
+// A backup is added first and filled in later. The name each kind starts with.
+const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab" };
+const OK = { ok: true };
+
+// What was changed in the settings, in words.
+const PARTS: [string, (keyof Job)[]][] = [
+  ["이름", ["name"]],
+  ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath"]],
+  ["저장할 위치", ["dest", "drive"]],
+  ["백업 방식", ["method"]],
+  ["지운 파일 처리", ["gone", "goneDays"]],
+  ["뺄 폴더", ["skip"]],
+  ["일정", ["time", "days", "weekdays", "retryMinutes"]],
+  ["보관 개수", ["keep"]],
+  ["서버 설정", ["program", "service", "configFile", "healthUrl", "prefix", "tempDir"]],
+];
+function changes(old: Job, job: Job) {
+  const same = (key: keyof Job) => JSON.stringify(old[key] ?? "") === JSON.stringify(job[key] ?? "");
+  const parts = PARTS.filter(([, keys]) => !keys.every(same)).map(([word]) => word);
+  if (old.draft && !job.draft) return "설정을 마쳤습니다.";
+  return parts.length ? `설정을 바꿨습니다. (${parts.join(", ")})` : "";
+}
+
+async function find(id: string) {
+  const job = (await read()).jobs.find((j) => j.id === id);
+  if (!job) throw new Error("없는 백업입니다.");
+  return job;
+}
+
+@Controller("api/jobs")
+export class JobsController {
+  @Get()
+  async list() {
+    return { jobs: await list() };
+  }
+
+  @Post()
+  @HttpCode(200)
+  async add(@Body() body: Record<string, unknown> = {}) {
+    const type = body.type as JobType;
+    if (!Object.hasOwn(DRAFTS, type)) throw new Error("백업 종류를 고르세요.");
+    const id = randomUUID();
+    await update((d) => {
+      addAct(d, { id, name: DRAFTS[type] }, "새로 추가했습니다.");
+      d.jobs.push({ type, name: DRAFTS[type], source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: false });
+    });
+    return { id };
+  }
+
+  // Change a backup, or only switch it on and off with { enabled }.
+  @Put(":id")
+  async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    await update((d) => {
+      const i = d.jobs.findIndex((j) => j.id === id);
+      if (i < 0) throw new Error("없는 백업입니다.");
+      if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
+      const old = d.jobs[i];
+      const scheduledFrom = new Date().toISOString();
+      if (typeof body.enabled === "boolean") {
+        if (old.draft) throw new Error("설정에 빈칸이 있습니다.");
+        if (old.enabled !== body.enabled) addAct(d, old, `자동 백업을 ${body.enabled ? "켰습니다" : "껐습니다"}.`);
+        Object.assign(old, { enabled: body.enabled, scheduledFrom });
+        return;
+      }
+      const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old);
+      const job = { ...input, id, enabled: old.enabled && !input.draft, scheduledFrom };
+      // A different source or place starts over: nothing has been backed up there yet.
+      if (job.source !== old.source || job.dest !== old.dest || job.drive?.folder !== old.drive?.folder || job.host !== old.host || job.container !== old.container) delete d.state[id];
+      const what = changes(old, job);
+      if (what) addAct(d, job, what);
+      d.jobs[i] = job;
+      delete d.trials?.[id];
+    });
+    return OK;
+  }
+
+  // Into the trash, with its settings and log. The backed-up files stay where they are.
+  @Delete(":id")
+  async remove(@Param("id") id: string) {
+    await update((d) => {
+      if (shared.active.has(id)) throw new Error("백업 중에는 삭제할 수 없습니다.");
+      const job = d.jobs.find((j) => j.id === id);
+      if (!job) throw new Error("없는 백업입니다.");
+      addAct(d, job, "삭제해서 휴지통으로 옮겼습니다.");
+      d.trash = [{ job, state: d.state[id], log: d.logs?.[id], at: new Date().toISOString() }, ...(d.trash ?? [])];
+      d.jobs = d.jobs.filter((j) => j.id !== id);
+      delete d.state[id];
+      delete d.logs?.[id];
+      delete d.trials?.[id];
+    });
+    return OK;
+  }
+
+  // Out of the trash, as it was. Its place can have been given to another backup in the meantime.
+  @Post(":id/restore")
+  @HttpCode(200)
+  async restore(@Param("id") id: string) {
+    await update((d) => {
+      const found = d.trash?.find((t) => t.job.id === id);
+      if (!found) throw new Error("휴지통에 없는 백업입니다.");
+      const { job, state, log } = found;
+      const other = clash(job, d.jobs);
+      if (other) throw new Error(`"${other.name}" 백업이 같은 저장할 위치를 쓰고 있어 되살릴 수 없습니다.`);
+      if (job.type === "gitea" && job.prefix) checkPrefix(job.prefix, d.jobs);
+      d.jobs.push({ ...job, scheduledFrom: new Date().toISOString() });
+      if (state) d.state[id] = state;
+      if (log) (d.logs ??= {})[id] = log;
+      d.trash = d.trash!.filter((t) => t !== found);
+      addAct(d, job, "휴지통에서 되살렸습니다.");
+    });
+    return OK;
+  }
+
+  // Gone for good, from the trash only.
+  @Delete(":id/trash")
+  async erase(@Param("id") id: string) {
+    await update((d) => {
+      const found = d.trash?.find((t) => t.job.id === id);
+      if (!found) throw new Error("휴지통에 없는 백업입니다.");
+      d.trash = d.trash!.filter((t) => t !== found);
+      addAct(d, found.job, "휴지통에서 완전히 지웠습니다.");
+    });
+    await removeHistory(id).catch((e) => console.error("log not removed", e));
+    return OK;
+  }
+
+  @Post(":id/run")
+  @HttpCode(200)
+  async run(@Param("id") id: string) {
+    const job = await find(id);
+    if (job.draft) throw new Error("설정에 빈칸이 있습니다.");
+    if (shared.active.has(id)) throw new Error("이미 백업 중입니다.");
+    if (!shared.updating) await update((d) => addAct(d, job, "지금 백업을 눌렀습니다.")); // before the backup, which can end at once
+    if (!(await start(id))) throw new Error("이미 백업 중입니다.");
+    return OK;
+  }
+
+  // Goes through the steps without saving anything.
+  @Post(":id/try")
+  @HttpCode(200)
+  async try(@Param("id") id: string) {
+    const job = await find(id);
+    if (job.draft) throw new Error("설정에 빈칸이 있습니다.");
+    if (!tryOut(id)) throw new Error("이미 백업 중입니다.");
+    return OK;
+  }
+
+  @Post(":id/cancel")
+  @HttpCode(200)
+  async cancel(@Param("id") id: string) {
+    const job = await find(id);
+    if (shared.runs.has(id) && !shared.runs.get(id)!.abort.signal.aborted && !shared.runs.get(id)!.final) await update((d) => addAct(d, job, "취소를 눌렀습니다."));
+    await cancel(id);
+    return OK;
+  }
+
+  // The address of Google's sign-in.
+  @Post(":id/connect")
+  @HttpCode(200)
+  async connect(@Param("id") id: string, @Headers("host") host: string) {
+    const job = await find(id);
+    if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
+    return { url: beginLogin(job, host.split(":")[1] ?? "80") };
+  }
+
+  // Every finished backup of one entry, newest first.
+  @Get(":id/log")
+  async log(@Param("id") id: string) {
+    await find(id);
+    return { log: await readHistory(id) };
+  }
+}

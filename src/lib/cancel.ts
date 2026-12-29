@@ -1,0 +1,77 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { Progress, StepId } from "./types";
+
+// The backup that is running, known to everything it calls.
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; trial?: boolean; tell?: () => void };
+
+const current = new AsyncLocalStorage<Run | undefined>();
+
+export class Cancelled extends Error {
+  constructor() {
+    super("백업을 취소했습니다.");
+  }
+}
+
+export const newRun = (): Run => ({ abort: new AbortController(), begun: false, final: false, progress: { step: "look", began: Date.now(), since: Date.now() }, laps: {}, told: 0 });
+export const within = <T>(run: Run, work: () => Promise<T>) => current.run(run, work);
+
+// For what has to be done even after a cancel: switching a service on again, tidying up.
+export const always = <T>(work: () => Promise<T>) => current.run(undefined, work);
+
+export const signal = () => current.getStore()?.abort.signal;
+
+export function check() {
+  if (signal()?.aborted) throw new Cancelled();
+}
+
+// The new backup is complete: from here on it can no longer be cancelled.
+export function commit() {
+  check();
+  const run = current.getStore();
+  if (run) run.final = true;
+}
+
+const PACE = 1000; // ms: progress is told no more often
+
+// The running backup is at another step.
+export function enter(run: Run, step: StepId) {
+  const now = Date.now();
+  const { step: before, began, since, stopped, skipped } = run.progress;
+  run.laps[before] = (run.laps[before] ?? 0) + now - since;
+  run.progress = { step, began, since: now, laps: run.laps, stopped, skipped };
+  run.told = now;
+}
+
+// How much of the step is done. For the page only, so it is kept in memory.
+export function count(done: number, total?: number, unit: Progress["unit"] = "bytes", also: Pick<Progress, "share" | "more"> = {}) {
+  const run = current.getStore();
+  if (!run) return;
+  Object.assign(run.progress, { done: total === undefined ? done : Math.min(done, total), total, unit, ...also });
+  if (Date.now() - run.told < PACE) return;
+  run.told = Date.now();
+  run.tell?.();
+}
+
+// It failed here, whatever is still done after that.
+export function stopped(step?: StepId) {
+  const run = current.getStore();
+  if (run) run.progress.stopped = step ?? run.progress.stopped ?? run.progress.step;
+}
+
+export const isCancel = (e: unknown) => e instanceof Cancelled || (e as Error)?.name === "AbortError";
+
+export function sleep(ms: number) {
+  const stop = signal();
+  return new Promise<void>((done, no) => {
+    if (stop?.aborted) return no(new Cancelled());
+    const end = () => {
+      clearTimeout(timer);
+      no(new Cancelled());
+    };
+    const timer = setTimeout(() => {
+      stop?.removeEventListener("abort", end);
+      done();
+    }, ms);
+    stop?.addEventListener("abort", end, { once: true });
+  });
+}

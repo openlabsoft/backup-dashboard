@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from "react";
+import type { Drive, Job, JobType } from "@/lib/types";
+import { needsTemp, onlyFiles } from "@/lib/steps";
+import Caption from "./Caption";
+import CheckField from "./CheckField";
+import ServiceField from "./ServiceField";
+import Remote from "./Remote";
+import Gone from "./Gone";
+import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
+import styles from "./Backups.module.css";
+
+// In the order of the menu.
+export const TYPE_NAME: Record<JobType, string> = { gitea: "Gitea", perforce: "퍼포스", folder: "일반 폴더", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN" };
+
+const SOURCE = {
+  folder: { label: "백업할 폴더", example: "예: D:\\폴더 또는 \\\\PC이름\\폴더" },
+  perforce: { label: "서버 데이터 폴더", example: "예: D:\\폴더 (db.user 파일이 있는 곳)" },
+  svn: { label: "SVN 저장소 폴더", example: "예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)" },
+  gitea: { label: "Gitea 폴더", example: "예: D:\\Gitea (custom, data 폴더가 있는 곳)" },
+};
+
+// The first is what a new one starts with. `update`: a full set of backups is kept by updating the oldest one.
+const METHODS = {
+  folder: [{ value: "copy", text: "폴더 그대로 (압축 안 함, 바뀐 파일만 복사해 빠름)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "zip", text: "폴더 통째로 압축 (파일 하나로 저장)" }],
+  perforce: [{ value: "checkpoint", text: "체크포인트 (꺼지는 시간이 짧음)", update: true }, { value: "copy", text: "폴더 그대로 (압축 안 함, 되살리기 쉬움)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "zip", text: "폴더 통째로 압축 (파일 하나로 저장)" }],
+  gitea: [{ value: "dump", text: "덤프 (Gitea가 만드는 압축 파일 하나)" }, { value: "copy", text: "폴더 그대로 (압축 안 함, 되살리기 쉬움)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "zip", text: "폴더 통째로 압축 (파일 하나로 저장)" }],
+  svn: [{ value: "hotcopy", text: "저장소 그대로 복사 (빠르고 바로 쓸 수 있음)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "dump", text: "덤프 파일 (다른 버전의 SVN으로도 옮길 수 있음)" }],
+};
+
+const OFF: Partial<Record<JobType, string>> = { forgejo: "서버를 끄지 않고 백업합니다. 그 사이에 누가 올리면 기록과 파일이 조금 어긋날 수 있으니 쓰지 않는 시각으로 정하세요.", gitlab: "서버를 끄지 않고 백업합니다. 서버에 백업 파일이 잠깐 만들어지므로 서버에도 빈 공간이 필요합니다.", svn: "서버를 끄지 않고 백업합니다." };
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+// What a form starts with, until it is saved for the first time. The days of the way of repeating that was not chosen stay on offer after that.
+const START = { keep: 3, days: 5, weekdays: [3, 6], time: "21:30", retryMinutes: 30 };
+
+type Props = { job: Job; lender?: Drive; connection?: Drive["connection"]; locked?: boolean; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void> };
+
+export default function JobForm({ job, lender, connection, locked, onClose, onSave }: Props) {
+  const { type } = job;
+  const untouched = job.draft && job.time === undefined; // never saved from this form
+  const weekdays = untouched || !job.weekdays ? START.weekdays : job.weekdays;
+  const days = untouched || job.weekdays ? START.days : job.days || undefined;
+  const form = useRef<HTMLFormElement>(null);
+  const [error, setError] = useState("");
+  const [repeat, setRepeat] = useState(untouched || job.weekdays ? "weekdays" : "days");
+  const methods: { value: string; text: string; update?: boolean }[] = type in METHODS ? METHODS[type as keyof typeof METHODS] : [];
+  const [method, setMethod] = useState<string>(job.method ?? methods[0]?.value);
+  const update = methods.find((m) => m.value === method)?.update;
+  const [drive, setDrive] = useState(startsOnDrive(job));
+  const [files, setFiles] = useState(startsAsFiles(job)); // to Drive as a folder
+  const asFiles = onlyFiles({ type, method: method as Job["method"] }) || (method === "copy" && files);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const values = { ...Object.fromEntries(data), weekdays: data.getAll("weekdays") };
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(values);
+    } catch (problem) {
+      setError((problem as Error).message);
+      setSaving(false);
+    }
+  }
+
+  // Presses the test button of every field in sight; each shows its own result.
+  function testAll(blanks: boolean) {
+    for (const button of form.current!.querySelectorAll<HTMLButtonElement>("button[data-test]")) {
+      const input = button.closest(`.${styles.field}`)!.querySelector("input")!;
+      const blank = !input.value && !input.placeholder; // a saved secret shows only a placeholder
+      if (button.offsetParent && (blanks || !blank)) button.click();
+    }
+  }
+  useEffect(() => testAll(false), []); // once, when the settings open
+
+  const sync = method === "sync"; // always exactly one
+  const keep = <label hidden={sync}>보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>;
+
+  return (
+    <section className={styles.form} aria-labelledby="form-title">
+      <form onSubmit={submit} ref={form}>
+        {locked && <p className={styles.locked} role="status">백업 중에는 설정을 바꿀 수 없습니다.</p>}
+        <fieldset className={styles.lock} disabled={locked}>
+        <div className={styles.heading}>
+          <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
+          {/* Up here because the rest of the form follows from it. */}
+          {methods.length > 0 && (
+            <label className={styles.method}>백업 방식
+              <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
+                {methods.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" onClick={() => testAll(true)}>모두 테스트</button>
+        </div>
+        {sync && <div className={styles.group}><h3>동기화</h3><Gone job={job} drive={drive} /></div>}
+        <div className={styles.group}>
+          <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
+        </div>
+        <div className={styles.group}>
+          <h3>백업할 것</h3>
+          {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
+          {type === "svn" && <CheckField name="program" text="svnadmin.exe 위치" example="예: C:\Program Files\VisualSVN Server\bin\svnadmin.exe" defaultValue={job.program} use="svnadmin" />}
+          {type === "perforce" && (
+            <div className={styles.pair}>
+              <CheckField name="address" text="서버 주소" example="예: localhost:1666" defaultValue={job.address} use="address" />
+              <ServiceField value={job.service} of="퍼포스" example="예: Perforce" />
+            </div>
+          )}
+          {type === "perforce" && <div hidden={method !== "checkpoint"}><CheckField name="program" text="p4d.exe 위치" example="예: C:\Program Files\Perforce\Server\p4d.exe" defaultValue={job.program} use="p4d" /></div>}
+          {type === "gitea" && <div hidden={method !== "dump"}><CheckField name="program" text="실행 파일 위치" example="예: D:\Gitea\gitea-28.4.0-windows-amd64.exe" defaultValue={job.program} use="program" /></div>}
+          {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={SOURCE[type].label} example={SOURCE[type].example} defaultValue={job.source} use={type} />}
+          {type === "folder" && <label><Caption text="뺄 폴더 (없으면 비워 둠)" example="예: Intermediate, DerivedDataCache, Content\임시 (쉼표로 나눔. 이름만 적으면 그 이름의 폴더를 모두 뺌)" /><input name="skip" defaultValue={job.skip?.join(", ")} spellCheck={false} /></label>}
+          {type === "gitea" && (
+            <>
+              <CheckField name="configFile" text="설정 파일 위치" example="예: D:\Gitea\custom\conf\app.ini" defaultValue={job.configFile} use="file" />
+              <div className={styles.pair}>
+                <ServiceField value={job.service} of="Gitea" example="예: gitea" />
+                <CheckField name="healthUrl" text="상태 확인 주소" example="예: http://localhost:3100/api/healthz" defaultValue={job.healthUrl} use="health" />
+              </div>
+              <div>
+                <CheckField name="prefix" text="백업 파일 이름 접두사" example="예: gitea → gitea-20261228-213000.zip" defaultValue={job.prefix ?? "gitea"} maxLength={60} use="prefix" job={job.id} />
+              </div>
+            </>
+          )}
+        </div>
+        <div hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
+          <div className={styles.group}>
+            <CheckField name="tempDir" text="중간 저장 폴더" example="예: D:\중간저장" defaultValue={job.tempDir} use="save" />
+            <div className={styles.about}>
+              <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
+              <ul>
+                <li>폴더가 없으면 백업을 시작할 때 저절로 만듭니다. 없는 드라이브는 만들지 못합니다.</li>
+                <li>실패하거나 취소해도 지웁니다. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 지웁니다.</li>
+                <li>이 프로그램이 만든 것만 지웁니다. 이 폴더와 안에 있던 다른 파일, 원본은 그대로 둡니다.</li>
+                <li>백업 하나가 통째로 들어갈 만큼 빈 공간이 있어야 합니다.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setDrive} onFiles={setFiles} />
+        <div className={styles.group}>
+          <h3>{sync ? "언제" : "언제, 몇 개"}</h3>
+          <div className={styles.pair}>
+            <label>주기
+              <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
+                <option value="days">며칠마다</option>
+                <option value="weekdays">요일</option>
+              </select>
+            </label>
+            {keep}
+          </div>
+          {repeat === "weekdays" && (
+            <fieldset className={styles.weekdays}>
+              <legend>요일</legend>
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                <label key={d}><input type="checkbox" name="weekdays" value={d} defaultChecked={weekdays.includes(d)} />{WEEKDAYS[d]}</label>
+              ))}
+            </fieldset>
+          )}
+          {repeat === "days" && <div className={styles.pair}><label>며칠마다 (일)<input name="days" type="number" min={1} max={365} defaultValue={days} /></label></div>}
+          <div className={styles.pair}>
+            <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
+            <label>실패하면 다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
+          </div>
+        </div>
+        {(type === "perforce" || type === "gitea") && method === "zip" && <p className={styles.soft}>압축이 끝날 때까지 {TYPE_NAME[type]} 서버가 꺼져 있습니다. 폴더가 크면 오래 걸립니다.</p>}
+        {(type === "perforce" || type === "gitea") && (sync || (method === "copy" && !(drive && !files))) && <p className={styles.soft}>파일 대부분은 서버를 켜 둔 채 미리 복사하고, 서버를 끈 뒤 바뀐 파일만 다시 복사합니다.</p>}
+        {(type === "gitea" || type === "perforce") && method === "copy" && drive && !files && <p className={styles.soft}>파일 하나로 묶는 동안 {TYPE_NAME[type]} 서버가 꺼져 있습니다. 올리는 동안에는 켜져 있습니다.</p>}
+        {type === "gitea" && method !== "dump" && <p className={styles.soft}>데이터베이스가 SQLite이고 모든 파일이 Gitea 폴더 안에 있을 때만 쓸 수 있습니다. 아니면 백업할 때 알려 드리니 덤프를 쓰세요.</p>}
+        {type === "folder" && <p className={styles.soft}>백업할 때 다른 프로그램이 쓰고 있는 파일은 읽지 못해 실패할 수 있습니다. 작업하지 않는 시각으로 정하세요.</p>}
+        {OFF[type] && <p className={styles.soft}>{OFF[type]}</p>}
+        {!sync && <p className={styles.soft}>{drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>}
+        </fieldset>
+        {error && <p className={styles.alert} role="alert">{error}</p>}
+        <div className={styles.actions}>
+          <button type="submit" className={styles.primary} disabled={saving || locked}>저장</button>
+          <button type="button" className={styles.quiet} onClick={onClose}>{locked ? "닫기" : "취소"}</button>
+        </div>
+      </form>
+    </section>
+  );
+}
