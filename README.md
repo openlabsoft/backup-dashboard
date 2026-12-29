@@ -10,7 +10,7 @@
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test
 - **Several PCs:** the backups of all PCs on one page, status board, remote settings and start
-- **Notifications:** e-mail and messenger alerts for backup success and failure
+- **Notifications:** e-mail and messenger alerts for backup success and failure, and for a cloud connection that ends or was cut
 
 ## Required software (installed automatically at the first start when missing)
 

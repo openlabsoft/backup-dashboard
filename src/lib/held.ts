@@ -25,12 +25,12 @@ export const USUAL_USER: Partial<Record<string, string>> = { postgres: "postgres
 
 // What can be chosen to go along. What is not listed always does.
 export type Extra = "image" | "builds" | "workspace" | "caches";
-export const EXTRAS: Partial<Record<Held, { id: Extra; name: string; about: string }[]>> = {
-  docker: [{ id: "image", name: "이미지", about: "컨테이너를 만든 이미지와 볼륨 밖에서 바뀐 파일. 빼면 용량은 작지만 볼륨 밖의 파일은 백업되지 않음" }],
+export const EXTRAS: Partial<Record<Held, { id: Extra; name: string; about: string; big?: true }[]>> = {
+  docker: [{ id: "image", name: "이미지", about: "컨테이너를 만든 이미지와 볼륨 밖에서 바뀐 파일. 빼면 볼륨 밖의 파일은 백업되지 않음", big: true }],
   jenkins: [
-    { id: "builds", name: "빌드 기록", about: "빌드 로그와 결과물. 용량이 큰 편" },
-    { id: "workspace", name: "작업 공간", about: "빌드할 때 받은 소스와 중간 파일. 다음 빌드 때 다시 생김" },
-    { id: "caches", name: "로그와 캐시", about: "젠킨스 로그, 도구 캐시, 풀어 둔 프로그램. 자동으로 다시 생김" },
+    { id: "builds", name: "빌드 기록", about: "빌드 로그와 결과물", big: true },
+    { id: "workspace", name: "작업 공간", about: "빌드할 때 받은 소스와 중간 파일. 다음 빌드 때 다시 생김", big: true },
+    { id: "caches", name: "로그와 캐시", about: "젠킨스 로그, 도구 캐시, 풀어 둔 프로그램. 자동으로 다시 생김", big: true },
   ],
 };
 export const FIRST_EXTRAS: Partial<Record<Held, Extra[]>> = { docker: ["image"], jenkins: ["builds"] };

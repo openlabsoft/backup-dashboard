@@ -80,7 +80,7 @@ export default function Held({ job, type, onSource }: { job: Job; type: Kind; on
           <div className={styles.ways}>
             {type === "jenkins" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>설정, 작업, 플러그인, 비밀 키</b>항상 포함</span></label>}
             {type === "docker" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>볼륨과 폴더, 컨테이너 설정</b>항상 포함</span></label>}
-            {extras.map(({ id, name, about }) => <label key={id}><input type="checkbox" name="extras" value={id} checked={picked.includes(id)} onChange={(e) => setPicked(e.target.checked ? [...picked, id] : picked.filter((one) => one !== id))} /><span><b>{name}</b>{about}</span></label>)}
+            {extras.map(({ id, name, about, big }) => <label key={id}><input type="checkbox" name="extras" value={id} checked={picked.includes(id)} onChange={(e) => setPicked(e.target.checked ? [...picked, id] : picked.filter((one) => one !== id))} /><span><b>{name}{big && <small>용량 클 수 있음</small>}</b>{about}</span></label>)}
           </div>
         </div>
       )}

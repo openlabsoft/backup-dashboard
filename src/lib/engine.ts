@@ -5,6 +5,7 @@ import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
 import { connection } from "./google";
 import { readDest } from "./marker";
+import { tellCuts } from "./cuts";
 import { tell, tellRoom } from "./notify";
 import { keepKakao } from "./notify-kakao";
 import { checkPerforce } from "./perforce";
@@ -330,6 +331,7 @@ export async function startScheduler() {
         const next = nextTime(job, state[job.id]);
         if (next !== null && next <= Date.now()) await start(job.id, true);
       }
+      await tellCuts();
       await tellRooms();
     } catch (e) {
       console.error("schedule check failed", e);

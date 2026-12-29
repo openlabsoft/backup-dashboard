@@ -47,6 +47,18 @@ export async function composePcs(names: string[], back: boolean, since: number, 
   return { name, ok: back, title, long: `${title}\n${rest}`, short: `${cut(title, LONGEST - rest.length - 1)}\n${rest}` };
 }
 
+// That a cloud no longer lets this program in, or, with `ends`, will not from then on.
+export async function composeCut(cloud: string, ends: string | undefined, names: string[], language = "ko"): Promise<Words> {
+  const tr = await speaker(language);
+  const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, Math.max(0, most - 1))}…` : s);
+  const name = tr(cloud);
+  const title = `${ends ? `⚠️ ${tr("클라우드 연결 곧 끊김")}` : `🔴 ${tr("클라우드 연결 끊김")}`}: ${name}`;
+  const rest = [...(ends ? [`${tr("끊기는 시각")}: ${when(Date.parse(ends), language)}`] : []), tr("다시 연결할 때까지 백업 실패. 대시보드의 백업 설정에서 연결 필요")];
+  const all = (names: string) => [title, `${tr("백업")}: ${names}`, ...rest].join("\n");
+  const list = names.join(", ");
+  return { name, ok: false, title, long: all(list), short: all(cut(list, Math.max(10, LONGEST - all("").length))) };
+}
+
 // That there is little room left for a backup, at one or more of its places.
 export type Short = RoomView & { name: string };
 export async function composeRoom(name: string, places: Short[], language = "ko"): Promise<Words> {
