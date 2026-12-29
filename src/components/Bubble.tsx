@@ -22,7 +22,7 @@ function settle(bubble: HTMLElement, frame: HTMLElement, at = PRESSED) {
 export function place(card: HTMLElement, box?: DOMRect) {
   const { offsetWidth: width, offsetHeight: height } = card;
   const page = document.documentElement;
-  const within = (at: number, most: number) => Math.max(12, Math.min(at, most - 12));
+  const within = (at: number, most: number) => Math.max(12, Math.min(at, most - 28));
   const top = !box ? page.clientHeight * 0.4 - height / 2 : box.bottom + height + 34 < page.clientHeight ? box.bottom + 22 : box.top - height - 22;
   card.style.left = `${within(box ? box.left + box.width / 2 - width / 2 : page.clientWidth / 2 - width / 2, page.clientWidth - width)}px`;
   card.style.top = `${within(top, page.clientHeight - height)}px`;

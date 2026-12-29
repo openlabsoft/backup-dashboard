@@ -13,7 +13,7 @@ export default function Together({ notify }: { notify?: NotifyView }) {
   const close = () => setOpen(null);
   return (
     <div className={styles.together}>
-      <span>클로드나 코덱스와 함께 사용하세요</span>
+      <span>클로드나 코덱스와 함께 사용하면 편리합니다</span>
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen("mcp")}><Sign of="link" />MCP 연결</button>
       {may("admin") && notify && <button type="button" aria-haspopup="dialog" onClick={() => setOpen("notify")}><Sign of="bell" />알림 받기</button>}
       {open === "mcp" && <Popup title="클로드, 코덱스 연결" sign="link" onClose={close}><div className={styles.stack}><Mcp /></div></Popup>}

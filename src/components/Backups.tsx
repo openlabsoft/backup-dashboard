@@ -81,7 +81,7 @@ export default function Backups() {
   const [logOf, setLogOf] = useState<string | null>(null);
 
   const [updating, setUpdating] = useState(false);
-  // The first time in this browser, only the button of the guide is pointed at.
+  // The first time in this browser, only the guide and the button to add a backup are pointed at.
   const [tour, setTour] = useState<TourName[]>([]);
   const loaded = !!jobs;
   useEffect(() => {

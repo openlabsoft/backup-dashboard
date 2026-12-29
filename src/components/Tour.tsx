@@ -3,11 +3,14 @@ import styles from "./Tour.module.css";
 import { place } from "./Bubble";
 
 // Shows the dashboard to somebody who sees it for the first time: one thing after the other is lit up and told about.
-// at: the data-tour of what is lit up; without it the text stands in the middle. press: it is there to be pressed, which ends the tour.
-type Stop = { at?: string; title: string; text: string; press?: boolean };
+// at: the data-tour of what is lit up; without it the text stands in the middle. press: it can be pressed, which ends the tour; this is the button for that when it is the last one.
+type Stop = { at?: string; title: string; text: string; press?: string };
 export const TOURS = {
   // The only one that comes by itself, once in each browser.
-  hello: [{ at: "guide", title: "사용법을 확인하세요", text: "여기를 누르면 처음 하는 순서와 설정하는 법이 나옵니다.", press: true }],
+  hello: [
+    { at: "guide", title: "사용법을 확인하세요", text: "여기를 누르면 처음 하는 순서와 설정하는 법이 나옵니다.", press: "사용법 보기" },
+    { at: "add", title: "여기서 백업을 추가하세요", text: "폴더든 서버든 백업할 것을 고르면 카드가 생깁니다. 그다음 설정만 채우면 됩니다.", press: "백업 추가하기" },
+  ],
   // The other two are asked for in the popup of the guide.
   start: [
     { title: "백업 대시보드에 오신 것을 환영합니다", text: "어디를 누르면 되는지 잠깐 보여 드릴게요. 1분이면 됩니다." },
@@ -67,9 +70,9 @@ export default function Tour({ names, onClose }: { names: TourName[]; onClose: (
         <p>{stop.text}</p>
         <footer>
           <small>{stops.length > 1 && `${n + 1} / ${stops.length}`}</small>
-          {(!last || stop.press) && <button type="button" className={styles.skip} onClick={end}>{last ? "나중에" : "그만 보기"}</button>}
+          {(!last || stop.press) && <button type="button" className={styles.skip} onClick={end}>{stop.press ? "나중에" : "그만 보기"}</button>}
           {n > 0 && <button type="button" onClick={() => go(n - 1)}>이전</button>}
-          <button type="button" className={styles.next} autoFocus onClick={() => (stop.press ? press() : last ? end() : go(n + 1))}>{stop.press ? "사용법 보기" : last ? "알겠어요" : "다음"}</button>
+          <button type="button" className={styles.next} autoFocus onClick={() => (!last ? go(n + 1) : stop.press ? press() : end())}>{!last ? "다음" : stop.press ?? "알겠어요"}</button>
         </footer>
       </div>
     </dialog>
