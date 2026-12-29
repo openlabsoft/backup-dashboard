@@ -120,7 +120,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         <fieldset className={styles.lock} disabled={locked}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <div className={`${styles.group} ${styles.lead}`}>
-          <h3>언제, 몇 개 백업할까요?</h3>
+          <h3>백업 주기 및 개수</h3>
           {job.method === "sync" && <Keeping one={sync} onOne={setSync} />}
           {sync && <Gone job={job} drive={store === "drive"} />}
           <div className={styles.across}>
@@ -148,7 +148,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         </div>
         {/* Up here because the rest of the form follows from it. */}
         <div className={`${styles.group} ${styles.lead}`}>
-          <h3>백업 파일은 어떻게 만들까요?</h3>
+          <h3>백업 파일 양식</h3>
           <Form type={type} form={shape} one={sync} onForm={setShape} />
           <input type="hidden" name="method" value={method ?? ""} />
           {/* One folder on a disk that is kept in step has a name of its own. */}

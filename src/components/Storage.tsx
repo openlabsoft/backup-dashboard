@@ -115,7 +115,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
 
   return (
     <div className={styles.group}>
-      <h3>어디에 저장할까요?</h3>
+      <h3>저장 위치 설정</h3>
       <Locked />
       <label>백업 파일 저장 위치
         <select name="storage" value={storage} onChange={(e) => { setStorage(e.target.value); onDrive(e.target.value); }}>
