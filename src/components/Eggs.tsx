@@ -57,7 +57,7 @@ export default function Eggs({ job }: { job: JobView }) {
     return (
       <div className={styles.told}>
         <header><Mark drive={job.drive} size={18} /><b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
-        {done ? <p>{file ? `${done}에 백업된 파일입니다.` : `${done}에 백업된 폴더입니다.`}</p> : <p>저장되어 있지만, 언제 만든 것인지 기록이 남아 있지 않습니다.</p>}
+        {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있지만, 언제 만든 것인지 기록이 남아 있지 않습니다.</p>}
         <dl>
           <dt>위치</dt><dd>{place}</dd>
           {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{name}</dd></>}

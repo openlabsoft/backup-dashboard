@@ -9,7 +9,7 @@ import { ask } from "./SignIn";
 const LEVELS = { view: "보기만", edit: "모든 기능" };
 
 // What people can say once it is connected.
-const SAYS = ["퍼포스 백업 설정해 줘", "Gitea 백업 설정해 줘", "이 폴더를 매일 밤 E 드라이브에 백업해 줘", "어젯밤 백업 잘 됐어?", "백업을 10개까지 보관하게 바꿔 줘", "실패한 백업 있으면 이유 알려 줘"];
+const SAYS = ["퍼포스 백업 설정해 줘", "백업 시작해 줘", "Gitea 백업 설정해 줘", "이 폴더를 매일 밤 E 드라이브에 백업해 줘", "어젯밤 백업 잘 됐어?", "백업을 10개까지 보관하게 바꿔 줘", "실패한 백업 있으면 이유 알려 줘"];
 
 // Something to run or to paste, with a button that copies it.
 function Command({ text }: { text: string }) {

@@ -184,10 +184,10 @@
 /* A band over the whole width, in the colour of the kind. */
 .job { --py: 16px; --px: 20px; }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: calc(-1 * var(--py)) calc(-1 * var(--px)) 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
-.job:not(.wrong, .unset) .title .icon { background: var(--kind); color: var(--solid); }
+.job:not(.wrong, .unset) .title .icon { background: var(--own); color: var(--solid); }
 /* A card in one line. */
 /* Red until it works again. */
-.trouble > .title { --kind: var(--failed); --wash-kind: var(--failed); }
+.trouble > .title { --own: var(--failed); --kind: var(--failed); --wash-kind: var(--failed); }
 .trouble { outline: 2px solid var(--failed); outline-offset: -1px; }
 .title.line { flex-wrap: nowrap; }
 .line .name { flex: 0 1 190px; }
@@ -212,7 +212,7 @@
 .away { display: flex; justify-content: flex-end; margin: 10px 0 -6px; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); color: var(--accent); flex: none; }
 .name { min-width: 0; }
-.title h2 { font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.title h2 { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 11px; border-radius: 99px; font-size: 0.88rem; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
 .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -265,12 +265,14 @@
 .info dt { color: var(--soft); font-size: 0.85rem; }
 .info dd { font-size: 0.94rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* The address of every folder, a line for each. */
-.where { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
-.where > div { display: grid; grid-template-columns: 108px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 47px; padding: 7px 16px; }
+/* The first column is as wide as its longest word. */
+.where { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.where > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; gap: 10px; min-height: 47px; padding: 7px 16px; }
 .where > div + div { border-top: 1px solid var(--line); }
+.where > div > div { justify-self: end; }
 .where dt { color: var(--soft); font-size: 0.85rem; }
 .where dd { font-size: 0.88rem; font-weight: 600; overflow-wrap: anywhere; }
-.where dd b { margin-inline-end: 8px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
+.where dd b { margin-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
 .where dd.none span { color: var(--soft); font-weight: 400; opacity: 0.75; }
 .where a, .main .where button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .info dd.none { color: var(--soft); font-weight: 400; opacity: 0.75; }
@@ -407,6 +409,7 @@
   .job, .form { padding: 18px; }
   .job { --py: 18px; --px: 18px; }
   .info { grid-template-columns: 1fr 1fr; }
+  .where { display: block; }
   .where > div { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; }
   .where dd { grid-row: 2; grid-column: 1 / -1; }
   .toggle { margin-left: 0; width: 100%; }

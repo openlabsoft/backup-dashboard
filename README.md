@@ -50,7 +50,7 @@ More in [What can it back up?](#what-can-it-back-up) and [Where should it all go
 
 ## Just tell Claude or Codex
 
-Connect once, then say what you want: **"Set up a backup of Perforce."** **"Back up this folder to E: every night."** It finds the server, fills in the settings, checks them, and you are done.
+Connect once, then say what you want: **"Set up a backup of Perforce."** **"Start the backup."** **"Back up this folder to E: every night."** It finds the server, fills in the settings, checks them, and you are done.
 
 **Let it do the installing.** Paste this into Claude Code or Codex on the PC:
 
