@@ -456,6 +456,11 @@
 .either { display: grid; }
 .either > * { grid-area: 1 / 1; align-self: start; }
 .either > label { width: min(100%, 240px); }
+/* A field beside another comes in from it, and goes back to it. */
+.across > [data-off] { transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.3, 0, 0.2, 1), visibility 0.4s; }
+.across > [data-off="true"] { opacity: 0; transform: translateX(-36px); }
+.across > :has(> select) { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .across > [data-off] { transition: none; } }
 .either > [data-off="true"], .across > [data-off="true"] { visibility: hidden; } /* its place is kept, so that nothing changes its size */
 .right { display: flex; justify-content: flex-end; }
 .weekdays { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
