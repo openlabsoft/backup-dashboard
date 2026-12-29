@@ -48,8 +48,9 @@
 html:not(:lang(ko)) .day { padding-inline: 9px; gap: 3px; }
 html:not(:lang(ko)) .day b { font-size: 0.8rem; }
 html:not(:lang(ko)) .day span { font-size: 0.75rem; }
-.days .today { box-shadow: 0 0 0 2px var(--accent), 0 4px 12px color-mix(in srgb, var(--accent) 25%, transparent); }
-.days .today .day { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+/* The next day with a backup, at the right end. */
+.days .first { box-shadow: 0 0 0 2px var(--accent), 0 4px 12px color-mix(in srgb, var(--accent) 25%, transparent); }
+.days .first .day { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .none { height: 206px; } /* as high as with the days in it */
 
 .queue li button { --tone: var(--accent); display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink); font-weight: 600; text-align: start; }
