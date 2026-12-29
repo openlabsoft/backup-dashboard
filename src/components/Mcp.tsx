@@ -28,7 +28,6 @@ export default function Mcp({ shown = true }: { shown?: boolean }) {
   const [keys, setKeys] = useState<KeyView[]>([]);
   const [made, setMade] = useState("");
   const [said, setSaid] = useState("");
-  const [sure, setSure] = useState("");
   const [busy, setBusy] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
@@ -45,7 +44,6 @@ export default function Mcp({ shown = true }: { shown?: boolean }) {
   async function run(work: () => Promise<{ key?: string; keys: KeyView[] }>) {
     setBusy(true);
     setSaid("");
-    setSure("");
     try {
       const { key, keys: now } = await work();
       setKeys(now);
@@ -111,7 +109,7 @@ export default function Mcp({ shown = true }: { shown?: boolean }) {
             {keys.map((k) => (
               <li key={k.id}>
                 <b>{k.name}</b><span className={styles.soft}>{LEVELS[k.level]}</span><time dateTime={k.at}>{time(k.at)}</time>
-                <button type="button" className={styles.quiet} disabled={busy} onClick={() => (sure === k.id ? void run(() => ask(`/api/keys/${k.id}`, "DELETE")) : setSure(k.id))}><Steady of={["지우기", "한 번 더 누르면 삭제"]} now={sure === k.id ? "한 번 더 누르면 삭제" : "지우기"} /></button>
+                <button type="button" className={styles.quiet} disabled={busy} onClick={() => void run(() => ask(`/api/keys/${k.id}`, "DELETE"))}>지우기</button>
               </li>
             ))}
           </ul>
