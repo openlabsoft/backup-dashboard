@@ -1,8 +1,9 @@
 // Which colours the page wears. Kept in this browser only.
-export type Theme = "plain" | "base" | "night" | "glass" | "waves" | "space" | "neon" | "retro";
+export type Theme = "plain" | "white" | "base" | "night" | "glass" | "waves" | "space" | "neon" | "retro";
 
 export const THEMES: { id: Theme; name: string; about: string }[] = [
   { id: "base", name: "연녹색", about: "기본 테마" },
+  { id: "white", name: "흰색", about: "흰 바탕에 회색과 파랑" },
   { id: "plain", name: "남보라색", about: "흰 바탕에 보라" },
   { id: "night", name: "어둡게", about: "게임 편집기 같은 회색" },
   { id: "glass", name: "리퀴드 글라스", about: "비치고 볼록한 유리" },

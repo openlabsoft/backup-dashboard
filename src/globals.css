@@ -11,6 +11,16 @@
   --accent: #0c6b5e; --accent-strong: #08574c; --on-accent: #ffffff; --tint: #dcefeb;
   --ok: #0c6b5e; --failed: #b3322a; --running: #2359a8; --off: #536a65;
 }
+/* What most tools look like: white, thin grey lines, one blue. */
+[data-theme="white"] {
+  --sky: none;
+  color-scheme: light;
+  --bg: #ffffff; --panel: #ffffff; --well: #f6f8fa; --ink: #1f2328; --soft: #59636e; --line: #d8dee4; --field: #868f99;
+  --wash: #8b96a3; --wash-kind: #8b96a3;
+  --lift: 0 0 0 1px #d1d9e0, 0 1px 3px rgb(31 35 40 / 0.08), 0 6px 16px rgb(31 35 40 / 0.05);
+  --accent: #0969da; --accent-strong: #0757b8; --on-accent: #ffffff; --tint: #e6f1fd;
+  --ok: #1a7f37; --failed: #c4242d; --running: #0969da; --off: #59636e;
+}
 [data-theme="plain"] {
   --sky: none;
   color-scheme: light;

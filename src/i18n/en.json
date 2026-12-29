@@ -892,6 +892,8 @@
  "desktop.ini처럼 드롭박스가 받지 않는 파일이 있으면 실패합니다. 그때는 압축해서 올리는 방법을 고르세요.": "It fails when there are files Dropbox does not take, such as desktop.ini. Then choose to send one zip file.",
  "연녹색": "Soft green",
  "기본 테마": "The default",
+ "흰색": "White",
+ "흰 바탕에 회색과 파랑": "White with grey and blue",
  "남보라색": "Indigo",
  "흰 바탕에 보라": "Violet on white",
  "어둡게": "Dark",
