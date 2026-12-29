@@ -4,23 +4,24 @@
 
 ## Backup automation and management software
 
-Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a shared folder or nine clouds. It is a **web application that runs on Node.js**: you open it in the browser.
+**Node.js web application**
 
-- **Pick a time** and backups run by themselves. You see what was backed up and when, what comes next, and how far the current one is.
-- **Professional support for repository servers.** Each one is backed up the way it needs.
-- **Git and SVN folders** can be updated first and then backed up.
-- **Easy to set up.** It finds your servers, fills in the fields and tells you right away whether they are right.
-- **Tells you when something goes wrong**, by e-mail or messenger.
-- **Free**, at home and at work. Open source under the MIT license.
+- **Automatic backups:** scheduled by day and time
+- **Status:** backup history, next backups, progress
+- **Server backups:** official backup method of each server
+- **Git and SVN folders:** updated to the latest version, then backed up
+- **Setup:** automatic server detection, settings test
+- **Notifications:** e-mail and messenger alerts when a backup fails
+- **Price:** free for personal and business use (MIT License)
 
-![The dashboard with example backups](docs/dashboard.png)
+![Backup Dashboard](docs/dashboard.png)
 
 ## Supported features
 
 ### Backup sources
 
 - Any ordinary folder
-- Git and SVN folders (can be updated first)
+- Git and SVN folders (updated, then backed up)
 - Perforce (Helix Core)
 - SVN (Subversion, VisualSVN Server)
 - Gitea
@@ -43,7 +44,7 @@ Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a
 
 ### Backup file formats
 
-- Dump (made by the server's own backup tool)
+- Dump (official server backup)
 - ZIP archive
 - Plain folder copy
 
@@ -67,54 +68,45 @@ Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a
 
 - English
 - Korean
-- 62 more languages (main texts only)
+- 62 other languages (partly translated)
 
 ## Installation
 
-**A web application that runs on Node.js.** Install [Node.js and Git](#required) first.
-
-**1. Get it**
+### Download
 
 ```sh
 git clone https://github.com/openlabsoft/backup-dashboard
 ```
 
-**2. Start it**
+### Executable file
 
-Run it in the `backup-dashboard` folder.
+- **Windows:** `start.cmd`
+- **macOS:** `start.command`
+- **Linux:** `start.sh`
 
-| | File |
-|---|---|
-| **Windows** | `start.cmd` |
-| **macOS** | `start.command` |
-| **Linux** | `start.sh` |
+Perforce, Gitea and SVN server backups: administrator privileges required
 
-To back up a Perforce, Gitea or SVN server, run it as administrator.
+### Web address
 
-Then open http://localhost:3011 on the same PC.
+http://localhost:3011
 
-### Required
+### Required software
 
-| | Node.js (24 or newer) | Git |
-|---|---|---|
-| **Windows** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/win) |
-| **macOS** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/mac) |
-| **Linux** | [Download](https://nodejs.org/en/download) | [Download](https://git-scm.com/download/linux) |
+- **Node.js 24 or later:** [Windows](https://nodejs.org/en/download) · [macOS](https://nodejs.org/en/download) · [Linux](https://nodejs.org/en/download)
+- **Git:** [Windows](https://git-scm.com/download/win) · [macOS](https://git-scm.com/download/mac) · [Linux](https://git-scm.com/download/linux)
 
-## Claude and Codex (MCP)
+## Claude and Codex connection (MCP)
 
-1. Press **Connect MCP** in the dashboard, then **Make a key**.
-2. Run the command it shows once.
-3. Say what you want: "Set up a backup of Perforce." "Start the backup."
+- **Connection:** **Connect MCP** in the dashboard > **Make a key** > run the displayed command in a terminal
+- **Example requests:** "Set up a Perforce backup", "Start the backup"
+- **Example installation request:** "Install https://github.com/openlabsoft/backup-dashboard on this PC and start it. Read AGENTS.md first."
 
-They can do the installation too:
+## More information
 
-> Install https://github.com/openlabsoft/backup-dashboard on this PC and start it. Read AGENTS.md first.
-
-## More
-
-[Manual](docs/manual.md) · [MIT license](LICENSE) · [Report a problem](https://github.com/openlabsoft/backup-dashboard/issues)
+- [Detailed manual](docs/manual.md)
+- [Report an issue](https://github.com/openlabsoft/backup-dashboard/issues)
+- [MIT License](LICENSE)
 
 ---
 
-<sub>**Beta version.** Do a test run first and restore one backup yourself. The marks come from [Simple Icons](https://simpleicons.org); the trademarks belong to their owners.</sub>
+<sub>**Beta version.** Test backup and restore recommended before use. Service logos: [Simple Icons](https://simpleicons.org). Trademarks belong to their respective owners.</sub>

@@ -4,30 +4,31 @@
 
 ## 관리형 백업 자동화 프로그램
 
-퍼포스, SVN, Gitea, Forgejo, GitLab과 일반 폴더를 디스크, 공유 폴더, 클라우드 아홉 곳에 백업합니다. **Node.js로 실행하는 웹 애플리케이션**이고, 화면은 브라우저에서 엽니다.
+**Node.js 웹 애플리케이션**
 
-- **시간만 정하면** 백업은 알아서 합니다. 무엇을 언제 백업했는지, 다음은 언제인지, 지금 어디까지 됐는지 다 보입니다.
-- **저장소 서버를 전문적으로 지원합니다.** 서버마다 맞는 방법으로 백업합니다.
-- **깃, SVN 폴더는 최신으로 받고** 백업할 수 있습니다.
-- **설정이 편합니다.** 서버를 저절로 찾아 빈칸을 채우고, 맞게 넣었는지 바로 알려 줍니다.
-- **문제가 생기면** 메일이나 메신저로 바로 알려 줍니다.
-- **공짜입니다.** 집에서도, 회사에서도. MIT 라이선스 오픈 소스입니다.
+- **자동 백업:** 요일과 시간 예약
+- **상태 확인:** 백업 기록, 다음 일정, 진행 상황
+- **서버 백업:** 서버마다 공식 백업 방법 사용
+- **깃, SVN 폴더:** 최신 버전으로 업데이트 후 백업
+- **설정:** 서버 자동 검색, 설정 테스트
+- **알림:** 백업 실패 시 메일, 메신저 알림
+- **가격:** 개인, 회사 모두 무료 (MIT 라이선스)
 
-![예시 백업을 넣은 화면](docs/dashboard.png)
+![백업 대시보드 화면](docs/dashboard.png)
 
 ## 지원 목록
 
-### 백업할 수 있는 데이터
+### 백업 데이터
 
 - 모든 일반 폴더
-- 깃, SVN 폴더 (최신으로 받고 백업 가능)
+- 깃, SVN 폴더 (업데이트 후 백업)
 - 퍼포스 (Perforce Helix Core)
 - SVN (Subversion, VisualSVN Server)
 - Gitea
 - Forgejo
 - GitLab
 
-### 백업을 저장할 수 있는 곳
+### 백업 저장 위치
 
 - 내 PC의 디스크, 외장 디스크
 - 공유 폴더
@@ -43,7 +44,7 @@
 
 ### 백업 파일 양식
 
-- 덤프 (서버가 스스로 지원하는 백업)
+- 덤프 (서버 공식 백업)
 - 폴더 압축 (.zip)
 - 폴더 그대로
 
@@ -67,54 +68,45 @@
 
 - 한국어
 - 영어
-- 그 밖의 62개 언어 (주요 글만)
+- 그 외 62개 언어 (일부 번역)
 
 ## 설치
 
-**Node.js로 실행하는 웹 애플리케이션입니다.** 먼저 [Node.js와 Git](#필수로-설치할-것)을 설치해야 합니다.
-
-**1. 받기**
+### 다운로드
 
 ```sh
 git clone https://github.com/openlabsoft/backup-dashboard
 ```
 
-**2. 실행하기**
+### 실행 파일
 
-`backup-dashboard` 폴더에서 실행합니다.
+- **윈도우:** `start.cmd`
+- **맥:** `start.command`
+- **리눅스:** `start.sh`
 
-| | 실행 파일 |
-|---|---|
-| **윈도우** | `start.cmd` |
-| **맥** | `start.command` |
-| **리눅스** | `start.sh` |
+퍼포스, Gitea, SVN 서버 백업: 관리자 권한 필요
 
-퍼포스, Gitea, SVN 서버를 백업하려면 관리자 권한으로 실행하세요.
+### 접속 주소
 
-실행한 PC에서 http://localhost:3011 을 엽니다.
+http://localhost:3011
 
-### 필수로 설치할 것
+### 필수 프로그램
 
-| | Node.js (24 이상) | Git |
-|---|---|---|
-| **윈도우** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/win) |
-| **맥** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/mac) |
-| **리눅스** | [내려받기](https://nodejs.org/en/download) | [내려받기](https://git-scm.com/download/linux) |
+- **Node.js 24 이상:** [윈도우](https://nodejs.org/en/download) · [맥](https://nodejs.org/en/download) · [리눅스](https://nodejs.org/en/download)
+- **Git:** [윈도우](https://git-scm.com/download/win) · [맥](https://git-scm.com/download/mac) · [리눅스](https://git-scm.com/download/linux)
 
 ## 클로드, 코덱스 연결 (MCP)
 
-1. 대시보드의 **MCP 연결**에서 **열쇠 만들기**를 누릅니다.
-2. 나온 명령을 한 번 실행합니다.
-3. 말로 시킵니다. "퍼포스 백업 설정해 줘", "백업 시작해 줘"
-
-설치도 맡길 수 있습니다.
-
-> https://github.com/openlabsoft/backup-dashboard 를 이 PC에 설치하고 켜 줘. AGENTS.md를 먼저 읽어 줘.
+- **연결:** 대시보드의 **MCP 연결** > **열쇠 만들기** > 나온 명령어를 터미널에서 실행
+- **요청 예시:** "퍼포스 백업 설정해 줘", "백업 시작해 줘"
+- **설치 요청 예시:** "https://github.com/openlabsoft/backup-dashboard 를 이 PC에 설치하고 실행해 줘. AGENTS.md를 먼저 읽어 줘."
 
 ## 더 보기
 
-[설명서](docs/manual.ko.md) · [MIT 라이선스](LICENSE) · [문제 알리기](https://github.com/openlabsoft/backup-dashboard/issues)
+- [상세 설명서](docs/manual.ko.md)
+- [문제 신고](https://github.com/openlabsoft/backup-dashboard/issues)
+- [MIT 라이선스](LICENSE)
 
 ---
 
-<sub>**베타 버전입니다.** 먼저 시험 백업을 하고, 백업 하나를 직접 되살려 보세요. 마크는 [Simple Icons](https://simpleicons.org)에서 가져왔고, 상표는 각 회사의 것입니다.</sub>
+<sub>**베타 버전.** 사용 전 시험 백업과 복원 확인 권장. 서비스 로고: [Simple Icons](https://simpleicons.org). 상표권은 각 회사 소유.</sub>
