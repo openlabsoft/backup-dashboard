@@ -177,7 +177,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             <label>실패하거나 못 했을 때
               <select name="miss" value={miss} onChange={(e) => setMiss(e.target.value)}>
                 <option value="retry">다시 하기</option>
-                <option value="wait">다음 주기까지 기다리기</option>
+                <option value="wait">다음 백업 때까지 기다리기</option>
               </select>
             </label>
             <label hidden={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
