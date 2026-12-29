@@ -16,7 +16,7 @@ const jobs = new JobsController();
 export const KINDS = ["folder", "perforce", "gitea", "svn"] as const;
 export const SETTINGS = z.object({
   name: z.string().max(80).optional(),
-  fileName: z.string().max(60).optional().describe("What the backup files are called; the date is put behind it. No two backups may share one. Leave it out for a name of its own such as perforce or perforce-02"),
+  fileName: z.string().max(60).optional().describe("What the backup files are called; the date is put behind it. No two backups may share one. Leave it out for a name of its own such as perforce, perforce-02 or the name of the folder"),
   source: z.string().optional().describe("Full path of the folder to back up. For perforce, gitea and svn it is found by itself"),
   server: z.string().optional().describe("Which server, by its title in find_servers, when there are several"),
   saveTo: z.string().optional().describe("Full path of the folder to save to: on another disk than the source if possible, not inside it, and not used by another backup"),
@@ -94,6 +94,7 @@ async function report(id: string) {
     !job.dest && !job.drive && "saveTo or cloudOf",
     needsTemp(job) && !job.tempDir && "tempDir",
     (job.type === "perforce" || job.type === "gitea") && !job.service && "service (on the page)",
+    job.type === "svn" && !job.service && "service, so that SVN is stopped for the backup (on the page; not needed when there is no SVN server, only the folder)",
     job.type === "perforce" && !job.address && "address (on the page)",
     job.type === "gitea" && !job.configFile && "configuration file (on the page)",
     job.type === "gitea" && !job.healthUrl && "health address (on the page)",

@@ -70,7 +70,7 @@ export default function Version({ busy, updating, onUpdating }: { busy: boolean;
     <div className={styles.version}>
       {/* While it is updated the button stays as it is, only with a wheel on it, so that nothing around it moves. */}
       {updating || (seen.behind > 0 && may("admin"))
-          ? <button className={updating ? styles.turning : undefined} disabled={busy || updating} aria-label={updating ? "버전업 중" : undefined} title={updating ? undefined : busy ? "백업이 끝난 뒤에 할 수 있습니다." : seen.commits.join("\n")} onClick={update}><span>버전업 ({seen.behind})</span></button>
+          ? <button className={updating ? styles.turning : styles.newer} disabled={busy || updating} aria-label={updating ? "버전업 중" : undefined} title={updating ? undefined : busy ? "백업이 끝난 뒤에 할 수 있습니다." : seen.commits.join("\n")} onClick={update}><span>버전업 ({seen.behind})</span></button>
           : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전이 있는지 지금 확인" onClick={checkNow}><span>버전 {seen.number ?? "모름"}</span><span className={seen.error ? styles.off : styles.ok}>{seen.error ? "확인 못 함" : "최신"}</span></button>}
       {(updating ? note : said) && <p className={styles.note} role="status">{updating ? note : said}</p>}
     </div>

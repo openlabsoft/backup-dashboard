@@ -7,7 +7,7 @@ import * as z from "zod";
 import { list } from "../lib/engine";
 import { keyLevel } from "../lib/login";
 import { speaker } from "../lib/notify";
-import { cloudName, stepEntry, steps } from "../lib/steps";
+import { cloudName, offOf, stepEntry, steps } from "../lib/steps";
 import { read, readHistory } from "../lib/store";
 import type { JobView, LogEntry } from "../lib/types";
 import { browse, findServers } from "../lib/find";
@@ -39,7 +39,7 @@ const brief = (say: Say, j: JobView) => ({
 
 function build(level: "view" | "edit") {
   const server = new McpServer({ name: "backup-dashboard", version: "1.0.0" }, {
-    instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab) and folders on one PC. A real backup of Perforce or Gitea stops that server for a while, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. To set one up: find_servers or list_folders, then add_backup; it tells what is still missing. When the person did not say where to save, look at the disks with list_folders and ask. Passwords, keys and connecting a cloud belong on the page: never ask for them.",
+    instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab) and folders on one PC. A real backup of any of these servers stops it for a while and starts it again, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. To set one up: find_servers or list_folders, then add_backup; it tells what is still missing. When the person did not say where to save, look at the disks with list_folders and ask. Passwords, keys and connecting a cloud belong on the page: never ask for them.",
   });
   const tool = <S extends z.ZodObject>(name: string, description: string, inputSchema: S, annotations: Record<string, boolean>, work: (input: z.infer<S>, say: Say) => Promise<unknown>) =>
     server.registerTool(name, { description, inputSchema, annotations }, (async (input: z.infer<S>) => {
@@ -55,7 +55,8 @@ function build(level: "view" | "edit") {
   tool("get_backup", "One backup in detail: state, where it reads and saves, its steps and the latest results.", which, LOOKS, async ({ backup }, say) => {
     const j = await find(backup);
     return {
-      ...brief(say, j), source: j.source || j.host || j.container, saves: j.drive ? say(cloudName(j.drive)) : j.dest, method: j.method, keep: j.keep,
+      ...brief(say, j), source: j.source || j.host || j.container, saves: j.drive ? say(cloudName(j.drive)) : j.dest, method: j.method, keep: j.keep, fileName: j.prefix, afterFailure: j.wait ? "wait" : "retry", retryMinutes: j.retryMinutes, stopsServer: !!offOf(j),
+      ...(j.type === "folder" && { skip: j.skip ?? [], updateFirst: !!j.latest }),
       schedule: { time: j.time, everyDays: j.days, weekdays: j.weekdays }, steps: steps(j).map((s) => ({ name: say(s.name), about: say(s.about) })), latest: j.log.map((e) => entry(say, e)),
     };
   });
@@ -73,7 +74,7 @@ function build(level: "view" | "edit") {
     await jobs.try(j.id);
     return { started: "test run", backup: j.name };
   });
-  tool("run_backup", "Starts a real backup now. Perforce and Gitea are stopped for part of it, and the oldest backup may be replaced.", which, { ...DOES, destructiveHint: true }, async ({ backup }) => {
+  tool("run_backup", "Starts a real backup now. A server is stopped for part of it and started again, and the oldest backup may be replaced.", which, { ...DOES, destructiveHint: true }, async ({ backup }) => {
     const j = await find(backup);
     await jobs.run(j.id);
     return { started: "backup", backup: j.name };

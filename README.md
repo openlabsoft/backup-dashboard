@@ -100,7 +100,7 @@ There is no .exe. You get the source and Node.js runs it, so you can read what t
    ```
 3. Double-click `start.cmd` in the new folder. A window named `Backup dashboard` opens minimized in the taskbar; closing it stops the program.
 
-For Perforce or Gitea, right-click `start.cmd` and choose **Run as administrator**: their services have to be stopped and started.
+For Perforce, Gitea or SVN, right-click `start.cmd` and choose **Run as administrator**: their services have to be stopped and started.
 
 ### macOS
 
@@ -112,7 +112,7 @@ For Perforce or Gitea, right-click `start.cmd` and choose **Run as administrator
    ./start.sh
    ```
 
-Later a double-click on `start.command` does the same. If macOS does not let it read a folder, allow Terminal under **System Settings > Privacy & Security > Full Disk Access**. For Perforce or Gitea start it with `sudo ./start.sh`.
+Later a double-click on `start.command` does the same. If macOS does not let it read a folder, allow Terminal under **System Settings > Privacy & Security > Full Disk Access**. For Perforce, Gitea or SVN start it with `sudo ./start.sh`.
 
 ### Linux
 
@@ -124,7 +124,7 @@ Later a double-click on `start.command` does the same. If macOS does not let it 
    ./start.sh
    ```
 
-A server without a desktop is fine: open the page from another PC, at the address of the server. For Perforce or Gitea, and to read the files of other accounts, start it with `sudo ./start.sh`. Services are stopped and started through systemd.
+A server without a desktop is fine: open the page from another PC, at the address of the server. For Perforce, Gitea or SVN, and to read the files of other accounts, start it with `sudo ./start.sh`. Services are stopped and started through systemd.
 
 ### Then, on every system
 
@@ -237,7 +237,7 @@ The language of the notices is chosen separately in **Dashboard settings > Notic
 
 ## Update: one button
 
-When a new version is out, an **Update** button appears next to the version at the top of the page. Press it: the program fetches the new version, builds it and starts again in about a minute. Your settings and backups stay. If the new version does not build, it goes back to the one before. Nothing is updated by itself.
+When a new version is out, the version at the top right turns into an **Update** button that shivers, and the activity says so too. Press it: the program fetches the new version, builds it and starts again in about a minute. Your settings and backups stay. If the new version does not build, it goes back to the one before. Nothing is updated by itself.
 
 This works through Git, so install with `git clone` as above. A folder downloaded as a ZIP file runs too, but has no update button.
 

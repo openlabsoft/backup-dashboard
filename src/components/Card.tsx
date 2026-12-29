@@ -30,7 +30,7 @@ export function Info({ job }: { job: JobView }) {
   const failed = (job.status === "failed" || job.status === "retry") && job.log.find((e) => !e.ok && !e.cancelled);
   const info: [string, string | false | null][] = [
     ["다음 백업", job.next && (job.status === "late" ? `${time(job.next)} (밀림)` : time(job.next))],
-    ["보관 중", job.count !== null && (job.keep ? `${job.count}개 (최대 ${job.keep}개)` : `${job.count}개`)],
+    ["보관 중", job.count !== null && `${job.count}개`],
     ["마지막 백업할 용량", job.size !== null && bytes(job.size)],
     ["걸린 시간", job.durationMs !== null && took(job.durationMs)],
   ];

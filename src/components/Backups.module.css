@@ -33,6 +33,19 @@
 .header h1 { flex: none; }
 .version { position: relative; flex: none; }
 .main .version button.quiet { padding: 6px 4px; font-size: 0.85rem; }
+/* A newer version: the button shivers every few seconds and sends out a ring. */
+.main .version button.newer { position: relative; background: var(--accent); color: var(--on-accent); }
+.main .version button.newer:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.newer:enabled { animation: shiver 4s ease-in-out infinite; }
+.newer:enabled::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: call 4s ease-out infinite; }
+.newer:hover, .newer:hover::before { animation-play-state: paused; }
+@keyframes shiver {
+  0%, 20%, 100% { transform: none; }
+  2%, 6%, 10%, 14% { transform: translateX(-2.5px) rotate(-3deg); }
+  4%, 8%, 12%, 16% { transform: translateX(2.5px) rotate(3deg); }
+}
+@keyframes call { 0%, 4% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent); } 32%, 100% { box-shadow: 0 0 0 13px transparent; } }
+@media (prefers-reduced-motion: reduce) { .newer:enabled, .newer:enabled::before { animation: none; } }
 .main .version button.turning { position: relative; opacity: 1; }
 .turning span { visibility: hidden; }
 .turning::after { content: ""; position: absolute; inset: 0; width: 1.15em; height: 1.15em; margin: auto; border: 2.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: wheel 0.8s linear infinite; }

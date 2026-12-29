@@ -76,7 +76,7 @@ export default function Eggs({ job }: { job: JobView }) {
 
   return (
     <div className={styles.eggs} ref={frame}>
-      <b className={styles.label}>백업 파일</b>
+      <b className={styles.label}>백업 파일{job.keep > 0 && job.method !== "sync" && <small>{`최대 ${job.keep}개`}</small>}</b>
       <svg viewBox={`0 0 ${eggs * 36} 40`} width={eggs * 36} height="40">
         {Array.from({ length: eggs }, (_, i) => (
           <g key={i} className={styles.place} transform={`translate(${18 + i * 36} 21)`} role="button" tabIndex={0} aria-expanded={picked === i} aria-label={`백업 알 ${i + 1}`}
