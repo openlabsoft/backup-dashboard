@@ -213,8 +213,8 @@ export default function Backups() {
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
-      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업 없음</p>}
       {jobs && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} />}
+      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업 없음</p>}
       <ul className={styles.list}>
         {jobs?.map((job) => {
           const busy = running(job.status);

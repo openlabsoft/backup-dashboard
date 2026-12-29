@@ -74,7 +74,6 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
   const gone = useRef<HTMLDivElement>(null);
   useShuffle(row, gone);
   const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{day.toLocaleDateString(language, { year: n < 2 && language !== "ko" ? undefined : "numeric", month: "numeric", day: "numeric" }).replace(/\.$/, "")}</span></>;
-  if (!jobs.some((j) => !j.draft)) return null;
   return (
     <section ref={frame} data-tour="queue" className={styles.queue} aria-labelledby="queue-title">
       <header className={styles.band}>
@@ -84,7 +83,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
         {next && <p>{next.state === "next" ? <>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</> : <>{WORD[next.state]} <b>{nameOf(next.job)}</b></>}</p>}
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
-      {!line.length && <p className={styles.none}>예정된 백업 없음</p>}
+      {!line.length && <div className={styles.none} />}
       {line.length > 0 && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
         {line.map(({ day, n, list: unsorted }, i) => {
           const list = sorted(unsorted);
