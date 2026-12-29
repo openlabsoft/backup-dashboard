@@ -30,7 +30,7 @@ export default function Add({ onPick }: { onPick: (type: JobType) => void }) {
 
   return (
     <div className={styles.add} ref={box}>
-      <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => setOpen(!open)}>+ 추가</button>
+      <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => setOpen(!open)}>+ 백업 추가</button>
       {open && (
         <div className={styles.pick}>
           {(Object.keys(TYPE_NAME) as JobType[]).map((type) => (

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { check } from "./cancel";
+import { fold } from "./platform";
 import type { Job } from "./types";
 import { left } from "./zip";
 
@@ -11,7 +12,7 @@ const DATED = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)$/;
 const DAY = 24 * 60 * 60 * 1000;
 
 type Kind = "folder" | "file" | "link";
-type Names = Map<string, { name: string; kind: Kind }>; // by the name in small letters: Windows does not tell them apart
+type Names = Map<string, { name: string; kind: Kind }>; // by the name as fold() writes it
 
 // Links are named as well: what they lead to was perhaps copied, and is not gone.
 export async function names(root: string, skip: string[] = []): Promise<Names> {
@@ -25,7 +26,7 @@ export async function names(root: string, skip: string[] = []): Promise<Names> {
       const kind = e.isDirectory() ? "folder" : e.isSymbolicLink() ? "link" : "file";
       if (kind !== "file" && left(skip, name)) continue;
       if (kind === "folder") folders.push(`${name}/`);
-      all.set(name.toLowerCase(), { name, kind });
+      all.set(fold(name), { name, kind });
     }
   }
   return all;

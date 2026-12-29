@@ -1,3 +1,4 @@
+import { forPc } from "./me";
 import { useState } from "react";
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -31,7 +32,7 @@ export default function Remote({ job, type }: { job: Job; type: "forgejo" | "git
               <label>SSH 포트 (비우면 22)<input name="port" type="number" min={1} max={65535} defaultValue={job.port} /></label>
               <label>컨테이너 이름 (도커로 설치했을 때만)<input {...container} /></label>
             </div>
-            <CheckField name="keyFile" defaultValue={job.keyFile} text="SSH 키 파일 위치 (비우면 이 PC의 기본 키)" example="예: C:\Users\이름\.ssh\id_ed25519 (비밀번호는 저장하지 않음)" use="file" />
+            <CheckField name="keyFile" defaultValue={job.keyFile} text="SSH 키 파일 위치 (비우면 이 PC의 기본 키)" example={forPc("예: C:\\Users\\이름\\.ssh\\id_ed25519 (비밀번호는 저장하지 않음)", "예: /home/이름/.ssh/id_ed25519 (비밀번호는 저장하지 않음)")} use="file" />
           </>
         )}
       <label key={`path ${via}`}>{type === "forgejo" ? "서버 안의 설정 파일 위치 (app.ini)" : "서버 안의 백업 폴더"}<input name="remotePath" defaultValue={same && job.remotePath ? job.remotePath : USUAL[type][via]} spellCheck={false} /></label>

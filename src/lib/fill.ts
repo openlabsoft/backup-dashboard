@@ -3,6 +3,7 @@ import path from "node:path";
 import { always, count, isCancel, stopped } from "./cancel";
 import { exec, NoSpace } from "./exec";
 import { giteaOff, hash, serviceState, startService, stopService } from "./gitea";
+import { isRoot, windows } from "./platform";
 import { answers, waitForAnswer } from "./perforce";
 import { backupGitlab, dumpForgejo } from "./remote";
 import { additive, COMMON, copy, STRICT } from "./robocopy";
@@ -50,8 +51,18 @@ export async function whileOff(job: Job, phase: Phase, mark: Mark, work: () => P
 // what changes all the time waits for the second round. That one looks at the exact times, so that nothing that changed just before is missed.
 const LIVE = {
   perforce: { files: ["db.*", "journal", "log", "monfile.mem", "p4diag_log*"], folders: ["server.locks"] },
-  gitea: { files: ["*.db", "*.db-wal", "*.db-shm", "*.db-journal", "*.log"], folders: ["data\\queues", "data\\sessions", "data\\indexers", "data\\tmp"] },
+  gitea: { files: ["*.db", "*.db-wal", "*.db-shm", "*.db-journal", "*.log"], folders: ["data/queues", "data/sessions", "data/indexers", "data/tmp"] },
 };
+
+// Started as root, p4d can leave files behind that the server itself may no longer open.
+async function giveBack(root: string) {
+  if (windows || !isRoot()) return;
+  const { uid, gid } = await fs.stat(path.join(root, "db.user"));
+  for (const e of await fs.readdir(root, { withFileTypes: true, recursive: false })) {
+    const at = path.join(root, e.name);
+    if ((e.isFile() || e.name === "server.locks") && (await fs.lstat(at)).uid === 0) await fs.chown(at, uid, gid);
+  }
+}
 
 // The server is off while the database and the last files are saved, so the two always belong together.
 export async function fillPerforce(job: Job, work: string, phase: Phase, mark: Mark) {
@@ -73,6 +84,7 @@ export async function fillPerforce(job: Job, work: string, phase: Phase, mark: M
   await whileOff(job, phase, mark, async () => {
     await phase("checkpoint");
     const dump = await exec(p4d, ["-r", job.source, "-z", "-jd", checkpoint], { timeout: CHECKPOINT_LIMIT });
+    await giveBack(job.source);
     if (dump.code !== 0) throw new Error(`체크포인트를 만들지 못했습니다: ${dump.output.slice(0, 200)}`);
     await phase("copy");
     await copyFiles();
@@ -86,7 +98,7 @@ export async function fillServer(job: Job, work: string, phase: Phase, mark: Mar
   const how = (flags: string[]) => (sync ? additive(flags) : flags);
   const { files, folders } = LIVE[job.type as keyof typeof LIVE];
   await phase("pre");
-  await copy(job, job.source, work, files, folders.map((f) => path.join(job.source, f)), how(COMMON), true).catch((e) => {
+  await copy(job, job.source, work, files, folders.map((f) => path.join(job.source, ...f.split("/"))), how(COMMON), true).catch((e) => {
     if (isCancel(e) || ranOut(e)) throw e;
   });
   await (job.type === "gitea" ? giteaOff : whileOff)(job, phase, mark, async () => {

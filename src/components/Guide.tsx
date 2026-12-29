@@ -58,7 +58,7 @@ export default function Guide({ onTour }: { onTour: (names: TourName[]) => void 
           </div>
           <h3 className={own.title}>처음 하는 순서</h3>
           <ol className={styles.steps}>
-            <li><b>추가</b><br />오른쪽 위의 추가를 누르고 백업할 것을 고릅니다.</li>
+            <li><b>백업 추가</b><br />오른쪽 위의 백업 추가를 누르고 백업할 것을 고릅니다.</li>
             {TOURS.card.slice(0, 3).map(({ title, text }) => <li key={title}><b>{title.slice(3)}</b><br />{text}</li>)}
           </ol>
           {PARTS.map(([title, lines]) => <section key={title} className={own.part}><h3 className={own.title}>{title}</h3><ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul></section>)}

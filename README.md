@@ -6,7 +6,9 @@
 
 Pick a time, and the dashboard takes it from there. Drop by now and then to watch: what was backed up and when, what comes next, and how far the current one is.
 
-**Backup Dashboard is made for repository servers: Perforce, SVN, Gitea, Forgejo and GitLab.** It backs each one up the way it needs, shows every step on one page, and tells you when something goes wrong. It runs on Windows and saves to a disk, a shared folder, Google Drive, Amazon S3, Microsoft Azure and [other places](#where-should-it-all-go).
+**Back up any folder, and repository servers the professional way.** Your documents, photos and projects work as they are. For Perforce, SVN, Gitea, Forgejo and GitLab it also knows how each server wants to be backed up.
+
+**Runs on Windows, macOS and Linux**, and saves to a disk, a shared folder or [nine clouds](#where-should-it-all-go), from Google Drive to Amazon S3. If something goes wrong, it tells you.
 
 **Free, at home and at work.** Open source under the MIT license.
 
@@ -14,34 +16,22 @@ Pick a time, and the dashboard takes it from there. Drop by now and then to watc
 
 ![The dashboard with example backups](docs/dashboard.png)
 
-## Install: once, step by step
-
-There is no .exe. You get the source and Node.js runs it, so you can read what the program does.
-
-1. **Install Node.js:** download the Windows installer (.msi) marked **LTS** from [nodejs.org](https://nodejs.org), run it and keep pressing **Next**. It has to be version 24 or newer.
-2. **Install Git:** get it from [git-scm.com](https://git-scm.com/download/win) and install it the same way. It downloads the program, and the update button in the dashboard uses it too.
-3. **Check:** open a new **Command Prompt** from the Start menu and type these two lines. Both should print a version number. A window that was open before the installation may not find them.
-   ```bat
-   node -v
-   git --version
-   ```
-4. **Download:** go to the folder where the program should live. `C:\Tools` is only an example.
-   ```bat
-   mkdir C:\Tools
-   cd /d C:\Tools
-   git clone https://github.com/openlabsoft/backup-dashboard
-   ```
-5. **Start:** double-click `start.cmd` in the new `backup-dashboard` folder. A window named `Backup dashboard` opens minimized in the taskbar. The first start downloads and builds what it needs and takes a few minutes; later starts are quick. Closing this window stops the program.
-6. **Open:** go to http://localhost:3011 in a browser on the same PC and choose the name and password of the administrator. If the page does not open, it is probably still building: look at the minimized window.
-7. **First backup:** press **+ Add**, choose what to back up and fill in the fields. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
-
-To start it with the PC, turn on autostart in the dashboard settings. To back up Perforce or Gitea, right-click `start.cmd` and choose **Run as administrator**: their services have to be stopped and started.
-
 ## Just tell Claude or Codex
 
-Works well together with Claude or Codex. Connect them over **MCP** and just ask: "Did last night's backups work?" or "Do a test run of Perforce."
+Connect once, then just ask: "Did last night's backups work?" or "Back up my documents now."
 
-Make a key in **Dashboard settings > MCP** and copy the line for your program. A key can look only, or also start and cancel backups. Settings, deleting and passwords stay with the page.
+**Let it do the installing.** Paste this into Claude Code or Codex on the PC:
+
+> Install https://github.com/openlabsoft/backup-dashboard on this PC and start it. Read AGENTS.md first.
+
+**Connect it to the dashboard.**
+
+1. Press **Connect MCP** under the title of the dashboard.
+2. Press **Make a key**. It can do everything below from the start; there is nothing to set.
+3. Copy the command for your program and run it once in a terminal. For Claude it looks like this:
+   ```sh
+   claude mcp add --transport http backup-dashboard http://localhost:3011/api/mcp --header "Authorization: Bearer YOUR_KEY"
+   ```
 
 Then say it like this:
 
@@ -50,37 +40,86 @@ Then say it like this:
 | See how things stand | "Did all backups go well yesterday?" |
 | See what comes next | "Which backups run next, and when?" |
 | Find out what went wrong | "Did any backup fail? Tell me why." |
-| Read the log | "Show me the last five Perforce backups with size and time." |
+| Read the log | "Show me the last five backups of my documents with size and time." |
 | Try it without saving | "Do a test run of the Gitea backup." |
-| Back up | "Back up Perforce now." |
+| Back up | "Back up my documents now." |
 | Stop | "Cancel the backup that is running." |
 | Automatic backups | "Switch off automatic backups for Gitea." |
 | Get a report | "Check every backup and sum up what I should look at." |
 
-Looking works with every key. The ones from the test run down to automatic backups need a key that may also start backups.
+Treat the key like a password. Changing settings, deleting and members stay with the page.
+
+## Install and start it yourself
+
+There is no .exe. You get the source and Node.js runs it, so you can read what the program does. It is the same on every system: install Node.js and Git, download, start.
+
+### Windows
+
+1. Install the **LTS** version of [Node.js](https://nodejs.org) (24 or newer) and [Git](https://git-scm.com/download/win). Keep pressing **Next**.
+2. Open a new **Command Prompt** and download the program. `C:\Tools` is only an example.
+   ```bat
+   mkdir C:\Tools
+   cd /d C:\Tools
+   git clone https://github.com/openlabsoft/backup-dashboard
+   ```
+3. Double-click `start.cmd` in the new folder. A window named `Backup dashboard` opens minimized in the taskbar; closing it stops the program.
+
+For Perforce or Gitea, right-click `start.cmd` and choose **Run as administrator**: their services have to be stopped and started.
+
+### macOS
+
+1. Install the **LTS** version of [Node.js](https://nodejs.org) (24 or newer). Git comes with `xcode-select --install`.
+2. Open **Terminal**, download and start:
+   ```sh
+   git clone https://github.com/openlabsoft/backup-dashboard
+   cd backup-dashboard
+   ./start.sh
+   ```
+
+Later a double-click on `start.command` does the same. If macOS does not let it read a folder, allow Terminal under **System Settings > Privacy & Security > Full Disk Access**. For Perforce or Gitea start it with `sudo ./start.sh`.
+
+### Linux
+
+1. Install Git and [Node.js](https://nodejs.org/en/download) 24 or newer. The version of your distribution can be older: check with `node -v`.
+2. Download and start:
+   ```sh
+   git clone https://github.com/openlabsoft/backup-dashboard
+   cd backup-dashboard
+   ./start.sh
+   ```
+
+A server without a desktop is fine: open the page from another PC, at the address of the server. For Perforce or Gitea, and to read the files of other accounts, start it with `sudo ./start.sh`. Services are stopped and started through systemd.
+
+### Then, on every system
+
+1. The first start downloads and builds what it needs and takes a few minutes.
+2. Open http://localhost:3011 **on the same PC** and choose the name and password of the administrator. On a server without a desktop, run `ssh -L 3011:localhost:3011 you@server` on your own PC and open the same address there.
+3. Press **+ Add backup**, choose what to back up and fill in the fields. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
+4. Leave **Start with the PC** ticked: without it there are no automatic backups after the PC was switched off and on. Windows asks for permission once.
 
 ## Does this sound like you?
 
-- You **run your own Perforce, SVN, Gitea, Forgejo or GitLab**, at home, in a small team or in a company.
-- You back up **by hand** and sometimes forget.
-- You are **not sure that your backup could really be restored**.
-- You want to know **right away when a backup fails**, on your phone or in the team chat.
+- You back up your folders **by hand** and sometimes forget.
 - You want a copy **outside the building**, in the cloud you already use.
+- You want to know **right away when a backup fails**, on your phone or in the team chat.
+- You are **not sure that your backup could really be restored**.
+- You **run your own Perforce, SVN, Gitea, Forgejo or GitLab**, at home, in a small team or in a company.
 - You work with **big game or art files** and do not want the server off for hours.
 
-## Repositories are its thing
+## What can it back up?
 
-Copying the folder of a running server often gives a backup that cannot be restored: the database and the files no longer match. This dashboard knows each server and backs it up the way that server needs.
+Any folder. And for repository servers it goes further: copying the folder of a running server often gives a backup that cannot be restored, because the database and the files no longer match. So it backs up each one the way it needs.
 
-| Server | What it does for you |
+| What | What it does for you |
 |---|---|
+| **Any folder** | Copies it as it is and next time only what changed, packs it into one .zip file, or keeps one copy equal to the original |
 | **Perforce** | Copies most files while the server is on, stops it only for the checkpoint and what changed since, starts it again and checks the checkpoint for damage |
 | **SVN** | Uses `svnadmin` to copy or dump every repository while people keep working |
 | **Gitea** | Runs `gitea dump` with the service stopped, starts it again and waits until it answers |
 | **Forgejo** | Runs `forgejo dump` in Docker or over SSH and brings the file here |
 | **GitLab** | Runs `gitlab-backup` and adds the settings and secrets, without which it cannot be restored |
 
-Each card also tells you, step by step, how to restore that server. Plain folders work too.
+Each card also tells you, step by step, how to restore it.
 
 ## Where should it all go?
 
@@ -88,7 +127,7 @@ Choose the place for each backup by itself.
 
 | Place | What you need |
 |---|---|
-| **Disk or shared folder** | A path such as `E:\Backup` or `\\server\backup` |
+| **Disk or shared folder** | A path such as `E:\Backup`, `\\server\backup` or `/mnt/backup` |
 | **Google Drive** | An OAuth client of your own and the address of a folder |
 | **Amazon S3** | A bucket and an access key |
 | **Microsoft Azure** | A container in a storage account (Blob Storage) and the account key |
@@ -136,7 +175,7 @@ Choose the place for each backup by itself.
 - **Perforce and Gitea stop for part of the backup** and are started again, also when the backup fails. SVN, Forgejo and GitLab stay on.
 - **Sync** keeps one copy equal to the original. Deleted files are kept for some days, deleted too, or left, as you choose. There is no older version to go back to.
 - **Copy and .zip of Gitea** work only with SQLite and when everything is inside the Gitea folder. Otherwise use the dump.
-- SSH signs in with a key only. That account must be able to use `sudo` without a password.
+- Forgejo and GitLab can run on this PC or on another one. SSH signs in with a key only. That account must be able to use `sudo` without a password.
 
 ## Languages
 
@@ -147,12 +186,13 @@ The language of the notices is chosen separately in **Dashboard settings > Notic
 ## Good to know
 
 - **The program has to be running for backups to happen.** Switch on **Dashboard settings > Autostart** to start it with the PC, before anyone signs in, and restart the PC once.
-- Started that way it runs as the system account. It may not reach shared folders of other PCs or drives such as `G:`, and since it cannot open a folder window, the folder buttons copy the address instead.
+- On Windows it then runs as the system account. It may not reach shared folders of other PCs or drives such as `G:`, and since it cannot open a folder window, the page offers to copy the address instead.
 - For one minute after a start no backup begins, so that servers and the network are ready.
-- **Other PCs and phones** can open the page at the address shown in **Dashboard settings > Sign in**. Nobody sees anything before signing in. Allow the port in the Windows firewall.
+- **Other PCs and phones** can open the page at the address shown in **Dashboard settings > Sign in**. Nobody sees anything before signing in. Allow the port in the firewall of the PC.
 - The page uses http without encryption. **Use it only in your own network and do not open the port to the internet.**
 - Whoever may change settings can back up any folder of this PC and choose programs to run. Give that only to people you trust.
-- Forgot the administrator password? Run `reset-login.cmd` in the program folder and reload the page. Everything else stays.
+- Forgot the administrator password? Run `reset-login.cmd` (`./reset-login.sh` on macOS and Linux) in the program folder and reload the page. Everything else stays.
+- **On macOS and Linux** the owner and the rights of files are kept when the dashboard runs with `sudo` and the disk supports it. A .zip file and an upload to a cloud hold the files without their owner and without symbolic links.
 - The port is in `settings.json`. Restart after changing it.
 
 ## Update: one button
@@ -192,4 +232,4 @@ React and Vite in `src/components`, NestJS in `src/server`, the backups themselv
 
 ---
 
-<sub>This is a beta. Some parts have been tested a lot, others only a little; Amazon S3, Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2 were tested only with test servers, and the Slack, Discord, Telegram and Teams notices have not yet been tried with the real services. Before you rely on it, do a test run and restore one backup to be sure. If a feature does not work for you, you are welcome to ask an AI such as Claude to fix it in your copy. We would be grateful for your feedback too: press Report a problem at the top of the dashboard or open an [issue](https://github.com/openlabsoft/backup-dashboard/issues). The marks of the storage services come from [Simple Icons](https://simpleicons.org); the trademarks belong to their owners.</sub>
+<sub>This is a beta. Some parts have been tested a lot, others only a little; Windows is the most used, Linux was tested with trial backups, macOS has not been tried on a real Mac yet; Amazon S3, Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2 were tested only with test servers, and the Slack, Discord, Telegram and Teams notices have not yet been tried with the real services. Before you rely on it, do a test run and restore one backup to be sure. If a feature does not work for you, you are welcome to ask an AI such as Claude to fix it in your copy. We would be grateful for your feedback too: press Report a problem at the top of the dashboard or open an [issue](https://github.com/openlabsoft/backup-dashboard/issues). The marks of the storage services come from [Simple Icons](https://simpleicons.org); the trademarks belong to their owners.</sub>

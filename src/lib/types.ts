@@ -167,3 +167,5 @@ export type JobView = Job & {
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
   log: LogEntry[]; // newest first
 };
+
+export type System = "windows" | "mac" | "linux"; // what the PC with the dashboard runs

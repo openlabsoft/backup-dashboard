@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cloudName, inCloud, needsTemp } from "@/lib/steps";
 import type { JobStatus, JobType, JobView } from "@/lib/types";
 import Activity from "./Activity";
 import Add from "./Add";
@@ -13,9 +12,8 @@ import { Sign } from "./Icon";
 import JobForm, { TYPE_NAME } from "./JobForm";
 import { useLive } from "./live";
 import Log, { All } from "./Log";
-import { may, me } from "./me";
+import { may } from "./me";
 import Preferences from "./Preferences";
-import { copy, PASTE } from "./copy";
 import { morph } from "./morph";
 import Eggs from "./Eggs";
 import { trouble } from "./trouble";
@@ -26,9 +24,12 @@ import Remove from "./Remove";
 import Restore from "./Restore";
 import { tori } from "./fairy";
 import Title from "./Title";
+import Stay from "./Stay";
+import Together from "./Together";
 import Tori from "./Tori";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
+import Where, { type Place } from "./Where";
 import Version from "./Version";
 
 const POP = 900; // ms, a little longer than .pop in the styles
@@ -143,15 +144,9 @@ export default function Backups() {
     setHint({ id: job.id, text, draft: true });
     tori.hint(document.querySelector(`[id="${job.id}"] [data-settings]`));
   }
-  // Shows where the backups are kept, in Windows Explorer on this PC. Google Drive is a link instead.
-  // Where no window can be opened (another device, or a dashboard that started with the PC) the button copies the address.
-  async function openPlace(job: JobView, which: "save" | "source" | "temp") {
-    const folder = { save: job.drive?.s3 ? job.drive.folder : job.dest, source: job.source, temp: job.tempDir }[which];
-    if (!folder) return needsSettings(job, "폴더를 열");
-    if (!me.opens || (which === "save" && job.drive)) {
-      const name = { save: job.drive ? cloudName(job.drive) : "저장할 위치", source: "백업 폴더", temp: "중간 저장 폴더" }[which];
-      return setHint({ id: job.id, text: (await copy(folder)) ? (which === "save" && job.drive ? `${name} 주소를 복사했습니다: ${folder}` : `${name} ${PASTE}`) : `${name} 주소: ${folder}`, draft: false });
-    }
+  // Shows a folder of a backup in a window on this PC.
+  async function openPlace(job: JobView, which: Place) {
+    const folder = { save: job.dest, source: job.source, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true });
     if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더가 아직 없습니다." ? "저장 위치가 아직 없습니다. 첫 백업 때 만들어집니다." : `폴더를 열지 못했습니다. ${text}`, draft: false });
   }
@@ -191,11 +186,13 @@ export default function Backups() {
     <>
     <main className={styles.main}>
       <header className={styles.header}>
-        <div className={styles.brand}>
-          <div>
-            <Title />
-            <Version busy={!!jobs?.some((j) => running(j.status))} updating={updating} onUpdating={setUpdating} />
-          </div>
+        <div className={styles.top}>
+          <Title />
+          <Version busy={!!jobs?.some((j) => running(j.status))} updating={updating} onUpdating={setUpdating} />
+          {jobs && <Activity jobs={jobs} acts={acts} />}
+        </div>
+        <Together notify={notify} />
+        <div className={styles.tools}>
           <div className={styles.bar}>
             {jobs && may("delete") && <Trash trash={trash} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={() => quietly("DELETE", "/api/jobs/trash/all")} />}
             <Preferences notify={notify} waiting={waiting} />
@@ -203,12 +200,12 @@ export default function Backups() {
             <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 글을 남깁니다. 누구나 볼 수 있으니 비밀번호나 주소는 적지 마세요."><Sign of="tell" />문제 알리기</a>
           </div>
+          {may("edit") && <Add onPick={add} />}
         </div>
-        {jobs && <Activity jobs={jobs} acts={acts} />}
-        {may("edit") && <Add onPick={add} />}
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
-      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업이 없습니다. + 추가를 눌러 등록하세요.</p>}
+      {may("admin") && <Stay />}
+      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업이 없습니다. + 백업 추가를 눌러 등록하세요.</p>}
       {jobs && <Queue jobs={jobs} />}
       <ul className={styles.list}>
         {jobs?.map((job) => {
@@ -221,9 +218,6 @@ export default function Backups() {
           const open = here && !folding;
           const short = brief !== turned.includes(job.id) && !here && hint?.id !== job.id;
           const fresh = job.draft && !job.log.length;
-          const place = job.drive?.folder.startsWith("https://")
-            ? <a href={job.drive.folder} target="_blank" rel="noopener noreferrer"><Sign of="open" />구글 드라이브 열기</a>
-            : may("edit") && <button type="button" aria-disabled={!job.dest && !job.drive?.folder} onClick={() => openPlace(job, "save")}><Sign of={me.opens && !job.drive ? "open" : "copy"} />{job.drive ? inCloud("구글 드라이브 주소 복사", job.drive) : me.opens ? "저장할 위치 열기" : "저장할 위치 주소 복사"}</button>;
           return (
             <li key={job.id} id={job.id} data-kind={job.type} className={card} inert={leaving.includes(job.id)}>
               <div className={styles.badges}>
@@ -255,15 +249,9 @@ export default function Backups() {
                     {!fresh && <button aria-haspopup="dialog" onClick={() => setRestoring(job)}><Sign of="restore" />되살리는 방법</button>}
                   </div>
                 </div>
-                {(may("edit") || place) && <div className={styles.row}>
-                  <div className={styles.set}>
-                    {may("edit") && job.type !== "forgejo" && job.type !== "gitlab" && <button type="button" aria-disabled={!job.source} onClick={() => openPlace(job, "source")}><Sign of={me.opens ? "folder" : "copy"} />{me.opens ? "백업 폴더 열기" : "백업 폴더 주소 복사"}</button>}
-                    {may("edit") && needsTemp(job) && <button type="button" aria-disabled={!job.tempDir} onClick={() => openPlace(job, "temp")}><Sign of={me.opens ? "folder" : "copy"} />{me.opens ? "중간 저장 폴더 열기" : "중간 저장 폴더 주소 복사"}</button>}
-                    {place}
-                  </div>
-                </div>}
               </div>
               <Info job={job} />
+              <Where job={job} onOpen={(which) => openPlace(job, which)} />
               {bad && <Faults problems={checks[job.id].problems!} onOpen={open ? undefined : () => show(job)} />}
               <Progress job={job} />
               {fresh ? <Todo job={job} /> : <Log job={job} />}

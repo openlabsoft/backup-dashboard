@@ -1,3 +1,4 @@
+import { forPc, me } from "./me";
 import { useRef, useState } from "react";
 import type { Drive, Job, JobType, S3 } from "@/lib/types";
 import { CLOUDS, inCloud, onlyFiles } from "@/lib/steps";
@@ -119,10 +120,10 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
         </select>
       </label>
-      <p className={styles.soft}>{drive || kind ? inCloud("PC가 잠긴 화면이거나 윈도우에 로그인하지 않았어도 구글 드라이브에 바로 올립니다.", cloud)
-        : "잠긴 화면에서도 구글 드라이브에 백업하려면 구글 드라이브 API를 고르세요. G: 같은 구글 드라이브 폴더는 윈도우에 로그인해야 열려서, 자동으로 켜진 대시보드는 쓰지 못할 수 있습니다."}</p>
+      <p className={styles.soft}>{drive || kind ? inCloud(forPc("PC가 잠긴 화면이거나 윈도우에 로그인하지 않았어도 구글 드라이브에 바로 올립니다.", "이 프로그램이 켜져 있으면 구글 드라이브에 바로 올립니다."), cloud)
+        : forPc("잠긴 화면에서도 구글 드라이브에 백업하려면 구글 드라이브 API를 고르세요. G: 같은 구글 드라이브 폴더는 윈도우에 로그인해야 열려서, 자동으로 켜진 대시보드는 쓰지 못할 수 있습니다.", "디스크나 연결해 둔 공유 폴더에 저장합니다. 클라우드에 바로 올리려면 여기서 고르세요.")}</p>
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text="저장할 위치" example="예: E:\백업\이름" defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text="저장할 위치" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
       <div className={styles.fields} hidden={!drive} ref={box}>
         <Guide url={GOOGLE_GUIDE} />

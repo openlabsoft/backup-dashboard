@@ -2,11 +2,11 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { commit, sleep } from "./cancel";
-import { exec } from "./exec";
 import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, stamp, whileOff, zipStamp } from "./fill";
 import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
-import { additive, COMMON, copy, dropSkipped, robocopySkip } from "./robocopy";
+import { exe } from "./platform";
+import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder } from "./robocopy";
 import { folderSize } from "./status";
 import { dump, hotcopy } from "./svn";
 import { clear, dropper, MIRROR, names, tidy } from "./sync";
@@ -48,7 +48,7 @@ async function runZip(job: Job, phase: Phase, mark: Mark): Promise<Done> {
     await fs.rm(work, { force: true }).catch(console.error);
     throw e;
   }
-  const start = job.type === "perforce" ? "perforce" : job.type === "gitea" ? job.prefix ?? "gitea" : path.win32.basename(job.source) || "folder"; // a whole drive has no name
+  const start = job.type === "perforce" ? "perforce" : job.type === "gitea" ? job.prefix ?? "gitea" : path.basename(job.source) || "folder"; // a whole drive has no name
   return keepZip(job, marker, work, start, phase, print);
 }
 
@@ -105,7 +105,7 @@ async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const mirror = path.join(job.dest, MIRROR);
   let print: string | undefined;
   if (job.type === "svn") {
-    if (!existsSync(job.program)) throw new Error(`svnadmin.exe가 없습니다: ${job.program}`);
+    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없습니다: ${job.program}`);
     await phase("diff");
     print = `sync ${await fingerprint(job.source, [])}`;
     if (marker.synced && marker.print === print && existsSync(mirror)) return { message: UNCHANGED };
@@ -209,12 +209,11 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
 
   if (job.type === "folder") await phase("diff");
   if (job.type === "folder" && newest && !newest.endsWith(".zip") && !unfinished) {
-    const { code } = await exec("robocopy.exe", [job.source, path.join(job.dest, newest), ...COMMON, "/L", "/R:0", "/W:0", "/NJH", "/NJS", ...(skip.length ? ["/XD", ...skip] : [])]);
-    if (code === 0) return { message: UNCHANGED };
+    if (await sameFolder(job.source, path.join(job.dest, newest), skip)) return { message: UNCHANGED };
   }
   let print: string | undefined;
   if (job.type === "svn") {
-    if (!existsSync(job.program)) throw new Error(`svnadmin.exe가 없습니다: ${job.program}`);
+    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없습니다: ${job.program}`);
     await phase("diff");
     print = `${job.method} ${await fingerprint(job.source, [])}`;
     if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않았습니다." };

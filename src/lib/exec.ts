@@ -6,7 +6,7 @@ import { Cancelled, check, count, signal } from "./cancel";
 
 export type Result = { code: number; output: string };
 
-export const exec = (file: string, args: string[], options: { cwd?: string; timeout?: number } = {}) =>
+export const exec = (file: string, args: string[], options: { cwd?: string; timeout?: number; uid?: number; gid?: number; env?: NodeJS.ProcessEnv } = {}) =>
   new Promise<Result>((done, no) => {
     check();
     const stop = signal();

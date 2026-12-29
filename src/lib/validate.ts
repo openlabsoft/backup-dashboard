@@ -1,4 +1,5 @@
 import path from "node:path";
+import { exe, fold, windows } from "./platform";
 import { CLOUDS, needsTemp, onlyFiles, signsIn } from "./steps";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
 
@@ -13,12 +14,17 @@ export const isRemote = (type: JobType) => type === "forgejo" || type === "gitla
 const SOURCE: Partial<Record<JobType, string>> = { folder: "백업할 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더" };
 // The first is the one used when nothing was chosen.
 const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["hotcopy", "sync", "dump"], gitea: ["dump", "copy", "sync", "zip"] };
-const PROGRAM = { perforce: "p4d.exe", svn: "svnadmin.exe" } as const;
-const key = (p: string) => `${p.toLowerCase().replace(/\\+$/, "")}\\`;
+const PROGRAM = { perforce: exe("p4d"), svn: exe("svnadmin") } as const;
+const key = (p: string) => (windows ? `${p.toLowerCase().replace(/\\+$/, "")}\\` : `${fold(p).replace(/\/+$/, "")}/`);
 
 export function folder(value: unknown, label: string): string {
   const text = typeof value === "string" ? value.trim().replace(/^"|"$/g, "") : "";
   if (!text) throw new Error(`${after(label, "을", "를")} 입력하세요.`);
+  if (!windows) {
+    const p = path.posix.normalize(text);
+    if (!p.startsWith("/") || /[\0-\x1f]/.test(p)) throw new Error(`${after(label, "은", "는")} /폴더/이름 형식의 전체 경로여야 합니다.`);
+    return p === "/" ? p : p.replace(/\/+$/, "");
+  }
   const p = path.win32.normalize(text);
   if (!/^([a-z]:\\|\\\\[^\\?.][^\\]*\\[^\\]+)/i.test(p) || /[<>"|?*\0]/.test(p)) {
     throw new Error(`${after(label, "은", "는")} D:\\폴더 또는 \\\\PC이름\\폴더 형식의 전체 경로여야 합니다.`);
@@ -159,7 +165,7 @@ function giteaFields(b: Record<string, unknown>, others: Job[], gaps: Gaps) {
 function serviceField(b: Record<string, unknown>, gaps: Gaps) {
   const service = text(b.service);
   if (!service) gaps.found = true;
-  if (service.length > 256 || /[\\/"\0]/.test(service)) throw new Error("서비스 이름이 올바르지 않습니다.");
+  if (service.length > 256 || /[\\/"\0]|^-/.test(service)) throw new Error("서비스 이름이 올바르지 않습니다.");
   return { service };
 }
 
@@ -229,8 +235,8 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   else if (address) checkAddress(address);
   const wanted = type === "perforce" || type === "svn" ? PROGRAM[type] : undefined;
   const program = type === "folder" || remote || method === "zip" || method === "copy" || (method === "sync" && type !== "svn") ? "" : fill(b.program, "", () => folder(b.program, `${wanted ?? "실행 파일"} 위치`));
-  if (type === "gitea" && program && !/\.exe$/i.test(program)) throw new Error("Gitea 실행 파일(.exe)의 전체 경로를 입력하세요.");
-  if (wanted && program && path.win32.basename(program).toLowerCase() !== wanted) throw new Error(`${wanted} 파일의 전체 경로를 입력하세요.`);
+  if (windows && type === "gitea" && program && !/\.exe$/i.test(program)) throw new Error("Gitea 실행 파일(.exe)의 전체 경로를 입력하세요.");
+  if (wanted && program && fold(path.basename(program)) !== wanted) throw new Error(`${wanted} 파일의 전체 경로를 입력하세요.`);
   if (source && dest && (key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
     throw new Error("백업할 폴더와 저장할 위치는 서로 안에 들어 있을 수 없습니다.");
   }

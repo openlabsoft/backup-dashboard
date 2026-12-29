@@ -1,12 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { check, count } from "./cancel";
+import { copyFolder, copyTree } from "./copytree";
 import { exec, NoSpace } from "./exec";
+import { windows } from "./platform";
 import { dataDir } from "./store";
 import { left } from "./zip";
 import type { Job } from "./types";
 
-// Copies folders with robocopy, which comes with Windows.
+// Copies folders with robocopy, which comes with Windows. Elsewhere copytree.ts does it.
 export const STRICT = ["/MIR", "/XJ", "/NP", "/NDL", "/NFL"];
 export const COMMON = [...STRICT, "/FFT"]; // two seconds of difference are none: some disks do not know better
 export const additive = (how: string[]) => how.map((one) => (one === "/MIR" ? "/E" : one)); // leaves alone what is no longer in the original
@@ -47,6 +49,7 @@ function logReader(log: string, seen: (bytes: number) => void) {
 // robocopy exit codes: 0-7 = success, 8 or more = some files were not copied.
 // `ahead`: looks first how much there is to copy, for the page. Not while a server is off, where that would only take time.
 export async function copy(job: Job, from: string, to: string, skipFiles: string[] = [], skipFolders: string[] = [], how = COMMON, ahead = false) {
+  if (!windows) return copyFolder(from, to, skipFiles, skipFolders, how, ahead);
   const logDir = path.join(dataDir, "logs");
   await fs.mkdir(logDir, { recursive: true });
   const log = path.join(logDir, `${job.id}.log`); // last run only
@@ -68,7 +71,16 @@ export async function copy(job: Job, from: string, to: string, skipFiles: string
   throw new Error(`복사하지 못한 파일이 있습니다. ${why.join(" / ")}`.trim());
 }
 
-export const robocopySkip = (job: Job) => (job.skip ?? []).map((s) => (s.includes("\\") ? path.join(job.source, s) : s));
+export const robocopySkip = (job: Job) => (job.skip ?? []).map((s) => (s.includes("\\") ? path.join(job.source, ...s.split("\\")) : s));
+
+// Whether a copy would change nothing.
+export async function sameFolder(from: string, to: string, skipFolders: string[]) {
+  if (!windows) {
+    const { copied, extra } = await copyTree(from, to, { how: COMMON, skipFiles: [], skipFolders, list: true });
+    return !copied && !extra;
+  }
+  return (await exec("robocopy.exe", [from, to, ...COMMON, "/L", "/R:0", "/W:0", "/NJH", "/NJS", ...(skipFolders.length ? ["/XD", ...skipFolders] : [])])).code === 0;
+}
 
 // robocopy leaves a folder that is left out alone, also when an older backup that is being updated still has it.
 export async function dropSkipped(work: string, skip: string[]) {

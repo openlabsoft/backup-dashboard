@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
 import { cloudName, signsIn } from "./steps";
+import { diskOf } from "./platform";
 import { shared } from "./store";
 import { MIRROR } from "./sync";
 import { isRemote } from "./validate";
@@ -22,7 +23,7 @@ async function look(job: Job): Promise<Probe> {
   if (job.drive && !job.drive.s3 && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
   if (job.drive) return { sourceOk: isRemote(job.type) || await isFolder(job.source), destOk: true, count: null, free: null };
   const remote = isRemote(job.type); // tested on the page, and by the backup itself
-  const root = path.win32.parse(job.dest).root;
+  const root = diskOf(job.dest);
   const [sourceOk, destExists, rootOk] = await Promise.all([remote || isFolder(job.source), isFolder(job.dest), isFolder(root)]);
   let count = 0;
   let free: number | null = null;

@@ -6,18 +6,19 @@ import CheckField from "./CheckField";
 import ServiceField from "./ServiceField";
 import Remote from "./Remote";
 import Gone from "./Gone";
+import { exe, forPc, me } from "./me";
 import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
 import styles from "./Backups.module.css";
 
 // In the order of the menu.
 export const TYPE_NAME: Record<JobType, string> = { gitea: "Gitea", perforce: "퍼포스", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN", folder: "일반 폴더" };
 
-const SOURCE = {
-  folder: { label: "백업할 폴더", example: "예: D:\\폴더 또는 \\\\PC이름\\폴더" },
-  perforce: { label: "서버 데이터 폴더", example: "예: D:\\폴더 (db.user 파일이 있는 곳)" },
-  svn: { label: "SVN 저장소 폴더", example: "예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)" },
-  gitea: { label: "Gitea 폴더", example: "예: D:\\Gitea (custom, data 폴더가 있는 곳)" },
-};
+const source = () => ({
+  folder: { label: "백업할 폴더", example: forPc("예: D:\\폴더 또는 \\\\PC이름\\폴더", "예: /home/이름/폴더") },
+  perforce: { label: "서버 데이터 폴더", example: forPc("예: D:\\폴더 (db.user 파일이 있는 곳)", "예: /opt/perforce/root (db.user 파일이 있는 곳)") },
+  svn: { label: "SVN 저장소 폴더", example: forPc("예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)", "예: /srv/svn (저장소 하나 또는 여러 개가 들어 있는 폴더)") },
+  gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
+});
 
 // The first is what a new one starts with. `update`: a full set of backups is kept by updating the oldest one.
 const METHODS = {
@@ -137,22 +138,22 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         </div>
         <div className={styles.group}>
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
-          {type === "svn" && <CheckField name="program" text="svnadmin.exe 위치" example="예: C:\Program Files\VisualSVN Server\bin\svnadmin.exe" defaultValue={job.program} use="svnadmin" />}
+          {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
           {type === "perforce" && (
             <div className={styles.pair}>
               <CheckField name="address" text="서버 주소" example="예: localhost:1666" defaultValue={job.address} use="address" />
-              <ServiceField value={job.service} of="퍼포스" example="예: Perforce" />
+              <ServiceField value={job.service} of="퍼포스" example={forPc("예: Perforce", me.system === "mac" ? "예: com.perforce.p4d" : "예: p4d")} />
             </div>
           )}
-          {type === "perforce" && <div hidden={method !== "checkpoint"}><CheckField name="program" text="p4d.exe 위치" example="예: C:\Program Files\Perforce\Server\p4d.exe" defaultValue={job.program} use="p4d" /></div>}
-          {type === "gitea" && <div hidden={method !== "dump"}><CheckField name="program" text="실행 파일 위치" example="예: D:\Gitea\gitea-28.4.0-windows-amd64.exe" defaultValue={job.program} use="program" /></div>}
-          {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={SOURCE[type].label} example={SOURCE[type].example} defaultValue={job.source} use={type} />}
+          {type === "perforce" && <div hidden={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} example={forPc("예: C:\\Program Files\\Perforce\\Server\\p4d.exe", "예: /opt/perforce/sbin/p4d")} defaultValue={job.program} use="p4d" /></div>}
+          {type === "gitea" && <div hidden={method !== "dump"}><CheckField name="program" text="실행 파일 위치" example={forPc("예: D:\\Gitea\\gitea-28.4.0-windows-amd64.exe", "예: /usr/local/bin/gitea")} defaultValue={job.program} use="program" /></div>}
+          {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={source()[type].label} example={source()[type].example} defaultValue={job.source} use={type} />}
           {type === "folder" && <label><Caption text="뺄 폴더 (없으면 비워 둠)" example="예: Intermediate, DerivedDataCache, Content\임시 (쉼표로 나눔. 이름만 적으면 그 이름의 폴더를 모두 뺌)" /><input name="skip" defaultValue={job.skip?.join(", ")} spellCheck={false} /></label>}
           {type === "gitea" && (
             <>
-              <CheckField name="configFile" text="설정 파일 위치" example="예: D:\Gitea\custom\conf\app.ini" defaultValue={job.configFile} use="file" />
+              <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" />
               <div className={styles.pair}>
-                <ServiceField value={job.service} of="Gitea" example="예: gitea" />
+                <ServiceField value={job.service} of="Gitea" example={forPc("예: gitea", me.system === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
                 <CheckField name="healthUrl" text="상태 확인 주소" example="예: http://localhost:3100/api/healthz" defaultValue={job.healthUrl} use="health" />
               </div>
               <div>
@@ -163,7 +164,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         </div>
         <div hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
           <div className={styles.group}>
-            <CheckField name="tempDir" text="중간 저장 폴더" example="예: D:\중간저장" defaultValue={job.tempDir} use="save" />
+            <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
             <div className={styles.about}>
               <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
               <ul>

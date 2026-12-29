@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { MARKER } from "./status";
+import { diskThere, fold } from "./platform";
 import { read } from "./store";
 import { MIRROR } from "./sync";
 import type { Job } from "./types";
@@ -16,6 +17,7 @@ const madeAt = (name: string) => (name.match(/\d{8}-\d{6}(?=\.zip$)/)?.[0] ?? na
 export type Marker = { jobId: string; type: string; source: string; snapshots: string[]; synced?: boolean; print?: string; of?: string }; // synced: there is a finished one that is kept equal; print: what the folder looked like for the backup named in `of`
 
 export async function openDest(job: Job): Promise<Marker> {
+  if (!diskThere(job.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없습니다.");
   await fs.mkdir(job.dest, { recursive: true }).catch((e: NodeJS.ErrnoException) => {
     throw new Error(`저장할 위치를 열 수 없습니다: ${job.dest} (${e.code})`);
   });
@@ -38,7 +40,7 @@ export async function readDest(job: Job): Promise<Marker> {
   const marker = JSON.parse(text) as Marker;
   if (marker.jobId !== job.id) {
     // A deleted and re-added backup may take over its own old folders, nobody else's.
-    const same = marker.type === job.type && marker.source.toLowerCase() === job.source.toLowerCase();
+    const same = marker.type === job.type && fold(marker.source) === fold(job.source);
     if (!same || (await read()).jobs.some((j) => j.id === marker.jobId)) throw new Error("저장할 위치를 다른 백업이 쓰고 있습니다.");
   }
   marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && existsSync(path.join(job.dest, s))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));

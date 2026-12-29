@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { windows } from "./platform";
 import { dataDir, read, shared } from "./store";
 import type { VersionView } from "./types";
 
@@ -54,7 +55,7 @@ export async function version(now = false): Promise<VersionView> {
 
 // Takes the new code, then ends the program; run.mjs builds it and starts again.
 export async function update() {
-  if (process.env.BACKUP_RESTART !== "yes") throw new Error("start.cmd로 켠 프로그램에서만 버전업할 수 있습니다.");
+  if (process.env.BACKUP_RESTART !== "yes") throw new Error(`${windows ? "start.cmd" : "start.sh"}로 켠 프로그램에서만 버전업할 수 있습니다.`);
   if (shared.updating) throw new Error("이미 버전업하는 중입니다.");
   shared.updating = true; // no backup begins from here on
   try {

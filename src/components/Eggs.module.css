@@ -1,4 +1,5 @@
-.eggs { margin-block: -4px; margin-inline-end: auto; }
+.eggs { display: flex; align-items: center; gap: 12px; margin-block: -4px; margin-inline-end: auto; }
+.label { color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; white-space: nowrap; }
 .eggs svg { display: block; overflow: visible; }
 .place { cursor: pointer; outline: none; }
 .place:focus-visible .shell { stroke: var(--accent); stroke-width: 2.5; }

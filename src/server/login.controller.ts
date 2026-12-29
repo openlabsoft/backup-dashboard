@@ -2,6 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Pos
 import type { Request, Response } from "express";
 import { addKey, changePassword, isFirst, isHere, keysOf, lookForgotten, member, members, noCookie, reachView, removeKey, removeMember, setLevel, setReach, signIn, signUp } from "../lib/login";
 import { canOpen } from "../lib/folder";
+import { system } from "../lib/platform";
 
 @Controller("api")
 export class LoginController {
@@ -9,7 +10,7 @@ export class LoginController {
   async look(@Req() req: Request) {
     await lookForgotten();
     const who = member(req);
-    return { first: isFirst(req), ...(who && { me: { name: who.name, level: who.level, here: isHere(req), opens: isHere(req) && canOpen() } }) };
+    return { first: isFirst(req), ...(who && { me: { name: who.name, level: who.level, here: isHere(req), opens: isHere(req) && canOpen(), system } }) };
   }
 
   @Post("login")

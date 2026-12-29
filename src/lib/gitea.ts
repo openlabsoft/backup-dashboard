@@ -7,6 +7,8 @@ import { createInterface } from "node:readline";
 import { pipeline } from "node:stream/promises";
 import { always, check, count, signal, sleep, stopped } from "./cancel";
 import { exec, NoSpace } from "./exec";
+import { fold, isRoot, windows } from "./platform";
+import { unixControl, unixState } from "./services";
 import type { Job, StepId } from "./types";
 import { checkHealthUrl, text } from "./validate";
 import { readZip, zipFolder } from "./zip";
@@ -19,6 +21,7 @@ const NOT_FOUND = 1060;
 type Phase = (step: StepId) => Promise<void>;
 
 export async function serviceState(name: string): Promise<string> {
+  if (!windows) return unixState(name);
   const { code, output } = await exec("sc.exe", ["query", name]);
   if (code === NOT_FOUND) throw new Error(`서비스를 찾을 수 없습니다: ${name}`);
   // The label before the colon can be translated, the state name is not.
@@ -31,13 +34,14 @@ export async function serviceState(name: string): Promise<string> {
 export async function testService(value: unknown): Promise<string> {
   const name = text(value);
   if (!name) throw new Error("서비스 이름을 입력하세요.");
-  if (name.length > 256 || /[\\/"\0]/.test(name)) throw new Error("서비스 이름이 올바르지 않습니다.");
+  if (name.length > 256 || /[\\/"\0]|^-/.test(name)) throw new Error("서비스 이름이 올바르지 않습니다.");
   const state = await serviceState(name);
   if (state === "RUNNING") return "정상입니다. 서비스가 있고 켜져 있습니다.";
   return state === "STOPPED" ? "서비스가 있지만 지금은 꺼져 있습니다." : "정상입니다. 서비스가 있습니다.";
 }
 
 async function control(name: string, verb: "stop" | "start") {
+  if (!windows) return unixControl(name, verb);
   const { code } = await exec("sc.exe", [verb, name]);
   if (code === DENIED) throw new Error(`"${name}" 서비스를 끄고 켤 권한이 없습니다. 프로그램을 관리자 권한으로 켜야 합니다.`);
 }
@@ -56,14 +60,24 @@ export async function startService(name: string) {
   for (const end = Date.now() + WAIT; Date.now() < end; await sleep(1000)) {
     const state = await serviceState(name);
     if (state === "RUNNING") return;
-    if (state === "STOPPED") await control(name, "start");
+    if (state === "STOPPED" || state === "LOADED") await control(name, "start");
   }
   throw new Error(`"${name}" 서비스가 다시 켜지지 않습니다. 직접 켜야 합니다.`);
 }
 
+// Gitea refuses to run as root: then it runs as the one its folder belongs to, who has to be able to write to `folders`.
+async function asOwner(job: Job, folders: string[]) {
+  if (windows || !isRoot()) return {};
+  const { uid, gid } = await fs.stat(job.configFile!).then((s) => (s.uid ? s : fs.stat(job.source)));
+  if (!uid) return {};
+  for (const folder of folders) await fs.chown(folder, uid, gid);
+  const name = (await exec("id", ["-nu", String(uid)])).output;
+  return { uid, gid, env: { ...process.env, USER: name, LOGNAME: name, HOME: folders.at(-1)! } };
+}
+
 async function dump(job: Job, zip: string, temp: string) {
   const args = ["dump", "-c", job.configFile!, "--work-path", job.source, "--type", "zip", "--file", zip, "--tempdir", temp, "--quiet"];
-  const { code, output } = await exec(job.program, args, { cwd: temp, timeout: DUMP_LIMIT });
+  const { code, output } = await exec(job.program, args, { cwd: temp, timeout: DUMP_LIMIT, ...(await asOwner(job, [path.dirname(zip), temp])) });
   if (code === 0) return;
   if (/not enough space|no space left|공간이 부족/i.test(output)) throw new NoSpace("중간 저장 폴더의 용량이 모자랍니다.");
   throw new Error(`gitea dump가 실패했습니다. ${output.slice(-300)}`.trim());
@@ -90,6 +104,7 @@ async function answers(url: string) {
 
 // Windows' own tar reads zip files. The list is read line by line because it can be very long.
 async function checkZip(zip: string) {
+  if (!windows) return void (await readZip(zip, { needs: ["app.ini", "gitea-db.sql"] }));
   const tar = spawn(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-tf", zip], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
   const ended = new Promise<number>((done) => tar.once("error", () => done(-1)).once("close", (code) => done(code ?? -1)));
   const stop = signal();
@@ -121,8 +136,8 @@ export const byItself = (job: Job) => job.method !== "copy" && job.method !== "z
 // The folder is a whole backup only when the database and everything else is inside it. Says so before Gitea is switched off for nothing.
 export async function checkInside(job: Job) {
   const use = "백업 방식을 덤프로 바꾸세요.";
-  const top = `${path.win32.normalize(job.source).replace(/\\+$/, "").toLowerCase()}\\`;
-  const inside = (p: string) => path.win32.normalize(p).toLowerCase().startsWith(top);
+  const top = fold(path.join(path.normalize(job.source), path.sep));
+  const inside = (p: string) => fold(path.normalize(p)).startsWith(top);
   if (!inside(job.configFile!)) throw new Error(`설정 파일이 Gitea 폴더 밖에 있어 폴더만으로는 되살릴 수 없습니다. ${use}`);
   const lines = (await fs.readFile(job.configFile!, "utf8")).split(/\r?\n/);
   let section = "", base = job.source, database = "";
@@ -140,8 +155,8 @@ export async function checkInside(job: Job) {
   }
   if (database !== "sqlite3") throw new Error(`데이터베이스(${database || "종류 모름"})가 Gitea 폴더에 들어 있지 않습니다. ${use}`);
   for (const { key, value } of [{ key: "WORK_PATH", value: base }, ...places]) {
-    const at = path.win32.isAbsolute(value) ? value : path.win32.join(base, value);
-    if (!inside(`${at}\\`)) throw new Error(`Gitea가 쓰는 폴더가 Gitea 폴더 밖에 있습니다: ${key} = ${value}. ${use}`);
+    const at = path.isAbsolute(value) ? value : path.join(base, value);
+    if (!inside(`${at}${path.sep}`)) throw new Error(`Gitea가 쓰는 폴더가 Gitea 폴더 밖에 있습니다: ${key} = ${value}. ${use}`);
   }
 }
 

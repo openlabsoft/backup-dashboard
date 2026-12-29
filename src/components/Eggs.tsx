@@ -3,7 +3,7 @@ import type { JobView, LogEntry } from "@/lib/types";
 import { cloudName } from "@/lib/steps";
 import Bubble from "./Bubble";
 import { check } from "./check";
-import { copy, PASTE } from "./copy";
+import { copy, paste } from "./copy";
 import { bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import Mark from "./Mark";
@@ -45,14 +45,14 @@ export default function Eggs({ job }: { job: JobView }) {
   const place = job.drive ? cloudName(job.drive) : job.dest;
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true })).text);
-  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? PASTE : "주소를 복사했습니다.") : "주소를 복사하지 못했습니다.");
+  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste() : "주소를 복사했습니다.") : "주소를 복사하지 못했습니다.");
 
   const tell = (i: number) => {
     const one = made[i];
     const name = one && (sync ? "동기화" : NAMED.exec(one.message)?.[1]);
     const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
-    const at = web || (job.drive ? [job.drive.folder, name].filter(Boolean).join("/") : name && !sync ? `${job.dest.replace(/\\$/, "")}\\${name}` : job.dest);
+    const at = web || (job.drive ? [job.drive.folder, name].filter(Boolean).join("/") : name && !sync ? `${job.dest.replace(/[\\/]$/, "")}${me.system === "windows" ? "\\" : "/"}${name}` : job.dest);
     const done = one && time(new Date(Date.parse(one.at) + one.durationMs).toISOString());
     return (
       <div className={styles.told}>
@@ -76,6 +76,7 @@ export default function Eggs({ job }: { job: JobView }) {
 
   return (
     <div className={styles.eggs} ref={frame}>
+      <b className={styles.label}>백업 파일</b>
       <svg viewBox={`0 0 ${eggs * 36} 40`} width={eggs * 36} height="40">
         {Array.from({ length: eggs }, (_, i) => (
           <g key={i} className={styles.place} transform={`translate(${18 + i * 36} 21)`} role="button" tabIndex={0} aria-expanded={picked === i} aria-label={`백업 알 ${i + 1}`}

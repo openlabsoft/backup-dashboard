@@ -11,7 +11,7 @@ export const TOURS = {
   // The other two are asked for in the popup of the guide.
   start: [
     { title: "백업 대시보드에 오신 것을 환영합니다", text: "어디를 누르면 되는지 잠깐 보여 드릴게요. 1분이면 됩니다." },
-    { at: "add", title: "여기서 시작합니다", text: "추가를 누르고 백업할 것을 고르세요. 퍼포스, Gitea, SVN 같은 서버나 일반 폴더를 고를 수 있습니다." },
+    { at: "add", title: "여기서 시작합니다", text: "백업 추가를 누르고 백업할 것을 고르세요. 퍼포스, Gitea, SVN 같은 서버나 일반 폴더를 고를 수 있습니다." },
     { at: "prefs", title: "대시보드 설정", text: "PC를 켤 때 저절로 켜지게 하고, 백업이 실패하면 폰으로 알려 주게 할 수 있습니다." },
     { at: "guide", title: "막히면 여기를 누르세요", text: "사용법이 적혀 있고, 이 안내도 다시 볼 수 있습니다." },
   ],

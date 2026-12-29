@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 import type { CheckUse, JobType } from "@/lib/types";
 import Caption from "./Caption";
 import { check } from "./check";
-import { copy, PASTE } from "./copy";
+import { copy, paste } from "./copy";
 import { me } from "./me";
 import styles from "./Backups.module.css";
 
@@ -31,7 +31,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
   async function ask(open: boolean) {
     const typed = box.current!.value;
     if (open && !me.opens) {
-      if (typed.trim()) setSaid((await copy(typed.trim())) ? { text: PASTE, tone: styles.ok, stamp } : { text: "주소를 복사하지 못했습니다.", tone: styles.failed, stamp });
+      if (typed.trim()) setSaid((await copy(typed.trim())) ? { text: paste(), tone: styles.ok, stamp } : { text: "주소를 복사하지 못했습니다.", tone: styles.failed, stamp });
       return;
     }
     const others: Record<string, unknown> = use === "client" || use === "remote" || use === "s3" ? Object.fromEntries(new FormData(box.current!.form!)) : {};

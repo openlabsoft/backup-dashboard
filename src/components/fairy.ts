@@ -23,7 +23,7 @@ const WIDE = 40, TALL = 94; // px: half its width, and its height
 const STOP = Symbol("stop"); // thrown in a script when something else takes over
 const TROUBLE: JobStatus[] = ["failed", "retry", "late", "disconnected", "space"];
 const TIPS = [
-  "+ 추가를 누르면 백업할 것을 고를 수 있어요. 새 카드가 생기면 설정을 채워 주세요.",
+  "+ 백업 추가를 누르면 백업할 것을 고를 수 있어요. 새 카드가 생기면 설정을 채워 주세요.",
   "자동 백업을 켜 두면 정한 시각에 알아서 백업해요. 대신 이 프로그램이 켜져 있어야 해요.",
   "백업 프로세스를 누르면 어떤 순서로 백업하는지 볼 수 있어요.",
   "도토리도 한곳에만 묻어 두면 위험해요. 저장할 위치는 원본과 다른 디스크가 좋아요.",
@@ -462,7 +462,7 @@ class Tori {
     if (running) return `${nameOf(running)} 백업하는 중이에요. 지금은 '${running.detail}' 단계예요.`;
     const first = jobs.find(this.bad) ?? jobs.find((j) => j.draft);
     if (first) return facts(first, this.faults[first.id])[0];
-    if (!jobs.length) return "아직 등록된 백업이 없어요. + 추가를 눌러 시작해요!";
+    if (!jobs.length) return "아직 등록된 백업이 없어요. + 백업 추가를 눌러 시작해요!";
     const next = jobs.filter((j) => j.next).sort((a, b) => Date.parse(a.next!) - Date.parse(b.next!))[0];
     return next ? `다음은 ${nameOf(next)} 백업이에요. ${time(next.next!)}에 시작해요.` : "자동 백업이 모두 꺼져 있어요. 켜 두면 제가 시간 맞춰 챙길게요.";
   }

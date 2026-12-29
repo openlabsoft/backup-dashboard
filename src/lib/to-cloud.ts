@@ -13,6 +13,7 @@ import { read } from "./store";
 import { dump, findRepos, hotcopy } from "./svn";
 import { MIRROR } from "./sync";
 import { fingerprint, readZip, zipFolder } from "./zip";
+import { exe } from "./platform";
 import type { Job } from "./types";
 
 // Backups to a place on the internet.
@@ -31,7 +32,7 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
 
   let print: string | undefined;
   if (type === "folder" || type === "svn") {
-    if (type === "svn" && !existsSync(job.program)) throw new Error(`svnadmin.exe가 없습니다: ${job.program}`);
+    if (type === "svn" && !existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없습니다: ${job.program}`);
     await phase("same");
     print = [method, files, folder, job.gone, await fingerprint(job.source, job.skip ?? [])].join(" ");
     const { same, count } = (await read()).state[job.id] ?? {};

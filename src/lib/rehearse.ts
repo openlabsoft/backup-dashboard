@@ -7,8 +7,10 @@ import { check, count, sleep } from "./cancel";
 import { ask, checkDrive } from "./drive";
 import { exec, NoSpace } from "./exec";
 import { byItself, checkInside, checkSettings, serviceState, testHealth } from "./gitea";
+import { exe, windows } from "./platform";
 import { answers, checkPerforce } from "./perforce";
 import { testRemote } from "./remote";
+import { unixMay } from "./services";
 import { needsTemp, steps } from "./steps";
 import { findRepos } from "./svn";
 import type { Job, StepId } from "./types";
@@ -118,6 +120,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     ...(!server && { copy: () => whole(false) }),
     off: async () => {
       await serviceState(job.service!);
+      if (!windows) return unixMay(job.service!);
       const { output } = await exec("whoami.exe", ["/groups"]);
       if (!/S-1-16-(12288|16384)/.test(output)) throw new Error(`"${job.service}" 서비스를 끄고 켤 권한이 없습니다. 프로그램을 관리자 권한으로 켜야 합니다.`);
     },
@@ -143,7 +146,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     ...(job.type === "folder" && job.drive?.files && { same: () => whole(false) }),
     ...(job.type === "svn" && {
       [job.drive ? "same" : "diff"]: async () => {
-        await program(["--version", "-q"], "svnadmin.exe");
+        await program(["--version", "-q"], exe("svnadmin"));
         const { repos } = await findRepos(job.source);
         if (!repos.length) throw new Error("백업할 폴더에 SVN 저장소가 없습니다.");
         for (const [i, repo] of repos.entries()) {

@@ -12,14 +12,15 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 
 ## Install and start
 
-- Windows, Git and Node.js 24 or newer are needed. `start.cmd` installs, builds and starts. The port is in `settings.json`.
-- Backups that stop and start a service, such as Perforce and Gitea, need administrator rights.
+- Runs on Windows, macOS and Linux. Git and Node.js 24 or newer are needed. `start.cmd` (Windows) or `./start.sh` (macOS, Linux) installs, builds and starts, and keeps running: start it in the background. The port is in `settings.json`.
+- Backups that stop and start a service, such as Perforce and Gitea, need administrator rights: `sudo ./start.sh`, or on Windows a start as administrator. The person decides that.
 - On the first visit, on the PC itself, the person chooses the name and password of the administrator.
 - After adding a backup, use **Test run** first. It does not stop a server.
 
 ## Changing the code
 
 - The page is in `src/components` (React), the server in `src/server` (NestJS), the backups in `src/lib`. `dist` is built; do not edit it.
+- What differs between Windows, macOS and Linux goes through `src/lib/platform.ts`.
 - `npm run check` and `npm run build` both have to pass.
 - For a trial run set `BACKUP_DATA_DIR` to an empty folder and `PORT` to another number, so that real settings and backups are left alone.
 - Texts on the page are written in Korean in the code and looked up in `src/i18n/<language>.json` by that Korean text. After adding or changing one, `node scripts/i18n.mjs en` lists what is missing. Fill in English at least.

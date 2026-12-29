@@ -41,7 +41,7 @@ function Others() {
       <div className={styles.about}>
         <ul>
           {!me.here && <li>대시보드가 켜진 PC에서만 바꿀 수 있습니다.</li>}
-          <li>안 열리면 이 PC의 윈도우 방화벽에서 포트 {location.port || 80}번을 여세요.</li>
+          {me.system === "windows" ? <li>안 열리면 이 PC의 윈도우 방화벽에서 포트 {location.port || 80}번을 여세요.</li> : <li>안 열리면 이 PC의 방화벽에서 포트 {location.port || 80}번을 여세요.</li>}
           <li>집이나 회사 안에서만 쓰세요. 공유기에서 인터넷 쪽으로 열면 위험합니다.</li>
         </ul>
       </div>

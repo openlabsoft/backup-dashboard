@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { diskOf, exe, fold, isRoot, system, windows } from "./platform";
 import type { PathUse } from "./types";
 import { findRepos } from "./svn";
 import { folder } from "./validate";
@@ -17,9 +18,9 @@ const isFolder = (p: string) => fs.stat(p).then((s) => s.isDirectory(), (e: Node
 });
 
 // Started with the PC the program runs as the system, which has no screen to open a window on.
-export const canOpen = () => os.userInfo().username.toUpperCase() !== "SYSTEM";
+export const canOpen = () => (windows ? os.userInfo().username.toUpperCase() !== "SYSTEM" : !isRoot() && (system === "mac" || !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)));
 
-// Shows the folder in Windows Explorer on this PC; for a file, its folder with the file selected.
+// Shows the folder in a window (Explorer, Finder) on this PC; for a file, its folder with the file selected.
 export async function openFolder(value: unknown, use: PathUse) {
   const p = folder(value, isFile(use) ? "파일 위치" : "폴더");
   const found = await within(isFolder(p));
@@ -28,7 +29,9 @@ export async function openFolder(value: unknown, use: PathUse) {
   if (!canOpen()) throw new Error(`자동 시작으로 켜진 프로그램은 폴더 창을 띄울 수 없습니다. 이 폴더로 설정돼 있어요: ${p}`);
   // Quoted by hand: Explorer reads a bare comma as the end of the path. A path cannot hold a quote, folder() refuses it.
   await new Promise<void>((done, no) => {
-    const child = spawn("explorer.exe", [`${isFile(use) ? "/select," : ""}"${p}"`], { windowsVerbatimArguments: true, detached: true, stdio: "ignore" });
+    const child = windows ? spawn("explorer.exe", [`${isFile(use) ? "/select," : ""}"${p}"`], { windowsVerbatimArguments: true, detached: true, stdio: "ignore" })
+      : system === "mac" ? spawn("open", isFile(use) ? ["-R", p] : [p], { detached: true, stdio: "ignore" })
+      : spawn("xdg-open", [isFile(use) ? path.dirname(p) : p], { detached: true, stdio: "ignore" });
     child.once("spawn", done).once("error", () => no(new Error("폴더 창을 열지 못했습니다.")));
     child.unref();
   });
@@ -43,9 +46,8 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
     if (isFile(use)) {
       if (found === null) throw new Error("파일이 없습니다.");
       if (found) throw new Error("파일이 아니라 폴더입니다.");
-      if (use === "program" && !/\.exe$/i.test(p)) throw new Error("실행 파일(.exe)이 아닙니다.");
-      if (use === "p4d" && path.win32.basename(p).toLowerCase() !== "p4d.exe") throw new Error("p4d.exe 파일이 아닙니다.");
-      if (use === "svnadmin" && path.win32.basename(p).toLowerCase() !== "svnadmin.exe") throw new Error("svnadmin.exe 파일이 아닙니다.");
+      if (windows && use === "program" && !/\.exe$/i.test(p)) throw new Error("실행 파일(.exe)이 아닙니다.");
+      if ((use === "p4d" || use === "svnadmin") && fold(path.basename(p)) !== exe(use)) throw new Error(`${exe(use)} 파일이 아닙니다.`);
       const file = await fs.open(p, "r").catch((e: NodeJS.ErrnoException) => {
         throw new Error(`파일을 읽을 수 없습니다. (${e.code})`);
       });
@@ -84,7 +86,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
       return "정상입니다. custom, data 폴더가 있습니다.";
     }
     if (found === null) {
-      if (!(await isFolder(path.win32.parse(p).root))) throw new Error("드라이브나 공유 폴더를 찾을 수 없습니다.");
+      if (!(await isFolder(diskOf(p)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없습니다.");
       return "아직 없는 폴더입니다. 첫 백업 때 만듭니다.";
     }
     return "정상입니다. 폴더가 있습니다.";

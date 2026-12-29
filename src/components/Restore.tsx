@@ -1,6 +1,7 @@
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { cloudName, signsIn } from "@/lib/steps";
+import { forPc, me } from "./me";
 import Popup from "./Popup";
 import { TYPE_NAME } from "./JobForm";
 
@@ -41,6 +42,8 @@ const GUIDES: Record<string, Guide> = {
   },
 };
 
+const unix = (command: string) => command.replace("& \"p4d.exe 위치\"", "sudo -u perforce \"p4d 위치\"").replaceAll("\\", "/");
+
 // Nothing is restored from the page: that could overwrite a server that is in use. It only tells how.
 export default function Restore({ job, onClose }: { job: Job; onClose: () => void }) {
   const first = { folder: "copy", perforce: "checkpoint", svn: "hotcopy", gitea: "dump" }[job.type as string];
@@ -56,13 +59,14 @@ export default function Restore({ job, onClose }: { job: Job; onClose: () => voi
   // A folder that went up as one file has to be unpacked first.
   const packed = job.drive && !job.drive.files && job.method === "copy" ? ["받은 파일의 압축을 풉니다."] : [];
   const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더를 엽니다. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있습니다.", job.drive!.s3 ? "원본에서 지운 파일은 옆에 있는 이름이 \"지운 파일\"로 끝나는 폴더에 날짜별로 있습니다." : "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 꺼낼 수 있습니다.").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
-  const steps = [...get, ...packed, ...drives];
+  const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace("명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙입니다.", "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙입니다.").replace("명령 프롬프트에서", "터미널에서")));
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
       <p className={styles.hint}>먼저 원래 폴더의 이름을 바꿔 두세요. 지우지 않으면 잘못돼도 돌아갈 수 있습니다.</p>
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
-      {guide.command && <pre className={styles.command}>{guide.command}</pre>}
-      {guide.note && <p className={styles.soft}>{guide.note}</p>}
+      {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command))}</pre>}
+      {me.system !== "windows" && first && <p className={styles.soft}>되살린 폴더의 주인을 서버가 쓰는 계정으로 바꾸세요. 예: sudo chown -R git:git 폴더</p>}
+      {guide.note && <p className={styles.soft}>{forPc(guide.note, guide.note.replace(LONG, ""))}</p>}
       {guide.url && <p className={styles.soft}>자세한 순서: <a href={guide.url} target="_blank" rel="noopener noreferrer">{guide.url}</a></p>}
       <p className={styles.soft}>클로드나 코덱스에게 이 순서를 보여 주고 함께 하면 편리하게 되살릴 수 있습니다.</p>
     </Popup>

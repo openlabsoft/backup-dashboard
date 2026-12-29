@@ -48,8 +48,9 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
     setBusy(true);
     setSaid("");
     try {
-      const values = Object.fromEntries(new FormData(form));
+      const { stay, ...values } = Object.fromEntries(new FormData(form));
       const { waits } = await ask<{ waits?: boolean }>(state === "out" ? "/api/login" : "/api/signup", "POST", { ...values, language });
+      me.stay = !!stay;
       setState(waits ? "wait" : await look());
     } catch (e) {
       setSaid((e as Error).message);
@@ -69,13 +70,14 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
             <label>아이디<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} required autoFocus /></label>
             <label>{makes ? "비밀번호 (8자 이상)" : "비밀번호"}<input name="password" type="password" autoComplete={makes ? "new-password" : "current-password"} minLength={makes ? 8 : undefined} required /></label>
             {makes && <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>}
+            {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 저절로 켜기 (끄면 PC를 껐다 켰을 때 자동 백업이 되지 않습니다)</label>}
             {said && <p className={styles.alert} role="alert">{said}</p>}
             <button disabled={busy}>{busy ? "확인하는 중" : state === "first" ? "정하고 시작하기" : state === "join" ? "가입 신청" : "로그인"}</button>
           </form>
         )}
         {state === "out" && <button type="button" className={styles.quiet} onClick={() => go("join")}>회원 가입</button>}
         {(state === "join" || state === "wait") && <button type="button" className={styles.quiet} onClick={() => go("out")}>로그인으로 돌아가기</button>}
-        {state === "out" && <p className={styles.soft}>관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.cmd를 실행하고 이 화면을 새로 고치세요.</p>}
+        {state === "out" && <p className={styles.soft}>관리자 비밀번호를 잊었으면 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.cmd(맥과 리눅스는 reset-login.sh)를 실행하고 이 화면을 새로 고치세요.</p>}
       </section>
     </main>
   );
