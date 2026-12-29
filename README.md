@@ -12,6 +12,11 @@
 - **Notifications:** e-mail and messenger alerts for backup failures
 - **Price:** free for personal and business use (MIT License)
 
+## Required software
+
+- **Node.js 24 or later:** [Windows](https://nodejs.org/en/download) · [macOS](https://nodejs.org/en/download) · [Linux](https://nodejs.org/en/download)
+- **Git:** [Windows](https://git-scm.com/download/win) · [macOS](https://git-scm.com/download/mac) · [Linux](https://git-scm.com/download/linux)
+
 ![Backup Dashboard](docs/dashboard.png)
 
 ## Supported data and services
@@ -87,11 +92,6 @@ Perforce, Gitea and SVN server data backup: administrator privileges required
 ### Web address
 
 http://localhost:3011
-
-### Required software
-
-- **Node.js 24 or later:** [Windows](https://nodejs.org/en/download) · [macOS](https://nodejs.org/en/download) · [Linux](https://nodejs.org/en/download)
-- **Git:** [Windows](https://git-scm.com/download/win) · [macOS](https://git-scm.com/download/mac) · [Linux](https://git-scm.com/download/linux)
 
 ## Claude and Codex connection (MCP)
 
