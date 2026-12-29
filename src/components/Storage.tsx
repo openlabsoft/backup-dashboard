@@ -1,7 +1,7 @@
 import { MOST, START } from "@/lib/limits";
 import { ask } from "./ask";
 import { forPc, me } from "./me";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Drive, Job, S3 } from "@/lib/types";
 import { CLOUDS, onlyFiles } from "@/lib/steps";
 import Caption from "./Caption";
@@ -11,7 +11,7 @@ import { Sign } from "./Icon";
 import { BUCKETS } from "./places";
 import SignAt from "./SignAt";
 import About from "./About";
-import { giveBack, glide } from "./glide";
+import Dim from "./Dim";
 import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
@@ -32,10 +32,12 @@ function Source({ url, of, word = "열기", onClick }: { url: string; of: string
 const GOOGLE_GUIDE = "https://developers.google.com/workspace/guides/create-credentials#desktop-app";
 const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 보기</a></p>;
 
+// The box never gets smaller while the settings are open: room is left empty rather than anything moving when another place is chosen.
+const keepSize = (box: HTMLElement) => { box.style.minHeight = `${box.offsetHeight}px`; };
+
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 
 const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP 파일 분할" };
-const ONLY: Record<string, string> = { whole: "ZIP 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
 
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
 export default function Storage({ job, lender, method, connection, temp, onDrive }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; temp: React.ReactNode; onDrive: (to: string) => void }) {
@@ -60,8 +62,6 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
   const setNote = (text: string) => setSaid({ text, at: connection });
   const note = said.at === connection ? said.text : ""; // out of date once the connection changes
 
-  useEffect(() => giveBack, []);
-
   async function connect() {
     const value = (name: string) => box.current!.querySelector<HTMLInputElement>(`[name=${name}]`)!.value.trim();
     if (!saved || value("clientId") !== saved.clientId || value("clientSecret")) return setNote("저장한 뒤 설정을 다시 열면 연결 가능");
@@ -84,7 +84,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
     <div className={styles.group} data-storage>
       <h3>저장 위치 설정</h3>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target, field = e.currentTarget; glide(field, () => [field.closest<HTMLElement>("[data-storage]")], () => { setStorage(value); onDrive(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; keepSize(e.currentTarget.closest<HTMLElement>("[data-storage]")!); setStorage(value); onDrive(value); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
@@ -123,13 +123,13 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       </div>}
       <div hidden={!drive && !kind}>
       <div className={styles.pair}>
-        {/* With only one way there is nothing to choose: it is told in one line. */}
-        {ways.length === 1 ? <p>{ONLY[upload]}<input type="hidden" name="upload" value={upload} /></p> : <label>올리는 방법
+        {/* Only Google Drive has a choice here; elsewhere it is told in one line. */}
+        {!drive ? <p>{only ? "\u00a0" : "ZIP 파일 하나로 올림"}<input type="hidden" name="upload" value={upload} /></p> : <Dim off={!!only}><label>올리는 방법
             <select name="upload" value={upload} onChange={(e) => setChosen(e.target.value)}>
               {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
             </select>
-          </label>}
-        <label hidden={!split}>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label>
+          </label></Dim>}
+        {drive && <Dim off={!split}><label>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>}
       </div>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}

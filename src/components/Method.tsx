@@ -22,9 +22,6 @@ const ONE_ONLY = "\"하나만 두고 맞추기\"는 폴더 그대로만 지원";
 const best = (type: JobType) => (type === "folder" ? 1 : 0); // what a new backup starts with
 export const firstForm = (type: JobType) => CHOICES[type][best(type)]!.way;
 
-// The forms that a kind can have, each with a page of its own in the settings; undefined: the only one there is.
-export const formsOf = (type: JobType) => CHOICES[type].flatMap((c) => (c ? [c.way] : []));
-
 // The name of the form that a backup is set to; none yet for a draft without one.
 export function formName({ type, method }: Pick<Job, "type" | "method">) {
   return FORMS[method === "sync" ? 2 : CHOICES[type].findIndex((c) => c && (c.own || (!!c.way && c.way === method)))];
@@ -48,24 +45,14 @@ export function Keeping({ one, onOne }: { one: boolean; onOne: (one: boolean) =>
   );
 }
 
-// The forms as tabs: what was chosen hangs together with what is below. All that is said about them lies in one place, so that nothing moves when another is chosen.
 export function Form({ type, form, one, onForm }: { type: JobType; form?: string; one: boolean; onForm: (form: Way) => void }) {
-  const tabs = CHOICES[type].flatMap((c, i) => {
-    if (!c) return [];
-    const off = one && i !== 2;
-    return [{ c, name: FORMS[i], can: !off && !!(c.way || c.own), best: type !== "folder" && i === best(type) && !one, checked: one ? i === 2 : !!c.own || (!!c.way && c.way === form) }];
-  });
   return (
-    <>
-      <div className={styles.tabs} role="radiogroup" aria-label="백업 파일 양식">
-        {tabs.map(({ c, name, can, best: suggested, checked }) => (
-          <label key={name} data-can={can} title={can ? undefined : ONE_ONLY}>
-            <input type="radio" name="form" checked={checked} disabled={!can} onChange={() => c.way && onForm(c.way)} />
-            {name}{suggested && <em>권장</em>}
-          </label>
-        ))}
-      </div>
-      <div className={styles.either}>{tabs.map(({ c, name, checked }) => <p key={name} className={styles.soft} data-off={!checked}>{c.about}</p>)}</div>
-    </>
+    <div className={`${styles.ways} ${CHOICES[type].every(Boolean) ? styles.three : ""}`} role="radiogroup" aria-label="백업 파일 양식">
+      {CHOICES[type].map((c, i) => {
+        if (!c) return null;
+        const off = one && i !== 2;
+        return <Card key={FORMS[i]} group="form" name={FORMS[i]} about={off && c.way ? ONE_ONLY : c.about} best={type !== "folder" && i === best(type) && !one} can={!off && !!(c.way || c.own)} checked={one ? i === 2 : c.own || (!!c.way && c.way === form)} onPick={() => c.way && onForm(c.way)} />;
+      })}
+    </div>
   );
 }

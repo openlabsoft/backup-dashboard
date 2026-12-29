@@ -34,7 +34,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
       if (!value || !input) continue;
       const typed = input.value.trim();
       if (typed) {
-        if (input.offsetParent && plain(typed) !== plain(value)) differ.push({ input, value, label: input.labels?.[0]?.innerText.split("\n")[0] ?? "" });
+        if (input.offsetParent && !input.closest("[inert]") && plain(typed) !== plain(value)) differ.push({ input, value, label: input.labels?.[0]?.innerText.split("\n")[0] ?? "" });
         continue; // what somebody typed is only replaced when they say so
       }
       fill(input, value);

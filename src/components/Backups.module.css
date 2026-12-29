@@ -427,20 +427,13 @@
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 /* The choices on how many are kept and what the data looks like: the same cards for every kind of backup. */
 .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border: 0; }
-/* Tabs along the title of their box; the chosen one is open towards what is below. */
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The tabs of the settings of the dashboard. */
 .form .tabs { display: flex; gap: 6px; margin: 0 -17px; padding: 0 17px; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; }
-.form .tabs label { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 7px; min-width: 0; margin-bottom: -2px; padding: 11px 10px; border: 2px solid transparent; border-bottom-color: var(--accent); border-radius: 11px 11px 0 0; background: color-mix(in srgb, var(--wash) 15%, transparent); color: var(--soft); font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
-.form .tabs label:hover { color: var(--accent-strong); }
-.form .tabs label:has(:checked) { border-color: var(--accent); border-bottom-color: var(--solid); background: var(--solid); color: var(--accent-strong); }
-.form .tabs label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.form .tabs label[data-can="false"] { opacity: 0.5; cursor: default; }
-.pages { display: grid; }
-.pages > fieldset { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; }
-.pages > fieldset[inert] { visibility: hidden; }
 .settings :is(.fields, .pair) { row-gap: 23px; }
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 23px; }
-.tabs input { position: absolute; opacity: 0; pointer-events: none; }
-.tabs em { padding: 1px 8px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 0.7rem; font-style: normal; }
+.page { display: contents; }
+.dim { opacity: 0.4; }
+[data-storage] { align-content: start; overflow-anchor: none; }
 .form .ways label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--solid); color: var(--soft); font-size: 0.82rem; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
 .form .ways label:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .form .ways label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--solid)); color: var(--ink); }
@@ -552,5 +545,7 @@
 .form .members select { width: auto; }
 .members time { color: var(--soft); font-size: 0.8rem; }
 .guide a { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px; border-radius: 8px; background: var(--tint); color: var(--accent-strong); font-size: 0.8rem; font-weight: 700; text-decoration: none; }
+.guide { text-align: end; }
+.form form [data-storage] .connect { justify-content: flex-start; }
 .guide a:hover { background: color-mix(in srgb, var(--wash) 24%, var(--panel)); }
 .sweep { align-items: center; justify-content: flex-end; margin: 10px 0; font-size: 0.88rem; }

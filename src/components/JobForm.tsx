@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { TYPE_NAME } from "./kinds";
-import { firstForm, Form, formsOf } from "./Method";
+import { firstForm, Form } from "./Method";
 import Bubble from "./Bubble";
 import { Sign } from "./Icon";
 import Schedule from "./Schedule";
-import Page, { type Place } from "./Page";
+import Page from "./Page";
 import { startsOnDrive } from "./Storage";
 import styles from "./Backups.module.css";
 
@@ -19,11 +19,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const [sync, setSync] = useState(job.method === "sync"); // always exactly one
   const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || (type === "folder" && !untouched ? "copy" : firstForm(type)!));
   const method = sync ? "sync" : shape;
-  const pages = formsOf(type);
-  const start: Place = { store: job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder") };
-  const [places, setPlaces] = useState<Record<string, Place>>({}); // where each page saves to
-  const placeOf = (way?: string) => places[way ?? ""] ?? start;
-  const { store } = placeOf(shape);
+  const [store, setStore] = useState<string>(job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -48,12 +44,12 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   useEffect(() => { before.current = filled(); }, []);
   const leave = () => (locked || filled() === before.current ? onClose() : setAsks(!asks));
 
-  // Presses the test button of every field in sight; each shows its own result.
-  function testAll(blanks: boolean) {
+  // Presses the test button of every field that is in use; each shows its own result. `fresh`: only of those that show none yet.
+  function testAll(blanks: boolean, fresh = false) {
     for (const button of form.current!.querySelectorAll<HTMLButtonElement>("button[data-test]")) {
       const input = button.closest(`.${styles.field}`)!.querySelector("input")!;
       const blank = !input.value && !input.placeholder; // a saved secret shows only a placeholder
-      if (button.offsetParent && !button.closest("[inert]") && (blanks || !blank)) button.click();
+      if (button.offsetParent && !button.closest("[inert]") && (blanks || !blank) && !(fresh && button.parentElement!.querySelector("[role=status]")?.textContent)) button.click();
     }
   }
   useEffect(() => testAll(false), []); // once, when the settings open
@@ -85,23 +81,10 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         <fieldset className={styles.lock} disabled={locked}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <Schedule job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={store === "drive"} />
-        {/* Up here because the rest of the form follows from it. */}
-        <div className={`${styles.group} ${styles.lead}`}>
-          <h3>백업 파일 양식</h3>
-          <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); tested(); }} />
+        <Page job={job} lender={lender} method={method} untouched={!!untouched} connection={connection} store={store} onStore={setStore} onAll={() => testAll(true)} onFilled={tested}>
+          <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); setTimeout(() => testAll(false, true)); }} />
           <input type="hidden" name="method" value={method ?? ""} />
-          {/* Every form has a page of its own with everything that belongs to it, and shares nothing with the others. They lie on each other, so that the box is always as tall as the tallest. Only the one in front is saved. */}
-          <div className={styles.pages}>
-            {pages.map((way) => {
-              const front = way === shape;
-              return (
-                <fieldset key={way ?? ""} data-page disabled={!front} inert={!front}>
-                  <Page job={job} lender={lender} method={sync && way === "copy" ? "sync" : sync && way === "hotcopy" ? "sync" : way} untouched={!!untouched} connection={connection} place={placeOf(way)} onPlace={(place) => setPlaces((all) => ({ ...all, [way ?? ""]: place }))} onAll={() => testAll(true)} onFilled={tested} />
-                </fieldset>
-              );
-            })}
-          </div>
-        </div>
+        </Page>
         </fieldset>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>
