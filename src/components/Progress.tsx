@@ -5,7 +5,7 @@ import type { JobView, Progress as Now } from "@/lib/types";
 import { Needs } from "./Checkup";
 import styles from "./Backups.module.css";
 import { language } from "@/i18n";
-import { bytes, clock, time, took } from "./format";
+import { about, bytes, clock, time, took } from "./format";
 import Fold from "./Fold";
 import { useShow } from "./show";
 import Steps from "./Steps";
@@ -16,7 +16,6 @@ const amount = ({ done, total, unit, more }: Now) => {
 };
 
 // About how long is left: exact seconds would only jump about.
-const about = (ms: number) => (ms < 60000 ? "1분 안에 끝남" : ms < 3600000 ? `약 ${Math.ceil(ms / 60000)}분 남음` : `약 ${Math.floor(ms / 3600000)}시간 ${Math.floor((ms % 3600000) / 600000) * 10}분 남음`);
 
 // Switches for what the card shows of its steps. They stand with the other switches at the top of the card.
 function Views({ id }: { id: string }) {

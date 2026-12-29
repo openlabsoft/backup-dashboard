@@ -33,7 +33,7 @@
 .together { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -5px; color: var(--soft); font-size: 0.9rem; }
 .end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-inline-start: auto; }
 .main .together > button, .main .end > button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 0.8rem; }
-.header h1 { position: relative; flex: none; }
+.header h1 { position: relative; isolation: isolate; flex: none; }
 .version { position: relative; flex: none; }
 .main .version button.quiet { padding: 6px 4px; font-size: 0.85rem; }
 /* A newer version: the button shivers every few seconds and sends out a ring. */
@@ -59,12 +59,16 @@
 .note { pointer-events: none; position: absolute; z-index: 5; top: calc(100% + 4px); inset-inline-end: 0; width: max-content; max-width: 300px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--soft); font-size: 0.8rem; box-shadow: 0 6px 18px rgb(8 40 34 / 0.1); }
 .recent { position: relative; flex: 1 1 0; min-width: 0; }
 .activity { display: flex; width: 100%; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 0.85rem; }
-.main button.activity { position: relative; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--ink); font-weight: 400; text-align: left; }
+.main button.activity { position: relative; isolation: isolate; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--ink); font-weight: 400; text-align: left; }
 .main button.activity:disabled { opacity: 1; }
 .main button.activity:hover:enabled { background: var(--well); }
 .activity > span:first-of-type { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 10px; border-radius: 99px; background: color-mix(in srgb, currentColor 11%, transparent); font-size: 0.78rem; font-weight: 650; }
 .activity > span:first-of-type::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .activity b { flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+/* While a backup runs the colours of the edge go through it. */
+.activity > span.lit:first-of-type { background: linear-gradient(90deg, #0c6b5e, #2f6fb5, #7b55c7, #c05a24, #0c6b5e) 0 0 / 300% 100%; color: #fff; animation: through 5s linear infinite; }
+@keyframes through { to { background-position: -300% 0; } }
+@media (prefers-reduced-motion: reduce) { .activity > span.lit:first-of-type { animation: none; } }
 .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .when { flex: none; padding-left: 10px; border-left: 1px solid var(--line); color: var(--soft); }
 .fresh { animation: fresh 0.45s ease-out; }
@@ -463,6 +467,7 @@
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.connect p small { margin-inline-start: 8px; color: var(--soft); font-size: 0.8rem; font-weight: 400; }
 /* Nothing works before this is done: seen at once until then. The box is there afterwards too, so that nothing moves. */
 .form form [data-storage] .connect { padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 11px; }
 .form form [data-storage] .connect[data-off] { border-color: light-dark(#a34a00, #f0ad5e); background: color-mix(in srgb, light-dark(#a34a00, #f0ad5e) 9%, var(--panel)); }

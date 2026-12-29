@@ -85,7 +85,7 @@ body { font-family: Pretendard, sans-serif; background: var(--bg); color: var(--
 [data-kind] { --kind: var(--accent); }
 [data-kind="perforce"] { --own: light-dark(#1a5cad, #83b9ff); }
 [data-kind="gitea"] { --own: light-dark(#336619, #97d873); }
-[data-kind="forgejo"] { --own: light-dark(#9f3a0c, #ffab78); }
+[data-kind="forgejo"] { --own: light-dark(#8a4a86, #e3a9df); }
 [data-kind="gitlab"] { --own: light-dark(#6644b8, #c0a8ff); }
 [data-kind="svn"] { --own: light-dark(#7a5700, #f0c860); }
 [data-kind="folder"] { --own: light-dark(#0a6785, #74d4f2); }

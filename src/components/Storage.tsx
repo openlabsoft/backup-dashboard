@@ -46,7 +46,7 @@ function PlaceFields({ job, lender, method, connection: known, onStore }: One) {
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
         </select>
       </label>
-      {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
+      {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} shared={!!lender && !lender.s3 && lender.connection === "ok" && lender.clientId === saved?.clientId} beginRef={beginRef} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       <div hidden={drive || !!kind}>
         <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", systemOf() === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />

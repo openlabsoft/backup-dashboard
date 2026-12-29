@@ -42,3 +42,4 @@ export function clock(t: string) {
   if (language !== "ko") return new Date(2026, 0, 1, h, m).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" });
   return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시${m ? ` ${m}분` : ""}`;
 }
+export const about = (ms: number) => (ms < 60000 ? "1분 안에 끝남" : ms < 3600000 ? `약 ${Math.ceil(ms / 60000)}분 남음` : `약 ${Math.floor(ms / 3600000)}시간 ${Math.floor((ms % 3600000) / 600000) * 10}분 남음`);

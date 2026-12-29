@@ -1,4 +1,4 @@
-.tree { height: 46vh; overflow: hidden auto; }
+.tree { height: clamp(190px, calc(100dvh - 370px), 640px); overflow: hidden auto; }
 .tree ul { margin: 0; padding: 0; list-style: none; }
 .line { display: flex; align-items: center; min-width: 0; border-radius: 8px; }
 .line:hover { background: var(--tint); }

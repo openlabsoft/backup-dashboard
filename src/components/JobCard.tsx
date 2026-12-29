@@ -82,7 +82,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
             <div className={styles.set}>
               <button aria-haspopup="dialog" onClick={() => onTell("process")}><Sign of="steps" />백업 프로세스</button>
               {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("log")}><Sign of="log" />백업 로그</button>}
-              {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("restore")}><Sign of="restore" />되살리는 방법</button>}
+              {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("restore")}><Sign of="restore" />복원 방법</button>}
             </div>
           </div>
         </div>

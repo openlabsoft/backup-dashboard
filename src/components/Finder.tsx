@@ -191,7 +191,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
         {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
       </div>}
       {!files && <p className={styles.picked} title={here?.at || undefined}><b>경로</b><span data-keep>{here?.at || "\u00a0"}</span></p>}
-      {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>폴더 선택</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
+      {!files && <div className={form.actions}>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}<button type="button" className={`${form.primary} ${styles.last}`} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>폴더 선택</button></div>}
     </div></Popup>
   );
 }

@@ -69,7 +69,7 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
   const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더 열기. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있음", job.drive!.s3 ? "원본에서 지운 파일은 옆에 있는 이름이 \"지운 파일\"로 끝나는 폴더에 날짜별로 있음" : "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 복구 가능").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
   const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서"), job));
   return (
-    <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
+    <Popup title={`${TYPE_NAME[job.type]} 백업 복원 방법`} sign="restore" onClose={onClose}>
       {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }, i) => <option key={id} value={id}>{`저장 위치 ${i + 1}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
       <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>

@@ -7,6 +7,7 @@ import { took } from "./format";
 import { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
+import Going from "./Going";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
 import { useShuffle } from "./shuffle";
@@ -63,7 +64,7 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
   const on = (day: Date) => all.filter((t) => new Date(t.at).toDateString() === day.toDateString());
   const full = days.map((day, n) => ({ day, n, list: on(day) })).filter(({ list }) => list.length);
   const line = full.slice(0, LINE);
-  const next = all.find((t) => t.state === "running" || t.state === "queued") ?? all.find((t) => t.state === "next");
+  const next = all.find((t) => t.state === "next");
   const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
   // Everybody in the line at the top can speak.
   const seen = line.flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
@@ -79,9 +80,10 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
         <span className={styles.sign}><Sign of="queue" /></span>
         <h2 id="queue-title">백업 일정</h2>
         {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
-        {next && <p>{next.state === "next" ? <>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</> : <>{WORD[next.state]} <b>{nameOf(next.job)}</b></>}</p>}
+        {next && <p>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</p>}
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
+      <Going jobs={jobs} pcOf={pcOf} onShow={onShow} />
       {!line.length && <div className={styles.none} />}
       {line.length > 0 && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
         {line.map(({ day, n, list: unsorted }, i) => {

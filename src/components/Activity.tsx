@@ -53,7 +53,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
   const last = acts[0];
   const name = running ? nameOf(running) : last?.name;
   const what = running ? running.detail : last?.text ?? "활동 없음";
-  const tone = running ? `${styles.running} ${styles.busy}` : last ? styles[last.tone] : styles.off;
+  const tone = running ? styles.lit : last ? styles[last.tone] : styles.off;
   return (
     <div className={styles.recent} ref={box}>
       <button type="button" className={styles.activity} title={what} aria-expanded={open} disabled={!last} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>

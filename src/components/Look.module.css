@@ -1,0 +1,28 @@
+/* What to press has the same orange edge and number as in the pictures of real screens. */
+.shot, .screen { --mark: #e06a00; display: block; width: 100%; max-width: 560px; margin: 9px 0 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.screen { background: var(--solid); font-size: 0.82rem; line-height: 1.4; }
+.bar { display: flex; gap: 5px; padding: 7px 10px; background: color-mix(in srgb, var(--wash) 18%, var(--solid)); }
+.bar i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--soft) 45%, transparent); }
+.page { display: flex; }
+.screen ul.menu { flex: none; display: grid; align-content: start; gap: 5px; width: 40%; margin: 0; padding: 14px 9px 14px 14px; border-inline-end: 1px solid var(--line); list-style: none; color: var(--soft); }
+.screen .menu li { position: relative; margin: 0; padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; counter-increment: none; }
+.screen .menu li::before, .screen .menu li::after { content: none; }
+.main { flex: 1; display: grid; justify-items: start; gap: 11px; min-width: 0; padding: 15px 16px 17px; }
+.screen .main > b { color: var(--ink); font-size: 0.95rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; color: var(--soft); }
+.tabs span { position: relative; padding: 4px 8px; }
+.screen .on, .press, .ticks { outline: 2.5px solid var(--mark); border-radius: 7px; color: var(--ink); font-weight: 650; }
+.mark { position: absolute; top: -10px; inset-inline-start: -10px; display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid #fff; border-radius: 50%; background: var(--mark); color: #fff; font-size: 0.7rem; font-style: normal; font-weight: 800; line-height: 1; }
+.mark:empty { width: 13px; height: 13px; top: -8px; inset-inline-start: -8px; }
+.press { position: relative; align-self: start; padding: 6px 13px; background: var(--accent); color: var(--on-accent); }
+.fill { display: grid; width: 100%; gap: 2px; }
+.fill small, .row small { color: var(--soft); }
+.fill span { padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; }
+.ticks { position: relative; display: grid; gap: 6px; padding: 8px 11px; }
+.ticks p { display: flex; align-items: baseline; gap: 7px; overflow-wrap: anywhere; }
+.ticks p i { flex: none; width: 8px; height: 12px; margin: 0 3px; border: solid var(--accent); border-width: 0 2.5px 2.5px 0; rotate: 42deg; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.row small { grid-column: 1; }
+.row span { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.row em { grid-area: 1 / 2 / 3 / 3; padding: 4px 9px; border-radius: 99px; background: var(--mark); color: #fff; font-size: 0.74rem; font-style: normal; font-weight: 700; }
+@media (max-width: 520px) { .page { flex-direction: column; } .screen ul.menu { width: auto; border-inline-end: 0; border-bottom: 1px solid var(--line); } .row { grid-template-columns: minmax(0, 1fr); } .row em { grid-area: auto; justify-self: start; } }
