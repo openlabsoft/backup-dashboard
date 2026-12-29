@@ -109,7 +109,3 @@ http://localhost:3011
 ## License
 
 [MIT License](LICENSE)
-
----
-
-<sub>**Beta version.** Test backup and restore recommended before use. Service logos: [Simple Icons](https://simpleicons.org). Trademarks belong to their respective owners.</sub>
