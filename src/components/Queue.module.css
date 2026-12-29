@@ -18,7 +18,8 @@
 
 /* The next one is at the right end, what comes later goes to the left. Every day has the size it has in a full line, and room for all its places, so nothing moves when days or backups come and go. */
 .days { direction: rtl; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }
-.days li { direction: ltr; display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
+.days { position: relative; }
+.days li { position: relative; direction: ltr; display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
 [dir="rtl"] .days li { direction: rtl; }
 /* When the page opens they come one at a time: today first at the right end, then each flies in from the left and claps against the one before, until the row is full. */
 .days li { transform-origin: 100% 50%; animation: stack 0.42s calc(0.15s + var(--nth) * 0.24s) backwards; }
@@ -29,6 +30,12 @@
   76% { transform: translateX(0) scaleX(0.9); }
   90% { transform: translateX(0) scaleX(1.03); }
 }
+/* What was taken away plays its end here, over the line. */
+.frame { position: relative; }
+.gone.gone { position: absolute; inset: 0; display: block; padding: 0; overflow: visible; pointer-events: none; }
+.gone.gone li { transform-origin: 50% 50%; position: absolute; box-sizing: border-box; animation: none; }
+.gone.gone li[data-only] { min-height: 0; padding: 0; background: none; box-shadow: none; }
+.gone.gone li[data-only] button { width: 100%; margin: 0; }
 .day { display: flex; align-items: baseline; height: 34px; justify-content: space-between; gap: 4px; margin-bottom: 5px; padding: 7px 10px 6px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .day { container-type: inline-size; }
 .day i, .list h3 i { font-style: normal; }
@@ -59,6 +66,8 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 .asleep .face { opacity: 0.6; animation: breathe 5s ease-in-out var(--turn) infinite; }
 .asleep .face::before { top: 8.5px; height: 1.5px; border-radius: 1px; animation: none; }
 .asleep .face::after { left: 9px; width: 3px; border-width: 1.5px; border-radius: 50%; }
+/* In the colour of its kind, as on the cards. What failed or runs keeps the colour that says so. */
+.queue li :is(.next, .queued, .ok) .face { background: var(--own); }
 .running .face { background: var(--on-accent); animation: hop 1.1s ease-in-out infinite; }
 .running .face::before { background: var(--accent); box-shadow: 7px 0 0 var(--accent); }
 .running .face::after { border-color: var(--accent); }

@@ -9,6 +9,7 @@ import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
 import { TYPE_NAME } from "./JobForm";
 import Popup from "./Popup";
+import { useShuffle } from "./shuffle";
 import { trouble } from "./trouble";
 
 const LINE = 7; // days in the line at the top, only those with a backup
@@ -45,6 +46,8 @@ const WORD: Record<State, string> = { running: "백업 중", queued: "차례 기
 // What runs, comes or went wrong is seen before what is done.
 const sorted = (list: Turn[]) => [...list].sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state));
 const idOf = (t: Turn) => `${t.job.id}-${t.at}`;
+// The same backup of a day keeps its place name while it comes, runs and is done.
+const placeOf = (t: Turn, day: Turn[]) => `${t.job.id} ${new Date(t.at).toDateString()} ${day.filter((o) => o.job === t.job).indexOf(t)}`;
 const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
 
 // The queue of all backups: a line of the coming days at the top, and in a popup what comes after.
@@ -68,6 +71,9 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
   const seen = line.flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
   const said = useChatter(seen);
   const frame = useRef<HTMLElement>(null);
+  const row = useRef<HTMLOListElement>(null);
+  const gone = useRef<HTMLDivElement>(null);
+  useShuffle(row, gone);
   const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{day.toLocaleDateString(language, { year: n < 2 && language !== "ko" ? undefined : "numeric", month: "numeric", day: "numeric" }).replace(/\.$/, "")}</span></>;
   if (!jobs.some((j) => !j.draft)) return null;
   return (
@@ -80,14 +86,14 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
       {!line.length && <p className={styles.none}>예정된 백업이 없습니다. 자동 백업을 켜면 여기에 나옵니다.</p>}
-      {line.length > 0 && <ol className={styles.days} style={{ "--days": line.length } as CSSProperties}>
+      {line.length > 0 && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
         {line.map(({ day, n, list: unsorted }, i) => {
           const list = sorted(unsorted);
           return (
-            <li key={day.toDateString()} className={n === 0 ? styles.today : undefined} style={{ "--nth": i } as CSSProperties}>
+            <li key={day.toDateString()} data-day={day.toDateString()} className={n === 0 ? styles.today : undefined} style={{ "--nth": i } as CSSProperties}>
               <p className={styles.day}>{label(day, n)}</p>
               {list.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t, i) => (
-                <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={`${hour(t.at)} ${nameOf(t.job)} ${WORD[t.state]}`} onClick={() => show(t.job.id)}>
+                <button type="button" key={placeOf(t, unsorted)} data-item={placeOf(t, unsorted)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={`${hour(t.at)} ${nameOf(t.job)} ${WORD[t.state]}`} onClick={() => show(t.job.id)}>
                   <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time></span>
                 </button>
               ))}
@@ -95,7 +101,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
             </li>
           );
         })}
-      </ol>}
+      </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div>}
       {said && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
         <Popup title={`백업 큐 (앞으로 ${LIST}일)`} sign="queue" onClose={() => setOpen(false)}>
