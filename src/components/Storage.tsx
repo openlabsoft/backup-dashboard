@@ -1,7 +1,7 @@
 import { MOST, START } from "@/lib/limits";
 import { ask } from "./ask";
 import { forPc, me } from "./me";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Drive, Job, S3 } from "@/lib/types";
 import { CLOUDS, onlyFiles } from "@/lib/steps";
 import Caption from "./Caption";
@@ -12,6 +12,7 @@ import { BUCKETS } from "./places";
 import SignAt from "./SignAt";
 import About from "./About";
 import Dim from "./Dim";
+import { leaveRoom, resize } from "./resize";
 import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
@@ -31,9 +32,6 @@ function Source({ url, of, word = "열기", onClick }: { url: string; of: string
 
 const GOOGLE_GUIDE = "https://developers.google.com/workspace/guides/create-credentials#desktop-app";
 const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 보기</a></p>;
-
-// The box never gets smaller while the settings are open: room is left empty rather than anything moving when another place is chosen.
-const keepSize = (box: HTMLElement) => { box.style.minHeight = `${box.offsetHeight}px`; };
 
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 
@@ -62,6 +60,8 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
   const setNote = (text: string) => setSaid({ text, at: connection });
   const note = said.at === connection ? said.text : ""; // out of date once the connection changes
 
+  useEffect(() => leaveRoom, []);
+
   async function connect() {
     const value = (name: string) => box.current!.querySelector<HTMLInputElement>(`[name=${name}]`)!.value.trim();
     if (!saved || value("clientId") !== saved.clientId || value("clientSecret")) return setNote("저장한 뒤 설정을 다시 열면 연결 가능");
@@ -84,7 +84,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
     <div className={styles.group} data-storage>
       <h3>저장 위치 설정</h3>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; keepSize(e.currentTarget.closest<HTMLElement>("[data-storage]")!); setStorage(value); onDrive(value); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget.closest<HTMLElement>("[data-storage]")!, () => { setStorage(value); onDrive(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}

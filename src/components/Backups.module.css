@@ -433,7 +433,7 @@
 .settings :is(.fields, .pair) { row-gap: 23px; }
 .page { display: contents; }
 .dim { opacity: 0.4; }
-[data-storage] { align-content: start; overflow-anchor: none; }
+[data-storage] { align-content: start; }
 .form .ways label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--solid); color: var(--soft); font-size: 0.82rem; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
 .form .ways label:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .form .ways label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--solid)); color: var(--ink); }
