@@ -28,7 +28,7 @@ try {
   } else {
     $node = (Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $node) { throw "Node.js를 찾을 수 없습니다." }
-    if (-not (Test-Path (Join-Path $PSScriptRoot "dist\server\main.js"))) { throw "프로그램이 아직 만들어지지 않았습니다. start.bat로 한 번 켠 뒤에 하세요." }
+    if (-not (Test-Path (Join-Path $PSScriptRoot "dist\server\main.js"))) { throw "만들어진 프로그램 없음. start.bat로 한 번 켠 뒤에 등록 가능" }
     $action = New-ScheduledTaskAction -Execute "`"$node`"" -Argument "`"$(Join-Path $PSScriptRoot 'start.mjs')`"" -WorkingDirectory $PSScriptRoot
     $trigger = New-ScheduledTaskTrigger -AtStartup # at once; only the backups wait: see QUIET in src/lib/engine.ts
     # The system account: runs before anyone signs in and may stop and start services.
@@ -41,6 +41,6 @@ try {
     $service.Connect()
     $task = $service.GetFolder("\").GetTask($name)
     $task.SetSecurityDescriptor($task.GetSecurityDescriptor(4) + "(A;;GR;;;BU)", 0)
-    Tell "등록했습니다. PC가 켜지면 대시보드가 바로 자동으로 켜집니다. 로그인하지 않아도 됩니다. 처음 한 번은 시스템 종료가 아니라 '다시 시작'을 하세요."
+    Tell "등록했습니다. PC가 켜지면 대시보드가 바로 자동으로 켜집니다. 로그인하지 않아도 됩니다. 처음 한 번은 시스템 종료가 아니라 '다시 시작'에서 적용됩니다."
   }
 } catch { Tell "하지 못했습니다: $($_.Exception.Message)" $false }

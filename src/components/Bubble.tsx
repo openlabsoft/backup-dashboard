@@ -3,9 +3,9 @@ import styles from "./Bubble.module.css";
 
 // Puts the speech bubble over what was pressed, or under it when there is no room. It is a popover, so that nothing cuts it off.
 const PRESSED = '[aria-expanded="true"]';
-function settle(bubble: HTMLElement, frame: HTMLElement, at = PRESSED) {
-  const box = frame.querySelector(at)?.getBoundingClientRect();
-  if (!box) return;
+function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = PRESSED) {
+  const box = frame?.querySelector(at)?.getBoundingClientRect();
+  if (!bubble || !box) return;
   if (!bubble.matches(":popover-open")) bubble.showPopover();
   const { offsetWidth: width, offsetHeight: height } = bubble;
   const page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right); // the room kept for a scrollbar is not in the first
@@ -33,9 +33,9 @@ export default function Bubble({ frame, onClose, children }: { frame: RefObject<
   const bubble = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
-  useLayoutEffect(() => { close.current = onClose; settle(bubble.current!, frame.current!); });
+  useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current); });
   useEffect(() => {
-    const follow = () => settle(bubble.current!, frame.current!);
+    const follow = () => settle(bubble.current, frame.current);
     const away = (e: PointerEvent) => { const to = e.target as Element; if (!bubble.current?.contains(to) && !(frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close.current(); } };
     window.addEventListener("resize", follow);
@@ -55,9 +55,9 @@ export default function Bubble({ frame, onClose, children }: { frame: RefObject<
 // Something small says a line by itself. It is only there to be seen: it takes no clicks and is not read out.
 export function Says({ frame, at, children }: { frame: RefObject<HTMLElement | null>; at: string; children: React.ReactNode }) {
   const bubble = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => settle(bubble.current!, frame.current!, at));
+  useLayoutEffect(() => settle(bubble.current, frame.current, at));
   useEffect(() => {
-    const follow = () => settle(bubble.current!, frame.current!, at);
+    const follow = () => settle(bubble.current, frame.current, at);
     document.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     return () => { document.removeEventListener("scroll", follow, true); window.removeEventListener("resize", follow); };

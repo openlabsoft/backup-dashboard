@@ -1,7 +1,7 @@
 import { MOST, START } from "@/lib/limits";
 import { ask } from "./ask";
 import { forPc, me } from "./me";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Drive, Job, JobType, S3 } from "@/lib/types";
 import { CLOUDS, inCloud, onlyFiles } from "@/lib/steps";
 import Caption from "./Caption";
@@ -11,6 +11,7 @@ import { Sign } from "./Icon";
 import { BUCKETS } from "./places";
 import SignAt from "./SignAt";
 import About from "./About";
+import { giveBack, glide } from "./glide";
 import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
@@ -43,7 +44,9 @@ const file = (type: JobType, method: string) => (type === "forgejo" ? "Forgejo�
 const inside = (type: JobType, method: string) => (type === "gitlab" ? "GitLab이 만든 백업 파일과, 설정과 비밀키 파일을 날짜 폴더 하나에 넣어 올림"
   : type === "svn" ? (method === "dump" ? "저장소마다 만든 덤프 파일과 설정을 날짜 폴더 하나에 넣어 올림" : "저장소를 모두 날짜 폴더 하나에 넣어, 있는 그대로 올림")
   : method === "checkpoint" ? "체크포인트 파일과 서버 파일을 날짜 폴더 하나에 넣어, 있는 그대로 올림" : `${OF[type]}를 압축하거나 묶지 않고, 폴더와 파일을 있는 그대로 하나씩 올림`);
-const WAYS: Record<string, string> = { whole: "통으로 올리기", split: "분할해서 올리기", files: "폴더 그대로 올리기" };
+const NAMES: Record<string, string> = { whole: "통으로 올리기", split: "분할해서 올리기", files: "폴더 그대로 올리기" };
+const WAYS: Record<string, string> = { whole: "통으로 올리기 (.zip 파일 하나)", split: "분할해서 올리기 (.zip 파일을 여러 개로 나눔)", files: "폴더 그대로 올리기" };
+const ONLY: Record<string, string> = { whole: ".zip 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
 function explain(type: JobType, method: string, upload: string, bucket = false): string[] {
   const direct = type === "folder" ? ["이 PC에 사본을 만들지 않고 원본에서 바로 올림. 올리는 동안 내용이 계속 바뀌는 파일이 있으면 실패할 수 있음"] : [];
   if (method === "sync") return [
@@ -84,6 +87,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
   const only = onlyFiles({ type, method: method as Job["method"] });
   const upload = only ? "files" : (chosen === "files" && method !== "copy") || (chosen === "split" && storage !== "drive") ? "whole" : chosen; // only a folder can go up as a folder
   const split = upload === "split";
+  const ways = [...(only ? [] : ["whole"]), ...(!only && storage === "drive" ? ["split"] : []), ...(method === "copy" || only ? ["files"] : [])];
   const [edits, setEdits] = useState(0); // of the client ID and secret, which are tested as a pair
   const drive = storage === "drive";
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
@@ -94,6 +98,8 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
   const [said, setSaid] = useState({ text: "", at: connection });
   const setNote = (text: string) => setSaid({ text, at: connection });
   const note = said.at === connection ? said.text : ""; // out of date once the connection changes
+
+  useEffect(() => giveBack, []);
 
   async function connect() {
     const value = (name: string) => box.current!.querySelector<HTMLInputElement>(`[name=${name}]`)!.value.trim();
@@ -114,10 +120,10 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
   }
 
   return (
-    <div className={styles.group}>
+    <div className={styles.group} data-storage>
       <h3>저장 위치 설정</h3>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { setStorage(e.target.value); onDrive(e.target.value); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target, field = e.currentTarget; glide(field, () => [field.closest<HTMLElement>("[data-storage]"), field.form!.querySelector<HTMLElement>("[data-temp]")], () => { setStorage(value); onDrive(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
@@ -160,16 +166,17 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
       </div>}
       <div hidden={!drive && !kind}>
       <div className={styles.pair}>
-        <label>올리는 방법
-          <select name="upload" value={upload} onChange={(e) => { setChosen(e.target.value); onFiles(e.target.value === "files"); }}>
-            {!only && <option value="whole">통으로 올리기 (.zip 파일 하나)</option>}
-            {!only && drive && <option value="split">분할해서 올리기 (.zip 파일을 여러 개로 나눔)</option>}
-            {(method === "copy" || only) && <option value="files">폴더 그대로 올리기 (압축도 묶기도 안 함)</option>}
-          </select>
-        </label>
-        <About title={`${WAYS[upload]}란?`}>
-          <ul>{explain(type, method, upload, !!kind).map((line) => <li key={line}>{inCloud(line, cloud)}</li>)}</ul>
-        </About>
+        {/* With only one way there is nothing to choose: it is told in one line. */}
+        {ways.length === 1 ? <p>{ONLY[upload]}<input type="hidden" name="upload" value={upload} /></p> : <>
+          <label>올리는 방법
+            <select name="upload" value={upload} onChange={(e) => { setChosen(e.target.value); onFiles(e.target.value === "files"); }}>
+              {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
+            </select>
+          </label>
+          <About title={`${NAMES[upload]}란?`}>
+            <ul>{explain(type, method, upload, !!kind).map((line) => <li key={line}>{inCloud(line, cloud)}</li>)}</ul>
+          </About>
+        </>}
         <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label>
       </div>
       </div>

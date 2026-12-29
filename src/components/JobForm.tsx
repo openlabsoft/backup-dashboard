@@ -165,7 +165,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           )}
         </div>
         {/* Used only while a backup runs: a part of its own, between what is backed up and where it goes. */}
-        <div className={styles.group} hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
+        <div className={styles.group} data-temp hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
           <h3>중간 저장 폴더 설정</h3>
           <div className={styles.pair}>
             <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />

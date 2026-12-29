@@ -93,7 +93,7 @@ if (pending) {
   }
 }
 if (!ready) {
-  console.error("The program could not be built. See the messages above. / 프로그램을 만들지 못했습니다. 위에 나온 내용을 확인하세요.");
+  console.error("The program could not be built. See the messages above. / 프로그램을 만들지 못했습니다. 자세한 내용은 위에 있습니다.");
   process.exit(1);
 }
 spawn(process.execPath, [program], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "inherit" }).on("exit", (code) => process.exit(code ?? 1));

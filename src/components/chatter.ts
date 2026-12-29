@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { bytes, clock, took } from "./format";
 import type { JobView } from "@/lib/types";
 
-// The backups in the queue are little creatures: now and then one of them hops and says how it stands. Facts only: no small talk, and nothing the person is told to do.
+// The backups in the queue are little creatures: now and then one of them hops and says something.
 export type Mood = "running" | "queued" | "ok" | "failed" | "off" | "next";
 const SPEAKS = 4200; // ms: how long a line stays
 const PAUSE = [7000, 13000]; // ms: at least and at most between two of them
 
 // What one could say. `days`: how many until it is its turn.
 function lines(job: JobView, mood: Mood, days: number): string[] {
-  if (mood === "running") return ["백업 중", ...(job.detail ? [job.detail] : [])];
-  if (mood === "queued") return ["차례 대기"];
-  if (mood === "failed") return ["백업 실패"];
-  if (mood === "off") return ["취소됨"];
-  if (mood === "ok") return ["백업 완료", ...(job.size ? [`용량 ${bytes(job.size)}`] : []), ...(job.durationMs ? [`걸린 시간 ${took(job.durationMs)}`] : [])];
-  const at = job.time ? ` ${clock(job.time)}` : "";
-  return [days <= 0 ? `오늘${at} 백업` : days === 1 ? `내일${at} 백업` : `${days}일 뒤 백업`];
+  if (mood === "running") return ["영차, 영차!", "지금 열심히 옮기고 있어요!", "금방 끝나요!"];
+  if (mood === "queued") return ["줄 서 있어요!", "다음은 저예요!"];
+  if (mood === "failed") return ["으앙, 실패했어요.", "저를 누르면 카드로 가요!"];
+  if (mood === "off") return ["이번에는 쉬었어요.", "다음에는 꼭 할게요!"];
+  if (mood === "ok") return ["오늘 할 일 끝!", "잘 저장해 뒀어요.", ...(job.size ? [`${bytes(job.size)}나 옮겼어요!`] : []), ...(job.durationMs ? [`${took(job.durationMs)} 걸렸어요!`] : [])];
+  if (days <= 0) return ["이따가 제 차례예요!", "준비 운동 중이에요!", ...(job.time ? [`${clock(job.time)}에 시작해요!`] : [])];
+  if (days === 1) return ["내일 봐요!", "내일은 제 차례예요!", "오늘은 푹 쉴게요."];
+  return ["쿨쿨…", `${days}일 뒤가 제 차례예요.`, "하암…", "파일은 잘 있어요."];
 }
 
 const pick = <T,>(from: T[]) => from[Math.floor(Math.random() * from.length)];

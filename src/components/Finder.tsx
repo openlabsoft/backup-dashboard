@@ -6,6 +6,7 @@ import { fill } from "./Choose";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
 import { ask } from "./ask";
+import Tree, { type Here } from "./Tree";
 
 // What it looks for: the fields right below it.
 const ABOUT: Partial<Record<JobType, string>> = {
@@ -82,7 +83,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
   );
 }
 
-type Here = { at: string; up: string | null; items: { name: string; path: string; folder: boolean }[] };
+const VIEW = "backup-folder-view"; // the way the folders were shown last in this browser
 
 // The folders above a path, each with its own path: D:\Git\Web is D:, Git and Web.
 function steps(at: string) {
@@ -122,6 +123,9 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
   const [word, setWord] = useState("");
   const [fresh, setFresh] = useState<string | null>(null); // the name of the folder to be made
   const [making, setMaking] = useState(false);
+  const [tree, setTree] = useState(() => { try { return localStorage.getItem(VIEW) === "tree"; } catch { return false; } });
+  const [round, setRound] = useState(0); // of the tree: read again once a folder was made
+  const view = (as: boolean) => { setTree(as); try { localStorage.setItem(VIEW, as ? "tree" : "list"); } catch { /* only for now then */ } };
   const go = useCallback(async (at: string) => {
     try {
       setHere(await ask<Here>("/api/check/browse", "POST", { at, files }));
@@ -145,6 +149,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
     setMaking(true);
     try {
       await go((await ask<{ at: string }>("/api/check/new-folder", "POST", { at: here!.at, name: fresh })).at); // and into it, so that it only has to be chosen
+      setRound((n) => n + 1);
     } catch (e) {
       setSaid((e as Error).message);
     }
@@ -175,10 +180,15 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
           <button type="button" onClick={() => { setFresh(null); setSaid(""); }}>취소</button>
         </div>
       )}
-      <div className={`${styles.list} ${styles.folders}`} data-keep>
-        {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
+      <div className={form.tabs} role="group" aria-label="보기">
+        <button type="button" aria-pressed={!tree} onClick={() => view(false)}>목록 보기</button>
+        <button type="button" aria-pressed={tree} onClick={() => view(true)}>트리 보기</button>
       </div>
-      {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
+      {/* What is searched for comes as a list. */}
+      {tree && !word.trim() ? here && <Tree at={here.at} above={steps(here.at).map((s) => s.path)} files={files} round={round} onGo={(at) => void go(at)} onPick={onPick} onSaid={setSaid} /> : <div className={`${styles.list} ${styles.folders}`} data-keep>
+        {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
+        {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
+      </div>}
       {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>이 폴더 고르기</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
     </div></Popup>
   );
