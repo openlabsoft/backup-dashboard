@@ -31,7 +31,7 @@ function Source({ url, of, word = "열기", onClick }: { url: string; of: string
   return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of}: ${word}`} onClick={onClick}>{word}</a>;
 }
 
-const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 보기</a></p>;
+const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 웹페이지 열기</a></p>;
 
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 

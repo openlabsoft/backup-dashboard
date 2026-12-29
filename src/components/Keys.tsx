@@ -17,7 +17,7 @@ export default function Keys({ kind }: { kind?: S3["kind"] }) {
         <Popup title={<>{kind ? CLOUDS[kind] : "구글 드라이브 API"}: {access} 받는 방법</>} sign="help" onClose={() => setOpen(false)}>
           <ol className={styles.steps}>{get.map((step) => <li key={step}>{step}</li>)}</ol>
           <p className={styles.guide}>
-            <a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a> <a href={guide} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 보기</a>
+            <a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a> <a href={guide} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 웹페이지 열기</a>
           </p>
         </Popup>
       )}
