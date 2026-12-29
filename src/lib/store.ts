@@ -8,6 +8,7 @@ import { stepText } from "./steps";
 import type { Act, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Trial, VersionView } from "./types";
 
 export const dataDir = process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "data");
+export const tempHome = path.resolve(dataDir, "temp"); // where backups are made first when nobody chose another folder
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };

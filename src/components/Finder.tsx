@@ -189,6 +189,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
         {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
         {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
       </div>}
+      {!files && <p className={styles.picked} title={here?.at || undefined}><b>경로</b><span data-keep>{here?.at || "\u00a0"}</span></p>}
       {!files && <div className={form.actions}><button type="button" className={form.primary} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>이 폴더 고르기</button>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}</div>}
     </div></Popup>
   );

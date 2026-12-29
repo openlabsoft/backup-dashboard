@@ -23,8 +23,8 @@ import { HowTo } from "./WebLink";
 // What is asked of one place.
 type One = { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onStore: (store: string) => void };
 
-// Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here; `temp`: a field that all places share.
-function PlaceFields({ job, lender, method, connection, temp, onStore }: One & { temp?: React.ReactNode }) {
+// Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here.
+function PlaceFields({ job, lender, method, connection, onStore }: One) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const lent = !saved?.hasSecret && !lender?.s3 && lender; // another card has them already
@@ -46,7 +46,6 @@ function PlaceFields({ job, lender, method, connection, temp, onStore }: One & {
       </label>
       {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} />}
-      {temp}
       <div hidden={drive || !!kind}>
         <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
@@ -65,18 +64,19 @@ function PlaceFields({ job, lender, method, connection, temp, onStore }: One & {
         <Dim off={!split}><label>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
-      {drive && <HowTo url={GOOGLE.guide} />}
-      {kind && <About key={`about ${kind}`} title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{BUCKETS[kind].about.map((line) => <li key={line}>{line}</li>)}</ul><HowTo url={BUCKETS[kind].guide} /></About>}
+      {drive && <HowTo of="구글 드라이브 API" url={GOOGLE.guide} />}
+      {kind && <About key={`about ${kind}`} title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{BUCKETS[kind].about.map((line) => <li key={line}>{line}</li>)}</ul><HowTo of={CLOUDS[kind]} url={BUCKETS[kind].guide} /></About>}
     </>
   );
 }
 
 export type Extra = { id: string; job: Job }; // one of the places after the first
 
+// `temp`: a field that all places share.
 type Props = One & { temp: React.ReactNode; more: Extra[]; connections: Record<string, Drive["connection"]>; onMore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; locked: boolean };
 
 // All places the backup goes to. The button for one more stands above them, so that it stays where it is.
-export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, ...first }: Props) {
+export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, temp, ...first }: Props) {
   const all = useRef<HTMLDivElement>(null);
   // Another place of this backup that has a client for Google already lends it, as another backup does.
   const own = [first.job, ...more.map((p) => p.job)].find(({ drive }) => drive?.hasSecret && !drive.s3)?.drive;
@@ -94,7 +94,11 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
         <h3>저장 위치 설정</h3>
         <button type="button" disabled={more.length + 1 >= MOST.places} onClick={add}><Sign of="add" />저장 위치 추가</button>
       </div>
-      <PlaceFields {...first} lender={own ?? first.lender} />
+      {temp}
+      <section className={styles.extra} data-box>
+        <header><h4>{`저장 위치 ${1}`}</h4></header>
+        <PlaceFields {...first} lender={own ?? first.lender} />
+      </section>
       {more.map(({ id, job }, i) => (
         <section key={id} className={styles.extra} data-place={id} data-box>
           <header>

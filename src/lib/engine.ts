@@ -14,7 +14,7 @@ import { REMOTE, startRemote } from "./remote";
 import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { stepEntry, steps, stepText } from "./steps";
-import { addAct, addLog, emptyTrash, read, shared, tidyActs, update } from "./store";
+import { addAct, addLog, emptyTrash, read, shared, tempHome, tidyActs, update } from "./store";
 import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
@@ -234,7 +234,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
   const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
   return jobs.map((full) => {
-    const job: Job = { ...full, ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
+    const job: Job = { ...full, tempDir: full.tempDir || tempHome, ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
     const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));

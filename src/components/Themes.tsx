@@ -20,7 +20,7 @@ export default function Themes() {
           <label key={t.id} className={look.one}>
             <input type="radio" name="theme" checked={chosen === t.id} onChange={() => theme.set(t.id)} />
             <Picture wears={t.id} />
-            <b>{t.name}</b>
+            <b>{t.name}{t.heavy && <em>무거움</em>}</b>
             <span className={styles.soft}>{t.about}</span>
           </label>
         ))}

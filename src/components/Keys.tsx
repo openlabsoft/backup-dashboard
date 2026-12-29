@@ -10,13 +10,14 @@ import { HowTo } from "./WebLink";
 export default function Keys({ kind }: { kind?: S3["kind"] }) {
   const [open, setOpen] = useState(false);
   const { access, get, url, guide } = kind ? BUCKETS[kind] : GOOGLE;
+  const name = kind ? CLOUDS[kind] : "구글 드라이브 API";
   return (
     <>
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>받는 방법</button>
       {open && (
-        <Popup title={<>{kind ? CLOUDS[kind] : "구글 드라이브 API"}: {access} 받는 방법</>} sign="help" onClose={() => setOpen(false)}>
+        <Popup title={<>{name}: {access} 받는 방법</>} sign="help" onClose={() => setOpen(false)}>
           <ol className={styles.steps}>{get.map((step) => <li key={step}>{step}</li>)}</ol>
-          <HowTo url={guide} at={url} />
+          <HowTo of={name} url={guide} at={url} />
         </Popup>
       )}
     </>

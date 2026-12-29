@@ -388,7 +388,8 @@
 .group h3 { color: var(--accent-strong); font-size: 0.95rem; font-weight: 700; }
 .main .group > .heading button { padding: 5px 12px; background: var(--solid); }
 .from { margin-bottom: 12px; }
-/* One more place where the backup goes. */
+/* One of the places where the backup goes. */
+.extra > header { min-height: 45px; }
 .extra { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 23px; padding: 0 14px 18px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 11px; }
 .extra > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -14px; padding: 7px 14px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--wash) 10%, transparent); }
 .extra h4 { color: var(--accent-strong); font-size: 0.95rem; font-weight: 700; }

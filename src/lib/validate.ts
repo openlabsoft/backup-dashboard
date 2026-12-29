@@ -4,6 +4,7 @@ import { MOST, START } from "./limits";
 import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
+import { tempHome } from "./store";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
 
 // 은 or 는, 을 or 를: goes by whether the last letter ends in a consonant.
@@ -171,7 +172,8 @@ export function checkPrefix(prefix: string, others: Job[]) {
 
 // Only what is made before it goes to its place needs somewhere to be made.
 function tempField(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
-  const tempDir = gaps.fill(b.tempDir, "", () => folder(b.tempDir, "중간 저장 폴더"));
+  const wanted = text(b.tempDir) || tempHome;
+  const tempDir = gaps.fill(wanted, "", () => folder(wanted, "중간 저장 폴더"));
   if (tempDir && [source, ...dests].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
     gaps.bad("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   }

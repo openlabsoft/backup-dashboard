@@ -69,6 +69,11 @@ http://localhost:3011
 - ZIP file
 - Uncompressed folder copy
 
+### Docker support
+
+- Forgejo server in a Docker container
+- GitLab server in a Docker container
+
 ### Notifications
 
 - E-mail
