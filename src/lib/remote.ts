@@ -23,6 +23,7 @@ function line(r: Remote, cmd: string[], user?: string, raw = false): [string, st
 
 // WSL answers in letters of two bytes, with zeros between them, when there is no Linux in it.
 function reason(output: string): string | undefined {
+  if (/LOCAL_SYSTEM_NOT_SUPPORTED/.test(output)) return "도커가 WSL 안에 있고 백업 대시보드는 시스템 계정으로 켜져 있어서 바로 연결할 수 없음. WSL에 SSH로 연결 필요";
   if (/\0|docker: (command )?not found|no installed distributions|DISTRO_NOT_FOUND/i.test(output)) return "이 PC에 도커가 없음";
   if (/ENOENT/.test(output)) return /docker/.test(output) ? "이 PC에 도커가 없음" : "이 PC에 SSH 프로그램이 없음";
   if (/no such (container|object)/i.test(output)) return "그 이름의 컨테이너가 없음";

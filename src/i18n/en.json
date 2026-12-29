@@ -1632,6 +1632,7 @@
  "원본 폴더에 SVN 저장소가 없음": "There is no SVN repository in the source folder",
  "\"{0}\" 저장소를 열 수 없음. {1}": "The repository \"{0}\" cannot be opened. {1}",
  "백업 준비 완료. 저장한 것은 없음": "Ready to back up. Nothing was saved",
+ "도커가 WSL 안에 있고 백업 대시보드는 시스템 계정으로 켜져 있어서 바로 연결할 수 없음. WSL에 SSH로 연결 필요": "Docker is inside of WSL, and the dashboard runs with the system account, which cannot use WSL. It has to be reached over SSH",
  "이 PC에 도커가 없음": "There is no Docker on this PC",
  "이 PC에 SSH 프로그램이 없음": "There is no SSH program on this PC",
  "그 이름의 컨테이너가 없음": "There is no container of that name",
