@@ -122,7 +122,7 @@ export async function accessToken(job: Job): Promise<string> {
   }
 }
 
-const NOT_CONNECTED = "구글 연결 후 테스트 가능";
+const NOT_CONNECTED = "구글 드라이브 연결 후 테스트 가능";
 
 // Asks Google for a pass with what is typed now. Nothing is saved or marked.
 export async function testClient(job: Job | undefined, id: unknown, secret: unknown): Promise<string> {
@@ -130,28 +130,14 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
   if (!clientId) throw new Error("클라이언트 ID 필요");
   checkClientId(clientId);
   const saved = job?.drive;
-  if (saved?.clientId && saved.clientId !== clientId) throw new Error("저장된 것과 다른 ID. 저장과 구글 연결 후 테스트 가능");
+  if (saved?.clientId && saved.clientId !== clientId) throw new Error("저장된 것과 다른 ID. 저장과 구글 드라이브 연결 후 테스트 가능");
   const clientSecret = text(secret) || saved?.clientSecret;
   if (!clientSecret) throw new Error("클라이언트 보안 비밀 필요");
   if (!saved?.refreshToken || connection(saved) !== "ok") throw new Error(NOT_CONNECTED);
   await askTokens({ ...saved, clientId, clientSecret }, { grant_type: "refresh_token", refresh_token: saved.refreshToken }).catch((e) => {
-    throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 연결 끊김. 다시 연결 필요") : e;
+    throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 드라이브 연결 끊김. 다시 연결 필요") : e;
   });
   return "정상";
-}
-
-// The folders at the top of the drive and those shared with it, to choose from in the settings. The newest first.
-export async function driveFolders(job: Job | undefined): Promise<{ value: string; text: string }[]> {
-  if (!job?.drive || connection(job.drive) !== "ok") throw new Error("구글 연결 후 선택 가능");
-  const token = await accessToken(job);
-  const ask = async (where: string) => {
-    const r = await reach(`${DRIVE}/files?${new URLSearchParams({ q: `mimeType='application/vnd.google-apps.folder' and trashed=false and ${where}`, fields: "files(id,name)", orderBy: "modifiedTime desc", pageSize: "100", supportsAllDrives: "true", includeItemsFromAllDrives: "true" })}`, { headers: { authorization: `Bearer ${token}` } });
-    if (!r.ok) throw new Error(`구글 드라이브를 열 수 없음. (${r.status})`);
-    return ((await r.json()) as { files: { id: string; name: string }[] }).files;
-  };
-  const found = [...(await ask("'root' in parents")), ...(await ask("sharedWithMe=true"))];
-  if (!found.length) throw new Error("구글 드라이브에 폴더 없음");
-  return found.map(({ id, name }) => ({ value: `https://drive.google.com/drive/folders/${id}`, text: name }));
 }
 
 // Only reads about the folder; nothing is made in the drive.

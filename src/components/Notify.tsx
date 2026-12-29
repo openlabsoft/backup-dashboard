@@ -17,7 +17,7 @@ const STATE = {
 
 const call = (method: string, path: string, body?: unknown) => ask<{ url?: string; message?: string }>(`/api/notify/${path}`, method, body);
 
-const Source = ({ url, of }: { url: string; of: string }) => <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of} 받아 오는 곳 (새 창)`}>받아 오는 곳</a>;
+const Source = ({ url, of }: { url: string; of: string }) => <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of} 열기 (새 창)`}>열기</a>;
 
 type FieldProps = { text: string; example: string; children?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>;
 function Field({ text, example, children, ...input }: FieldProps) {
@@ -102,7 +102,7 @@ function Way({ way, hidden, title, on, saved, about, children, more }: WayProps)
 const HOOKS: Record<HookName, { about: string[]; example: string; url: string }> = {
   slack: { url: "https://api.slack.com/apps", example: "https://hooks.slack.com/services/…", about: [
     "슬랙 채널 하나로 전송",
-    "받아 오는 곳에서 앱 생성 > Incoming Webhooks 켜기 > Add New Webhook > 채널 선택 > 나온 주소를 아래에 입력",
+    "아래 열기에서 앱 생성 > Incoming Webhooks 켜기 > Add New Webhook > 채널 선택 > 나온 주소를 아래에 입력",
   ] },
   discord: { url: "https://support.discord.com/hc/en-us/articles/228383668", example: "https://discord.com/api/webhooks/…", about: [
     "디스코드 채널 하나로 전송",

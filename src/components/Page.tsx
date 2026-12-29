@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Drive, Job, JobType } from "@/lib/types";
-import { FIRST, folderName, givenName, needsTemp, onlyFiles, packsTwice } from "@/lib/steps";
-import About from "./About";
+import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
 import { check } from "./check";
@@ -65,20 +64,8 @@ export default function Page({ job, lender, method, untouched, connection, place
   const needed = needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined });
   const keeps = drive && method === "copy";
   const temp = (
-    <div className={styles.group} hidden={!needed && !keeps} data-off={!needed} inert={!needed}>
-      <h3>중간 저장 폴더 설정</h3>
-      <div className={styles.pair}>
-        <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
-        <About title="중간 저장 폴더란?">
-          <p>백업하는 동안만 쓰는 폴더. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일 삭제</p>
-          <ul>
-            <li>폴더가 없으면 백업을 시작할 때 자동 생성. 없는 드라이브는 생성 불가</li>
-            <li>실패하거나 취소해도 삭제. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 삭제</li>
-            <li>이 프로그램이 만든 것만 삭제. 폴더와 안에 있던 다른 파일, 원본은 유지</li>
-            <li>{packsTwice({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined }) ? "백업 두 개가 들어갈 빈 공간 필요" : "백업 하나가 통째로 들어갈 빈 공간 필요"}</li>
-          </ul>
-        </About>
-      </div>
+    <div hidden={!needed && !keeps} data-off={!needed} inert={!needed}>
+      <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
     </div>
   );
 

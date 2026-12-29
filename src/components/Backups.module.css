@@ -434,7 +434,7 @@
 .pages { display: grid; }
 .pages > fieldset { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; }
 .pages > fieldset[inert] { visibility: hidden; }
-.group > .group[data-off="true"] { visibility: hidden; }
+.group > [data-off="true"] { visibility: hidden; }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 17px; }
 .tabs input { position: absolute; opacity: 0; pointer-events: none; }
 .tabs em { padding: 1px 8px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 0.7rem; font-style: normal; }

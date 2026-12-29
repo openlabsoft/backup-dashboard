@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post } from "@nestjs/common";
 import { buckets, testBucket } from "../lib/bucket";
 import { openFolder, testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
-import { driveFolders, testClient, testDriveFolder } from "../lib/google";
+import { testClient, testDriveFolder } from "../lib/google";
 import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
 import { signsIn } from "../lib/steps";
@@ -23,14 +23,13 @@ export class CheckController {
     return { message: await this.ask(body) };
   }
 
-  // What can be chosen for a field, so that nobody has to type it: the services of this PC, the buckets of the keys in the form, or the folders in Google Drive.
+  // What can be chosen for a field, so that nobody has to type it: the services of this PC, or the buckets of the keys in the form.
   @Post("choices")
   @HttpCode(200)
   async choices(@Body() body: Question = {}) {
     const { jobs } = await read();
     const job = jobs.find((j) => j.id === body.job);
     if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
-    if (body.use === "drive") return { choices: await driveFolders(job) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
     if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키 필요");
     return { choices: (await buckets(s3)).map((name) => ({ value: name, text: name })) };

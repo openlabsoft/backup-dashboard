@@ -25,8 +25,8 @@ const CLIENTS = "https://console.cloud.google.com/auth/clients";
 const MY_DRIVE = "https://drive.google.com/drive/my-drive";
 
 // Opens the page where the value of a field is found.
-function Source({ url, of, word = "받아 오는 곳" }: { url: string; of: string; word?: string }) {
-  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of}: ${word}`}>{word}</a>;
+function Source({ url, of, word = "열기", onClick }: { url: string; of: string; word?: string; onClick?: React.MouseEventHandler<HTMLAnchorElement> }) {
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of}: ${word}`} onClick={onClick}>{word}</a>;
 }
 
 const GOOGLE_GUIDE = "https://developers.google.com/workspace/guides/create-credentials#desktop-app";
@@ -99,12 +99,12 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       <div className={styles.fields} hidden={!drive} ref={box}>
         <Guide url={GOOGLE_GUIDE} />
         <div className={styles.pair}>
-          <CheckField text="클라이언트 ID" example="예: 숫자-글자.apps.googleusercontent.com" name="clientId" defaultValue={saved?.clientId || (lent ? lent.clientId : undefined)} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Source url={CLIENTS} of="클라이언트 ID" /></CheckField>
-          <CheckField text="클라이언트 보안 비밀" example={saved?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : lent ? "다른 백업에 저장된 것을 같이 씀. 비워 두면 됨" : "저장한 뒤에는 다시 보이지 않음"} name="clientSecret" placeholder={saved?.hasSecret || lent ? "•".repeat(35) : undefined} className={styles.secret} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Source url={CLIENTS} of="클라이언트 보안 비밀" /></CheckField>
+          <CheckField text="클라이언트 ID" example="예: 숫자-글자.apps.googleusercontent.com" name="clientId" defaultValue={saved?.clientId || (lent ? lent.clientId : undefined)} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Source url={CLIENTS} of="클라이언트 ID" word="구글 클라우드 열기" /></CheckField>
+          <CheckField text="클라이언트 보안 비밀" example={saved?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : lent ? "다른 백업에 저장된 것을 같이 씀. 비워 두면 됨" : "저장한 뒤에는 다시 보이지 않음"} name="clientSecret" placeholder={saved?.hasSecret || lent ? "•".repeat(35) : undefined} className={styles.secret} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Source url={CLIENTS} of="클라이언트 보안 비밀" word="구글 클라우드 열기" /></CheckField>
         </div>
-        <CheckField text="구글 드라이브 저장 폴더 주소" example="예: https://drive.google.com/drive/folders/글자" name="driveFolder" defaultValue={saved?.folder.startsWith("https://") ? saved.folder : undefined} use="drive" job={job.id} stamp={connection} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 폴더 주소" /><Choose use="drive" into="driveFolder" title="구글 드라이브 폴더" job={job.id} /></CheckField>
+        <CheckField text="구글 드라이브 저장 폴더 주소" example="예: https://drive.google.com/drive/folders/글자" name="driveFolder" defaultValue={saved?.folder.startsWith("https://") ? saved.folder : undefined} use="drive" job={job.id} stamp={connection} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 폴더 주소" word="구글 드라이브 열기" onClick={(e) => { const typed = e.currentTarget.closest("[data-page]")!.querySelector<HTMLInputElement>("[name=driveFolder]")!.value.trim(); e.currentTarget.href = typed.startsWith("https://drive.google.com/") ? typed : MY_DRIVE; }} /></CheckField>
         <div className={styles.connect}>
-          <button type="button" onClick={connect}>구글 연결</button>
+          <button type="button" onClick={connect}>구글 드라이브 연결</button>
           {lent && lent.connection === "ok" && connection !== "ok" ? <p className={styles.ok}>저장하면 다른 백업의 연결을 같이 씀</p> : <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}</p>}
           {note && <p className={styles.example} role="status">{note}</p>}
         </div>
@@ -114,11 +114,11 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
         <About title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{asks.about.map((line) => <li key={line}>{line}</li>)}</ul><Guide url={asks.guide} /></About>
         {asks.region && <label><Caption text={asks.region.text} example={asks.region.example} />{asks.region.list ? <Region list={asks.region.list} saved={kept?.region} /> : <input name="s3Region" defaultValue={kept?.region} autoComplete="off" spellCheck={false} />}</label>}
         <div className={styles.field}>
-          <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label>{!asks.secret && <Source url={asks.url} of={asks.access} word="앱 만드는 곳" />}</div>
+          <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label>{!asks.secret && <Source url={asks.url} of={asks.access} />}</div>
           <input id={`${id}-access`} name="s3AccessKey" defaultValue={kept?.accessKey} autoComplete="off" spellCheck={false} />
         </div>
         {asks.secret && <div className={styles.field}>
-          <div className={styles.head}><label htmlFor={`${id}-secret`}><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Source url={asks.url} of={asks.secret} word="키 만드는 곳" /></div>
+          <div className={styles.head}><label htmlFor={`${id}-secret`}><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Source url={asks.url} of={asks.secret} /></div>
           <input id={`${id}-secret`} name="s3SecretKey" placeholder={kept && job.drive?.hasSecret ? "•".repeat(35) : undefined} className={styles.secret} autoComplete="off" spellCheck={false} />
         </div>}
         {asks.bucket && <CheckField text={asks.bucket} example="찾아보기를 누르면 만들어 둔 것이 나옴" name="s3Bucket" defaultValue={kept?.bucket} use="s3" job={job.id} autoComplete="off" spellCheck={false}><Choose use="s3" into="s3Bucket" title={asks.bucket} job={job.id} /></CheckField>}

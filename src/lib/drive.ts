@@ -30,7 +30,7 @@ class Denied extends Error {
 export async function ask(job: Job, url: string, init: RequestInit = {}, timeout = 60000): Promise<Response> {
   check();
   const token = await accessToken(job).catch((e) => {
-    throw e instanceof Refused ? new Error("구글 연결 끊김. 설정에서 다시 연결 필요") : new Later((e as Error).message);
+    throw e instanceof Refused ? new Error("구글 드라이브 연결 끊김. 설정에서 다시 연결 필요") : new Later((e as Error).message);
   });
   const stop = signal();
   const limit = AbortSignal.timeout(timeout);
@@ -142,7 +142,7 @@ async function own(job: Job, folder: string): Promise<Stored[]> {
 
 // Before Gitea is switched off for nothing.
 export async function checkDrive(job: Job) {
-  if (connection(job.drive!) !== "ok") throw new Error("구글 드라이브 연결 안 됨. 설정에서 구글 연결 필요");
+  if (connection(job.drive!) !== "ok") throw new Error("구글 드라이브 연결 안 됨. 설정에서 연결 필요");
   await testDriveFolder(job, job.drive!.folder);
 }
 
