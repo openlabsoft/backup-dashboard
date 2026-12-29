@@ -6,6 +6,12 @@ import styles from "./Choose.module.css";
 
 type One = { value: string; text: string };
 
+// The way a person would: what listens to the field hears of it.
+export function fill(box: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, value);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 // A button next to a field that fetches what there is to choose from, so that nothing has to be typed. `into`: the name of the field.
 export function Choose({ use, into, title, job, type }: { use: CheckUse; into: string; title: string; job: string; type?: JobType }) {
   const [list, setList] = useState<One[] | null>(null);
@@ -26,9 +32,7 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
     }
   }
   function take(value: string) {
-    // The way a person would: what listens to the field hears of it.
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, value);
-    box?.dispatchEvent(new Event("input", { bubbles: true }));
+    if (box) fill(box, value);
     setList(null);
   }
   return (

@@ -7,8 +7,9 @@ import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
-import type { CheckUse } from "../lib/types";
-import { checkPrefix, remoteFields, bucketFields, text } from "../lib/validate";
+import { browse, findServers } from "../lib/find";
+import type { CheckUse, JobType } from "../lib/types";
+import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
 
 type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
@@ -31,6 +32,20 @@ export class CheckController {
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
     if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키를 먼저 넣으세요.");
     return { choices: (await buckets(s3)).map((name) => ({ value: name, text: name })) };
+  }
+
+  // The servers that are installed on this PC, with what belongs into their settings.
+  @Post("find")
+  @HttpCode(200)
+  async find(@Body() body: { type?: JobType } = {}) {
+    return { found: body.type ? await findServers(body.type) : [] };
+  }
+
+  // The folders of this PC, to choose one instead of typing it.
+  @Post("browse")
+  @HttpCode(200)
+  async browse(@Body() body: { at?: unknown; files?: unknown } = {}) {
+    return browse(text(body.at) && folder(body.at, "폴더"), body.files === true);
   }
 
   private async ask(body: Question): Promise<string> {

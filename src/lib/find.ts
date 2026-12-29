@@ -1,0 +1,160 @@
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { exec } from "./exec";
+import { exe, system, windows } from "./platform";
+import { findRepos } from "./svn";
+import type { Found, JobType } from "./types";
+
+// Looks for the servers that are installed on this PC, so that their settings need not be typed. Only looks; whatever is not sure is left out.
+type Service = { name: string; line: string; dir?: string; env: Record<string, string> };
+const WANTED: Partial<Record<JobType, RegExp>> = { perforce: /p4d|p4s|perforce/i, gitea: /gitea/i, svn: /svnserve|visualsvn/i };
+
+const there = (p: string | undefined) => (p && existsSync(p) ? p : undefined);
+const ask = (file: string, args: string[]) => exec(file, args, { timeout: 20000 }).then((r) => (r.code === 0 ? r.output : ""));
+// "C:\a b\x.exe" web -c "y" as separate words.
+const words = (line: string) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+function option(all: string[], ...names: string[]) {
+  for (const [i, word] of all.entries()) {
+    if (names.includes(word)) return all[i + 1];
+    const name = names.find((one) => one.startsWith("--") && word.startsWith(`${one}=`));
+    if (name) return word.slice(name.length + 1);
+  }
+}
+
+async function registry(key: string) {
+  const values: Record<string, string> = {};
+  for (const [, name, value] of (await ask("reg.exe", ["query", key])).matchAll(/^ {4}(\S.*?) {4}REG_\w+ {4}(.*?)\r?$/gm)) values[name] = value;
+  return values;
+}
+
+async function windowsServices(wanted: RegExp): Promise<Service[]> {
+  const root = "HKLM\\SYSTEM\\CurrentControlSet\\Services";
+  const all: Service[] = [];
+  let name = "";
+  for (const line of (await ask("reg.exe", ["query", root, "/s", "/v", "ImagePath"])).split(/\r?\n/)) {
+    if (/^HKEY_/.test(line)) name = line.split("\\").at(-1)!;
+    const image = /ImagePath\s+REG_\w+\s+(.*)$/.exec(line)?.[1];
+    if (!image || !(wanted.test(image) || wanted.test(name)) || /\\drivers\\/i.test(image)) continue;
+    const env = await registry(`${root}\\${name}\\Parameters`);
+    // NSSM keeps the real program beside itself.
+    all.push({ name, env, line: env.Application ? `"${env.Application}" ${env.AppParameters ?? ""}` : image, dir: env.AppDirectory });
+  }
+  return all;
+}
+
+async function linuxServices(wanted: RegExp): Promise<Service[]> {
+  const names = (await ask("systemctl", ["list-unit-files", "--type=service", "--no-legend", "--no-pager"])).split("\n").map((l) => l.trim().split(/\s+/)[0].replace(/\.service$/, "")).filter((n) => wanted.test(n) && !n.endsWith("@"));
+  return Promise.all(names.map(async (name) => {
+    const said = await ask("systemctl", ["show", "-p", "ExecStart", "-p", "WorkingDirectory", "-p", "Environment", "--", name]);
+    const of = (key: string) => new RegExp(`^${key}=(.*)$`, "m").exec(said)?.[1] ?? "";
+    return { name, line: /argv\[\]=(.*?) ;/.exec(of("ExecStart"))?.[1] ?? "", dir: of("WorkingDirectory"), env: Object.fromEntries(words(of("Environment")).map((w) => [w.split("=")[0], w.slice(w.indexOf("=") + 1)])) };
+  }));
+}
+
+async function macServices(wanted: RegExp): Promise<Service[]> {
+  const all: Service[] = [];
+  for (const folder of ["/Library/LaunchDaemons", path.join(os.homedir(), "Library/LaunchAgents")]) {
+    for (const file of await fs.readdir(folder).catch(() => [])) {
+      if (!file.endsWith(".plist") || !wanted.test(file)) continue;
+      try {
+        const p = JSON.parse(await ask("plutil", ["-convert", "json", "-o", "-", path.join(folder, file)])) as { ProgramArguments?: string[]; Program?: string; WorkingDirectory?: string; EnvironmentVariables?: Record<string, string> };
+        all.push({ name: file.replace(/\.plist$/, ""), line: (p.ProgramArguments ?? [p.Program ?? ""]).map((w) => `"${w}"`).join(" "), dir: p.WorkingDirectory, env: p.EnvironmentVariables ?? {} });
+      } catch { /* written in another way */ }
+    }
+  }
+  return all;
+}
+
+const services = (wanted: RegExp) => (windows ? windowsServices(wanted) : system === "mac" ? macServices(wanted) : linuxServices(wanted));
+
+// A program by its name: beside what the service runs, where it is usually put, or on the way to all programs.
+async function program(name: string, beside: string | undefined, usual: string[]) {
+  const file = exe(name);
+  const near = [beside && path.join(beside, file), ...usual.map((dir) => path.join(dir, file))].map((p) => there(p || undefined)).find(Boolean);
+  return near ?? there((await ask(windows ? "where.exe" : "which", [file])).split(/\r?\n/)[0]?.trim());
+}
+
+const FILES = process.env.ProgramFiles ?? "C:\\Program Files";
+const BIN = windows ? [] : ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin", "/opt/perforce/sbin", "/usr/sbin", "/usr/local/sbin"];
+
+const address = (port: string | undefined) => {
+  if (!port) return undefined;
+  const parts = port.split(":");
+  const last = parts.pop()!;
+  return [...parts.filter((p) => /^(ssl|tcp)/i.test(p)).slice(0, 1).filter((p) => /^ssl/i.test(p)), "localhost", last].join(":");
+};
+
+async function perforce(): Promise<Found[]> {
+  const shared = windows ? await registry("HKLM\\SOFTWARE\\Perforce\\Environment") : {};
+  const found: Found[] = [];
+  for (const s of await services(WANTED.perforce!)) {
+    const all = words(s.line);
+    const env = { ...shared, ...s.env };
+    const root = there(option(all, "-r") ?? env.P4ROOT);
+    if (!root && !windows) continue;
+    const p4d = await program("p4d", path.isAbsolute(all[0] ?? "") ? path.dirname(all[0]) : undefined, windows ? [path.join(FILES, "Perforce", "Server")] : BIN);
+    found.push({ title: s.name, values: { service: s.name, source: root, address: address(option(all, "-p") ?? env.P4PORT ?? "1666"), program: p4d } });
+  }
+  // p4dctl on Linux starts the servers that its own files tell of.
+  if (system === "linux") {
+    const dir = "/etc/perforce/p4dctl.conf.d";
+    for (const file of await fs.readdir(dir).catch(() => [])) {
+      const text = await fs.readFile(path.join(dir, file), "utf8").catch(() => "");
+      const of = (key: string) => new RegExp(`^\\s*${key}\\s*=\\s*(\\S+)`, "m").exec(text)?.[1];
+      const root = there(of("P4ROOT"));
+      if (root && !found.some((f) => f.values.source === root)) found.push({ title: file.replace(/\.conf$/, ""), values: { source: root, address: address(of("P4PORT") ?? "1666"), program: await program("p4d", undefined, BIN), service: existsSync("/usr/lib/systemd/system/helix-p4dctl.service") || existsSync("/lib/systemd/system/helix-p4dctl.service") ? "helix-p4dctl" : undefined } });
+    }
+  }
+  return found;
+}
+
+async function gitea(): Promise<Found[]> {
+  const found: Found[] = [];
+  for (const s of await services(WANTED.gitea!)) {
+    const all = words(s.line);
+    const run = all.find((w) => /gitea/i.test(path.basename(w)) && path.isAbsolute(w));
+    const at = option(all, "--work-path", "-w") ?? s.env.GITEA_WORK_DIR;
+    const config = there(option(all, "--config", "-c") ?? (at || run ? path.join(at ?? path.dirname(run!), "custom", "conf", "app.ini") : undefined)) ?? (windows ? undefined : there("/etc/gitea/app.ini"));
+    const text = config ? await fs.readFile(config, "utf8").catch(() => "") : "";
+    const of = (key: string) => new RegExp(`^\\s*${key}\\s*=\\s*(.+?)\\s*$`, "m").exec(text)?.[1];
+    // The folder that holds both custom and data.
+    const home = [of("WORK_PATH"), at, s.dir, run && path.dirname(run)].find((p) => p && existsSync(path.join(p, "data")));
+    found.push({ title: s.name, values: { service: s.name, program: there(run), configFile: config, source: home, healthUrl: text && !/^(fcgi|http\+unix)/.test(of("PROTOCOL") ?? "") ? `${of("PROTOCOL") === "https" ? "https" : "http"}://localhost:${of("HTTP_PORT") ?? "3000"}/api/healthz` : undefined } });
+  }
+  return found;
+}
+
+async function svn(): Promise<Found[]> {
+  const visual = windows ? await registry("HKLM\\SOFTWARE\\VisualSVN\\VisualSVN Server") : {};
+  const all = await services(WANTED.svn!);
+  const usual = windows ? [...(visual.InstallDir ? [path.join(visual.InstallDir, "bin")] : []), path.join(FILES, "VisualSVN Server", "bin"), path.join(FILES, "TortoiseSVN", "bin")] : BIN;
+  const roots = [visual.RepositoriesRoot, ...all.map((s) => option(words(s.line), "-r", "--root")), ...(windows ? ["C:\\Repositories", "D:\\Repositories"] : ["/srv/svn", "/var/svn", "/var/lib/svn", "/home/svn"])];
+  const found: Found[] = [];
+  const admin = await program("svnadmin", undefined, usual);
+  for (const root of new Set(roots)) {
+    if (!there(root) || !(await findRepos(root!).catch(() => null))?.repos.length) continue;
+    found.push({ title: root!, values: { source: root, program: admin } });
+  }
+  return found.length || !admin ? found : [{ title: admin, values: { program: admin } }];
+}
+
+export async function findServers(type: JobType): Promise<Found[]> {
+  const found = type === "perforce" ? await perforce() : type === "gitea" ? await gitea() : type === "svn" ? await svn() : [];
+  return found.filter((f) => Object.values(f.values).filter(Boolean).length > (type === "svn" ? 0 : 1));
+}
+
+// What is in a folder, to go through the disk step by step. Without a folder: the disks, or where people keep theirs.
+export async function browse(at: string, files: boolean): Promise<{ at: string; up: string | null; items: { name: string; path: string; folder: boolean }[] }> {
+  if (!at) {
+    const places = windows ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((d) => `${d}:\\`) : ["/", os.homedir(), "/Volumes", "/mnt", "/media", "/srv", "/opt"];
+    const known = await Promise.all(places.map((p) => Promise.race([fs.readdir(p).then((all) => !!all.length, () => false), new Promise<boolean>((done) => setTimeout(done, 3000, false))])));
+    return { at: "", up: null, items: places.filter((_, i) => known[i]).map((p) => ({ name: p, path: p, folder: true })) };
+  }
+  const all = await fs.readdir(at, { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === "ENOENT" ? "폴더가 없습니다." : `폴더를 읽을 수 없습니다. (${e.code})`); });
+  const items = await Promise.all(all.map(async (e) => ({ name: e.name, path: path.join(at, e.name), folder: e.isDirectory() || (e.isSymbolicLink() && await fs.stat(path.join(at, e.name)).then((s) => s.isDirectory(), () => false)) })));
+  const HIDDEN = /^(\$|System Volume Information$|\.Trash|lost\+found$)/i;
+  const above = path.dirname(at);
+  return { at, up: above === at ? "" : above, items: items.filter((i) => (i.folder || files) && !HIDDEN.test(i.name)).sort((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true })).slice(0, 3000) };
+}

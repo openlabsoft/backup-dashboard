@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job, JobType } from "@/lib/types";
 import { needsTemp, onlyFiles } from "@/lib/steps";
 import Caption from "./Caption";
@@ -6,6 +6,7 @@ import CheckField from "./CheckField";
 import ServiceField from "./ServiceField";
 import Remote from "./Remote";
 import Gone from "./Gone";
+import { Finder } from "./Finder";
 import { exe, forPc, me } from "./me";
 import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
 import styles from "./Backups.module.css";
@@ -77,6 +78,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
     }
   }
   useEffect(() => testAll(false), []); // once, when the settings open
+  const tested = useCallback(() => { setTimeout(() => testAll(false)); }, []); // after the fields have their new values
 
   const sync = method === "sync"; // always exactly one
   const server = type === "perforce" || type === "gitea";
@@ -98,6 +100,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
           <button type="button" onClick={() => testAll(true)}>모두 테스트</button>
         </div>
+        {(type === "perforce" || type === "gitea" || type === "svn") && <Finder type={type} now={!!untouched} onFilled={tested} />}
         {/* How many are kept is one thing, when it runs another. Both up here: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <div className={`${styles.group} ${styles.lead}`} hidden={sync}>
           <label>보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>

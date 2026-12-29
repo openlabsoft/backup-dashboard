@@ -94,7 +94,7 @@ A server without a desktop is fine: open the page from another PC, at the addres
 
 1. The first start downloads and builds what it needs and takes a few minutes.
 2. Open http://localhost:3011 **on the same PC** and choose the name and password of the administrator. On a server without a desktop, run `ssh -L 3011:localhost:3011 you@server` on your own PC and open the same address there.
-3. Press **+ Add backup**, choose what to back up and fill in the fields. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
+3. Press **+ Add backup** and choose what to back up. Perforce, Gitea and SVN on this PC are found and filled in by themselves; folders are chosen from a list. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
 4. Leave **Start with the PC** ticked: without it there are no automatic backups after the PC was switched off and on. Windows asks for permission once.
 
 ## Does this sound like you?

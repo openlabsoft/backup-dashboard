@@ -169,3 +169,4 @@ export type JobView = Job & {
 };
 
 export type System = "windows" | "mac" | "linux"; // what the PC with the dashboard runs
+export type Found = { title: string; values: Partial<Record<"service" | "source" | "address" | "program" | "configFile" | "healthUrl", string>> }; // a server that is on this PC: what to put into the fields of its settings

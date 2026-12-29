@@ -30,6 +30,7 @@ const SIGNS = {
   lines: <path d="M4 7h16M4 12h16M4 17h16" />,
   cards: <><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13.5" width="16" height="7" rx="1.5" /></>,
   down: <path d="m6 9 6 6 6-6" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
   power: <><path d="M12 3.5v8" /><path d="M7 6.6a7.5 7.5 0 1 0 10 0" /></>,
   bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 1.8H4.4z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>,
   link: <><path d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.2 4.2 0 0 0-6-6L12 6" /><path d="M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.2 4.2 0 0 0 6 6L12 18" /></>,

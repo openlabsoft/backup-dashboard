@@ -1,3 +1,14 @@
 .list { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
 .list button { padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); color: var(--ink); font-weight: 600; text-align: start; overflow-wrap: anywhere; }
 .list button:hover { border-color: var(--accent); background: var(--tint); }
+.list small { display: block; margin-top: 2px; color: var(--soft); font-weight: 400; }
+.finder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 12px; }
+.finder > button { display: inline-flex; align-items: center; gap: 6px; }
+.finder p { flex: 1 1 220px; font-size: 0.85rem; }
+
+/* Going through the folders. */
+.at { display: flex; align-items: center; gap: 12px; }
+.at b { min-width: 0; overflow-wrap: anywhere; }
+.folders { height: 46vh; align-content: start; gap: 2px; }
+.folders button { display: flex; align-items: center; gap: 9px; padding: 7px 11px; border-color: transparent; background: none; font-weight: 500; }
+.folders button svg { flex: none; color: var(--accent); }
