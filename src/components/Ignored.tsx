@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./Backups.module.css";
 import Caption from "./Caption";
 import { Sign } from "./Icon";
@@ -12,6 +12,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export default function Ignored({ saved, at }: { saved: string[]; at: string }) {
   const [all, setAll] = useState(saved);
   const [typed, setTyped] = useState("");
+  const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const with_ = (more: string[]) => more.reduce((list, one) => (list.some((o) => same(o, one)) ? list : [...list, one]), all);
   const add = () => { setAll(with_(parts(typed))); setTyped(""); box.current?.focus(); };
@@ -28,21 +29,21 @@ export default function Ignored({ saved, at }: { saved: string[]; at: string }) 
   }, [at, names]);
   const has = (one: string) => there.some((t) => same(t, one));
   const mark = (one: string) => has(one) && <em>있음</em>;
-  const left = OFTEN.filter((o) => !all.some((a) => same(a, o))).sort((a, b) => Number(has(b)) - Number(has(a)));
+  const often = [...OFTEN].sort((a, b) => Number(has(b)) - Number(has(a)));
   return (
     <div className={styles.ignored}>
-      <label><Caption text="제외할 폴더 (없으면 비워 둠)" example="백업에서 제외. 이름만 적으면 그 이름의 폴더 모두 제외" />
-        <span className={styles.plus}>
-          <input ref={box} value={typed} placeholder="예: .git" autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-            e.preventDefault(); // adds it and does not save the settings
-            add();
-          }} />
-          <button type="button" disabled={!typed.trim()} onClick={add}>+ 추가</button>
-        </span>
-      </label>
+      <label htmlFor={id}><Caption text="제외할 폴더 (없으면 비워 둠)" example="백업에서 제외. 이름만 적으면 그 이름의 폴더 모두 제외" /></label>
+      {/* One that is left out already stays in its place, dimmed, so that nothing moves. */}
+      <p className={styles.often}><span>자주 쓰는 것</span>{often.map((o) => { const used = all.some((a) => same(a, o)); return <button key={o} type="button" className={used ? styles.dim : undefined} disabled={used} onClick={() => setAll([...all, o])}><span data-keep>+ {o}</span>{mark(o)}</button>; })}</p>
+      <span className={styles.plus}>
+        <input id={id} ref={box} value={typed} placeholder="예: .git" autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault(); // adds it and does not save the settings
+          add();
+        }} />
+        <button type="button" disabled={!typed.trim()} onClick={add}>+ 추가</button>
+      </span>
       {!!all.length && <ul>{all.map((one) => <li key={one}><span data-keep>{one}</span>{mark(one)}<button type="button" aria-label={`${one} 빼기`} title="빼기" onClick={() => setAll(all.filter((o) => o !== one))}><Sign of="close" /></button></li>)}</ul>}
-      {!!left.length && <p className={styles.often}><span>자주 쓰는 것</span>{left.map((o) => <button key={o} type="button" onClick={() => setAll([...all, o])}><span data-keep>+ {o}</span>{mark(o)}</button>)}</p>}
       {/* What is typed but not added yet counts too. */}
       <input type="hidden" name="skip" value={with_(parts(typed)).join(", ")} />
     </div>
