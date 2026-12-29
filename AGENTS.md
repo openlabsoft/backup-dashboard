@@ -12,7 +12,7 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 
 ## Install and start
 
-- Runs on Windows, macOS and Linux. Git and Node.js 24 or newer are needed. `start.cmd` (Windows) or `./start.sh` (macOS, Linux) installs, builds and starts, and keeps running: start it in the background. The port is in `settings.json`.
+- Runs on Windows, macOS and Linux. Git and Node.js 24 or newer are needed. `start.cmd` (Windows) or `./start.sh` (macOS, Linux) installs, builds and starts, and keeps running: start it in the background. `start-with-open-browser` does the same and opens the page in the browser. The port is in `settings.json`.
 - Backups that stop and start a service, which is every repository server (Perforce, Gitea, SVN), need administrator rights: `sudo ./start.sh`, or on Windows a start as administrator. The person decides that.
 - On the first visit, on the PC itself, the person chooses the name and password of the administrator.
 - After adding a backup, use **Test run** first. It does not stop a server.

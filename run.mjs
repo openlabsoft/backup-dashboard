@@ -40,6 +40,16 @@ const inUse = (port) =>
     socket.once("connect", () => { socket.destroy(); done(true); }).once("error", () => done(false));
   });
 
+// Asked for by start-with-open-browser. Not as administrator: on Windows Explorer opens it, elsewhere the account that called sudo.
+function openPage() {
+  const url = `http://localhost:${port}`;
+  const [file, ...args] = process.platform === "win32" ? ["explorer.exe", url] : [process.platform === "darwin" ? "open" : "xdg-open", url];
+  const other = process.platform !== "win32" && process.getuid() === 0 && process.env.SUDO_USER;
+  const keep = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"].flatMap((k) => (process.env[k] ? [`${k}=${process.env[k]}`] : []));
+  const child = other ? spawn("sudo", ["-u", other, "env", ...keep, file, ...args], { stdio: "ignore", detached: true }) : spawn(file, args, { stdio: "ignore", detached: true });
+  child.on("error", () => console.log(url)).unref(); // without a browser the address has to do
+}
+
 function prepare() {
   const built = load(builtFile);
   const now = { head: head(), lock: lock() };
@@ -59,8 +69,10 @@ function prepare() {
 
 const { port } = JSON.parse(fs.readFileSync(path.join(root, "settings.json"), "utf8").replace(/^\uFEFF/, ""));
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("settings.json: port must be a number from 1 to 65535");
+const open = process.env.BACKUP_OPEN === "yes";
 if (await inUse(port)) {
   console.log(`Port ${port} is already in use.`);
+  if (open) openPage();
   process.exit(0);
 }
 
@@ -85,3 +97,7 @@ if (!ready) {
   process.exit(1);
 }
 spawn(process.execPath, [program], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "inherit" }).on("exit", (code) => process.exit(code ?? 1));
+if (open) {
+  while (!(await inUse(port))) await new Promise((done) => setTimeout(done, 300)); // ends with the program when that does not start
+  openPage();
+}

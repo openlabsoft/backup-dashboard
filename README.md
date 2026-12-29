@@ -83,9 +83,17 @@ git clone https://github.com/openlabsoft/backup-dashboard
 
 ### Executable file
 
+**Start**
+
 - **Windows:** `start.cmd`
 - **macOS:** `start.command`
 - **Linux:** `start.sh`
+
+**Start and open the web browser**
+
+- **Windows:** `start-with-open-browser.cmd`
+- **macOS:** `start-with-open-browser.command`
+- **Linux:** `start-with-open-browser.sh`
 
 Perforce, Gitea and SVN server data backup: administrator privileges required
 

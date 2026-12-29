@@ -11,4 +11,5 @@ for (;;) {
     child.on("error", () => done(1)).on("exit", (n) => done(n ?? 1));
   });
   if (code !== AGAIN) process.exit(code);
+  delete process.env.BACKUP_OPEN; // the page is open already after an update
 }

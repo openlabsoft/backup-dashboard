@@ -10,6 +10,7 @@
 | **macOS** | `start.command` or `./start.sh` | `sudo ./start.sh` |
 | **Linux** | `./start.sh` | `sudo ./start.sh` |
 
+- **Start and open the web browser:** `start-with-open-browser` instead of `start`. Only the browser is opened when the program is already running
 - **Administrator privileges:** required for Perforce, Gitea and SVN server data, and for files of other accounts
 - **First start:** installation and build, a few minutes
 - **Web address:** http://localhost:3011
