@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ask } from "./Autostart";
+import { TOLD, ask } from "./Autostart";
 import styles from "./Backups.module.css";
 import { Sign } from "./Icon";
 import { me } from "./me";
@@ -27,6 +27,14 @@ export default function Stay() {
     me.stay = false;
     void ask().then(({ on }) => (on ? setState("on") : wanted ? turnOn() : setState("off")), () => setState("on")); // not known: say nothing
   }, [turnOn]);
+  // Changed in the settings, or somewhere else while this page was not looked at.
+  useEffect(() => {
+    const told = (e: Event) => setState((was) => (was === "busy" ? was : (e as CustomEvent<boolean>).detail ? "on" : "off"));
+    const back = () => { if (!document.hidden) ask().catch(() => {}); };
+    window.addEventListener(TOLD, told);
+    document.addEventListener("visibilitychange", back);
+    return () => { window.removeEventListener(TOLD, told); document.removeEventListener("visibilitychange", back); };
+  }, []);
   if (state === "look" || state === "on") return null;
   return (
     <div className={styles.stay} role="status">
