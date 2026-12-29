@@ -2,9 +2,9 @@
 
 **English** | [한국어](README.ko.md)
 
-## Still putting up with an old backup program nobody looks after?
+## Your repository backups, all on one page
 
-A script you wrote years ago. A tool that says "done" but not what it saved. A backup nobody has checked since.
+See what was backed up and when, what comes next and how far the current backup is. It runs at the times you choose and keeps as many backups as you want.
 
 **Backup Dashboard is made for repository servers: Perforce, SVN, Gitea, Forgejo and GitLab.** It backs each one up the way it needs, shows every step on one page, and tells you when something goes wrong. It runs on Windows and saves to a disk, a shared folder, Google Drive, Amazon S3, Microsoft Azure and [other places](#where-backups-go).
 
@@ -62,7 +62,7 @@ Looking works with every key. The ones from the test run down to automatic backu
 ## Who it is for
 
 - You **run your own Perforce, SVN, Gitea, Forgejo or GitLab**, at home, in a small team or in a company.
-- You back up **by hand or with an old script**, and sometimes forget.
+- You back up **by hand** and sometimes forget.
 - You are **not sure that your backup could really be restored**.
 - You want to know **right away when a backup fails**, on your phone or in the team chat.
 - You want a copy **outside the building**, in the cloud you already use.
