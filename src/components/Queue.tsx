@@ -1,0 +1,122 @@
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { language } from "@/i18n";
+import type { JobView } from "@/lib/types";
+import styles from "./Queue.module.css";
+import form from "./Backups.module.css";
+import { took } from "./format";
+import { Says } from "./Bubble";
+import { useChatter } from "./chatter";
+import Icon, { Sign } from "./Icon";
+import { TYPE_NAME } from "./JobForm";
+import Popup from "./Popup";
+import { trouble } from "./trouble";
+
+const LINE = 7; // days in the line at the top, only those with a backup
+const LIST = 30; // days in the popup
+const FIT = 3; // backups in a box of the line
+
+type State = "running" | "queued" | "ok" | "failed" | "off" | "next";
+type Turn = { job: JobView; at: number; state: State };
+
+// When a backup was today and will be until then. The first time comes from the program, the ones after it from the settings.
+function turns(job: JobView, now: number, until: number): Turn[] {
+  if (job.draft) return [];
+  const today = new Date(now).toDateString();
+  const all: Turn[] = job.log.filter((e) => new Date(e.at).toDateString() === today).map((e) => ({ job, at: Date.parse(e.at), state: e.ok ? "ok" : e.cancelled ? "off" : "failed" }));
+  const busy = job.status === "running" || job.status === "queued";
+  if (busy) all.push({ job, at: now, state: job.status === "running" ? "running" : "queued" });
+  if (!job.enabled || !job.next) return all;
+  const first = Date.parse(job.next);
+  if (!busy || first > now) all.push({ job, at: Math.max(first, now), state: "next" });
+  const [hour, minute] = (job.time ?? "").split(":").map(Number);
+  for (let n = 1; ; n++) {
+    const day = new Date(first);
+    day.setDate(day.getDate() + n);
+    if (job.time) day.setHours(hour, minute, 0, 0);
+    if (day.getTime() > until) return all;
+    if (day.getTime() > now && (job.weekdays?.length ? job.weekdays.includes(day.getDay()) : n % Math.max(1, job.days) === 0)) all.push({ job, at: day.getTime(), state: "next" });
+  }
+}
+
+const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" }); // today and tomorrow in every language
+const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const RANK: State[] = ["running", "queued", "next", "failed", "off", "ok"];
+const WORD: Record<State, string> = { running: "백업 중", queued: "차례 기다림", ok: "성공", failed: "실패", off: "취소됨", next: "" };
+// What runs, comes or went wrong is seen before what is done.
+const sorted = (list: Turn[]) => [...list].sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state));
+const idOf = (t: Turn) => `${t.job.id}-${t.at}`;
+const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+
+// The queue of all backups: a line of the coming days at the top, and in a popup what comes after.
+export default function Queue({ jobs }: { jobs: JobView[] }) {
+  const [now, setNow] = useState(Date.now);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const days = Array.from({ length: LIST }, (_, n) => { const day = new Date(now); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + n); return day; });
+  const end = new Date(days[LIST - 1]).setHours(23, 59, 59);
+  const all = jobs.flatMap((job) => turns(job, now, end)).sort((a, b) => a.at - b.at);
+  const on = (day: Date) => all.filter((t) => new Date(t.at).toDateString() === day.toDateString());
+  const full = days.map((day, n) => ({ day, n, list: on(day) })).filter(({ list }) => list.length);
+  const line = full.slice(0, LINE);
+  const nameOf = (job: JobView) => job.name || TYPE_NAME[job.type];
+  const next = all.find((t) => t.state === "running" || t.state === "queued") ?? all.find((t) => t.state === "next");
+  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
+  // Everybody in the line at the top can speak.
+  const seen = line.flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
+  const said = useChatter(seen);
+  const frame = useRef<HTMLElement>(null);
+  const label = (day: Date, n: number) => <>{n < 2 && <><b>{language !== "ko" ? near.format(n, "day") : n ? "내일 백업" : "오늘 백업"}</b> </>}<span>{day.toLocaleDateString(language, { month: "numeric", day: "numeric" })}</span></>;
+  if (!jobs.some((j) => !j.draft)) return null;
+  return (
+    <section ref={frame} className={styles.queue} aria-labelledby="queue-title">
+      <header className={styles.band}>
+        <span className={styles.sign}><Sign of="queue" /></span>
+        <h2 id="queue-title">백업 큐</h2>
+        {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => show(job.id)}><b>{trouble(job)}</b> <span>{nameOf(job)}</span></button>)}
+        {next && <p>{next.state === "next" ? <>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</> : <>{WORD[next.state]} <b>{nameOf(next.job)}</b></>}</p>}
+        <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
+      </header>
+      {!line.length && <p className={styles.none}>예정된 백업이 없습니다. 자동 백업을 켜면 여기에 나옵니다.</p>}
+      {line.length > 0 && <ol className={styles.days} style={{ "--days": line.length } as CSSProperties}>
+        {line.map(({ day, n, list: unsorted }, i) => {
+          const list = sorted(unsorted);
+          return (
+            <li key={day.toDateString()} className={n === 0 ? styles.today : undefined} style={{ "--nth": line.length - 1 - i } as CSSProperties}>
+              <p className={styles.day}>{label(day, n)}</p>
+              {list.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t, i) => (
+                <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={`${hour(t.at)} ${nameOf(t.job)} ${WORD[t.state]}`} onClick={() => show(t.job.id)}>
+                  <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time></span>
+                </button>
+              ))}
+              {list.length > FIT && <button type="button" className={styles.rest} onClick={() => setOpen(true)}>외 {list.length - FIT + 1}개</button>}
+            </li>
+          );
+        })}
+      </ol>}
+      {said && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
+      {open && (
+        <Popup title={`백업 큐 (앞으로 ${LIST}일)`} sign="queue" onClose={() => setOpen(false)}>
+            {!all.length && <p className={form.nothing}>예정된 백업이 없습니다. 자동 백업을 켜면 여기에 나옵니다.</p>}
+            <ol className={styles.list}>
+              {full.map(({ day, n, list }) => (
+                <li key={day.toDateString()} className={n === 0 ? styles.today : undefined}>
+                  <h3>{label(day, n)}</h3>
+                  {list.map((t) => (
+                    <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} className={styles[t.state]} onClick={() => { setOpen(false); show(t.job.id); }}>
+                      <time>{t.state === "running" ? "지금" : hour(t.at)}</time>
+                      <Icon type={t.job.type} />
+                      <span>{nameOf(t.job)}</span>
+                      <small>{WORD[t.state] || (t.job.durationMs !== null && t.job.durationMs > 0 ? `약 ${took(t.job.durationMs)}` : "")}</small>
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ol>
+        </Popup>
+      )}
+    </section>
+  );
+}

@@ -34,7 +34,7 @@ export default function Add({ onPick }: { onPick: (type: JobType) => void }) {
       {open && (
         <div className={styles.pick}>
           {(Object.keys(TYPE_NAME) as JobType[]).map((type) => (
-            <button key={type} onClick={() => { setOpen(false); onPick(type); }}><Icon type={type} />{TYPE_NAME[type]}</button>
+            <button key={type} className={type === "folder" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type); }}><Icon type={type} />{TYPE_NAME[type]}</button>
           ))}
         </div>
       )}

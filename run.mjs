@@ -47,10 +47,10 @@ function prepare() {
   const build = install || !fs.existsSync(program) || (now.head && built?.head !== now.head);
   if (!build) return true;
   if (install) {
-    console.log("필요한 부품을 설치합니다.");
+    console.log("Installing what is needed. / 필요한 부품을 설치합니다.");
     if (spawnSync("npm install --include=dev --no-audit --no-fund", { cwd: root, stdio: "inherit", shell: true }).status !== 0) return false;
   }
-  console.log("프로그램을 만드는 중입니다. 잠깐 걸립니다.");
+  console.log("Building. This takes a moment. / 프로그램을 만드는 중입니다. 잠깐 걸립니다.");
   fs.rmSync(program, { force: true }); // a build that is cut off does not count
   if (spawnSync("npm run build", { cwd: root, stdio: "inherit", shell: true }).status !== 0) return false;
   save(builtFile, now);
@@ -70,7 +70,7 @@ let ready = prepare();
 if (pending) {
   if (ready) save(updateFile, { ...update, ok: true });
   else {
-    console.log("새 버전을 만들지 못해 이전 버전으로 되돌립니다.");
+    console.log("The new version does not build. Going back to the one before. / 새 버전을 만들지 못해 이전 버전으로 되돌립니다.");
     try {
       git("reset", "--keep", update.from); // keeps files that were changed on this PC
       ready = prepare();
@@ -81,7 +81,7 @@ if (pending) {
   }
 }
 if (!ready) {
-  console.error("프로그램을 만들지 못했습니다. 위에 나온 내용을 확인하세요.");
+  console.error("The program could not be built. See the messages above. / 프로그램을 만들지 못했습니다. 위에 나온 내용을 확인하세요.");
   process.exit(1);
 }
 spawn(process.execPath, [program], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "inherit" }).on("exit", (code) => process.exit(code ?? 1));

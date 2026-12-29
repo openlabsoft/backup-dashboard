@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { testBucket } from "./bucket";
 import { check, count, sleep } from "./cancel";
 import { ask, checkDrive } from "./drive";
 import { exec, NoSpace } from "./exec";
@@ -133,6 +134,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않습니다: ${job.address}`);
     },
     drive: async () => {
+      if (job.drive!.s3) return testBucket(job.drive!.s3);
       await checkDrive(job);
       const about = await ask(job, "https://www.googleapis.com/drive/v3/about?fields=storageQuota").then((r) => r.json() as Promise<{ storageQuota?: { limit?: string; usage?: string } }>, (e) => { check(); return void console.error("quota not known", e); });
       const { limit, usage } = about?.storageQuota ?? {};

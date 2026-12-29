@@ -2,6 +2,8 @@ import { useId, useRef, useState } from "react";
 import type { CheckUse, JobType } from "@/lib/types";
 import Caption from "./Caption";
 import { check } from "./check";
+import { copy, PASTE } from "./copy";
+import { me } from "./me";
 import styles from "./Backups.module.css";
 
 type Props = {
@@ -28,7 +30,11 @@ export default function CheckField({ text, example, use, job, type, stamp, child
 
   async function ask(open: boolean) {
     const typed = box.current!.value;
-    const others: Record<string, unknown> = use === "client" || use === "remote" ? Object.fromEntries(new FormData(box.current!.form!)) : {};
+    if (open && !me.opens) {
+      if (typed.trim()) setSaid((await copy(typed.trim())) ? { text: PASTE, tone: styles.ok, stamp } : { text: "주소를 복사하지 못했습니다.", tone: styles.failed, stamp });
+      return;
+    }
+    const others: Record<string, unknown> = use === "client" || use === "remote" || use === "s3" ? Object.fromEntries(new FormData(box.current!.form!)) : {};
     const show = (text: string, good: boolean) => {
       if (box.current?.value !== typed) return;
       setSaid({ text, tone: good ? styles.ok : styles.failed, stamp });
@@ -37,7 +43,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
     setBusy(true);
     if (!open || !now) setPassed(null);
     setSaid({ text: "확인 중", stamp });
-    const { good, text: answer } = await check({ value: typed, use, open, job, clientId: others.clientId, clientSecret: others.clientSecret, ...(use === "remote" && { form: { ...others, type } }) });
+    const { good, text: answer } = await check({ value: typed, use, open, job, clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
     show(answer, good);
     setBusy(false);
   }
@@ -47,7 +53,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
       <div className={styles.head}>
         <label htmlFor={id}><Caption text={text} example={example} /></label>
         {children}
-        {FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
+        {FILES.includes(use) && <button type="button" disabled={busy} aria-label={me.opens ? `${text} 폴더 열기` : `${text} 주소 복사`} onClick={() => ask(true)}>{me.opens ? "폴더 열기" : "주소 복사"}</button>}
         <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}>{result && "✓ "}테스트</button>
         <p className={now?.tone} role="status">{now?.text}</p>
       </div>

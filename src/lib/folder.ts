@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type { PathUse } from "./types";
 import { findRepos } from "./svn";
@@ -15,12 +16,16 @@ const isFolder = (p: string) => fs.stat(p).then((s) => s.isDirectory(), (e: Node
   throw new Error(`열 수 없습니다. (${e.code})`);
 });
 
+// Started with the PC the program runs as the system, which has no screen to open a window on.
+export const canOpen = () => os.userInfo().username.toUpperCase() !== "SYSTEM";
+
 // Shows the folder in Windows Explorer on this PC; for a file, its folder with the file selected.
 export async function openFolder(value: unknown, use: PathUse) {
   const p = folder(value, isFile(use) ? "파일 위치" : "폴더");
   const found = await within(isFolder(p));
   if (found === null) throw new Error(isFile(use) ? "파일이 없습니다." : "폴더가 아직 없습니다.");
   if (found === isFile(use)) throw new Error(isFile(use) ? "파일이 아니라 폴더입니다." : "폴더가 아니라 파일입니다.");
+  if (!canOpen()) throw new Error(`자동 시작으로 켜진 프로그램은 폴더 창을 띄울 수 없습니다. 이 폴더로 설정돼 있어요: ${p}`);
   // Quoted by hand: Explorer reads a bare comma as the end of the path. A path cannot hold a quote, folder() refuses it.
   await new Promise<void>((done, no) => {
     const child = spawn("explorer.exe", [`${isFile(use) ? "/select," : ""}"${p}"`], { windowsVerbatimArguments: true, detached: true, stdio: "ignore" });

@@ -291,7 +291,7 @@ async function readTelegram(body: Record<string, unknown>): Promise<Omit<Telegra
 // What is told
 
 const dictionary = async (id: string): Promise<Texts> => JSON.parse(await fs.readFile(path.join(process.cwd(), "src", "i18n", `${id}.json`), "utf8").catch(() => "{}"));
-async function speaker(language = "ko") {
+export async function speaker(language = "ko") {
   if (language === "ko") return (s: string) => s;
   return translator(...await Promise.all([dictionary("en"), language === "en" ? {} : dictionary(language)]));
 }

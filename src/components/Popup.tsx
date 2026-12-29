@@ -1,16 +1,24 @@
 import { useEffect, useRef } from "react";
-import styles from "./Backups.module.css";
+import styles from "./Popup.module.css";
+import { Sign } from "./Icon";
+import form from "./Backups.module.css";
 
-// Closes with Esc or the buttons inside.
-export default function Popup({ labelledBy, wide, onClose, children }: { labelledBy: string; wide?: boolean; onClose: () => void; children: React.ReactNode }) {
+// Every popup looks like this: a coloured band with a picture, the title and the button to close, and below it what it says.
+// Only that part scrolls. Closes with Esc or a click beside it too; not beside a wide one, where something may be typed.
+export default function Popup({ title, sign, wide, danger, onClose, children }: { title: React.ReactNode; sign: React.ComponentProps<typeof Sign>["of"]; wide?: boolean; danger?: boolean; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
   return (
-    <dialog ref={ref} className={wide ? `${styles.popup} ${styles.wide}` : styles.popup} aria-labelledby={labelledBy} onClose={onClose}>
-      {children}
+    <dialog ref={ref} className={`${form.popup} ${styles.popup} ${wide ? styles.wide : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && e.target === ref.current) ref.current?.close(); }}>
+      <header className={styles.band}>
+        <span className={styles.sign}><Sign of={sign} /></span>
+        <h2 id="popup-title">{title}</h2>
+        <button type="button" className={styles.close} onClick={() => ref.current?.close()}><Sign of="close" />닫기</button>
+      </header>
+      <div className={styles.body}><section className={form.form}>{children}</section></div>
     </dialog>
   );
 }

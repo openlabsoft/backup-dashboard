@@ -1,4 +1,13 @@
-import type { Job, Progress, StepId } from "./types";
+import type { Drive, Job, Progress, S3, StepId } from "./types";
+
+// What the place on the internet is called.
+export const CLOUDS = { aws: "아마존 S3", naver: "네이버 클라우드", b2: "백블레이즈 B2", wasabi: "와사비", r2: "클라우드플레어 R2", azure: "마이크로소프트 애저", onedrive: "원드라이브", dropbox: "드롭박스" };
+// Where one signs in instead of making keys.
+export const signsIn = (s3?: Pick<S3, "kind">) => s3?.kind === "onedrive" || s3?.kind === "dropbox";
+type Named = { s3?: Pick<S3, "kind"> };
+export const cloudName = (drive?: Named) => (drive?.s3 ? CLOUDS[drive.s3.kind] : "구글 드라이브");
+// The texts are written for Google Drive; for the others its name is put in instead.
+export const inCloud = (text: string, drive?: Named) => (drive?.s3 ? text.replace(/(?:구글 )?드라이브/g, cloudName(drive)) : text);
 
 // What a backup does, in order: the engine goes through these, and the page shows the same ones. Nothing here may need Node.
 export type Step = { id: StepId; name: string; short: string; about: string; long?: boolean }; // short: under the name on the card; long: what usually takes the time
@@ -34,8 +43,13 @@ export const needsTemp = (job: Kind & { drive?: { files?: boolean } }) => (job.d
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
 export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile">): Step[] {
+  const list = stepsOf(job);
+  return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
+}
+
+function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   const { type, method } = job;
-  const drive = job.drive ?? (type === "gitea" && job.configFile === undefined ? { files: false } : undefined); // Drive is what a new Gitea starts with
+  const drive: Partial<Drive> | undefined = job.drive ?? (type === "gitea" && job.configFile === undefined ? { files: false } : undefined); // Drive is what a new Gitea starts with
   const sync = method === "sync";
   const server = serverOf(job);
   const look: Step = { id: "look", name: type === "forgejo" || type === "gitlab" ? "저장할 위치 확인" : "폴더 확인", short: "열 수 있는지", about: type === "forgejo" || type === "gitlab" ? "저장할 위치를 열 수 있는지 확인합니다. 서버에는 도커나 SSH로 연결하고, 서버는 끄지 않습니다." : "백업할 폴더와 저장할 위치를 열 수 있는지 확인합니다." };
@@ -45,7 +59,7 @@ export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "con
   // To Google Drive as a folder, file by file.
   const uploadFolder: Step[] = [
     UPLOAD_ZIP[0],
-    { id: "diff", name: "드라이브와 비교", short: "바뀐 파일 찾기", about: sync ? `드라이브에 있는 폴더와 비교합니다. 원본에서 지운 것은 ${job.gone === "delete" ? "드라이브에서도 바로 지웁니다" : job.gone === "keep" ? "그대로 둡니다" : "드라이브 휴지통으로 옮깁니다"}.` : "보관 개수가 차 있으면 드라이브에서 가장 오래된 백업을 새 내용으로 바꾸고, 아니면 새 폴더를 만듭니다." },
+    { id: "diff", name: "드라이브와 비교", short: "바뀐 파일 찾기", about: sync ? `드라이브에 있는 폴더와 비교합니다. 원본에서 지운 것은 ${job.gone === "delete" ? "드라이브에서도 바로 지웁니다" : job.gone === "keep" ? "그대로 둡니다" : drive?.s3 ? "\"지운 파일\" 폴더로 옮기고, 정한 날수가 지난 것은 지웁니다" : "드라이브 휴지통으로 옮깁니다"}.` : drive?.s3 ? "올라가 있는 가장 최근 백업과 비교합니다. 바뀌지 않은 파일은 다시 올리지 않고 저장소 안에서 복사합니다." : "보관 개수가 차 있으면 드라이브에서 가장 오래된 백업을 새 내용으로 바꾸고, 아니면 새 폴더를 만듭니다." },
     { id: "upload", name: "드라이브에 올리기", short: "인터넷으로 보냄", about: `${type === "folder" ? "원본에서 바로, " : ""}바뀐 파일만 하나씩 올립니다. 압축하거나 묶지 않고 폴더 모양 그대로입니다. 멈추면 다음 백업 때 이어서 올립니다.`, long: true },
     { id: "finish", name: "올린 파일 확인", short: "원본과 비교", about: "원본과 올린 파일이 모두 같은지 확인합니다." },
     ...(sync ? [] : [{ ...OLD, about: "보관 개수가 넘으면 드라이브에서 가장 오래된 백업을 지웁니다." }]),
@@ -104,7 +118,7 @@ export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | 
   const { type, source, dest, drive } = job;
   const remote = type === "forgejo" || type === "gitlab";
   const made = needsTemp(job) ? job.tempDir : dest; // where it is made
-  const cloud = "구글 드라이브";
+  const cloud = cloudName(drive);
   const all = (): (string | undefined)[] => {
     switch (id) {
       case "look": return remote ? [made] : drive ? [source] : [source, dest];

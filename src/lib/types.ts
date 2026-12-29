@@ -1,10 +1,23 @@
 // What a test button looks at: a folder read from or written to, a file, a service, a server or web address, the Google client, a Drive folder.
 export type PathUse = "folder" | "gitea" | "perforce" | "svn" | "save" | "program" | "p4d" | "svnadmin" | "file";
-export type CheckUse = PathUse | "service" | "address" | "health" | "client" | "drive" | "prefix" | "remote";
+export type CheckUse = PathUse | "service" | "address" | "health" | "client" | "drive" | "s3" | "prefix" | "remote";
 
 export type JobType = "folder" | "perforce" | "svn" | "gitea" | "forgejo" | "gitlab";
 
+// A place on the internet that is not Google's: Amazon S3, others that work the same way, Microsoft Azure, or OneDrive and Dropbox, where one signs in.
+export type S3 = {
+  kind: "aws" | "naver" | "b2" | "wasabi" | "r2" | "azure" | "onedrive" | "dropbox";
+  region: string; // Cloudflare: the id of the account; Azure and those with a sign-in have none
+  bucket: string; // Azure: the container; empty where one signs in
+  prefix: string; // folder in the bucket; may be empty
+  accessKey: string; // Azure: the name of the storage account; with a sign-in: the id of the app
+  secretKey?: string; // with a sign-in: the connection; kept on this PC, never sent to the page
+  expired?: boolean; // with a sign-in: it is no longer accepted
+};
+
+// A place on the internet: Google Drive, or another one when s3 is set. Then clientId is empty and folder is the bucket with the folder in it.
 export type Drive = {
+  s3?: S3;
   clientId: string;
   clientSecret?: string; // kept on this PC, never sent to the page
   folder: string; // address of the folder
@@ -113,7 +126,7 @@ export type NotifyView = {
 } & Record<HookName, { on: boolean; hasUrl: boolean }>;
 
 // A removed backup, as the page gets it. Until: when it is gone for good.
-export type TrashView = { id: string; name: string; type: JobType; until: string };
+export type TrashView = { id: string; name: string; type: JobType; at: string };
 
 export type VersionView = {
   number: number | null; // how many commits
@@ -131,6 +144,8 @@ export type Probe = { sourceOk: boolean; destOk: boolean; count: number | null; 
 // How much a member may do: only look; also change settings and start backups; also delete. The administrator also has the dashboard itself and the members.
 export type Level = "view" | "edit" | "delete" | "admin";
 export type MemberView = { id: string; name: string; level: Level; waits: boolean; at: string };
+// A key lets a program such as Claude or Codex use the dashboard over MCP in the name of a member, never with more than that member may do.
+export type KeyView = { id: string; name: string; level: "view" | "edit"; at: string };
 export type ReachView = { open: boolean; addresses: string[] };
 
 export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";

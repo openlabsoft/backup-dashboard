@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Post, Put, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { changePassword, isFirst, isHere, lookForgotten, member, members, noCookie, reachView, removeMember, setLevel, setReach, signIn, signUp } from "../lib/login";
+import { addKey, changePassword, isFirst, isHere, keysOf, lookForgotten, member, members, noCookie, reachView, removeKey, removeMember, setLevel, setReach, signIn, signUp } from "../lib/login";
+import { canOpen } from "../lib/folder";
 
 @Controller("api")
 export class LoginController {
@@ -8,7 +9,7 @@ export class LoginController {
   async look(@Req() req: Request) {
     await lookForgotten();
     const who = member(req);
-    return { first: isFirst(req), ...(who && { me: { name: who.name, level: who.level, here: isHere(req) } }) };
+    return { first: isFirst(req), ...(who && { me: { name: who.name, level: who.level, here: isHere(req), opens: isHere(req) && canOpen() } }) };
   }
 
   @Post("login")
@@ -36,6 +37,24 @@ export class LoginController {
   async password(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: Record<string, unknown> = {}) {
     res.setHeader("set-cookie", await changePassword(req, body));
     return { ok: true };
+  }
+
+  @Get("keys")
+  keys(@Req() req: Request) {
+    return keysOf(req);
+  }
+
+  @Post("keys")
+  @HttpCode(200)
+  async addKey(@Req() req: Request, @Body() body: Record<string, unknown> = {}) {
+    const key = await addKey(req, body);
+    return { key, keys: keysOf(req) };
+  }
+
+  @Delete("keys/:id")
+  async removeKey(@Req() req: Request, @Param("id") id: string) {
+    await removeKey(req, id);
+    return { keys: keysOf(req) };
   }
 
   @Get("members")

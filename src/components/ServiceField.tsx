@@ -12,9 +12,7 @@ export default function ServiceField({ value, of, example }: { value?: string; o
         <button type="button" aria-label="서비스 이름 자세히" aria-haspopup="dialog" onClick={() => setOpen(true)}>자세히</button>
       </CheckField>
       {open && (
-        <Popup labelledBy="service-title" onClose={() => setOpen(false)}>
-          <section className={styles.form}>
-            <h2 id="service-title">서비스 이름이란?</h2>
+        <Popup title="서비스 이름이란?" sign="help" onClose={() => setOpen(false)}>
             <div className={styles.explain}>
               <p>윈도우가 {of}를 부르는 이름입니다. 창 없이 뒤에서 계속 돌아가는 프로그램을 윈도우에서는 서비스라고 하고, 서비스마다 이름이 하나씩 있습니다.</p>
               <h3>왜 필요한가요?</h3>
@@ -28,8 +26,6 @@ export default function ServiceField({ value, of, example }: { value?: string; o
                 <li>맨 위 &quot;서비스 이름&quot;에 나온 글자를 그대로 적습니다. 그 아래 &quot;표시 이름&quot;과 다를 수 있습니다.</li>
               </ol>
             </div>
-            <button type="button" onClick={() => setOpen(false)}>닫기</button>
-          </section>
         </Popup>
       )}
     </>

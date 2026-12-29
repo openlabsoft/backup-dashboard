@@ -2,9 +2,10 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } fr
 import { randomUUID } from "node:crypto";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { beginLogin } from "../lib/google";
-import { addAct, read, readHistory, removeHistory, shared, update } from "../lib/store";
+import { beginSignIn, finishSignIn } from "../lib/signin";
+import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
-import { checkPrefix, clash, parseJob } from "../lib/validate";
+import { checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 // A backup is added first and filled in later. The name each kind starts with.
 const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab" };
@@ -50,7 +51,7 @@ export class JobsController {
     const id = randomUUID();
     await update((d) => {
       addAct(d, { id, name: DRAFTS[type] }, "새로 추가했습니다.");
-      d.jobs.push({ type, name: DRAFTS[type], source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: false });
+      d.jobs.push({ type, name: DRAFTS[type], source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: true });
     });
     return { id };
   }
@@ -71,7 +72,7 @@ export class JobsController {
         return;
       }
       const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old);
-      const job = { ...input, id, enabled: old.enabled && !input.draft, scheduledFrom };
+      const job = { ...input, id, enabled: old.enabled, scheduledFrom };
       // A different source or place starts over: nothing has been backed up there yet.
       if (job.source !== old.source || job.dest !== old.dest || job.drive?.folder !== old.drive?.folder || job.host !== old.host || job.container !== old.container) delete d.state[id];
       const what = changes(old, job);
@@ -96,6 +97,7 @@ export class JobsController {
       delete d.logs?.[id];
       delete d.trials?.[id];
     });
+    await emptyTrash();
     return OK;
   }
 
@@ -129,6 +131,19 @@ export class JobsController {
       addAct(d, found.job, "휴지통에서 완전히 지웠습니다.");
     });
     await removeHistory(id).catch((e) => console.error("log not removed", e));
+    return OK;
+  }
+
+  // All of the trash at once. The backed-up files stay here too.
+  @Delete("trash/all")
+  async eraseAll() {
+    const gone = await update((d) => {
+      const all = d.trash ?? [];
+      if (all.length) addAct(d, null, `휴지통을 비웠습니다. (${all.length}개)`);
+      d.trash = [];
+      return all.map((t) => t.job.id);
+    });
+    for (const id of gone) await removeHistory(id).catch((e) => console.error("log not removed", e));
     return OK;
   }
 
@@ -169,6 +184,22 @@ export class JobsController {
     const job = await find(id);
     if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
     return { url: beginLogin(job, host.split(":")[1] ?? "80") };
+  }
+
+  // Where to sign in at OneDrive or Dropbox. Unlike for Google it does not matter from which device.
+  @Post(":id/signin")
+  @HttpCode(200)
+  async signin(@Param("id") id: string) {
+    const job = await find(id);
+    if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
+    return beginSignIn(job);
+  }
+
+  // Whether the sign-in at OneDrive is done, or the code that Dropbox showed.
+  @Post(":id/signed")
+  @HttpCode(200)
+  async signed(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    return finishSignIn(await find(id), text(body.code));
   }
 
   // Every finished backup of one entry, newest first.

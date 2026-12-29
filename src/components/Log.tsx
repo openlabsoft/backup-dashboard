@@ -1,11 +1,12 @@
 import { language } from "@/i18n";
-import { Sign } from "./Icon";
 import { useEffect, useState } from "react";
 import { stepText } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
 import { bytes, time, took } from "./format";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
+import look from "./Log.module.css";
+import { TYPE_NAME } from "./JobForm";
 
 function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string }) {
   if (!log.length) return <p className={styles.soft}>아직 백업한 기록이 없습니다.</p>;
@@ -23,11 +24,17 @@ function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string })
   );
 }
 
-const fullTime = (iso: string) => new Date(iso).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
+const clockOf = (iso: string) => new Date(iso).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+type End = "ok" | "failed" | "off";
+const endOf = (e: LogEntry): End => (e.ok ? "ok" : e.cancelled ? "off" : "failed");
+const WORD: Record<End, string> = { ok: "성공", failed: "실패", off: "취소됨" };
 
-function All({ job, onClose }: { job: JobView; onClose: () => void }) {
+// All of them, in a popup.
+export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
   const [log, setLog] = useState<LogEntry[] | null>(null);
   const [error, setError] = useState("");
+  const [only, setOnly] = useState<End | "all">("all");
   const newest = job.log[0]?.at; // read again when a backup ends while this is open
   useEffect(() => {
     fetch(`/api/jobs/${job.id}/log`)
@@ -39,32 +46,47 @@ function All({ job, onClose }: { job: JobView; onClose: () => void }) {
       })
       .catch((e) => setError(e instanceof TypeError ? "프로그램에 연결할 수 없습니다." : (e as Error).message));
   }, [job.id, newest]);
+  const ends = (Object.keys(WORD) as End[]).filter((end) => log?.some((e) => endOf(e) === end));
+  const seen = log?.filter((e) => only === "all" || endOf(e) === only) ?? [];
+  const days = [...new Set(seen.map((e) => dayOf(e.at)))];
   return (
-    <Popup labelledBy="log-title" onClose={onClose}>
-      <section className={styles.form}>
-        <div className={styles.heading}>
-          <h2 id="log-title">전체 백업 로그{log && log.length > 0 && ` (${log.length}개)`}</h2>
-          <button type="button" onClick={onClose}>닫기</button>
+    <Popup title={`${job.name || TYPE_NAME[job.type]} 백업 로그`} sign="log" onClose={onClose}>
+      {error && <p className={styles.alert} role="alert">{error}</p>}
+      {!log && !error && <p className={styles.nothing}>불러오는 중</p>}
+      {log?.length === 0 && <p className={styles.nothing}>아직 백업한 기록이 없습니다.</p>}
+      {log && ends.length > 0 && (
+        <div className={look.sums} role="group" aria-label="골라 보기">
+          <button type="button" className={look.all} aria-pressed={only === "all"} onClick={() => setOnly("all")}>전체 <b>{log.length}</b></button>
+          {ends.map((end) => <button key={end} type="button" className={look[end]} aria-pressed={only === end} onClick={() => setOnly(only === end ? "all" : end)}>{WORD[end]} <b>{log.filter((e) => endOf(e) === end).length}</b></button>)}
         </div>
-        {error && <p className={styles.alert} role="alert">{error}</p>}
-        <div className={styles.log}>{log ? <Rows log={log} when={fullTime} /> : !error && <p className={styles.soft}>불러오는 중</p>}</div>
-      </section>
+      )}
+      <ol className={look.days}>
+        {days.map((day) => (
+          <li key={day}>
+            <h3>{day}</h3>
+            <ol>
+              {seen.filter((e) => dayOf(e.at) === day).map((e) => (
+                <li key={e.at} className={look[endOf(e)]}>
+                  <time dateTime={e.at}>{clockOf(e.at)}</time>
+                  <span className={look.state}>{WORD[endOf(e)]}</span>
+                  <p>{e.step && <b>{stepText(e)}에서 멈춤 · </b>}{e.message}</p>
+                  <div className={look.facts}>{e.size !== undefined && <span>{bytes(e.size)}</span>}{e.durationMs > 0 && <span>{took(e.durationMs)}</span>}</div>
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ol>
     </Popup>
   );
 }
 
-// The latest backups on the card, and a button for all of them. What is inside goes to the right end of the first line.
-export default function Log({ job, children }: { job: JobView; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+// The latest backups on the card.
+export default function Log({ job }: { job: JobView }) {
   return (
-    <section className={styles.log}>
-      <div className={styles.head}>
-        <h3>백업 로그</h3>
-        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="log" />전체 로그 보기</button>
-        {children}
-      </div>
+    <section className={`${styles.log} ${styles.slab}`}>
+      <div className={styles.head}><h3>백업 로그</h3></div>
       <Rows log={job.log} when={time} />
-      {open && <All job={job} onClose={() => setOpen(false)} />}
     </section>
   );
 }

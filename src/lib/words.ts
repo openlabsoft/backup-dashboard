@@ -55,9 +55,23 @@ export function translator(...from: Texts[]): (text: string) => string {
     return bare && !KOREAN.test(bare.slice(-1)) ? bare : bare ? texts.get(bare) : undefined;
   }
 
+  // Texts about Google Drive serve the other places on the internet too, with the name exchanged.
+  const PLACES: [RegExp, string][] = [[/아마존 S3/g, "Amazon S3"], [/네이버 클라우드/g, "NAVER Cloud"], [/백블레이즈 B2/g, "Backblaze B2"], [/와사비/g, "Wasabi"], [/클라우드플레어 R2/g, "Cloudflare R2"], [/마이크로소프트 애저/g, "Microsoft Azure"], [/원드라이브/g, "OneDrive"], [/드롭박스/g, "Dropbox"]];
+  const known = (text: string) => {
+    const found = look(text, 0);
+    if (found !== undefined && !KOREAN.test(found)) return found;
+    for (const [name, foreign] of PLACES) for (const [as, back] of [["구글 드라이브", /Google Drive/g], ["드라이브", /(?:Google )?Drive/g]] as const) {
+      if (!name.test(text)) continue;
+      name.lastIndex = 0;
+      const got = look(text.replace(name, as), 0);
+      if (got !== undefined && !KOREAN.test(got) && back.test(got)) return got.replace(back, foreign);
+    }
+    return found;
+  };
+
   return (text) => {
     if (!KOREAN.test(text)) return text;
     const [, before, middle, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
-    return before + (look(middle, 0) ?? middle) + after;
+    return before + (known(middle) ?? middle) + after;
   };
 }

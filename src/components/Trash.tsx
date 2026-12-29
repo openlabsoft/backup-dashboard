@@ -1,15 +1,15 @@
 import { useState } from "react";
 import type { TrashView } from "@/lib/types";
 import styles from "./Backups.module.css";
+import { time } from "./format";
 import Icon from "./Icon";
 import { TYPE_NAME } from "./JobForm";
 import Popup from "./Popup";
 
-const DAY = 24 * 60 * 60 * 1000;
-const daysLeft = (until: string) => Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / DAY));
+const ALL = "all"; // asked about the whole trash instead of one
 
-// The removed backups of the last month. Each can come back as it was.
-export default function Trash({ trash, onRestore, onErase }: { trash: TrashView[]; onRestore: (id: string) => Promise<string>; onErase: (id: string) => Promise<string> }) {
+// The backups that were removed last. Each can come back as it was.
+export default function Trash({ trash, onRestore, onErase, onEmpty }: { trash: TrashView[]; onRestore: (id: string) => Promise<string>; onErase: (id: string) => Promise<string>; onEmpty: () => Promise<string> }) {
   const [open, setOpen] = useState(false);
   const [sure, setSure] = useState(""); // asked once more before it is gone for good
   const [error, setError] = useState("");
@@ -21,27 +21,28 @@ export default function Trash({ trash, onRestore, onErase }: { trash: TrashView[
         휴지통{trash.length > 0 && ` (${trash.length})`}
       </button>
       {open && (
-        <Popup labelledBy="trash-title" onClose={close}>
-          <section className={styles.form}>
-            <div className={styles.heading}>
-              <h2 id="trash-title">휴지통</h2>
-              <button type="button" onClick={close}>닫기</button>
-            </div>
-            <p className={styles.soft}>삭제한 백업은 한 달 동안 여기 있다가 지워집니다. 저장된 백업 파일은 지우지 않습니다.</p>
+        <Popup title="휴지통" sign="remove" onClose={close}>
+            <p className={styles.soft}>최대 30개까지 보관됩니다. 넘으면 가장 오래된 것부터 지웁니다. 저장된 백업 파일은 지우지 않습니다.</p>
             {error && <p className={styles.alert} role="alert">{error}</p>}
             {!trash.length && <p className={styles.nothing}>비어 있습니다.</p>}
+            {trash.length > 0 && (
+              <div className={`${styles.actions} ${styles.sweep}`}>
+                {sure === ALL
+                  ? <><b>{trash.length}개를 모두 완전히 지울까요?</b><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onEmpty()); }}>예</button><button type="button" onClick={() => setSure("")}>아니요</button></>
+                  : <button type="button" onClick={() => setSure(ALL)}>휴지통 비우기</button>}
+              </div>
+            )}
             <ul className={styles.trash}>
               {trash.map((one) => (
                 <li key={one.id}>
                   <span className={styles.icon}><Icon type={one.type} /></span>
-                  <div className={styles.name}><b>{one.name || TYPE_NAME[one.type]}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {daysLeft(one.until)}일 뒤 지워짐</p></div>
+                  <div className={styles.name}><b>{one.name || TYPE_NAME[one.type]}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {time(one.at)}에 삭제</p></div>
                   {sure === one.id
                     ? <><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onErase(one.id)); }}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure("")}>취소</button></>
                     : <><button type="button" onClick={async () => setError(await onRestore(one.id))}>되살리기</button><button type="button" className={styles.quiet} onClick={() => setSure(one.id)}>완전히 지우기</button></>}
                 </li>
               ))}
             </ul>
-          </section>
         </Popup>
       )}
     </>

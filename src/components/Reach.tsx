@@ -66,9 +66,11 @@ export default function Reach() {
       <div className={styles.group}>
         <div className={styles.heading}><h3>{me.name}</h3><button type="button" onClick={leave}>로그아웃</button></div>
         <form onSubmit={save}>
+          <div className={styles.across}>
           <label>지금 비밀번호<input name="now" type="password" autoComplete="current-password" required /></label>
           <label>새 비밀번호 (8자 이상)<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
           <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>
+          </div>
           <div className={styles.actions}><button disabled={busy}>비밀번호 바꾸기</button></div>
         </form>
         <Told said={said} />

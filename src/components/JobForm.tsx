@@ -10,7 +10,7 @@ import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
 import styles from "./Backups.module.css";
 
 // In the order of the menu.
-export const TYPE_NAME: Record<JobType, string> = { gitea: "Gitea", perforce: "퍼포스", folder: "일반 폴더", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN" };
+export const TYPE_NAME: Record<JobType, string> = { gitea: "Gitea", perforce: "퍼포스", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN", folder: "일반 폴더" };
 
 const SOURCE = {
   folder: { label: "백업할 폴더", example: "예: D:\\폴더 또는 \\\\PC이름\\폴더" },
@@ -47,7 +47,8 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const methods: { value: string; text: string; update?: boolean }[] = type in METHODS ? METHODS[type as keyof typeof METHODS] : [];
   const [method, setMethod] = useState<string>(job.method ?? methods[0]?.value);
   const update = methods.find((m) => m.value === method)?.update;
-  const [drive, setDrive] = useState(startsOnDrive(job));
+  const [store, setStore] = useState<string>(job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
+  const drive = store !== "folder", bucket = drive && store !== "drive"; // on the internet; not Google's
   const [files, setFiles] = useState(startsAsFiles(job)); // to Drive as a folder
   const asFiles = onlyFiles({ type, method: method as Job["method"] }) || (method === "copy" && files);
   const [saving, setSaving] = useState(false);
@@ -77,7 +78,15 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   useEffect(() => testAll(false), []); // once, when the settings open
 
   const sync = method === "sync"; // always exactly one
-  const keep = <label hidden={sync}>보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>;
+  const server = type === "perforce" || type === "gitea";
+  const notes = [
+    server && method === "zip" && `압축이 끝날 때까지 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 폴더가 크면 오래 걸립니다.`,
+    server && (sync || (method === "copy" && !(drive && !files))) && "파일 대부분은 서버를 켜 둔 채 미리 복사하고, 서버를 끈 뒤 바뀐 파일만 다시 복사합니다.",
+    server && method === "copy" && drive && !files && `파일 하나로 묶는 동안 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 올리는 동안에는 켜져 있습니다.`,
+    type === "gitea" && method !== "dump" && "데이터베이스가 SQLite이고 모든 파일이 Gitea 폴더 안에 있을 때만 쓸 수 있습니다. 아니면 백업할 때 알려 드리니 덤프를 쓰세요.",
+    type === "folder" && "백업할 때 다른 프로그램이 쓰고 있는 파일은 읽지 못해 실패할 수 있습니다. 작업하지 않는 시각으로 정하세요.",
+    OFF[type],
+  ].filter((note): note is string => !!note);
 
   return (
     <section className={styles.form} aria-labelledby="form-title">
@@ -86,22 +95,47 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         <fieldset className={styles.lock} disabled={locked}>
         <div className={styles.heading}>
           <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
-          {/* Up here because the rest of the form follows from it. */}
-          {methods.length > 0 && (
-            <label className={styles.method}>백업 방식
-              <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-                {methods.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
-              </select>
-            </label>
-          )}
           <button type="button" onClick={() => testAll(true)}>모두 테스트</button>
         </div>
-        {sync && <div className={styles.group}><h3>동기화</h3><Gone job={job} drive={drive} /></div>}
+        {/* Up here because the rest of the form follows from it. */}
+        {methods.length > 0 && (
+          <label className={styles.method}>백업 방식
+            <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
+              {methods.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
+            </select>
+          </label>
+        )}
+        {/* How many are kept is one thing, when it runs another. Both up here: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
+        <div className={`${styles.group} ${styles.lead}`} hidden={sync}>
+          <label>보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
+          <p className={styles.soft}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
+        </div>
+        <div className={`${styles.group} ${styles.lead}`}>
+          <div className={styles.across}>
+            <label>주기
+              <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
+                <option value="days">며칠마다</option>
+                <option value="weekdays">요일</option>
+              </select>
+            </label>
+            {repeat === "days" && <label>며칠마다 (일)<input name="days" type="number" min={1} max={365} defaultValue={days} /></label>}
+            <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
+            <label>실패하면 다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
+          </div>
+          {repeat === "weekdays" && (
+            <fieldset className={styles.weekdays}>
+              <legend>요일</legend>
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                <label key={d}><input type="checkbox" name="weekdays" value={d} defaultChecked={weekdays.includes(d)} />{WEEKDAYS[d]}</label>
+              ))}
+            </fieldset>
+          )}
+        </div>
+        {sync && <div className={styles.group}><Gone job={job} drive={store === "drive"} /></div>}
         <div className={styles.group}>
           <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
         </div>
         <div className={styles.group}>
-          <h3>백업할 것</h3>
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
           {type === "svn" && <CheckField name="program" text="svnadmin.exe 위치" example="예: C:\Program Files\VisualSVN Server\bin\svnadmin.exe" defaultValue={job.program} use="svnadmin" />}
           {type === "perforce" && (
@@ -141,39 +175,8 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             </div>
           </div>
         </div>
-        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setDrive} onFiles={setFiles} />
-        <div className={styles.group}>
-          <h3>{sync ? "언제" : "언제, 몇 개"}</h3>
-          <div className={styles.pair}>
-            <label>주기
-              <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
-                <option value="days">며칠마다</option>
-                <option value="weekdays">요일</option>
-              </select>
-            </label>
-            {keep}
-          </div>
-          {repeat === "weekdays" && (
-            <fieldset className={styles.weekdays}>
-              <legend>요일</legend>
-              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                <label key={d}><input type="checkbox" name="weekdays" value={d} defaultChecked={weekdays.includes(d)} />{WEEKDAYS[d]}</label>
-              ))}
-            </fieldset>
-          )}
-          {repeat === "days" && <div className={styles.pair}><label>며칠마다 (일)<input name="days" type="number" min={1} max={365} defaultValue={days} /></label></div>}
-          <div className={styles.pair}>
-            <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
-            <label>실패하면 다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
-          </div>
-        </div>
-        {(type === "perforce" || type === "gitea") && method === "zip" && <p className={styles.soft}>압축이 끝날 때까지 {TYPE_NAME[type]} 서버가 꺼져 있습니다. 폴더가 크면 오래 걸립니다.</p>}
-        {(type === "perforce" || type === "gitea") && (sync || (method === "copy" && !(drive && !files))) && <p className={styles.soft}>파일 대부분은 서버를 켜 둔 채 미리 복사하고, 서버를 끈 뒤 바뀐 파일만 다시 복사합니다.</p>}
-        {(type === "gitea" || type === "perforce") && method === "copy" && drive && !files && <p className={styles.soft}>파일 하나로 묶는 동안 {TYPE_NAME[type]} 서버가 꺼져 있습니다. 올리는 동안에는 켜져 있습니다.</p>}
-        {type === "gitea" && method !== "dump" && <p className={styles.soft}>데이터베이스가 SQLite이고 모든 파일이 Gitea 폴더 안에 있을 때만 쓸 수 있습니다. 아니면 백업할 때 알려 드리니 덤프를 쓰세요.</p>}
-        {type === "folder" && <p className={styles.soft}>백업할 때 다른 프로그램이 쓰고 있는 파일은 읽지 못해 실패할 수 있습니다. 작업하지 않는 시각으로 정하세요.</p>}
-        {OFF[type] && <p className={styles.soft}>{OFF[type]}</p>}
-        {!sync && <p className={styles.soft}>{drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>}
+        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setStore} onFiles={setFiles} />
+        {notes.length > 0 && <div className={`${styles.about} ${styles.notes}`}><p>알아 두세요</p><ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul></div>}
         </fieldset>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>

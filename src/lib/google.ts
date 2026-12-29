@@ -36,12 +36,13 @@ async function askTokens(drive: Drive, values: Record<string, string>): Promise<
 }
 
 export function connection(drive: Drive): Drive["connection"] {
+  if (drive.s3) return !drive.s3.secretKey ? "none" : drive.s3.expired ? "expired" : "ok"; // with keys there is nothing to connect: they go with every request
   return !drive.refreshToken || drive.scope !== SCOPE ? "none" : drive.expired ? "expired" : "ok";
 }
 
 // Returns the address of Google's sign-in page.
 export function beginLogin(job: Job, port: string): string {
-  if (!job.drive) throw new Error("먼저 구글 드라이브 설정을 저장하세요.");
+  if (!job.drive || job.drive.s3) throw new Error("먼저 구글 드라이브 설정을 저장하세요.");
   if (!job.drive.clientId || !job.drive.clientSecret) throw new Error("클라이언트 ID와 보안 비밀을 먼저 저장하세요.");
   for (const [key, l] of shared.logins) if (l.jobId === job.id || Date.now() - l.at > LOGIN_TIME) shared.logins.delete(key);
   const state = random();
@@ -137,6 +138,20 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
     throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 연결이 끊겼습니다. 구글 연결을 다시 누르세요.") : e;
   });
   return "정상입니다. 구글이 ID와 보안 비밀을 받아들였습니다.";
+}
+
+// The folders at the top of the drive and those shared with it, to choose from in the settings. The newest first.
+export async function driveFolders(job: Job | undefined): Promise<{ value: string; text: string }[]> {
+  if (!job?.drive || connection(job.drive) !== "ok") throw new Error("구글 연결을 한 뒤 고를 수 있습니다.");
+  const token = await accessToken(job);
+  const ask = async (where: string) => {
+    const r = await reach(`https://www.googleapis.com/drive/v3/files?${new URLSearchParams({ q: `mimeType='application/vnd.google-apps.folder' and trashed=false and ${where}`, fields: "files(id,name)", orderBy: "modifiedTime desc", pageSize: "100", supportsAllDrives: "true", includeItemsFromAllDrives: "true" })}`, { headers: { authorization: `Bearer ${token}` } });
+    if (!r.ok) throw new Error(`구글 드라이브를 열 수 없습니다. (${r.status})`);
+    return ((await r.json()) as { files: { id: string; name: string }[] }).files;
+  };
+  const found = [...(await ask("'root' in parents")), ...(await ask("sharedWithMe=true"))];
+  if (!found.length) throw new Error("구글 드라이브에 폴더가 없습니다. 먼저 만드세요.");
+  return found.map(({ id, name }) => ({ value: `https://drive.google.com/drive/folders/${id}`, text: name }));
 }
 
 // Only reads about the folder; nothing is made in the drive.

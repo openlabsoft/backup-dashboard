@@ -1,5 +1,7 @@
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
+import { cloudName, signsIn } from "@/lib/steps";
+import Popup from "./Popup";
 import { TYPE_NAME } from "./JobForm";
 
 type Guide = { steps: string[]; command?: string; note?: string; url?: string };
@@ -43,23 +45,26 @@ const GUIDES: Record<string, Guide> = {
 export default function Restore({ job, onClose }: { job: Job; onClose: () => void }) {
   const first = { folder: "copy", perforce: "checkpoint", svn: "hotcopy", gitea: "dump" }[job.type as string];
   const guide = GUIDES[first ? `${job.type} ${job.method ?? first}` : job.type];
-  const get = job.drive?.files
+  const cloud = cloudName(job.drive);
+  const get = job.drive?.s3
+    ? [`${cloud}의 "${job.drive.folder}"에서 되살릴 백업을 고릅니다. 점으로 시작하는 ".backup-dashboard" 폴더의 파일은 어느 백업이 다 올라갔는지 적어 둔 것이니 지우지 마세요.`,
+      job.drive.files && signsIn(job.drive.s3) ? "그 폴더를 내려받습니다. 압축 파일로 받아지니 풀어 주세요. 비어 있던 폴더가 빠질 수 있습니다. 아래에서 말하는 백업은 이렇게 받은 폴더입니다." : job.drive.files ? "폴더를 통째로 내려받습니다. 파일이 많으면 Cyberduck이나 S3 Browser 같은 프로그램이 편리합니다. 빈 폴더도 만들어 주는 프로그램이어야 합니다. 아래에서 말하는 백업은 이렇게 받은 폴더입니다." : "그 파일을 내려받습니다."]
+    : job.drive?.files
     ? ["구글 드라이브의 저장 폴더에서 되살릴 백업 폴더를 고릅니다. 이름 앞에 \"(올리는 중)\"이 붙은 것은 아직 다 올라가지 않은 것입니다.", "그 폴더를 내려받습니다. 드라이브가 압축 파일로, 크면 여러 개로 나눠 주니 모두 같은 곳에 풉니다. 아래에서 말하는 백업은 이렇게 받은 폴더입니다."]
     : job.drive?.split ? ["구글 드라이브에서 번호가 붙은 파일(.001, .002 …)을 모두 한 폴더에 내려받습니다.", "명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙입니다."]
     : job.drive ? ["구글 드라이브의 저장 폴더에서 되살릴 날짜의 파일을 내려받습니다."] : [];
   // A folder that went up as one file has to be unpacked first.
   const packed = job.drive && !job.drive.files && job.method === "copy" ? ["받은 파일의 압축을 풉니다."] : [];
-  const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더를 엽니다. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있습니다.", "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 꺼낼 수 있습니다.").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
+  const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더를 엽니다. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있습니다.", job.drive!.s3 ? "원본에서 지운 파일은 옆에 있는 이름이 \"지운 파일\"로 끝나는 폴더에 날짜별로 있습니다." : "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 꺼낼 수 있습니다.").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
   const steps = [...get, ...packed, ...drives];
   return (
-    <section className={styles.form}>
-      <h2 id="restore-title">{TYPE_NAME[job.type]} 백업 되살리는 방법</h2>
+    <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
       <p className={styles.hint}>먼저 원래 폴더의 이름을 바꿔 두세요. 지우지 않으면 잘못돼도 돌아갈 수 있습니다.</p>
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{guide.command}</pre>}
       {guide.note && <p className={styles.soft}>{guide.note}</p>}
       {guide.url && <p className={styles.soft}>자세한 순서: <a href={guide.url} target="_blank" rel="noopener noreferrer">{guide.url}</a></p>}
-      <div className={styles.actions}><button type="button" onClick={onClose}>닫기</button></div>
-    </section>
+      <p className={styles.soft}>클로드나 코덱스에게 이 순서를 보여 주고 함께 하면 편리하게 되살릴 수 있습니다.</p>
+    </Popup>
   );
 }

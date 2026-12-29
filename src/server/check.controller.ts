@@ -1,12 +1,14 @@
 import { Body, Controller, HttpCode, Post } from "@nestjs/common";
+import { buckets, testBucket } from "../lib/bucket";
 import { openFolder, testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
-import { testClient, testDriveFolder } from "../lib/google";
+import { driveFolders, testClient, testDriveFolder } from "../lib/google";
 import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
+import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
 import type { CheckUse } from "../lib/types";
-import { checkPrefix, remoteFields, text } from "../lib/validate";
+import { checkPrefix, remoteFields, bucketFields, text } from "../lib/validate";
 
 type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
@@ -17,6 +19,18 @@ export class CheckController {
   @HttpCode(200)
   async check(@Body() body: Question = {}) {
     return { message: await this.ask(body) };
+  }
+
+  // What can be chosen for a field, so that nobody has to type it: the buckets of the keys in the form, or the folders in Google Drive.
+  @Post("choices")
+  @HttpCode(200)
+  async choices(@Body() body: Question = {}) {
+    const { jobs } = await read();
+    const job = jobs.find((j) => j.id === body.job);
+    if (body.use === "drive") return { choices: await driveFolders(job) };
+    const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
+    if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키를 먼저 넣으세요.");
+    return { choices: (await buckets(s3)).map((name) => ({ value: name, text: name })) };
   }
 
   private async ask(body: Question): Promise<string> {
@@ -31,6 +45,16 @@ export class CheckController {
       case "health": return testHealth(value);
       case "client": return testClient(job, body.clientId, body.clientSecret);
       case "drive": return testDriveFolder(job, value);
+      case "s3": {
+        // What is typed in the form now, or the saved settings.
+        const s3 = body.form ? bucketFields(body.form, jobs, job?.drive?.s3) : job?.drive?.s3;
+        if (s3 && signsIn(s3)) {
+          if (!s3.accessKey || !s3.secretKey) throw new Error("저장하고 연결하기를 한 뒤 테스트할 수 있습니다.");
+          return testBucket(s3);
+        }
+        if (!s3 || (!s3.region && s3.kind !== "azure") || !s3.bucket || !s3.accessKey || !s3.secretKey) throw new Error("저장할 곳과 키를 모두 넣으세요.");
+        return testBucket(s3);
+      }
       case "prefix": {
         const prefix = text(value);
         if (!prefix) throw new Error("백업 파일 이름 접두사를 입력하세요.");

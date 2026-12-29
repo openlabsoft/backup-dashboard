@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
+import { cloudName, signsIn } from "./steps";
 import { shared } from "./store";
 import { MIRROR } from "./sync";
 import { isRemote } from "./validate";
@@ -18,7 +19,7 @@ const within = <T>(work: Promise<T>, ms: number) =>
 
 async function look(job: Job): Promise<Probe> {
   const isFolder = (p: string) => within(fs.stat(p), 5000).then((s) => s.isDirectory(), () => false);
-  if (job.drive && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
+  if (job.drive && !job.drive.s3 && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
   if (job.drive) return { sourceOk: isRemote(job.type) || await isFolder(job.source), destOk: true, count: null, free: null };
   const remote = isRemote(job.type); // tested on the page, and by the backup itself
   const root = path.win32.parse(job.dest).root;
@@ -64,6 +65,8 @@ export function judge(job: Job, state: RunState | undefined, due: number | null,
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
   if (seen && !seen.sourceOk) return { status: "disconnected", detail: `백업할 폴더를 열 수 없습니다: ${job.source}` };
   if (job.drive && job.drive.connection !== "ok") {
+    if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결이 끊겼습니다. 설정에서 연결하기를 다시 누르세요.` : `${cloudName(job.drive)}에 연결되지 않았습니다. 설정에서 연결하기를 누르세요.` };
+    if (job.drive.s3) return { status: "disconnected", detail: "비밀 키가 비어 있습니다. 설정에서 넣어 주세요." };
     return { status: "disconnected", detail: job.drive.connection === "expired" ? "구글 드라이브 연결이 끊겼습니다. 설정에서 구글 연결을 다시 누르세요." : "구글 드라이브가 연결되지 않았습니다. 설정에서 구글 연결을 누르세요." };
   }
   if (seen && !seen.destOk) return { status: "disconnected", detail: `저장할 위치를 열 수 없습니다: ${job.dest}` };

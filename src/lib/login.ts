@@ -1,15 +1,16 @@
-import { createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import fs from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { addAct, dataDir, read, shared, update } from "./store";
-import type { Level, MemberView, ReachView } from "./types";
+import type { KeyView, Level, MemberView, ReachView } from "./types";
 
 // Everyone signs in. The first one to come, on the PC the dashboard runs on, becomes the administrator. Whoever signs up after that sees nothing
 // until the administrator lets them in and says how much they may do. Other devices can open the dashboard unless that was switched off.
 type Member = { id: string; name: string; salt: string; hash: string; level: Level; waits?: boolean; at: string };
-export type Login = { open: boolean; key: string; members: Member[] }; // key: signs the cookies
+type Key = KeyView & { member: string; hash: string };
+export type Login = { open: boolean; key: string; members: Member[]; keys?: Key[] }; // key: signs the cookies
 type Older = { open: boolean; name: string; salt: string; hash: string; key: string }; // up to version 21 there was only one name
 
 const COOKIE = "backup_dashboard";
@@ -18,6 +19,7 @@ const TRIES = 5; // wrong ones, or new names, from one device
 const REST = 60 * 1000; // that it then has to wait
 const SHORTEST = 8;
 const MOST = 50; // members, with those who wait
+const MOST_KEYS = 20; // of one member
 const ORDER: Level[] = ["view", "edit", "delete", "admin"];
 
 let login: Login | undefined; // as in the settings file: looked at for every request
@@ -65,8 +67,8 @@ export const atLeast = (who: Member | undefined, level: Level) => !!who && ORDER
 export function needs(method: string, url: string): Level {
   const look = method === "GET" || method === "HEAD";
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
-  if (url === "/api/check") return "edit";
-  if (url === "/api/password" || (url === "/api/version" && look)) return "view";
+  if (/^\/api\/check(\/|$)/.test(url)) return "edit";
+  if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";
   return "admin";
 }
 
@@ -122,6 +124,9 @@ export async function signUp(req: IncomingMessage, body: Record<string, unknown>
   if ((login?.members.length ?? 0) >= MOST) throw new Error("더 가입할 수 없습니다. 관리자에게 말하세요.");
   const id = randomUUID();
   await change((l) => l.members.push({ id, name, ...made, level: first ? "admin" : "view", ...(!first && { waits: true }), at: new Date().toISOString() }), first ? "관리자를 정했습니다." : `${name} 님이 가입을 신청했습니다.`);
+  // Notices start in the language the dashboard was set up in.
+  const { language } = body;
+  if (first && typeof language === "string" && /^[a-zA-Z-]{2,8}$/.test(language)) await update((d) => { (d.notify ??= {}).language ??= language; });
   return first ? cookieFor(id) : null;
 }
 
@@ -156,14 +161,48 @@ export async function setLevel(id: string, level: unknown) {
 }
 export async function removeMember(id: string) {
   const who = find(id);
-  await change((l) => { l.members = l.members.filter((m) => m.id !== id); }, who.waits ? `${who.name} 님의 가입을 거절했습니다.` : `${who.name} 님을 회원에서 뺐습니다.`, "off");
+  await change((l) => { l.members = l.members.filter((m) => m.id !== id); l.keys = l.keys?.filter((k) => k.member !== id); }, who.waits ? `${who.name} 님의 가입을 거절했습니다.` : `${who.name} 님을 회원에서 뺐습니다.`, "off");
+}
+
+// Keys for MCP. The key itself is shown once and not kept: 32 random bytes need no slow hash.
+const keyHash = (key: string) => createHash("sha256").update(key).digest("base64url");
+export const keysOf = (req: IncomingMessage): KeyView[] => {
+  const who = member(req)!;
+  return (login!.keys ?? []).filter((k) => k.member === who.id).map(({ id, name, level, at }) => ({ id, name, level, at }));
+};
+export async function addKey(req: IncomingMessage, body: Record<string, unknown>) {
+  const who = member(req)!;
+  const name = String(body.name ?? "").trim();
+  if (!name || name.length > 40) throw new Error("이름을 1자에서 40자로 적으세요.");
+  if (body.level !== "view" && body.level !== "edit") throw new Error("권한을 고르세요.");
+  if (body.level === "edit" && !atLeast(who, "edit")) throw new Error("내 권한보다 높은 열쇠는 만들 수 없습니다.");
+  if (keysOf(req).length >= MOST_KEYS) throw new Error("열쇠가 너무 많습니다. 안 쓰는 것을 지우세요.");
+  const key = `bd_${randomBytes(32).toString("base64url")}`;
+  const made: Key = { id: randomUUID(), member: who.id, name, level: body.level, hash: keyHash(key), at: new Date().toISOString() };
+  await change((l) => (l.keys ??= []).push(made), `${who.name} 님이 MCP 열쇠를 만들었습니다. (${name})`);
+  return key;
+}
+export async function removeKey(req: IncomingMessage, id: string) {
+  const who = member(req)!;
+  const found = login!.keys?.find((k) => k.id === id && k.member === who.id);
+  if (!found) throw new Error("없는 열쇠입니다.");
+  await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} 님이 MCP 열쇠를 지웠습니다. (${found.name})`, "off");
+}
+// What the key in a request may do: undefined when there is no such key, or its member was taken out.
+export function keyLevel(req: IncomingMessage): "view" | "edit" | undefined {
+  const [, key] = /^Bearer\s+(bd_[\w-]{20,100})$/i.exec(req.headers.authorization ?? "") ?? [];
+  if (!key || !login || !isOwn(req) || !(isHere(req) || login.open)) return undefined;
+  const hash = Buffer.from(keyHash(key));
+  const found = login.keys?.find((k) => same(Buffer.from(k.hash), hash));
+  const who = found && login.members.find((m) => m.id === found.member && !m.waits);
+  return who && (found.level === "edit" && atLeast(who, "edit") ? "edit" : "view");
 }
 
 // reset-login.cmd leaves this file for an administrator who forgot the password: only someone at this PC can.
 const FORGOTTEN = path.join(dataDir, "reset-login");
 export async function lookForgotten() {
   if (!login || !(await fs.rm(FORGOTTEN).then(() => true, () => false))) return;
-  await change((l) => { l.members = l.members.filter((m) => m.level !== "admin"); }, "관리자를 초기화했습니다.", "off");
+  await change((l) => { l.members = l.members.filter((m) => m.level !== "admin"); l.keys = l.keys?.filter((k) => l.members.some((m) => m.id === k.member)); }, "관리자를 초기화했습니다.", "off");
 }
 
 // Where other devices find it. Networks inside this PC are left out.

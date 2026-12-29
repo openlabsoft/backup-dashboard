@@ -1,6 +1,6 @@
 import path from "node:path";
-import { needsTemp, onlyFiles } from "./steps";
-import type { Drive, Job, JobInput, JobType } from "./types";
+import { CLOUDS, needsTemp, onlyFiles, signsIn } from "./steps";
+import type { Drive, Job, JobInput, JobType, S3 } from "./types";
 
 // 은 or 는, 을 or 를: goes by whether the last letter ends in a consonant.
 function after(word: string, closed: string, open: string) {
@@ -86,6 +86,47 @@ function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old:
   const splitGb = split && text(b.splitGb) ? whole(b.splitGb, "압축 파일 하나당 최대 용량", 5000) : undefined;
   if (split && !splitGb) gaps.found = true;
   return { ...kept, folder, split, splitGb, ...(files && { files }) };
+}
+
+// How the place where a bucket is has to be written. Azure has none.
+const REGION: Partial<Record<S3["kind"], [good: RegExp, example: string]>> = {
+  aws: [/^[a-z]{2}(-[a-z]+)+-\d$/, "ap-northeast-2"],
+  naver: [/^(kr|us|sg|jp|de)-standard$/, "kr-standard"],
+  b2: [/^[a-z]{2}(-[a-z]+)+-\d{3}$/, "us-west-004"],
+  wasabi: [/^[a-z]{2}(-[a-z]+)+-\d$/, "ap-northeast-1"],
+};
+
+// The bucket and the keys. Left empty, the secret key stays the saved one, or comes from another backup with the same access key.
+export function bucketFields(b: Record<string, unknown>, others: Job[] = [], old?: S3, gaps = new Gaps()): S3 {
+  const kind = b.storage as S3["kind"];
+  const signs = signsIn({ kind });
+  const region = text(b.s3Region);
+  if (kind === "r2") {
+    if (!region) gaps.found = true;
+    else if (!/^[0-9a-f]{32}(\.[a-z]+)?$/.test(region)) throw new Error("계정 ID는 숫자와 영어로 된 32글자입니다.");
+  } else if (kind !== "azure" && !signs) {
+    const [good, example] = REGION[kind]!;
+    if (!region) gaps.found = true;
+    else if (!good.test(region)) throw new Error(`리전이 올바르지 않습니다. 예: ${example}`);
+  }
+  const bucket = signs ? "" : text(b.s3Bucket);
+  if (signs) { /* the whole place is one */ }
+  else if (!bucket) gaps.found = true;
+  else if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) throw new Error(`${kind === "azure" ? "컨테이너" : "버킷"} 이름은 영어 소문자, 숫자, 점, 빼기표로 3~63자입니다.`);
+  const prefix = text(b.s3Prefix).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
+  if (prefix.length > 200 || /[\x00-\x1f]/.test(prefix) || (prefix && prefix.split("/").some((part) => !part || /^\.+$/.test(part)))) throw new Error("안에 만들 폴더가 올바르지 않습니다.");
+  const accessKey = text(b.s3AccessKey);
+  if (!accessKey) gaps.found = true;
+  else if (kind === "onedrive" ? !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(accessKey) : kind === "dropbox" && !/^[a-z0-9]{10,30}$/.test(accessKey)) throw new Error(kind === "onedrive" ? "앱 ID가 올바르지 않습니다. 예: 12345678-90ab-cdef-1234-567890abcdef" : "앱 키가 올바르지 않습니다.");
+  else if (signs) { /* it is right */ }
+  else if (!(kind === "azure" ? /^[a-z0-9]{3,24}$/ : /^[\w-]{8,128}$/).test(accessKey)) throw new Error(kind === "azure" ? "저장소 계정 이름은 영어 소문자와 숫자로 3~24자입니다." : "액세스 키가 올바르지 않습니다.");
+  const same = [old, ...others.map((o) => o.drive?.s3)].find((o) => o?.kind === kind && o.accessKey === accessKey && o.secretKey);
+  // Without a connection it is still a finished one: that is made after saving, as for Google.
+  if (signs) return { kind, region: "", bucket, prefix, accessKey, secretKey: same?.secretKey, ...(same?.expired && { expired: true }) };
+  const secretKey = text(b.s3SecretKey) || same?.secretKey || "";
+  if (!secretKey) gaps.found = true;
+  else if (secretKey.length > 200 || /\s/.test(secretKey)) throw new Error("비밀 키가 올바르지 않습니다.");
+  return { kind, region: kind === "azure" ? "" : region, bucket, prefix, accessKey, secretKey };
 }
 
 export function checkPrefix(prefix: string, others: Job[]) {
@@ -179,7 +220,9 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   const source = remote ? "" : fill(b.source, "", () => folder(b.source, SOURCE[type]!));
   const methods = METHODS[type];
   const method = methods?.find((m) => m === b.method) ?? methods?.[0];
-  const drive = b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, onlyFiles({ type, method }) || (method === "copy" && b.upload === "files")) : undefined;
+  const cloudFiles = onlyFiles({ type, method }) || (method === "copy" && b.upload === "files");
+  const s3 = Object.hasOwn(CLOUDS, String(b.storage)) ? bucketFields(b, others, old?.drive?.s3, gaps) : undefined;
+  const drive: Drive | undefined = s3 ? { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...(cloudFiles && { files: true }) } : b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, cloudFiles) : undefined;
   const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "저장할 위치"));
   const address = type === "perforce" ? text(b.address) : "";
   if (type === "perforce" && !address) gaps.found = true;
@@ -199,7 +242,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
     ...(type === "folder" && skipField(b.skip)),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
     ...(remote && remoteFields(b, gaps)),
-    ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive)),
+    ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive && !drive.s3)),
     ...scheduleFields(b, gaps),
   };
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "주기", 365));

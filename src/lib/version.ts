@@ -33,7 +33,9 @@ type Seen = Pick<VersionView, "number" | "date" | "behind" | "commits" | "error"
 async function look(): Promise<Seen> {
   const seen: Seen = { number: null, date: null, behind: 0, commits: [] };
   try {
-    seen.number = Number(await git("rev-list", "--count", "HEAD"));
+    // The public repository has one commit for each version it got, named after it; a fork can have its own on top. Elsewhere the commits are counted.
+    const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s"));
+    seen.number = Number(named?.[1] ?? await git("rev-list", "--count", "HEAD"));
     seen.date = await git("log", "-1", "--format=%cI");
     await git("fetch", "--quiet");
     seen.behind = Number(await git("rev-list", "--count", "HEAD..@{u}"));

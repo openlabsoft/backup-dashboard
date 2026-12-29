@@ -1,174 +1,181 @@
-# 백업 대시보드
+# Backup Dashboard
 
-폴더, 퍼포스, SVN, Gitea, Forgejo, GitLab 백업을 화면에서 직접 등록하고 관리하는 프로그램입니다.
-미리 넣어 둔 백업은 없습니다. 직접 추가하고 켠 것만 백업합니다.
+**English** | [한국어](README.ko.md)
 
-## 클로드나 코덱스와 함께 쓰세요
+## Still putting up with an old backup program nobody looks after?
 
-**이 프로그램은 클로드(Claude Code)나 코덱스(Codex)를 이용해서 설치하고 쓰는 것을 기준으로 만들었습니다. 기능을 추가하거나 고칠 때도 클로드나 코덱스에게 시키세요.** 서버마다 폴더, 서비스 이름, 권한이 달라서 직접 하나하나 맞추는 것보다 훨씬 쉽습니다. 클로드나 코덱스 계정은 각자 준비합니다.
+A script you wrote years ago. A tool that says "done" but not what it saved. A backup nobody has checked since.
 
-이 폴더를 클로드나 코덱스로 열고 아래 글을 붙여 넣으세요. 지켜야 할 규칙은 `AGENTS.md`에 적혀 있고, 둘 다 그 파일을 읽습니다.
+**Backup Dashboard is made for repository servers: Perforce, SVN, Gitea, Forgejo and GitLab.** It backs each one up the way it needs, shows every step on one page, and tells you when something goes wrong. It runs on Windows and saves to a disk, a shared folder, Google Drive, Amazon S3, Microsoft Azure and [other places](#where-backups-go).
 
-설치와 설정:
+**Free for personal and business use.** Open source under the MIT license.
 
-```text
-AGENTS.md와 README.md를 읽고 이 백업 대시보드를 이 PC에 설치하고 켜 줘.
-그다음 이 PC에 있는 백업할 서버와 폴더를 찾아서, 설정 칸마다 무엇을 적으면 되는지 알려 줘.
-비밀번호는 내가 직접 입력할게. 서버를 끄거나 파일을 지우기 전에는 먼저 물어봐.
-```
+**Available in 64 languages.** It starts in the language of your browser.
 
-기능 추가:
+![The dashboard with example backups](docs/dashboard.png)
 
-```text
-AGENTS.md를 읽고 이 백업 대시보드에 다음 기능을 추가해 줘: (원하는 기능)
-다 되면 npm run check와 npm run build로 확인하고, 무엇이 바뀌었는지 쉽게 알려 줘.
-```
+## Who it is for
 
-백업이 실패했을 때:
+- You **run your own Perforce, SVN, Gitea, Forgejo or GitLab**, at home, in a small team or in a company.
+- You back up **by hand or with an old script**, and sometimes forget.
+- You are **not sure that your backup could really be restored**.
+- You want to know **right away when a backup fails**, on your phone or in the team chat.
+- You want a copy **outside the building**, in the cloud you already use.
+- You work with **big game or art files** and do not want the server off for hours.
 
-```text
-백업 대시보드에서 백업이 실패했어. 화면에 나온 글은 이거야: (화면의 글)
-README.md를 읽고 원인을 찾아서 고치는 방법을 알려 줘. 백업 파일은 지우지 마.
-```
+## Made for repositories
 
-**In English:** this program is meant to be installed, set up and extended with Claude Code or Codex. Open this folder in one of them and ask it to read `AGENTS.md` and `README.md`, then to install the dashboard or to add what you need. You need your own account for either. The page follows the language of your browser; change it in **Dashboard settings > Language**.
+Copying the folder of a running server often gives a backup that cannot be restored: the database and the files no longer match. This dashboard knows each server and backs it up the way that server needs.
 
-## 켜기와 끄기
+| Server | What it does for you |
+|---|---|
+| **Perforce** | Copies most files while the server is on, stops it only for the checkpoint and what changed since, starts it again and checks the checkpoint for damage |
+| **SVN** | Uses `svnadmin` to copy or dump every repository while people keep working |
+| **Gitea** | Runs `gitea dump` with the service stopped, starts it again and waits until it answers |
+| **Forgejo** | Runs `forgejo dump` in Docker or over SSH and brings the file here |
+| **GitLab** | Runs `gitlab-backup` and adds the settings and secrets, without which it cannot be restored |
 
-- 켜기: `start.cmd` 더블클릭. 같은 PC의 브라우저에서 http://localhost:포트 를 엽니다. 포트는 `settings.json`에서 바꾸고, 바꾼 뒤에는 다시 켭니다.
-- 끄기: 작업 표시줄에 최소화된 `Backup dashboard` 창을 닫습니다. 백업 중이면 끝난 뒤에 닫으세요.
-- PC가 켜질 때 자동으로 켜기: 화면 위의 **대시보드 설정 > 자동 시작**을 켜고, 윈도우가 허용할지 물으면 **예**를 누릅니다. `자동시작-등록.cmd`를 실행해도 같습니다. 작업 스케줄러에 `Backup dashboard`로 등록되고, 로그인하지 않아도 PC가 켜지면 바로 켜집니다. 등록한 뒤 처음 한 번은 **다시 시작**하세요. 없애려면 같은 곳에서 끄거나 `자동시작-해제.cmd`를 실행합니다. 프로그램 폴더를 옮기면 다시 등록하세요.
-- 자동으로 켜진 대시보드는 창이 없습니다. 끄려면 작업 스케줄러를 관리자 권한으로 열어 `Backup dashboard`를 끝냅니다. 시스템 계정으로 돌기 때문에 다른 PC의 공유 폴더나 `G:` 같은 구글 드라이브 연결 드라이브는 쓰지 못할 수 있고, **폴더 열기** 버튼은 창을 띄우지 못합니다.
-- 대시보드가 켜지거나 PC가 절전에서 깨어나고 **1분 동안은 백업을 시작하지 않습니다.** 서버와 인터넷이 다 켜지기를 기다리는 시간이고, 카드에 남은 시간이 보입니다. 꺼져 있는 동안 놓친 백업과, 그 사이에 누른 **지금 백업**, **시험 백업**은 예약되어 1분이 지나면 시작합니다. 예약한 것은 **취소**할 수 있습니다.
-- 등록하지 않으면 PC를 다시 켰을 때 직접 켜야 합니다. **프로그램이 꺼져 있으면 자동 백업도 되지 않습니다.**
-- **로그인과 회원:** 프로그램을 켠 PC에서 처음 열면 관리자 아이디와 비밀번호를 정합니다. 그 뒤로는 누구나 로그인해야 쓸 수 있고, 한 번 로그인하면 30일 동안 유지됩니다. 로그인하지 않아도 예약한 자동 백업은 그대로 돕니다.
-  - 다른 사람은 로그인 화면의 **회원 가입**으로 신청합니다. 관리자가 **대시보드 설정 > 회원**에서 수락하기 전에는 아무것도 볼 수 없습니다.
-  - 수락할 때 권한을 고릅니다. **보기만**은 상태와 기록만 봅니다. **설정까지**는 백업을 추가하고 설정을 바꾸고 지금 백업을 누를 수 있습니다. **삭제까지**는 카드도 삭제할 수 있습니다. 회원, 대시보드 설정, 버전업은 관리자만 합니다.
-  - 설정을 바꿀 수 있는 사람은 이 PC의 폴더를 백업하고 실행 파일을 고를 수 있으니, 믿는 사람에게만 주세요.
-  - 관리자 비밀번호를 잊었으면 프로그램 폴더의 `reset-login.cmd`를 실행하고 화면을 새로 고친 뒤 새로 정합니다. 백업 설정, 기록, 다른 회원은 그대로입니다.
-  - 비밀번호는 알아볼 수 없게 바꿔서 `data` 폴더에 저장합니다. 5번 틀리면 그 기기는 1분 기다려야 합니다.
-- **다른 기기에서 열기:** 처음부터 켜져 있습니다. 로그인하기 전에는 아무것도 보이지 않습니다. 끄려면 프로그램을 켠 PC에서 **대시보드 설정 > 로그인**을 엽니다. 다른 기기에서는 거기에 나온 주소(`http://PC주소:포트`)로 들어와 로그인합니다.
-  - 윈도우 방화벽에서 그 포트를 열어야 합니다. 암호화하지 않는 http 주소라서 집이나 회사 안의 네트워크에서만 쓰고, 공유기에서 인터넷 쪽으로 열지 마세요.
-  - 구글과 카카오 연결은 프로그램을 켠 PC에서만 할 수 있습니다.
+Each card also tells you, step by step, how to restore that server. Plain folders work too.
 
-## 언어
+## Where backups go
 
-처음에는 브라우저의 언어로 나옵니다. **대시보드 설정 > 언어**에서 64개 가운데 고를 수 있고, 고른 언어는 그 브라우저가 기억합니다. 한국어와 영어는 모두 되어 있고, 나머지 62개 언어는 단추, 상태, 메뉴, 로그인처럼 늘 보이는 글만 옮겼습니다. 나머지 글은 영어로 나옵니다. 어색한 번역은 `src/i18n`의 파일에서 고치면 됩니다. 알림의 언어는 **대시보드 설정 > 알림**에서 따로 고릅니다.
+Choose the place for each backup by itself.
 
-## 사용 방법
+| Place | What you need |
+|---|---|
+| **Disk or shared folder** | A path such as `E:\Backup` or `\\server\backup` |
+| **Google Drive** | An OAuth client of your own and the address of a folder |
+| **Amazon S3** | A bucket and an access key |
+| **Microsoft Azure** | A container in a storage account (Blob Storage) and the account key |
+| **OneDrive** | An app you register once at Microsoft, then a sign-in with a code |
+| **Dropbox** | An app you make once at Dropbox, then a sign-in with a code |
+| **NAVER Cloud** | A bucket in Object Storage and an API key |
+| **Backblaze B2** | A bucket and an application key |
+| **Wasabi** | A bucket and an access key |
+| **Cloudflare R2** | A bucket and an R2 API token |
 
-1. **+ 추가**를 누르고 종류를 고릅니다.
-2. 빈칸을 채우고 저장합니다. 이때는 아직 백업하지 않습니다. 다 채우지 못해도 저장되고, 빈칸이 남아 있는 동안은 **설정 필요**로 나오며 백업할 수 없습니다.
-3. **자동 백업**을 켜면 정한 시각에 첫 백업을 하고, 그 뒤로 정한 주기마다 합니다. 한 번만 하려면 **지금 백업**을 누릅니다.
-4. **시험 백업**은 저장하지 않고 단계마다 잘 되는지만 봅니다. 폴더를 읽고 쓸 수 있는지, 남은 용량, 실행 파일, 서비스를 끄고 켤 권한, 서버 응답, 구글 드라이브 연결을 확인합니다. 서버를 끄지 않고, 마지막 성공, 보관 개수, 일정도 바뀌지 않습니다. 저장할 위치에는 쓸 수 있는지 보려고 작은 폴더를 만들었다가 바로 지웁니다. 점선 상자는 실제 백업 때만 할 수 있는 단계입니다.
+- Uploads run while the PC is locked or nobody is signed in. What is broken off goes on with the next backup.
+- Every file is checked as it arrives, and again when all are there. Only then does the backup count, and only then is the oldest one deleted.
+- When a folder is uploaded as it is, only changed files are sent.
+- **Test** next to the bucket really puts a small file there and takes it away again.
+- Backblaze B2 hides deleted files instead of removing them. Set **Lifecycle Settings** of the bucket to "Keep only the last version of the file", or the old backups keep costing money.
 
-백업 순서는 카드에 상자와 화살표로 나옵니다. **자세히 보기**를 켜면 상자마다 어느 폴더나 서비스를 쓰는지와, 언제, 무엇을, 어디로, 어떻게 백업하는지 글로도 나옵니다. **단계 보기**를 끄면 상자가 사라집니다. 카드마다 따로 고르고, 이 브라우저가 기억합니다. 백업 중에는 지금 하는 단계에 불이 들어오고, 전체 몇 %인지와 걸린 시간이 나옵니다. 남은 시간은 전에 끝까지 성공한 백업이 있을 때만 어림으로 나옵니다. 실패하거나 취소하면 몇 단계에서 멈췄는지 빨갛게 나오고 그 아래에 이유가 나옵니다.
+## Install
 
-| 종류 | 넣을 폴더 | 백업되는 것 |
-|---|---|---|
-| 일반 폴더 | 백업할 폴더 | 폴더 전체에서 **뺄 폴더**를 뺀 것. 바뀐 것이 없으면 새로 저장하지 않음 |
-| 퍼포스 | `db.user` 파일이 있는 서버 폴더. 서버 주소, `p4d.exe` 위치, 서비스 이름도 입력 | 백업 방식에 따라 체크포인트(`checkpoint.gz`)와 파일(`files`), 서버 폴더 그대로의 사본, 또는 서버 폴더 전체를 담은 압축 파일 하나 |
-| SVN | 저장소 하나, 또는 저장소 여러 개가 들어 있는 폴더. `svnadmin.exe` 위치도 입력 (VisualSVN Server의 `bin` 폴더나 TortoiseSVN의 명령줄 도구에 있음) | 백업 방식에 따라 저장소 그대로의 사본, 또는 저장소마다 덤프 파일(`이름.svndump.gz`)과 설정(`이름.settings`) |
-| Gitea | `custom`, `data` 폴더가 있는 폴더. 실행 파일, 설정 파일, 서비스 이름, 상태 확인 주소, 중간 저장 폴더도 입력 | 백업 방식에 따라 `gitea dump`로 만든 압축 파일 하나, Gitea 폴더 그대로의 사본, 또는 폴더 전체를 담은 압축 파일 하나 |
-| Forgejo | 없음. 도커나 SSH로 연결할 서버를 입력 | `forgejo dump`로 만든 압축 파일 하나 |
-| GitLab | 없음. 도커나 SSH로 연결할 서버를 입력 | `gitlab-backup`으로 만든 파일(`…_gitlab_backup.tar`)과 설정, 비밀키(`etc-gitlab.tar`) |
+1. Install [Git](https://git-scm.com/download/win) and [Node.js 24 or newer](https://nodejs.org).
+2. Run `git clone https://github.com/openlabsoft/backup-dashboard`.
+3. Double-click `start.cmd` in the new folder. The first start takes a few minutes.
+4. Open http://localhost:3011 on the same PC and choose the name and password of the administrator.
+5. Press **+ Add**, choose what to back up and fill in the fields. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
 
-- 저장할 위치 안에 일반 폴더와 퍼포스는 `2026-12-28_103000` 같은 날짜 폴더, Gitea는 `gitea-20261228-103000.zip` 파일이 생깁니다. SVN과 GitLab은 날짜 폴더, Forgejo는 `forgejo-20261228-103000.zip` 파일입니다. 앞의 `gitea`는 설정의 **백업 파일 이름 접두사**로 바꿀 수 있습니다. `_updating`과 `_updating.zip`은 백업 중인 것입니다.
-- 보관 개수가 차면 일반 폴더와 퍼포스는 가장 오래된 백업을 새 내용으로 바꾸고, Gitea는 새 백업이 다 끝난 뒤 가장 오래된 것을 지웁니다. 이 프로그램이 만든 것만 지웁니다.
-- 일반 폴더 **백업 방식**은 세 가지입니다. **폴더 그대로**는 날짜 폴더에 저장합니다. 보관 개수가 찰 때까지는 전체를 복사하고, 그 뒤로는 가장 오래된 백업에 바뀐 파일만 복사합니다. **폴더 통째로 압축**은 `폴더이름-20261228-103000.zip` 파일 하나로 저장하고, 새 백업이 다 끝난 뒤 가장 오래된 것을 지웁니다.
-- **동기화**는 일반 폴더, 퍼포스, Gitea, SVN에서 고를 수 있습니다. 날짜별로 만들지 않고 저장할 위치의 `동기화` 폴더 하나를 원본과 같게 맞춥니다. 원본에서 지운 파일은 `지운 파일` 폴더에 정한 날수만큼 보관하거나, 함께 지우거나, 그대로 남겨 둡니다. 퍼포스와 Gitea는 남은 파일이 되살린 서버를 망가뜨릴 수 있어 남겨 두기를 고를 수 없습니다. 구글 드라이브에서는 보관할 파일을 드라이브 휴지통으로 옮기고, 구글이 30일 뒤에 지웁니다. 바뀐 파일의 전 내용은 남지 않습니다. 백업이 하나뿐이라 백업하는 동안이나 실패한 뒤에는 온전한 백업이 없을 수 있습니다. 다른 방식에서 바꿔도 전에 만든 백업은 그대로 남으니, 필요 없으면 직접 지우세요.
-- **뺄 폴더**는 쉼표로 나눠 적습니다. `Intermediate`처럼 이름만 적으면 그 이름의 폴더를 모두 빼고, `Content\임시`처럼 적으면 그 폴더 하나만 뺍니다. 빠진 폴더는 되살릴 수 없습니다.
-- 일반 폴더는 프로그램을 끄지 않고 백업하므로, 다른 프로그램이 쓰고 있는 파일이 있으면 실패할 수 있습니다. 실패하면 그 파일이 화면에 나옵니다.
-- 퍼포스와 Gitea의 **폴더 그대로**는 압축하지 않고 폴더 모양 그대로 날짜 폴더에 저장합니다. 파일 대부분은 서버를 켜 둔 채 미리 복사하고, 서버를 끈 뒤 데이터베이스와 바뀐 파일만 다시 복사합니다. 보관 개수가 차면 가장 오래된 백업에 바뀐 파일만 복사합니다.
-- Gitea의 **폴더 그대로**와 **폴더 통째로 압축**은 데이터베이스가 SQLite이고 저장소와 첨부 파일이 모두 Gitea 폴더 안에 있을 때만 됩니다. 아니면 서버를 끄기 전에 이유를 알리고 멈추니 **덤프**를 쓰세요.
-- 퍼포스 **백업 방식**은 세 가지입니다. **체크포인트**는 꺼지는 시간이 짧습니다. **폴더 통째로 압축**은 압축이 끝날 때까지 꺼져 있지만, 압축만 풀면 되살릴 수 있고 `perforce-20261228-103000.zip` 파일로 저장합니다. 이 방식은 새 백업이 다 끝난 뒤 가장 오래된 것을 지웁니다.
-- **체크포인트 방식의 퍼포스는 체크포인트를 만들고 바뀐 파일을 복사하는 동안 꺼집니다.** 파일 대부분은 켜 둔 채로 미리 복사해서 꺼지는 시간을 줄입니다. 서버 데이터 폴더 밖에 따로 둔 저장소 파일은 백업하지 않습니다.
-- **SVN, Forgejo, GitLab은 끄지 않고 백업합니다.** Forgejo는 백업하는 사이에 누가 올리면 기록과 파일이 조금 어긋날 수 있으니 쓰지 않는 시각으로 정하세요.
-- Forgejo와 GitLab은 윈도우용이 없어서, 이 PC의 도커나 다른 리눅스 서버에 있는 것을 연결합니다. SSH는 키로만 로그인하고 비밀번호는 저장하지 않습니다. 그 계정은 비밀번호 없이 `sudo`를 쓸 수 있어야 합니다. 처음 연결한 서버의 신원은 자동으로 기억합니다. 자동 시작은 시스템 계정으로 돌아서 사용자의 기본 SSH 키와 Docker Desktop을 쓰지 못할 수 있으니, 키 파일 위치를 적으세요.
-- GitLab은 서버에 백업 파일을 잠깐 만들었다가 가져온 뒤 지웁니다. 이 프로그램이 만든 것만 지웁니다. 오브젝트 저장소(S3 등)에 둔 파일은 `gitlab-backup`이 백업하지 않습니다.
-- **Gitea는 백업하는 동안 꺼집니다.**
-- 퍼포스와 Gitea는 서비스를 끄고 켜야 하므로 프로그램을 관리자 권한으로 켜야 합니다. 백업이 실패해도 서비스를 다시 켜고, 프로그램이 중간에 꺼졌으면 프로그램을 다시 켤 때 서비스도 켭니다.
-- **구글 드라이브:** 모든 종류에서 저장 방법으로 구글 드라이브 API를 고를 수 있습니다. 저장할 폴더는 드라이브에서 폴더를 열었을 때 나오는 주소로 정하고, 이 폴더에 넣으려면 드라이브 전체 권한이 필요합니다. 한 카드에서 구글에 연결해 두면 같은 클라이언트 ID를 쓰는 다른 카드도 그 연결을 같이 씁니다.
-  - **통으로 / 분할해서 올리기:** 압축 파일이나 묶음 파일 하나로 올립니다. 분할을 고르면 정한 용량보다 클 때 `….zip.001`, `….zip.002`처럼 나눠 올리고, 나눈 파일 전체를 백업 하나로 세고 지웁니다. 하나라도 없으면 되살릴 수 없으니 따로 지우거나 옮기지 마세요.
-  - **폴더 그대로 올리기:** 파일을 하나씩 올립니다. 백업 하나가 드라이브에서 날짜 폴더 하나가 됩니다. 퍼포스 체크포인트, SVN, GitLab, 동기화는 늘 이 방법입니다. 파일이 많으면 처음에는 오래 걸리지만, 보관 개수가 차면 가장 오래된 백업에서 바뀐 파일만 새로 올립니다(1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다). 중간에 멈추면 이름 앞에 `(올리는 중)`이 붙은 채 남고 다음 백업이 이어서 올립니다.
-  - **중간 저장 폴더:** 백업을 이 PC에 먼저 만든 뒤 올리고, 올린 뒤 지웁니다. 서버는 올리는 동안 켜져 있습니다. 원본만큼 빈 공간이 필요합니다. 일반 폴더를 폴더 그대로 올리거나 동기화할 때는 원본에서 바로 올리므로 필요 없습니다. 원본은 읽기만 합니다.
-  - 올린 파일이 원본과 같은지 확인한 뒤 보관 개수가 넘는 오래된 백업을 **휴지통을 거치지 않고 바로 삭제**합니다. 이 프로그램이 같은 백업으로 올린 파일만 지웁니다. 목록에서 삭제하고 다시 추가했거나 다른 구글 프로젝트의 클라이언트 ID로 바꾸면, 전에 올린 파일은 세지도 지우지도 않습니다.
-  - 드라이브에서 보이는 이름은 `백업 이름-20261228-103000`입니다. Gitea는 백업 파일 이름 접두사를 씁니다.
-- 구글 드라이브 API는 이 프로그램이 직접 올리므로 화면이 잠겨 있거나 아무도 로그인하지 않아도 됩니다. 다만 구글 클라우드에서 앱의 게시 상태가 **테스트**이면 연결이 7일 만에 끊깁니다. **프로덕션**으로 바꾼 뒤 연결하세요.
-- 백업 중에는 설정과 자동 백업 스위치를 바꿀 수 없고, **취소** 버튼이 나옵니다. 퍼포스나 Gitea가 꺼져 있었으면 다시 켜고, 만들던 파일과 이미 올린 조각을 지웁니다. 이전 백업은 그대로 있습니다. 취소한 백업은 바로 다시 하지 않고 다음 예정 시각에 합니다. 새 백업이 다 저장된 뒤에는 취소할 수 없습니다.
-- 실패하면 이유가 화면에 나오고, 자동 백업이 켜져 있으면 다시 합니다. 입력한 간격 뒤입니다.
-- 목록에서 삭제해도 이미 저장된 백업 파일은 남습니다.
-- 일반 폴더를 뺀 모든 백업에는 계정 정보와 서버 비밀키가 들어 있습니다. 남과 공유하는 폴더에 저장하지 마세요.
-- Google Drive 앱의 드라이브처럼 로그인해야 나타나는 드라이브는 로그인되어 있을 때만 쓸 수 있습니다.
+To back up Perforce or Gitea, start it as administrator: their services have to be stopped and started.
 
-## 테마
+## Use it with Claude or Codex
 
-화면 위의 **대시보드 설정 > 테마**에서 밝게, 어둡게, 리퀴드 글라스, 블록 물결, 우주, 네온, 레트로 일곱 가지 가운데 고릅니다. 고른 테마는 그 브라우저에만 저장됩니다. 레트로의 글자는 Galmuri(SIL Open Font License)이고 허가 글은 `src/fonts`에 있습니다.
+Works well together with Claude or Codex. Connect them over **MCP** and just ask: "Did last night's backups work?" or "Do a test run of Perforce."
 
-## 알림
+Make a key in **Dashboard settings > MCP** and copy the line for your program. A key can look only, or also start and cancel backups. Settings, deleting and passwords stay with the page.
 
-화면 위의 **대시보드 설정 > 알림**에서 켭니다. 백업이 성공하거나 실패하면 결과, 용량, 걸린 시간, 다음 백업 날짜를 보냅니다. 실패하면 이유와 멈춘 단계도 함께 보냅니다. 모든 백업에 함께 쓰는 설정입니다. 직접 취소한 백업은 보내지 않습니다. 보내지 못하면 몇 번 다시 해 보고, 그래도 안 되면 최근 활동에 이유를 남깁니다. 알림 때문에 백업이 늦어지거나 실패하지는 않습니다.
+Then say it like this:
 
-- **메일:** 구글 계정에서 2단계 인증을 켜고 https://myaccount.google.com/apppasswords 에서 앱 비밀번호 16글자를 만들어 넣습니다. 폰의 메일 앱 알림을 켜 두면 폰에 바로 뜹니다. 구글 비밀번호를 바꾸면 앱 비밀번호도 새로 만들어야 합니다. 다른 메일은 메일 서버 주소를 바꿉니다. 포트가 465가 아니면 `서버:포트`로 적습니다.
-- **카카오톡:** "나와의 채팅"으로 보냅니다. **카카오톡은 나에게 보낸 메시지에는 소리나 팝업 알림을 띄우지 않으므로** 채팅방을 열어야 보입니다.
-  1. https://developers.kakao.com/console/app 에서 앱을 만듭니다.
-  2. 카카오 로그인을 켜고, 동의항목에서 **카카오톡 메시지 전송**을 켭니다.
-  3. 앱 > 플랫폼 키 > REST API 키에서, 알림 설정 창에 나오는 주소를 리다이렉트 URI로 등록합니다. 포트를 바꾸면 새 주소를 다시 등록하세요.
-  4. REST API 키와 클라이언트 시크릿을 넣고 저장한 뒤 **카카오 연결**을 누릅니다.
-- **슬랙, 디스코드, 팀즈:** 채널에서 웹훅 주소를 만들어 붙여 넣습니다. 만드는 곳은 알림 설정에 적혀 있습니다. 팀즈는 **워크플로** 앱에서 만든 주소만 됩니다.
-- **텔레그램:** BotFather에게 `/newbot`을 보내 봇을 만들고, 받은 토큰을 넣습니다. 만든 봇에게 아무 말이나 먼저 보낸 뒤 저장하면 대화방을 저절로 찾습니다.
-- **웹훅:** 정한 주소에 `{"title", "text", "ok", "backup"}` 모양의 JSON을 POST로 보냅니다. 다른 서비스나 직접 만든 프로그램에 붙일 때 씁니다.
-- 웹훅 주소와 토큰은 비밀번호와 같습니다. 이 PC의 `data` 폴더에만 저장하고 화면에 다시 보여 주지 않습니다.
-- **알림 언어**는 알림 설정 맨 위에서 고릅니다. 화면의 언어와는 따로입니다.
-- 카카오 연결은 두 달쯤 가고, 프로그램이 켜져 있으면 끝나기 전에 저절로 늘립니다. 두 달 넘게 꺼 두었으면 다시 연결하세요.
+| What you want | Say |
+|---|---|
+| See how things stand | "Did all backups go well yesterday?" |
+| See what comes next | "Which backups run next, and when?" |
+| Find out what went wrong | "Did any backup fail? Tell me why." |
+| Read the log | "Show me the last five Perforce backups with size and time." |
+| Try it without saving | "Do a test run of the Gitea backup." |
+| Back up | "Back up Perforce now." |
+| Stop | "Cancel the backup that is running." |
+| Automatic backups | "Switch off automatic backups for Gitea." |
+| Get a report | "Check every backup and sum up what I should look at." |
 
-## 되살리기
+Looking works with every key. The ones from the test run down to automatic backups need a key that may also start backups.
 
-되살리기 버튼은 없습니다. 카드의 **되살리는 방법**을 누르면 그 백업에 맞는 순서가 나옵니다. 원래 폴더는 지우지 말고 이름을 바꿔 둔 뒤에 하세요.
+## What it does
 
-- **일반 폴더:** 날짜 폴더의 내용을 복사하거나, 압축 파일을 풉니다. 전체 경로가 260자를 넘는 파일이 있으면 긴 경로를 지원하는 압축 프로그램을 쓰세요.
-- **퍼포스, Gitea (폴더 그대로):** 서비스를 끄고, 빈 서버 폴더에 날짜 폴더의 내용을 그대로 복사한 뒤 서비스를 켭니다. 백업할 때와 같은 버전을 쓰세요.
-- **퍼포스 (체크포인트):** 서비스를 끄고, `files` 내용을 빈 서버 폴더에 복사한 뒤 관리자 PowerShell에서
-  `& "p4d.exe 위치" -r "서버 폴더" -z -jr "백업 폴더\checkpoint.gz"` 를 실행하고 서비스를 켭니다.
-- **퍼포스 (폴더 통째로 압축):** 서비스를 끄고, 빈 서버 폴더에 압축을 푼 뒤 서비스를 켭니다. 폴더가 깊어 전체 경로가 260자를 넘는 파일은 윈도우 탐색기로 풀면 빠질 수 있으니, 긴 경로를 지원하는 압축 프로그램을 쓰세요. 백업할 때와 같은 버전의 퍼포스 서버를 쓰세요.
-- **SVN (저장소 그대로 복사):** 서버를 끄고 저장소 폴더를 원래 위치에 복사합니다.
-- **SVN (덤프 파일):** 압축을 풀고 `svnadmin create 새저장소`, `svnadmin load 새저장소 < 이름.svndump`를 실행한 뒤 `이름.settings`의 `conf`와 `hooks`를 새 저장소에 넣습니다.
-- **Forgejo:** 압축을 풀어 `data`, `repos`, `app.ini`를 원래 위치에 넣습니다. 자세한 순서는 https://forgejo.org/docs/latest/admin/setup/backup/ 를 보세요.
-- **GitLab:** 백업할 때와 **똑같은 버전, 같은 종류(CE/EE)** 의 GitLab에만 되살릴 수 있습니다. `etc-gitlab.tar`의 `gitlab-secrets.json`과 `gitlab.rb`를 먼저 `/etc/gitlab`에 넣고, `…_gitlab_backup.tar`를 백업 폴더에 넣은 뒤 `gitlab-backup restore`를 실행합니다.
-- **구글 드라이브에 나눠 올린 백업:** 모두 한 폴더에 내려받고 명령 프롬프트에서 `copy /b 이름.zip.001+이름.zip.002+이름.zip.003 이름.zip`처럼 번호 순서대로 모두 이어 붙입니다. 그다음은 그 백업의 순서대로 합니다.
-- **Gitea (덤프):** 서비스를 끄고 압축을 푼 뒤, `data` 내용은 데이터 폴더에, `repos` 내용은 저장소 폴더에, `app.ini`와 `custom`은 원래 위치에 넣고 서비스를 켭니다. 자세한 순서는 https://docs.gitea.com/administration/backup-and-restore 를 보세요.
+- **Shows every step.** Boxes and arrows show what a backup does, where it is now and where it stopped. Click a box to read more.
+- **Test run.** Checks folders, free space, services, server answers and the connection to the cloud without stopping a server or saving anything.
+- **Schedule.** Every few days or on chosen weekdays, with retries after a failure. Missed backups are caught up.
+- **Keeps as many as you want.** Only backups this program made are ever deleted.
+- **Nine clouds.** Google Drive, Amazon S3, Microsoft Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2, without a drive letter. Buckets, regions and Google Drive folders are chosen from a list, and every place has a link that shows how to set it up.
+- **Eggs.** One for each backup that is kept. Press one to see when it was made, where it is and how big it is.
+- **Notices** by e-mail, Slack, Discord, Telegram, Microsoft Teams, KakaoTalk or any webhook.
+- **MCP** for Claude, Codex and other programs.
+- **Members.** People sign up, and the administrator decides: look only, change settings, or also delete.
+- **Backup queue.** The next seven days with a backup in one line at the top, and everything of the next 30 days in a list. A failed backup turns red there and on its card until it works again.
+- **Compact view.** One line for each backup.
+- **Update button** for new versions.
+- **Themes**, and Tori, a small gardener who tells you how the backups are doing.
 
-## 버전업
+## What is backed up
 
-- 화면 위에 지금 버전이 나옵니다. 1분마다 저장소에 새 버전이 있는지 보고, 있으면 그 자리에 **버전업 (개수)** 버튼이 나옵니다. 저절로 받지는 않습니다. 버전을 누르면 바로 확인합니다.
-- 버튼을 누르면 새 코드를 받고, 필요한 부품을 설치하고, 다시 만든 뒤 다시 켜집니다. 1분쯤 걸리고, 켤 때의 권한(관리자, 자동 시작)이 그대로 유지됩니다.
-- 백업 중에는 버전업할 수 없고, 버전업하는 동안에는 백업을 시작하지 않습니다.
-- 새 버전을 만들지 못하면 이전 버전으로 되돌리고 화면에 알려 줍니다.
-- 저장소가 로그인이 필요한 저장소이면 이 PC에 로그인이 저장되어 있어야 합니다. 자동 시작은 시스템 계정으로 돌아서 사용자가 저장한 로그인을 쓰지 못합니다.
+| Kind | Ways |
+|---|---|
+| Folder | Copy, one .zip file, or sync |
+| Perforce | Checkpoint and files (short stop), copy, one .zip file, or sync |
+| SVN | Copy of the repositories, dump files, or sync |
+| Gitea | `gitea dump`, copy, one .zip file, or sync |
+| Forgejo | `forgejo dump`, over Docker or SSH |
+| GitLab | `gitlab-backup` with settings and secrets, over Docker or SSH |
 
-## 설정이 있는 곳
+- **Perforce and Gitea stop for part of the backup** and are started again, also when the backup fails. SVN, Forgejo and GitLab stay on.
+- **Sync** keeps one copy equal to the original. Deleted files are kept for some days, deleted too, or left, as you choose. There is no older version to go back to.
+- **Copy and .zip of Gitea** work only with SQLite and when everything is inside the Gitea folder. Otherwise use the dump.
+- SSH signs in with a key only. That account must be able to use `sudo` without a password.
 
-- `settings.json`: 포트
-- `data\backups.json`: 등록한 백업, 마지막 결과, 최근 백업 로그 3개, 최근 활동 50개, 휴지통. `backups.json.bak`은 바로 전 내용입니다. 구글 클라이언트 보안 비밀과 구글 연결 정보, 알림에 쓰는 카카오 연결 정보와 앱 비밀번호도 암호화하지 않고 여기에 저장합니다.
-- `data\history`: 백업마다 전체 로그. 삭제한 백업은 설정, 로그와 함께 휴지통에 한 달 동안 있다가 지워지고, 그 전에는 되살릴 수 있습니다. 저장된 백업 파일은 지우지 않습니다.
-- `data\logs`: 백업마다 마지막 복사 기록.
-- `data\built.json`, `data\update.json`: 지금 만들어진 버전과 마지막 버전업 결과.
-- 다른 PC에 설치할 때: Node.js 24 이상과 Git을 설치하고, `git clone 저장소주소`로 받은 뒤 `start.cmd`로 켭니다. 처음에는 설치하고 만드느라 몇 분 걸립니다. 쓰던 설정도 옮기려면 `data` 폴더의 `backups.json`과 `history`를 복사합니다.
+## Languages
 
-## 고칠 때 볼 파일
+Choose one of 64 in **Dashboard settings > Language**. English and Korean are complete. The other 62 have the texts you always see, such as buttons, states, menus and signing in; the rest is shown in English for now. Corrections are welcome: each language is one file in `src/i18n`.
 
-- 화면은 리액트(Vite), 서버는 Nest.js입니다. 둘은 `/api` 주소와 웹소켓(`/api/live`)으로 이야기합니다. 목록이 바뀌면 서버가 바로 화면에 보냅니다.
-- `src/server`: 서버. `jobs.controller.ts`가 목록과 버튼, `live.gateway.ts`가 웹소켓, `scheduler.service.ts`가 시간 맞춰 백업하는 부분을 켭니다
-- `src/lib/engine.ts`: 백업 실행과 주기
-- `src/lib/steps.ts`: 백업 종류와 방식마다의 단계. 엔진과 화면이 이 목록 하나를 같이 씁니다
-- `src/lib/rehearse.ts`: 시험 백업
-- `src/lib/notify.ts`: 카카오톡과 메일 알림
-- `src/lib/svn.ts`: SVN 백업
-- `src/lib/remote.ts`: Forgejo와 GitLab 연결과 백업
-- `src/lib/perforce.ts`: 퍼포스 확인 (백업 순서는 `engine.ts`의 `fillPerforce`)
-- `src/lib/gitea.ts`: Gitea 백업 순서, 서비스 끄고 켜기
-- `src/lib/version.ts`, `run.mjs`: 버전업. `run.mjs`가 설치하고 만들고 켭니다
-- `src/lib/validate.ts`: 입력 확인
-- `src/components`: 화면. 단계 상자의 모양은 `Steps.tsx`와 `Steps.module.css`
-- 화면만 고칠 때: 프로그램을 켜 둔 채 `npm run dev`를 실행하고 나오는 주소를 열면 고치는 대로 바로 보입니다. 이때 보이는 백업은 켜 둔 프로그램의 진짜 백업입니다.
-- 고친 뒤에는 프로그램을 끄고 `npm run build` 후 다시 켭니다. `npm run check`는 코드에 틀린 곳이 없는지 봅니다.
+The language of the notices is chosen separately in **Dashboard settings > Notices**.
+
+## Good to know
+
+- **The program has to be running for backups to happen.** Switch on **Dashboard settings > Autostart** to start it with the PC, before anyone signs in, and restart the PC once.
+- Started that way it runs as the system account. It may not reach shared folders of other PCs or drives such as `G:`, and since it cannot open a folder window, the folder buttons copy the address instead.
+- For one minute after a start no backup begins, so that servers and the network are ready.
+- **Other PCs and phones** can open the page at the address shown in **Dashboard settings > Sign in**. Nobody sees anything before signing in. Allow the port in the Windows firewall.
+- The page uses http without encryption. **Use it only in your own network and do not open the port to the internet.**
+- Whoever may change settings can back up any folder of this PC and choose programs to run. Give that only to people you trust.
+- Forgot the administrator password? Run `reset-login.cmd` in the program folder and reload the page. Everything else stays.
+- The port is in `settings.json`. Restart after changing it.
+
+## Update
+
+When a new version is out, an **Update** button appears next to the version at the top of the page. Press it: the program fetches the new version, builds it and starts again in about a minute. Your settings and backups stay. If the new version does not build, it goes back to the one before. Nothing is updated by itself.
+
+This works through Git, so install with `git clone` as above. A folder downloaded as a ZIP file runs too, but has no update button.
+
+### If you forked it
+
+The button takes new versions from the repository you cloned, so with a fork that is your fork. It never merges: it only moves forward.
+
+1. Press **Sync fork** on the GitHub page of your fork. If your changes touch the same lines, GitHub asks you to resolve them there.
+2. Press **Update** in the dashboard.
+
+If you changed files on the PC itself, commit and push them to your fork first. When the PC and the repository have gone different ways, the button stops and changes nothing; merge them with Git yourself.
+
+## Restore
+
+You get a **guide for every backup**. Press **How to restore** on its card and follow the steps for that server. With Claude or Codex restoring is very convenient: show them the guide and let them help you through it.
+
+Rename the old folder instead of deleting it, and use the same version of the server as for the backup.
+
+## Your data
+
+Settings, logs and connections are in the `data` folder and never leave the PC. Google, Kakao and mail secrets, cloud keys, webhook addresses and tokens are stored there **without encryption**, so protect that folder. Passwords of members are stored as hashes. Git ignores `data`.
+
+To move to another PC, copy `backups.json` and `history` from it.
+
+## For developers
+
+React and Vite in `src/components`, NestJS in `src/server`, the backups themselves in `src/lib`. `npm run dev` shows changes to the page at once, using the running program. `npm run check` and `npm run build` have to pass. See [AGENTS.md](AGENTS.md) for the rules.
+
+## License
+
+[MIT](LICENSE). The Galmuri font in `src/fonts` is under the SIL Open Font License.
+
+---
+
+<sub>This is a beta. Some parts have been tested a lot, others only a little; Amazon S3, Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2 were tested only with test servers, and the Slack, Discord, Telegram and Teams notices have not yet been tried with the real services. Before you rely on it, do a test run and restore one backup to be sure. If a feature does not work for you, you are welcome to ask an AI such as Claude to fix it in your copy. We would be grateful for your feedback too: press Report a problem at the top of the dashboard or open an [issue](https://github.com/openlabsoft/backup-dashboard/issues). The marks of the storage services come from [Simple Icons](https://simpleicons.org); the trademarks belong to their owners.</sub>

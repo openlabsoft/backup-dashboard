@@ -13,9 +13,53 @@ const file = path.join(dataDir, "backups.json");
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
 type Data = { jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login };
 
-const ACTS_KEEP = 50;
+const ACTS_KEEP = 50; // sent with every change; the file below has a year of them
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
 const historyFile = (id: string) => path.join(dataDir, "history", `${id}.jsonl`);
+
+const actsFile = path.join(dataDir, "history", "activity.jsonl");
+const YEAR = 365 * 24 * 60 * 60 * 1000;
+
+const lines = <T>(text: string): T[] => text.split("\n").flatMap((line) => {
+  try {
+    return [JSON.parse(line) as T];
+  } catch {
+    return []; // empty, or cut short by a power loss
+  }
+});
+
+// Newest first, for a year.
+export async function readActs(): Promise<Act[]> {
+  const text = await fs.readFile(actsFile, "utf8").catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return "";
+    throw new Error(`로그를 읽을 수 없습니다. (${e.code})`);
+  });
+  return lines<Act>(text).filter((a) => Date.now() - Date.parse(a.at) < YEAR).reverse();
+}
+
+// Only what was really saved gets here. The first time it takes over the ones there already are.
+async function keepActs(before: Act[], now: Act[]) {
+  const known = await fs.access(actsFile).then(() => before, () => []);
+  const fresh = now.filter((a) => !known.some((b) => b.id === a.id)).reverse();
+  if (!fresh.length) return;
+  await fs.mkdir(path.dirname(actsFile), { recursive: true });
+  await fs.appendFile(actsFile, fresh.map((a) => `${JSON.stringify(a)}\n`).join(""));
+}
+
+// Takes out what is older than a year, once a day.
+let tidied = 0;
+export function tidyActs() {
+  if (Date.now() - tidied < 24 * 60 * 60 * 1000) return;
+  tidied = Date.now();
+  const next = shared.lock.then(async () => {
+    const all = lines<Act>(await fs.readFile(actsFile, "utf8").catch(() => ""));
+    const kept = all.filter((a) => Date.now() - Date.parse(a.at) < YEAR);
+    if (kept.length === all.length) return;
+    await fs.writeFile(`${actsFile}.tmp`, kept.map((a) => `${JSON.stringify(a)}\n`).join(""));
+    await replace(`${actsFile}.tmp`, actsFile);
+  }).catch((e) => console.error("activity not tidied", e));
+  shared.lock = next;
+}
 
 // The name is kept with it: the backup can be renamed or removed later.
 export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did") {
@@ -35,34 +79,28 @@ export function addLog(data: Data, id: string, entry: LogEntry) {
   }
 }
 
-// Newest first. A line cut short by a power loss is left out.
+// Newest first.
 export async function readHistory(id: string): Promise<LogEntry[]> {
   const text = await fs.readFile(historyFile(id), "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return "";
     throw new Error(`로그를 읽을 수 없습니다. (${e.code})`);
   });
-  return text.split("\n").flatMap((line) => {
-    try {
-      return [JSON.parse(line) as LogEntry];
-    } catch {
-      return [];
-    }
-  }).reverse();
+  return lines<LogEntry>(text).reverse();
 }
 
 export const removeHistory = (id: string) => fs.rm(historyFile(id), { force: true });
 
-const TRASH_KEEP = 30 * 24 * 60 * 60 * 1000;
-export const trashView = (trash: Trashed[] = []): TrashView[] => trash.map(({ job, at }) => ({ id: job.id, name: job.name, type: job.type, until: new Date(Date.parse(at) + TRASH_KEEP).toISOString() }));
+const TRASH_KEEP = 30;
+export const trashView = (trash: Trashed[] = []): TrashView[] => trash.map(({ job, at }) => ({ id: job.id, name: job.name, type: job.type, at }));
 
-// What has been in the trash for a month goes, with its log. The files that were backed up are never touched.
+// The newest ones stay in the trash, what is more goes with its log. The files that were backed up are never touched.
 export async function emptyTrash() {
-  const old = (t: Trashed) => Date.parse(t.at) + TRASH_KEEP <= Date.now();
-  if (!(await read()).trash?.some(old)) return;
+  if (((await read()).trash?.length ?? 0) <= TRASH_KEEP) return;
   const gone = await update((d) => {
-    const ids = (d.trash ?? []).filter(old).map((t) => { addAct(d, t.job, "한 달이 지나 휴지통에서 지웠습니다."); return t.job.id; });
-    d.trash = d.trash?.filter((t) => !ids.includes(t.job.id));
-    return ids;
+    const old = [...(d.trash ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(TRASH_KEEP);
+    for (const { job } of old) addAct(d, job, "휴지통이 30개를 넘어 가장 오래된 것을 지웠습니다.");
+    d.trash = d.trash?.filter((t) => !old.includes(t));
+    return old.map((t) => t.job.id);
   });
   for (const id of gone) await removeHistory(id).catch((e) => console.error("log not removed", e));
 }
@@ -104,11 +142,13 @@ async function replace(from: string, to: string) {
 export function update<T>(change: (data: Data) => T): Promise<T> {
   const next = shared.lock.then(async () => {
     const data = await read();
+    const before = data.acts ?? [];
     const result = change(data);
     await fs.mkdir(dataDir, { recursive: true });
     await fs.writeFile(`${file}.tmp`, JSON.stringify(data, null, 2));
     await fs.copyFile(file, `${file}.bak`).catch(() => {});
     await replace(`${file}.tmp`, file);
+    if (data.acts && data.acts !== before) await keepActs(before, data.acts).catch((e) => console.error("activity not written", e));
     shared.changed?.();
     return result;
   });

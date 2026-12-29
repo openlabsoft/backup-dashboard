@@ -5,12 +5,13 @@ import styles from "./Backups.module.css";
 import Language from "./Language";
 import Notify, { unheard } from "./Notify";
 import { may } from "./me";
+import Mcp from "./Mcp";
 import Members from "./Members";
 import Popup from "./Popup";
 import Reach from "./Reach";
 import Themes from "./Themes";
 
-const PARTS = [["start", "자동 시작", "admin"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["reach", "로그인", "view"], ["theme", "테마", "view"], ["language", "언어", "view"]] as const;
+const PARTS = [["start", "자동 시작", "admin"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["reach", "로그인", "view"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"]] as const;
 
 // The settings of the dashboard itself, all in one place. What belongs to one backup is on its card.
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
@@ -25,12 +26,7 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
         대시보드 설정{waiting > 0 ? <span className={styles.gap} title="가입을 신청한 사람이 있습니다.">{waiting}</span> : silent && mark}
       </button>
       {open && (
-        <Popup wide labelledBy="preferences-title" onClose={() => setOpen(false)}>
-          <section className={styles.form}>
-            <div className={styles.heading}>
-              <h2 id="preferences-title">대시보드 설정</h2>
-              <button type="button" onClick={() => setOpen(false)}>닫기</button>
-            </div>
+        <Popup wide title="대시보드 설정" sign="settings" onClose={() => setOpen(false)}>
             <div className={styles.tabs} role="group" aria-label="설정 종류">
               {PARTS.filter(([, , level]) => may(level)).map(([id, name]) => <button key={id} type="button" aria-pressed={part === id} onClick={() => setPart(id)}>{name}{id === "notify" && silent && mark}{id === "members" && waiting > 0 && <span className={styles.gap}> {waiting}</span>}</button>)}
             </div>
@@ -40,11 +36,10 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
               {may("admin") && <div hidden={part !== "members"}><Members waiting={waiting} /></div>}
               <div hidden={part !== "notify"}>{notify && <Notify view={notify} />}</div>
               <div hidden={part !== "reach"}><Reach /></div>
+              <div hidden={part !== "mcp"}><Mcp /></div>
               <div hidden={part !== "theme"}><Themes /></div>
               <div hidden={part !== "language"}><Language /></div>
             </div>
-            <p className={styles.soft}>설치하거나 기능을 추가할 때는 클로드나 코덱스에게 시키세요. 프로그램 폴더의 README.md에 붙여 넣을 글이 있습니다.</p>
-          </section>
         </Popup>
       )}
     </>

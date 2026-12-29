@@ -1,7 +1,8 @@
-import { type CSSProperties, Fragment, useState } from "react";
+import { type CSSProperties, Fragment, useRef, useState } from "react";
 import type { Step } from "@/lib/steps";
 import type { StepId } from "@/lib/types";
 import { took } from "./format";
+import Bubble from "./Bubble";
 import Fold from "./Fold";
 import styles from "./Steps.module.css";
 
@@ -30,11 +31,11 @@ export default function Steps({ list, at, stopped = false, running = false, canc
   const place = (id: StepId) => list.findIndex((s) => s.id === id);
   const again = stopped && !trial && !skipped && place("off") >= 0 && at >= place("off") && at < place("on") ? place("on") : -1;
   const [picked, pick] = useState<StepId | null>(null);
-  const [told, setTold] = useState<StepId>(list[0].id); // stays while it folds away
-  const press = (id: StepId) => { setTold(id); pick(picked === id ? null : id); };
-  const more = Math.max(0, place(told));
+  const told = list.find((s) => s.id === picked);
+  const press = (id: StepId) => pick(picked === id ? null : id);
+  const frame = useRef<HTMLDivElement>(null);
   return (
-    <div className={styles.frame} data-keep>
+    <div ref={frame} className={styles.frame} data-keep>
       <ol className={styles.flow} style={{ "--wide": wide } as CSSProperties}>
         {list.map((step, i) => {
           const state = i === again ? (running ? "now" : "done") : at < 0 ? "plain" : i > at ? "later" : i < at ? "done" : stopped ? "stopped" : "now";
@@ -42,7 +43,7 @@ export default function Steps({ list, at, stopped = false, running = false, canc
           const time = laps?.[step.id] ?? 0;
           const note = i === again ? (running ? "다시 켜는 중" : "다시 켰음") : state === "plain" ? step.short : state === "later" ? (stopped ? "하지 않음" : "기다림") : state === "stopped" ? (cancelled ? "여기서 취소" : "여기서 멈춤") : state === "now" ? `하는 중${typeof part === "number" ? ` ${part}%` : ""}` : skipped ? (only ? "실제 백업 때만" : "확인함") : time >= 1000 ? `끝남 · ${took(time)}` : "끝남";
           return (
-            <li key={step.id} className={`${styles[state]} ${only && state === "done" ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
+            <li key={step.id} style={{ "--i": i } as CSSProperties} className={`${styles[state]} ${only && state === "done" ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
               <div className={`${styles.box} ${picked === step.id ? styles.picked : ""}`} role="button" tabIndex={0} aria-expanded={picked === step.id} onClick={() => press(step.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(step.id); } }}>
                 <span className={styles.number}>{i + 1}단계</span>
                 <b>{step.name}</b>
@@ -54,16 +55,14 @@ export default function Steps({ list, at, stopped = false, running = false, canc
           );
         })}
       </ol>
-      <Fold open={!!picked}>
-        <div className={styles.more} role="status">
-          <b>{more + 1}단계 · {list[more].name}</b>
-          <p>{list[more].about}</p>
-          <dl>
-            {where(list[more].id).length > 0 && <><dt>쓰는 곳</dt><dd>{where(list[more].id).map((one) => <span key={one}>{one}</span>)}</dd></>}
-            {(before?.[list[more].id] ?? 0) >= 1000 && <><dt>지난번 걸린 시간</dt><dd>{took(before![list[more].id]!)}</dd></>}
-          </dl>
-        </div>
-      </Fold>
+      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}>
+        <b>{place(told.id) + 1}단계 · {told.name}</b>
+        <p>{told.about}</p>
+        <dl>
+          {where(told.id).length > 0 && <><dt>쓰는 곳</dt><dd>{where(told.id).map((one) => <span key={one}>{one}</span>)}</dd></>}
+          {(before?.[told.id] ?? 0) >= 1000 && <><dt>지난번 걸린 시간</dt><dd>{took(before![told.id]!)}</dd></>}
+        </dl>
+      </Bubble>}
     </div>
   );
 }

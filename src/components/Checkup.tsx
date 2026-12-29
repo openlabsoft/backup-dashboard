@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
-import { needsTemp } from "@/lib/steps";
+import { cloudName, needsTemp } from "@/lib/steps";
 import { check } from "./check";
 import styles from "./Backups.module.css";
 
@@ -28,7 +28,8 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string }[
     ["서비스 이름", "service", job.service],
     ["상태 확인 주소", "health", job.healthUrl],
   ];
-  all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []), ...(job.drive
+  all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []), ...(job.drive?.s3
+    ? [[`${cloudName(job.drive)} 연결`, "s3", job.drive.hasSecret ? JSON.stringify(job.drive.s3) : ""]] : job.drive
     ? [["클라이언트 ID와 보안 비밀", "client", job.drive.clientId], ["구글 드라이브 저장 폴더 주소", "drive", job.drive.folder]]
     : [["저장할 위치", "save", job.dest]]) as typeof all);
   return all.flatMap(([text, use, value]) => (value ? [{ text, use, value }] : []));
@@ -49,10 +50,11 @@ export function missing(job: JobView): string[] {
     ...(needsTemp(job) ? [["중간 저장 폴더", job.tempDir]] as [string, unknown][] : []),
     ...(job.type === "gitea" && job.configFile !== undefined ? [["백업 파일 이름 접두사", job.prefix]] as [string, unknown][] : []),
     ...(job.type === "gitea" || job.type === "perforce" ? [["서비스 이름", job.service]] as [string, unknown][] : []),
-    ...(job.drive
+    ...(job.drive?.s3
+      ? [[`${cloudName(job.drive)}에 저장할 곳`, job.drive.s3.bucket && (job.drive.s3.region || job.drive.s3.kind === "azure")], [`${cloudName(job.drive)}의 키`, job.drive.s3.accessKey && job.drive.hasSecret]] as [string, unknown][] : job.drive
       ? [["클라이언트 ID", job.drive.clientId], ["클라이언트 보안 비밀", job.drive.hasSecret], ["구글 드라이브 저장 폴더 주소", job.drive.folder], ...(job.drive.split ? [["압축 파일 하나당 최대 용량", job.drive.splitGb]] : [])] as [string, unknown][]
       : [["저장할 위치", job.dest]] as [string, unknown][]),
-    ...(job.method === "sync" && job.gone === "trash" && !job.drive ? [["보관할 날수", job.goneDays]] as [string, unknown][] : []),
+    ...(job.method === "sync" && job.gone === "trash" && (!job.drive || job.drive.s3) ? [["보관할 날수", job.goneDays]] as [string, unknown][] : []),
     // These start filled in, so they can only be empty once the form was saved.
     ...(job.time === undefined ? [] : [["보관 개수", job.keep], ["주기", job.weekdays ? job.weekdays.length : job.days], ["백업 시작 시각", job.time], ["실패하면 다시 할 간격", job.retryMinutes]] as [string, unknown][]),
   ];
@@ -96,14 +98,12 @@ export function Faults({ problems, onOpen }: { problems: string[]; onOpen?: () =
 }
 
 // Instead of the log, while there is nothing to log yet: what still has to be filled in.
-export function Todo({ job, onOpen, children }: { job: JobView; onOpen?: () => void; children: React.ReactNode }) {
+export function Todo({ job }: { job: JobView }) {
   const left = missing(job);
   return (
-    <section className={styles.log}>
+    <section className={`${styles.log} ${styles.slab}`}>
       <div className={styles.head}>
         <h3>백업하려면 설정을 채워 주세요{left.length > 0 && ` (남은 것 ${left.length}개)`}</h3>
-        {onOpen && <button type="button" onClick={onOpen}>설정 채우기</button>}
-        {children}
       </div>
       {left.length > 0 && <ul className={styles.todo}>{left.map((name) => <li key={name}>{name}</li>)}</ul>}
     </section>

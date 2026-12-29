@@ -1,36 +1,16 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { check, commit, count as told, sleep } from "./cancel";
+import { commit, count as told, each, sleep } from "./cancel";
 import { ask, backups, FILES, FOLDER, json, patiently, remove, removeOld, sumOf, TAG, tree, TREE, upload, type Item } from "./drive";
 import { hash } from "./gitea";
 import type { Job, StepId } from "./types";
 import { driveFolderId } from "./validate";
 import { walk } from "./zip";
 
-const AT_ONCE = 8;
 const BUSY = "(올리는 중) "; // before the name of a folder that is not complete
 
 type Phase = (step: StepId) => Promise<void>;
-
-// Several at once. After a problem nothing new is begun, and what is under way is waited for.
-async function each<T>(items: T[], work: (item: T) => Promise<void>) {
-  const left = items[Symbol.iterator]();
-  let problem: unknown;
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-    for (const item of left) {
-      if (problem) return;
-      try {
-        check();
-        await work(item);
-      } catch (e) {
-        problem ??= e;
-        return;
-      }
-    }
-  }));
-  if (problem) throw problem;
-}
 
 const make = (job: Job, body: object) =>
   patiently(async () => json<{ id: string }>(await ask(job, `${FILES}?supportsAllDrives=true&fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mimeType: FOLDER, ...body }) })));
@@ -39,7 +19,7 @@ const change = (job: Job, id: string, body: object) =>
   patiently(() => ask(job, `${FILES}/${id}?supportsAllDrives=true&fields=id`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
 
 // Which file it was, when one cannot be read.
-function readable(e: unknown, at: string) {
+export function readable(e: unknown, at: string) {
   const { code = "" } = e as NodeJS.ErrnoException;
   if (code === "ENOENT") return new Error(`백업하는 동안 없어진 파일이 있습니다: ${at}`);
   if (["EBUSY", "EPERM", "EACCES"].includes(code)) return new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있습니다: ${at}`);
@@ -50,8 +30,8 @@ const above = (at: string) => at.slice(0, at.replace(/\/$/, "").lastIndexOf("/")
 
 // The folder as it is, file by file. What an earlier backup that was cut off has sent already is used, and when there are enough backups the oldest is brought up to date.
 // `skip`: folders to leave out. `live`: somebody may be working in it. `alive`: for a path that is no longer there, whether it belongs to something that is; that is not kept.
-type How = { skip?: string[]; live?: boolean; alive?: (at: string) => boolean };
-type Saved = { note: string; count?: number; size: number; changed: number; gone: number; set: string };
+export type How = { skip?: string[]; live?: boolean; alive?: (at: string) => boolean };
+export type Saved = { note: string; count?: number; size: number; changed: number; gone: number; set: string; name?: string }; // name: when it goes on with an older one
 export async function saveFolderToDrive(job: Job, from: string, name: string, phase: Phase, { skip = [], live = false, alive = () => false }: How = {}): Promise<Saved> {
   const parent = driveFolderId(job.drive!.folder);
   const sync = job.method === "sync"; // always the same folder

@@ -1,0 +1,56 @@
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import styles from "./Bubble.module.css";
+
+// Puts the speech bubble over what was pressed, or under it when there is no room. It is a popover, so that nothing cuts it off.
+const PRESSED = '[aria-expanded="true"]';
+function settle(bubble: HTMLElement, frame: HTMLElement, at = PRESSED) {
+  const box = frame.querySelector(at)?.getBoundingClientRect();
+  if (!box) return;
+  if (!bubble.matches(":popover-open")) bubble.showPopover();
+  const { offsetWidth: width, offsetHeight: height } = bubble;
+  const page = document.documentElement.clientWidth;
+  const middle = box.left + box.width / 2;
+  const left = Math.max(8, Math.min(middle - width / 2, page - width - 8));
+  const under = box.top < height + 20;
+  bubble.toggleAttribute("data-under", under);
+  bubble.style.left = `${left + window.scrollX}px`;
+  bubble.style.top = `${(under ? box.bottom + 14 : box.top - height - 14) + window.scrollY}px`;
+  bubble.style.setProperty("--tail", `${Math.max(18, Math.min(middle - left, width - 18))}px`);
+}
+
+// What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
+export default function Bubble({ frame, onClose, children }: { frame: RefObject<HTMLElement | null>; onClose: () => void; children: React.ReactNode }) {
+  const bubble = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  // After every drawing: the page can grow above it while a backup runs.
+  useLayoutEffect(() => { close.current = onClose; settle(bubble.current!, frame.current!); });
+  useEffect(() => {
+    const follow = () => settle(bubble.current!, frame.current!);
+    const away = (e: PointerEvent) => { const to = e.target as Element; if (!bubble.current?.contains(to) && !(frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close.current(); } };
+    window.addEventListener("resize", follow);
+    document.addEventListener("scroll", follow, true);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("resize", follow);
+      document.removeEventListener("scroll", follow, true);
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [frame]);
+  return <div ref={bubble} className={styles.bubble} popover="manual" role="status">{children}</div>;
+}
+
+// Something small says a line by itself. It is only there to be seen: it takes no clicks and is not read out.
+export function Says({ frame, at, children }: { frame: RefObject<HTMLElement | null>; at: string; children: React.ReactNode }) {
+  const bubble = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => settle(bubble.current!, frame.current!, at));
+  useEffect(() => {
+    const follow = () => settle(bubble.current!, frame.current!, at);
+    document.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    return () => { document.removeEventListener("scroll", follow, true); window.removeEventListener("resize", follow); };
+  }, [frame, at]);
+  return <div ref={bubble} className={`${styles.bubble} ${styles.says}`} popover="manual" aria-hidden="true">{children}</div>;
+}

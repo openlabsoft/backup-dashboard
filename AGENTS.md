@@ -1,26 +1,26 @@
-# 클로드와 코덱스에게
+# For Claude and Codex
 
-백업 대시보드입니다. 사용자는 이 프로그램을 당신에게 시켜서 설치하고, 설정하고, 고칩니다. 쓰는 방법과 백업 종류별 설명은 `README.md`에 있습니다. 사용자가 쓰는 언어로 쉽게 말하세요.
+This is the backup dashboard. Some people have you install it, set it up or change it. `README.md` says what it does, `README.ko.md` has more detail in Korean. Talk to people plainly, in their own language.
 
-## 지킬 것
+## Rules
 
-- 비밀번호, 토큰, 클라이언트 보안 비밀을 묻거나 대신 입력하지 마세요. 사용자가 화면에 직접 넣습니다.
-- `data` 폴더에는 설정, 비밀 값, 기록이 있습니다. 내용을 보여 주거나 깃에 올리거나 지우지 마세요.
-- 백업 파일, 원본 폴더, 서버 서비스를 지우거나 끄기 전에 먼저 물어보세요.
-- 이 프로그램이 만든 백업만 지운다는 규칙을 깨지 마세요. 되살릴 수 없는 백업을 성공으로 표시하지 마세요.
-- 로그인과 권한 확인(`src/server/main.ts`, `src/lib/login.ts`)을 건너뛰는 길을 만들지 마세요. 새 주소를 만들면 `needs`에 필요한 권한을 정하세요. 정하지 않은 것은 관리자만 쓸 수 있습니다.
+- Never ask for passwords, tokens or client secrets, and never enter them. People type them into the page themselves.
+- The `data` folder holds settings, secrets and logs. Do not show, commit or delete what is in it.
+- Ask before you delete backups or original folders, or stop a server or service.
+- Only backups this program made may be deleted. Never report a backup as successful that could not be restored.
+- Do not open a way around signing in and permissions (`src/server/main.ts`, `src/lib/login.ts`). A new address needs its level in `needs`; without one it is for the administrator only. MCP (`src/server/mcp.controller.ts`) never gets settings, secrets, members or deleting.
 
-## 설치하고 켜기
+## Install and start
 
-- 윈도우와 Node.js가 필요합니다. `start.cmd`가 필요한 것을 받고, 만들고, 켭니다. 포트는 `settings.json`에 있습니다.
-- 퍼포스나 Gitea처럼 서비스를 끄고 켜는 백업은 관리자 권한으로 켜야 합니다.
-- 처음 열면 사용자가 관리자 아이디와 비밀번호를 정합니다.
-- 백업을 등록한 뒤에는 **시험 백업**으로 먼저 확인합니다. 서버를 끄지 않습니다.
+- Windows, Git and Node.js 24 or newer are needed. `start.cmd` installs, builds and starts. The port is in `settings.json`.
+- Backups that stop and start a service, such as Perforce and Gitea, need administrator rights.
+- On the first visit, on the PC itself, the person chooses the name and password of the administrator.
+- After adding a backup, use **Test run** first. It does not stop a server.
 
-## 고치기
+## Changing the code
 
-- 화면은 `src/components`(React), 서버는 `src/server`(NestJS), 백업하는 일은 `src/lib`에 있습니다. `dist`는 만들어진 것이니 고치지 마세요.
-- 고친 뒤 `npm run check`와 `npm run build`를 둘 다 통과시키세요.
-- 시험할 때는 `BACKUP_DATA_DIR`을 빈 폴더로, `PORT`를 다른 번호로 정해서 진짜 설정과 백업을 건드리지 마세요.
-- 화면의 글은 한국어로 씁니다. 번역은 `src/i18n/언어.json`에 한국어 글을 열쇠로 넣습니다. 글을 새로 쓰거나 바꾸면 `node scripts/i18n.mjs en`이 빠진 번역을 알려 줍니다. 적어도 영어는 채우세요.
-- 쓰는 방법이 바뀌면 `README.md`도 고치세요.
+- The page is in `src/components` (React), the server in `src/server` (NestJS), the backups in `src/lib`. `dist` is built; do not edit it.
+- `npm run check` and `npm run build` both have to pass.
+- For a trial run set `BACKUP_DATA_DIR` to an empty folder and `PORT` to another number, so that real settings and backups are left alone.
+- Texts on the page are written in Korean in the code and looked up in `src/i18n/<language>.json` by that Korean text. After adding or changing one, `node scripts/i18n.mjs en` lists what is missing. Fill in English at least.
+- When the way to use it changes, change `README.md` and `README.ko.md` too.

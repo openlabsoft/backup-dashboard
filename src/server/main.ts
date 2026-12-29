@@ -23,7 +23,8 @@ async function main() {
     if (!here && !isOpen()) return void res.status(403).json({ error: "대시보드가 켜진 PC에서만 쓸 수 있습니다." });
     const api = req.path.toLowerCase().replace(/\/+$/, "");
     // Coming back from Kakao the browser leaves the cookie out; that has a secret of its own in the address.
-    const free = api === "/api/login" || api === "/api/signup" || (here && req.method === "GET" && api === "/api/notify/kakao");
+    // MCP has a key of its own instead of the cookie: mcp.controller.ts looks at it.
+    const free = api === "/api/mcp" || api === "/api/login" || api === "/api/signup" || (here && req.method === "GET" && api === "/api/notify/kakao");
     if (api.startsWith("/api") && !free) {
       const who = member(req);
       if (!who) return void res.status(401).json({ error: "로그인하세요." });

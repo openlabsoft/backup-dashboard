@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { always, Cancelled, check, commit, count, enter, isCancel, newRun, sleep, stopped, within } from "./cancel";
+import { intactBucket, saveZipToBucket, testBucket } from "./bucket";
+import { saveFolderToBucket } from "./bucket-folder";
 import { checkDrive, intact, saveToDrive } from "./drive";
 import { saveFolderToDrive } from "./drive-folder";
 import { exec, NoSpace } from "./exec";
@@ -12,8 +14,8 @@ import { answers, checkPerforce, waitForAnswer } from "./perforce";
 import { rehearse } from "./rehearse";
 import { backupGitlab, dumpForgejo } from "./remote";
 import { folderSize, judge, MARKER, probe, QUEUED } from "./status";
-import { addAct, addLog, dataDir, emptyTrash, read, shared, update } from "./store";
-import { needsTemp, stepEntry, steps, stepText } from "./steps";
+import { addAct, addLog, dataDir, emptyTrash, read, shared, tidyActs, update } from "./store";
+import { cloudName, needsTemp, stepEntry, steps, stepText } from "./steps";
 import { dump, findRepos, hotcopy } from "./svn";
 import { clear, dropper, MIRROR, names, tidy } from "./sync";
 import { isRemote } from "./validate";
@@ -428,7 +430,9 @@ const driveName = (job: Job) => (job.type === "gitea" ? job.prefix ?? "gitea" : 
 async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const { type, method } = job;
   if (needsTemp(job) && !job.tempDir) throw new Error("중간 저장 폴더가 비어 있습니다. 설정을 다시 저장하세요.");
-  await checkDrive(job);
+  const { s3 } = job.drive!;
+  const cloud = cloudName(job.drive);
+  await (s3 ? testBucket(s3) : checkDrive(job));
   const sync = method === "sync";
   const { files, folder } = job.drive!;
 
@@ -439,20 +443,20 @@ async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done> {
     print = [method, files, folder, job.gone, await fingerprint(job.source, job.skip ?? [])].join(" ");
     const { same, count } = (await read()).state[job.id] ?? {};
     // Google cannot be asked: then the backup itself says so.
-    if (same?.print === print && (await intact(job, same.set).catch((e) => { check(); return void console.error("not known whether it is still there", e); }))) return { message: "바뀐 것이 없어 새로 올리지 않았습니다.", count, same };
+    if (same?.print === print && (await (s3 ? intactBucket : intact)(job, same.set).catch((e) => { check(); return void console.error("not known whether it is still there", e); }))) return { message: "바뀐 것이 없어 새로 올리지 않았습니다.", count, same };
   }
   const known = (set: string) => (print ? { print, set } : undefined);
 
   const sendFolder = async (from: string, how?: Parameters<typeof saveFolderToDrive>[4]): Promise<Done> => {
-    const name = `${driveName(job)}-${sync ? MIRROR : zipStamp()}`;
-    const { note, count, size, changed, gone, set } = await saveFolderToDrive(job, from, name, phase, how);
-    const left = gone ? `, ${job.gone === "delete" ? "지운" : "휴지통으로 옮긴"} 파일 ${gone.toLocaleString("ko-KR")}개` : "";
-    return { message: `${name} ${sync ? "폴더를 원본과 같게 맞췄습니다." : "폴더로 구글 드라이브에 저장했습니다."} (올린 파일 ${changed.toLocaleString("ko-KR")}개${left})${note}`, size, count, same: known(set) };
+    const fresh = `${driveName(job)}-${sync ? MIRROR : zipStamp()}`;
+    const { note, count, size, changed, gone, set, name = fresh } = await (s3 ? saveFolderToBucket : saveFolderToDrive)(job, from, fresh, phase, how);
+    const left = gone ? `, ${job.gone === "delete" ? "지운" : s3 ? "따로 옮긴" : "휴지통으로 옮긴"} 파일 ${gone.toLocaleString("ko-KR")}개` : "";
+    return { message: `${name} ${sync ? "폴더를 원본과 같게 맞췄습니다." : `폴더로 ${cloud}에 저장했습니다.`} (올린 파일 ${changed.toLocaleString("ko-KR")}개${left})${note}`, size, count, same: known(set) };
   };
   const sendZip = async (zip: string): Promise<Done> => {
     const name = `${driveName(job)}-${zipStamp()}.zip`;
-    const { note, count, parts, set } = await saveToDrive(job, zip, name, phase);
-    return { message: `${name} 파일을 ${parts > 1 ? `${parts}개로 나눠 ` : ""}구글 드라이브에 저장했습니다.${note}`, size: (await fs.stat(zip)).size, count, same: known(set) };
+    const { note, count, parts, set } = s3 ? { ...(await saveZipToBucket(job, zip, name, phase)), parts: 1 } : await saveToDrive(job, zip, name, phase);
+    return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장했습니다.${note}` : `${name} 파일을 ${cloud}에 저장했습니다.${note}`, size: (await fs.stat(zip)).size, count, same: known(set) };
   };
 
   if (type === "folder" && files) return sendFolder(job.source, { skip: job.skip, live: true });
@@ -770,7 +774,7 @@ function dueTime(job: Job, state?: RunState): number {
 }
 
 function nextTime(job: Job, state?: RunState): number | null {
-  if (!job.enabled) return null;
+  if (!job.enabled || job.draft) return null;
   const wait = job.retryMinutes ? job.retryMinutes * 60000 : RETRY;
   const retry = state?.status === "failed" && state.finishedAt ? Date.parse(state.finishedAt) + wait : 0;
   const next = Math.max(dueTime(job, state), retry);
@@ -787,7 +791,7 @@ export async function list(): Promise<JobView[]> {
   const { jobs, state, logs, trials } = await read();
   return jobs.map((full) => {
     const { drive } = full;
-    const job: Job = drive ? { ...full, drive: { clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!drive.clientSecret, connection: connection(drive) } } : full;
+    const job: Job = drive ? { ...full, drive: { ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), connection: connection(drive) } } : full;
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
     const seen = probe(full);
@@ -840,6 +844,7 @@ export async function startScheduler() {
     if (shared.updating) return;
     try {
       await emptyTrash();
+      tidyActs();
       await keepKakao();
       const { jobs, state } = await read();
       for (const job of jobs) {

@@ -75,3 +75,23 @@ export function sleep(ms: number) {
     stop?.addEventListener("abort", end, { once: true });
   });
 }
+
+const AT_ONCE = 8;
+// Several at once. After a problem nothing new is begun, and what is under way is waited for.
+export async function each<T>(items: T[], work: (item: T) => Promise<void>) {
+  const left = items[Symbol.iterator]();
+  let problem: unknown;
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (const item of left) {
+      if (problem) return;
+      try {
+        check();
+        await work(item);
+      } catch (e) {
+        problem ??= e;
+        return;
+      }
+    }
+  }));
+  if (problem) throw problem;
+}

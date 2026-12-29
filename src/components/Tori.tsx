@@ -89,7 +89,7 @@ export default function Tori({ jobs, problem }: { jobs: JobView[]; problem: stri
           <svg viewBox="0 0 30 24" width="30" height="24"><g className={styles.flap} fill="#f7a8c4"><path d="M15 12C10 0 0 2 2 9c1 4 7 5 13 3z" /><path d="M15 12C20 0 30 2 28 9c-1 4-7 5-13 3z" /><path d="M15 12c-6 0-10 4-8 8 2 3 7 0 8-8zM15 12c6 0 10 4 8 8-2 3-7 0-8-8z" fill="#f4cf5d" /></g><path d="M15 6v12M15 6l-3-4M15 6l3-4" stroke="#5a4636" strokeWidth="1.6" strokeLinecap="round" /></svg>
         </span>
       )}
-      <div className={`${styles.tori} ${styles[mood] ?? ""} ${tool ? styles[`with-${tool}`] ?? "" : ""}`} style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${ms}ms` }}>
+      <div data-tori className={`${styles.tori} ${styles[mood] ?? ""} ${tool ? styles[`with-${tool}`] ?? "" : ""}`} style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${ms}ms` }}>
         {said && (
           <div className={`${styles.bubble} ${toLeft ? styles.toLeft : ""} ${below ? styles.below : ""}`} key={said} style={out ? { translate: `${toLeft ? out : -out}px 0` } : undefined}>
             <p role="status"><b>정원사 토리</b>{said}</p>
