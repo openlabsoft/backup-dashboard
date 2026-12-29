@@ -1,7 +1,6 @@
 import path from "node:path";
-import { FIRST } from "./filename";
 import { exe, fold, windows } from "./platform";
-import { CLOUDS, needsTemp, onlyFiles, signsIn } from "./steps";
+import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
 
 // 은 or 는, 을 or 를: goes by whether the last letter ends in a consonant.
@@ -195,9 +194,9 @@ export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
 // "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
 function skipField(value: unknown) {
   const skip = [...new Set(text(value).split(/[,\n]/).map((s) => s.trim().replaceAll("/", "\\").replace(/^\\+|\\+$/g, "")).filter(Boolean))];
-  if (skip.length > 50) throw new Error("뺄 폴더는 50개까지 적을 수 있습니다.");
+  if (skip.length > 50) throw new Error("제외할 폴더는 50개까지 적을 수 있습니다.");
   const bad = skip.find((s) => /[<>:"|?*\x00-\x1f]/.test(s) || s.split("\\").some((part) => !part || /^\.+$/.test(part)));
-  if (bad) throw new Error(`뺄 폴더가 올바르지 않습니다: ${bad}`);
+  if (bad) throw new Error(`제외할 폴더가 올바르지 않습니다: ${bad}`);
   return { skip };
 }
 

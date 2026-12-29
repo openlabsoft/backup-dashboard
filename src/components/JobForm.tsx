@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job, JobType } from "@/lib/types";
-import { needsTemp, onlyFiles } from "@/lib/steps";
-import Caption from "./Caption";
+import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
 import CheckField from "./CheckField";
+import { check } from "./check";
+import { fill } from "./Choose";
 import ServiceField from "./ServiceField";
 import Remote from "./Remote";
 import Gone from "./Gone";
 import { firstForm, Form, Keeping, updates } from "./Method";
+import Ignored from "./Ignored";
 import About from "./About";
 import Bubble from "./Bubble";
 import { Sign } from "./Icon";
@@ -50,6 +52,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const drive = store !== "folder", bucket = drive && store !== "drive"; // on the internet; not Google's
   const [files, setFiles] = useState(startsAsFiles(job)); // to Drive as a folder
   const asFiles = onlyFiles({ type, method: method as Job["method"] }) || (method === "copy" && files);
+  const [from, setFrom] = useState(job.source); // what is to be backed up, as typed now
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -84,6 +87,29 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   }
   useEffect(() => testAll(false), []); // once, when the settings open
   const tested = useCallback(() => { setTimeout(() => testAll(false)); }, []); // after the fields have their new values
+
+  // Until it has a name of its own, a folder gives its name to the backup files.
+  const given = useRef(type === "folder" && !job.source && givenName(job.prefix) ? job.prefix : undefined);
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function nameAfter(source: string) {
+    clearTimeout(wait.current);
+    if (given.current === undefined) return;
+    wait.current = setTimeout(async () => {
+      const box = form.current?.querySelector<HTMLInputElement>('input[name="prefix"]');
+      const wanted = folderName(source) || job.prefix!;
+      for (let n = 1; n < 30; n++) {
+        const one = n === 1 ? wanted : `${wanted}-${String(n).padStart(2, "0")}`;
+        if (!box || box.value !== given.current || one === given.current) return; // somebody typed a name
+        if (!(await check({ value: one, use: "prefix", job: job.id })).good) continue;
+        if (box.value !== given.current) return;
+        given.current = one;
+        fill(box, one);
+        box.closest(`.${styles.field}`)?.querySelector<HTMLButtonElement>("button[data-test]")?.click();
+        return;
+      }
+    }, 400);
+  }
+  useEffect(() => () => clearTimeout(wait.current), []);
 
   const all = <button type="button" onClick={() => testAll(true)}>모두 테스트</button>;
   const server = type === "perforce" || type === "gitea";
@@ -152,7 +178,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <Form type={type} form={shape} one={sync} onForm={setShape} />
           <input type="hidden" name="method" value={method ?? ""} />
           {/* One folder on a disk that is kept in step has a name of its own. */}
-          <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜가 붙습니다. 예: ${job.prefix || type}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
+          <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜가 붙습니다. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
         </div>
         <div className={styles.group}>
           <h3>{TYPE_NAME[type]} 위치 설정</h3>
@@ -167,8 +193,8 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           )}
           {type === "perforce" && <div hidden={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} example={forPc("예: C:\\Program Files\\Perforce\\Server\\p4d.exe", "예: /opt/perforce/sbin/p4d")} defaultValue={job.program} use="p4d" /></div>}
           {type === "gitea" && <div hidden={method !== "dump"}><CheckField name="program" text="실행 파일 위치" example={forPc("예: D:\\Gitea\\gitea-28.4.0-windows-amd64.exe", "예: /usr/local/bin/gitea")} defaultValue={job.program} use="program" /></div>}
-          {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={source()[type].label} example={source()[type].example} defaultValue={job.source} use={type} />}
-          {type === "folder" && <label><Caption text="뺄 폴더 (없으면 비워 둠)" example="예: Intermediate, DerivedDataCache, Content\임시 (쉼표로 나눔. 이름만 적으면 그 이름의 폴더를 모두 뺌)" /><input name="skip" defaultValue={job.skip?.join(", ")} spellCheck={false} /></label>}
+          {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={source()[type].label} example={source()[type].example} defaultValue={job.source} use={type} onChange={(e) => { setFrom(e.target.value); nameAfter(e.target.value); }} />}
+          {type === "folder" && <Ignored saved={job.skip ?? []} at={from} />}
           {type === "gitea" && (
             <>
               <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" />

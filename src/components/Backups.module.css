@@ -292,6 +292,7 @@
 .where dt { color: var(--soft); font-size: 0.85rem; }
 .where dd { font-size: 0.88rem; font-weight: 600; overflow-wrap: anywhere; }
 .where dd b { margin-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
+.where dd small { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
 .where dd.none span { color: var(--soft); font-weight: 400; opacity: 0.75; }
 .where a, .main .where button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .info dd.none { color: var(--soft); font-weight: 400; opacity: 0.75; }
@@ -366,6 +367,20 @@
 .form [hidden] { display: none; }
 .field { display: grid; gap: 5px; }
 /* What it is at the left, then how the test went, and the buttons always at the right end. */
+.ignored { display: grid; gap: 9px; min-width: 0; }
+.plus { display: flex; gap: 8px; }
+.plus input { flex: 1; min-width: 0; }
+.main .plus button { flex: none; padding: 0 16px; background: var(--accent); color: var(--on-accent); }
+.ignored ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.ignored li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.87rem; font-weight: 600; overflow-wrap: anywhere; }
+.main .ignored li button { display: inline-flex; padding: 5px; border-radius: 99px; background: none; color: inherit; }
+.main .ignored li button:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.ignored li svg { width: 13px; height: 13px; }
+.often { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--soft); font-size: 0.82rem; }
+.often > span { margin-inline-end: 3px; }
+.ignored em { margin-inline-start: 4px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; font-style: normal; }
+.main .often button { padding: 4px 10px; border: 1px dashed var(--line); border-radius: 99px; background: none; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
+.main .often button:hover { border-color: var(--accent); color: var(--accent-strong); }
 .field > .head { justify-content: flex-end; }
 .field > .head > label { flex: 1 1 auto; }
 .field > .head > p { order: 1; }

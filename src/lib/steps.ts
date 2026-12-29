@@ -1,7 +1,12 @@
-import type { Drive, Job, Progress, S3, StepId } from "./types";
+import type { Drive, Job, JobType, Progress, S3, StepId } from "./types";
 
 // What the place on the internet is called.
 export const CLOUDS = { aws: "아마존 S3", naver: "네이버 클라우드", b2: "백블레이즈 B2", wasabi: "와사비", r2: "클라우드플레어 R2", azure: "마이크로소프트 애저", onedrive: "원드라이브", dropbox: "드롭박스" };
+// What the files and folders of a backup are called: a start of one's own, then the date. No two backups share a start.
+export const FIRST: Record<JobType, string> = { folder: "my-backup-data", perforce: "perforce", svn: "svn", gitea: "gitea", forgejo: "forgejo", gitlab: "gitlab" };
+// What the files of a folder are called when nobody says: after the folder. Only a name that was given by itself is replaced.
+export const givenName = (prefix?: string) => /^(my-backup-data|folder)(-\d\d+)?$/.test(prefix ?? "");
+export const folderName = (source: string) => (source.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/[:*?"<>|\x00-\x1f]/g, "").trim().slice(0, 50);
 // Where one signs in instead of making keys.
 export const signsIn = (s3?: Pick<S3, "kind">) => s3?.kind === "onedrive" || s3?.kind === "dropbox";
 type Named = { s3?: Pick<S3, "kind"> };

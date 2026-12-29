@@ -7,7 +7,7 @@ import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
-import { allServices, browse, findServers } from "../lib/find";
+import { allServices, browse, findServers, holds } from "../lib/find";
 import type { CheckUse, JobType } from "../lib/types";
 import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
 
@@ -47,6 +47,14 @@ export class CheckController {
   @HttpCode(200)
   async browse(@Body() body: { at?: unknown; files?: unknown } = {}) {
     return browse(text(body.at) && folder(body.at, "폴더"), body.files === true);
+  }
+
+  // Which of the folders to leave out are in the folder of the backup.
+  @Post("holds")
+  @HttpCode(200)
+  async holds(@Body() body: { at?: unknown; names?: unknown } = {}) {
+    const names = Array.isArray(body.names) ? body.names.filter((n): n is string => typeof n === "string" && !!n.trim()) : [];
+    return { found: await holds(folder(body.at, "폴더"), names) };
   }
 
   private async ask(body: Question): Promise<string> {

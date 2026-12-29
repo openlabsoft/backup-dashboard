@@ -163,6 +163,31 @@ export async function findServers(type: JobType): Promise<Found[]> {
   return found.filter((f) => Object.values(f.values).filter(Boolean).length > (type === "svn" ? 0 : 1));
 }
 
+// Which of these folders really are in there: a name anywhere below, or a path from the top. Gives up after a few seconds; what was found until then is right.
+export async function holds(at: string, wanted: string[]): Promise<string[]> {
+  const plain = (s: string) => s.replaceAll("/", "\\").replace(/^\\+|\\+$/g, "").toLowerCase();
+  const left = new Map(wanted.slice(0, 80).map((w) => [plain(w), w]));
+  const found: string[] = [];
+  const end = Date.now() + 3000;
+  let level = [""];
+  while (level.length && left.size && Date.now() < end) {
+    const next: string[] = [];
+    for (let i = 0; i < level.length && left.size && Date.now() < end; i += 32) {
+      await Promise.all(level.slice(i, i + 32).map(async (dir) => {
+        for (const e of await fs.readdir(path.join(at, dir), { withFileTypes: true }).catch(() => [])) {
+          if (!e.isDirectory()) continue;
+          const below = path.join(dir, e.name);
+          const hits = [plain(e.name), plain(below)].filter((k) => left.has(k));
+          for (const hit of new Set(hits)) { found.push(left.get(hit)!); left.delete(hit); }
+          if (!hits.length) next.push(below);
+        }
+      }));
+    }
+    level = next;
+  }
+  return found;
+}
+
 // What is in a folder, to go through the disk step by step. Without a folder: the disks, or where people keep theirs.
 export async function browse(at: string, files: boolean): Promise<{ at: string; up: string | null; items: { name: string; path: string; folder: boolean }[] }> {
   if (!at) {

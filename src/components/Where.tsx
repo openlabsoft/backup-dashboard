@@ -20,8 +20,8 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
   const remote = job.type === "forgejo" || job.type === "gitlab";
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
   const form = formName(job);
-  const lines: { of: Place; label: string; at?: string; cloud?: string }[] = [
-    remote ? { of: "source", label: "백업할 서버", at: [job.host || job.container, job.remotePath].filter(Boolean).join(" ") } : { of: "source", label: "백업 폴더", at: job.source },
+  const lines: { of: Place; label: string; at?: string; cloud?: string; left?: string[] }[] = [
+    remote ? { of: "source", label: "백업할 서버", at: [job.host || job.container, job.remotePath].filter(Boolean).join(" ") } : { of: "source", label: "백업 폴더", at: job.source, left: job.type === "folder" ? job.skip : undefined },
     ...(needsTemp(job) ? [{ of: "temp" as const, label: "중간 저장 폴더", at: job.tempDir }] : []),
     { of: "save", label: "최종 저장 위치", at: job.drive ? job.drive.folder : job.dest, cloud: job.drive && cloudName(job.drive) },
   ];
@@ -31,10 +31,10 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
         <dt>백업 파일 양식</dt>
         <dd className={form ? undefined : styles.none}>{form ? <b>{form}</b> : <span>아직 정하지 않았습니다</span>}</dd>
       </div>
-      {lines.map(({ of, label, at, cloud }) => (
+      {lines.map(({ of, label, at, cloud, left }) => (
         <div key={of}>
           <dt>{label}</dt>
-          <dd className={at ? undefined : styles.none}>{cloud && <b>{cloud}</b>}<span data-keep title={at}>{at || "아직 정하지 않았습니다"}</span></dd>
+          <dd className={at ? undefined : styles.none}>{cloud && <b>{cloud}</b>}<span data-keep title={at}>{at || "아직 정하지 않았습니다"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}</dd>
           {at && (
             <div className={styles.set}>
               {of === "save" && web ? <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>

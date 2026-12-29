@@ -3,7 +3,8 @@ import { findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
 import { testAddress } from "../lib/perforce";
-import { needsTemp } from "../lib/steps";
+import { free, starts } from "../lib/filename";
+import { folderName, givenName, needsTemp } from "../lib/steps";
 import { read, update } from "../lib/store";
 import type { Found, Job, JobType, PathUse } from "../lib/types";
 import { JobsController } from "./jobs.controller";
@@ -62,6 +63,7 @@ async function merge(job: Job, w: Wanted) {
   if (server && (w.server || !job.source)) for (const [key, value] of Object.entries(pick(await findServers(job.type), job.type, w.server).values)) if (value) form[key] = value;
   for (const key of ["name", "source", "tempDir", "method", "keep", "time", "retryMinutes"] as const) if (w[key] !== undefined) form[key] = w[key];
   if (w.fileName) form.prefix = w.fileName;
+  else if (job.type === "folder" && w.source && !job.source && givenName(job.prefix) && folderName(w.source)) form.prefix = free(folderName(w.source), [...starts((await read()).jobs.filter((j) => j.id !== job.id)).values()]);
   if (w.skip) form.skip = w.skip.join(", ");
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;

@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { cancel, list, start, tryOut } from "../lib/engine";
-import { FIRST, free, starts } from "../lib/filename";
+import { free, starts } from "../lib/filename";
+import { FIRST } from "../lib/steps";
 import { beginLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
@@ -20,7 +21,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["저장할 위치", ["dest", "drive"]],
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
-  ["뺄 폴더", ["skip"]],
+  ["제외할 폴더", ["skip"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes"]],
   ["백업 파일 보관 개수", ["keep"]],
   ["서버 설정", ["program", "service", "configFile", "healthUrl", "prefix", "tempDir"]],

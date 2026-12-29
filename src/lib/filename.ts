@@ -1,8 +1,7 @@
 import path from "node:path";
-import type { Job, JobType } from "./types";
+import { FIRST } from "./steps";
+import type { Job } from "./types";
 
-// What the files and folders of a backup are called: a start of one's own, then the date. No two backups share a start.
-export const FIRST: Record<JobType, string> = { folder: "folder", perforce: "perforce", svn: "svn", gitea: "gitea", forgejo: "forgejo", gitlab: "gitlab" };
 const same = (s: string) => s.normalize("NFC").toLowerCase();
 
 // The wanted one, or else with the first number that is free: perforce, perforce-02, perforce-03.
