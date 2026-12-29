@@ -240,12 +240,19 @@ export default function Backups() {
                 <News job={job} hint={hint?.id === job.id && (!hint.draft || (job.draft && !open)) ? hint.text : undefined} hidden={job.status === "disconnected" && !!checks[job.id]?.problems?.length} />
                 <div className={styles.row}>
                   <Eggs job={job} />
-                  <div className={styles.set}>
-                    {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? needsSettings(job, "백업할") : act("POST", `${url}/run`))}><Sign of="run" />지금 백업</button>)}
-                    {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장하지 않고 단계마다 잘 되는지만 확인합니다" onClick={() => (job.draft ? needsSettings(job, "시험할") : act("POST", `${url}/try`))}><Sign of="try" />시험 백업</button>}
-                    <button aria-haspopup="dialog" onClick={() => setShowProcess(job)}><Sign of="steps" />백업 프로세스</button>
-                    {!fresh && <button aria-haspopup="dialog" onClick={() => setLogOf(job.id)}><Sign of="log" />백업 로그</button>}
-                    {!fresh && <button aria-haspopup="dialog" onClick={() => setRestoring(job)}><Sign of="restore" />되살리는 방법</button>}
+                  {/* What starts something, and what only shows something. */}
+                  <div className={styles.sets}>
+                    {(cancel || may("edit")) && (
+                      <div className={styles.set}>
+                        {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? needsSettings(job, "백업할") : act("POST", `${url}/run`))}><Sign of="run" />지금 백업</button>)}
+                        {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장하지 않고 단계마다 잘 되는지만 확인합니다" onClick={() => (job.draft ? needsSettings(job, "시험할") : act("POST", `${url}/try`))}><Sign of="try" />시험 백업</button>}
+                      </div>
+                    )}
+                    <div className={styles.set}>
+                      <button aria-haspopup="dialog" onClick={() => setShowProcess(job)}><Sign of="steps" />백업 프로세스</button>
+                      {!fresh && <button aria-haspopup="dialog" onClick={() => setLogOf(job.id)}><Sign of="log" />백업 로그</button>}
+                      {!fresh && <button aria-haspopup="dialog" onClick={() => setRestoring(job)}><Sign of="restore" />되살리는 방법</button>}
+                    </div>
                   </div>
                 </div>
               </div>

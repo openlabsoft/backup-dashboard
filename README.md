@@ -2,21 +2,21 @@
 
 ## Backup automation and management software
 
+![Backup Dashboard](docs/dashboard.png)
+
 ## Supported features
 
-- **Automatic backup:** day and time schedule
+- **Automatic backup:** day and time schedule, automatic retry after failure
 - **Status:** backup history, backup schedule, backup progress
 - **Server data backup:** official backup method of each server
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test
-- **Notifications:** e-mail and messenger alerts for backup failures
+- **Notifications:** e-mail and messenger alerts for backup success and failure
 
 ## Required software
 
 - **Node.js 24 or later:** [Windows](https://nodejs.org/en/download) · [macOS](https://nodejs.org/en/download) · [Linux](https://nodejs.org/en/download)
 - **Git:** [Windows](https://git-scm.com/download/win) · [macOS](https://git-scm.com/download/mac) · [Linux](https://git-scm.com/download/linux)
-
-![Backup Dashboard](docs/dashboard.png)
 
 ## Supported data and services
 
@@ -24,11 +24,11 @@
 
 - Any ordinary folder
 - Git and SVN folders (support for automatic updates to the latest version before backup)
-- Perforce (Helix Core)
-- SVN (Subversion, VisualSVN Server)
-- Gitea
-- Forgejo
-- GitLab
+- Perforce server data (Helix Core)
+- SVN server data (Subversion, VisualSVN Server)
+- Gitea server data
+- Forgejo server data
+- GitLab server data
 
 ### Backup storage locations
 
