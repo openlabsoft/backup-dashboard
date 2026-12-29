@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Drive, Job, JobType } from "@/lib/types";
+import type { Drive, Job } from "@/lib/types";
 import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
 import CheckField from "./CheckField";
 import { check } from "./check";
@@ -25,8 +25,6 @@ const source = () => ({
   svn: { label: "SVN 저장소 폴더", example: forPc("예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)", "예: /srv/svn (저장소 하나 또는 여러 개가 들어 있는 폴더)") },
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
 });
-
-const OFF: Partial<Record<JobType, string>> = { gitlab: "서버에 백업 파일이 잠깐 만들어지므로 서버에도 빈 공간이 필요합니다.", svn: "서비스 이름을 비워 두면 서버를 끄지 않습니다. 서버 없이 폴더로만 쓸 때만 비워 두세요." };
 
 type Props = { job: Job; lender?: Drive; connection?: Drive["connection"]; locked?: boolean; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void> };
 
@@ -103,16 +101,6 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   useEffect(() => () => clearTimeout(wait.current), []);
 
   const all = <button type="button" onClick={() => testAll(true)}>모두 테스트</button>;
-  const server = type === "perforce" || type === "gitea";
-  const notes = [
-    type !== "folder" && `기록과 파일이 어긋나지 않게 ${TYPE_NAME[type]} 서버를 끄고 백업합니다. 끝나면 저절로 다시 켜고, 백업이 실패하거나 취소해도 다시 켭니다.`,
-    server && method === "zip" && `압축이 끝날 때까지 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 폴더가 크면 오래 걸립니다.`,
-    server && (sync || (method === "copy" && !(drive && !files))) && "파일 대부분은 서버를 켜 둔 채 미리 복사하고, 서버를 끈 뒤 바뀐 파일만 다시 복사합니다.",
-    server && method === "copy" && drive && !files && `파일 하나로 묶는 동안 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 올리는 동안에는 켜져 있습니다.`,
-    type === "gitea" && method !== "dump" && "데이터베이스가 SQLite이고 모든 파일이 Gitea 폴더 안에 있을 때만 쓸 수 있습니다. 아니면 백업할 때 알려 드리니 덤프를 쓰세요.",
-    type === "folder" && "백업할 때 다른 프로그램이 쓰고 있는 파일은 읽지 못해 실패할 수 있습니다. 작업하지 않는 시각으로 정하세요.",
-    OFF[type],
-  ].filter((note): note is string => !!note);
 
   // What the number to keep means for the space, where the backups go.
   const room = bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다.";
@@ -193,7 +181,6 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           </div>
         </div>
         <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setStore} onFiles={setFiles} />
-        {notes.length > 0 && <div className={`${styles.about} ${styles.notes}`}><p>알아 두세요</p><ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul></div>}
         </fieldset>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>

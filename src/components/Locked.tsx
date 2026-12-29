@@ -33,12 +33,12 @@ export default function Locked() {
   return (
     <div className={styles.must} role="note">
       <button type="button" className={styles.unfolds} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <b>필독</b><span>잠금 화면에서 지원 현황 (로그인한 상태에서는 해당 사항 아님)</span><small>{open ? "접기" : "펴기"}</small><Sign of="down" />
+        <span>잠금 화면에서 지원 현황 (로그인한 상태에서는 해당 사항 아님)</span><small>{open ? "접기" : "펴기"}</small><Sign of="down" />
       </button>
       <Fold open={open}>
         <div className={styles.told}>
           <section><h4 className={styles.ok}>지원되는 방식</h4><ul className={styles.all}>{works().map((one) => <li key={one}><Sign of="check" />{one}</li>)}</ul><p>PC가 켜지고 인터넷만 되면, 로그인하지 않아도 대시보드가 직접 저장합니다. 첫 로그인 뒤에 화면을 잠가도 똑같이 됩니다.</p></section>
-          <section><h4 className={styles.failed}>지원 안 되는 방식</h4><Lines lines={fails()} /></section>
+          <section><h4>지원 안 되는 방식</h4><Lines lines={fails()} /></section>
           <section><h4>꼭 확인하세요</h4><Lines lines={mind()} /></section>
           <p className={styles.soft}>{me.system === "windows" ? "지원 안 되는 방식은 로그인한 뒤에도 안 될 수 있습니다. 자동 시작으로 켜진 대시보드는 로그인한 사람의 드라이브를 볼 수 없기 때문입니다. 해결 방법대로 하면 됩니다." : "로그인한 뒤에 화면만 잠근 것은 괜찮습니다. 연결된 폴더도 그대로 있습니다."}</p>
         </div>

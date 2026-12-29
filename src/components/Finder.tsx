@@ -5,7 +5,7 @@ import styles from "./Choose.module.css";
 import { fill } from "./Choose";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
-import { ask } from "./SignIn";
+import { ask } from "./ask";
 
 // What it looks for: the fields right below it.
 const ABOUT: Partial<Record<JobType, string>> = {

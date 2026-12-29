@@ -99,15 +99,8 @@ export function Faults({ problems, onOpen }: { problems: string[]; onOpen?: () =
   );
 }
 
-// Instead of the log, while there is nothing to log yet: what still has to be filled in.
+// Instead of the log, while there is nothing to log yet: how many settings are still empty. Which ones they are, the form shows.
 export function Todo({ job }: { job: JobView }) {
-  const left = missing(job);
-  return (
-    <section className={`${styles.log} ${styles.slab}`}>
-      <div className={styles.head}>
-        <h3>백업하려면 설정을 채워 주세요{left.length > 0 && ` (남은 것 ${left.length}개)`}</h3>
-      </div>
-      {left.length > 0 && <ul className={styles.todo}>{left.map((name, i) => <li key={name}><i aria-hidden="true">{i + 1}</i>{name}</li>)}</ul>}
-    </section>
-  );
+  const left = missing(job).length;
+  return left > 0 && <section className={`${styles.log} ${styles.slab} ${styles.todo}`}><h3>{`백업에 필요한 설정 ${left}개`}</h3></section>;
 }

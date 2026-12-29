@@ -4,7 +4,7 @@ import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import { time } from "./format";
 import { may } from "./me";
-import { ask } from "./SignIn";
+import { ask } from "./ask";
 
 const LEVELS = { view: "보기만", edit: "모든 기능" };
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { CheckUse, JobType } from "@/lib/types";
+import { ask as request } from "./ask";
 import form from "./Backups.module.css";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
@@ -23,9 +24,7 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
     const { form } = button;
     setSaid("가져오는 중");
     try {
-      const r = await fetch("/api/check/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ use, job, form: { ...Object.fromEntries(new FormData(form!)), type } }) });
-      const answer = await r.json();
-      if (!r.ok) throw new Error(answer.error);
+      const answer = await request<{ choices: One[] }>("/api/check/choices", "POST", { use, job, form: { ...Object.fromEntries(new FormData(form!)), type } });
       setBox(form!.querySelector<HTMLInputElement>(`[name="${into}"]`));
       setList(answer.choices);
       setWord("");

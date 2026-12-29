@@ -4,10 +4,9 @@
 .header::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); border-bottom: 1px solid var(--line); background: var(--solid); }
 .top, .tools { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .tools { justify-content: space-between; }
-.must { border: 1.5px solid color-mix(in srgb, #e08a1e 60%, var(--line)); border-radius: 11px; background: color-mix(in srgb, #e08a1e 10%, var(--solid)); font-size: 0.86rem; }
+.must { border: 1px solid var(--line); border-radius: 11px; background: var(--well); font-size: 0.86rem; }
 .main .must .unfolds { display: flex; white-space: normal; align-items: center; gap: 8px; width: 100%; padding: 11px 15px; border-radius: 10px; background: none; color: var(--ink); font-size: 0.88rem; font-weight: 700; text-align: start; }
-.main .must .unfolds:hover:enabled { background: color-mix(in srgb, #e08a1e 10%, transparent); }
-.unfolds b { flex: none; padding: 2px 9px; border-radius: 99px; background: #a85a00; color: #fff; font-size: 0.78rem; }
+.main .must .unfolds:hover:enabled { background: var(--tint); }
 .unfolds span { flex: 1; min-width: 0; }
 .unfolds small { flex: none; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
 .unfolds svg { flex: none; width: 17px; height: 17px; transition: transform 0.2s; }
@@ -15,7 +14,7 @@
 .told { display: grid; gap: 18px; padding: 8px 18px 18px; line-height: 1.65; }
 .told h4 { margin-bottom: 6px; font-size: 0.96rem; }
 .told ul { display: grid; list-style: none; }
-.told li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 18px; padding: 11px 2px; border-top: 1px solid color-mix(in srgb, #e08a1e 30%, var(--line)); }
+.told li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 18px; padding: 11px 2px; border-top: 1px solid var(--line); }
 .told .all { grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr)); gap: 9px 14px; margin: 10px 0; }
 .told .all li { display: flex; align-items: center; gap: 7px; padding: 0 2px; border: 0; font-weight: 600; }
 .told .all svg { flex: none; width: 17px; height: 17px; color: var(--accent-strong); }
@@ -197,9 +196,7 @@
 .main .faults button { background: var(--failed); color: var(--panel); }
 .main .faults button:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
 /* What is still to be filled in: small cards with a number, in the colour of a backup that is not set up yet. */
-.log .todo { list-style: none; display: flex; flex-wrap: wrap; gap: 9px; margin: 12px 0 9px; }
-.log .todo li { display: inline-flex; align-items: center; gap: 9px; padding: 7px 15px 7px 7px; border: 1px solid color-mix(in srgb, var(--unset) 38%, var(--line)); border-radius: 11px; background: linear-gradient(color-mix(in srgb, var(--unset) 4%, var(--solid)), color-mix(in srgb, var(--unset) 11%, var(--solid))); box-shadow: 0 1px 2px color-mix(in srgb, var(--unset) 18%, transparent); color: var(--ink); font-size: 0.86rem; font-weight: 600; }
-.log .todo i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--unset); color: var(--solid); font-size: 0.8rem; font-style: normal; font-weight: 700; }
+.slab.todo { padding: 11px 16px; }
 .trash { display: grid; gap: 8px; margin-top: 14px; list-style: none; }
 .trash li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .trash .name { flex: 1 1 150px; overflow-wrap: anywhere; }
@@ -425,7 +422,6 @@
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.notes { border: 1px solid var(--line); background: var(--well); }
 /* The choices on how many are kept and what the data looks like: the same cards for every kind of backup. */
 .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border: 0; }
 .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }

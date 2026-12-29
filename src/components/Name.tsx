@@ -4,7 +4,7 @@ import styles from "./Backups.module.css";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
-import { ask } from "./SignIn";
+import { ask } from "./ask";
 
 // The title of a card. A press on it changes the name: Enter or a click beside it keeps it, Esc does not.
 export default function Name({ job }: { job: JobView }) {

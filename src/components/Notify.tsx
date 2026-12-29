@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LANGUAGES } from "@/i18n/languages";
 import type { HookName, NotifyView } from "@/lib/types";
+import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Caption from "./Caption";
 
@@ -14,12 +15,7 @@ const STATE = {
   expired: { text: "다시 연결 필요", tone: styles.failed },
 };
 
-async function call(method: string, path: string, body: unknown = {}) {
-  const r = await fetch(`/api/notify/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const answer = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(answer?.error ?? "처리하지 못했습니다.");
-  return answer as { url?: string; message?: string };
-}
+const call = (method: string, path: string, body?: unknown) => ask<{ url?: string; message?: string }>(`/api/notify/${path}`, method, body);
 
 const Source = ({ url, of }: { url: string; of: string }) => <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of} 받아 오는 곳 (새 창)`}>받아 오는 곳</a>;
 

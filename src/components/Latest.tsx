@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import styles from "./Backups.module.css";
 import { Card } from "./Method";
-import { ask } from "./SignIn";
+import { ask } from "./ask";
 
 type Copies = { git: number; svn: number; itself: boolean }; // itself: the folder is one, and does not only have some inside
 const NONE: Copies = { git: 0, svn: 0, itself: false };

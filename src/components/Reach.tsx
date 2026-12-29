@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { ReachView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { may, me } from "./me";
-import { ask, leave } from "./SignIn";
+import { ask } from "./ask";
+import { leave } from "./SignIn";
 
 type Said = { text: string; good: boolean };
 const Told = ({ said }: { said: Said | null }) => said && <p className={said.good ? styles.ok : styles.failed} role="status">{said.text}</p>;

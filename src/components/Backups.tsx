@@ -9,6 +9,7 @@ import { check } from "./check";
 import Garden from "./Garden";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
+import { ask, Unreachable } from "./ask";
 import JobForm from "./JobForm";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
@@ -40,15 +41,16 @@ const HINT = 8000; // ms
 const LEAVE = 650; // ms, the same as .leaving in the styles
 const FOLD = 300; // ms, the same as .unfold in the styles
 
-async function call(method: string, url: string, body: unknown = {}) {
-  const r = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? "처리하지 못했습니다.");
-  return r.json();
-}
-
 export default function Backups() {
   const { jobs, acts, trash, notify, waiting, problem } = useLive();
   const [error, setError] = useState("");
+  // What could not be reached for a moment is told for a moment: the page connects again by itself.
+  const away = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function wrong(e: unknown) {
+    clearTimeout(away.current);
+    setError((e as Error).message);
+    if (e instanceof Unreachable) away.current = setTimeout(() => setError(""), HINT);
+  }
   const [editing, setEditing] = useState<JobView | null>(null); // its form is open at the bottom of its card
   const [folding, setFolding] = useState(false); // settings on their way out: still there until folded
   const foldTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -92,10 +94,10 @@ export default function Backups() {
   async function act(method: string, url: string, body?: unknown) {
     setError("");
     try {
-      await call(method, url, body);
+      await ask(url, method, body);
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      wrong(e);
       return false;
     }
   }
@@ -108,12 +110,12 @@ export default function Backups() {
     show(null);
     setError("");
     try {
-      const { id } = await call("POST", "/api/jobs", { type, draft: true });
+      const { id } = await ask<{ id: string }>("/api/jobs", "POST", { type, draft: true });
       setAdded((ids) => [...ids, id]);
       setPopping(id);
       setTimeout(() => setPopping((now) => (now === id ? "" : now)), POP);
     } catch (e) {
-      setError((e as Error).message);
+      wrong(e);
     }
   }
 
@@ -156,7 +158,7 @@ export default function Backups() {
   }, [hint]);
 
   // For the trash, which shows what went wrong itself.
-  const quietly = (method: string, url: string) => call(method, url).then(() => "", (e: Error) => e.message);
+  const quietly = (method: string, url: string) => ask(url, method).then(() => "", (e: Error) => e.message);
 
   const there = !!jobs?.some((j) => j.id === popping);
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function Backups() {
       locked={running(editingNow?.status)}
       onClose={hide}
       onSave={async (values) => {
-        await call("PUT", `/api/jobs/${editing.id}`, values);
+        await ask(`/api/jobs/${editing.id}`, "PUT", values);
         hide();
       }}
     />

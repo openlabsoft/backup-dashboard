@@ -2,6 +2,7 @@ import { language } from "@/i18n";
 import { useEffect, useState } from "react";
 import { stepText } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
+import { ask } from "./ask";
 import { bytes, time, took } from "./format";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
@@ -37,14 +38,9 @@ export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
   const [only, setOnly] = useState<End | "all">("all");
   const newest = job.log[0]?.at; // read again when a backup ends while this is open
   useEffect(() => {
-    fetch(`/api/jobs/${job.id}/log`)
-      .then(async (r) => {
-        const body = await r.json();
-        if (!r.ok) throw new Error(body.error);
-        setLog(body.log);
-        setError("");
-      })
-      .catch((e) => setError(e instanceof TypeError ? "프로그램에 연결할 수 없습니다." : (e as Error).message));
+    ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`)
+      .then((body) => { setLog(body.log); setError(""); })
+      .catch((e: Error) => setError(e.message));
   }, [job.id, newest]);
   const ends = (Object.keys(WORD) as End[]).filter((end) => log?.some((e) => endOf(e) === end));
   const seen = log?.filter((e) => only === "all" || endOf(e) === only) ?? [];

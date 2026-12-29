@@ -1,15 +1,10 @@
 import { useEffect, useState } from "react";
 import { language } from "@/i18n";
 import styles from "./Backups.module.css";
+import { ask } from "./ask";
 import { me } from "./me";
 import Title from "./Title";
 
-export async function ask<T>(url: string, method = "GET", body?: unknown): Promise<T> {
-  const r = await fetch(url, method === "GET" ? undefined : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).catch(() => null);
-  const answer = await r?.json().catch(() => null);
-  if (!r?.ok) throw new Error(answer?.error ?? "프로그램에 연결할 수 없습니다.");
-  return answer as T;
-}
 export const leave = () => void ask("/api/login", "DELETE").finally(() => location.reload());
 
 type State = "look" | "in" | "out" | "first" | "join" | "wait";

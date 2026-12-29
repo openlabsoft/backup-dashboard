@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
+import { ask as request } from "./ask";
 import { me } from "./me";
 import styles from "./Backups.module.css";
 
 export const TOLD = "backup-autostart"; // sent to the page with every answer, so that the notice outside the settings follows at once
 
 export async function ask(on?: boolean) {
-  const r = await fetch("/api/settings/autostart", on === undefined ? undefined : { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) });
-  const answer = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(answer?.error ?? "처리하지 못했습니다.");
+  const answer = await request<{ on: boolean; message?: string }>("/api/settings/autostart", on === undefined ? "GET" : "PUT", { on });
   window.dispatchEvent(new CustomEvent(TOLD, { detail: answer.on }));
-  return answer as { on: boolean; message?: string };
+  return answer;
 }
 
 // Whether the dashboard starts with the PC.

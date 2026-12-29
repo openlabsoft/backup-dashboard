@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./Backups.module.css";
 import Caption from "./Caption";
 import { Sign } from "./Icon";
-import { ask } from "./SignIn";
+import { ask } from "./ask";
 
 const OFTEN = [".git", "node_modules", "Intermediate", "DerivedDataCache", "Saved", "Binaries"];
 const parts = (text: string) => text.split(",").map((s) => s.trim()).filter(Boolean);

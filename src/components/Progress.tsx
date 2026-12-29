@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
 import type { JobView, Progress as Now } from "@/lib/types";
+import { missing } from "./Checkup";
 import styles from "./Backups.module.css";
 import { language } from "@/i18n";
 import { bytes, clock, time, took } from "./format";
@@ -70,7 +71,7 @@ export function Brief({ job }: { job: JobView }) {
     const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole;
     return <div className={styles.brief}><p className={styles.going}><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
   }
-  if (job.draft) return <div className={styles.brief}><p className={styles.soft}>백업하려면 설정을 채워 주세요</p></div>;
+  if (job.draft) return <div className={styles.brief}><p className={styles.soft}>{`백업에 필요한 설정 ${missing(job).length}개`}</p></div>;
   const trouble = ["failed", "retry", "late", "disconnected", "space"].includes(job.status) && (job.log[0] && !job.log[0].ok ? job.log[0].message : job.detail);
   if (trouble) return <div className={styles.brief}><p className={styles.failed} title={trouble}>{trouble}</p></div>;
   return (

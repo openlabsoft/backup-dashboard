@@ -1,4 +1,5 @@
 import { MOST, START } from "@/lib/limits";
+import { ask } from "./ask";
 import { forPc, me } from "./me";
 import { useRef, useState } from "react";
 import type { Drive, Job, JobType, S3 } from "@/lib/types";
@@ -100,12 +101,10 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
     setNote("");
     const page = window.open("", "_blank"); // opened before waiting, or the browser blocks it
     try {
-      const r = await fetch(`/api/jobs/${job.id}/connect`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-      const body = await r.json();
-      if (!r.ok) throw new Error(body.error);
+      const { url } = await ask<{ url: string }>(`/api/jobs/${job.id}/connect`, "POST");
       if (page) {
         page.opener = null;
-        page.location.replace(body.url);
+        page.location.replace(url);
         setNote("새 창에서 구글에 로그인하고 허용하세요.");
       } else setNote("새 창이 막혔습니다. 브라우저에서 이 페이지의 팝업을 허용하고 다시 누르세요.");
     } catch (e) {
@@ -117,7 +116,6 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
   return (
     <div className={styles.group}>
       <h3>저장 위치 설정</h3>
-      <Locked />
       <label>백업 파일 저장 위치
         <select name="storage" value={storage} onChange={(e) => { setStorage(e.target.value); onDrive(e.target.value); }}>
           <option value="folder">폴더</option>
@@ -175,6 +173,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label>
       </div>
       </div>
+      <Locked />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Level, MemberView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { time } from "./format";
-import { ask } from "./SignIn";
+import { ask } from "./ask";
 
 const LEVELS: [Level, string][] = [["view", "보기만"], ["edit", "설정까지"], ["delete", "삭제까지"]];
 

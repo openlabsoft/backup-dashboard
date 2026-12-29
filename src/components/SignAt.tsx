@@ -2,17 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { cloudName } from "@/lib/steps";
 import styles from "./Backups.module.css";
+import { ask } from "./ask";
 import { copy } from "./copy";
 import own from "./SignAt.module.css";
 
 const ASK = 5000; // ms: how often it looks whether the person is through
-
-async function post(url: string, body: object = {}) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const answer = await r.json();
-  if (!r.ok) throw new Error(answer.error);
-  return answer;
-}
 
 // Connects OneDrive or Dropbox. OneDrive: a code from here is typed there. Dropbox: a code from there is typed here.
 export default function SignAt({ job, kind, connection }: { job: Job; kind: "onedrive" | "dropbox"; connection?: Drive["connection"] }) {
@@ -31,14 +25,14 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
     setSaid("");
     setDone(false);
     try {
-      setAt(await post(`/api/jobs/${job.id}/signin`));
+      setAt(await ask<{ url: string; code?: string }>(`/api/jobs/${job.id}/signin`, "POST"));
     } catch (e) {
       setSaid((e as Error).message);
     }
   }
   async function finish(code: string) {
     try {
-      const { done } = await post(`/api/jobs/${job.id}/signed`, { code });
+      const { done } = await ask<{ done: boolean }>(`/api/jobs/${job.id}/signed`, "POST", { code });
       if (done) { setAt(null); setDone(true); setSaid(""); }
     } catch (e) {
       setSaid((e as Error).message);
