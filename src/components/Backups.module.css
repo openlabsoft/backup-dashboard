@@ -370,6 +370,7 @@
   .brand { flex: 1 0 100%; min-width: 0; }
   .main .bar { display: grid; grid-template-columns: 1fr 1fr; }
   .main .bar .bin { justify-content: center; margin: 0 0 -1px -1px; border: solid var(--line); border-width: 0 0 1px 1px; }
+  .main .bar .bin:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .header h1 { flex: 1; font-size: 1.5rem; }
   .header .recent { order: 1; flex: 1 0 100%; min-width: 0; }
   .job, .form { padding: 18px; }

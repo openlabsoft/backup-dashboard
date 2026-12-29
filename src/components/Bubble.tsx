@@ -18,6 +18,16 @@ function settle(bubble: HTMLElement, frame: HTMLElement, at = PRESSED) {
   bubble.style.setProperty("--tail", `${Math.max(18, Math.min(middle - left, width - 18))}px`);
 }
 
+// Puts a card next to a box: under it, over it, or where there is room. Without a box in the middle.
+export function place(card: HTMLElement, box?: DOMRect) {
+  const { offsetWidth: width, offsetHeight: height } = card;
+  const page = document.documentElement;
+  const within = (at: number, most: number) => Math.max(12, Math.min(at, most - 12));
+  const top = !box ? page.clientHeight * 0.4 - height / 2 : box.bottom + height + 34 < page.clientHeight ? box.bottom + 22 : box.top - height - 22;
+  card.style.left = `${within(box ? box.left + box.width / 2 - width / 2 : page.clientWidth / 2 - width / 2, page.clientWidth - width)}px`;
+  card.style.top = `${within(top, page.clientHeight - height)}px`;
+}
+
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
 export default function Bubble({ frame, onClose, children }: { frame: RefObject<HTMLElement | null>; onClose: () => void; children: React.ReactNode }) {
   const bubble = useRef<HTMLDivElement>(null);

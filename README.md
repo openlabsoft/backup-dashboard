@@ -14,6 +14,51 @@ A script you wrote years ago. A tool that says "done" but not what it saved. A b
 
 ![The dashboard with example backups](docs/dashboard.png)
 
+## Install
+
+There is no .exe. You get the source and Node.js runs it, so you can read what the program does.
+
+1. **Install Node.js:** download the Windows installer (.msi) marked **LTS** from [nodejs.org](https://nodejs.org), run it and keep pressing **Next**. It has to be version 24 or newer.
+2. **Install Git:** get it from [git-scm.com](https://git-scm.com/download/win) and install it the same way. It downloads the program, and the update button in the dashboard uses it too.
+3. **Check:** open a new **Command Prompt** from the Start menu and type these two lines. Both should print a version number. A window that was open before the installation may not find them.
+   ```bat
+   node -v
+   git --version
+   ```
+4. **Download:** go to the folder where the program should live. `C:\Tools` is only an example.
+   ```bat
+   mkdir C:\Tools
+   cd /d C:\Tools
+   git clone https://github.com/openlabsoft/backup-dashboard
+   ```
+5. **Start:** double-click `start.cmd` in the new `backup-dashboard` folder. A window named `Backup dashboard` opens minimized in the taskbar. The first start downloads and builds what it needs and takes a few minutes; later starts are quick. Closing this window stops the program.
+6. **Open:** go to http://localhost:3011 in a browser on the same PC and choose the name and password of the administrator. If the page does not open, it is probably still building: look at the minimized window.
+7. **First backup:** press **+ Add**, choose what to back up and fill in the fields. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
+
+To start it with the PC, turn on autostart in the dashboard settings. To back up Perforce or Gitea, right-click `start.cmd` and choose **Run as administrator**: their services have to be stopped and started.
+
+## Use it with Claude or Codex
+
+Works well together with Claude or Codex. Connect them over **MCP** and just ask: "Did last night's backups work?" or "Do a test run of Perforce."
+
+Make a key in **Dashboard settings > MCP** and copy the line for your program. A key can look only, or also start and cancel backups. Settings, deleting and passwords stay with the page.
+
+Then say it like this:
+
+| What you want | Say |
+|---|---|
+| See how things stand | "Did all backups go well yesterday?" |
+| See what comes next | "Which backups run next, and when?" |
+| Find out what went wrong | "Did any backup fail? Tell me why." |
+| Read the log | "Show me the last five Perforce backups with size and time." |
+| Try it without saving | "Do a test run of the Gitea backup." |
+| Back up | "Back up Perforce now." |
+| Stop | "Cancel the backup that is running." |
+| Automatic backups | "Switch off automatic backups for Gitea." |
+| Get a report | "Check every backup and sum up what I should look at." |
+
+Looking works with every key. The ones from the test run down to automatic backups need a key that may also start backups.
+
 ## Who it is for
 
 - You **run your own Perforce, SVN, Gitea, Forgejo or GitLab**, at home, in a small team or in a company.
@@ -60,38 +105,6 @@ Choose the place for each backup by itself.
 - **Test** next to the bucket really puts a small file there and takes it away again.
 - Backblaze B2 hides deleted files instead of removing them. Set **Lifecycle Settings** of the bucket to "Keep only the last version of the file", or the old backups keep costing money.
 
-## Install
-
-1. Install [Git](https://git-scm.com/download/win) and [Node.js 24 or newer](https://nodejs.org).
-2. Run `git clone https://github.com/openlabsoft/backup-dashboard`.
-3. Double-click `start.cmd` in the new folder. The first start takes a few minutes.
-4. Open http://localhost:3011 on the same PC and choose the name and password of the administrator.
-5. Press **+ Add**, choose what to back up and fill in the fields. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
-
-To back up Perforce or Gitea, start it as administrator: their services have to be stopped and started.
-
-## Use it with Claude or Codex
-
-Works well together with Claude or Codex. Connect them over **MCP** and just ask: "Did last night's backups work?" or "Do a test run of Perforce."
-
-Make a key in **Dashboard settings > MCP** and copy the line for your program. A key can look only, or also start and cancel backups. Settings, deleting and passwords stay with the page.
-
-Then say it like this:
-
-| What you want | Say |
-|---|---|
-| See how things stand | "Did all backups go well yesterday?" |
-| See what comes next | "Which backups run next, and when?" |
-| Find out what went wrong | "Did any backup fail? Tell me why." |
-| Read the log | "Show me the last five Perforce backups with size and time." |
-| Try it without saving | "Do a test run of the Gitea backup." |
-| Back up | "Back up Perforce now." |
-| Stop | "Cancel the backup that is running." |
-| Automatic backups | "Switch off automatic backups for Gitea." |
-| Get a report | "Check every backup and sum up what I should look at." |
-
-Looking works with every key. The ones from the test run down to automatic backups need a key that may also start backups.
-
 ## What it does
 
 - **Shows every step.** Boxes and arrows show what a backup does, where it is now and where it stopped. Click a box to read more.
@@ -105,6 +118,7 @@ Looking works with every key. The ones from the test run down to automatic backu
 - **Members.** People sign up, and the administrator decides: look only, change settings, or also delete.
 - **Backup queue.** The next seven days with a backup in one line at the top, and everything of the next 30 days in a list. A failed backup turns red there and on its card until it works again.
 - **Compact view.** One line for each backup.
+- **Guide.** A short tour on the first start, and **How to use** at the top of the page whenever you need it.
 - **Update button** for new versions.
 - **Themes**, and Tori, a small gardener who tells you how the backups are doing.
 

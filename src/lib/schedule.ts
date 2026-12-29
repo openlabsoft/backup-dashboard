@@ -1,0 +1,58 @@
+import type { Job, RunState } from "./types";
+
+// When a backup is due.
+const DAY = 24 * 60 * 60 * 1000;
+const RETRY = 60 * 60 * 1000; // after a failure, try again an hour later
+const QUIET = Number(process.env.BACKUP_QUIET_MS ?? 60 * 1000); // no backup this soon after the dashboard came on: the servers and the network may still be starting
+let awake = Date.now(); // when the dashboard came on, or the PC woke up
+
+// Waits until the dashboard has been on long enough: a backup asked for before that is booked.
+export async function settled(stop: AbortSignal) {
+  while (!stop.aborted && Date.now() < awake + QUIET) {
+    await new Promise<void>((done) => {
+      const end = () => { clearTimeout(timer); stop.removeEventListener("abort", end); done(); };
+      const timer = setTimeout(end, awake + QUIET - Date.now());
+      stop.addEventListener("abort", end);
+    });
+  }
+}
+
+// The set time on the day `days` after `from`.
+function atTime(from: number, days: number, time: string): number {
+  const [hour, minute] = time.split(":").map(Number);
+  const d = new Date(from);
+  d.setDate(d.getDate() + days);
+  return d.setHours(hour, minute, 0, 0);
+}
+
+function dueTime(job: Job, state?: RunState): number {
+  if (!job.time && state?.status === "cancelled" && state.finishedAt) return Date.parse(state.finishedAt) + job.days * DAY;
+  if (!job.time) return state?.lastSuccess ? Date.parse(state.lastSuccess) + job.days * DAY : 0;
+  const last = state?.lastSuccessStart;
+  if (job.weekdays) {
+    // The first chosen weekday at the set time after the last success, or after it was switched on or changed.
+    const after = Math.max(Date.parse(last ?? "") || 0, Date.parse(job.scheduledFrom ?? "") || 0);
+    for (let i = 0; i <= 7; i++) {
+      const t = atTime(after, i, job.time);
+      if (t > after && job.weekdays.includes(new Date(t).getDay())) return t;
+    }
+  }
+  const due = last ? atTime(Date.parse(last), job.days, job.time) : 0;
+  // Switched on or changed after that moment: wait for the next time the clock shows the set time.
+  const from = Date.parse(job.scheduledFrom ?? "") || 0;
+  if (due >= from && due > 0) return due;
+  const first = atTime(from, 0, job.time);
+  return first >= from ? first : atTime(from, 1, job.time);
+}
+
+export function nextTime(job: Job, state?: RunState): number | null {
+  if (!job.enabled || job.draft) return null;
+  const wait = job.retryMinutes ? job.retryMinutes * 60000 : RETRY;
+  const retry = state?.status === "failed" && state.finishedAt ? Date.parse(state.finishedAt) + wait : 0;
+  const next = Math.max(dueTime(job, state), retry);
+  return next < awake + QUIET && Date.now() < awake + QUIET ? awake + QUIET : next;
+}
+
+// Until when nothing begins, because the dashboard has only just come on.
+export const quietUntil = () => awake + QUIET;
+export const wokeUp = () => void (awake = Date.now());

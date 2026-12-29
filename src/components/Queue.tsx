@@ -71,7 +71,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
   const label = (day: Date, n: number) => <>{n < 2 && <><b>{language !== "ko" ? near.format(n, "day") : n ? "내일 백업" : "오늘 백업"}</b> </>}<span>{day.toLocaleDateString(language, { month: "numeric", day: "numeric" })}</span></>;
   if (!jobs.some((j) => !j.draft)) return null;
   return (
-    <section ref={frame} className={styles.queue} aria-labelledby="queue-title">
+    <section ref={frame} data-tour="queue" className={styles.queue} aria-labelledby="queue-title">
       <header className={styles.band}>
         <span className={styles.sign}><Sign of="queue" /></span>
         <h2 id="queue-title">백업 큐</h2>

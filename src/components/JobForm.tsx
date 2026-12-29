@@ -97,14 +97,6 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
           <button type="button" onClick={() => testAll(true)}>모두 테스트</button>
         </div>
-        {/* Up here because the rest of the form follows from it. */}
-        {methods.length > 0 && (
-          <label className={styles.method}>백업 방식
-            <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-              {methods.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
-            </select>
-          </label>
-        )}
         {/* How many are kept is one thing, when it runs another. Both up here: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <div className={`${styles.group} ${styles.lead}`} hidden={sync}>
           <label>보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
@@ -131,6 +123,14 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             </fieldset>
           )}
         </div>
+        {/* Up here because the rest of the form follows from it. */}
+        {methods.length > 0 && (
+          <label className={styles.method}>백업 방식
+            <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
+              {methods.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
+            </select>
+          </label>
+        )}
         {sync && <div className={styles.group}><Gone job={job} drive={store === "drive"} /></div>}
         <div className={styles.group}>
           <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>

@@ -192,7 +192,7 @@ export default function Progress({ job }: { job: JobView }) {
   const { trial } = job;
   const stopped = stoppedAt(job);
   return (
-    <Fold open={show.steps || (show.detail && !job.draft)}><section className={`${styles.order} ${styles.slab}`}>
+    <Fold open={show.steps || (show.detail && !job.draft)}><section data-tour="steps" className={`${styles.order} ${styles.slab}`}>
       <div className={styles.head}><h3>{show.steps || !show.detail ? "백업 순서" : "백업 내용"}</h3></div>
       <Fold open={show.steps}><Steps list={steps(job)} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped} stopped={stopped >= 0} cancelled={!trial && job.status === "cancelled"} trial={!!trial} skipped={trial?.skipped} /></Fold>
       {!job.draft && <Fold open={show.detail}><div className={styles.more}><Lines job={job} />{isFirst(job) && stopped < 0 && <p className={styles.press}>{job.enabled ? "그냥 두면 됩니다. 바로 한 번 해 보려면 위의 \"지금 백업\"을 누르세요." : "저절로 하게 하려면 위의 \"자동 백업\"을 켜고, 바로 하려면 \"지금 백업\"을 누르세요."} 저장하지 않고 잘 되는지만 보려면 "시험 백업"을 누르세요.</p>}</div></Fold>}

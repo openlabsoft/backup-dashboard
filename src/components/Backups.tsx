@@ -4,11 +4,12 @@ import type { JobStatus, JobType, JobView } from "@/lib/types";
 import Activity from "./Activity";
 import Add from "./Add";
 import styles from "./Backups.module.css";
-import { type Checked, CheckMark, Checkup, Faults, Todo } from "./Checkup";
+import { type Checked, Checkup, Faults, Todo } from "./Checkup";
+import { Heading, Info, Switch } from "./Card";
 import { check } from "./check";
-import { bytes, time, took } from "./format";
 import Garden from "./Garden";
-import Icon, { Sign } from "./Icon";
+import Guide from "./Guide";
+import { Sign } from "./Icon";
 import JobForm, { TYPE_NAME } from "./JobForm";
 import { useLive } from "./live";
 import Log, { All } from "./Log";
@@ -26,6 +27,7 @@ import Restore from "./Restore";
 import { tori } from "./fairy";
 import Title from "./Title";
 import Tori from "./Tori";
+import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
 import Version from "./Version";
 
@@ -40,68 +42,6 @@ async function call(method: string, url: string, body: unknown = {}) {
   const r = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? "처리하지 못했습니다.");
   return r.json();
-}
-
-const STATUS: Record<JobStatus, { text: string; tone: string }> = {
-  draft: { text: "설정 전", tone: styles.off },
-  waiting: { text: "대기 중", tone: styles.running },
-  queued: { text: "차례 기다림", tone: styles.running },
-  running: { text: "백업 중", tone: `${styles.running} ${styles.busy}` },
-  ok: { text: "성공", tone: styles.ok },
-  failed: { text: "실패", tone: styles.failed },
-  cancelled: { text: "취소됨", tone: styles.off },
-  retry: { text: "다시 시도 예정", tone: styles.failed },
-  late: { text: "밀림", tone: styles.failed },
-  off: { text: "꺼짐", tone: styles.off },
-  disconnected: { text: "연결 안 됨", tone: styles.failed },
-  space: { text: "공간 부족", tone: styles.failed },
-};
-
-// How the backups stand, in one line right under the buttons.
-function Info({ job }: { job: JobView }) {
-  const info: [string, string | false | null][] = [
-    ["마지막 성공", job.lastSuccess && time(job.lastSuccess)],
-    ["다음 백업", job.next && time(job.next)],
-    ["보관 중", job.count !== null && `${job.count}개`],
-    ["마지막 백업할 용량", job.size !== null && bytes(job.size)],
-    ["걸린 시간", job.durationMs !== null && took(job.durationMs)],
-  ];
-  return (
-    <dl className={styles.info} data-keep>
-      {info.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? undefined : styles.none}>{value || "아직 없음"}</dd></div>)}
-    </dl>
-  );
-}
-
-function Heading({ job, checked, short }: { job: JobView; checked?: Checked; short: boolean }) {
-  // A wrong setting comes before how the last backup went.
-  const wrong = !!checked?.problems?.length && job.status !== "running" && job.status !== "queued";
-  return (
-    <>
-      <span className={styles.icon}>
-        <Icon type={job.type} />
-        {job.status === "running" && <span className={styles.ring} />}
-        {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
-      </span>
-      <div className={styles.name}>
-        <h2>{job.name || TYPE_NAME[job.type]}</h2>
-        {job.name && job.name !== TYPE_NAME[job.type] && <p className={styles.soft}>{TYPE_NAME[job.type]}</p>}
-      </div>
-      {/* A draft says so with the mark on its corner. */}
-      {!job.draft && <p className={`${styles.pill} ${wrong ? styles.failed : STATUS[job.status].tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "시험 중" : job.status === "queued" && job.calm ? "예약됨" : STATUS[job.status].text}</p>}
-      {!job.draft && !short && <CheckMark checked={checked} />}
-    </>
-  );
-}
-
-// Without settings it cannot be switched on: pressing it says why.
-function Switch({ job, busy, onChange, onDraft }: { job: JobView; busy: boolean; onChange: (enabled: boolean) => void; onDraft: () => void }) {
-  return (
-    <label className={styles.toggle}>
-      <input type="checkbox" role="switch" checked={job.enabled} aria-disabled={job.draft} disabled={busy} onChange={(e) => (job.draft ? onDraft() : onChange(e.target.checked))} />
-      자동 백업 {job.enabled ? "켜짐" : "꺼짐"}
-    </label>
-  );
 }
 
 export default function Backups() {
@@ -140,6 +80,14 @@ export default function Backups() {
   const [logOf, setLogOf] = useState<string | null>(null);
 
   const [updating, setUpdating] = useState(false);
+  // The first time, the dashboard is shown around: once when it is still empty, and once more when the first card is there.
+  const [tour, setTour] = useState<TourName[]>([]);
+  const first: TourName | undefined = !jobs || !may("edit") ? undefined : !jobs.length ? "start" : jobs.length === 1 && jobs[0].draft && !brief ? "card" : undefined;
+  useEffect(() => {
+    if (!first || seen(first)) return;
+    const timer = setTimeout(() => { if (!document.querySelector("dialog[open]")) setTour([first]); }, POP + 300);
+    return () => clearTimeout(timer);
+  }, [first]);
   async function act(method: string, url: string, body?: unknown) {
     setError("");
     try {
@@ -252,6 +200,7 @@ export default function Backups() {
             {jobs && may("delete") && <Trash trash={trash} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={() => quietly("DELETE", "/api/jobs/trash/all")} />}
             <Preferences notify={notify} waiting={waiting} />
             <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-pressed={brief} onClick={() => { morph(() => { setBrief(!brief); setTurned([]); }); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of={brief ? "cards" : "lines"} />{brief ? "모두 펼치기" : "간략히 보기"}</button>
+            <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 글을 남깁니다. 누구나 볼 수 있으니 비밀번호나 주소는 적지 마세요."><Sign of="tell" />문제 알리기</a>
           </div>
         </div>
@@ -289,7 +238,7 @@ export default function Backups() {
                 {short && <Brief job={job} />}
                 {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => act("POST", `${url}/run`)}><Sign of="run" />지금 백업</button>))}
                 {!short && <Switch job={job} busy={busy || !may("edit")} onChange={(enabled) => act("PUT", url, { enabled })} onDraft={() => needsSettings(job, "자동 백업을 켤")} />}
-                {!short && may("edit") && <button data-settings disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={() => (open ? hide() : show(here ? editing : job))}><Sign of="settings" />설정</button>}
+                {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={() => (open ? hide() : show(here ? editing : job))}><Sign of="settings" />설정</button>}
                 {!here && <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>}
               </div>
               {!short && <>
@@ -299,8 +248,8 @@ export default function Backups() {
                 <div className={styles.row}>
                   <Eggs job={job} />
                   <div className={styles.set}>
-                    {cancel || (may("edit") && <button className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? needsSettings(job, "백업할") : act("POST", `${url}/run`))}><Sign of="run" />지금 백업</button>)}
-                    {may("edit") && <button disabled={busy} aria-disabled={job.draft} title="저장하지 않고 단계마다 잘 되는지만 확인합니다" onClick={() => (job.draft ? needsSettings(job, "시험할") : act("POST", `${url}/try`))}><Sign of="try" />시험 백업</button>}
+                    {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? needsSettings(job, "백업할") : act("POST", `${url}/run`))}><Sign of="run" />지금 백업</button>)}
+                    {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장하지 않고 단계마다 잘 되는지만 확인합니다" onClick={() => (job.draft ? needsSettings(job, "시험할") : act("POST", `${url}/try`))}><Sign of="try" />시험 백업</button>}
                     <button aria-haspopup="dialog" onClick={() => setShowProcess(job)}><Sign of="steps" />백업 프로세스</button>
                     {!fresh && <button aria-haspopup="dialog" onClick={() => setLogOf(job.id)}><Sign of="log" />백업 로그</button>}
                     {!fresh && <button aria-haspopup="dialog" onClick={() => setRestoring(job)}><Sign of="restore" />되살리는 방법</button>}
@@ -331,6 +280,7 @@ export default function Backups() {
       {restoring && <Restore job={restoring} onClose={() => setRestoring(null)} />}
       {showProcess && <Process job={showProcess} onClose={() => setShowProcess(null)} />}
     </main>
+    {tour.length > 0 && <Tour key={tour.join()} names={tour} onClose={() => setTour([])} />}
     {jobs && <Tori jobs={jobs} problem={updating ? "" : problem} />}
     </>
   );

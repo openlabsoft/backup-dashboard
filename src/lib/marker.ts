@@ -1,0 +1,50 @@
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { MARKER } from "./status";
+import { read } from "./store";
+import { MIRROR } from "./sync";
+import type { Job } from "./types";
+
+// The file in the place of a backup that says which backups there are its own. Only those are ever changed or removed.
+export const WORK = "_updating";
+export const WORK_ZIP = "_updating.zip"; // Gitea: the copy that is not checked yet
+const SNAPSHOT = /^(\d{4}-\d\d-\d\d_\d{6}|[^\\/:*?"<>|]+-\d{8}-\d{6}\.zip)$/;
+
+// Oldest first by the time in the name: the start of a Gitea file name can change between backups.
+const madeAt = (name: string) => (name.match(/\d{8}-\d{6}(?=\.zip$)/)?.[0] ?? name).replace(/\D/g, "");
+export type Marker = { jobId: string; type: string; source: string; snapshots: string[]; synced?: boolean; print?: string; of?: string }; // synced: there is a finished one that is kept equal; print: what the folder looked like for the backup named in `of`
+
+export async function openDest(job: Job): Promise<Marker> {
+  await fs.mkdir(job.dest, { recursive: true }).catch((e: NodeJS.ErrnoException) => {
+    throw new Error(`저장할 위치를 열 수 없습니다: ${job.dest} (${e.code})`);
+  });
+  return readDest(job);
+}
+
+// Only looks.
+export async function readDest(job: Job): Promise<Marker> {
+  const file = path.join(job.dest, MARKER);
+  const text = await fs.readFile(file, "utf8").catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  });
+  if (text === null) {
+    if (existsSync(path.join(job.dest, WORK))) throw new Error(`저장할 위치에 ${WORK} 폴더가 이미 있습니다.`);
+    if (existsSync(path.join(job.dest, MIRROR))) throw new Error(`저장할 위치에 ${MIRROR} 폴더가 이미 있습니다.`);
+    if (existsSync(path.join(job.dest, WORK_ZIP))) throw new Error(`저장할 위치에 ${WORK_ZIP} 파일이 이미 있습니다.`);
+    return { jobId: job.id, type: job.type, source: job.source, snapshots: [] };
+  }
+  const marker = JSON.parse(text) as Marker;
+  if (marker.jobId !== job.id) {
+    // A deleted and re-added backup may take over its own old folders, nobody else's.
+    const same = marker.type === job.type && marker.source.toLowerCase() === job.source.toLowerCase();
+    if (!same || (await read()).jobs.some((j) => j.id === marker.jobId)) throw new Error("저장할 위치를 다른 백업이 쓰고 있습니다.");
+  }
+  marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && existsSync(path.join(job.dest, s))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));
+  return { ...marker, jobId: job.id, type: job.type, source: job.source };
+}
+
+// Nothing changed since the newest backup.
+export const isSame = (m: Marker, print: string) => m.print === print && m.of !== undefined && m.of === m.snapshots.at(-1);
+export const saveMarker = (job: Job, m: Marker) => fs.writeFile(path.join(job.dest, MARKER), JSON.stringify(m, null, 2));

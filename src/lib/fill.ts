@@ -1,0 +1,120 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { always, count, isCancel, stopped } from "./cancel";
+import { exec, NoSpace } from "./exec";
+import { giteaOff, hash, serviceState, startService, stopService } from "./gitea";
+import { answers, waitForAnswer } from "./perforce";
+import { backupGitlab, dumpForgejo } from "./remote";
+import { additive, COMMON, copy, STRICT } from "./robocopy";
+import { names } from "./sync";
+import { readZip } from "./zip";
+import type { Job, RunState, StepId } from "./types";
+
+// What the ways of saving have in common: a server is switched off and on again, and a folder or a file is filled with what it needs.
+const CHECKPOINT_LIMIT = 2 * 60 * 60 * 1000; // one that hangs must not keep Perforce off
+export type Phase = (step: StepId) => Promise<void>;
+export type Mark = (stoppedService?: string) => Promise<void>; // remembers that a service is off, in case this program is closed meanwhile
+export type Done = { message: string; size?: number; count?: number; same?: RunState["same"] };
+
+export const ranOut = (e: unknown) =>
+  e instanceof NoSpace || (e as NodeJS.ErrnoException).code === "ENOSPC" || /disk is full/i.test((e as Error).message);
+
+// Does `work` with the server off. Nothing may keep Perforce from being switched on again, a cancel included.
+export async function whileOff(job: Job, phase: Phase, mark: Mark, work: () => Promise<void>) {
+  const service = job.service!;
+  await phase("off");
+  await serviceState(service);
+  await mark(service);
+  try {
+    await stopService(service);
+    if (await answers(job.address)) throw new Error(`"${service}" 서비스를 껐는데도 퍼포스가 응답합니다. 서비스 이름과 서버 주소를 확인하세요.`);
+    await work();
+  } catch (e) {
+    stopped();
+    throw e;
+  } finally {
+    await always(async () => {
+      await phase("on").catch(console.error);
+      await startService(service);
+      await mark(undefined).catch(console.error);
+    }).catch((e) => {
+      stopped("on");
+      throw e;
+    });
+  }
+  await phase("answer");
+  await waitForAnswer(job.address);
+}
+
+// The whole folder of a server as it is on the disk. Most of it is copied with the server still on, so that it is off only briefly;
+// what changes all the time waits for the second round. That one looks at the exact times, so that nothing that changed just before is missed.
+const LIVE = {
+  perforce: { files: ["db.*", "journal", "log", "monfile.mem", "p4diag_log*"], folders: ["server.locks"] },
+  gitea: { files: ["*.db", "*.db-wal", "*.db-shm", "*.db-journal", "*.log"], folders: ["data\\queues", "data\\sessions", "data\\indexers", "data\\tmp"] },
+};
+
+// The server is off while the database and the last files are saved, so the two always belong together.
+export async function fillPerforce(job: Job, work: string, phase: Phase, mark: Mark) {
+  const p4d = job.program;
+  // An older backup that is being updated can be the whole folder: its database and the rest must not stay beside the checkpoint.
+  for (const name of await fs.readdir(work)) if (name !== "files") await fs.rm(path.join(work, name), { recursive: true, force: true, maxRetries: 3 });
+  const copyFiles = async (ahead = false) => {
+    const live = (await fs.readdir(job.source, { withFileTypes: true }))
+      .filter((e) => e.isFile() && /^(db\.|journal|log$|monfile\.mem$|p4diag_log)/i.test(e.name))
+      .map((e) => path.join(job.source, e.name));
+    await copy(job, job.source, path.join(work, "files"), live, [path.join(job.source, "server.locks")], COMMON, ahead);
+  };
+  const checkpoint = path.join(work, "checkpoint.gz");
+  // Most of the work with the server still on, so that it is off only briefly. A file in use is copied later.
+  await phase("pre");
+  await copyFiles(true).catch((e) => {
+    if (isCancel(e) || ranOut(e)) throw e;
+  });
+  await whileOff(job, phase, mark, async () => {
+    await phase("checkpoint");
+    const dump = await exec(p4d, ["-r", job.source, "-z", "-jd", checkpoint], { timeout: CHECKPOINT_LIMIT });
+    if (dump.code !== 0) throw new Error(`체크포인트를 만들지 못했습니다: ${dump.output.slice(0, 200)}`);
+    await phase("copy");
+    await copyFiles();
+  });
+  await phase("verify");
+  if ((await exec(p4d, ["-r", job.source, "-z", "-jv", checkpoint])).code !== 0) throw new Error("만든 체크포인트가 올바르지 않습니다.");
+}
+
+// `sync` takes away what is gone by itself. It hears what there was while the server was off.
+export async function fillServer(job: Job, work: string, phase: Phase, mark: Mark, sync?: (original: Awaited<ReturnType<typeof names>>) => Promise<void>) {
+  const how = (flags: string[]) => (sync ? additive(flags) : flags);
+  const { files, folders } = LIVE[job.type as keyof typeof LIVE];
+  await phase("pre");
+  await copy(job, job.source, work, files, folders.map((f) => path.join(job.source, f)), how(COMMON), true).catch((e) => {
+    if (isCancel(e) || ranOut(e)) throw e;
+  });
+  await (job.type === "gitea" ? giteaOff : whileOff)(job, phase, mark, async () => {
+    await phase("copy");
+    await sync?.(await names(job.source));
+    await copy(job, job.source, work, [], [], how(STRICT));
+  });
+}
+
+export async function fillForgejo(job: Job, zip: string, phase: Phase) {
+  await phase("dump");
+  await dumpForgejo(job, zip);
+  await phase("verify");
+  await readZip(zip, { needs: ["app.ini", "forgejo-db.sql"] });
+}
+
+export async function fillGitlab(job: Job, folder: string, phase: Phase) {
+  const name = zipStamp();
+  const backup = path.join(folder, `${name}_gitlab_backup.tar`);
+  const original = await backupGitlab(job, job.id, name, { backup, config: path.join(folder, "etc-gitlab.tar") }, phase, always);
+  const { size } = await fs.stat(backup);
+  let done = 0;
+  if (original !== (await hash(backup, undefined, (bytes) => count((done += bytes), size)))) throw new Error("가져온 파일이 원본과 다릅니다.");
+}
+
+export function stamp() {
+  const parts = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "medium" }).format(new Date());
+  return parts.replace(" ", "_").replaceAll(":", "");
+}
+
+export const zipStamp = () => stamp().replaceAll("-", "").replace("_", "-");
