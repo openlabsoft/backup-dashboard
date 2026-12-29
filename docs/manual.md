@@ -12,6 +12,7 @@
 
 - **Start and open the web browser:** `start-with-open-browser` instead of `start`. Only the browser is opened when the program is already running
 - **Administrator privileges:** required for Perforce, Gitea and SVN server data, and for files of other accounts
+- **Node.js and Git:** installed automatically when missing. Windows asks for permission once. On macOS and Linux Node.js goes into the `.node` folder of the program; Git may ask for the password
 - **First start:** installation and build, a few minutes
 - **Web address:** http://localhost:3011
 - **First visit:** administrator name and password, only on the same PC
