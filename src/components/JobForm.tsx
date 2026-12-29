@@ -219,22 +219,23 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             </>
           )}
         </div>
-        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setStore} onFiles={setFiles}>
-          <div hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
-            <div className={styles.pair}>
-              <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
-              <About title="중간 저장 폴더란?">
-                <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
-                <ul>
-                  <li>폴더가 없으면 백업을 시작할 때 저절로 만듭니다. 없는 드라이브는 만들지 못합니다.</li>
-                  <li>실패하거나 취소해도 지웁니다. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 지웁니다.</li>
-                  <li>이 프로그램이 만든 것만 지웁니다. 이 폴더와 안에 있던 다른 파일, 원본은 그대로 둡니다.</li>
-                  <li>백업 하나가 통째로 들어갈 만큼 빈 공간이 있어야 합니다.</li>
-                </ul>
-              </About>
-            </div>
+        {/* Used only while a backup runs: a part of its own, between what is backed up and where it goes. */}
+        <div className={styles.group} hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
+          <h3>중간 저장 폴더 설정</h3>
+          <div className={styles.pair}>
+            <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
+            <About title="중간 저장 폴더란?">
+              <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
+              <ul>
+                <li>폴더가 없으면 백업을 시작할 때 저절로 만듭니다. 없는 드라이브는 만들지 못합니다.</li>
+                <li>실패하거나 취소해도 지웁니다. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 지웁니다.</li>
+                <li>이 프로그램이 만든 것만 지웁니다. 이 폴더와 안에 있던 다른 파일, 원본은 그대로 둡니다.</li>
+                <li>백업 하나가 통째로 들어갈 만큼 빈 공간이 있어야 합니다.</li>
+              </ul>
+            </About>
           </div>
-        </Storage>
+        </div>
+        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setStore} onFiles={setFiles} />
         {notes.length > 0 && <div className={`${styles.about} ${styles.notes}`}><p>알아 두세요</p><ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul></div>}
         </fieldset>
         {error && <p className={styles.alert} role="alert">{error}</p>}

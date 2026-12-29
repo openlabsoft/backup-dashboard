@@ -72,7 +72,7 @@ function explain(type: JobType, method: string, upload: string, bucket = false):
 }
 
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
-export default function Storage({ job, lender, method, connection, onDrive, onFiles, children }: { children?: React.ReactNode; job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
+export default function Storage({ job, lender, method, connection, onDrive, onFiles }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const { type } = job;
@@ -174,7 +174,6 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={5000} defaultValue={job.drive?.split ? job.drive.splitGb : 10} disabled={!split} /></label>
       </div>
       </div>
-      {children}
     </div>
   );
 }
