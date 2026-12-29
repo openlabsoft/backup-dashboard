@@ -73,15 +73,7 @@
 - Korean
 - 62 other languages (partial translation)
 
-## Installation
-
-### Download
-
-```sh
-git clone https://github.com/openlabsoft/backup-dashboard
-```
-
-### Executable file
+## Executable file
 
 **Start**
 
@@ -95,7 +87,7 @@ git clone https://github.com/openlabsoft/backup-dashboard
 - **macOS:** `start-with-open-browser.command`
 - **Linux:** `start-with-open-browser.sh`
 
-### Web address
+## Web address
 
 http://localhost:3011
 
