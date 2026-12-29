@@ -4,13 +4,18 @@
 
 ## Supported features
 
+- **Several PCs on one page:** status board, remote settings, remote start, connection with one copied text
 - **Automatic backup:** day and time schedule, automatic retry after failure
-- **Status:** backup history, backup schedule, backup progress
-- **Server data backup:** official backup method of each server and database
+- **Status:** backup schedule, backup progress, backup history, size and free space of each storage location
+- **Server data backup:** official backup method of each server and database, automatic stop and restart of the server where needed
+- **Verification:** ZIP files and dumps are read to the end after they were made, uploads are compared with the original
+- **Several storage locations:** one backup to folders and clouds at the same time
+- **Backup files:** number to keep, automatic removal of old backups, download in the browser
+- **Restore guide:** steps and commands for each kind of backup
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
-- **Setup:** automatic server detection, settings test
-- **Several PCs:** the backups of all PCs on one page, status board, remote settings and start
-- **Notifications:** e-mail and messenger alerts for backup success and failure, and for a cloud connection that ends or was cut
+- **Setup:** automatic server detection, settings test, test run without saving, picture guides for cloud keys
+- **Members:** sign-in with four permission levels
+- **Notifications:** e-mail and messenger alerts for backup success and failure, low storage space, a disconnected PC, and a cloud connection that ends or was cut
 
 ## Required software (installed automatically at the first start when missing)
 
@@ -42,6 +47,8 @@
 http://localhost:3011
 
 ![Backup Dashboard](docs/dashboard.png)
+
+![Kinds of backups](docs/kinds.png)
 
 ## Supported data and services
 
