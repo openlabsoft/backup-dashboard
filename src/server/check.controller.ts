@@ -72,7 +72,7 @@ export class CheckController {
       }
       case "prefix": {
         const prefix = text(value);
-        if (!prefix) throw new Error("백업 파일 이름 접두사를 입력하세요.");
+        if (!prefix) throw new Error("백업 파일 이름을 입력하세요.");
         checkPrefix(prefix, jobs.filter((j) => j !== job));
         return "정상입니다. 다른 백업과 겹치지 않습니다.";
       }

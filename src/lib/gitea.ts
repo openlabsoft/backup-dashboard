@@ -135,7 +135,7 @@ export const byItself = (job: Job) => job.method !== "copy" && job.method !== "z
 
 // The folder is a whole backup only when the database and everything else is inside it. Says so before Gitea is switched off for nothing.
 export async function checkInside(job: Job) {
-  const use = "백업 방식을 덤프로 바꾸세요.";
+  const use = "백업 파일 양식을 덤프로 바꾸세요.";
   const top = fold(path.join(path.normalize(job.source), path.sep));
   const inside = (p: string) => fold(path.normalize(p)).startsWith(top);
   if (!inside(job.configFile!)) throw new Error(`설정 파일이 Gitea 폴더 밖에 있어 폴더만으로는 되살릴 수 없습니다. ${use}`);

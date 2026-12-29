@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import { Cancelled, check, enter, isCancel, newRun, within } from "./cancel";
 import { type Done, type Mark, type Phase, ranOut } from "./fill";
+import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
 import { connection } from "./google";
 import { readDest } from "./marker";
@@ -216,6 +217,7 @@ function cancelView(id: string): JobView["cancel"] {
 
 export async function list(): Promise<JobView[]> {
   const { jobs, state, logs, trials } = await read();
+  const names = starts(jobs);
   return jobs.map((full) => {
     const { drive } = full;
     const job: Job = drive ? { ...full, drive: { ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), connection: connection(drive) } } : full;
@@ -225,6 +227,7 @@ export async function list(): Promise<JobView[]> {
     const run = shared.runs.get(job.id);
     return {
       ...job,
+      prefix: names.get(job.id),
       ...judge(job, s, due, seen),
       ...(run?.trial && (run.begun ? { status: "running" as const, detail: `${steps(job).find((one) => one.id === run.progress.step)?.name ?? ""} (시험)` } : { status: "queued" as const, detail: "" })),
       next: due === null ? null : new Date(due || Date.now()).toISOString(),

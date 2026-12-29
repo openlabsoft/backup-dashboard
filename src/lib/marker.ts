@@ -10,10 +10,10 @@ import type { Job } from "./types";
 // The file in the place of a backup that says which backups there are its own. Only those are ever changed or removed.
 export const WORK = "_updating";
 export const WORK_ZIP = "_updating.zip"; // Gitea: the copy that is not checked yet
-const SNAPSHOT = /^(\d{4}-\d\d-\d\d_\d{6}|[^\\/:*?"<>|]+-\d{8}-\d{6}\.zip)$/;
+const SNAPSHOT = /^(\d{4}-\d\d-\d\d_\d{6}|[^\\/:*?"<>|]+-\d{8}-\d{6}(\.zip)?)$/;
 
-// Oldest first by the time in the name: the start of a Gitea file name can change between backups.
-const madeAt = (name: string) => (name.match(/\d{8}-\d{6}(?=\.zip$)/)?.[0] ?? name).replace(/\D/g, "");
+// Oldest first by the time in the name: the start of a name can change between backups.
+const madeAt = (name: string) => (name.match(/\d{8}-\d{6}(?=(\.zip)?$)/)?.[0] ?? name).replace(/\D/g, "");
 export type Marker = { jobId: string; type: string; source: string; snapshots: string[]; synced?: boolean; print?: string; of?: string }; // synced: there is a finished one that is kept equal; print: what the folder looked like for the backup named in `of`
 
 export async function openDest(job: Job): Promise<Marker> {

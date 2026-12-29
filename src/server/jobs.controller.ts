@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { cancel, list, start, tryOut } from "../lib/engine";
+import { FIRST, free, starts } from "../lib/filename";
 import { beginLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
@@ -9,6 +10,7 @@ import { checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 // A backup is added first and filled in later. The name each kind starts with.
 const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab" };
+const NUMBERED: Record<JobType, (n: string) => string> = { folder: (n) => `일반 폴더 ${n}`, perforce: (n) => `퍼포스 ${n}`, svn: (n) => `SVN ${n}`, gitea: (n) => `Gitea ${n}`, forgejo: (n) => `Forgejo ${n}`, gitlab: (n) => `GitLab ${n}` };
 const OK = { ok: true };
 
 // What was changed in the settings, in words.
@@ -16,7 +18,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["이름", ["name"]],
   ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath"]],
   ["저장할 위치", ["dest", "drive"]],
-  ["백업 방식", ["method"]],
+  ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["뺄 폴더", ["skip"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes"]],
@@ -50,8 +52,10 @@ export class JobsController {
     if (!Object.hasOwn(DRAFTS, type)) throw new Error("백업 종류를 고르세요.");
     const id = randomUUID();
     await update((d) => {
-      addAct(d, { id, name: DRAFTS[type] }, "새로 추가했습니다.");
-      d.jobs.push({ type, name: DRAFTS[type], source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: true });
+      const all = [...d.jobs, ...(d.trash ?? []).map((t) => t.job)]; // out of the trash it wants its name back
+      const name = free(DRAFTS[type], all.map((j) => j.name), NUMBERED[type]);
+      addAct(d, { id, name }, "새로 추가했습니다.");
+      d.jobs.push({ type, name, prefix: free(FIRST[type], [...starts(all).values()]), source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: true });
     });
     return { id };
   }
@@ -111,7 +115,7 @@ export class JobsController {
       const { job, state, log } = found;
       const other = clash(job, d.jobs);
       if (other) throw new Error(`"${other.name}" 백업이 같은 저장할 위치를 쓰고 있어 되살릴 수 없습니다.`);
-      if (job.type === "gitea" && job.prefix) checkPrefix(job.prefix, d.jobs);
+      if (job.prefix) checkPrefix(job.prefix, d.jobs);
       d.jobs.push({ ...job, scheduledFrom: new Date().toISOString() });
       if (state) d.state[id] = state;
       if (log) (d.logs ??= {})[id] = log;

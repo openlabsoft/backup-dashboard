@@ -54,8 +54,8 @@ export type JobInput = {
   // Gitea only.
   configFile?: string; // full path of app.ini
   healthUrl?: string;
-  prefix?: string; // start of the name of the backup file; "gitea" when never set
   service?: string; // Windows service name; Gitea and Perforce
+  prefix?: string; // start of the names of the backup files; see filename.ts for what is used when it was never set
   time?: string; // HH:MM
   retryMinutes?: number;
   weekdays?: number[]; // 0 = Sunday; when set, used instead of days

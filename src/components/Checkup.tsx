@@ -49,7 +49,7 @@ export function missing(job: JobView): string[] {
     ...(remote ? [] : [[{ folder: "백업할 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더" }[job.type as "folder"], job.source]] as [string, unknown][]),
     ...(job.type === "gitea" ? [["설정 파일 위치", job.configFile], ["상태 확인 주소", job.healthUrl]] as [string, unknown][] : []),
     ...(needsTemp(job) ? [["중간 저장 폴더", job.tempDir]] as [string, unknown][] : []),
-    ...(job.type === "gitea" && job.configFile !== undefined ? [["백업 파일 이름 접두사", job.prefix]] as [string, unknown][] : []),
+    ...(job.time === undefined ? [] : [["백업 파일 이름", job.prefix]] as [string, unknown][]),
     ...(job.type === "gitea" || job.type === "perforce" ? [["서비스 이름", job.service]] as [string, unknown][] : []),
     ...(job.drive?.s3
       ? [[`${cloudName(job.drive)}에 저장할 곳`, job.drive.s3.bucket && (job.drive.s3.region || job.drive.s3.kind === "azure")], [`${cloudName(job.drive)}의 키`, job.drive.s3.accessKey && job.drive.hasSecret]] as [string, unknown][] : job.drive
@@ -106,7 +106,7 @@ export function Todo({ job }: { job: JobView }) {
       <div className={styles.head}>
         <h3>백업하려면 설정을 채워 주세요{left.length > 0 && ` (남은 것 ${left.length}개)`}</h3>
       </div>
-      {left.length > 0 && <ul className={styles.todo}>{left.map((name) => <li key={name}>{name}</li>)}</ul>}
+      {left.length > 0 && <ul className={styles.todo}>{left.map((name, i) => <li key={name}><i aria-hidden="true">{i + 1}</i>{name}</li>)}</ul>}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import CheckField from "./CheckField";
 import ServiceField from "./ServiceField";
 import Remote from "./Remote";
 import Gone from "./Gone";
+import { firstForm, Form, Keeping, updates } from "./Method";
 import { Finder } from "./Finder";
 import { exe, forPc, me } from "./me";
 import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
@@ -20,14 +21,6 @@ const source = () => ({
   svn: { label: "SVN 저장소 폴더", example: forPc("예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)", "예: /srv/svn (저장소 하나 또는 여러 개가 들어 있는 폴더)") },
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
 });
-
-// The first is what a new one starts with. `update`: a full set of backups is kept by updating the oldest one.
-const METHODS = {
-  folder: [{ value: "copy", text: "폴더 그대로 (압축 안 함, 바뀐 파일만 복사해 빠름)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "zip", text: "폴더 통째로 압축 (파일 하나로 저장)" }],
-  perforce: [{ value: "checkpoint", text: "체크포인트 (꺼지는 시간이 짧음)", update: true }, { value: "copy", text: "폴더 그대로 (압축 안 함, 되살리기 쉬움)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "zip", text: "폴더 통째로 압축 (파일 하나로 저장)" }],
-  gitea: [{ value: "dump", text: "덤프 (Gitea가 만드는 압축 파일 하나)" }, { value: "copy", text: "폴더 그대로 (압축 안 함, 되살리기 쉬움)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "zip", text: "폴더 통째로 압축 (파일 하나로 저장)" }],
-  svn: [{ value: "hotcopy", text: "저장소 그대로 복사 (빠르고 바로 쓸 수 있음)", update: true }, { value: "sync", text: "동기화 (하나만 두고 원본과 같게 맞춤)" }, { value: "dump", text: "덤프 파일 (다른 버전의 SVN으로도 옮길 수 있음)" }],
-};
 
 const OFF: Partial<Record<JobType, string>> = { forgejo: "서버를 끄지 않고 백업합니다. 그 사이에 누가 올리면 기록과 파일이 조금 어긋날 수 있으니 쓰지 않는 시각으로 정하세요.", gitlab: "서버를 끄지 않고 백업합니다. 서버에 백업 파일이 잠깐 만들어지므로 서버에도 빈 공간이 필요합니다.", svn: "서버를 끄지 않고 백업합니다." };
 
@@ -46,9 +39,10 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
   const [repeat, setRepeat] = useState(untouched || job.weekdays ? "weekdays" : "days");
-  const methods: { value: string; text: string; update?: boolean }[] = type in METHODS ? METHODS[type as keyof typeof METHODS] : [];
-  const [method, setMethod] = useState<string>(job.method ?? methods[0]?.value);
-  const update = methods.find((m) => m.value === method)?.update;
+  const [sync, setSync] = useState(job.method === "sync"); // always exactly one
+  const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || firstForm(type)!);
+  const method = sync ? "sync" : shape;
+  const update = updates(type, method);
   const [store, setStore] = useState<string>(job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
   const drive = store !== "folder", bucket = drive && store !== "drive"; // on the internet; not Google's
   const [files, setFiles] = useState(startsAsFiles(job)); // to Drive as a folder
@@ -81,7 +75,6 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const tested = useCallback(() => { setTimeout(() => testAll(false)); }, []); // after the fields have their new values
 
   const all = <button type="button" onClick={() => testAll(true)}>모두 테스트</button>;
-  const sync = method === "sync"; // always exactly one
   const server = type === "perforce" || type === "gitea";
   const notes = [
     server && method === "zip" && `압축이 끝날 때까지 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 폴더가 크면 오래 걸립니다.`,
@@ -98,12 +91,16 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         {locked && <p className={styles.locked} role="status">백업 중에는 설정을 바꿀 수 없습니다.</p>}
         <fieldset className={styles.lock} disabled={locked}>
         <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
-        {/* How many are kept is one thing, when it runs another. Both up here: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
-        <div className={`${styles.group} ${styles.lead}`} hidden={sync}>
-          <label>백업 파일 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
-          <p className={styles.soft}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
+        {/* The same parts in the same order for every kind, each with a title. How many are kept and when it runs come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
+        <div className={`${styles.group} ${styles.lead}`}>
+          <h3>몇 개 보관할까요?</h3>
+          {job.method === "sync" && <Keeping one={sync} onOne={setSync} />}
+          {sync && <Gone job={job} drive={store === "drive"} />}
+          <label hidden={sync}>백업 파일 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
+          <p className={styles.soft} hidden={sync}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
         </div>
         <div className={`${styles.group} ${styles.lead}`}>
+          <h3>언제 백업할까요?</h3>
           <div className={styles.across}>
             <label>백업 주기
               <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
@@ -126,18 +123,19 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           </div>
         </div>
         {/* Up here because the rest of the form follows from it. */}
-        {methods.length > 0 && (
-          <label className={styles.method}>백업 방식
-            <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-              {methods.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
-            </select>
-          </label>
-        )}
-        {sync && <div className={styles.group}><Gone job={job} drive={store === "drive"} /></div>}
-        <div className={styles.group}>
-          <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
+        <div className={`${styles.group} ${styles.lead}`}>
+          <h3>백업 파일 양식은 무엇으로 할까요?</h3>
+          <Form type={type} form={shape} one={sync} onForm={setShape} />
+          <input type="hidden" name="method" value={method ?? ""} />
         </div>
         <div className={styles.group}>
+          <h3>이름은 무엇으로 할까요?</h3>
+          <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
+          {/* One folder on a disk that is kept in step has a name of its own. */}
+          <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜가 붙습니다. 예: ${job.prefix || type}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
+        </div>
+        <div className={styles.group}>
+          <h3>무엇을 백업할까요?</h3>
           {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={!!untouched} onFilled={tested}>{all}</Finder> : <div className={styles.right}>{all}</div>}
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
           {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
@@ -158,14 +156,12 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
                 <ServiceField value={job.service} of="Gitea" example={forPc("예: gitea", me.system === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
                 <CheckField name="healthUrl" text="상태 확인 주소" example="예: http://localhost:3100/api/healthz" defaultValue={job.healthUrl} use="health" />
               </div>
-              <div>
-                <CheckField name="prefix" text="백업 파일 이름 접두사" example="예: gitea → gitea-20261228-213000.zip" defaultValue={job.prefix ?? "gitea"} maxLength={60} use="prefix" job={job.id} />
-              </div>
             </>
           )}
         </div>
         <div hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
           <div className={styles.group}>
+            <h3>중간 저장은 어디에 할까요?</h3>
             <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
             <div className={styles.about}>
               <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>

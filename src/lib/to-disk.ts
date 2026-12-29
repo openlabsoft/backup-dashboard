@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { commit, sleep } from "./cancel";
 import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, stamp, whileOff, zipStamp } from "./fill";
+import { zipStart } from "./filename";
 import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
 import { exe } from "./platform";
@@ -48,8 +49,7 @@ async function runZip(job: Job, phase: Phase, mark: Mark): Promise<Done> {
     await fs.rm(work, { force: true }).catch(console.error);
     throw e;
   }
-  const start = job.type === "perforce" ? "perforce" : job.type === "gitea" ? job.prefix ?? "gitea" : path.basename(job.source) || "folder"; // a whole drive has no name
-  return keepZip(job, marker, work, start, phase, print);
+  return keepZip(job, marker, work, phase, print);
 }
 
 // Only files this program made and listed in the marker are ever removed.
@@ -62,8 +62,8 @@ async function removeOld(job: Job, marker: Marker, phase: Phase) {
 }
 
 // Gives the finished zip its name, then removes what is over the number to keep.
-async function keepZip(job: Job, marker: Marker, work: string, start: string, phase: Phase, print?: string): Promise<Done> {
-  const fresh = () => `${start}-${zipStamp()}.zip`;
+async function keepZip(job: Job, marker: Marker, work: string, phase: Phase, print?: string): Promise<Done> {
+  const fresh = () => `${zipStart(job)}-${zipStamp()}.zip`;
   let name = fresh();
   // Two small backups can finish within the same second.
   while (existsSync(path.join(job.dest, name))) {
@@ -81,11 +81,12 @@ async function keepZip(job: Job, marker: Marker, work: string, start: string, ph
 
 // The same for a finished folder.
 async function keepFolder(job: Job, marker: Marker, work: string, phase: Phase, print?: string): Promise<Done> {
-  let name = stamp();
+  const fresh = () => (job.prefix === undefined ? stamp() : `${job.prefix}-${zipStamp()}`);
+  let name = fresh();
   // Two small backups can finish within the same second.
   while (existsSync(path.join(job.dest, name))) {
     await sleep(1000);
-    name = stamp();
+    name = fresh();
   }
   commit();
   await fs.rename(work, path.join(job.dest, name));
@@ -169,7 +170,7 @@ async function fromNothing(job: Job, zip: boolean, fill: (work: string) => Promi
 
 async function runForgejo(job: Job, phase: Phase): Promise<Done> {
   const { marker, work } = await fromNothing(job, true, (zip) => fillForgejo(job, zip, phase));
-  return keepZip(job, marker, work, "forgejo", phase);
+  return keepZip(job, marker, work, phase);
 }
 
 async function runGitlab(job: Job, phase: Phase): Promise<Done> {
@@ -189,7 +190,7 @@ async function runGitea(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const work = path.join(job.dest, WORK_ZIP);
   await fs.rm(work, { force: true }); // left by a backup that was cut off
   await backupGitea(job, phase, mark, (zip) => copyChecked(zip, work, phase));
-  return keepZip(job, marker, work, job.prefix ?? "gitea", phase);
+  return keepZip(job, marker, work, phase);
 }
 
 // Every way of backing up to a disk. The rest of it is for folders with a date, of which the oldest is brought up to date when there are enough.

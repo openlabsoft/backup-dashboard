@@ -72,7 +72,6 @@ export default function Backups() {
     foldTimer.current = setTimeout(() => show(null), FOLD);
   }
 
-  const [removing, setRemoving] = useState<JobView | null>(null);
   const [showProcess, setShowProcess] = useState<JobView | null>(null);
 
   const [restoring, setRestoring] = useState<JobView | null>(null); // only told how
@@ -120,7 +119,6 @@ export default function Backups() {
   // The card leaves first, then it is removed. It comes back when that fails.
   const [leaving, setLeaving] = useState<string[]>([]);
   async function remove(id: string) {
-    setRemoving(null);
     if (editing?.id === id) show(null);
     const card = document.getElementById(id);
     if (card && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -257,13 +255,12 @@ export default function Backups() {
               {fresh ? <Todo job={job} /> : <Log job={job} />}
               </>}
               {here && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
-              {!short && may("delete") && <div className={styles.away}><button className={styles.remove} disabled={busy} onClick={() => setRemoving(job)}><Sign of="remove" />삭제</button></div>}
+              {!short && may("delete") && <Remove name={job.name || TYPE_NAME[job.type]} disabled={busy} onRemove={() => remove(job.id)} />}
               <Garden job={job.id} />
             </li>
           );
         })}
       </ul>
-      {removing && <Remove name={removing.name || TYPE_NAME[removing.type]} onClose={() => setRemoving(null)} onRemove={() => remove(removing.id)} />}
       {logged && <All job={logged} onClose={() => setLogOf(null)} />}
       {restoring && <Restore job={restoring} onClose={() => setRestoring(null)} />}
       {showProcess && <Process job={showProcess} onClose={() => setShowProcess(null)} />}

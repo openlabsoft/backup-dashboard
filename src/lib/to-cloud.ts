@@ -7,6 +7,7 @@ import { check } from "./cancel";
 import { checkDrive, intact, saveToDrive } from "./drive";
 import { saveFolderToDrive } from "./drive-folder";
 import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, whileOff, zipStamp } from "./fill";
+import { cloudStart } from "./filename";
 import { backupGitea, inTemp } from "./gitea";
 import { cloudName, needsTemp } from "./steps";
 import { read } from "./store";
@@ -17,9 +18,6 @@ import { exe } from "./platform";
 import type { Job } from "./types";
 
 // Backups to a place on the internet.
-// What it is called in Google Drive: many backups can share one folder there, so each goes by its own name.
-const driveName = (job: Job) => (job.type === "gitea" ? job.prefix ?? "gitea" : job.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").trim() || job.type);
-
 // Everything that goes to Google Drive: as one file, or as a folder. What has to be made first is made on this PC, so that a server is not off while it is sent.
 export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const { type, method } = job;
@@ -42,13 +40,13 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
   const known = (set: string) => (print ? { print, set } : undefined);
 
   const sendFolder = async (from: string, how?: Parameters<typeof saveFolderToDrive>[4]): Promise<Done> => {
-    const fresh = `${driveName(job)}-${sync ? MIRROR : zipStamp()}`;
+    const fresh = `${cloudStart(job)}-${sync ? MIRROR : zipStamp()}`;
     const { note, count, size, changed, gone, set, name = fresh } = await (s3 ? saveFolderToBucket : saveFolderToDrive)(job, from, fresh, phase, how);
     const left = gone ? `, ${job.gone === "delete" ? "지운" : s3 ? "따로 옮긴" : "휴지통으로 옮긴"} 파일 ${gone.toLocaleString("ko-KR")}개` : "";
     return { message: `${name} ${sync ? "폴더를 원본과 같게 맞췄습니다." : `폴더로 ${cloud}에 저장했습니다.`} (올린 파일 ${changed.toLocaleString("ko-KR")}개${left})${note}`, size, count, same: known(set) };
   };
   const sendZip = async (zip: string): Promise<Done> => {
-    const name = `${driveName(job)}-${zipStamp()}.zip`;
+    const name = `${cloudStart(job)}-${zipStamp()}.zip`;
     const { note, count, parts, set } = s3 ? { ...(await saveZipToBucket(job, zip, name, phase)), parts: 1 } : await saveToDrive(job, zip, name, phase);
     return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장했습니다.${note}` : `${name} 파일을 ${cloud}에 저장했습니다.${note}`, size: (await fs.stat(zip)).size, count, same: known(set) };
   };

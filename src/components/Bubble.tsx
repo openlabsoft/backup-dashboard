@@ -8,7 +8,7 @@ function settle(bubble: HTMLElement, frame: HTMLElement, at = PRESSED) {
   if (!box) return;
   if (!bubble.matches(":popover-open")) bubble.showPopover();
   const { offsetWidth: width, offsetHeight: height } = bubble;
-  const page = document.documentElement.clientWidth;
+  const page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right); // the room kept for a scrollbar is not in the first
   const middle = box.left + box.width / 2;
   const left = Math.max(8, Math.min(middle - width / 2, page - width - 8));
   const under = box.top < height + 20;

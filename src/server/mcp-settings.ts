@@ -15,20 +15,21 @@ const jobs = new JobsController();
 export const KINDS = ["folder", "perforce", "gitea", "svn"] as const;
 export const SETTINGS = z.object({
   name: z.string().max(80).optional(),
+  fileName: z.string().max(60).optional().describe("What the backup files are called; the date is put behind it. No two backups may share one. Leave it out for a name of its own such as perforce or perforce-02"),
   source: z.string().optional().describe("Full path of the folder to back up. For perforce, gitea and svn it is found by itself"),
   server: z.string().optional().describe("Which server, by its title in find_servers, when there are several"),
   saveTo: z.string().optional().describe("Full path of the folder to save to: on another disk than the source if possible, not inside it, and not used by another backup"),
   cloudOf: z.string().optional().describe("Save to the cloud that this other backup (name or id) is already connected to, instead of saveTo"),
   cloudFolder: z.string().optional().describe("With cloudOf: the address of another Google Drive folder, or another folder in the bucket"),
   tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs. Needed for gitea and for .zip files that go to a cloud"),
-  method: z.enum(["copy", "sync", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("Leave it out for the recommended one. folder: copy, sync, zip. perforce: checkpoint, copy, sync, zip. gitea: dump, copy, sync, zip. svn: hotcopy, sync, dump"),
+  method: z.enum(["copy", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("What the backup files look like. Leave it out for the recommended one. folder: copy, zip. perforce: checkpoint, copy, zip. gitea: dump, copy, zip. svn: dump, hotcopy (faster for big repositories)"),
   keep: z.number().int().min(1).max(100).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
   time: z.string().optional().describe("HH:MM, 24 hours"),
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
   everyDays: z.number().int().min(1).max(365).optional(),
   retryMinutes: z.number().int().min(1).max(10080).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
-  deleted: z.enum(["trash", "delete", "keep"]).optional().describe("sync only: what happens to files that were deleted from the source"),
+  deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
   deletedDays: z.number().int().min(1).max(3650).optional(),
 });
 type Wanted = z.infer<typeof SETTINGS>;
@@ -60,6 +61,7 @@ async function merge(job: Job, w: Wanted) {
   const server = job.type === "perforce" || job.type === "gitea" || job.type === "svn";
   if (server && (w.server || !job.source)) for (const [key, value] of Object.entries(pick(await findServers(job.type), job.type, w.server).values)) if (value) form[key] = value;
   for (const key of ["name", "source", "tempDir", "method", "keep", "time", "retryMinutes"] as const) if (w[key] !== undefined) form[key] = w[key];
+  if (w.fileName) form.prefix = w.fileName;
   if (w.skip) form.skip = w.skip.join(", ");
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;
@@ -101,7 +103,7 @@ async function report(id: string) {
   const cloud = job.drive && !(job.drive.s3 ? job.drive.s3.secretKey : job.drive.refreshToken) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
   return {
     id, name: job.name, ready: !job.draft && !cloud, ...(empty.length && { stillEmpty: empty }), ...(cloud && { cloud }), checks,
-    settings: { source: job.source, savesTo: job.drive ? job.drive.folder : job.dest, method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
+    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, savesTo: job.drive ? job.drive.folder : job.dest, method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
     next: job.draft ? "Fill in what is still empty with change_backup." : "Suggest test_backup. It stops nothing and saves nothing.",
   };
 }

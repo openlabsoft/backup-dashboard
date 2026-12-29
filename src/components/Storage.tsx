@@ -8,6 +8,7 @@ import { Choose, Region } from "./Choose";
 import { Sign } from "./Icon";
 import { BUCKETS } from "./places";
 import SignAt from "./SignAt";
+import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
 const STATE = {
@@ -113,18 +114,8 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
 
   return (
     <div className={styles.group}>
-      <div className={styles.must} role="note">
-        <p><b>필독</b> PC를 켜고 아직 로그인하지 않은 잠긴 화면에서</p>
-        <dl>
-          <dt className={styles.ok}>언제나 됩니다</dt>
-          <dd>{forPc("이 PC의 폴더 (D:, E: 등), 구글 드라이브 API, 아래 목록의 나머지 클라우드 모두", "이 PC의 폴더, 구글 드라이브 API, 아래 목록의 나머지 클라우드 모두")}</dd>
-          <dt className={styles.failed}>안 됩니다</dt>
-          <dd>{forPc("구글 드라이브 앱이 만든 폴더 (G: 등), 네트워크 드라이브 (Z: 등), 다른 PC의 공유 폴더 (권한에 따라 될 수도 있음)", "로그인해야 연결되는 폴더 (구글 드라이브 앱의 폴더, 네트워크로 연결한 폴더)")}</dd>
-        </dl>
-        <p>구글 드라이브를 쓰시면 아래에서 <b className={styles.api}>구글 드라이브 API</b>를 고르세요. 로그인하지 않은 잠긴 화면에서도 되고, 구글 드라이브 앱과 달리 PC에 캐시를 쌓지 않아서 용량도 절약됩니다.</p>
-        <p className={styles.soft}>{forPc("로그인한 뒤에 화면만 잠근 것은 괜찮습니다. 다만 자동 시작으로 켜진 대시보드는 로그인한 뒤에도 G:나 공유 폴더를 쓰지 못할 수 있습니다.", "로그인한 뒤에 화면만 잠근 것은 괜찮습니다.")}</p>
-        <p className={styles.soft}>자동 시작이 켜져 있어야 하고, PC가 꺼져 있거나 절전 상태이면 어느 방법으로도 백업되지 않습니다. 압축해서 올리는 방식은 중간 저장 폴더를 잠깐 쓰고, 다 올리면 지웁니다.</p>
-      </div>
+      <h3>어디에 저장할까요?</h3>
+      <Locked />
       <label>저장 방법
         <select name="storage" value={storage} onChange={(e) => { setStorage(e.target.value); onDrive(e.target.value); }}>
           <option value="folder">폴더</option>

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { FIRST } from "./filename";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, needsTemp, onlyFiles, signsIn } from "./steps";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
@@ -13,7 +14,7 @@ const TYPES: JobType[] = ["folder", "perforce", "svn", "gitea", "forgejo", "gitl
 export const isRemote = (type: JobType) => type === "forgejo" || type === "gitlab";
 const SOURCE: Partial<Record<JobType, string>> = { folder: "백업할 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더" };
 // The first is the one used when nothing was chosen.
-const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["hotcopy", "sync", "dump"], gitea: ["dump", "copy", "sync", "zip"] };
+const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["dump", "hotcopy", "sync"], gitea: ["dump", "copy", "sync", "zip"] };
 const PROGRAM = { perforce: exe("p4d"), svn: exe("svnadmin") } as const;
 const key = (p: string) => (windows ? `${p.toLowerCase().replace(/\\+$/, "")}\\` : `${fold(p).replace(/\/+$/, "")}/`);
 
@@ -136,10 +137,10 @@ export function bucketFields(b: Record<string, unknown>, others: Job[] = [], old
 }
 
 export function checkPrefix(prefix: string, others: Job[]) {
-  if (prefix.length > 60 || /[\\/:*?"<>|\x00-\x1f]/.test(prefix)) throw new Error('파일 이름 접두사는 60자까지이고 \\ / : * ? " < > | 는 쓸 수 없습니다.');
-  // One saved before there was a prefix uses "gitea"; one that was only added has none yet.
-  const same = others.find((o) => o.type === "gitea" && (o.prefix ?? (o.configFile === undefined ? "" : "gitea")).toLowerCase() === prefix.toLowerCase());
-  if (same) throw new Error(`"${same.name || "Gitea"}" 백업이 이미 "${prefix}" 접두사를 쓰고 있습니다. 다른 이름으로 정하세요.`);
+  if (prefix.length > 60 || /[\\/:*?"<>|\x00-\x1f]/.test(prefix)) throw new Error('백업 파일 이름은 60자까지이고 \\ / : * ? " < > | 는 쓸 수 없습니다.');
+  // A Gitea backup saved before there was a prefix uses "gitea"; one that was only added has none yet.
+  const same = others.find((o) => (o.prefix ?? (o.type !== "gitea" || o.configFile === undefined ? "" : "gitea")).normalize("NFC").toLowerCase() === prefix.normalize("NFC").toLowerCase());
+  if (same) throw new Error(`"${same.name || FIRST[same.type]}" 백업의 파일 이름이 이미 "${prefix}"입니다. 다른 이름으로 정하세요.`);
 }
 
 // Only what is made before it goes to its place needs somewhere to be made.
@@ -151,15 +152,21 @@ function tempField(b: Record<string, unknown>, source: string, dest: string, gap
   return { tempDir };
 }
 
-function giteaFields(b: Record<string, unknown>, others: Job[], gaps: Gaps) {
+function giteaFields(b: Record<string, unknown>, gaps: Gaps) {
   const configFile = gaps.fill(b.configFile, "", () => folder(b.configFile, "설정 파일 위치"));
   const healthUrl = text(b.healthUrl);
   if (!healthUrl) gaps.found = true;
   else checkHealthUrl(healthUrl);
-  const prefix = b.prefix === undefined ? "gitea" : text(b.prefix);
+  return { configFile, healthUrl };
+}
+
+// Not sent: it stays as it is.
+function prefixField(b: Record<string, unknown>, others: Job[], old: Job | undefined, gaps: Gaps) {
+  if (b.prefix === undefined) return old?.prefix === undefined ? {} : { prefix: old.prefix };
+  const prefix = text(b.prefix);
   if (!prefix) gaps.found = true;
   else checkPrefix(prefix, others);
-  return { configFile, healthUrl, prefix };
+  return { prefix };
 }
 
 function serviceField(b: Record<string, unknown>, gaps: Gaps) {
@@ -243,12 +250,13 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   const taken = clash({ dest }, others);
   if (taken) throw new Error(`"${taken.name}" 백업이 이미 쓰는 저장 위치입니다. 다른 폴더를 정하세요.`);
   const extra: Partial<JobInput> = {
-    ...(type === "gitea" && giteaFields(b, others, gaps)),
+    ...(type === "gitea" && giteaFields(b, gaps)),
     ...(needsTemp({ type, method, drive }) && tempField(b, source, dest, gaps)),
     ...(type === "folder" && skipField(b.skip)),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
     ...(remote && remoteFields(b, gaps)),
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive && !drive.s3)),
+    ...prefixField(b, others, old, gaps),
     ...scheduleFields(b, gaps),
   };
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", 365));

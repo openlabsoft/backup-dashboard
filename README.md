@@ -200,17 +200,19 @@ Choose the place for each backup by itself.
 
 ## What is backed up
 
-| Kind | Ways |
-|---|---|
-| Folder | Copy, one .zip file, or sync |
-| Perforce | Checkpoint and files (short stop), copy, one .zip file, or sync |
-| SVN | Copy of the repositories, dump files, or sync |
-| Gitea | `gitea dump`, copy, one .zip file, or sync |
-| Forgejo | `forgejo dump`, over Docker or SSH |
-| GitLab | `gitlab-backup` with settings and secrets, over Docker or SSH |
+You choose how many to keep and what the backup files look like, with the same names for every kind: a **dump** made by the server's own tool, the **folder as it is**, or a **zipped folder**.
+
+| Kind | Dump | Folder as it is | Zipped folder |
+|---|---|---|---|
+| Folder | | recommended | yes |
+| Perforce | checkpoint, recommended | yes | yes |
+| SVN | `svnadmin dump`, recommended | yes | |
+| Gitea | `gitea dump`, recommended | yes | yes |
+| Forgejo | `forgejo dump` | | |
+| GitLab | `gitlab-backup` with settings and secrets | | |
 
 - **Perforce and Gitea stop for part of the backup** and are started again, also when the backup fails. SVN, Forgejo and GitLab stay on.
-- **Sync** keeps one copy equal to the original. Deleted files are kept for some days, deleted too, or left, as you choose. There is no older version to go back to.
+- **You name the backup files**, and the date is put behind: `perforce-20261228-103000`. A second backup of the same kind gets `perforce-02`, so no two are ever mixed up.
 - **Copy and .zip of Gitea** work only with SQLite and when everything is inside the Gitea folder. Otherwise use the dump.
 - Forgejo and GitLab can run on this PC or on another one. SSH signs in with a key only. That account must be able to use `sudo` without a password.
 
