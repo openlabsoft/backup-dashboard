@@ -11,7 +11,8 @@ const HIDDEN = "••••••••••••";
 
 export const googlePictures = (): Record<number, Picture> => ({
   1: shot("app"),
-  2: { title: "OAuth 2.0", rows: [["클라이언트 ID(Client ID)", "123456789012-abc….apps.googleusercontent.com", "클라이언트 ID"], ["클라이언트 보안 비밀번호(Client secret)", "GOCSPX-••••••••", "클라이언트 보안 비밀"]] },
+  // The window that comes after creating it. In other languages than Korean it is drawn.
+  2: language === "ko" ? shot("made") : { title: "OAuth 2.0", rows: [["클라이언트 ID(Client ID)", "123456789012-abc….apps.googleusercontent.com", "클라이언트 ID"], ["클라이언트 보안 비밀번호(Client secret)", "GOCSPX-••••••••", "클라이언트 보안 비밀"]] },
   3: shot("api"),
 });
 // The same for a secret that is lost.

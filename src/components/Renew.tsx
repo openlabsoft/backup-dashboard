@@ -34,9 +34,9 @@ export default function Renew({ job, place = FIRST_PLACE, drive, onDone }: { job
         </>}
         {at === 1 && <>
           <p>만든 뒤 나온 창의 두 값</p>
-          <Look of={pictures[2]} />
-          <label>클라이언트 ID<input value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} autoComplete="off" /></label>
-          <label>클라이언트 보안 비밀<input value={secret} onChange={(e) => setSecret(e.target.value)} className={styles.secret} spellCheck={false} autoComplete="off" /></label>
+          <div className={look.both}><Look of={pictures[2]} /></div>
+          <label><span><i>1</i>클라이언트 ID</span><input value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} autoComplete="off" /></label>
+          <label><span><i>2</i>클라이언트 보안 비밀</span><input value={secret} onChange={(e) => setSecret(e.target.value)} className={styles.secret} spellCheck={false} autoComplete="off" /></label>
           <p className={styles.failed}>{wrong || "\u00a0"}</p>
         </>}
         {at === 2 && <>
