@@ -21,7 +21,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
   const form = formName(job);
   const lines: { of: Place; label: string; at?: string; cloud?: string; left?: string[] }[] = [
-    remote ? { of: "source", label: "백업할 서버", at: [job.host || job.container, job.remotePath].filter(Boolean).join(" ") } : { of: "source", label: "백업 폴더", at: job.source, left: job.type === "folder" ? job.skip : undefined },
+    remote ? { of: "source", label: "백업할 서버", at: [job.host || job.container, job.remotePath].filter(Boolean).join(" ") } : { of: "source", label: "원본 폴더", at: job.source, left: job.type === "folder" ? job.skip : undefined },
     ...(needsTemp(job) ? [{ of: "temp" as const, label: "중간 저장 폴더", at: job.tempDir }] : []),
     { of: "save", label: "최종 저장 위치", at: job.drive ? job.drive.folder : job.dest, cloud: job.drive && cloudName(job.drive) },
   ];

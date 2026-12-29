@@ -22,7 +22,7 @@ import styles from "./Backups.module.css";
 export const TYPE_NAME: Record<JobType, string> = { gitea: "Gitea", perforce: "퍼포스", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN", folder: "일반 폴더" };
 
 const source = () => ({
-  folder: { label: "백업할 폴더", example: forPc("예: D:\\폴더 또는 \\\\PC이름\\폴더", "예: /home/이름/폴더") },
+  folder: { label: "원본 폴더", example: forPc("예: D:\\폴더 또는 \\\\PC이름\\폴더", "예: /home/이름/폴더") },
   perforce: { label: "서버 데이터 폴더", example: forPc("예: D:\\폴더 (db.user 파일이 있는 곳)", "예: /opt/perforce/root (db.user 파일이 있는 곳)") },
   svn: { label: "SVN 저장소 폴더", example: forPc("예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)", "예: /srv/svn (저장소 하나 또는 여러 개가 들어 있는 폴더)") },
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },

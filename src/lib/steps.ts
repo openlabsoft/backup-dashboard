@@ -60,7 +60,7 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   const drive: Partial<Drive> | undefined = job.drive ?? (type === "gitea" && job.configFile === undefined ? { files: false } : undefined); // Drive is what a new Gitea starts with
   const sync = method === "sync";
   const server = serverOf(job);
-  const look: Step = { id: "look", name: type === "forgejo" || type === "gitlab" ? "저장할 위치 확인" : "폴더 확인", short: "열 수 있는지", about: type === "forgejo" || type === "gitlab" ? "저장할 위치를 열 수 있는지 확인합니다. 서버에는 도커나 SSH로 연결합니다." : "백업할 폴더와 저장할 위치를 열 수 있는지 확인합니다." };
+  const look: Step = { id: "look", name: type === "forgejo" || type === "gitlab" ? "저장할 위치 확인" : "폴더 확인", short: "열 수 있는지", about: type === "forgejo" || type === "gitlab" ? "저장할 위치를 열 수 있는지 확인합니다. 서버에는 도커나 SSH로 연결합니다." : "원본 폴더와 저장할 위치를 열 수 있는지 확인합니다." };
   const goneAbout = `원본에서 지운 것은 ${ON_GONE[job.gone ?? "trash"]}.`;
   const checkpoint: Step = { id: "checkpoint", name: "체크포인트 만들기", short: "기록 전체", about: "누가 언제 무엇을 올렸는지 적힌 기록 전체를 파일 하나로 만듭니다.", long: true };
   const same: Step = { id: "same", name: "바뀐 것 확인", short: "지난번과 비교", about: "지난 백업 뒤로 바뀐 것이 없고 드라이브의 백업도 그대로이면 여기서 끝냅니다." };

@@ -31,7 +31,7 @@ export async function findRepos(root: string): Promise<Found> {
 
 async function sources(root: string) {
   const { repos, files } = await findRepos(root);
-  if (!repos.length) throw new Error("백업할 폴더에 SVN 저장소가 없습니다.");
+  if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없습니다.");
   // One repository on its own keeps its name.
   return { files, repos: repos.map((name) => ({ from: path.join(root, name), name: name || path.basename(root) })) };
 }

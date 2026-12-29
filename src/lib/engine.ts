@@ -24,9 +24,9 @@ const TICK = Number(process.env.BACKUP_TICK_MS) || 60000;
 
 async function checkSource(job: Job) {
   const items = await fs.readdir(job.source).catch((e: NodeJS.ErrnoException) => {
-    throw new Error(`백업할 폴더를 열 수 없습니다: ${job.source} (${e.code})`);
+    throw new Error(`원본 폴더를 열 수 없습니다: ${job.source} (${e.code})`);
   });
-  if (!items.length) throw new Error("백업할 폴더가 비어 있어서 멈췄습니다.");
+  if (!items.length) throw new Error("원본 폴더가 비어 있어서 멈췄습니다.");
 }
 
 async function run(job: Job, phase: Phase): Promise<Done> {

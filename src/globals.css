@@ -11,15 +11,15 @@
   --accent: #0c6b5e; --accent-strong: #08574c; --on-accent: #ffffff; --tint: #dcefeb;
   --ok: #0c6b5e; --failed: #b3322a; --running: #2359a8; --off: #536a65;
 }
-/* What most tools look like: white, thin grey lines, one blue. */
+/* White cards on a very light grey, thin grey lines, and a blue with some violet in it. */
 [data-theme="white"] {
   --sky: none;
   color-scheme: light;
-  --bg: #ffffff; --panel: #ffffff; --well: #f6f8fa; --ink: #1f2328; --soft: #59636e; --line: #d8dee4; --field: #868f99;
-  --wash: #8b96a3; --wash-kind: #8b96a3;
-  --lift: 0 0 0 1px #d1d9e0, 0 1px 3px rgb(31 35 40 / 0.08), 0 6px 16px rgb(31 35 40 / 0.05);
-  --accent: #0969da; --accent-strong: #0757b8; --on-accent: #ffffff; --tint: #e6f1fd;
-  --ok: #1a7f37; --failed: #c4242d; --running: #0969da; --off: #59636e;
+  --bg: #f6f7f9; --panel: #ffffff; --well: #f6f7fa; --ink: #17181d; --soft: #5e626f; --line: #e4e6eb; --field: #8b90a0;
+  --wash: #a3a5e0; --wash-kind: #a3a5e0;
+  --lift: 0 0 0 1px #e1e3ea, 0 1px 3px rgb(23 24 45 / 0.1), 0 4px 12px rgb(23 24 45 / 0.05);
+  --accent: #4e50b5; --accent-strong: #3f4199; --on-accent: #ffffff; --tint: #eff0fb;
+  --ok: #2e7a1f; --failed: #b3322a; --running: #2f62b5; --off: #5e626f;
 }
 [data-theme="plain"] {
   --sky: none;
@@ -96,6 +96,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 /* The place of the scrollbar is always kept, so that the page does not jump sideways when it gets longer or shorter. */
 html { scrollbar-gutter: stable; }
+#root { overflow-x: clip; } /* the band at the top is a little wider than what the scrollbar leaves */
 /* Cards that change their size, see morph.ts. The page behind them stays still. */
 ::view-transition-group(*) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1); }
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.35s; }

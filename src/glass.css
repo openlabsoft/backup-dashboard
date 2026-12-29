@@ -40,7 +40,7 @@
   transform: var(--lean, none); transition: transform 0.25s ease-out;
   box-shadow: inset 0 1.5px 0 rgb(200 220 255 / 0.5), inset 1px 0 0 rgb(200 220 255 / 0.16), inset 0 -8px 20px rgb(0 0 0 / 0.25), 0 4px 8px rgb(0 0 0 / 0.35), 0 26px 54px rgb(0 0 0 / 0.5);
 }
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > header { padding: 14px 18px; border-radius: 24px; background: rgb(10 15 38 / 0.72); }
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > header::before { background: rgb(10 15 38 / 0.72); }
 :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main ol > li > div { position: relative; border-radius: 16px; }
 :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main ol > li > div::before {
   content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
@@ -59,7 +59,7 @@
   background: linear-gradient(165deg, rgb(44 12 82 / 0.84), rgb(14 4 34 / 0.84));
   box-shadow: 0 0 0 1.5px #ff4fb0, 0 0 14px rgb(255 47 160 / 0.6), 0 0 46px rgb(255 47 160 / 0.28), inset 0 0 26px rgb(25 230 255 / 0.12);
 }
-[data-theme="neon"] main > header { border-radius: 6px; box-shadow: 0 0 0 1.5px #19e6ff, 0 0 18px rgb(25 230 255 / 0.45); }
+[data-theme="neon"] main > header::before { border-bottom: 1.5px solid #19e6ff; box-shadow: 0 0 18px rgb(25 230 255 / 0.45); }
 [data-theme="neon"] h1 { text-shadow: 0 0 8px #ff2fa0, 0 0 26px #ff2fa0; }
 [data-theme="neon"] main ol > li > div, [data-theme="neon"] main button:not([role="switch"]) { border-radius: 4px; }
 [data-theme="neon"] main ol > li[aria-current] > div { box-shadow: 0 0 12px #ff4fb0, 0 0 34px rgb(255 47 160 / 0.7); }
@@ -69,7 +69,7 @@
 :root[data-theme="retro"] { background: var(--bg); }
 :root[data-theme="retro"] body *:not(svg, svg *) { border-radius: 0; letter-spacing: 0; }
 [data-theme="retro"] body::after { content: ""; position: fixed; z-index: 90; inset: 0; pointer-events: none; background: repeating-linear-gradient(rgb(0 0 0 / 0.16) 0 1px, transparent 1px 4px); }
-[data-theme="retro"] main > header { padding: 14px 18px; background: var(--panel); box-shadow: 0 0 0 4px #0b0726, 0 0 0 8px var(--line); }
+[data-theme="retro"] main > header::before { border-bottom: 4px solid var(--line); background: var(--panel); }
 [data-theme="retro"] h1 { color: var(--accent); text-shadow: 3px 3px 0 #b3261e; }
 [data-theme="retro"] main > ul { gap: 28px; margin-top: 26px; }
 [data-theme="retro"] main > ul > li { box-shadow: 0 0 0 4px #0b0726, 0 0 0 8px #ffffff, 0 0 0 12px #0b0726; }

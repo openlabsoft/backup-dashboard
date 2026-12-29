@@ -24,7 +24,7 @@ const MY_DRIVE = "https://drive.google.com/drive/my-drive";
 
 // Opens the page where the value of a field is found.
 function Source({ url, of, word = "받아 오는 곳" }: { url: string; of: string; word?: string }) {
-  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of} ${word} (새 창)`}>{word}</a>;
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of}: ${word}`}>{word}</a>;
 }
 
 const GOOGLE_GUIDE = "https://developers.google.com/workspace/guides/create-credentials#desktop-app";
@@ -125,7 +125,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         </select>
       </label>
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text="저장할 폴더" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
       <div className={styles.fields} hidden={!drive} ref={box}>
         <Guide url={GOOGLE_GUIDE} />

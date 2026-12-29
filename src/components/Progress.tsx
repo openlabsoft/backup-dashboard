@@ -85,7 +85,7 @@ export function Brief({ job }: { job: JobView }) {
 const DAYS = "일월화수목금토";
 
 // What will happen, in plain words. Every line comes from the settings.
-function plan(job: JobView): [string, string][] {
+function plan(job: JobView): [string, React.ReactNode][] {
   const { method, type } = job;
   const server = serverOf(job);
   const at = job.time ? ` ${clock(job.time)}` : "";
@@ -109,11 +109,11 @@ function plan(job: JobView): [string, string][] {
   return [
     ["언제", when],
     ["무엇을", from],
-    ["어디로", job.drive ? `${job.drive.s3 ? `${cloudName(job.drive)} (${job.drive.folder})` : "구글 드라이브의 저장 폴더"}${needsTemp(job) ? ` (중간 저장 폴더 ${job.tempDir}에 먼저 만들고, 올린 뒤 지웁니다)` : ""}` : job.dest],
+    ["어디로", job.drive ? <>{job.drive.s3 ? `${cloudName(job.drive)} (${job.drive.folder})` : "구글 드라이브의 저장 폴더"}{needsTemp(job) && <> <span>{`(중간 저장 폴더 ${job.tempDir}에 먼저 만들고, 올린 뒤 지웁니다)`}</span></>}</> : job.dest],
     ["방법", how],
     ["보관", method === "sync" ? (job.gone === "delete" ? "하나만 둡니다. 원본에서 지운 파일은 백업에서도 지웁니다." : job.gone === "keep" ? "하나만 둡니다. 원본에서 지운 파일도 백업에는 남겨 둡니다." : `하나만 둡니다. 원본에서 지운 파일은 ${job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일" : `따로 ${job.goneDays}일`} 동안 둡니다.`) : `최근 ${job.keep}개를 둡니다. 넘으면 가장 오래된 것부터 지웁니다.`],
     ["서버", server ? (long ? `백업 파일을 만드는 동안 ${server}를 껐다가 다시 켭니다. 그동안 쓸 수 없습니다.` : `켜 둔 채로 대부분 복사하고, 마지막에만 ${server}를 잠깐 껐다가 다시 켭니다.`) : offOf(job) ? `백업 파일을 만드는 동안 ${offOf(job)}를 껐다가 다시 켭니다. 그동안 쓸 수 없습니다.` : type === "folder" ? "" : "서비스 이름이 비어 있어서 끄지 않습니다."],
-  ].filter(([, text]) => text) as [string, string][];
+  ].filter(([, text]) => text) as [string, React.ReactNode][];
 }
 
 function Lines({ job }: { job: JobView }) {

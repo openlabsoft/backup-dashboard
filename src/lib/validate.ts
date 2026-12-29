@@ -11,7 +11,7 @@ function after(word: string, closed: string, open: string) {
 
 const TYPES: JobType[] = ["folder", "perforce", "svn", "gitea", "forgejo", "gitlab"];
 export const isRemote = (type: JobType) => type === "forgejo" || type === "gitlab";
-const SOURCE: Partial<Record<JobType, string>> = { folder: "백업할 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더" };
+const SOURCE: Partial<Record<JobType, string>> = { folder: "원본 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더" };
 // The first is the one used when nothing was chosen.
 const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["dump", "hotcopy", "sync"], gitea: ["dump", "copy", "sync", "zip"] };
 const PROGRAM = { perforce: exe("p4d"), svn: exe("svnadmin") } as const;
@@ -146,7 +146,7 @@ export function checkPrefix(prefix: string, others: Job[]) {
 function tempField(b: Record<string, unknown>, source: string, dest: string, gaps: Gaps) {
   const tempDir = gaps.fill(b.tempDir, "", () => folder(b.tempDir, "중간 저장 폴더"));
   if (tempDir && [source, dest].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
-    throw new Error("중간 저장 폴더는 백업할 폴더, 저장할 위치와 서로 안에 들어 있을 수 없습니다.");
+    throw new Error("중간 저장 폴더는 원본 폴더, 저장할 위치와 서로 안에 들어 있을 수 없습니다.");
   }
   return { tempDir };
 }
@@ -235,7 +235,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   const cloudFiles = onlyFiles({ type, method }) || (method === "copy" && b.upload === "files");
   const s3 = Object.hasOwn(CLOUDS, String(b.storage)) ? bucketFields(b, others, old?.drive?.s3, gaps) : undefined;
   const drive: Drive | undefined = s3 ? { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...(cloudFiles && { files: true }) } : b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, cloudFiles) : undefined;
-  const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "저장할 폴더"));
+  const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "백업 파일 폴더"));
   const address = type === "perforce" ? text(b.address) : "";
   if (type === "perforce" && !address) gaps.found = true;
   else if (address) checkAddress(address);
@@ -244,7 +244,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   if (windows && type === "gitea" && program && !/\.exe$/i.test(program)) throw new Error("Gitea 실행 파일(.exe)의 전체 경로를 입력하세요.");
   if (wanted && program && fold(path.basename(program)) !== wanted) throw new Error(`${wanted} 파일의 전체 경로를 입력하세요.`);
   if (source && dest && (key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
-    throw new Error("백업할 폴더와 저장할 위치는 서로 안에 들어 있을 수 없습니다.");
+    throw new Error("원본 폴더와 저장할 위치는 서로 안에 들어 있을 수 없습니다.");
   }
   const taken = clash({ dest }, others);
   if (taken) throw new Error(`"${taken.name}" 백업이 이미 쓰는 저장 위치입니다. 다른 폴더를 정하세요.`);

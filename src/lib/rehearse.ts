@@ -102,7 +102,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     latest: async () => { const said = await fetchLatest(job.source, job.skip, true); if (said) notes.push(said); },
     look: async () => {
       if (isRemote(job.type)) await testRemote(job);
-      else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`백업할 폴더를 열 수 없습니다: ${job.source} (${code(e)})`); })).length) throw new Error("백업할 폴더가 비어 있습니다.");
+      else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`원본 폴더를 열 수 없습니다: ${job.source} (${code(e)})`); })).length) throw new Error("원본 폴더가 비어 있습니다.");
       if (job.type === "perforce") await checkPerforce(job);
       if (job.type === "gitea") {
         checkSettings(job);
@@ -110,7 +110,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       }
       if (!job.drive) {
         await checkPlace();
-        await writable(job.dest, "저장할 폴더");
+        await writable(job.dest, "백업 파일 폴더");
       }
       if (needsTemp(job)) {
         if (!job.tempDir) throw new Error("중간 저장 폴더가 비어 있습니다. 설정을 다시 저장하세요.");
@@ -152,7 +152,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       [job.drive ? "same" : "diff"]: async () => {
         await program(["--version", "-q"], exe("svnadmin"));
         const { repos } = await findRepos(job.source);
-        if (!repos.length) throw new Error("백업할 폴더에 SVN 저장소가 없습니다.");
+        if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없습니다.");
         for (const [i, repo] of repos.entries()) {
           count(i, repos.length, "repos");
           const { code: ended, output } = await exec(job.program, ["lstxns", path.join(job.source, repo)]);

@@ -4,7 +4,7 @@ import { place } from "./Bubble";
 
 // Shows the dashboard to somebody who sees it for the first time: one thing after the other is lit up and told about.
 // at: the data-tour of what is lit up; without it the text stands in the middle. press: it can be pressed, which ends the tour; this is the button for that when it is the last one.
-type Stop = { at?: string; title: string; text: string; press?: string };
+type Stop = { at?: string; no?: number; title: string; text: string; press?: string };
 export const TOURS = {
   // The only one that comes by itself, once in each browser.
   hello: [
@@ -19,9 +19,9 @@ export const TOURS = {
     { at: "guide", title: "막히면 여기를 누르세요", text: "사용법이 적혀 있고, 이 안내도 다시 볼 수 있습니다." },
   ],
   card: [
-    { at: "settings", title: "1. 설정을 채웁니다", text: "무엇을 어디에 저장할지 적으세요. 칸 옆의 테스트를 누르면 맞게 적었는지 바로 알려 줍니다." },
-    { at: "try", title: "2. 시험 백업을 해 봅니다", text: "저장하지 않고 모든 단계가 되는지만 봅니다. 서버도 끄지 않습니다." },
-    { at: "run", title: "3. 백업합니다", text: "지금 백업을 누르거나, 정한 시각에 저절로 되게 두세요." },
+    { at: "settings", no: 1, title: "설정을 채웁니다", text: "무엇을 어디에 저장할지 적으세요. 칸 옆의 테스트를 누르면 맞게 적었는지 바로 알려 줍니다." },
+    { at: "try", no: 2, title: "시험 백업을 해 봅니다", text: "저장하지 않고 모든 단계가 되는지만 봅니다. 서버도 끄지 않습니다." },
+    { at: "run", no: 3, title: "백업합니다", text: "지금 백업을 누르거나, 정한 시각에 저절로 되게 두세요." },
     { at: "steps", title: "어디까지 했는지 보입니다", text: "백업은 이 순서대로 합니다. 칸을 누르면 무엇을 하는지 나옵니다." },
     { at: "queue", title: "백업 큐", text: "앞으로 언제 무엇을 백업하는지 보입니다. 실패한 것은 빨갛게 나옵니다." },
   ],
@@ -66,7 +66,7 @@ export default function Tour({ names, onClose }: { names: TourName[]; onClose: (
     <dialog ref={dialog} className={styles.tour} aria-labelledby="tour-title" onClose={end}>
       <div ref={light} className={`${styles.light} ${stop.press ? styles.press : ""}`} onClick={stop.press ? press : undefined} />
       <div ref={card} className={styles.card} key={n}>
-        <b id="tour-title">{stop.title}</b>
+        <b id="tour-title">{stop.no && <span>{stop.no}. </span>}<span>{stop.title}</span></b>
         <p>{stop.text}</p>
         <footer>
           <small>{stops.length > 1 && `${n + 1} / ${stops.length}`}</small>

@@ -64,7 +64,7 @@ export function probe(job: Job): Probe | null {
 export function judge(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null): { status: JobStatus; detail: string } {
   if (job.draft) return { status: "draft", detail: "" };
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
-  if (seen && !seen.sourceOk) return { status: "disconnected", detail: `백업할 폴더를 열 수 없습니다: ${job.source}` };
+  if (seen && !seen.sourceOk) return { status: "disconnected", detail: `원본 폴더를 열 수 없습니다: ${job.source}` };
   if (job.drive && job.drive.connection !== "ok") {
     if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결이 끊겼습니다. 설정에서 연결하기를 다시 누르세요.` : `${cloudName(job.drive)}에 연결되지 않았습니다. 설정에서 연결하기를 누르세요.` };
     if (job.drive.s3) return { status: "disconnected", detail: "비밀 키가 비어 있습니다. 설정에서 넣어 주세요." };

@@ -1,6 +1,6 @@
 # For Claude and Codex
 
-This is the backup dashboard. Some people have you install it, set it up or change it. `README.md` says what it does, `README.ko.md` has more detail in Korean. Talk to people plainly, in their own language.
+This is the backup dashboard. Some people have you install it, set it up or change it. `README.md` says what it does, `docs/manual.md` and `docs/manual.ko.md` have the details. Talk to people plainly, in their own language.
 
 ## Rules
 
@@ -24,4 +24,4 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 - `npm run check` and `npm run build` both have to pass.
 - For a trial run set `BACKUP_DATA_DIR` to an empty folder and `PORT` to another number, so that real settings and backups are left alone.
 - Texts on the page are written in Korean in the code and looked up in `src/i18n/<language>.json` by that Korean text. After adding or changing one, `node scripts/i18n.mjs en` lists what is missing. Fill in English at least.
-- When the way to use it changes, change `README.md` and `README.ko.md` too.
+- When the way to use it changes, change `docs/manual.md` and `docs/manual.ko.md` too. The README files stay short.

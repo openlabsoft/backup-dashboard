@@ -14,7 +14,7 @@ const PARTS: [title: string, lines: string[]][] = [
     "이름: 카드의 제목을 누르면 바꿀 수 있습니다.",
     "백업할 것: 서버 주소나 폴더 위치를 적습니다. 찾아보기를 누르면 폴더를 보면서 고를 수 있고, 퍼포스와 Gitea, SVN은 자동으로 찾기가 빈칸을 채워 줍니다. 서비스 이름도 찾아보기로 고릅니다.",
     "제외할 폴더: 일반 폴더에서 백업하지 않을 폴더를 + 추가로 하나씩 넣습니다. .git 같은 것은 눌러서 바로 넣을 수 있습니다.",
-    "깃, SVN 폴더: 백업할 폴더 안에 있으면, 최신으로 받고 백업할지 그대로 백업할지 고릅니다.",
+    "깃, SVN 폴더: 원본 폴더 안에 있으면, 최신으로 받고 백업할지 그대로 백업할지 고릅니다.",
     "백업 파일 저장 위치: 디스크나 공유 폴더, 구글 드라이브 같은 클라우드를 고릅니다. 원본과 다른 디스크에 두는 것이 안전합니다.",
     "모두 테스트: 맞게 적었는지 한 번에 확인합니다. 틀린 칸에는 이유가 나옵니다. 다 되면 맨 아래의 저장을 누르세요.",
   ]],
@@ -63,7 +63,7 @@ export default function Guide({ onTour }: { onTour: (names: TourName[]) => void 
           <h3 className={own.title}>처음 하는 순서</h3>
           <ol className={styles.steps}>
             <li><b>백업 추가</b><br />오른쪽 위의 백업 추가를 누르고 백업할 것을 고릅니다.</li>
-            {TOURS.card.slice(0, 3).map(({ title, text }) => <li key={title}><b>{title.slice(3)}</b><br />{text}</li>)}
+            {TOURS.card.slice(0, 3).map(({ title, text }) => <li key={title}><b>{title}</b><br />{text}</li>)}
           </ol>
           {PARTS.map(([title, lines]) => <section key={title} className={own.part}><h3 className={own.title}>{title}</h3><ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul></section>)}
         </Popup>

@@ -9,7 +9,7 @@ type Guide = { steps: string[]; command?: string; note?: string; url?: string };
 
 const LONG = "윈도우 탐색기로 풀면 전체 경로가 260자를 넘는 파일이 빠질 수 있습니다. 긴 경로를 지원하는 압축 프로그램(예: 반디집)을 쓰세요.";
 
-// The same as in README.md, in steps.
+// The same as in docs/manual.ko.md, in steps.
 const GUIDES: Record<string, Guide> = {
   "folder copy": { steps: ["저장 위치에서 되살릴 날짜의 폴더를 엽니다.", "안의 내용을 원래 폴더로 복사합니다. 파일 하나만 꺼내도 됩니다."] },
   "folder sync": { steps: ["저장 위치에서 \"동기화\" 폴더를 엽니다. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있습니다.", "필요한 내용을 원래 폴더로 복사합니다. 파일 하나만 꺼내도 됩니다."] },
