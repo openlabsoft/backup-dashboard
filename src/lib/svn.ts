@@ -4,11 +4,16 @@ import path from "node:path";
 import { createGzip } from "node:zlib";
 import { count } from "./cancel";
 import { exec, stream } from "./exec";
-import type { StepId } from "./types";
+import { exe } from "./platform";
+import type { Job, StepId } from "./types";
 
 const DEEP = 5; // repositories can be grouped in folders
 
 const isRepo = (dir: string) => existsSync(path.join(dir, "format")) && existsSync(path.join(dir, "db", "format"));
+
+export function checkSvn(job: Job) {
+  if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
+}
 
 type Found = { repos: string[]; files: string[] }; // paths inside the folder; files: what lies beside the repositories, such as users and rights
 

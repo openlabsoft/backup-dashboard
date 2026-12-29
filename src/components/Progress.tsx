@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
+import { placesOf } from "@/lib/places";
 import type { JobView, Progress as Now } from "@/lib/types";
 import { Needs } from "./Checkup";
 import styles from "./Backups.module.css";
@@ -108,7 +109,7 @@ function plan(job: JobView): [string, React.ReactNode][] {
     ["백업 주기", every],
     ["실행 조건", "PC와 백업 대시보드가 켜져 있을 때"],
     [remote ? "백업할 서버" : "원본 폴더", remote ? (job.via === "ssh" ? job.host : `도커 컨테이너 ${job.container}`) : job.source],
-    ["저장 위치", job.drive ? (job.drive.s3 ? `${cloudName(job.drive)} (${job.drive.folder})` : "구글 드라이브 API") : job.dest],
+    ...placesOf(job).map(({ dest, drive }, i, places): [string, React.ReactNode] => [places.length > 1 ? `저장 위치 ${i + 1}` : "저장 위치", drive ? (drive.s3 ? `${cloudName(drive)} (${drive.folder})` : "구글 드라이브 API") : dest]),
     ["중간 저장 폴더", needsTemp(job) && job.tempDir ? `${job.tempDir} (백업 후 자동 삭제)` : ""],
     ["백업 방식", how],
     ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개 (초과 시 오래된 백업부터 삭제)`],

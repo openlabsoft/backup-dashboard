@@ -7,6 +7,7 @@ import { Browse } from "./Finder";
 import { me } from "./me";
 import styles from "./Backups.module.css";
 import Steady from "./Steady";
+import { boxOf, placeOf, valuesIn } from "./values";
 
 type Props = {
   text: string;
@@ -34,7 +35,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
 
   async function ask(open: boolean) {
     const typed = box.current!.value;
-    const others: Record<string, unknown> = use === "client" || use === "remote" || use === "s3" ? Object.fromEntries(new FormData(box.current!.form!)) : {};
+    const others: Record<string, unknown> = use === "client" || use === "remote" || use === "s3" ? valuesIn(box.current!.form!, boxOf(box.current!)) : {};
     const show = (text: string, good: boolean) => {
       if (box.current?.value !== typed) return;
       setSaid({ text, tone: good ? styles.ok : styles.failed, stamp });
@@ -43,7 +44,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
     setBusy(true);
     if (!open || !now) setPassed(null);
     setSaid({ text: "확인 중", stamp });
-    const { good, text: answer } = await check({ value: typed, use, open, job, clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
+    const { good, text: answer } = await check({ value: typed, use, open, job, place: placeOf(box.current!), clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
     show(answer, good);
     setBusy(false);
   }

@@ -31,7 +31,7 @@ type Props = {
   onSettings: () => void;
   onFold: (pressed: HTMLElement) => void;
   onNeeds: (what: string) => void;
-  onPlace: (which: Place) => void;
+  onPlace: (which: Place, at: string) => void;
   onTell: (what: Telling) => void;
   onRemove: () => void;
 };

@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { Job } from "@/lib/types";
+import { placed, placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
 import { cloudName, signsIn } from "@/lib/steps";
 import { forPc, me } from "./me";
@@ -46,7 +48,10 @@ const JOIN = "명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 �
 const unix = (command: string) => command.replace("& \"p4d.exe 위치\"", "sudo -u perforce \"p4d 위치\"").replaceAll("\\", "/");
 
 // Nothing is restored from the page: that could overwrite a server that is in use. It only tells how.
-export default function Restore({ job, onClose }: { job: Job; onClose: () => void }) {
+export default function Restore({ job: whole, onClose }: { job: Job; onClose: () => void }) {
+  const places = placesOf(whole);
+  const [from, setFrom] = useState(places[0].id); // which of several places it is brought back from
+  const job = placed(whole, from);
   const first = { folder: "copy", perforce: "checkpoint", svn: "hotcopy", gitea: "dump" }[job.type as string];
   const guide = GUIDES[first ? `${job.type} ${job.method ?? first}` : job.type];
   const cloud = cloudName(job.drive);
@@ -63,6 +68,7 @@ export default function Restore({ job, onClose }: { job: Job; onClose: () => voi
   const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서")));
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
+      {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }, i) => <option key={id} value={id}>{`저장 위치 ${i + 1}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
       <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command))}</pre>}

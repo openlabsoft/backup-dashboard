@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { MOST, START } from "@/lib/limits";
 import { CLOUDS, onlyFiles } from "@/lib/steps";
 import type { Drive, Job, S3 } from "@/lib/types";
@@ -8,33 +9,36 @@ import Bucket from "./Bucket";
 import CheckField from "./CheckField";
 import Dim from "./Dim";
 import GoogleDrive, { Connect } from "./GoogleDrive";
+import { Sign } from "./Icon";
 import Locked from "./Locked";
 import { forPc, me } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
-import { resize } from "./resize";
+import { close, open, resize } from "./resize";
 import SignAt from "./SignAt";
+import { storeOf } from "./stores";
+import { travel } from "./travel";
+import { boxOf } from "./values";
 import { HowTo } from "./WebLink";
 
-export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
+// What is asked of one place.
+type One = { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onStore: (store: string) => void };
 
-// Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
-export default function Storage({ job, lender, method, connection, temp, onDrive }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; temp: React.ReactNode; onDrive: (to: string) => void }) {
+// Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here; `temp`: a field that all places share.
+function PlaceFields({ job, lender, method, connection, temp, onStore }: One & { temp?: React.ReactNode }) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
-  const { type } = job;
   const lent = !saved?.hasSecret && !lender?.s3 && lender; // another card has them already
-  const [storage, setStorage] = useState<string>(s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
+  const [storage, setStorage] = useState<string>(storeOf(job));
   const [chosen, setChosen] = useState(job.drive?.split ? "split" : "whole");
-  const only = onlyFiles({ type, method: method as Job["method"] });
+  const only = onlyFiles({ type: job.type, method: method as Job["method"] });
   const split = !only && chosen === "split";
   const drive = storage === "drive";
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
 
   return (
-    <div className={styles.group} data-storage data-box>
-      <h3>저장 위치 설정</h3>
+    <>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget, () => { setStorage(value); onDrive(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
@@ -63,7 +67,44 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       {/* Who knows how needs none of this, so it comes last. */}
       {drive && <HowTo url={GOOGLE.guide} />}
       {kind && <About key={`about ${kind}`} title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{BUCKETS[kind].about.map((line) => <li key={line}>{line}</li>)}</ul><HowTo url={BUCKETS[kind].guide} /></About>}
-      {storage === "folder" && <Locked />}
+    </>
+  );
+}
+
+export type Extra = { id: string; job: Job }; // one of the places after the first
+
+type Props = One & { temp: React.ReactNode; more: Extra[]; connections: Record<string, Drive["connection"]>; onMore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; locked: boolean };
+
+// All places the backup goes to. The button for one more stands above them, so that it stays where it is.
+export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, ...first }: Props) {
+  const all = useRef<HTMLDivElement>(null);
+  // Another place of this backup that has a client for Google already lends it, as another backup does.
+  const own = [first.job, ...more.map((p) => p.job)].find(({ drive }) => drive?.hasSecret && !drive.s3)?.drive;
+  function add() {
+    let id = "";
+    flushSync(() => { id = onAdd(); });
+    const box = all.current?.querySelector<HTMLElement>(`[data-place="${id}"]`);
+    if (!box) return;
+    open(box);
+    travel(box);
+  }
+  return (
+    <div className={styles.group} data-storage data-box ref={all}>
+      <div className={styles.heading}>
+        <h3>저장 위치 설정</h3>
+        <button type="button" disabled={more.length + 1 >= MOST.places} onClick={add}><Sign of="add" />저장 위치 추가</button>
+      </div>
+      <PlaceFields {...first} lender={own ?? first.lender} />
+      {more.map(({ id, job }, i) => (
+        <section key={id} className={styles.extra} data-place={id} data-box>
+          <header>
+            <h4>{`저장 위치 ${i + 2}`}</h4>
+            <button type="button" onClick={(e) => close(boxOf(e.currentTarget)!).then(() => onRemove(id))}><Sign of="remove" />삭제</button>
+          </header>
+          <PlaceFields job={job} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} />
+        </section>
+      ))}
+      {locked && <Locked />}
     </div>
   );
 }

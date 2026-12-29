@@ -31,6 +31,19 @@ export function commit() {
   if (run) run.final = true;
 }
 
+// One of several places has its backup: the next one can be cancelled again, and begins with nothing done.
+export function again() {
+  const run = current.getStore();
+  if (!run) return;
+  run.final = false;
+  clean();
+}
+// What was told of how much is done no longer counts.
+export function clean() {
+  const run = current.getStore();
+  if (run) Object.assign(run.progress, { done: undefined, total: undefined, unit: undefined, share: undefined, more: undefined });
+}
+
 const PACE = 1000; // ms: progress is told no more often
 
 // The running backup is at another step.

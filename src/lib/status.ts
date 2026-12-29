@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
+import { isMany, spread } from "./places";
 import { cloudName, signsIn } from "./steps";
 import { diskOf } from "./platform";
 import { shared } from "./store";
@@ -48,14 +49,15 @@ async function look(job: Job): Promise<Probe> {
 }
 
 // Answers at once with what was last seen and looks again in the background: a network folder can be slow.
-export function probe(job: Job): Probe | null {
+export function probe(job: Job, at: string): Probe | null {
   if (job.draft) return null;
-  const known = shared.probes.get(job.id);
+  const key = `${job.id} ${at}`;
+  const known = shared.probes.get(key);
   const place = `${job.source}|${job.dest}|${job.method === "sync"}`;
   const same = known?.place === place ? known : undefined;
   if (!same || (!same.busy && Date.now() - same.at > FRESH)) {
     const entry = { place, at: Date.now(), busy: true, value: same?.value ?? null };
-    shared.probes.set(job.id, entry);
+    shared.probes.set(key, entry);
     look(job)
       .then((value) => { entry.value = value; })
       .catch((e) => console.error("folder check failed", e))
@@ -64,8 +66,13 @@ export function probe(job: Job): Probe | null {
   return same?.value ?? null;
 }
 
-// The first one that applies is shown.
-export function judge(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null): { status: JobStatus; detail: string } {
+// The first one that applies is shown. With several places, one that is not there comes before how the last backup went. `seen`: one for each place.
+export function judge(job: Job, state: RunState | undefined, due: number | null, seen: (Probe | null)[]): ReturnType<typeof judgeOne> {
+  const all = spread(job).map((one, i) => judgeOne(one, state, due, seen[i]));
+  return (isMany(job) && (all.find((one) => one.status === "disconnected") ?? all.find((one) => one.status === "space"))) || all[0];
+}
+
+function judgeOne(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null): { status: JobStatus; detail: string } {
   if (job.draft) return { status: "draft", detail: "" };
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
   if (seen && !seen.sourceOk) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${job.source}` };

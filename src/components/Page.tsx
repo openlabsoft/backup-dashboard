@@ -22,13 +22,13 @@ const source = () => ({
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
 });
 
-type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; connection?: Drive["connection"]; store: string; onStore: (store: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
+type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; connections: Record<string, Drive["connection"]>; places: { id: string; job: Job; store: string }[]; onStore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
 
 // What the backup files are like (the choice itself comes as `children`), what is backed up, and where it goes.
-export default function Page({ job, lender, method, untouched, connection, store, onStore, children, onAll, onFilled }: Props) {
+export default function Page({ job, lender, method, untouched, connections, places, onStore, onAdd, onRemove, children, onAll, onFilled }: Props) {
   const { type } = job;
   const page = useRef<HTMLDivElement>(null);
-  const drive = store !== "folder";
+  const [first, ...more] = places;
   const [from, setFrom] = useState(job.source); // what is to be backed up, as typed now
   const all = <button type="button" onClick={onAll}>모두 테스트</button>;
   const named = method !== "copy" && method !== "hotcopy" && method !== "sync"; // a folder that is copied as it is makes no file that has a name
@@ -57,7 +57,7 @@ export default function Page({ job, lender, method, untouched, connection, store
   useEffect(() => () => clearTimeout(wait.current), []);
 
   // Used only while a backup runs.
-  const needed = needsTemp({ type, method: method as Job["method"], drive: drive ? { files: onlyFiles({ type, method: method as Job["method"] }) } : undefined });
+  const needed = needsTemp({ type, method: method as Job["method"], drive: first.store !== "folder" ? { files: onlyFiles({ type, method: method as Job["method"] }) } : undefined, more });
   const temp = (
     <Dim off={!needed}>
       <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
@@ -97,7 +97,7 @@ export default function Page({ job, lender, method, untouched, connection, store
           </>
         )}
       </div>
-      <Storage job={job} lender={lender} method={method ?? ""} connection={connection} temp={temp} onDrive={onStore} />
+      <Storage job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
     </div>
   );
 }

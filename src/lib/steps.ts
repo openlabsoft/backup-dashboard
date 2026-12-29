@@ -1,3 +1,4 @@
+import { isMany, placesOf } from "./places";
 import type { Drive, Job, JobType, Progress, S3, StepId } from "./types";
 
 // What the place on the internet is called.
@@ -42,19 +43,35 @@ type Kind = Pick<Job, "type" | "method">;
 const checkpoints = ({ type, method }: Kind) => type === "perforce" && (method ?? "checkpoint") === "checkpoint";
 // In Google Drive: what is more than one file by nature stays one folder there for each backup.
 export const onlyFiles = (job: Kind) => job.type === "gitlab" || (job.type === "svn" && job.method !== "dump") || job.method === "sync" || job.method === "copy";
+// A folder that is saved as it is needs nothing made first: with several places it goes to each from where it is.
+export const isStraight = (job: Kind) => job.type === "folder" && job.method !== "zip";
 // Several files that go up as one: they are made first and packed then, so there is room needed for both.
 export const packsTwice = (job: Kind & { drive?: { files?: boolean } }) => !!job.drive && !job.drive.files && (checkpoints(job) || (job.type === "svn" && job.method === "dump"));
 // Whether it is made on this PC first. A plain folder goes up from where it is.
-export const needsTemp = (job: Kind & { drive?: { files?: boolean } }) => (job.drive ? !(job.type === "folder" && job.drive.files) : job.type === "gitea" && (job.method ?? "dump") === "dump");
+// With several places it is made once there, for all of them.
+export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: unknown[] }) => (isMany(job) ? !isStraight(job) : job.drive ? !(job.type === "folder" && job.drive.files) : job.type === "gitea" && (job.method ?? "dump") === "dump");
 
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
 // Whether something is switched off for the backup, and what it is called.
 export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "svn" && job.service ? "SVN" : null);
 
-export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service">): Step[] {
+export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more">>): Step[] {
+  if (isMany(job)) return stepsOfMany(job);
   const list = stepsOf(job);
   return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
+}
+
+// Several places: it is made once, then each has a step of its own.
+function stepsOfMany(job: Parameters<typeof steps>[0]): Step[] {
+  const places = placesOf({ ...job, dest: job.dest ?? "" });
+  const straight = isStraight(job);
+  const files = straight || (job.type !== "folder" && !places.some(({ drive }) => drive && !drive.files));
+  const made = stepsOf({ ...job, more: undefined, drive: { clientId: "", folder: "", files } });
+  return [
+    ...made.slice(0, made.findIndex((s) => s.id === "drive")).filter((s) => !straight || s.id !== "same").map((s) => (s.id === "same" ? { ...s, about: "지난 백업 뒤로 바뀐 것이 없고 모든 저장 위치의 백업도 그대로이면 여기서 종료" } : s)),
+    ...places.map(({ drive }, i): Step => ({ id: `to${i}`, name: `저장 위치 ${i + 1}`, short: drive ? cloudName(drive) : "폴더", about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true })),
+  ];
 }
 
 function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
@@ -130,14 +147,18 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
 }
 
 // What one step works with on this PC or elsewhere, for under it on the card. Empty while that is not filled in.
-export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | "dest" | "tempDir" | "service" | "address" | "healthUrl" | "keep" | "container" | "host">, id: StepId): string[] {
+export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | "dest" | "tempDir" | "service" | "address" | "healthUrl" | "keep" | "container" | "host" | "more">, id: StepId): string[] {
   const { type, source, dest, drive } = job;
   const remote = type === "forgejo" || type === "gitlab";
   const made = needsTemp(job) ? job.tempDir : dest; // where it is made
   const cloud = cloudName(drive);
+  if (id.startsWith("to")) {
+    const to = placesOf(job)[Number(id.slice(2))];
+    return [to && (to.drive ? to.drive.folder : to.dest) && `→ ${to.drive ? to.drive.folder : to.dest}`, `최근 ${job.keep}개만 남김`].filter((one) => !!one) as string[];
+  }
   const all = (): (string | undefined)[] => {
     switch (id) {
-      case "look": return remote ? [made] : drive ? [source] : [source, dest];
+      case "look": return remote ? [made] : drive || isMany(job) ? [source] : [source, dest];
       case "same": return [source];
       case "diff": return [drive ? cloud : source];
       case "pre": case "copy": case "checkpoint": case "zip": case "dump": case "fetch": case "config": return [made && `→ ${made}`];

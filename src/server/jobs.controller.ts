@@ -5,6 +5,7 @@ import { free, starts } from "../lib/filename";
 import { FIRST } from "../lib/steps";
 import { beginLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
+import { placed, placesOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
 import { checkPrefix, clash, parseJob, text } from "../lib/validate";
@@ -18,7 +19,7 @@ const OK = { ok: true };
 const PARTS: [string, (keyof Job)[]][] = [
   ["이름", ["name"]],
   ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath"]],
-  ["저장할 위치", ["dest", "drive"]],
+  ["저장할 위치", ["dest", "drive", "more"]],
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["제외할 폴더", ["skip"]],
@@ -91,6 +92,16 @@ export class JobsController {
       const job = { ...input, id, enabled: old.enabled, scheduledFrom };
       // A different source or place starts over: nothing has been backed up there yet.
       if (job.source !== old.source || job.dest !== old.dest || job.drive?.folder !== old.drive?.folder || job.host !== old.host || job.container !== old.container) delete d.state[id];
+      const state = d.state[id];
+      if (state) {
+        // Other files or another original: all places get the next one. What was known of a place goes with it.
+        if (job.method !== old.method || JSON.stringify(job.skip) !== JSON.stringify(old.skip)) delete state.round;
+        const where = (j: Job) => new Map(placesOf(j).map((p) => [p.id, p.drive?.folder ?? p.dest]));
+        const now = where(job), before = where(old);
+        const gone = (at: string) => now.get(at) !== before.get(at);
+        for (const at of Object.keys(state.saved ?? {})) if (gone(at)) delete state.saved![at];
+        if (state.round) state.round.done = state.round.done.filter((at) => !gone(at));
+      }
       const what = changes(old, job);
       if (what) addAct(d, job, what);
       d.jobs[i] = job;
@@ -196,26 +207,26 @@ export class JobsController {
   // The address of Google's sign-in.
   @Post(":id/connect")
   @HttpCode(200)
-  async connect(@Param("id") id: string, @Headers("host") host: string) {
-    const job = await find(id);
+  async connect(@Param("id") id: string, @Headers("host") host: string, @Body() body: Record<string, unknown> = {}) {
+    const job = await find(id), at = text(body.place) || undefined;
     if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
-    return { url: beginLogin(job, host.split(":")[1] ?? "80") };
+    return { url: beginLogin(placed(job, at), at, host.split(":")[1] ?? "80") };
   }
 
   // Where to sign in at OneDrive or Dropbox. Unlike for Google it does not matter from which device.
   @Post(":id/signin")
   @HttpCode(200)
-  async signin(@Param("id") id: string) {
+  async signin(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     const job = await find(id);
     if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
-    return beginSignIn(job);
+    return beginSignIn(placed(job, body.place));
   }
 
   // Whether the sign-in at OneDrive is done, or the code that Dropbox showed.
   @Post(":id/signed")
   @HttpCode(200)
   async signed(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
-    return finishSignIn(await find(id), text(body.code));
+    return finishSignIn(placed(await find(id), body.place), text(body.code));
   }
 
   // Every finished backup of one entry, newest first.

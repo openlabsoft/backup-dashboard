@@ -6,16 +6,15 @@ import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark
 import { zipStart } from "./filename";
 import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
-import { exe } from "./platform";
-import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder } from "./robocopy";
+import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder, STRICT } from "./robocopy";
 import { folderSize } from "./status";
-import { dump, hotcopy } from "./svn";
+import { checkSvn, dump, hotcopy } from "./svn";
 import { clear, dropper, MIRROR, names, tidy } from "./sync";
 import { fingerprint, readZip, zipFolder } from "./zip";
 import type { Job } from "./types";
 
 // Backups to a disk or a shared folder.
-const UNCHANGED = "바뀐 파일이 없어 새로 저장하지 않음";
+export const UNCHANGED = "바뀐 파일이 없어 새로 저장하지 않음";
 
 async function isFolder(p: string) {
   return (await fs.stat(p).catch(() => null))?.isDirectory() ?? false;
@@ -100,13 +99,20 @@ async function keepFolder(job: Job, marker: Marker, work: string, phase: Phase, 
   return { message: `${name} 폴더에 저장 완료`, size };
 }
 
+// Full: updates the oldest backup instead of copying everything again. A zip cannot be updated; it is removed at the end.
+async function begin(job: Job, marker: Marker, work: string) {
+  if (marker.snapshots.length < job.keep || marker.snapshots[0].endsWith(".zip")) return fs.mkdir(work);
+  const oldest = marker.snapshots.shift()!;
+  await fs.rename(path.join(job.dest, oldest), work);
+}
+
 // The one folder that is kept equal to the original. What is gone from there leaves last, when everything else has arrived.
 async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const marker = await openDest(job);
   const mirror = path.join(job.dest, MIRROR);
   let print: string | undefined;
   if (job.type === "svn") {
-    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
+    checkSvn(job);
     await phase("diff");
     print = `sync ${await fingerprint(job.source, [])}`;
     if (marker.synced && marker.print === print && existsSync(mirror)) return { message: UNCHANGED };
@@ -214,20 +220,14 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
   }
   let print: string | undefined;
   if (job.type === "svn") {
-    if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
+    checkSvn(job);
     await phase("diff");
     print = `${job.method} ${await fingerprint(job.source, [])}`;
     if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않음" };
     if (job.method === "dump") return runDump(job, phase, mark, print);
   }
   await saveMarker(job, marker);
-  // Full: update the oldest backup instead of copying everything again. A zip cannot be updated; it is removed at the end.
-  if (!unfinished) {
-    if (marker.snapshots.length >= job.keep && !marker.snapshots[0].endsWith(".zip")) {
-      const oldest = marker.snapshots.shift()!;
-      await fs.rename(path.join(job.dest, oldest), work);
-    } else await fs.mkdir(work);
-  }
+  if (!unfinished) await begin(job, marker, work);
   if (job.type === "perforce" && job.method !== "copy") await fillPerforce(job, work, phase, mark);
   else if (job.type === "perforce" || job.type === "gitea") await fillServer(job, work, phase, mark);
   else if (job.type === "svn") await hotcopy(job.program, job.source, work, phase, svnOff(job, phase, mark));
@@ -237,4 +237,42 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
     await copy(job, job.source, work, [], skip, COMMON, true);
   }
   return keepFolder(job, marker, work, phase, print);
+}
+
+// What the original looks like for a backup on a disk; `looks` is its fingerprint.
+export const diskPrint = (job: Job, looks: string) => (job.type === "svn" ? `${job.method} ${looks}` : looks);
+export async function isKept(job: Job, print: string) {
+  const marker = await openDest(job);
+  return job.method === "sync" ? !!marker.synced && marker.print === print && existsSync(path.join(job.dest, MIRROR)) : isSame(marker, print);
+}
+
+// Stores what was made on this PC before, for a backup that goes to several places: a zip, or a folder.
+export async function keepZipOf(job: Job, zip: string, phase: Phase, print?: string): Promise<Done> {
+  const { marker, work } = await fromNothing(job, true, (work) => copyChecked(zip, work, phase));
+  return keepZip(job, marker, work, phase, print);
+}
+// `alive`: see drive-folder.ts.
+export async function keepFolderOf(job: Job, from: string, phase: Phase, print?: string, alive?: (at: string) => boolean): Promise<Done> {
+  const marker = await openDest(job);
+  await fs.rm(path.join(job.dest, WORK_ZIP), { force: true });
+  if (job.method !== "sync") {
+    const work = path.join(job.dest, WORK);
+    await saveMarker(job, marker);
+    if (!(await isFolder(work))) await begin(job, marker, work);
+    await copy(job, from, work, [], [], STRICT, true);
+    return keepFolder(job, marker, work, phase, print);
+  }
+  const mirror = path.join(job.dest, MIRROR);
+  await saveMarker(job, Object.assign(marker, { print: undefined, of: undefined }));
+  await fs.mkdir(mirror, { recursive: true });
+  await tidy(job).catch((e) => console.error("gone files not tidied", e));
+  const away = dropper(job, stamp());
+  const drop: typeof away = async (name, must) => (alive?.(name) ? fs.rm(path.join(mirror, name), { recursive: true, force: true, maxRetries: 3 }) : away(name, must));
+  const original = await names(from);
+  await clear(original, mirror, drop, true);
+  await copy(job, from, mirror, [], [], additive(STRICT), true);
+  await clear(original, mirror, drop);
+  commit();
+  await saveMarker(job, Object.assign(marker, { synced: true, print }));
+  return { message: `${MIRROR} 폴더를 원본과 같게 맞춤`, size: await folderSize(mirror).catch(() => undefined) };
 }

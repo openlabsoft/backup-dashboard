@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { drivesOf, placesOf } from "./places";
 import { addAct, read, shared, update } from "./store";
 import type { Drive, Job } from "./types";
 import { checkClientId, driveFolderId, text } from "./validate";
@@ -41,7 +42,8 @@ export function connection(drive: Drive): Drive["connection"] {
 }
 
 // Returns the address of Google's sign-in page.
-export function beginLogin(job: Job, port: string): string {
+// `at`: which of its places; the job is as if it went only there.
+export function beginLogin(job: Job, at: string | undefined, port: string): string {
   if (!job.drive || job.drive.s3) throw new Error("구글 드라이브 설정 저장 필요");
   if (!job.drive.clientId || !job.drive.clientSecret) throw new Error("클라이언트 ID와 보안 비밀 저장 필요");
   for (const [key, l] of shared.logins) if (l.jobId === job.id || Date.now() - l.at > LOGIN_TIME) shared.logins.delete(key);
@@ -49,7 +51,7 @@ export function beginLogin(job: Job, port: string): string {
   const verifier = random();
   const redirect = `http://127.0.0.1:${port}`;
   const { clientId } = job.drive;
-  shared.logins.set(state, { jobId: job.id, clientId, verifier, redirect, at: Date.now() });
+  shared.logins.set(state, { jobId: job.id, place: at, clientId, verifier, redirect, at: Date.now() });
   return `${SIGN_IN}?${new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirect,
@@ -73,7 +75,8 @@ export async function finishLogin(query: URLSearchParams) {
   if (!code) throw new Error(`구글이 연결을 거절함. (${query.get("error") ?? "코드 없음"})`);
 
   const find = (jobs: Job[]) => {
-    const drive = jobs.find((j) => j.id === login.jobId)?.drive;
+    const job = jobs.find((j) => j.id === login.jobId);
+    const drive = job && (login.place ? placesOf(job).find((p) => p.id === login.place)?.drive : job.drive);
     if (!drive || drive.clientId !== login.clientId) throw new Error("로그인하는 동안 설정이 바뀜. 다시 연결 필요");
     return drive;
   };
@@ -91,7 +94,7 @@ export async function finishLogin(query: URLSearchParams) {
   await update((d) => {
     const drive = find(d.jobs);
     // Others that used the same connection, or have the same client and none yet, use this one too.
-    for (const { drive: other } of d.jobs) if (other?.clientId === login.clientId && other.clientSecret === drive.clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { refreshToken, scope: SCOPE, expired: undefined });
+    for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === drive.clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { refreshToken, scope: SCOPE, expired: undefined });
     Object.assign(drive, { refreshToken, scope: SCOPE, expired: undefined });
     addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 연결 완료");
   });
@@ -115,7 +118,7 @@ export async function accessToken(job: Job): Promise<string> {
   } catch (e) {
     if (e instanceof Refused) {
       await update((d) => {
-        for (const { drive } of d.jobs) if (drive?.refreshToken === refreshToken) drive.expired = true;
+        for (const drive of drivesOf(d.jobs)) if (drive.refreshToken === refreshToken) drive.expired = true;
       });
     }
     throw e;

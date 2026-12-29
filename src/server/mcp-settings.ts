@@ -5,6 +5,8 @@ import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
 import { testAddress } from "../lib/perforce";
 import { free, starts } from "../lib/filename";
+import { drivesOf, placesOf } from "../lib/places";
+import { placeForm } from "../lib/validate";
 import { folderName, givenName, needsTemp } from "../lib/steps";
 import { read, update } from "../lib/store";
 import type { Found, Job, JobType, PathUse } from "../lib/types";
@@ -40,15 +42,11 @@ type Wanted = z.infer<typeof SETTINGS>;
 
 // The settings as the page would send them again unchanged. Secrets stay out: the saved ones are kept.
 function formOf(job: Job): Record<string, unknown> {
-  const { drive } = job;
-  const s3 = drive?.s3;
   return {
-    name: job.name, source: job.source, dest: job.dest, address: job.address, program: job.program, method: job.method ?? (job.type === "folder" && job.draft ? "zip" : undefined), service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
+    name: job.name, source: job.source, address: job.address, program: job.program, method: job.method ?? (job.type === "folder" && job.draft ? "zip" : undefined), service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
     keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30, miss: job.wait ? "wait" : "retry",
     skip: job.skip?.join(", "), latest: job.latest ? "yes" : "no", gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
-    storage: s3?.kind ?? (drive ? "drive" : "folder"), upload: drive?.files ? "files" : drive?.split ? "split" : "whole", splitGb: drive?.splitGb,
-    clientId: drive?.clientId, driveFolder: s3 ? undefined : drive?.folder,
-    s3Region: s3?.region, s3Bucket: s3?.bucket, s3Prefix: s3?.prefix, s3AccessKey: s3?.accessKey,
+    ...placeForm(job),
     via: job.via, container: job.container, host: job.host, port: job.port, keyFile: job.keyFile, remotePath: job.remotePath,
   };
 }
@@ -103,15 +101,15 @@ async function report(id: string) {
   const checks: Record<string, string> = {};
   const look = async (what: string, value: string | undefined, test: () => Promise<string>) => { if (value) checks[what] = await test().catch((e: Error) => `WRONG: ${e.message}`); };
   await look("source", job.source, () => testPath(job.source, job.type as PathUse));
-  await look("saveTo", job.dest, () => testPath(job.dest, "save"));
+  for (const { dest } of placesOf(job)) await look(dest === job.dest ? "saveTo" : dest, dest, () => testPath(dest, "save"));
   await look("tempDir", needsTemp(job) ? job.tempDir : "", () => testPath(job.tempDir, "save"));
   await look("service", job.service, () => testService(job.service));
   await look("address", job.address, () => testAddress(job.address));
   await look("health", job.healthUrl, () => testHealth(job.healthUrl));
-  const cloud = job.drive && !(job.drive.s3 ? job.drive.s3.secretKey : job.drive.refreshToken) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
+  const cloud = drivesOf([job]).some((drive) => !(drive.s3 ? drive.s3.secretKey : drive.refreshToken)) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
   return {
     id, name: job.name, ready: !job.draft && !cloud, ...(empty.length && { stillEmpty: empty }), ...(cloud && { cloud }), checks,
-    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, savesTo: job.drive ? job.drive.folder : job.dest, method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
+    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
     next: job.draft ? "Fill in what is still empty with change_backup." : "Suggest test_backup. It stops nothing and saves nothing.",
   };
 }

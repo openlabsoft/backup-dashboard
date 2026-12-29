@@ -5,6 +5,7 @@ import form from "./Backups.module.css";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
 import styles from "./Choose.module.css";
+import { beside, boxOf, placeOf, valuesIn } from "./values";
 
 type One = { value: string; text: string; note?: string; best?: boolean };
 
@@ -24,8 +25,8 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
     const { form } = button;
     setSaid("가져오는 중");
     try {
-      const answer = await request<{ choices: One[] }>("/api/check/choices", "POST", { use, job, form: { ...Object.fromEntries(new FormData(form!)), type } });
-      setBox(button.closest("[data-page]")!.querySelector<HTMLInputElement>(`[name="${into}"]`));
+      const answer = await request<{ choices: One[] }>("/api/check/choices", "POST", { use, job, place: placeOf(button), form: { ...valuesIn(form!, boxOf(button)), type } });
+      setBox(beside(button, into));
       setList(answer.choices);
       setWord("");
       setSaid("");

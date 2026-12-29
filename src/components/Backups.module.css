@@ -318,6 +318,8 @@
 .where dd { font-size: 0.88rem; font-weight: 600; overflow-wrap: anywhere; }
 .where dd b { margin-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
 .where dd small { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
+.where dd small.failed { color: var(--failed); font-weight: 700; }
+.where dd small.ok { color: var(--accent-strong); }
 .where dd.none span { color: var(--soft); font-weight: 400; opacity: 0.75; }
 .where a, .main .where button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .info dd.none { color: var(--soft); font-weight: 400; opacity: 0.75; }
@@ -385,6 +387,14 @@
 .group > h3 { display: flex; align-items: center; }
 .group h3 { color: var(--accent-strong); font-size: 0.95rem; font-weight: 700; }
 .main .group > .heading button { padding: 5px 12px; background: var(--solid); }
+.from { margin-bottom: 12px; }
+/* One more place where the backup goes. */
+.extra { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 23px; padding: 0 14px 18px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 11px; }
+.extra > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -14px; padding: 7px 14px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--wash) 10%, transparent); }
+.extra h4 { color: var(--accent-strong); font-size: 0.95rem; font-weight: 700; }
+.main .extra > header button, .main .group > .heading button { display: inline-flex; align-items: center; gap: 5px; }
+.main .extra > header button { padding: 5px 12px; font-size: 0.82rem; }
+.extra > header svg, .heading > button svg { width: 15px; height: 15px; }
 /* Short fields beside each other. */
 .across { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 13px; }
 .form .group input:not([role="switch"]), .form .group select, .form .weekdays label { background: var(--panel); }
@@ -511,7 +521,7 @@
 .settings .soft { font-size: 0.86rem; }
 .settings .example { font-size: 0.8rem; }
 .settings .head button, .settings .head a { font-size: 0.82rem; }
-.settings .group > h3 { font-size: 1.04rem; }
+.settings .group > h3, .settings .heading > h3 { font-size: 1.04rem; }
 .settings .form form { gap: 18px; }
 .settings .group { gap: 23px; padding-bottom: 23px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .settings p a { color: var(--accent-strong); font-weight: 600; }

@@ -4,6 +4,7 @@ import { cloudName } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import { ask } from "./ask";
 import { copy } from "./copy";
+import { beside, placeOf } from "./values";
 import own from "./SignAt.module.css";
 
 const ASK = 5000; // ms: how often it looks whether the person is through
@@ -20,19 +21,19 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
   const state = done ? "ok" : saved ? connection ?? "none" : "none";
 
   async function begin() {
-    const now = box.current!.closest("[data-page]")!.querySelector<HTMLInputElement>("[name=s3AccessKey]")!.value.trim();
+    const now = beside(box.current!, "s3AccessKey").value.trim();
     if (!saved?.accessKey || now !== saved.accessKey) return setSaid("저장한 뒤 설정을 다시 열면 연결 가능");
     setSaid("");
     setDone(false);
     try {
-      setAt(await ask<{ url: string; code?: string }>(`/api/jobs/${job.id}/signin`, "POST"));
+      setAt(await ask<{ url: string; code?: string }>(`/api/jobs/${job.id}/signin`, "POST", { place: placeOf(box.current!) }));
     } catch (e) {
       setSaid((e as Error).message);
     }
   }
   async function finish(code: string) {
     try {
-      const { done } = await ask<{ done: boolean }>(`/api/jobs/${job.id}/signed`, "POST", { code });
+      const { done } = await ask<{ done: boolean }>(`/api/jobs/${job.id}/signed`, "POST", { code, place: placeOf(box.current!) });
       if (done) { setAt(null); setDone(true); setSaid(""); }
     } catch (e) {
       setSaid((e as Error).message);

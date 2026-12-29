@@ -12,6 +12,8 @@ import { exe, windows } from "./platform";
 import { fetchLatest } from "./latest";
 import { answers, checkPerforce } from "./perforce";
 import { lookPower, remoteAnswers, testRemote } from "./remote";
+import { isMany, spread } from "./places";
+import { readDest } from "./marker";
 import { unixMay } from "./services";
 import { needsTemp, packsTwice, steps } from "./steps";
 import { findRepos } from "./svn";
@@ -77,8 +79,28 @@ type Known = { size?: number; full: boolean }; // size: of the last backup; full
 // `skip` hears of the steps that only a real backup can do. Gives back what to say at the end.
 export async function rehearse(job: Job, known: Known, checkPlace: () => Promise<unknown>, phase: (step: StepId) => Promise<void>, skip: (step: StepId) => void): Promise<string> {
   const server = job.type === "perforce" || job.type === "gitea";
-  const work = needsTemp(job) && job.drive ? job.tempDir! : job.dest; // where the big files are written on this PC; nowhere when a folder goes to Google Drive from where it is
+  const many = isMany(job), twice = spread(job).some(packsTwice);
+  const work = needsTemp(job) && (job.drive || many) ? job.tempDir! : many ? "" : job.dest; // where the big files are written on this PC; nowhere when a folder goes to Google Drive from where it is
   const notes: string[] = [];
+
+  let original: number | undefined; // how big it is, once it was measured
+  const cloud = async (one: Job) => {
+    if (one.drive!.s3) return testBucket(one.drive!.s3);
+    await checkDrive(one);
+    const about = await ask(one, `${DRIVE}/about?fields=storageQuota`).then((r) => r.json() as Promise<{ storageQuota?: { limit?: string; usage?: string } }>, (e) => { check(); return void console.error("quota not known", e); });
+    const { limit, usage } = about?.storageQuota ?? {};
+    if (limit && known.size && Number(limit) - Number(usage) < known.size) notes.push(`구글 드라이브에 남은 용량이 ${gb(Math.max(0, Number(limit) - Number(usage)))}라서 모자랄 수 있음`);
+  };
+  // One of several places.
+  const place = async (one: Job, first: boolean) => {
+    if (first && job.type === "folder" && job.method !== "zip") await whole(false);
+    if (one.drive) return cloud(one);
+    const { snapshots, synced } = await readDest(one);
+    await writable(one.dest, "백업 파일 폴더");
+    if (one.method === "sync" ? synced : snapshots.length >= one.keep && !snapshots[0].endsWith(".zip")) return; // it goes into an older one
+    const need = known.size ?? original, free = await freeAt(one.dest);
+    if (need !== undefined && free < need) notes.push(`${one.dest}에 남은 용량(${gb(free)})이 백업 용량(${gb(need)})보다 작아서 모자랄 수 있음`);
+  };
 
   const room = async (need: number | undefined, sure: boolean) => {
     if (!work) return;
@@ -89,8 +111,9 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
   };
   const whole = async (packed: boolean) => {
     const { size, files } = await measure(job, !server && job.type !== "svn");
-    if (!known.full) await room(packsTwice(job) ? size * 2 : size, !packed && !packsTwice(job));
+    if (!known.full) await room(twice ? size * 2 : size, !packed && !twice);
     notes.push(`원본은 파일 ${files.toLocaleString("ko-KR")}개, ${gb(size)}`);
+    original = size;
   };
   const program = async (args: string[], what: string) => {
     if (!existsSync(job.program)) throw new Error(`${what} 파일이 없음: ${job.program}`);
@@ -109,7 +132,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
         checkSettings(job);
         if (!byItself(job)) await checkInside(job);
       }
-      if (!job.drive) {
+      if (!job.drive && !many) {
         await checkPlace();
         await writable(job.dest, "백업 파일 폴더");
       }
@@ -119,7 +142,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       }
     },
     pre: () => whole(false),
-    ...(!packsTwice(job) && { zip: () => whole(job.method === "zip") }),
+    ...(!twice && { zip: () => whole(job.method === "zip") }),
     ...(!server && { copy: () => whole(false) }),
     off: async () => {
       if (isRemote(job.type)) return lookPower(job);
@@ -141,16 +164,10 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       if (job.type === "gitea") await testHealth(job.healthUrl);
       else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않음: ${job.address}`);
     },
-    drive: async () => {
-      if (job.drive!.s3) return testBucket(job.drive!.s3);
-      await checkDrive(job);
-      const about = await ask(job, `${DRIVE}/about?fields=storageQuota`).then((r) => r.json() as Promise<{ storageQuota?: { limit?: string; usage?: string } }>, (e) => { check(); return void console.error("quota not known", e); });
-      const { limit, usage } = about?.storageQuota ?? {};
-      if (limit && known.size && Number(limit) - Number(usage) < known.size) notes.push(`구글 드라이브에 남은 용량이 ${gb(Math.max(0, Number(limit) - Number(usage)))}라서 모자랄 수 있음`);
-    },
-    ...(job.type === "folder" && job.drive?.files && { same: () => whole(false) }),
+    drive: () => cloud(job),
+    ...(job.type === "folder" && job.drive?.files && !many && { same: () => whole(false) }),
     ...(job.type === "svn" && {
-      [job.drive ? "same" : "diff"]: async () => {
+      [job.drive || many ? "same" : "diff"]: async () => {
         await program(["--version", "-q"], exe("svnadmin"));
         const { repos } = await findRepos(job.source);
         if (!repos.length) throw new Error("원본 폴더에 SVN 저장소가 없음");
@@ -163,6 +180,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     }),
   };
 
+  spread(job).forEach((one, i) => { if (many) checks[`to${i}`] = () => place(one, !i); });
   for (const { id } of steps(job)) {
     await phase(id);
     const began = Date.now();

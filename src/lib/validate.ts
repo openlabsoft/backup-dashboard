@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { MOST, START } from "./limits";
+import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
@@ -95,7 +97,7 @@ function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old:
   else gaps.ask(() => checkClientId(clientId), undefined);
   // Left empty: keep the saved one, but only for the same client, or when no client was saved yet.
   // Another backup with the same client can lend its secret and its connection: they need not be got again for each.
-  const lender = clientId ? others.map((o) => o.drive).filter((d) => d?.clientId === clientId && d.clientSecret).sort((a, c) => Number(!!c!.refreshToken && !c!.expired) - Number(!!a!.refreshToken && !a!.expired))[0] : undefined;
+  const lender = clientId ? drivesOf(others).filter((d) => d.clientId === clientId && d.clientSecret).sort((a, c) => Number(!!c.refreshToken && !c.expired) - Number(!!a.refreshToken && !a.expired))[0] : undefined;
   const typed = text(b.clientSecret), odd = typed.length > 200 || /\s/.test(typed);
   if (odd) gaps.bad("클라이언트 보안 비밀이 올바르지 않음. 비밀 값만 입력 가능");
   const clientSecret = (!odd && typed) || (old && (!old.clientId || old.clientId === clientId) ? old.clientSecret : "") || lender?.clientSecret || "";
@@ -150,7 +152,7 @@ export function bucketFields(b: Record<string, unknown>, others: Job[] = [], old
   else if (kind === "onedrive" ? !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(accessKey) : kind === "dropbox" && !/^[a-z0-9]{10,30}$/.test(accessKey)) gaps.bad(kind === "onedrive" ? "앱 ID가 올바르지 않음. 예: 12345678-90ab-cdef-1234-567890abcdef" : "앱 키가 올바르지 않음");
   else if (signs) { /* it is right */ }
   else if (!(kind === "azure" ? /^[a-z0-9]{3,24}$/ : /^[\w-]{8,128}$/).test(accessKey)) gaps.bad(kind === "azure" ? "저장소 계정 이름은 영어 소문자와 숫자로 3~24자" : "액세스 키가 올바르지 않음");
-  const same = [old, ...others.map((o) => o.drive?.s3)].find((o) => o?.kind === kind && o.accessKey === accessKey && o.secretKey);
+  const same = [old, ...drivesOf(others).map((d) => d.s3)].find((o) => o?.kind === kind && o.accessKey === accessKey && o.secretKey);
   // Without a connection it is still a finished one: that is made after saving, as for Google.
   if (signs) return { kind, region: "", bucket, prefix, accessKey, secretKey: same?.secretKey, ...(same?.expired && { expired: true }) };
   const typed = text(b.s3SecretKey), odd = typed.length > 200 || /\s/.test(typed);
@@ -168,9 +170,9 @@ export function checkPrefix(prefix: string, others: Job[]) {
 }
 
 // Only what is made before it goes to its place needs somewhere to be made.
-function tempField(b: Record<string, unknown>, source: string, dest: string, gaps: Gaps) {
+function tempField(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
   const tempDir = gaps.fill(b.tempDir, "", () => folder(b.tempDir, "중간 저장 폴더"));
-  if (tempDir && [source, dest].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
+  if (tempDir && [source, ...dests].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
     gaps.bad("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   }
   return { tempDir };
@@ -248,7 +250,56 @@ function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
 }
 
 // Another backup that already keeps its files in the same place. One that cannot run yet is asked itself when it is saved.
-export const clash = ({ dest }: Pick<Job, "dest">, others: Job[]) => others.find((o) => dest && !o.draft && o.dest && key(o.dest) === key(dest));
+export const clash = (job: Pick<Job, "dest" | "drive" | "more">, others: Job[]) => {
+  const mine = placesOf(job).flatMap(({ dest }) => (dest ? [key(dest)] : []));
+  return others.find((o) => !o.draft && placesOf(o).some(({ dest }) => dest && mine.includes(key(dest))));
+};
+
+// The fields of one place as the page sends them. Secrets stay out: the saved ones are kept.
+export function placeForm({ dest, drive }: Pick<Place, "dest" | "drive">) {
+  const s3 = drive?.s3;
+  return {
+    storage: s3?.kind ?? (drive ? "drive" : "folder"), dest, upload: drive?.files ? "files" : drive?.split ? "split" : "whole", splitGb: drive?.splitGb,
+    clientId: drive?.clientId, driveFolder: s3 ? undefined : drive?.folder,
+    s3Region: s3?.region, s3Bucket: s3?.bucket, s3Prefix: s3?.prefix, s3AccessKey: s3?.accessKey,
+  };
+}
+
+// One place where the backup goes. `files`: what is saved is a folder by nature.
+function placeFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: Drive | undefined, files: boolean): Omit<Place, "id"> {
+  if (Object.hasOwn(CLOUDS, String(b.storage))) {
+    const s3 = bucketFields(b, others, old?.s3, gaps);
+    return { dest: "", drive: { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...splitField(b, files, gaps), ...(files && { files }) } };
+  }
+  if (b.storage === "drive") return { dest: "", drive: driveFields(b, gaps, others, old, files) };
+  return { dest: gaps.fill(b.dest, "", () => folder(b.dest, "백업 파일 폴더")) };
+}
+
+// The places after the first. Not sent: they stay as they are.
+function moreFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: Job | undefined, files: boolean): Place[] {
+  const sent = b.more === undefined ? (old?.more ?? []).map((p) => ({ id: p.id, ...placeForm(p) })) : Array.isArray(b.more) ? b.more as Record<string, unknown>[] : [];
+  if (sent.length >= MOST.places) throw new Error(`저장 위치는 ${MOST.places}곳까지`);
+  const taken = new Set([FIRST_PLACE]);
+  return sent.map((one) => {
+    const known = old?.more?.find((p) => p.id === one?.id && !taken.has(p.id));
+    const id = known?.id ?? randomUUID().slice(0, 8);
+    taken.add(id);
+    // What another place of the same backup is connected with does for this one too.
+    return { id, ...placeFields(one ?? {}, gaps, old ? [...others, old] : others, known?.drive, files) };
+  });
+}
+
+// Two places of one backup must not be the same one, or lie in each other.
+function apart(places: Omit<Place, "id">[], gaps: Gaps) {
+  const where = places.flatMap(({ dest, drive }) => {
+    if (dest) return [key(dest)];
+    if (!drive?.folder) return [];
+    const { s3 } = drive;
+    if (s3) return [`${s3.kind} ${s3.region} ${signsIn(s3) || s3.kind === "azure" ? s3.accessKey : ""} ${s3.bucket}/${s3.prefix && `${s3.prefix}/`}`];
+    try { return [`drive ${driveFolderId(drive.folder)}/`]; } catch { return []; } // it was told already
+  });
+  if (where.some((a, i) => where.some((b, n) => i !== n && a.startsWith(b)))) gaps.bad("저장 위치끼리 서로 같거나 안에 들어 있을 수 없음");
+}
 
 // `wrong` is told what is not right; without it that is refused.
 export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string[]): JobInput & { draft?: true } {
@@ -264,9 +315,10 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const methods = METHODS[type];
   const method = methods?.find((m) => m === b.method) ?? methods?.[0];
   const cloudFiles = onlyFiles({ type, method });
-  const s3 = Object.hasOwn(CLOUDS, String(b.storage)) ? bucketFields(b, others, old?.drive?.s3, gaps) : undefined;
-  const drive: Drive | undefined = s3 ? { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...splitField(b, cloudFiles, gaps), ...(cloudFiles && { files: true }) } : b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, cloudFiles) : undefined;
-  const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "백업 파일 폴더"));
+  const { dest, drive } = placeFields(b, gaps, old ? [...others, { ...old, drive: undefined }] : others, old?.drive, cloudFiles);
+  const more = moreFields(b, gaps, others, old, cloudFiles);
+  const all = [{ dest, drive }, ...more], dests = all.map((p) => p.dest).filter(Boolean);
+  apart(all, gaps);
   const address = type === "perforce" ? text(b.address) : "";
   if (type === "perforce" && !address) gaps.found = true;
   else if (address) gaps.ask(() => checkAddress(address), undefined);
@@ -274,24 +326,24 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const program = type === "folder" || remote || method === "zip" || method === "copy" || (method === "sync" && type !== "svn") ? "" : fill(b.program, "", () => folder(b.program, `${wanted ?? "실행 파일"} 위치`));
   if (windows && type === "gitea" && program && !/\.exe$/i.test(program)) gaps.bad("Gitea 실행 파일(.exe)의 전체 경로 필요");
   if (wanted && program && fold(path.basename(program)) !== wanted) gaps.bad(`${wanted} 파일의 전체 경로 필요`);
-  if (source && dest && (key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
+  if (source && dests.some((dest) => key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
     gaps.bad("원본 폴더와 저장할 위치는 서로 안에 들어 있을 수 없음");
   }
-  const taken = clash({ dest }, others);
+  const taken = clash({ dest, more }, others);
   if (taken) gaps.bad(`"${taken.name}" 백업이 이미 쓰는 저장 위치`);
   const extra: Partial<JobInput> = {
     ...(type === "gitea" && giteaFields(b, gaps)),
-    ...(needsTemp({ type, method, drive }) && tempField(b, source, dest, gaps)),
+    ...(needsTemp({ type, method, drive, more }) && tempField(b, source, dests, gaps)),
     ...(type === "folder" && { ...skipField(b.skip, gaps), ...(b.latest === "yes" && { latest: true as const }) }),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
     ...(type === "svn" && svnService(b, gaps)), // empty: there is no server, only the folder
     ...(remote && remoteFields(b, gaps)),
-    ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive && !drive.s3)),
+    ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", all.every((p) => p.drive && !p.drive.s3))),
     ...prefixField(b, others, old, gaps),
     ...scheduleFields(b, gaps),
   };
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", MOST.days));
   const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= MOST.keep) ? START.keep : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", MOST.keep));
   wrong?.push(...new Set(gaps.wrong));
-  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
+  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(more.length && { more }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
 }

@@ -15,10 +15,12 @@ import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { stepEntry, steps, stepText } from "./steps";
 import { addAct, addLog, emptyTrash, read, shared, tidyActs, update } from "./store";
+import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
+import { runMany } from "./to-many";
 import { isRemote } from "./validate";
-import type { Act, Job, JobView, LogEntry, RunState, StepId, Trial } from "./types";
+import type { Act, Drive, Job, JobView, LogEntry, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
 const TICK = Number(process.env.BACKUP_TICK_MS) || 60000;
@@ -30,7 +32,7 @@ async function checkSource(job: Job) {
   if (!items.length) throw new Error("원본 폴더가 비어 있어서 멈춤");
 }
 
-async function run(job: Job, phase: Phase): Promise<Done> {
+async function run(job: Job, phase: Phase, auto: boolean): Promise<Done> {
   await phase("look");
   const remote = isRemote(job.type);
   if (!remote) await checkSource(job);
@@ -45,7 +47,8 @@ async function run(job: Job, phase: Phase): Promise<Done> {
     await phase("latest");
     note = await fetchLatest(job.source, job.skip);
   }
-  const done = await (job.drive ? runDrive : runDisk)(job, phase, mark);
+  const state = (await read()).state[job.id];
+  const done = await (isMany(job) ? runMany(job, phase, mark, state, auto, (change) => setState(job.id, change)) : job.drive ? runDrive(job, phase, mark, state && { same: state.same, count: state.count }) : runDisk(job, phase, mark));
   return note ? { ...done, message: `${done.message}. ${note}` } : done;
 }
 
@@ -102,7 +105,8 @@ export async function cancel(id: string) {
 
 let ticked = Date.now();
 
-export async function start(id: string): Promise<boolean> {
+// `auto`: its time had come, nobody asked for it.
+export async function start(id: string, auto = false): Promise<boolean> {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (shared.active.has(id)) return false;
   shared.active.add(id);
@@ -136,7 +140,7 @@ export async function start(id: string): Promise<boolean> {
       list = steps(job);
       current.progress.began = current.progress.since = began;
       current.tell = () => shared.changed?.();
-      const { message, size, count, same } = await within(current, () => run(job, phase));
+      const { message, size, count, same } = await within(current, () => run(job, phase, auto));
       const now = new Date().toISOString();
       const durationMs = Date.now() - began;
       const last = current.progress.step;
@@ -152,7 +156,7 @@ export async function start(id: string): Promise<boolean> {
     } finally {
       shared.active.delete(id);
       shared.runs.delete(id);
-      shared.probes.delete(id);
+      for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
       shared.changed?.();
       if (ended) void report(id, ended).catch((e) => console.error("not told", e));
     }
@@ -223,20 +227,23 @@ function cancelView(id: string): JobView["cancel"] {
   return current.abort.signal.aborted ? "going" : "can";
 }
 
+// Without what has to stay on this PC.
+const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), connection: connection(drive) });
+
 export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
   const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
   return jobs.map((full) => {
-    const { drive } = full;
-    const job: Job = drive ? { ...full, drive: { ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), connection: connection(drive) } } : full;
+    const job: Job = { ...full, ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
-    const seen = probe(full);
+    const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));
+    const [seen] = each;
     const run = shared.runs.get(job.id);
     return {
       ...job,
       prefix: names.get(job.id),
-      ...judge(job, s, due, seen),
+      ...judge(job, s, due, each),
       ...(run?.trial && (run.begun ? { status: "running" as const, detail: `${steps(job).find((one) => one.id === run.progress.step)?.name ?? ""} (테스트)` } : { status: "queued" as const, detail: "" })),
       next: due === null ? null : new Date(due || Date.now()).toISOString(),
       calm: !job.draft && !run?.begun && Date.now() < quietUntil() ? new Date(quietUntil()).toISOString() : null,
@@ -250,6 +257,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       stopped: s?.status === "failed" || s?.status === "cancelled" ? s.step ?? null : null,
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
+      saved: isMany(job) ? s?.saved ?? {} : null,
       log: logs?.[job.id] ?? [],
     };
   });
@@ -290,7 +298,7 @@ export async function startScheduler() {
       const { jobs, state } = await read();
       for (const job of jobs) {
         const next = nextTime(job, state[job.id]);
-        if (next !== null && next <= Date.now()) await start(job.id);
+        if (next !== null && next <= Date.now()) await start(job.id, true);
       }
     } catch (e) {
       console.error("schedule check failed", e);

@@ -5,6 +5,7 @@ import { testHealth, testService } from "../lib/gitea";
 import { testClient, testDriveFolder } from "../lib/google";
 import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
+import { placed } from "../lib/places";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
 import { findCopies } from "../lib/latest";
@@ -12,7 +13,8 @@ import { allServices, browse, findServers, holds, makeFolder } from "../lib/find
 import type { CheckUse, JobType } from "../lib/types";
 import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
 
-type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
+type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; place?: string; // which of its places
+  clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 @Controller("api/check")
 export class CheckController {
@@ -28,7 +30,7 @@ export class CheckController {
   @HttpCode(200)
   async choices(@Body() body: Question = {}) {
     const { jobs } = await read();
-    const job = jobs.find((j) => j.id === body.job);
+    const found = jobs.find((j) => j.id === body.job), job = found && placed(found, body.place);
     if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
     if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키 필요");
@@ -75,7 +77,7 @@ export class CheckController {
   private async ask(body: Question): Promise<string> {
     const { value, use } = body;
     const { jobs } = await read();
-    const job = jobs.find((j) => j.id === body.job);
+    const found = jobs.find((j) => j.id === body.job), job = found && placed(found, body.place);
     switch (use) {
       case "folder": case "gitea": case "perforce": case "svn": case "save": case "program": case "p4d": case "svnadmin": case "file":
         return body.open === true ? openFolder(value, use) : testPath(value, use);
@@ -97,7 +99,7 @@ export class CheckController {
       case "prefix": {
         const prefix = text(value);
         if (!prefix) throw new Error("백업 파일 이름 필요");
-        checkPrefix(prefix, jobs.filter((j) => j !== job));
+        checkPrefix(prefix, jobs.filter((j) => j !== found));
         return "정상";
       }
       case "remote": {

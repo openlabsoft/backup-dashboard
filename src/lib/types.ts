@@ -43,6 +43,7 @@ export type JobInput = {
   program: string; // full path of p4d.exe, svnadmin.exe or the Gitea program
   dest: string; // empty when drive is set
   drive?: Drive;
+  more?: { id: string; dest: string; drive?: Drive }[]; // where it goes as well; see places.ts
   // Forgejo and GitLab.
   via?: "docker" | "ssh"; // Docker on this PC, or a Linux computer
   container?: string; // may be empty with ssh: installed there without Docker
@@ -68,7 +69,10 @@ export type JobInput = {
 export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean }; // draft: some settings are still empty, so it cannot run
 
 // One step of a backup; src/lib/steps.ts says which ones there are for a job.
-export type StepId = "look" | "latest" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size";
+export type StepId = "look" | "latest" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size" | `to${number}`; // to0, to1…: one of several places
+
+// How the last backup went at one of several places.
+export type Saved = { ok: boolean; message: string; at: string; count?: number; same?: RunState["same"] };
 
 // Where a running backup is. Only known while the program runs.
 export type Progress = {
@@ -99,6 +103,8 @@ export type RunState = {
   size?: number; // bytes, newest backup
   count?: number; // backups in Google Drive after the last successful run
   same?: { print: string; set: string }; // what the original looked like for the newest backup in Google Drive
+  saved?: Record<string, Saved>; // with several places: each by its id
+  round?: { at: string; done: string[] }; // several places, and not all have the last backup yet: when it began, and which ones have it
   stoppedService?: string; // switched off for a backup and not on again yet
   durationMs?: number; // last successful run
 };
@@ -167,6 +173,7 @@ export type JobView = Job & {
   stopped: StepId | null; // where the last one failed or was cancelled
   laps: RunState["laps"] | null;
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
+  saved: RunState["saved"] | null; // with several places
   log: LogEntry[]; // newest first
 };
 

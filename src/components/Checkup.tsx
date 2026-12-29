@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
-import { cloudName, needsTemp } from "@/lib/steps";
+import { placesOf } from "@/lib/places";
+import { cloudName, needsTemp, signsIn } from "@/lib/steps";
 import { check } from "./check";
 import { exe } from "./me";
 import styles from "./Backups.module.css";
@@ -9,8 +10,8 @@ import styles from "./Backups.module.css";
 export type Checked = { of: string; problems: string[] | null }; // null: still testing
 
 // The saved settings that can be tested. Empty ones are left out.
-function settings(job: JobView): { text: string; use: CheckUse; value: string }[] {
-  const all: [string, CheckUse, string | undefined][] = job.type === "forgejo" || job.type === "gitlab" ? [
+function settings(job: JobView): { text: string; use: CheckUse; value: string; place?: string }[] {
+  const all: [text: string, use: CheckUse, value: string | undefined, place?: string][] = job.type === "forgejo" || job.type === "gitlab" ? [
     ["서버 연결", "remote", job.draft ? "" : `${job.via} ${job.container} ${job.host} ${job.port} ${job.keyFile} ${job.remotePath} ${job.service}`],
   ] : job.type === "svn" ? [
     [`${exe("svnadmin")} 위치`, "svnadmin", job.program],
@@ -30,11 +31,14 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string }[
     ["서비스 이름", "service", job.service],
     ["상태 확인 주소", "health", job.healthUrl],
   ];
-  all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []), ...(job.drive?.s3
-    ? [[`${cloudName(job.drive)} 연결`, "s3", job.drive.hasSecret ? JSON.stringify(job.drive.s3) : ""]] : job.drive
-    ? [["클라이언트 ID와 보안 비밀", "client", job.drive.clientId], ["구글 드라이브 저장 폴더 주소", "drive", job.drive.folder]]
-    : [["백업 파일 폴더", "save", job.dest]]) as typeof all);
-  return all.flatMap(([text, use, value]) => (value ? [{ text, use, value }] : []));
+  all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []));
+  const places = placesOf(job);
+  const many = places.length > 1;
+  all.push(...places.flatMap(({ id, dest, drive }, i) => (drive?.s3
+    ? [[`${cloudName(drive)} 연결`, "s3", drive.hasSecret ? JSON.stringify(drive.s3) : ""]] : drive
+    ? [["클라이언트 ID와 보안 비밀", "client", drive.clientId], ["구글 드라이브 저장 폴더 주소", "drive", drive.folder]]
+    : [["백업 파일 폴더", "save", dest]]).map(([text, use, value]): (typeof all)[number] => [many ? `저장 위치 ${i + 1} ${text}` : text!, use as CheckUse, value, id])));
+  return all.flatMap(([text, use, value, place]) => (value ? [{ text, use, value, place }] : []));
 }
 
 // The settings of a draft that are still empty, by the names they have in the form.
@@ -52,11 +56,11 @@ function missing(job: JobView): string[] {
     ...(needsTemp(job) ? [["중간 저장 폴더", job.tempDir]] as [string, unknown][] : []),
     ...(job.time === undefined ? [] : [["백업 파일 이름", job.prefix]] as [string, unknown][]),
     ...(job.type === "gitea" || job.type === "perforce" ? [["서비스 이름", job.service]] as [string, unknown][] : []),
-    ...(job.drive?.s3
-      ? [[`${cloudName(job.drive)}에 저장할 곳`, job.drive.s3.bucket && (job.drive.s3.region || job.drive.s3.kind === "azure")], [`${cloudName(job.drive)}의 키`, job.drive.s3.accessKey && job.drive.hasSecret]] as [string, unknown][] : job.drive
-      ? [["클라이언트 ID", job.drive.clientId], ["클라이언트 보안 비밀", job.drive.hasSecret], ["구글 드라이브 저장 폴더 주소", job.drive.folder], ...(job.drive.split ? [["압축 파일 하나당 최대 용량", job.drive.splitGb]] : [])] as [string, unknown][]
-      : [["백업 파일 폴더", job.dest]] as [string, unknown][]),
-    ...(job.method === "sync" && job.gone === "trash" && (!job.drive || job.drive.s3) ? [["보관할 날수", job.goneDays]] as [string, unknown][] : []),
+    ...placesOf(job).flatMap(({ dest, drive }, i, places) => ((drive?.s3
+      ? [[`${cloudName(drive)}에 저장할 곳`, drive.folder && (drive.s3.region || drive.s3.kind === "azure" || signsIn(drive.s3))], [`${cloudName(drive)}의 키`, drive.s3.accessKey && (drive.hasSecret || signsIn(drive.s3))]] : drive
+      ? [["클라이언트 ID", drive.clientId], ["클라이언트 보안 비밀", drive.hasSecret], ["구글 드라이브 저장 폴더 주소", drive.folder], ...(drive.split ? [["압축 파일 하나당 최대 용량", drive.splitGb]] : [])]
+      : [["백업 파일 폴더", dest]]) as [string, unknown][]).map(([text, value]): [string, unknown] => [places.length > 1 ? `저장 위치 ${i + 1} ${text}` : text, value])),
+    ...(job.method === "sync" && job.gone === "trash" && placesOf(job).some(({ drive }) => !drive || drive.s3) ? [["보관할 날수", job.goneDays]] as [string, unknown][] : []),
     // These start filled in, so they can only be empty once the form was saved.
     ...(job.time === undefined ? [] : [["백업 파일 최대 보관 개수", job.keep], ["백업 주기", job.weekdays ? job.weekdays.length : job.days], ["백업 시작 시각", job.time], ["다시 할 간격", job.retryMinutes]] as [string, unknown][]),
   ];
@@ -65,7 +69,7 @@ function missing(job: JobView): string[] {
 
 // Tests the saved settings once when the page opens, and again only when they change. Waits for a running backup, which keeps the server off.
 export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean; onChecked: (id: string, checked: Checked) => void }) {
-  const now = JSON.stringify([settings(job), job.drive?.connection]);
+  const now = JSON.stringify([settings(job), placesOf(job).map((p) => p.drive?.connection ?? null)]);
   const asked = useRef("");
   useEffect(() => {
     if (busy || asked.current === now) return;
@@ -73,8 +77,8 @@ export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean;
     const [list] = JSON.parse(now) as [ReturnType<typeof settings>];
     if (!list.length) return onChecked(job.id, { of: "", problems: [] });
     onChecked(job.id, { of: now, problems: null });
-    Promise.all(list.map(async ({ text, use, value }) => {
-      const { good, text: said } = await check({ value, use, job: job.id, clientId: use === "client" ? value : undefined });
+    Promise.all(list.map(async ({ text, use, value, place }) => {
+      const { good, text: said } = await check({ value, use, job: job.id, place, clientId: use === "client" ? value : undefined });
       return good ? [] : [`${text}: ${said}`];
     })).then((found) => { if (asked.current === now) onChecked(job.id, { of: now, problems: found.flat() }); });
   }, [now, busy, job.id, onChecked]);

@@ -7,6 +7,7 @@ import * as z from "zod";
 import { list } from "../lib/engine";
 import { keyLevel } from "../lib/login";
 import { speaker } from "../lib/notify-words";
+import { placesOf } from "../lib/places";
 import { cloudName, offOf, stepEntry, steps } from "../lib/steps";
 import { read, readHistory } from "../lib/store";
 import type { JobView, LogEntry } from "../lib/types";
@@ -55,7 +56,7 @@ function build(level: "view" | "edit") {
   tool("get_backup", "One backup in detail: state, where it reads and saves, its steps and the latest results.", which, LOOKS, async ({ backup }, say) => {
     const j = await find(backup);
     return {
-      ...brief(say, j), source: j.source || j.host || j.container, saves: j.drive ? say(cloudName(j.drive)) : j.dest, method: j.method, keep: j.keep, fileName: j.prefix, afterFailure: j.wait ? "wait" : "retry", retryMinutes: j.retryMinutes, stopsServer: !!offOf(j),
+      ...brief(say, j), source: j.source || j.host || j.container, saves: placesOf(j).map((p) => (p.drive ? say(cloudName(p.drive)) : p.dest)).join(", "), method: j.method, keep: j.keep, fileName: j.prefix, afterFailure: j.wait ? "wait" : "retry", retryMinutes: j.retryMinutes, stopsServer: !!offOf(j),
       ...(j.type === "folder" && { skip: j.skip ?? [], updateFirst: !!j.latest }),
       schedule: { time: j.time, everyDays: j.days, weekdays: j.weekdays }, steps: steps(j).map((s) => ({ name: say(s.name), about: say(s.about) })), latest: j.log.map((e) => entry(say, e)),
     };

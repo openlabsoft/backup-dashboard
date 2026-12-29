@@ -1,6 +1,6 @@
 import type { CheckUse } from "@/lib/types";
 
-type Question = { value: string; use: CheckUse; open?: boolean; job?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
+type Question = { value: string; use: CheckUse; open?: boolean; job?: string; place?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 // Asks the program to test one setting. Nothing is saved.
 export async function check(question: Question): Promise<{ good: boolean; text: string }> {

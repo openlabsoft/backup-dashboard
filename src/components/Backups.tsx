@@ -3,6 +3,7 @@ import type { JobStatus, JobType, JobView } from "@/lib/types";
 import Activity from "./Activity";
 import Add from "./Add";
 import { ask, Unreachable } from "./ask";
+import { placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
 import { check } from "./check";
 import type { Checked } from "./Checkup";
@@ -146,8 +147,8 @@ export default function Backups() {
   // Something was pressed on a card that still has empty settings.
   const [hint, setHint] = useState<(Hint & { id: string }) | null>(null);
   // Shows a folder of a backup in a window on this PC.
-  async function openPlace(job: JobView, which: Place) {
-    const folder = { save: job.dest, source: job.source, temp: job.tempDir ?? "" }[which];
+  async function openPlace(job: JobView, which: Place, at: string) {
+    const folder = { save: at, source: job.source, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true });
     if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
   }
@@ -175,7 +176,7 @@ export default function Backups() {
       key={editing.id}
       job={editing}
       lender={jobs?.filter((j) => j.id !== editing.id && j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
-      connection={editingNow?.drive?.connection}
+      connections={Object.fromEntries(placesOf(editingNow ?? editing).map((p) => [p.id, p.drive?.connection]))}
       locked={running(editingNow?.status)}
       onClose={hide}
       onSave={async (values) => {
@@ -232,7 +233,7 @@ export default function Backups() {
               onSettings={() => show(here ? editing : job)}
               onFold={(pressed) => fold(job.id, here, pressed)}
               onNeeds={(what) => setHint({ id: job.id, text: `설정에 빈칸이 있어서 ${what} 수 없음`, draft: true })}
-              onPlace={(which) => void openPlace(job, which)}
+              onPlace={(which, at) => void openPlace(job, which, at)}
               onTell={(what) => setTelling({ what, job })}
               onRemove={() => void remove(job.id)}
             />
