@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Drive, Job, JobType } from "@/lib/types";
+import type { Drive, Job } from "@/lib/types";
 import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
@@ -21,9 +21,8 @@ const source = () => ({
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
 });
 
-// Where a page saves to: a folder ("folder"), Google Drive ("drive") or one of the others; files: as a folder, file by file.
-export type Place = { store: string; files: boolean };
-const asFilesOf = (type: JobType, method: string | undefined, files: boolean) => onlyFiles({ type, method: method as Job["method"] }) || (method === "copy" && files);
+// Where a page saves to: a folder ("folder"), Google Drive ("drive") or one of the others.
+export type Place = { store: string };
 
 type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; connection?: Drive["connection"]; place: Place; onPlace: (place: Place) => void; onAll: () => void; onFilled: () => void };
 
@@ -32,7 +31,6 @@ export default function Page({ job, lender, method, untouched, connection, place
   const { type } = job;
   const page = useRef<HTMLDivElement>(null);
   const drive = place.store !== "folder";
-  const asFiles = asFilesOf(type, method, place.files);
   const [from, setFrom] = useState(job.source); // what is to be backed up, as typed now
   const all = <button type="button" onClick={onAll}>모두 테스트</button>;
   const named = method !== "copy" && method !== "hotcopy" && method !== "sync"; // a folder that is copied as it is makes no file that has a name
@@ -60,11 +58,10 @@ export default function Page({ job, lender, method, untouched, connection, place
   }
   useEffect(() => () => clearTimeout(wait.current), []);
 
-  // Used only while a backup runs. It stands above the way of uploading: where that choice makes it needless, its place stays, so that nothing moves.
-  const needed = needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined });
-  const keeps = drive && method === "copy";
+  // Used only while a backup runs.
+  const needed = needsTemp({ type, method: method as Job["method"], drive: drive ? { files: onlyFiles({ type, method: method as Job["method"] }) } : undefined });
   const temp = (
-    <div hidden={!needed && !keeps} data-off={!needed} inert={!needed}>
+    <div hidden={!needed}>
       <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
     </div>
   );
@@ -98,7 +95,7 @@ export default function Page({ job, lender, method, untouched, connection, place
           </>
         )}
       </div>
-      <Storage job={job} lender={lender} method={method ?? ""} connection={connection} temp={temp} onDrive={(store) => onPlace({ ...place, store })} onFiles={(files) => onPlace({ ...place, files })} />
+      <Storage job={job} lender={lender} method={method ?? ""} connection={connection} temp={temp} onDrive={(store) => onPlace({ store })} />
     </div>
   );
 }

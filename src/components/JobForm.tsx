@@ -6,7 +6,7 @@ import Bubble from "./Bubble";
 import { Sign } from "./Icon";
 import Schedule from "./Schedule";
 import Page, { type Place } from "./Page";
-import { startsAsFiles, startsOnDrive } from "./Storage";
+import { startsOnDrive } from "./Storage";
 import styles from "./Backups.module.css";
 
 type Props = { job: Job; lender?: Drive; connection?: Drive["connection"]; locked?: boolean; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void> };
@@ -20,7 +20,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || (type === "folder" && !untouched ? "copy" : firstForm(type)!));
   const method = sync ? "sync" : shape;
   const pages = formsOf(type);
-  const start: Place = { store: job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"), files: startsAsFiles(job) };
+  const start: Place = { store: job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder") };
   const [places, setPlaces] = useState<Record<string, Place>>({}); // where each page saves to
   const placeOf = (way?: string) => places[way ?? ""] ?? start;
   const { store } = placeOf(shape);

@@ -41,7 +41,7 @@ const whileOff = (server: string, work: Step[], answers = true): Step[] => [
 type Kind = Pick<Job, "type" | "method">;
 const checkpoints = ({ type, method }: Kind) => type === "perforce" && (method ?? "checkpoint") === "checkpoint";
 // In Google Drive: what is more than one file by nature stays one folder there for each backup.
-export const onlyFiles = (job: Kind) => job.type === "gitlab" || (job.type === "svn" && job.method !== "dump") || job.method === "sync";
+export const onlyFiles = (job: Kind) => job.type === "gitlab" || (job.type === "svn" && job.method !== "dump") || job.method === "sync" || job.method === "copy";
 // Several files that go up as one: they are made first and packed then, so there is room needed for both.
 export const packsTwice = (job: Kind & { drive?: { files?: boolean } }) => !!job.drive && !job.drive.files && (checkpoints(job) || (job.type === "svn" && job.method === "dump"));
 // Whether it is made on this PC first. A plain folder goes up from where it is.

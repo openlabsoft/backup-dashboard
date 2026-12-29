@@ -32,26 +32,24 @@ function Source({ url, of, word = "열기", onClick }: { url: string; of: string
 const GOOGLE_GUIDE = "https://developers.google.com/workspace/guides/create-credentials#desktop-app";
 const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 보기</a></p>;
 
-// What a new one starts with. A plain folder needs no second copy on this PC when it goes up as it is.
-export const startsAsFiles = (job: Job) => (job.drive ? !!job.drive.files : job.type === "folder");
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 
-const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP 파일 분할", files: "폴더 그대로 올리기" };
+const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP 파일 분할" };
 const ONLY: Record<string, string> = { whole: "ZIP 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
 
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
-export default function Storage({ job, lender, method, connection, temp, onDrive, onFiles }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; temp: React.ReactNode; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
+export default function Storage({ job, lender, method, connection, temp, onDrive }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; temp: React.ReactNode; onDrive: (to: string) => void }) {
   const id = useId();
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const { type } = job;
   const lent = !saved?.hasSecret && !lender?.s3 && lender; // another card has them already
   const [storage, setStorage] = useState<string>(s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
-  const [chosen, setChosen] = useState(startsAsFiles(job) ? "files" : job.drive?.split ? "split" : "whole");
+  const [chosen, setChosen] = useState(job.drive?.split ? "split" : "whole");
   const only = onlyFiles({ type, method: method as Job["method"] });
-  const upload = only ? "files" : (chosen === "files" && method !== "copy") || (chosen === "split" && storage !== "drive") ? "whole" : chosen; // only a folder can go up as a folder
+  const upload = only ? "files" : storage === "drive" ? chosen : "whole";
   const split = upload === "split";
-  const ways = [...(only ? [] : ["whole"]), ...(!only && storage === "drive" ? ["split"] : []), ...(method === "copy" || only ? ["files"] : [])];
+  const ways = only ? ["files"] : storage === "drive" ? ["whole", "split"] : ["whole"];
   const [edits, setEdits] = useState(0); // of the client ID and secret, which are tested as a pair
   const drive = storage === "drive";
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
@@ -127,7 +125,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       <div className={styles.pair}>
         {/* With only one way there is nothing to choose: it is told in one line. */}
         {ways.length === 1 ? <p>{ONLY[upload]}<input type="hidden" name="upload" value={upload} /></p> : <label>올리는 방법
-            <select name="upload" value={upload} onChange={(e) => { setChosen(e.target.value); onFiles(e.target.value === "files"); }}>
+            <select name="upload" value={upload} onChange={(e) => setChosen(e.target.value)}>
               {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
             </select>
           </label>}
