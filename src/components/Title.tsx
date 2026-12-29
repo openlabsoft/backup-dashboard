@@ -2,9 +2,10 @@ import { useRef } from "react";
 import { tr } from "@/i18n";
 import styles from "./Backups.module.css";
 import { useNowAndThen } from "./now-and-then";
+import Ring from "./Ring";
 
 // Now and then a wave goes through the letters, like a scale played on them, and another time a wave of colour.
-export default function Title() {
+export default function Title({ busy }: { busy?: boolean }) {
   const text = tr("백업 대시보드");
   const title = useRef<HTMLHeadingElement>(null);
   const it = () => (title.current ? [title.current] : []);
@@ -13,6 +14,7 @@ export default function Title() {
   return (
     <h1 ref={title} className={styles.tune} aria-label={text}>
       {[...text].map((letter, i) => <span key={i} aria-hidden="true" style={{ "--i": i } as React.CSSProperties}>{letter === " " ? "\u00a0" : letter}</span>)}
+      {busy && <Ring wide />}
     </h1>
   );
 }

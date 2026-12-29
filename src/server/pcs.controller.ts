@@ -5,7 +5,7 @@ import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
 import { firewall, openFirewall } from "../lib/firewall";
 import { isHere, member } from "../lib/login";
-import { admit, forget, invite, join, leave, startPcs, stopPcs, through } from "../lib/pcs";
+import { admit, forget, handOn, invite, join, leave, startPcs, stopPcs, through } from "../lib/pcs";
 
 const OK = { ok: true };
 
@@ -63,7 +63,11 @@ export class PcsController {
   @All("pc/:id/*path")
   async there(@Req() req: Request, @Res() res: Response, @Param("id") id: string) {
     const url = req.originalUrl.replace(/^\/api\/pc\/[^/]+/i, "");
-    const { status, body } = await through(id, member(req)!.level, req.method, url, req.body);
+    const { level } = member(req)!;
+    // Google comes back to the PC in front of the person, which is this one.
+    const connects = req.method === "POST" && /^\/api\/jobs\/[\w-]+\/connect\/?$/i.test(url);
+    const { status, body } = await through(id, level, req.method, url, connects ? { ...req.body, port: req.headers.host?.split(":")[1] ?? "80" } : req.body);
+    if (connects && status < 400) handOn(id, level, (body as { url?: unknown } | null)?.url);
     res.status(status).json(body);
   }
 }

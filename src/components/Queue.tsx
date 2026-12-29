@@ -77,7 +77,7 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
     <section ref={frame} data-tour="queue" className={`${styles.queue} ${pcOf ? styles.several : ""}`} aria-labelledby="queue-title">
       <header className={styles.band}>
         <span className={styles.sign}><Sign of="queue" /></span>
-        <h2 id="queue-title">백업 큐</h2>
+        <h2 id="queue-title">백업 일정</h2>
         {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
         {next && <p>{next.state === "next" ? <>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</> : <>{WORD[next.state]} <b>{nameOf(next.job)}</b></>}</p>}
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
@@ -101,7 +101,7 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
       </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div>}
       {said && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
-        <Popup title={`백업 큐 (앞으로 ${LIST}일)`} sign="queue" onClose={() => setOpen(false)}>
+        <Popup title={`백업 일정 (앞으로 ${LIST}일)`} sign="queue" onClose={() => setOpen(false)}>
             {!all.length && <p className={form.nothing}>예정된 백업 없음</p>}
             <ol className={styles.list}>
               {full.map(({ day, n, list }) => (

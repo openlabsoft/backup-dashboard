@@ -173,6 +173,24 @@ export function through(id: string, level: Level, method: string, url: string, b
   });
 }
 
+// Google's sign-in for a backup on another PC, done in the browser here. It comes back to this PC, by the state in its address.
+const HELD = 10 * 60 * 1000;
+const signing = new Map<string, { pc: string; level: Level; at: number }>();
+export function handOn(pc: string, level: Level, url: unknown) {
+  const state = typeof url === "string" && URL.canParse(url) ? new URL(url).searchParams.get("state") : null;
+  for (const [key, one] of signing) if (Date.now() - one.at > HELD) signing.delete(key);
+  if (state) signing.set(state, { pc, level, at: Date.now() });
+}
+// Hands what Google said to the PC it is for. False: it is for this one.
+export async function handed(query: URLSearchParams): Promise<boolean> {
+  const state = query.get("state") ?? "", one = signing.get(state);
+  if (!one) return false;
+  signing.delete(state);
+  const { status, body } = await through(one.pc, one.level, "POST", "/api/jobs/connected", { query: query.toString() });
+  if (status >= 400) throw new Error((body as { error?: string } | null)?.error ?? "연결 실패");
+  return true;
+}
+
 // The text for the other PCs. It stays the same, for as many as there are.
 export async function invite(host?: string): Promise<string> {
   if (!isOpen()) throw new Error("\"다른 기기에서 열기\"가 꺼져 있어 연결 불가. 대시보드 설정 > 로그인");
@@ -258,7 +276,6 @@ async function obey(line: Sealed, { do: did, method, url, level, body }: Order) 
     const to = new URL(url, base); // as it will really be asked for
     const path = decodeURIComponent(to.pathname).toLowerCase().replace(/\/+$/, "");
     if (to.origin !== base || !MAY.test(path) || path.includes("..") || path.includes("//")) return answer(403, { error: "다른 PC에서는 사용 불가" });
-    if (path.endsWith("/connect")) return answer(403, { error: "구글 연결은 그 PC의 화면에서만 가능" });
     const look = method === "GET" || method === "HEAD";
     // Through the same door as everybody else: the level is looked at there.
     const r = await fetch(to, { method, headers: { ...INSIDE, "x-backup-level": level, "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });

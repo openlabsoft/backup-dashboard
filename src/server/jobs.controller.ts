@@ -4,7 +4,7 @@ import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
 import { FIRST, fileOf } from "../lib/steps";
-import { beginLogin } from "../lib/google";
+import { beginLogin, finishLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
 import { placed, placesOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
@@ -223,7 +223,16 @@ export class JobsController {
   async connect(@Param("id") id: string, @Headers("host") host: string, @Body() body: Record<string, unknown> = {}) {
     const job = await find(id), at = text(body.place) || undefined;
     if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
-    return { url: beginLogin(placed(job, at), at, host.split(":")[1] ?? "80") };
+    const port = text(body.port); // of the PC in front of the person, when that is another one
+    return { url: beginLogin(placed(job, at), at, /^\d{1,5}$/.test(port) ? port : host.split(":")[1] ?? "80") };
+  }
+
+  // What Google said there.
+  @Post("connected")
+  @HttpCode(200)
+  async connected(@Body() body: Record<string, unknown> = {}) {
+    await finishLogin(new URLSearchParams(text(body.query)));
+    return OK;
   }
 
   // Where to sign in at OneDrive or Dropbox. Unlike for Google it does not matter from which device.

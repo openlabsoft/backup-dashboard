@@ -3,6 +3,7 @@ import type { Act, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { ago, time } from "./format";
 import { nameOf } from "./kinds";
+import Ring from "./Ring";
 
 const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
 
@@ -51,12 +52,13 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
   const running = jobs.find((j) => j.status === "running");
   const last = acts[0];
   const name = running ? nameOf(running) : last?.name;
-  const what = running ? `백업 중 · ${running.detail}` : last?.text ?? "활동 없음";
+  const what = running ? running.detail : last?.text ?? "활동 없음";
   const tone = running ? `${styles.running} ${styles.busy}` : last ? styles[last.tone] : styles.off;
   return (
     <div className={styles.recent} ref={box}>
       <button type="button" className={styles.activity} title={what} aria-expanded={open} disabled={!last} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
-        <span className={tone}>최근 활동</span>
+        {running && <Ring />}
+        <span className={tone}>{running ? "백업 중" : "최근 활동"}</span>
         {name && <b>{name}</b>}
         <span key={running?.id ?? last?.id} className={`${styles.what} ${styles.fresh}`}>{what}</span>
         {(running || last) && <span className={styles.when}>{running ? "지금" : ago(Date.parse(last.at))}</span>}

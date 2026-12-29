@@ -4,10 +4,12 @@ import { addAct, read, shared, update } from "./store";
 import type { Drive, Job } from "./types";
 import { checkClientId, driveFolderId, text } from "./validate";
 
-// Google's sign-in for desktop programs: the person signs in at Google, which sends a one-time code back to this PC.
+// Google's sign-in for desktop programs: the person signs in at Google, which sends a one-time code back to the PC in front of the person.
+// That can be another one, which looks after this PC: then the code is handed on from there, see pcs.ts. It is worth nothing without the verifier, which stays here.
 const SIGN_IN = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN = "https://oauth2.googleapis.com/token";
-export const DRIVE = "https://www.googleapis.com/drive/v3";
+const TEST = process.env.BACKUP_GOOGLE_ENDPOINT; // another server, for tests
+const TOKEN = `${TEST ?? "https://oauth2.googleapis.com"}/token`;
+export const DRIVE = `${TEST ?? "https://www.googleapis.com"}/drive/v3`;
 const LOGIN_TIME = 10 * 60 * 1000;
 
 // The whole drive: with less, Google does not let a program into a folder the person made.

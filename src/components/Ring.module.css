@@ -1,0 +1,7 @@
+/* Only the edge is seen of a disc that turns behind it; turning is the cheapest thing to animate. */
+.ring { position: absolute; inset: -1px; padding: 2px; overflow: hidden; border-radius: 99px; pointer-events: none; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: come 0.4s both; }
+.ring::before { content: ""; position: absolute; left: 50%; top: 50%; width: 110%; aspect-ratio: 1; background: conic-gradient(color-mix(in srgb, var(--accent) 22%, transparent), var(--accent) 12%, #f2895a 20%, color-mix(in srgb, var(--accent) 22%, transparent) 30% 50%, var(--accent) 62%, #3f8fd6 70%, color-mix(in srgb, var(--accent) 22%, transparent) 80%); translate: -50% -50%; animation: turn 3.6s linear infinite; }
+.wide { inset: -5px -9px; padding: 3px; border-radius: 16px; }
+@keyframes turn { to { rotate: 1turn; } }
+@keyframes come { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ring::before { animation: none; } }
