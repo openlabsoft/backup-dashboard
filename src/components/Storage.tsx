@@ -8,6 +8,7 @@ import { Choose, Region } from "./Choose";
 import { Sign } from "./Icon";
 import { BUCKETS } from "./places";
 import SignAt from "./SignAt";
+import About from "./About";
 import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
@@ -71,7 +72,7 @@ function explain(type: JobType, method: string, upload: string, bucket = false):
 }
 
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
-export default function Storage({ job, lender, method, connection, onDrive, onFiles }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
+export default function Storage({ job, lender, method, connection, onDrive, onFiles, children }: { children?: React.ReactNode; job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onDrive: (to: string) => void; onFiles: (on: boolean) => void }) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const { type } = job;
@@ -142,7 +143,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
       </div>
       {/* Every kind has fields of its own; another one starts empty. */}
       {kind && <div className={styles.fields} key={kind}>
-        <div className={styles.about}><p>{CLOUDS[kind]}란?</p><ul>{asks.about.map((line) => <li key={line}>{line}</li>)}</ul><Guide url={asks.guide} /></div>
+        <About title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{asks.about.map((line) => <li key={line}>{line}</li>)}</ul><Guide url={asks.guide} /></About>
         {asks.region && <label><Caption text={asks.region.text} example={asks.region.example} />{asks.region.list ? <Region list={asks.region.list} saved={kept?.region} /> : <input name="s3Region" defaultValue={kept?.region} autoComplete="off" spellCheck={false} />}</label>}
         <div className={styles.field}>
           <div className={styles.head}><label htmlFor="s3-access"><Caption text={asks.access} example={asks.example ?? ""} /></label>{!asks.secret && <Source url={asks.url} of={asks.access} word="앱 만드는 곳" />}</div>
@@ -167,13 +168,13 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
             {(method === "copy" || only) && <option value="files">폴더 그대로 올리기 (압축도 묶기도 안 함)</option>}
           </select>
         </label>
-        <div className={styles.about} aria-live="polite">
-          <p>{WAYS[upload]}란?</p>
+        <About title={`${WAYS[upload]}란?`}>
           <ul>{explain(type, method, upload, !!kind).map((line) => <li key={line}>{inCloud(line, cloud)}</li>)}</ul>
-        </div>
+        </About>
         <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={5000} defaultValue={job.drive?.split ? job.drive.splitGb : 10} disabled={!split} /></label>
       </div>
       </div>
+      {children}
     </div>
   );
 }

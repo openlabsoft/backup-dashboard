@@ -22,7 +22,7 @@ type Turn = { job: JobView; at: number; state: State };
 function turns(job: JobView, now: number, until: number): Turn[] {
   if (job.draft) return [];
   const today = new Date(now).toDateString();
-  const all: Turn[] = job.log.filter((e) => new Date(e.at).toDateString() === today).map((e) => ({ job, at: Date.parse(e.at), state: e.ok ? "ok" : e.cancelled ? "off" : "failed" }));
+  const all: Turn[] = job.log.filter((e) => !e.cancelled && new Date(e.at).toDateString() === today).map((e) => ({ job, at: Date.parse(e.at), state: e.ok ? "ok" : "failed" })); // what somebody cancelled is only in the log
   const busy = job.status === "running" || job.status === "queued";
   if (busy) all.push({ job, at: now, state: job.status === "running" ? "running" : "queued" });
   if (!job.enabled || !job.next) return all;

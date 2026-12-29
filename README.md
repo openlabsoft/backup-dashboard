@@ -200,13 +200,13 @@ Choose the place for each backup by itself.
 
 ## What is backed up
 
-You choose how many to keep and what the backup files look like, with the same names for every kind: a **dump** made by the server's own tool, the **folder as it is**, or a **zipped folder**.
+You choose how many to keep and what the backup files look like, with the same names for every kind: a **dump** made by the server's own tool, a **zipped folder**, or the **folder as it is**.
 
-| Kind | Dump | Folder as it is | Zipped folder |
+| Kind | Dump | Zipped folder | Folder as it is |
 |---|---|---|---|
-| Folder | | recommended | yes |
+| Folder | | yes | recommended |
 | Perforce | checkpoint, recommended | yes | yes |
-| SVN | `svnadmin dump`, recommended | yes | |
+| SVN | `svnadmin dump`, recommended | | yes |
 | Gitea | `gitea dump`, recommended | yes | yes |
 | Forgejo | `forgejo dump` | | |
 | GitLab | `gitlab-backup` with settings and secrets | | |
@@ -271,4 +271,4 @@ React and Vite in `src/components`, NestJS in `src/server`, the backups themselv
 
 ---
 
-<sub>This is a beta. Some parts have been tested a lot, others only a little; Windows is the most used, Linux was tested with trial backups, macOS has not been tried on a real Mac yet; Amazon S3, Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2 were tested only with test servers, and the Slack, Discord, Telegram and Teams notices have not yet been tried with the real services. Before you rely on it, do a test run and restore one backup to be sure. If a feature does not work for you, you are welcome to ask an AI such as Claude to fix it in your copy. We would be grateful for your feedback too: press Report a problem at the top of the dashboard or open an [issue](https://github.com/openlabsoft/backup-dashboard/issues). The marks of the storage services come from [Simple Icons](https://simpleicons.org); the trademarks belong to their owners.</sub>
+<sub>**Beta version.** macOS and the clouds other than Google Drive have only just been added. As with every backup program, do a test run first and restore one backup, so that you know how it goes. Ideas and questions are welcome: press Report a problem at the top of the dashboard or open an [issue](https://github.com/openlabsoft/backup-dashboard/issues). The marks of the storage services come from [Simple Icons](https://simpleicons.org); the trademarks belong to their owners.</sub>

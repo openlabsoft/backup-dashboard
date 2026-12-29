@@ -1,6 +1,7 @@
 import type { JobStatus, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { type Checked, CheckMark } from "./Checkup";
+import { language } from "@/i18n";
 import { bytes, time, took } from "./format";
 import Icon from "./Icon";
 import { TYPE_NAME } from "./JobForm";
@@ -13,13 +14,24 @@ const STATUS: Record<JobStatus, { text: string; tone: string }> = {
   running: { text: "백업 중", tone: `${styles.running} ${styles.busy}` },
   ok: { text: "성공", tone: styles.ok },
   failed: { text: "실패", tone: styles.failed },
-  cancelled: { text: "취소됨", tone: styles.off },
+  cancelled: { text: "대기 중", tone: styles.running }, // somebody stopped it: nothing is wrong, see last()
   retry: { text: "다시 시도 예정", tone: styles.failed },
   late: { text: "밀림", tone: styles.failed },
   off: { text: "꺼짐", tone: styles.off },
   disconnected: { text: "연결 안 됨", tone: styles.failed },
   space: { text: "공간 부족", tone: styles.failed },
 };
+
+const day = (iso: string) => new Date(iso).toLocaleDateString(language, { month: language === "ko" ? "long" : "short", day: "numeric" });
+
+// How the last one went, with its day. One that was cancelled does not count: then it is the one before that worked.
+function last(job: JobView, short: boolean): { text: string; tone: string } {
+  const { status, lastSuccess } = job;
+  if ((status === "ok" || status === "cancelled") && lastSuccess) return { text: short ? "성공" : `마지막 백업 ${day(lastSuccess)} 성공`, tone: styles.ok };
+  const failed = (status === "failed" || status === "retry") && !short && job.log.find((e) => !e.ok && !e.cancelled);
+  if (failed) return { text: status === "retry" ? `마지막 백업 ${day(failed.at)} 실패, 곧 다시 합니다` : `마지막 백업 ${day(failed.at)} 실패`, tone: styles.failed };
+  return STATUS[status];
+}
 
 // How the backups stand, in one line right under the buttons.
 export function Info({ job }: { job: JobView }) {
@@ -40,6 +52,7 @@ export function Info({ job }: { job: JobView }) {
 export function Heading({ job, checked, short }: { job: JobView; checked?: Checked; short: boolean }) {
   // A wrong setting comes before how the last backup went.
   const wrong = !!checked?.problems?.length && job.status !== "running" && job.status !== "queued";
+  const shown = last(job, short);
   return (
     <>
       <span className={styles.icon}>
@@ -52,7 +65,7 @@ export function Heading({ job, checked, short }: { job: JobView; checked?: Check
         {job.name && job.name !== TYPE_NAME[job.type] && <p className={styles.soft}>{TYPE_NAME[job.type]}</p>}
       </div>
       {/* A draft says so with the mark on its corner. */}
-      {!job.draft && <p className={`${styles.pill} ${wrong ? styles.failed : STATUS[job.status].tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "시험 중" : job.status === "queued" && job.calm ? "예약됨" : STATUS[job.status].text}</p>}
+      {!job.draft && <p className={`${styles.pill} ${wrong ? styles.failed : shown.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "시험 중" : job.status === "queued" && job.calm ? "예약됨" : shown.text}</p>}
       {!job.draft && !short && <CheckMark checked={checked} />}
     </>
   );

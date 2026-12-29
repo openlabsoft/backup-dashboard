@@ -7,6 +7,9 @@ import ServiceField from "./ServiceField";
 import Remote from "./Remote";
 import Gone from "./Gone";
 import { firstForm, Form, Keeping, updates } from "./Method";
+import About from "./About";
+import Bubble from "./Bubble";
+import { Sign } from "./Icon";
 import { Finder } from "./Finder";
 import { exe, forPc, me } from "./me";
 import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
@@ -63,6 +66,14 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
     }
   }
 
+  // Closing does not throw away what was changed without a word: it asks first.
+  const top = useRef<HTMLElement>(null);
+  const before = useRef("");
+  const [asks, setAsks] = useState(false);
+  const filled = () => JSON.stringify([...new FormData(form.current!)]);
+  useEffect(() => { before.current = filled(); }, []);
+  const leave = () => (locked || filled() === before.current ? onClose() : setAsks(!asks));
+
   // Presses the test button of every field in sight; each shows its own result.
   function testAll(blanks: boolean) {
     for (const button of form.current!.querySelectorAll<HTMLButtonElement>("button[data-test]")) {
@@ -88,19 +99,30 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   return (
     <section className={styles.form} aria-labelledby="form-title">
       <form onSubmit={submit} ref={form}>
+        <header ref={top} className={styles.cap}>
+          <Sign of="settings" />
+          <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
+          <button type="button" data-close aria-expanded={asks} onClick={leave}><Sign of="close" />닫기</button>
+        </header>
+        {asks && (
+          <Bubble frame={top} onClose={() => setAsks(false)}>
+            <div className={styles.sure}>
+              <b>바꾼 내용을 저장할까요?</b>
+              <p>아직 저장하지 않았습니다.</p>
+              <div>
+                <button type="button" onClick={onClose}>저장 안 함</button>
+                <button type="button" className={styles.primary} onClick={() => { setAsks(false); form.current!.requestSubmit(); }}>저장</button>
+              </div>
+            </div>
+          </Bubble>
+        )}
         {locked && <p className={styles.locked} role="status">백업 중에는 설정을 바꿀 수 없습니다.</p>}
         <fieldset className={styles.lock} disabled={locked}>
-        <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
-        {/* The same parts in the same order for every kind, each with a title. How many are kept and when it runs come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
+        {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <div className={`${styles.group} ${styles.lead}`}>
-          <h3>몇 개 보관할까요?</h3>
+          <h3>언제, 몇 개 백업할까요?</h3>
           {job.method === "sync" && <Keeping one={sync} onOne={setSync} />}
           {sync && <Gone job={job} drive={store === "drive"} />}
-          <label hidden={sync}>백업 파일 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
-          <p className={styles.soft} hidden={sync}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
-        </div>
-        <div className={`${styles.group} ${styles.lead}`}>
-          <h3>언제 백업할까요?</h3>
           <div className={styles.across}>
             <label>백업 주기
               <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
@@ -109,6 +131,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
               </select>
             </label>
             <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
+            <label hidden={sync}>백업 파일 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
             <label>실패하면 다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
           </div>
           {/* Both are always there, one on the other, so that nothing below moves when the other is chosen. */}
@@ -121,21 +144,19 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
               ))}
             </fieldset>
           </div>
+          <p className={styles.soft} hidden={sync}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
         </div>
         {/* Up here because the rest of the form follows from it. */}
         <div className={`${styles.group} ${styles.lead}`}>
-          <h3>백업 파일 양식은 무엇으로 할까요?</h3>
+          <h3>백업 파일은 어떻게 만들까요?</h3>
           <Form type={type} form={shape} one={sync} onForm={setShape} />
           <input type="hidden" name="method" value={method ?? ""} />
-        </div>
-        <div className={styles.group}>
-          <h3>이름은 무엇으로 할까요?</h3>
-          <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
           {/* One folder on a disk that is kept in step has a name of its own. */}
           <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜가 붙습니다. 예: ${job.prefix || type}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
         </div>
         <div className={styles.group}>
           <h3>무엇을 백업할까요?</h3>
+          <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
           {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={!!untouched} onFilled={tested}>{all}</Finder> : <div className={styles.right}>{all}</div>}
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
           {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
@@ -159,22 +180,22 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             </>
           )}
         </div>
-        <div hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
-          <div className={styles.group}>
-            <h3>중간 저장은 어디에 할까요?</h3>
-            <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
-            <div className={styles.about}>
-              <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
-              <ul>
-                <li>폴더가 없으면 백업을 시작할 때 저절로 만듭니다. 없는 드라이브는 만들지 못합니다.</li>
-                <li>실패하거나 취소해도 지웁니다. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 지웁니다.</li>
-                <li>이 프로그램이 만든 것만 지웁니다. 이 폴더와 안에 있던 다른 파일, 원본은 그대로 둡니다.</li>
-                <li>백업 하나가 통째로 들어갈 만큼 빈 공간이 있어야 합니다.</li>
-              </ul>
+        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setStore} onFiles={setFiles}>
+          <div hidden={!needsTemp({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined })}>
+            <div className={styles.pair}>
+              <CheckField name="tempDir" text="중간 저장 폴더" example={forPc("예: D:\\중간저장", "예: /var/tmp/backup")} defaultValue={job.tempDir} use="save" />
+              <About title="중간 저장 폴더란?">
+                <p>백업하는 동안만 쓰는 자리입니다. {drive ? "다 올리고 나면" : "저장할 위치로 다 복사하고 나면"} 여기 만든 파일을 지웁니다.</p>
+                <ul>
+                  <li>폴더가 없으면 백업을 시작할 때 저절로 만듭니다. 없는 드라이브는 만들지 못합니다.</li>
+                  <li>실패하거나 취소해도 지웁니다. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 지웁니다.</li>
+                  <li>이 프로그램이 만든 것만 지웁니다. 이 폴더와 안에 있던 다른 파일, 원본은 그대로 둡니다.</li>
+                  <li>백업 하나가 통째로 들어갈 만큼 빈 공간이 있어야 합니다.</li>
+                </ul>
+              </About>
             </div>
           </div>
-        </div>
-        <Storage job={job} lender={lender} method={method} connection={connection} onDrive={setStore} onFiles={setFiles} />
+        </Storage>
         {notes.length > 0 && <div className={`${styles.about} ${styles.notes}`}><p>알아 두세요</p><ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul></div>}
         </fieldset>
         {error && <p className={styles.alert} role="alert">{error}</p>}

@@ -367,6 +367,14 @@
 .head p { min-width: 0; overflow-wrap: anywhere; }
 .head p:empty { display: none; }
 .about { margin: 0; padding: 11px 15px 12px; border-radius: 10px; background: var(--panel); color: var(--soft); font-size: 0.84rem; line-height: 1.55; }
+/* A line that opens. */
+.about:has(> .asks) { padding: 0; }
+.main .about .asks { display: flex; align-items: center; gap: 7px; width: 100%; padding: 9px 14px; border-radius: inherit; background: none; color: var(--soft); font-size: 0.86rem; font-weight: 600; text-align: start; }
+.main .about .asks:hover:enabled { background: var(--tint); color: var(--accent-strong); }
+.asks span { flex: 1; }
+.asks svg { flex: none; width: 16px; height: 16px; transition: transform 0.2s; }
+.asks[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.tells { padding: 0 15px 10px; }
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -414,8 +422,8 @@
 .explain { display: grid; gap: 6px; }
 .explain h3 { margin-top: 12px; color: var(--accent-strong); font-size: inherit; font-weight: 700; }
 .explain ol { display: grid; gap: 4px; padding-left: 1.6em; }
-.settings > .form { box-shadow: none; font-size: 0.75rem; }
-.settings > .form h2 { font-size: 1rem; }
+.settings > .form { box-shadow: none; font-size: 0.9rem; }
+.settings > .form h2 { font-size: 1.08rem; }
 .unfold { display: grid; animation: unfold 0.3s ease-out; }
 .unfold.fold { animation: fold 0.3s ease-in forwards; }
 /* A little wider than what it holds, so the ring around a focused field is not cut off. */
@@ -423,9 +431,23 @@
 @keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
 @keyframes fold { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unfold, .unfold.fold { animation: none; } }
-.settings { scroll-margin-top: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.settings > .form { padding: 0; }
-.settings .soft { font-size: 0.78rem; }
+/* A box of its own, with a dark title and another background, so that it is not taken for more of the card above it. */
+.settings { scroll-margin-top: 12px; margin-top: 24px; padding: 0 16px 16px; border: 2px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 17%, var(--solid)); overflow: hidden; }
+.settings > .form { padding: 0; border-radius: 0; background: none; }
+.settings .group, .settings .about { background: var(--solid); }
+.settings .group .about { background: var(--well); }
+.cap { display: flex; align-items: center; gap: 10px; margin: 0 -16px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); }
+.cap svg { flex: none; width: 19px; height: 19px; }
+.cap h2 { flex: 1; min-width: 0; }
+.main .cap button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; background: var(--solid); color: var(--accent-strong); font-size: 0.82rem; }
+.main .cap button svg { width: 15px; height: 15px; }
+.settings .soft { font-size: 0.86rem; }
+.settings .example { font-size: 0.8rem; }
+.settings .head button, .settings .head a { font-size: 0.82rem; }
+.settings .group > h3 { font-size: 1.04rem; }
+.settings .form form { gap: 18px; }
+.settings .group { gap: 17px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.settings p a { color: var(--accent-strong); font-weight: 600; }
 
 @media (max-width: 680px) {
   .main { padding-top: 20px; }
