@@ -11,7 +11,7 @@ import { seal, type Sealed } from "./sealed";
 import { version } from "./version";
 
 // Several PCs on one page. One PC gives out a text; a dashboard where that text is put in connects to it and stays connected, and is looked after from there.
-// A PC can do both at once: only its own backups are told on. Each goes on by itself: a PC that has lost the other one makes its backups as before.
+// A PC can do both at once: only its own backups are told on. It can be looked after from several. Each goes on by itself: a PC that has lost the other one makes its backups as before.
 // The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for. It also makes the connection private: see sealed.ts.
 export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
@@ -207,24 +207,21 @@ function sum(jobs: JobView[] = []) {
 }
 
 // How all of them stand, this one first.
-export function pcsView(known: Known | undefined, boss: Boss | undefined, own: JobView[] | undefined): PcsView {
+export function pcsView(known: Known | undefined, bosses: Boss[] = [], own: JobView[] | undefined): PcsView {
   const list = known?.list ?? [];
   const here: PcView = { id: "", name: os.hostname(), system, online: true, version: null, ...sum(own) };
   return {
     list: [here, ...list.map(({ id, name, system: kind }): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, ...sum(states.get(id)?.jobs) }))],
-    boss: boss ? { name: boss.name, online: !!line } : null,
+    bosses: bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line })),
   };
 }
 
 // ---- A PC that is looked after ----
 
-let line: Sealed | null = null; // to the PC that looks after this one, once that has said yes
-let eager = false; // somebody looks there
-let told = 0;
-let before = "";
-let again: NodeJS.Timeout | undefined;
-let tries = 0;
-let turn = 0; // an older attempt no longer counts
+// One for each PC that looks after this one, by the id this one has there. line: once that has said yes; eager: somebody looks there.
+type Link = { line: Sealed | null; eager: boolean; told: number; before: string; tries: number; again?: NodeJS.Timeout; over: boolean };
+const links = new Map<string, Link>();
+const linkOf = (): Link => ({ line: null, eager: false, told: 0, before: "", tries: 0, over: false });
 
 // There, but it does not have the same key, or is too old for a private connection.
 class Sealless extends Error {
@@ -234,23 +231,27 @@ class Refused extends Error {
   constructor(message: string, public gone: boolean) { super(message); }
 }
 
-// Whether the other PC should hear now how this one stands.
-export const wanted = () => !!line && (eager || Date.now() - told > RARELY);
+// Whether another PC should hear now how this one stands.
+const due = (link: Link) => !!link.line && (link.eager || Date.now() - link.told > RARELY);
+export const wanted = () => [...links.values()].some(due);
 export async function report({ jobs, trash }: State) {
-  if (!line || !jobs) return;
-  told = Date.now();
+  if (!jobs) return;
   const number = await version(false).then((v) => v.number, () => null);
   const news = { state: { jobs, trash }, version: number };
   const text = JSON.stringify(news);
-  if (text === before || !line) return;
-  before = text;
-  line.say(news);
+  for (const link of links.values()) {
+    if (!due(link)) continue;
+    link.told = Date.now();
+    if (text === link.before) continue;
+    link.before = text;
+    link.line!.say(news);
+  }
 }
 
 // What may be asked from there: what belongs to the backups. Not the members, the keys, where notices go or how the dashboard is reached.
 const MAY = /^\/api\/(jobs|check)(\/|$)/;
-async function obey({ do: did, method, url, level, body }: Order) {
-  const answer = (status: number, body: unknown) => line?.say({ did, status, body });
+async function obey(line: Sealed, { do: did, method, url, level, body }: Order) {
+  const answer = (status: number, body: unknown) => line.say({ did, status, body });
   try {
     const base = `http://127.0.0.1:${process.env.PORT}`;
     const to = new URL(url, base); // as it will really be asked for
@@ -268,7 +269,7 @@ async function obey({ do: did, method, url, level, body }: Order) {
 }
 
 // Connects to one address and is done once the other side has said yes.
-function dial(address: string, { key, id, secret }: Pick<Boss, "key" | "id" | "secret">, mine: number): Promise<string> {
+function dial(address: string, { key, id, secret }: Pick<Boss, "key" | "id" | "secret">, link: Link): Promise<string> {
   return new Promise((done, no) => {
     const socket = new WebSocket(`${address.replace(/^http/, "ws")}/api/link`, { handshakeTimeout: 6000 });
     let quiet: NodeJS.Timeout | undefined;
@@ -286,20 +287,17 @@ function dial(address: string, { key, id, secret }: Pick<Boss, "key" | "id" | "s
           alive();
           if (news.no) {
             problem = new Refused(String(news.no), !!news.gone);
-            if (news.gone && line === way) void leave(false).catch(console.error);
+            if (news.gone && link.line === way) void leave(id, false).catch(console.error);
             return;
           }
           if (typeof news.ok === "string") {
-            if (mine !== turn) return way.end();
-            line = way;
-            tries = 0;
-            before = "";
-            told = 0;
+            if (link.over) return way.end();
+            Object.assign(link, { line: way, tries: 0, before: "", told: 0 });
             done(news.ok);
           }
-          if (typeof news.watch === "boolean") eager = news.watch;
+          if (typeof news.watch === "boolean") link.eager = news.watch;
           if (news.ok || news.watch) return shared.changed?.();
-          if (line === way && typeof news.do === "number") void obey(news as unknown as Order);
+          if (link.line === way && typeof news.do === "number") void obey(way, news as unknown as Order);
         });
         way.say({ v: WAY, id, secret, name: os.hostname(), system } satisfies Hello);
       }, () => { problem = new Sealless(); });
@@ -307,19 +305,19 @@ function dial(address: string, { key, id, secret }: Pick<Boss, "key" | "id" | "s
     socket.on("close", () => {
       clearTimeout(quiet);
       setImmediate(() => no(problem)); // nothing, when it had been connected
-      if (!own || line !== own) return;
-      line = null;
+      if (!own || link.line !== own) return;
+      link.line = null;
       shared.changed?.();
-      if (mine === turn) keep();
+      if (!link.over) keep(id, link);
     });
   });
 }
 
-async function reach(boss: Pick<Boss, "addresses" | "key" | "id" | "secret">, mine: number) {
+async function reach(boss: Pick<Boss, "addresses" | "key" | "id" | "secret">, link: Link) {
   let problem: unknown = new Error("본부 PC에 연결할 수 없음");
   for (const address of boss.addresses) {
     try {
-      return await dial(address, boss, mine);
+      return await dial(address, boss, link);
     } catch (e) {
       problem = e;
       if (e instanceof Refused) break;
@@ -329,30 +327,40 @@ async function reach(boss: Pick<Boss, "addresses" | "key" | "id" | "secret">, mi
 }
 
 // Stays connected: tries again, at first soon and then once a minute.
-function keep() {
-  clearTimeout(again);
-  const mine = turn;
-  again = setTimeout(async () => {
-    const { boss } = await read().catch(() => ({ boss: undefined }));
-    if (!boss || mine !== turn || line) return;
-    await reach(boss, mine).catch((e) => {
-      if (mine !== turn) return;
-      if (e instanceof Refused && e.gone) return leave(false).catch(console.error);
-      tries++;
-      keep();
+function keep(id: string, link: Link) {
+  clearTimeout(link.again);
+  link.again = setTimeout(async () => {
+    const boss = (await read().catch(() => null))?.bosses?.find((b) => b.id === id);
+    if (link.over || link.line) return;
+    await (boss ? reach(boss, link) : Promise.reject(new Error("settings not read"))).catch((e) => {
+      if (link.over) return;
+      if (e instanceof Refused && e.gone) return leave(id, false).catch(console.error);
+      link.tries++;
+      keep(id, link);
     });
-  }, Math.min(60000, 1000 * 2 ** Math.min(tries, 6)));
+  }, Math.min(60000, 1000 * 2 ** Math.min(link.tries, 6)));
+}
+function end(link: Link, last?: unknown) {
+  link.over = true;
+  clearTimeout(link.again);
+  const { line } = link;
+  link.line = null;
+  line?.end(last);
 }
 export function startPcs() {
-  turn++;
-  keep();
+  void read().then(({ bosses }) => {
+    for (const { id } of bosses ?? []) {
+      const link = linkOf();
+      links.set(id, link);
+      keep(id, link);
+    }
+  }).catch((e) => console.error("not connected to the other PCs", e));
   glances = setInterval(() => void glance().catch((e) => console.error("PCs not looked at", e)), GLANCE);
 }
 export function stopPcs() {
-  turn++;
-  clearTimeout(again);
   clearInterval(glances);
-  line?.end();
+  for (const link of links.values()) end(link);
+  links.clear();
   for (const { socket } of lines.values()) socket.terminate();
 }
 
@@ -369,31 +377,30 @@ function parse(text: unknown): Pick<Boss, "addresses" | "key"> {
   }
 }
 
-// The text was put in here: from now on this PC is looked after from there.
+// The text was put in here: from now on this PC is looked after from there too.
 export async function join(text: unknown) {
   const to = parse(text);
-  const { pcs, boss } = await read();
-  if (boss) throw new Error("이미 본부 PC에 연결됨");
+  const { pcs, bosses } = await read();
+  if (bosses?.some((b) => b.key === to.key)) throw new Error("이미 연결된 본부 PC");
   if (pcs?.key === to.key) throw new Error("이 PC에서 복사한 연결 정보. 다른 PC에 붙여 넣기 필요");
-  const mine = ++turn;
-  clearTimeout(again);
+  const link = linkOf();
   const next = { ...to, id: randomUUID(), secret: randomBytes(24).toString("base64url") };
-  const name = await reach(next, mine).catch((e) => {
+  const name = await reach(next, link).catch((e) => {
     throw e instanceof Refused || e instanceof Sealless ? e : new Error(`본부 PC에 연결할 수 없음 (${to.addresses.map((a) => a.replace("http://", "")).join(", ")}). 전원, 네트워크, 방화벽 문제`);
   });
-  await update((d) => { d.boss = { ...next, name }; addAct(d, null, `본부 PC에 연결 (${name})`); });
+  links.set(next.id, link);
+  await update((d) => { (d.bosses ??= []).push({ ...next, name }); addAct(d, null, `본부 PC에 연결 (${name})`); });
 }
 
 // No longer looked after from there.
-export async function leave(tell = true) {
-  turn++;
-  clearTimeout(again);
-  const old = line;
-  line = null;
-  old?.end(tell ? { bye: true } : undefined);
+export async function leave(id: string, tell = true) {
+  const link = links.get(id);
+  links.delete(id);
+  if (link) end(link, tell ? { bye: true } : undefined);
   await update((d) => {
-    if (!d.boss) return;
-    addAct(d, null, `본부 PC와 연결 끊음 (${d.boss.name})`, "off");
-    delete d.boss;
+    const boss = d.bosses?.find((b) => b.id === id);
+    if (!boss) return;
+    addAct(d, null, `본부 PC와 연결 끊음 (${boss.name})`, "off");
+    d.bosses = d.bosses!.filter((b) => b !== boss);
   });
 }

@@ -7,7 +7,7 @@ const AGAIN = 1500; // ms
 // The list as the program sends it, at once when something changes. Connects again by itself.
 export function useLive() {
   const [jobs, setJobs] = useState<JobView[] | null>(null);
-  const [pcs, setPcs] = useState<PcsView>({ list: [], boss: null });
+  const [pcs, setPcs] = useState<PcsView>({ list: [], bosses: [] });
   const [acts, setActs] = useState<Act[]>([]);
   const [trash, setTrash] = useState<TrashView[]>([]);
   const [notify, setNotify] = useState<NotifyView>();
@@ -21,7 +21,7 @@ export function useLive() {
       socket = new WebSocket(`${location.origin.replace("http", "ws")}/api/live`);
       socket.onmessage = (e) => {
         const news = JSON.parse(e.data) as { pcs?: PcsView; jobs?: JobView[]; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; error?: string };
-        if (news.pcs) { learn(news.pcs.list, [...(news.jobs ?? []), ...(news.trash ?? [])]); setPcs(news.pcs); }
+        if (news.pcs) { learn(news.pcs.list, [...(news.jobs ?? []), ...(news.trash ?? [])]); setPcs({ ...news.pcs, bosses: news.pcs.bosses ?? [] }); } // none: the program is still the one before an update
         if (news.jobs) setJobs(news.jobs);
         if (news.acts) setActs(news.acts);
         if (news.trash) setTrash(news.trash);

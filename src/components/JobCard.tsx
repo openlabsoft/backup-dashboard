@@ -18,7 +18,8 @@ export type Telling = "process" | "log" | "restore"; // the popups that a card o
 
 type Props = {
   job: JobView;
-  pc: string; // the name of the PC it is on
+  pc: string;
+  online?: boolean; // whether that PC can be reached, when there are several // the name of the PC it is on
   checked?: Checked; // what the test of its settings found
   hint?: Hint;
   form: React.ReactNode; // the open settings
@@ -38,7 +39,7 @@ type Props = {
 };
 
 // The card of one backup.
-export default function JobCard({ job, pc, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
+export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
   const busy = job.status === "running" || job.status === "queued";
   const bad = !busy && !!checked?.problems?.length;
   const tight = Math.max(0, ...Object.values(job.rooms ?? {}).map((r) => r.short));
@@ -56,7 +57,7 @@ export default function JobCard({ job, pc, checked, hint, form, open, short, add
       </div>
       {may("edit") && <Checkup job={job} busy={busy} onChecked={onChecked} />}
       <div className={`${styles.title} ${short ? styles.line : ""}`}>
-        <Heading job={job} pc={pc} checked={checked} short={short} />
+        <Heading job={job} pc={pc} online={online} checked={checked} short={short} />
         {short && <Brief job={job} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}

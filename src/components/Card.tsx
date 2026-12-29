@@ -5,6 +5,7 @@ import { bytes, time, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { TYPE_NAME } from "./kinds";
 import Name from "./Name";
+import State from "./Online";
 import look from "./Pcs.module.css";
 import Steady from "./Steady";
 
@@ -48,7 +49,7 @@ export function Info({ job }: { job: JobView }) {
   );
 }
 
-export function Heading({ job, pc, checked, short }: { job: JobView; pc: string; checked?: Checked; short: boolean }) {
+export function Heading({ job, pc, online, checked, short }: { job: JobView; pc: string; online?: boolean; checked?: Checked; short: boolean }) {
   // A wrong setting comes before how the last backup went.
   const wrong = !!checked?.problems?.length && job.status !== "running" && job.status !== "queued";
   const now = shown(job);
@@ -59,9 +60,9 @@ export function Heading({ job, pc, checked, short }: { job: JobView; pc: string;
         {job.status === "running" && <span className={styles.ring} />}
         {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
       </span>
-      <div className={styles.name}>
+      <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
         <Name job={job} />
-        <p className={`${styles.soft} ${look.line}`}><span>{TYPE_NAME[job.type]}</span><span className={look.on} title={pc}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span></span></p>
+        <p className={`${styles.soft} ${look.line}`}><span>{TYPE_NAME[job.type]}</span><span className={look.on} title={pc}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span></span>{online !== undefined && <State online={online} />}</p>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
       {!job.draft && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}

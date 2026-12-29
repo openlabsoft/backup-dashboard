@@ -44,10 +44,10 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
   private async now() {
     try {
       const data = await read();
-      const { acts = [], trash, notify, pcs, boss } = data;
+      const { acts = [], trash, notify, pcs, bosses } = data;
       const jobs = await list(data);
       const own = { jobs, trash: trashView(trash) };
-      return { own, pcs: pcsView(pcs, boss, jobs), acts, ...together(pcs, own), notify: notifyView(notify), waiting: waiting() };
+      return { own, pcs: pcsView(pcs, bosses, jobs), acts, ...together(pcs, own), notify: notifyView(notify), waiting: waiting() };
     } catch (e) {
       return { error: (e as Error).message };
     }

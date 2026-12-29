@@ -164,7 +164,7 @@ export type ReachView = { open: boolean; addresses: string[] };
 
 // Several PCs looked after from one page. id: empty for the one that is asked.
 export type PcView = { id: string; name: string; system: System; online: boolean; version: number | null; count: number; ok: number; bad: number; busy: number; next: string | null };
-export type PcsView = { list: PcView[]; boss: { name: string; online: boolean } | null }; // boss: this one is looked after from there
+export type PcsView = { list: PcView[]; bosses: { id: string; name: string; online: boolean }[] }; // bosses: this one is looked after from there
 
 export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";
 

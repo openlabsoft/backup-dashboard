@@ -108,8 +108,6 @@
 /* A plain folder first, then the repository servers. */
 .main .pick button.apart { margin-top: 7px; }
 .main .pick button.apart::before { top: -9px; left: 0; right: 0; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 35%, var(--panel)); }
-.onto { display: grid; gap: 5px; padding: 4px 4px 2px; font-size: 0.8rem; font-weight: 600; }
-.onto select { width: 100%; padding: 7px 9px; border: 1px solid var(--field); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
 .pick button + button::before { content: ""; position: absolute; top: -4px; left: 10px; right: 10px; height: 1px; background: var(--line); }
 
 .soft { color: var(--soft); font-size: 0.9rem; font-weight: 400; }
@@ -235,6 +233,7 @@
 .trouble { outline: 2px solid var(--failed); outline-offset: -1px; }
 .title.line { flex-wrap: nowrap; }
 .line .name { flex: 0 1 190px; }
+.line .name.wide { flex-basis: 250px; }
 .line .name h2 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job:has(> .line) { --py: 0px; --px: 0px; padding: 0; }
 .title.line { padding: 11.6px 20px 11.6px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }

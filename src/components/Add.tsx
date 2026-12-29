@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { JobType, PcView } from "@/lib/types";
 import styles from "./Backups.module.css";
-import Icon from "./Icon";
+import Icon, { Sign } from "./Icon";
 import { TYPE_NAME, TYPES } from "./kinds";
+import State from "./Online";
+import look from "./Pcs.module.css";
+import Popup from "./Popup";
 
 // The add button with the kinds in a small popup right below it. Closes on a choice, a click elsewhere or Escape.
-// `pcs`: the ones to choose from, when there are several and none is chosen on the page.
-export default function Add({ pcs, onPick }: { pcs: PcView[]; onPick: (type: JobType, pc: string) => void }) {
-  const [pc, setPc] = useState("");
-  const on = pcs.some((p) => p.id === pc) ? pc : pcs[0]?.id ?? "";
+// With several PCs it is a popup of two halves: the PC first, then the kind. `first`: the only PC that is shown on the page.
+export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: string | null; onPick: (type: JobType, pc: string) => void }) {
+  const several = pcs.length > 1;
+  const [pc, setPc] = useState<string | null>(null);
+  const on = pcs.find((p) => p.id === pc && p.online);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || several) return;
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -29,18 +33,31 @@ export default function Add({ pcs, onPick }: { pcs: PcView[]; onPick: (type: Job
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [open]);
+  }, [open, several]);
 
   return (
     <div className={styles.add} ref={box}>
-      <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => setOpen(!open)}>+ 백업 추가</button>
-      {open && (
+      <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => { setPc(first); setOpen(!open); }}>+ 백업 추가</button>
+      {open && !several && (
         <div className={styles.pick}>
-          {pcs.length > 1 && <label className={styles.onto}>추가할 PC<select value={on} onChange={(e) => setPc(e.target.value)}>{pcs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           {TYPES.map((type) => (
-            <button key={type} className={type === "gitea" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type, on); }}><Icon type={type} />{TYPE_NAME[type]}</button>
+            <button key={type} className={type === "gitea" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type, ""); }}><Icon type={type} />{TYPE_NAME[type]}</button>
           ))}
         </div>
+      )}
+      {open && several && (
+        <Popup wide title="백업 추가" sign="pc" onClose={() => setOpen(false)}>
+          <div className={look.halves}>
+            <section aria-label="백업할 PC">
+              <h3><i>1</i>백업할 PC</h3>
+              <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} disabled={!p.online} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
+            </section>
+            <section aria-label="백업 종류" data-off={!on || undefined}>
+              <h3><i>2</i>백업 종류</h3>
+              <div>{TYPES.map((type) => <button key={type} type="button" className={look.half} disabled={!on} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b></button>)}</div>
+            </section>
+          </div>
+        </Popup>
       )}
     </div>
   );

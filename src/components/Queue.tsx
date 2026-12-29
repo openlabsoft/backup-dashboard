@@ -48,10 +48,9 @@ const sorted = (list: Turn[]) => [...list].sort((a, b) => RANK.indexOf(a.state) 
 const idOf = (t: Turn) => `${t.job.id}-${t.at}`;
 // The same backup of a day keeps its place name while it comes, runs and is done.
 const placeOf = (t: Turn, day: Turn[]) => `${t.job.id} ${new Date(t.at).toDateString()} ${day.filter((o) => o.job === t.job).indexOf(t)}`;
-const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
 
-// The queue of all backups: a line of the coming days at the top, and in a popup what comes after.
-export default function Queue({ jobs }: { jobs: JobView[] }) {
+// The queue of all backups, of every PC whatever is shown below: a line of the coming days at the top, and in a popup what comes after.
+export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
   const [now, setNow] = useState(Date.now);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -75,11 +74,11 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
   useShuffle(row, gone);
   const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{day.toLocaleDateString(language, { year: n < 2 && language !== "ko" ? undefined : "numeric", month: "numeric", day: "numeric" }).replace(/\.$/, "")}</span></>;
   return (
-    <section ref={frame} data-tour="queue" className={styles.queue} aria-labelledby="queue-title">
+    <section ref={frame} data-tour="queue" className={`${styles.queue} ${pcOf ? styles.several : ""}`} aria-labelledby="queue-title">
       <header className={styles.band}>
         <span className={styles.sign}><Sign of="queue" /></span>
         <h2 id="queue-title">백업 큐</h2>
-        {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => show(job.id)}><b>{trouble(job)}</b> <span>{nameOf(job)}</span></button>)}
+        {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
         {next && <p>{next.state === "next" ? <>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</> : <>{WORD[next.state]} <b>{nameOf(next.job)}</b></>}</p>}
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
@@ -91,8 +90,8 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
             <li key={day.toDateString()} data-day={day.toDateString()} className={i === 0 ? styles.first : undefined} style={{ "--nth": i } as CSSProperties}>
               <p className={styles.day}>{label(day, n)}</p>
               {list.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t, i) => (
-                <button type="button" key={placeOf(t, unsorted)} data-item={placeOf(t, unsorted)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={`${hour(t.at)} ${nameOf(t.job)} ${WORD[t.state]}`} onClick={() => show(t.job.id)}>
-                  <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time></span>
+                <button type="button" key={placeOf(t, unsorted)} data-item={placeOf(t, unsorted)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={[hour(t.at), nameOf(t.job), pcOf?.(t.job), WORD[t.state]].filter(Boolean).join(" ")} onClick={() => onShow(t.job)}>
+                  <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time>{pcOf && <small>{pcOf(t.job)}</small>}</span>
                 </button>
               ))}
               {list.length > FIT && <button type="button" className={styles.rest} onClick={() => setOpen(true)}>외 {list.length - FIT + 1}개</button>}
@@ -109,10 +108,10 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
                 <li key={day.toDateString()} className={n === 0 ? styles.today : undefined}>
                   <h3>{label(day, n)}</h3>
                   {list.map((t) => (
-                    <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} className={styles[t.state]} onClick={() => { setOpen(false); show(t.job.id); }}>
+                    <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} className={styles[t.state]} onClick={() => { setOpen(false); onShow(t.job); }}>
                       <time>{t.state === "running" ? "지금" : hour(t.at)}</time>
                       <Icon type={t.job.type} />
-                      <span>{nameOf(t.job)}</span>
+                      <span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span>
                       <small>{WORD[t.state] || (t.job.durationMs !== null && t.job.durationMs > 0 ? `약 ${took(t.job.durationMs)}` : "")}</small>
                     </button>
                   ))}

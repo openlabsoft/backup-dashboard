@@ -118,3 +118,9 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 @media (max-width: 860px) {
   .days { grid-template-columns: repeat(var(--days), 132px); overflow-x: auto; }
 }
+/* With several PCs there is a line more in each: the name of its PC. */
+.days li small { display: block; overflow: hidden; color: var(--soft); font-size: 0.7rem; font-weight: 600; text-overflow: ellipsis; }
+.several .days li button { height: 57px; }
+.several .none { height: 252px; }
+.days li .running small, .days li .queued small { color: inherit; }
+.list em { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-style: normal; font-weight: 500; }

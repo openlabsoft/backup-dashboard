@@ -13,7 +13,7 @@ export const tempHome = path.resolve(dataDir, "temp"); // where backups are made
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
-type Data = { jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; boss?: Boss; told?: string }; // told: the commit that was installed when a newer version was last announced
+type Data = { jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; told?: string }; // told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has a year of them
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
@@ -102,7 +102,7 @@ export const forgetFile = (id: string, message: string) => update(async (d) => {
 
 export const removeHistory = (id: string) => fs.rm(historyFile(id), { force: true });
 
-const TRASH_KEEP = 30;
+const TRASH_KEEP = 500;
 export const trashView = (trash: Trashed[] = []): TrashView[] => trash.map(({ job, at }) => ({ id: job.id, name: job.name, type: job.type, at }));
 
 // The newest ones stay in the trash, what is more goes with its log. The files that were backed up are never touched.
@@ -110,7 +110,7 @@ export async function emptyTrash() {
   if (((await read()).trash?.length ?? 0) <= TRASH_KEEP) return;
   const gone = await update((d) => {
     const old = [...(d.trash ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(TRASH_KEEP);
-    for (const { job } of old) addAct(d, job, "휴지통이 30개를 넘어 가장 오래된 것을 지움");
+    for (const { job } of old) addAct(d, job, "휴지통이 500개를 넘어 가장 오래된 것을 지움");
     d.trash = d.trash?.filter((t) => !old.includes(t));
     return old.map((t) => t.job.id);
   });
@@ -132,7 +132,8 @@ export async function read(): Promise<Data> {
     throw e;
   }
   try {
-    return JSON.parse(text.replace(/^\uFEFF/, "")) as Data;
+    const { boss, ...data } = JSON.parse(text.replace(/^\uFEFF/, "")) as Data & { boss?: Boss }; // before version 172 there was only one
+    return boss ? { ...data, bosses: [boss] } : data;
   } catch {
     throw new Error(`설정 파일을 읽을 수 없음: ${file}`);
   }

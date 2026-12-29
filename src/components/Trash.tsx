@@ -23,7 +23,7 @@ export default function Trash({ trash, pcOf, onRestore, onErase, onEmpty }: { tr
       </button>
       {open && (
         <Popup title="휴지통" sign="remove" onClose={close}>
-            <p className={styles.soft}>최대 30개까지 보관. 넘으면 가장 오래된 것부터 삭제. 저장된 백업 파일은 유지</p>
+            <p className={styles.soft}>최대 500개까지 보관. 넘으면 가장 오래된 것부터 삭제. 저장된 백업 파일은 유지</p>
             {error && <p className={styles.alert} role="alert">{error}</p>}
             {!trash.length && <p className={styles.nothing}>비어 있음</p>}
             {trash.length > 0 && (

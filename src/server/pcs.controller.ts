@@ -47,9 +47,9 @@ export class PcsController {
     return OK;
   }
 
-  @Delete("pcs/join")
-  async leave() {
-    await leave();
+  @Delete("pcs/join/:id")
+  async leave(@Param("id") id: string) {
+    await leave(id);
     return OK;
   }
 

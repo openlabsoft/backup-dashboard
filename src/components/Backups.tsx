@@ -220,7 +220,7 @@ export default function Backups() {
             <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
           </div>
-          {may("edit") && <Add pcs={pcs.list.filter((p) => p.online && (shown(p.id) || (one === null && pcs.list.every((other) => !shown(other.id)))))} onPick={add} />}
+          {may("edit") && <Add pcs={pcs.list} first={one} onPick={add} />}
         </div>
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
@@ -229,7 +229,12 @@ export default function Backups() {
       {several && view === "all" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
-      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => shown(j.pc) && !leaving.includes(j.id))} />}
+      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onShow={(job) => {
+        const go = () => document.getElementById(job.id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+        if (shown(job.pc)) return go();
+        setWhich({ one: null, off: which.off.filter((id) => id !== (job.pc ?? "")) });
+        setTimeout(go, 100);
+      }} />}
       {jobs?.length === 0 && !several && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
       {pcs.list.map((one) => { const seen = view === "all" && shown(one.id); return (
@@ -244,6 +249,7 @@ export default function Backups() {
               key={job.id}
               job={job}
               pc={one.name}
+              online={several ? one.online : undefined}
               checked={checks[job.id]}
               hint={hint?.id === job.id ? hint : undefined}
               form={here && form}
