@@ -3,6 +3,7 @@ import type { JobView, PcsView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
+import Fold from "./Fold";
 import { time } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -16,6 +17,7 @@ import { trouble } from "./trouble";
 
 const VIEW = "backup-pc-view";
 const WHICH = "backup-pc-which";
+const FOLDED = "backup-pc-list-folded";
 const VIEWS = [["board", "상황판"], ["all", "백업 목록"]] as const;
 export type View = (typeof VIEWS)[number][0];
 
@@ -59,6 +61,7 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
   const frame = useRef<HTMLDivElement>(null);
   const need = useRef(0); // how wide it all is in one line
   const [long, setLong] = useState(false);
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
   useEffect(() => {
     const at = frame.current!;
     const seen = new ResizeObserver(() => {
@@ -79,8 +82,8 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
       </select>
       {one === null && (long ? (
         <div className={look.list}>
-          <label className={look.every}><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 선택</b><span>{`${list.length}대 중 ${shown}대 표시`}</span></label>
-          <div>{checks}</div>
+          <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 선택</b><span>{`${list.length}대 중 ${shown}대 표시`}</span></label><button type="button" aria-expanded={!folded} aria-label={folded ? "펼치기" : "접기"} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of="down" /></button></div>
+          <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
         </div>
       ) : checks)}
     </div>

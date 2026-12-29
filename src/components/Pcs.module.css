@@ -9,13 +9,21 @@
 .pick label:has(:checked) { border-color: var(--accent); }
 .boss > span { display: inline-flex; align-items: center; gap: 6px; }
 /* More of them than fit in one line. */
-.list { flex: 1 0 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.list > div { max-height: 232px; overflow-y: auto; }
+.pick[data-long] { flex-wrap: nowrap; align-items: flex-start; }
+.pick[data-long] select { flex: none; }
+.list { flex: 1; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.rows { max-height: 232px; overflow-y: auto; }
 .pick .list label { display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; max-width: none; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 0; background: none; }
 .pick .list label > :last-child { grid-column: 4; }
-.pick .list div label + label { border-top: 1px solid var(--line); }
+.pick .rows label + label { border-top: 1px solid var(--line); }
 .pick .list label:hover { background: color-mix(in srgb, var(--wash) 9%, transparent); }
-.pick .list .every { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); color: var(--accent-strong); }
+.every { position: relative; z-index: 1; display: flex; align-items: center; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); color: var(--accent-strong); }
+.every:has([aria-expanded="false"]) { border-bottom-color: transparent; }
+.every label { flex: 1; }
+.pick .every button { display: grid; place-items: center; width: 34px; height: 30px; margin-inline-end: 5px; padding: 0; background: none; }
+.every svg { width: 16px; height: 16px; transition: transform 0.2s; }
+.every [aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (max-width: 640px) { .pick[data-long] { flex-wrap: wrap; } .list { flex-basis: 100%; } }
 .pick select { min-width: 190px; padding: 7px 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
 .pick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .pick b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

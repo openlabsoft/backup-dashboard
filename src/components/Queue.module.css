@@ -14,13 +14,6 @@
 .queue .band .all + .size { margin-inline-start: 0; }
 .queue .band .size + .more { margin-inline-start: 0; }
 .queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
-/* What went wrong stands in the band until it works again; a press goes to its card. */
-.queue .band .alarm { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 13px 5px 6px; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.82rem; animation: alarm 2.4s ease-out infinite; }
-.queue .band .alarm b { padding: 1px 9px; border-radius: 99px; background: var(--solid); color: var(--failed); white-space: nowrap; }
-.queue .band .alarm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue .band .alarm:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
-@keyframes alarm { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--failed) 55%, transparent); } 60%, to { box-shadow: 0 0 0 9px transparent; } }
-@media (prefers-reduced-motion: reduce) { .queue .band .alarm { animation: none; } }
 
 /* The next one comes first, what comes later goes on from there, the way one reads. Every day has the size it has in a full line, and room for all its places, so nothing moves when days or backups come and go. */
 .days { --side: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }

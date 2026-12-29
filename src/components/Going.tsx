@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { language } from "@/i18n";
 import { outlook, steps } from "@/lib/steps";
 import { FIXED } from "@/lib/fixed";
-import type { JobView } from "@/lib/types";
+import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { about, took } from "./format";
@@ -11,6 +12,7 @@ import { nameOf } from "./kinds";
 import { may } from "./me";
 import Ring from "./Ring";
 
+const PAST = FIXED.done; // of those that are done
 const MOST = FIXED.going; // of those that run or wait, before the rest are only three dots
 
 // How far one is, in percent. A trial goes by its steps alone.
@@ -75,6 +77,45 @@ export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[];
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
       </div>
       {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
+    </div>
+  );
+}
+
+const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+const nightOf = (at: number) => new Date(at).setHours(12, 0, 0, 0);
+
+// Lets a line that is longer than its room be pulled sideways with the mouse. Letting go of it is not a press of what is under it.
+function drag(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType !== "mouse" || e.button) return;
+  const strip = e.currentTarget, from = e.clientX, was = strip.scrollLeft;
+  let pulled = false;
+  const move = (m: PointerEvent) => { pulled ||= Math.abs(m.clientX - from) > 5; if (pulled) strip.scrollLeft = was - (m.clientX - from); };
+  const press = (c: MouseEvent) => { if (pulled) { c.stopPropagation(); c.preventDefault(); } };
+  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); setTimeout(() => window.removeEventListener("click", press, true)); };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("click", press, true);
+}
+
+// The same for those that are done, day by day, the newest first, in one line that goes on sideways. This is the only place of the schedule that tells how they ended: one that failed has a mark.
+export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; pcOf?: (job: JobView) => string; tell: (job: JobView, entry: LogEntry) => React.ReactNode }) {
+  const [picked, pick] = useState<string | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const all = jobs.flatMap((job) => job.log.filter((e) => !e.cancelled).map((e) => ({ job, entry: e, ok: e.ok, at: Date.parse(e.at), key: `${job.id} ${e.at}` }))).sort((a, b) => b.at - a.at).slice(0, PAST);
+  const days = [...new Set(all.map((one) => nightOf(one.at)))];
+  const told = all.find((one) => one.key === picked);
+  const today = nightOf(now);
+  const dayName = (day: number) => { const ago = Math.round((today - day) / 86_400_000); return ago < 2 ? near.format(-ago, "day") : new Date(day).toLocaleDateString(language, { month: "numeric", day: "numeric" }).replace(/\.$/, ""); };
+  return (
+    <div className={`${styles.going} ${styles.done}`} ref={frame}>
+      <span>최근 완료</span>
+      <div className={styles.strip} onPointerDown={drag}>
+      {days.map((day) => <Fragment key={day}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
+        const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(" · ");
+        return <button key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} title={name} aria-label={name} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></button>;
+      })}</Fragment>)}
+      </div>
+      {told && <Bubble key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.entry)}</Bubble>}
     </div>
   );
 }

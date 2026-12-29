@@ -13,5 +13,5 @@ export const FIXED = {
   members: 50, keys: 20, password: 8, tries: 5, rest: M, stay: 30 * D,
   trash: 500, activity: 365 * D,
   repoDeep: 6, svnDeep: 5,
-  going: 10, lines: 200, recent: D, // icons in the line of those that run, and lines of the backup history before more are asked for; how long a backup counts as recent
+  going: 10, done: 50, lines: 200, recent: D, // icons in the lines of those that run and of those that are done, and lines of the backup history before more are asked for; how long a backup counts as recent
 };

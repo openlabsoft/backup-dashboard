@@ -1,19 +1,18 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import styles from "./Queue.module.css";
 import form from "./Backups.module.css";
-import { took } from "./format";
+import { time, took } from "./format";
 import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
-import Going, { About } from "./Going";
+import Going, { About, Done } from "./Going";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
 import { useShuffle } from "./shuffle";
 import Steady from "./Steady";
-import { trouble } from "./trouble";
 
 const LINE = 7; // days in the line at the top, only those with a backup
 const LIST = 30; // days in the popup
@@ -21,14 +20,13 @@ const FEW = 4; // pictures in a small box
 const BRIEF = "backup-queue-brief";
 const FIT = 3; // backups in a box of the line
 
-type State = "running" | "queued" | "ok" | "failed" | "off" | "next";
+type State = "running" | "queued" | "next";
 type Turn = { job: JobView; at: number; state: State };
 
-// When a backup was today and will be until then. The first time comes from the program, the ones after it from the settings.
+// When a backup will be until then. How those before it ended is told in the line of what is done alone. The first time comes from the program, the ones after it from the settings.
 function turns(job: JobView, now: number, until: number): Turn[] {
   if (job.draft) return [];
-  const today = new Date(now).toDateString();
-  const all: Turn[] = job.log.filter((e) => !e.cancelled && new Date(e.at).toDateString() === today).map((e) => ({ job, at: Date.parse(e.at), state: e.ok ? "ok" : "failed" })); // what somebody cancelled is only in the log
+  const all: Turn[] = [];
   const busy = job.status === "running" || job.status === "queued";
   if (busy) all.push({ job, at: now, state: job.status === "running" ? "running" : "queued" });
   if (!job.enabled || !job.next) return all;
@@ -46,30 +44,27 @@ function turns(job: JobView, now: number, until: number): Turn[] {
 
 const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" }); // today and tomorrow in every language
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const RANK: State[] = ["running", "queued", "next", "failed", "off", "ok"];
-const WORD: Record<State, string> = { running: "백업 중", queued: "차례 기다림", ok: "성공", failed: "실패", off: "취소됨", next: "" };
-// What runs, comes or went wrong is seen before what is done.
+const RANK: State[] = ["running", "queued", "next"];
+const WORD: Record<State, string> = { running: "백업 중", queued: "차례 기다림", next: "" };
+// What runs is seen before what comes.
 const sorted = (list: Turn[]) => [...list].sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state));
 const idOf = (t: Turn) => `${t.job.id}-${t.at}`;
 // The same backup of a day keeps its place name while it comes, runs and is done.
 const placeOf = (t: Turn, day: Turn[]) => `${t.job.id} ${new Date(t.at).toDateString()} ${day.filter((o) => o.job === t.job).indexOf(t)}`;
 
-// What is told of one backup of a day.
-function Turned({ turn: { job, at, state }, pc, day, onShow }: { turn: Turn; pc?: string; day: string; onShow: () => void }) {
-  if (state === "running" || state === "queued") return <About job={job} pc={pc} onShow={onShow} />;
-  const entry = state === "next" ? undefined : job.log.find((e) => Date.parse(e.at) === at);
+// What is told of one backup of a day, or of one that is done.
+function Told({ job, pc, onShow, facts }: { job: JobView; pc?: string; onShow: () => void; facts: [string, string][] }) {
   return (
     <div className={look.about} data-kind={job.type}>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}</header>
-      <dl>
-        <dt>{entry ? "결과" : "다음 백업"}</dt><dd>{entry ? WORD[state] : `${day} ${hour(at)}`}</dd>
-        {entry && <><dt>시작 시각</dt><dd>{`${day} ${hour(at)}`}</dd></>}
-        <dt>걸린 시간</dt><dd>{entry ? took(entry.durationMs) : job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"}</dd>
-        {entry && !entry.ok && <><dt>이유</dt><dd>{entry.message}</dd></>}
-      </dl>
+      <dl>{facts.map(([name, value]) => <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment>)}</dl>
       <footer><button type="button" className={look.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button></footer>
     </div>
   );
+}
+function Turned({ turn: { job, at, state }, pc, day, onShow }: { turn: Turn; pc?: string; day: string; onShow: () => void }) {
+  if (state !== "next") return <About job={job} pc={pc} onShow={onShow} />;
+  return <Told job={job} pc={pc} onShow={onShow} facts={[["다음 백업", `${day} ${hour(at)}`], ["걸린 시간", job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"]]} />;
 }
 
 // The queue of all backups, of every PC whatever is shown below: a line of the coming days at the top, and in a popup what comes after.
@@ -109,7 +104,6 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
       <header className={styles.band}>
         <span className={styles.sign}><Sign of="queue" /></span>
         <h2 id="queue-title">백업 일정</h2>
-        {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
         {next && <p>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</p>}
         {onAll && <span ref={every} className={styles.all}>
           <button type="button" className={styles.size} disabled={!ready} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="run" />전체 지금 백업</button>
@@ -128,6 +122,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
       <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
+      <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, e) => <Told job={job} pc={pcOf?.(job)} onShow={() => onShow(job)} facts={[["결과", e.ok ? "성공" : "실패"], ["시작 시각", time(e.at)], ["걸린 시간", took(e.durationMs)], ...(e.ok ? [] : [["이유", e.message] as [string, string]])]} />} />
       {!line.length && <div className={brief ? styles.little : styles.none} />}
       {line.length > 0 && brief && <ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (
