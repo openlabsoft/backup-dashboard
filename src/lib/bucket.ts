@@ -67,14 +67,14 @@ async function piece(file: fs.FileHandle, from: number, size: number) {
 }
 
 // Sends a file, in parts when it is big. Every part is refused when it arrives other than it was sent; the whole is compared with the original by its sha256 as it was read.
-export async function upload(s3: S3, file: string, size: number, key: string, sum: string, progress: (part: number) => void): Promise<string> {
+export async function upload(s3: S3, file: string, size: number, key: string, sum: string, progress: (part: number) => void, from = 0): Promise<string> {
   const to = talk(s3);
   const handle = await fs.open(file, "r");
   const read = createHash("sha256");
   const same = () => { if (read.digest("hex") !== sum) throw new Changed(); };
   try {
     if (size <= PART) {
-      const body = await piece(handle, 0, size);
+      const body = await piece(handle, from, size);
       read.update(body);
       same();
       return await patiently(() => to.put(key, body, sum));
@@ -85,7 +85,7 @@ export async function upload(s3: S3, file: string, size: number, key: string, su
     try {
       const parts: string[] = [];
       for (let at = 0; at < size; at += step) {
-        const body = await piece(handle, at, Math.min(step, size - at));
+        const body = await piece(handle, from + at, Math.min(step, size - at));
         read.update(body);
         parts.push(await patiently(() => to.part(key, id, parts.length + 1, body)));
         progress((at + body.length) / size);
@@ -108,7 +108,7 @@ export class Changed extends Error {
 }
 
 // What a backup consists of. It is written before the first file, and with `done` after the last: without that it does not count.
-export type Backup = { v: 1; set: string; name: string; at: string; done: boolean; sync: boolean; folder: boolean; files: Record<string, [size: number, sha256: string, etag: string]> };
+export type Backup = { v: 1; set: string; name: string; at: string; done: boolean; sync: boolean; folder: boolean; parts?: number; files: Record<string, [size: number, sha256: string, etag: string]> }; // parts: how many files it was cut into
 
 export const rootOf = (s3: S3) => (s3.prefix ? `${s3.prefix}/` : "");
 const notes = (job: Job) => `${rootOf(job.drive!.s3!)}.backup-dashboard/${job.id}/`;
@@ -127,10 +127,14 @@ export async function backups(job: Job): Promise<Backup[]> {
   return all.sort((a, b) => (a.at < b.at ? -1 : 1));
 }
 
+// The ends of the names of what is not a folder: one file, or its parts.
+const ends = ({ parts = 1 }: Backup) => (parts > 1 ? Array.from({ length: parts }, (_, n) => `.${String(n + 1).padStart(3, "0")}`) : [""]);
+const thereOf = async (job: Job, b: Backup) => (b.folder ? await list(job.drive!.s3!, place(job, b)) : (await Promise.all(ends(b).map((end) => list(job.drive!.s3!, place(job, b) + end)))).flat());
+
 // Whether every file of it is still there as it was sent.
 export async function whole(job: Job, b: Backup) {
   if (!b.done) return false;
-  const there = new Map((await list(job.drive!.s3!, place(job, b))).map((f) => [f.key, f]));
+  const there = new Map((await thereOf(job, b)).map((f) => [f.key, f]));
   return Object.entries(b.files).every(([at, [size, , etag]]) => { const f = there.get(place(job, b) + at); return f?.size === size && !unlike(etag, f.etag); });
 }
 export async function intactBucket(job: Job, set: string) {
@@ -144,7 +148,7 @@ export async function drop(job: Job, b: Backup) {
   const { tree } = talk(s3);
   if (b.folder && tree) await patiently(() => tree(place(job, b))).catch(missing);
   else if (b.folder) await each(await list(s3, place(job, b)), ({ key }) => remove(s3, key).then(() => {}));
-  else await remove(s3, place(job, b));
+  else for (const end of ends(b)) await remove(s3, place(job, b) + end);
   await remove(s3, `${notes(job)}${b.set}.json`);
 }
 
@@ -164,21 +168,26 @@ export async function removeOldInBucket(job: Job, set: string, phase: Phase): Pr
   }
 }
 
-export async function saveZipToBucket(job: Job, zip: string, name: string, phase: Phase): Promise<{ note: string; count?: number; set: string }> {
-  const s3 = job.drive!.s3!;
+export async function saveZipToBucket(job: Job, zip: string, name: string, phase: Phase): Promise<{ note: string; count?: number; parts: number; set: string }> {
+  const { s3, split, splitGb } = job.drive!;
   const { size } = await fs.stat(zip);
-  const b: Backup = { v: 1, set: randomUUID(), name, at: new Date().toISOString(), done: false, sync: false, folder: false, files: {} };
+  const each = (split && splitGb && Math.floor(splitGb * 1024 ** 3)) || size;
+  const parts = Math.max(1, Math.ceil(size / each));
+  const b: Backup = { v: 1, set: randomUUID(), name, at: new Date().toISOString(), done: false, sync: false, folder: false, ...(parts > 1 && { parts }), files: {} };
   // What an earlier upload left behind when it could not finish.
   await phase("drive");
   for (const old of await backups(job)) if (!old.done && !old.sync) await drop(job, old);
   try {
     await phase("upload");
-    count(0, size);
-    const sum = await hash(zip);
     await note(job, b);
-    const etag = await upload(s3, zip, size, place(job, b), sum, (share) => count(share * size, size));
+    for (const [n, end] of ends(b).entries()) {
+      const from = n * each, long = Math.min(each, size - from);
+      const progress = (bytes: number) => count(bytes, size, "bytes", parts > 1 ? { more: `파일 ${n + 1}/${parts}` } : {});
+      progress(from);
+      const sum = await hash(zip, { start: from, end: from + long - 1 });
+      b.files[end] = [long, sum, await upload(s3!, zip, long, place(job, b) + end, sum, (share) => progress(from + share * long), from)];
+    }
     await phase("finish");
-    b.files[""] = [size, sum, etag];
     b.done = true;
     if (!(await whole(job, b))) throw new Error("올린 파일이 원본과 다름");
     commit();
@@ -187,7 +196,7 @@ export async function saveZipToBucket(job: Job, zip: string, name: string, phase
     await always(() => drop(job, b)).catch(() => {}); // or else the next backup does it
     throw e;
   }
-  return { ...(await removeOldInBucket(job, b.set, phase)), set: b.set };
+  return { ...(await removeOldInBucket(job, b.set, phase)), parts, set: b.set };
 }
 
 // To choose from in the settings.

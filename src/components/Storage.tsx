@@ -1,7 +1,7 @@
 import { MOST, START } from "@/lib/limits";
 import { ask } from "./ask";
 import { forPc, me } from "./me";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Drive, Job, S3 } from "@/lib/types";
 import { CLOUDS, onlyFiles } from "@/lib/steps";
 import Caption from "./Caption";
@@ -12,7 +12,7 @@ import { BUCKETS } from "./places";
 import SignAt from "./SignAt";
 import About from "./About";
 import Dim from "./Dim";
-import { leaveRoom, resize } from "./resize";
+import { resize } from "./resize";
 import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
@@ -47,9 +47,9 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
   const [storage, setStorage] = useState<string>(s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
   const [chosen, setChosen] = useState(job.drive?.split ? "split" : "whole");
   const only = onlyFiles({ type, method: method as Job["method"] });
-  const upload = only ? "files" : storage === "drive" ? chosen : "whole";
+  const upload = only ? "files" : chosen;
   const split = upload === "split";
-  const ways = only ? ["files"] : storage === "drive" ? ["whole", "split"] : ["whole"];
+  const ways = only ? ["files"] : ["whole", "split"];
   const [edits, setEdits] = useState(0); // of the client ID and secret, which are tested as a pair
   const drive = storage === "drive";
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
@@ -59,8 +59,6 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
   const [said, setSaid] = useState({ text: "", at: connection });
   const setNote = (text: string) => setSaid({ text, at: connection });
   const note = said.at === connection ? said.text : ""; // out of date once the connection changes
-
-  useEffect(() => leaveRoom, []);
 
   async function connect() {
     const value = (name: string) => box.current!.querySelector<HTMLInputElement>(`[name=${name}]`)!.value.trim();
@@ -81,10 +79,10 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
   }
 
   return (
-    <div className={styles.group} data-storage>
+    <div className={styles.group} data-storage data-box>
       <h3>저장 위치 설정</h3>
       <label>백업 파일 저장 위치
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget.closest<HTMLElement>("[data-storage]")!, () => { setStorage(value); onDrive(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget, () => { setStorage(value); onDrive(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
@@ -123,13 +121,13 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       </div>}
       <div hidden={!drive && !kind}>
       <div className={styles.pair}>
-        {/* Only Google Drive has a choice here; elsewhere it is told in one line. */}
-        {!drive ? <p>{only ? "\u00a0" : "ZIP 파일 하나로 올림"}<input type="hidden" name="upload" value={upload} /></p> : <Dim off={!!only}><label>올리는 방법
-            <select name="upload" value={upload} onChange={(e) => setChosen(e.target.value)}>
-              {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
-            </select>
-          </label></Dim>}
-        {drive && <Dim off={!split}><label>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>}
+        {only && <input type="hidden" name="upload" value="files" />}
+        <Dim off={!!only}><label>올리는 방법
+          <select name={only ? undefined : "upload"} value={upload} onChange={(e) => setChosen(e.target.value)}>
+            {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
+          </select>
+        </label></Dim>
+        <Dim off={!split}><label>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
       </div>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}

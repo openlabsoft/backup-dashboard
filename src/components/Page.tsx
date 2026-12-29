@@ -71,7 +71,7 @@ export default function Page({ job, lender, method, untouched, connection, store
         {children}
         <Dim off={!named}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜 추가. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></Dim>
       </div>
-      <div className={styles.group}>
+      <div className={styles.group} data-box>
         <h3>{TYPE_NAME[type]} 위치 설정</h3>
         {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
         {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}

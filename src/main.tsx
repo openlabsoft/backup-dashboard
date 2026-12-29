@@ -1,11 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { start } from "./i18n";
+import { still } from "./components/still";
 import { theme } from "./components/theme";
 import "./globals.css";
 import "./glass.css";
 
 theme.start();
+still();
 await start(); // before anything is written
 const [{ default: Backdrop }, { default: Backups }, { default: SignIn }] = await Promise.all([import("./components/Backdrop"), import("./components/Backups"), import("./components/SignIn")]);
 createRoot(document.getElementById("root")!).render(<StrictMode><Backdrop /><SignIn><Backups /></SignIn></StrictMode>);

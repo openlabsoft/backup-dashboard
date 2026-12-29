@@ -3,6 +3,7 @@ import { forPc } from "./me";
 import { useState } from "react";
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
+import { resize } from "./resize";
 import CheckField from "./CheckField";
 
 // Where the settings of Forgejo, or the backups of GitLab, usually are.
@@ -20,7 +21,7 @@ export default function Remote({ job, type }: { job: Job; type: "forgejo" | "git
   return (
     <>
       <label>서버가 있는 곳
-        <select name="via" value={via} onChange={(e) => setVia(e.target.value as typeof via)}>
+        <select name="via" value={via} onChange={(e) => { const to = e.target.value as typeof via; resize(e.currentTarget, () => setVia(to)); }}>
           <option value="docker">이 PC의 도커</option>
           <option value="ssh">다른 리눅스 서버 (SSH로 연결)</option>
         </select>

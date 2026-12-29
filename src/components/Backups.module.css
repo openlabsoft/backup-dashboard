@@ -198,7 +198,8 @@
 .main .faults button { background: var(--failed); color: var(--panel); }
 .main .faults button:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
 /* What is still to be filled in: small cards with a number, in the colour of a backup that is not set up yet. */
-.slab.todo { padding: 11px 16px; }
+.slab.todo { --unset: light-dark(#a34a00, #f0ad5e); padding: 11px 16px; border: 1.5px solid var(--unset); background: color-mix(in srgb, var(--unset) 11%, var(--panel)); }
+.todo h3 { color: var(--unset); }
 .trash { display: grid; gap: 8px; margin-top: 14px; list-style: none; }
 .trash li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .trash .name { flex: 1 1 150px; overflow-wrap: anywhere; }
@@ -225,7 +226,7 @@
 .line .name { flex: 0 1 190px; }
 .line .name h2 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job:has(> .line) { --py: 0px; --px: 0px; padding: 0; }
-.title.line { padding: 9px 20px 9px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
+.title.line { padding: 11.6px 20px 11.6px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
 .brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 18px; font-size: 0.86rem; }
 .brief dt { color: var(--soft); font-size: 0.76rem; white-space: nowrap; }
 .brief dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -433,7 +434,7 @@
 .settings :is(.fields, .pair) { row-gap: 23px; }
 .page { display: contents; }
 .dim { opacity: 0.4; }
-[data-storage] { align-content: start; }
+[data-box] { align-content: start; } /* its lines keep their height while it grows or shrinks */
 .form .ways label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--solid); color: var(--soft); font-size: 0.82rem; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
 .form .ways label:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .form .ways label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--solid)); color: var(--ink); }
@@ -550,3 +551,5 @@
 .form form [data-storage] .connect { justify-content: flex-start; }
 .guide a:hover { background: color-mix(in srgb, var(--wash) 24%, var(--panel)); }
 .sweep { align-items: center; justify-content: flex-end; margin: 10px 0; font-size: 0.88rem; }
+.mistakes { display: grid; gap: 6px; padding-inline-start: 1.3em; color: var(--failed); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.needs { color: var(--soft); font-weight: 500; }

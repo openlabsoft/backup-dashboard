@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MOST, START } from "@/lib/limits";
 import type { Job } from "@/lib/types";
+import { resize } from "./resize";
 import styles from "./Backups.module.css";
 
 const WAYS = {
@@ -30,7 +31,7 @@ export default function Gone({ job, drive }: { job: Job; drive: boolean }) {
   return (
     <>
       <label>원본에서 지운 파일은
-        <select name="gone" value={way} onChange={(e) => setWay(e.target.value as Way)}>
+        <select name="gone" value={way} onChange={(e) => { const to = e.target.value as Way; resize(e.currentTarget, () => setWay(to)); }}>
           {(Object.keys(WAYS) as Way[]).filter((w) => !server || w !== "keep").map((w) => <option key={w} value={w}>{w === "trash" ? `${WAYS[w]} (추천)` : WAYS[w]}</option>)}
         </select>
       </label>

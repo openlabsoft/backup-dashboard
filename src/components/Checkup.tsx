@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { cloudName, needsTemp } from "@/lib/steps";
 import { check } from "./check";
@@ -94,7 +94,13 @@ export function Faults({ problems, onOpen }: { problems: string[]; onOpen?: () =
 }
 
 // Instead of the log, while there is nothing to log yet: how many settings are still empty. Which ones they are, the form shows.
+// How many settings are still empty, and which.
+export function Needs({ job }: { job: JobView }) {
+  const left = missing(job);
+  if (!left.length) return "잘못된 설정";
+  return <>{`백업에 필요한 설정 ${left.length}개`} <span className={styles.needs}>({left.map((name, i) => <Fragment key={name}>{i > 0 && ", "}{name}</Fragment>)})</span></>;
+}
+
 export function Todo({ job }: { job: JobView }) {
-  const left = missing(job).length;
-  return left > 0 && <section className={`${styles.log} ${styles.slab} ${styles.todo}`}><h3>{`백업에 필요한 설정 ${left}개`}</h3></section>;
+  return missing(job).length > 0 && <section className={`${styles.log} ${styles.slab} ${styles.todo}`}><h3><Needs job={job} /></h3></section>;
 }

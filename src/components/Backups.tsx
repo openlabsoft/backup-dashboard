@@ -14,8 +14,10 @@ import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import Log, { All } from "./Log";
 import { may } from "./me";
+import Popup from "./Popup";
 import Preferences from "./Preferences";
 import { morph } from "./morph";
+import { hold } from "./still";
 import Eggs from "./Eggs";
 import { trouble } from "./trouble";
 import Process from "./Process";
@@ -68,7 +70,11 @@ export default function Backups() {
     const timer = setTimeout(() => document.getElementById(opened)?.querySelector("[data-form]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), FOLD);
     return () => clearTimeout(timer);
   }, [opened]);
+  // What lies above the settings stays where it is, or, when only their end is seen, what lies below them.
   function hide() {
+    const card = editing && document.getElementById(editing.id);
+    hold();
+    if (card && !tucked && card.querySelector("[data-form]")!.getBoundingClientRect().top < 0) return morph(() => show(null), () => card.getBoundingClientRect().bottom);
     if (!editing || matchMedia("(prefers-reduced-motion: reduce)").matches) return show(null);
     clearTimeout(foldTimer.current);
     setFolding(true);
@@ -77,6 +83,7 @@ export default function Backups() {
 
   const [showProcess, setShowProcess] = useState<JobView | null>(null);
 
+  const [mistakes, setMistakes] = useState<{ name: string; wrong: string[] } | null>(null); // what was wrong in the settings that were just saved
   const [restoring, setRestoring] = useState<JobView | null>(null); // only told how
   const [brief, setBrief] = useState(() => localStorage.getItem(BRIEF) === "yes"); // one line for each card
   const [turned, setTurned] = useState<string[]>([]); // the ones that are the other way than the rest
@@ -175,8 +182,9 @@ export default function Backups() {
       locked={running(editingNow?.status)}
       onClose={hide}
       onSave={async (values) => {
-        await ask(`/api/jobs/${editing.id}`, "PUT", values);
+        const { wrong } = await ask<{ wrong?: string[] }>(`/api/jobs/${editing.id}`, "PUT", { ...values, loose: true });
         hide();
+        if (wrong) setMistakes({ name: nameOf(editing), wrong });
       }}
     />
   );
@@ -233,7 +241,7 @@ export default function Backups() {
                 {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => act("POST", `${url}/run`)}><Sign of="run" />지금 백업</button>))}
                 {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => act("PUT", url, { enabled })} />}
                 {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : show(here ? editing : job))}><Sign of="settings" />설정</button>}
-                <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); if (here) setTucked(!tucked); else setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>
+                <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={({ currentTarget }) => morph(() => { setHint(null); if (here) setTucked(!tucked); else setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); }, () => currentTarget.getBoundingClientRect().top)}><Sign of="down" /></button>
               </div>
               {!short && <>
               {/* Everything there is to press stands here; what comes below is only to look at. */}
@@ -270,6 +278,15 @@ export default function Backups() {
         })}
       </ul>
       {logged && <All job={logged} onClose={() => setLogOf(null)} />}
+      {mistakes && (
+        <Popup title="잘못된 설정" sign="settings" onClose={() => setMistakes(null)}>
+          <div className={styles.stack}>
+          <p><b>{mistakes.name}</b></p>
+          <ul className={styles.mistakes}>{mistakes.wrong.map((one) => <li key={one}>{one}</li>)}</ul>
+          <p className={styles.soft}>저장 완료. 바르게 바꾸기 전에는 백업 실행 안 됨</p>
+          </div>
+        </Popup>
+      )}
       {restoring && <Restore job={restoring} onClose={() => setRestoring(null)} />}
       {showProcess && <Process job={showProcess} onClose={() => setShowProcess(null)} />}
     </main>

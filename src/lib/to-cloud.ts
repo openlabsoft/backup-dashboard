@@ -34,7 +34,7 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
   if (type === "folder" || type === "svn") {
     if (type === "svn" && !existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);
     await phase("same");
-    print = [method, files, folder, job.gone, await fingerprint(job.source, job.skip ?? [])].join(" ");
+    print = [method, files, ...(s3 && job.drive!.split ? [job.drive!.splitGb] : []), folder, job.gone, await fingerprint(job.source, job.skip ?? [])].join(" ");
     const { same, count } = (await read()).state[job.id] ?? {};
     // Google cannot be asked: then the backup itself says so.
     if (same?.print === print && (await (s3 ? intactBucket : intact)(job, same.set).catch((e) => { check(); return void console.error("not known whether it is still there", e); }))) return { message: "바뀐 것이 없어 새로 올리지 않음", count, same };
@@ -49,7 +49,7 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
   };
   const sendZip = async (zip: string): Promise<Done> => {
     const name = `${cloudStart(job)}-${zipStamp()}.zip`;
-    const { note, count, parts, set } = s3 ? { ...(await saveZipToBucket(job, zip, name, phase)), parts: 1 } : await saveToDrive(job, zip, name, phase);
+    const { note, count, parts, set } = await (s3 ? saveZipToBucket : saveToDrive)(job, zip, name, phase);
     return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장 완료${also(note)}` : `${name} 파일을 ${cloud}에 저장 완료${also(note)}`, size: (await fs.stat(zip)).size, count, same: known(set) };
   };
 

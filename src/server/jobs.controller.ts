@@ -62,9 +62,11 @@ export class JobsController {
     return { id };
   }
 
+  // What the page saves is kept even when something in it is wrong (`loose`): the answer tells what, and the backup cannot run until it is put right.
   // Change a backup, only switch it on and off with { enabled }, or only its name with { rename }.
   @Put(":id")
   async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    const wrong: string[] = [];
     await update((d) => {
       const i = d.jobs.findIndex((j) => j.id === id);
       if (i < 0) throw new Error("없는 백업");
@@ -85,7 +87,7 @@ export class JobsController {
         Object.assign(old, { name, ...(old.drive && old.prefix === undefined && { prefix: starts(d.jobs).get(id) }) });
         return;
       }
-      const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old);
+      const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined);
       const job = { ...input, id, enabled: old.enabled, scheduledFrom };
       // A different source or place starts over: nothing has been backed up there yet.
       if (job.source !== old.source || job.dest !== old.dest || job.drive?.folder !== old.drive?.folder || job.host !== old.host || job.container !== old.container) delete d.state[id];
@@ -94,7 +96,7 @@ export class JobsController {
       d.jobs[i] = job;
       delete d.trials?.[id];
     });
-    return OK;
+    return { ...OK, ...(wrong.length && { wrong }) };
   }
 
   // Into the trash, with its settings and log. The backed-up files stay where they are.

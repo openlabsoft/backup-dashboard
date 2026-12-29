@@ -41,13 +41,30 @@ function whole(value: unknown, label: string, max: number): number {
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
 
-// A backup can be saved half filled in: an empty field is noted, a wrong value is still refused.
+// A backup can be saved half filled in: an empty field is noted. A wrong value is refused, or with `loose` noted too and kept as it was typed.
+// Either way the backup cannot run until it is put right.
 class Gaps {
   found = false;
+  wrong: string[] = [];
+  constructor(private loose = false) {}
   fill<T, E>(value: unknown, empty: E, check: () => T): T | E {
-    if (text(value)) return check();
-    this.found = true;
+    if (!text(value)) this.found = true;
+    else return this.ask(check, (typeof empty === "string" ? text(value) : empty) as E);
     return empty;
+  }
+  // What the check says, or `typed` when it finds something wrong.
+  ask<T, E>(check: () => T, typed: E): T | E {
+    try {
+      return check();
+    } catch (e) {
+      if (!this.loose) throw e;
+      this.found = true;
+      this.wrong.push((e as Error).message);
+      return typed;
+    }
+  }
+  bad(message: string) {
+    this.ask(() => { throw new Error(message); }, undefined);
   }
 }
 
@@ -75,24 +92,30 @@ export function checkAddress(address: string) {
 function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: Drive | undefined, files: boolean): Drive {
   const clientId = text(b.clientId);
   if (!clientId) gaps.found = true;
-  else checkClientId(clientId);
+  else gaps.ask(() => checkClientId(clientId), undefined);
   // Left empty: keep the saved one, but only for the same client, or when no client was saved yet.
   // Another backup with the same client can lend its secret and its connection: they need not be got again for each.
   const lender = clientId ? others.map((o) => o.drive).filter((d) => d?.clientId === clientId && d.clientSecret).sort((a, c) => Number(!!c!.refreshToken && !c!.expired) - Number(!!a!.refreshToken && !a!.expired))[0] : undefined;
-  const clientSecret = text(b.clientSecret) || (old && (!old.clientId || old.clientId === clientId) ? old.clientSecret : "") || lender?.clientSecret || "";
+  const typed = text(b.clientSecret), odd = typed.length > 200 || /\s/.test(typed);
+  if (odd) gaps.bad("클라이언트 보안 비밀이 올바르지 않음. 비밀 값만 입력 가능");
+  const clientSecret = (!odd && typed) || (old && (!old.clientId || old.clientId === clientId) ? old.clientSecret : "") || lender?.clientSecret || "";
   if (!clientSecret) gaps.found = true;
-  else if (clientSecret.length > 200 || /\s/.test(clientSecret)) throw new Error("클라이언트 보안 비밀이 올바르지 않음. 비밀 값만 입력 가능");
   // The connection stays as long as the client stays.
   const same = old?.clientId === clientId && old.refreshToken;
   const from = same ? old : lender?.clientSecret === clientSecret ? lender : undefined;
   const kept = { clientId, clientSecret, ...(from?.refreshToken && { refreshToken: from.refreshToken, scope: from.scope, expired: from.expired }) };
   const folder = text(b.driveFolder);
   if (!folder) gaps.found = true;
-  else driveFolderId(folder);
+  else gaps.ask(() => driveFolderId(folder), undefined);
+  return { ...kept, folder, ...splitField(b, files, gaps), ...(files && { files }) };
+}
+
+// Whether one file goes up in parts, and how big those are.
+function splitField(b: Record<string, unknown>, files: boolean, gaps: Gaps) {
   const split = !files && b.upload === "split";
-  const splitGb = split && text(b.splitGb) ? whole(b.splitGb, "압축 파일 하나당 최대 용량", MOST.splitGb) : undefined;
+  const splitGb = split && text(b.splitGb) ? gaps.ask(() => whole(b.splitGb, "압축 파일 하나당 최대 용량", MOST.splitGb), undefined) : undefined;
   if (split && !splitGb) gaps.found = true;
-  return { ...kept, folder, split, splitGb, ...(files && { files }) };
+  return { split, splitGb };
 }
 
 // How the place where a bucket is has to be written. Azure has none.
@@ -110,29 +133,30 @@ export function bucketFields(b: Record<string, unknown>, others: Job[] = [], old
   const region = text(b.s3Region);
   if (kind === "r2") {
     if (!region) gaps.found = true;
-    else if (!/^[0-9a-f]{32}(\.[a-z]+)?$/.test(region)) throw new Error("계정 ID는 숫자와 영어로 된 32글자");
+    else if (!/^[0-9a-f]{32}(\.[a-z]+)?$/.test(region)) gaps.bad("계정 ID는 숫자와 영어로 된 32글자");
   } else if (kind !== "azure" && !signs) {
     const [good, example] = REGION[kind]!;
     if (!region) gaps.found = true;
-    else if (!good.test(region)) throw new Error(`리전이 올바르지 않음. 예: ${example}`);
+    else if (!good.test(region)) gaps.bad(`리전이 올바르지 않음. 예: ${example}`);
   }
   const bucket = signs ? "" : text(b.s3Bucket);
   if (signs) { /* the whole place is one */ }
   else if (!bucket) gaps.found = true;
-  else if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) throw new Error(`${kind === "azure" ? "컨테이너" : "버킷"} 이름은 영어 소문자, 숫자, 점, 빼기표로 3~63자`);
+  else if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) gaps.bad(`${kind === "azure" ? "컨테이너" : "버킷"} 이름은 영어 소문자, 숫자, 점, 빼기표로 3~63자`);
   const prefix = text(b.s3Prefix).replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
-  if (prefix.length > 200 || /[\x00-\x1f]/.test(prefix) || (prefix && prefix.split("/").some((part) => !part || /^\.+$/.test(part)))) throw new Error("안에 만들 폴더가 올바르지 않음");
+  if (prefix.length > 200 || /[\x00-\x1f]/.test(prefix) || (prefix && prefix.split("/").some((part) => !part || /^\.+$/.test(part)))) gaps.bad("안에 만들 폴더가 올바르지 않음");
   const accessKey = text(b.s3AccessKey);
   if (!accessKey) gaps.found = true;
-  else if (kind === "onedrive" ? !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(accessKey) : kind === "dropbox" && !/^[a-z0-9]{10,30}$/.test(accessKey)) throw new Error(kind === "onedrive" ? "앱 ID가 올바르지 않음. 예: 12345678-90ab-cdef-1234-567890abcdef" : "앱 키가 올바르지 않음");
+  else if (kind === "onedrive" ? !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(accessKey) : kind === "dropbox" && !/^[a-z0-9]{10,30}$/.test(accessKey)) gaps.bad(kind === "onedrive" ? "앱 ID가 올바르지 않음. 예: 12345678-90ab-cdef-1234-567890abcdef" : "앱 키가 올바르지 않음");
   else if (signs) { /* it is right */ }
-  else if (!(kind === "azure" ? /^[a-z0-9]{3,24}$/ : /^[\w-]{8,128}$/).test(accessKey)) throw new Error(kind === "azure" ? "저장소 계정 이름은 영어 소문자와 숫자로 3~24자" : "액세스 키가 올바르지 않음");
+  else if (!(kind === "azure" ? /^[a-z0-9]{3,24}$/ : /^[\w-]{8,128}$/).test(accessKey)) gaps.bad(kind === "azure" ? "저장소 계정 이름은 영어 소문자와 숫자로 3~24자" : "액세스 키가 올바르지 않음");
   const same = [old, ...others.map((o) => o.drive?.s3)].find((o) => o?.kind === kind && o.accessKey === accessKey && o.secretKey);
   // Without a connection it is still a finished one: that is made after saving, as for Google.
   if (signs) return { kind, region: "", bucket, prefix, accessKey, secretKey: same?.secretKey, ...(same?.expired && { expired: true }) };
-  const secretKey = text(b.s3SecretKey) || same?.secretKey || "";
+  const typed = text(b.s3SecretKey), odd = typed.length > 200 || /\s/.test(typed);
+  if (odd) gaps.bad("비밀 키가 올바르지 않음");
+  const secretKey = (!odd && typed) || same?.secretKey || "";
   if (!secretKey) gaps.found = true;
-  else if (secretKey.length > 200 || /\s/.test(secretKey)) throw new Error("비밀 키가 올바르지 않음");
   return { kind, region: kind === "azure" ? "" : region, bucket, prefix, accessKey, secretKey };
 }
 
@@ -147,7 +171,7 @@ export function checkPrefix(prefix: string, others: Job[]) {
 function tempField(b: Record<string, unknown>, source: string, dest: string, gaps: Gaps) {
   const tempDir = gaps.fill(b.tempDir, "", () => folder(b.tempDir, "중간 저장 폴더"));
   if (tempDir && [source, dest].filter(Boolean).some((p) => key(tempDir).startsWith(key(p)) || key(p).startsWith(key(tempDir)))) {
-    throw new Error("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
+    gaps.bad("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   }
   return { tempDir };
 }
@@ -156,7 +180,7 @@ function giteaFields(b: Record<string, unknown>, gaps: Gaps) {
   const configFile = gaps.fill(b.configFile, "", () => folder(b.configFile, "설정 파일 위치"));
   const healthUrl = text(b.healthUrl);
   if (!healthUrl) gaps.found = true;
-  else checkHealthUrl(healthUrl);
+  else gaps.ask(() => checkHealthUrl(healthUrl), undefined);
   return { configFile, healthUrl };
 }
 
@@ -165,15 +189,20 @@ function prefixField(b: Record<string, unknown>, others: Job[], old: Job | undef
   if (b.prefix === undefined) return old?.prefix === undefined ? {} : { prefix: old.prefix };
   const prefix = text(b.prefix);
   if (!prefix) gaps.found = true;
-  else checkPrefix(prefix, others);
+  // One that another backup has is not kept: that one would be in the way of the other.
+  else return { prefix: gaps.ask(() => { checkPrefix(prefix, others); return prefix; }, old?.prefix ?? "") };
   return { prefix };
 }
 
 function serviceField(b: Record<string, unknown>, gaps: Gaps) {
   const service = text(b.service);
   if (!service) gaps.found = true;
-  if (service.length > 256 || /[\\/"\0]|^-/.test(service)) throw new Error("서비스 이름이 올바르지 않음");
+  if (service.length > 256 || /[\\/"\0]|^-/.test(service)) gaps.bad("서비스 이름이 올바르지 않음");
   return { service };
+}
+
+function svnService(b: Record<string, unknown>, gaps: Gaps) {
+  return text(b.service) ? serviceField(b, gaps) : { service: "" };
 }
 
 // Where Forgejo or GitLab runs. What does not belong to the chosen way is left out.
@@ -181,23 +210,23 @@ export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
   const via = b.via === "ssh" ? "ssh" as const : "docker" as const;
   const container = text(b.container);
   if (!container && via === "docker") gaps.found = true;
-  if (container && !/^[a-z0-9][\w.-]*$/i.test(container)) throw new Error("컨테이너 이름이 올바르지 않음");
+  if (container && !/^[a-z0-9][\w.-]*$/i.test(container)) gaps.bad("컨테이너 이름이 올바르지 않음");
   const remotePath = text(b.remotePath);
   if (!remotePath) gaps.found = true;
-  else if (!/^\/[^\0-\x1f]*$/.test(remotePath) || remotePath.split("/").includes("..")) throw new Error("서버 안의 위치는 / 로 시작하는 전체 경로");
+  else if (!/^\/[^\0-\x1f]*$/.test(remotePath) || remotePath.split("/").includes("..")) gaps.bad("서버 안의 위치는 / 로 시작하는 전체 경로");
   if (via === "docker") return { via, container, remotePath };
   const host = text(b.host);
   if (!host) gaps.found = true;
-  else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) throw new Error("SSH 주소는 계정@서버 형식. 예: root@192.168.0.10");
-  return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? whole(b.port, "SSH 포트", MOST.port) : undefined, keyFile: text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined };
+  else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) gaps.bad("SSH 주소는 계정@서버 형식. 예: root@192.168.0.10");
+  return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? gaps.ask(() => whole(b.port, "SSH 포트", MOST.port), undefined) : undefined, keyFile: gaps.ask(() => (text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined), text(b.keyFile)) };
 }
 
 // "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
-function skipField(value: unknown) {
+function skipField(value: unknown, gaps: Gaps) {
   const skip = [...new Set(text(value).split(/[,\n]/).map((s) => s.trim().replaceAll("/", "\\").replace(/^\\+|\\+$/g, "")).filter(Boolean))];
-  if (skip.length > 50) throw new Error("제외할 폴더는 50개까지");
+  if (skip.length > 50) gaps.bad("제외할 폴더는 50개까지");
   const bad = skip.find((s) => /[<>:"|?*\x00-\x1f]/.test(s) || s.split("\\").some((part) => !part || /^\.+$/.test(part)));
-  if (bad) throw new Error(`제외할 폴더가 올바르지 않음: ${bad}`);
+  if (bad) gaps.bad(`제외할 폴더가 올바르지 않음: ${bad}`);
   return { skip };
 }
 
@@ -210,7 +239,7 @@ function goneFields(b: Record<string, unknown>, gaps: Gaps, server: boolean, dri
 function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
   const time = text(b.time);
   if (!time) gaps.found = true;
-  else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("백업 시작 시각이 올바르지 않음");
+  else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) gaps.bad("백업 시작 시각이 올바르지 않음");
   if (b.repeat !== "days" && b.repeat !== "weekdays") throw new Error("백업 주기 필요");
   const weekdays = b.repeat === "weekdays" ? [...new Set(Array.isArray(b.weekdays) ? b.weekdays.map(Number) : [])].sort() : undefined;
   if (weekdays && !weekdays.length) gaps.found = true;
@@ -218,14 +247,15 @@ function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
   return { time, weekdays, ...(b.miss === "wait" && { wait: true as const }), retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "다시 할 간격", MOST.retryMinutes)) };
 }
 
-// Another backup that already keeps its files in the same place.
-export const clash = ({ dest }: Pick<Job, "dest">, others: Job[]) => others.find((o) => dest && o.dest && key(o.dest) === key(dest));
+// Another backup that already keeps its files in the same place. One that cannot run yet is asked itself when it is saved.
+export const clash = ({ dest }: Pick<Job, "dest">, others: Job[]) => others.find((o) => dest && !o.draft && o.dest && key(o.dest) === key(dest));
 
-export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { draft?: true } {
+// `wrong` is told what is not right; without it that is refused.
+export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string[]): JobInput & { draft?: true } {
   const b = (body ?? {}) as Record<string, unknown>;
   const type = b.type as JobType;
   if (!TYPES.includes(type)) throw new Error("백업 종류 필요");
-  const gaps = new Gaps();
+  const gaps = new Gaps(!!wrong);
   const fill = gaps.fill.bind(gaps) as typeof gaps.fill;
   const name = (b.name === undefined && old ? old.name : text(b.name)).slice(0, 80); // the page changes it at the title of the card
   if (!name) gaps.found = true;
@@ -235,26 +265,26 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   const method = methods?.find((m) => m === b.method) ?? methods?.[0];
   const cloudFiles = onlyFiles({ type, method });
   const s3 = Object.hasOwn(CLOUDS, String(b.storage)) ? bucketFields(b, others, old?.drive?.s3, gaps) : undefined;
-  const drive: Drive | undefined = s3 ? { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...(cloudFiles && { files: true }) } : b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, cloudFiles) : undefined;
+  const drive: Drive | undefined = s3 ? { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...splitField(b, cloudFiles, gaps), ...(cloudFiles && { files: true }) } : b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, cloudFiles) : undefined;
   const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "백업 파일 폴더"));
   const address = type === "perforce" ? text(b.address) : "";
   if (type === "perforce" && !address) gaps.found = true;
-  else if (address) checkAddress(address);
+  else if (address) gaps.ask(() => checkAddress(address), undefined);
   const wanted = type === "perforce" || type === "svn" ? PROGRAM[type] : undefined;
   const program = type === "folder" || remote || method === "zip" || method === "copy" || (method === "sync" && type !== "svn") ? "" : fill(b.program, "", () => folder(b.program, `${wanted ?? "실행 파일"} 위치`));
-  if (windows && type === "gitea" && program && !/\.exe$/i.test(program)) throw new Error("Gitea 실행 파일(.exe)의 전체 경로 필요");
-  if (wanted && program && fold(path.basename(program)) !== wanted) throw new Error(`${wanted} 파일의 전체 경로 필요`);
+  if (windows && type === "gitea" && program && !/\.exe$/i.test(program)) gaps.bad("Gitea 실행 파일(.exe)의 전체 경로 필요");
+  if (wanted && program && fold(path.basename(program)) !== wanted) gaps.bad(`${wanted} 파일의 전체 경로 필요`);
   if (source && dest && (key(dest).startsWith(key(source)) || key(source).startsWith(key(dest)))) {
-    throw new Error("원본 폴더와 저장할 위치는 서로 안에 들어 있을 수 없음");
+    gaps.bad("원본 폴더와 저장할 위치는 서로 안에 들어 있을 수 없음");
   }
   const taken = clash({ dest }, others);
-  if (taken) throw new Error(`"${taken.name}" 백업이 이미 쓰는 저장 위치`);
+  if (taken) gaps.bad(`"${taken.name}" 백업이 이미 쓰는 저장 위치`);
   const extra: Partial<JobInput> = {
     ...(type === "gitea" && giteaFields(b, gaps)),
     ...(needsTemp({ type, method, drive }) && tempField(b, source, dest, gaps)),
-    ...(type === "folder" && { ...skipField(b.skip), ...(b.latest === "yes" && { latest: true as const }) }),
+    ...(type === "folder" && { ...skipField(b.skip, gaps), ...(b.latest === "yes" && { latest: true as const }) }),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
-    ...(type === "svn" && serviceField(b, new Gaps())), // empty: there is no server, only the folder
+    ...(type === "svn" && svnService(b, gaps)), // empty: there is no server, only the folder
     ...(remote && remoteFields(b, gaps)),
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive && !drive.s3)),
     ...prefixField(b, others, old, gaps),
@@ -262,5 +292,6 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   };
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", MOST.days));
   const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= MOST.keep) ? START.keep : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", MOST.keep));
+  wrong?.push(...new Set(gaps.wrong));
   return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
 }

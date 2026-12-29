@@ -42,6 +42,7 @@ const GUIDES: Record<string, Guide> = {
   },
 };
 
+const JOIN = "명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙이기";
 const unix = (command: string) => command.replace("& \"p4d.exe 위치\"", "sudo -u perforce \"p4d 위치\"").replaceAll("\\", "/");
 
 // Nothing is restored from the page: that could overwrite a server that is in use. It only tells how.
@@ -51,15 +52,15 @@ export default function Restore({ job, onClose }: { job: Job; onClose: () => voi
   const cloud = cloudName(job.drive);
   const get = job.drive?.s3
     ? [`${cloud}의 "${job.drive.folder}"에서 되살릴 백업 선택. 점으로 시작하는 ".backup-dashboard" 폴더는 어느 백업이 다 올라갔는지 기록한 것으로, 삭제 금지`,
-      job.drive.files && signsIn(job.drive.s3) ? "그 폴더 내려받기. 압축 파일로 받아지므로 압축 풀기 필요. 비어 있던 폴더는 빠질 수 있음. 아래의 백업은 이렇게 받은 폴더" : job.drive.files ? "폴더를 통째로 내려받기. 파일이 많으면 Cyberduck이나 S3 Browser 같은 프로그램이 편리. 빈 폴더도 만들어 주는 프로그램 필요. 아래의 백업은 이렇게 받은 폴더" : "그 파일 내려받기"]
+      job.drive.files && signsIn(job.drive.s3) ? "그 폴더 내려받기. 압축 파일로 받아지므로 압축 풀기 필요. 비어 있던 폴더는 빠질 수 있음. 아래의 백업은 이렇게 받은 폴더" : job.drive.files ? "폴더를 통째로 내려받기. 파일이 많으면 Cyberduck이나 S3 Browser 같은 프로그램이 편리. 빈 폴더도 만들어 주는 프로그램 필요. 아래의 백업은 이렇게 받은 폴더" : job.drive.split ? "번호가 붙은 파일(.001, .002 …)이면 모두 한 폴더에 내려받기" : "그 파일 내려받기", ...(job.drive.split && !job.drive.files ? [JOIN] : [])]
     : job.drive?.files
     ? ["구글 드라이브의 저장 폴더에서 되살릴 백업 폴더 선택. 이름 앞에 \"(올리는 중)\"이 붙은 것은 다 올라가지 않은 백업", "그 폴더 내려받기. 드라이브가 압축 파일로, 크면 여러 개로 나눠 주므로 모두 같은 곳에 풀기. 아래의 백업은 이렇게 받은 폴더"]
-    : job.drive?.split ? ["구글 드라이브에서 번호가 붙은 파일(.001, .002 …)을 모두 한 폴더에 내려받기", "명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙이기"]
+    : job.drive?.split ? ["구글 드라이브에서 번호가 붙은 파일(.001, .002 …)을 모두 한 폴더에 내려받기", JOIN]
     : job.drive ? ["구글 드라이브의 저장 폴더에서 되살릴 날짜의 파일 내려받기"] : [];
   // A folder that went up as one file has to be unpacked first.
   const packed = job.drive && !job.drive.files && (job.method === "copy" || job.type === "svn" || (job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint")) ? ["받은 파일의 압축 풀기"] : [];
   const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더 열기. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있음", job.drive!.s3 ? "원본에서 지운 파일은 옆에 있는 이름이 \"지운 파일\"로 끝나는 폴더에 날짜별로 있음" : "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 복구 가능").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
-  const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace("명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙이기", "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서")));
+  const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서")));
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
       <p className={styles.hint}>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>

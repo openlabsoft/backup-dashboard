@@ -18,7 +18,7 @@ export default function Schedule({ job, untouched, sync, onSync, drive }: Props)
   const [miss, setMiss] = useState(job.wait ? "wait" : "retry");
 
   return (
-    <div className={`${styles.group} ${styles.lead}`}>
+    <div className={`${styles.group} ${styles.lead}`} data-box>
       <h3>백업 주기 및 개수</h3>
       {job.method === "sync" && <Keeping one={sync} onOne={onSync} />}
       {sync && <Gone job={job} drive={drive} />}
