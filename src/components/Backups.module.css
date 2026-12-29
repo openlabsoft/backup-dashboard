@@ -177,7 +177,7 @@
 @keyframes line { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { [data-open="true"] > div > .more > .plan > div { animation: none; } }
 @keyframes round { to { --turn: 1turn; } }
-@keyframes arrive { from { opacity: 0; transform: translateY(-5px); } }
+@keyframes arrive { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .now, .ring { animation: none; } .whole span { transition: none; } }
 .main button[aria-disabled="true"] { opacity: 0.5; }
 /* Blinks until the settings are open. */
@@ -292,7 +292,7 @@
 .main .log .head button { display: inline-flex; align-items: center; gap: 4px; font-size: 0.79rem; }
 .corner svg, .log .head svg { flex: none; }
 
-.result { justify-content: flex-start; color: var(--soft); font-size: 0.85rem; overflow-wrap: anywhere; }
+.result { justify-content: flex-start; min-height: 2.5rem; color: var(--soft); font-size: 0.85rem; overflow-wrap: anywhere; }
 .result p { flex: 0 1 auto; min-width: 0; }
 .result time { flex: none; padding-inline-start: 10px; border-inline-start: 1px solid var(--line); white-space: nowrap; }
 .result p > .soft { font-size: inherit; }

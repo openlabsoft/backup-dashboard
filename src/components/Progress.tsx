@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
 import type { JobView, Progress as Now } from "@/lib/types";
 import { Needs } from "./Checkup";
@@ -144,6 +144,15 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   const { trial } = job;
   const last = job.log[0];
   const stopped = stoppedAt(job);
+  // When a backup or a test begins, what was told goes away; its room stays until that ends, so that the buttons below do not move.
+  const row = useRef<HTMLDivElement>(null), tall = useRef(0);
+  const busy = job.status === "running" || job.status === "queued";
+  useLayoutEffect(() => {
+    const { current } = row;
+    if (!current) return;
+    current.style.minHeight = busy ? `${tall.current}px` : "";
+    if (!busy) tall.current = current.getBoundingClientRect().height;
+  });
   let tone = "", text: React.ReactNode = null, at: string | undefined;
   if (hint) {
     tone = styles.advice;
@@ -177,7 +186,7 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
     at = last?.message === job.detail ? last.at : undefined;
   }
   return (
-    <div className={`${styles.row} ${styles.result}`} data-keep>
+    <div ref={row} className={`${styles.row} ${styles.result}`} data-keep>
       {text && <p className={tone} role="status">{text}</p>}
       {at && <time dateTime={at}>{time(at)}</time>}
       <Views id={job.id} />
