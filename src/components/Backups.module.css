@@ -203,7 +203,7 @@
 @keyframes blink { 50% { opacity: 1; } }
 /* What belongs to the whole page, together like the buttons of a card. */
 .pushed { display: flex; align-items: center; gap: 10px; flex: none; }
-.main .pushed .past { display: inline-flex; align-items: center; gap: 7px; }
+.main .pushed .past { font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
 .pushed .past svg { width: 17px; height: 17px; }
 .main .bar { display: inline-flex; gap: 0; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 11px; background: var(--solid); box-shadow: 0 1px 3px rgb(8 40 34 / 0.08); overflow: hidden; }
 .main .bar .bin { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 0; background: none; color: var(--accent-strong); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
@@ -254,6 +254,10 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .job { --py: 16px; --px: 20px; }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: calc(-1 * var(--py)) calc(-1 * var(--px)) 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
 .job:not(.wrong, .unset) .title .icon { background: var(--own); color: var(--solid); }
+/* While its backup runs, soft colours go through the band. */
+.lively { background-image: repeating-linear-gradient(100deg, transparent 0 8%, color-mix(in srgb, var(--accent) 34%, transparent) 15%, rgb(63 143 214 / 0.34) 20%, rgb(154 111 224 / 0.34) 25%, rgb(242 137 90 / 0.34) 30%, transparent 37% 50%); background-size: 200% 100%; animation: lively 12s linear infinite; }
+@keyframes lively { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .lively { animation: none; } }
 /* A card in one line. */
 /* Red until it works again. */
 .trouble > .title { --own: var(--failed); --kind: var(--failed); --wash-kind: var(--failed); }

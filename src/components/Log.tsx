@@ -106,10 +106,17 @@ export const All = ({ job, onClose }: { job: JobView; onClose: () => void }) => 
 // The button for those of all backup cards together.
 export function History({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  // The backup cards that were backed up in the last day.
+  const done = jobs.filter((job) => job.lastSuccess && now - Date.parse(job.lastSuccess) < FIXED.recent).length;
   return (
     <>
-      <button type="button" className={styles.past} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="log" />백업 기록</button>
-      {open && <Told jobs={jobs.filter((job) => !job.draft || job.log.length)} title="백업 기록" pcOf={pcOf} onClose={() => setOpen(false)} />}
+      <button type="button" className={styles.past} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="log" />{`최근 백업 (${done})`}</button>
+      {open && <Told jobs={jobs.filter((job) => !job.draft || job.log.length)} title="최근 백업" pcOf={pcOf} onClose={() => setOpen(false)} />}
     </>
   );
 }

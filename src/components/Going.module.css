@@ -13,9 +13,6 @@
 @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes spin { to { --spin: 1turn; } }
 @media (prefers-reduced-motion: reduce) { .group button::before { animation: none; } }
-.done { overflow: hidden; }
-.done small { margin-inline-start: 6px; color: var(--soft); font-weight: 650; }
-.done [data-bad]::after { content: "!"; position: absolute; inset: -4px -5px auto auto; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 1.5px var(--solid); font-size: 0.65rem; font-weight: 800; }
 .going.going .waits { opacity: 0.5; }
 .going.going .rest { background: var(--tint); color: var(--accent-strong); font-weight: 800; }
 .about { --tone: var(--own, var(--accent)); width: min(340px, calc(100vw - 60px)); white-space: normal; }

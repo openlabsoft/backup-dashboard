@@ -60,7 +60,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
           : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
       </div>
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
-      <div className={`${styles.title} ${short ? styles.line : ""}`}>
+      <div className={`${styles.title} ${short ? styles.line : ""} ${job.status === "running" ? styles.lively : ""}`}>
         <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
         {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}

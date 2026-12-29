@@ -7,7 +7,7 @@ import { took } from "./format";
 import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
-import Going, { About, Done } from "./Going";
+import Going, { About } from "./Going";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
@@ -94,7 +94,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
   const day = line.find((one) => one.day.toDateString() === whole);
   const one = (brief ? [] : line).flatMap(({ list }) => list.filter((t) => placeOf(t, list) === picked))[0];
   const next = all.find((t) => t.state === "next");
-  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); const past = Math.round((new Date(at).setHours(12, 0, 0, 0) - days[0].getTime()) / 86_400_000); return past === -1 || (n >= 0 && n < 2) ? near.format(past === -1 ? -1 : n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
+  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
   // Everybody in the line at the top can speak.
   const seen = (brief ? [] : line).flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
   const said = useChatter(seen);
@@ -128,7 +128,6 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
       <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
-      <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, at) => <Turned turn={{ job, at, state: job.log.find((e) => Date.parse(e.at) === at)?.ok ? "ok" : "failed" }} pc={pcOf?.(job)} day={dayName(at)} onShow={() => onShow(job)} />} />
       {!line.length && <div className={brief ? styles.little : styles.none} />}
       {line.length > 0 && brief && <ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (

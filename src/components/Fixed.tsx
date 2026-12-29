@@ -36,8 +36,8 @@ export default function Fixed() {
     ]],
     ["화면", [
       ["진행 중에 보이는 아이콘", `${F.going}개`],
-      ["최근 완료에 보이는 아이콘", `${F.done}개`],
-      ["백업 기록에 한 번에 보이는 줄", `${F.lines}줄`],
+      ["최근 백업, 백업 기록에 한 번에 보이는 줄", `${F.lines}줄`],
+      ["최근 백업 버튼에 세는 기간", span(F.recent)],
     ]],
     ["알림", [
       ["전송 실패 후 다시 보내기", F.notifyAgain.map(span).join(", ")],

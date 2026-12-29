@@ -1,5 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { language } from "@/i18n";
+import { useEffect, useRef, useState } from "react";
 import { outlook, steps } from "@/lib/steps";
 import { FIXED } from "@/lib/fixed";
 import type { JobView } from "@/lib/types";
@@ -13,7 +12,6 @@ import { may } from "./me";
 import Ring from "./Ring";
 
 const MOST = FIXED.going; // of those that run or wait, before the rest are only three dots
-const PAST = FIXED.done; // the same for those that are done
 
 // How far one is, in percent. A trial goes by its steps alone.
 function percentOf(job: JobView, at: number) {
@@ -78,30 +76,6 @@ export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[];
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
       </div>
       {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
-    </div>
-  );
-}
-
-const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
-const nightOf = (at: number) => new Date(at).setHours(12, 0, 0, 0);
-
-// The same for those that are done, day by day, the newest first. One that failed has a mark.
-export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; pcOf?: (job: JobView) => string; tell: (job: JobView, at: number) => React.ReactNode }) {
-  const [picked, pick] = useState<string | null>(null);
-  const frame = useRef<HTMLDivElement>(null);
-  const all = jobs.flatMap((job) => job.log.filter((e) => !e.cancelled).map((e) => ({ job, ok: e.ok, at: Date.parse(e.at), key: `${job.id} ${e.at}` }))).sort((a, b) => b.at - a.at).slice(0, PAST);
-  const days = [...new Set(all.map((one) => nightOf(one.at)))];
-  const told = all.find((one) => one.key === picked);
-  const today = nightOf(now);
-  const dayName = (day: number) => { const ago = Math.round((today - day) / 86_400_000); return ago < 2 ? near.format(-ago, "day") : new Date(day).toLocaleDateString(language, { month: "numeric", day: "numeric" }).replace(/\.$/, ""); };
-  return (
-    <div className={`${styles.going} ${styles.done}`} ref={frame}>
-      <span>최근 완료</span>
-      {days.map((day) => <Fragment key={day}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
-        const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(" · ");
-        return <button key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} title={name} aria-label={name} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></button>;
-      })}</Fragment>)}
-      {told && <Bubble key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.at)}</Bubble>}
     </div>
   );
 }
