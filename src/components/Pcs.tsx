@@ -15,13 +15,21 @@ import { trouble } from "./trouble";
 const State = ({ online }: { online: boolean }) => <span className={`${look.state} ${online ? styles.ok : styles.failed}`}><i aria-hidden="true" /><Steady of={["연결됨", "연결 끊김"]} now={online ? "연결됨" : "연결 끊김"} /></span>;
 
 const VIEW = "backup-pc-view";
-const VIEWS = [["board", "상황판"], ["all", "전체 보기"], ["pc", "PC별 보기"]] as const;
+const WHICH = "backup-pc-which";
+const VIEWS = [["board", "상황판"], ["all", "백업 목록"]] as const;
 export type View = (typeof VIEWS)[number][0];
 
 // How several PCs are shown, as it was the last time in this browser.
 export function useView(): [View, (next: View) => void] {
   const [view, setView] = useState<View>(() => { try { return VIEWS.find(([id]) => id === localStorage.getItem(VIEW))?.[0] ?? "all"; } catch { return "all"; } });
   return [view, (next) => { setView(next); try { localStorage.setItem(VIEW, next); } catch { /* only for now then */ } }];
+}
+
+// Which PCs' backups are shown, as it was the last time in this browser: one, or all but those that are off. A new PC is shown.
+type Which = { one: string | null; off: string[] };
+export function useWhich(): [Which, (next: Partial<Which>) => void] {
+  const [which, setWhich] = useState<Which>(() => { try { return { one: null, off: [], ...JSON.parse(localStorage.getItem(WHICH) ?? "{}") as Partial<Which> }; } catch { return { one: null, off: [] }; } });
+  return [which, (part) => { const next = { ...which, ...part }; setWhich(next); try { localStorage.setItem(WHICH, JSON.stringify(next)); } catch { /* only for now then */ } }];
 }
 
 // Above the backups, once there is more than one PC. A PC that is looked after says from where.
@@ -35,18 +43,24 @@ export function Tabs({ pcs: { list, boss }, view, onView }: { pcs: PcsView; view
   );
 }
 
-const Box = ({ pc, picked, trouble, onPick }: { pc: PcView; picked?: boolean; trouble?: string; onPick: (id: string) => void }) => (
-  <button type="button" className={look.pc} aria-pressed={picked} data-away={!pc.online} data-bad={trouble !== undefined && (!pc.online || pc.bad > 0)} onClick={() => onPick(pc.id)}>
+const Box = ({ pc, trouble, onPick }: { pc: PcView; trouble: string; onPick: (id: string) => void }) => (
+  <button type="button" className={look.pc} data-away={!pc.online} data-bad={!pc.online || pc.bad > 0} onClick={() => onPick(pc.id)}>
     <span className={look.name}><Sign of="pc" /><b title={pc.name}>{pc.name}</b><State online={pc.online} /></span>
     <span className={look.sums}><span className={pc.ok ? styles.ok : undefined}>{`성공 ${pc.ok}`}</span><span className={pc.bad ? styles.failed : undefined}>{`실패 ${pc.bad}`}</span><span className={pc.busy ? styles.running : undefined}>{`백업 중 ${pc.busy}`}</span></span>
     <span className={look.next}>다음 백업 <b>{pc.next ? time(pc.next) : "\u00a0"}</b></span>
-    {trouble !== undefined && <span className={look.trouble} title={trouble}>{trouble || "\u00a0"}</span>}
+    <span className={look.trouble} title={trouble}>{trouble || "\u00a0"}</span>
   </button>
 );
 
-// One PC is chosen here, and only its backups are shown.
-export const Choose = ({ list, picked, onPick }: { list: PcView[]; picked: string | null; onPick: (id: string) => void }) => (
-  <div className={look.all} role="group" aria-label="PC">{list.map((pc) => <Box key={pc.id} pc={pc} picked={pc.id === picked} onPick={onPick} />)}</div>
+// All PCs or one of them. Of all, those that are checked are shown.
+export const Pick = ({ list, one, off, onOne, onOff }: { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void }) => (
+  <div className={look.pick}>
+    <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
+      <option value="all">전체</option>
+      {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
+    </select>
+    {one === null && list.map((pc) => <label key={pc.id} title={pc.name}><input type="checkbox" checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></label>)}
+  </div>
 );
 
 // How all of them stand, at one glance: what is wrong comes first. A press goes to the backups of that PC.
@@ -137,7 +151,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
       {open && (
         <Popup wide title="여러 PC 관리" sign="pc" onClose={() => { setOpen(false); setSaid(null); setSure(""); setText(""); }}>
           <div className={styles.stack}>
-          <p>다른 PC에 있는 백업 대시보드를 한 곳에서 관리 가능</p>
+          <p>다른 PC에 있는 백업 대시보드를 한 곳에서 관리 가능. PC 사이의 내용은 암호화</p>
           <div className={styles.group}>
             <h3>이 화면에서 다른 PC 관리 (본부)</h3>
             <p className={styles.soft}>연결 정보를 다른 PC의 백업 대시보드에 붙여 넣으면 연결. 여러 PC에 같은 연결 정보 사용 가능</p>

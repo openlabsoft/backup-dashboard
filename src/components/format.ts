@@ -13,6 +13,13 @@ export function bytes(n: number) {
   return `${n.toLocaleString(language, { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })}${units[i]}`;
 }
 
+// Three digits at most, "10G", "350M".
+export function brief(n: number) {
+  let i = 0;
+  while (n >= 999.5 && i < 4) { n /= 1024; i++; }
+  return `${n.toLocaleString(language, { maximumFractionDigits: n < 9.95 && i > 0 ? 1 : 0 })}${"BKMGT"[i]}`;
+}
+
 export function took(ms: number) {
   const s = Math.max(1, Math.round(ms / 1000));
   const m = Math.floor(s / 60);

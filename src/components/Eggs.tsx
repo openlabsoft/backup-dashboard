@@ -4,7 +4,7 @@ import { cloudName } from "@/lib/steps";
 import Bubble from "./Bubble";
 import { check } from "./check";
 import { copy, paste } from "./copy";
-import { bytes, time, took } from "./format";
+import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import Mark from "./Mark";
 import { may, opens, systemOf, to } from "./me";
@@ -16,6 +16,9 @@ const DAY = 24 * 60 * 60 * 1000;
 const EGG = "M0-17C9-17 13-3.5 13 4A13 12.5 0 0 1-13 4C-13-3.5-9-17 0-17Z";
 const NAMED = /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip)?)/; // the file or folder it was saved as
 
+// The backups that were made, the newest first. A run that found nothing changed made no new one, so only those with a name count.
+const made = (job: JobView, log: LogEntry[]) => log.filter((e, i) => e.ok && (job.method === "sync" || (NAMED.test(e.message) && log.findIndex((o) => o.message === e.message) === i)));
+
 // The backups that are kept, as eggs, the newest at the left: one for each, five at most. Its mark says where it is; a press tells the rest.
 export default function Eggs({ job }: { job: JobView }) {
   const [picked, pick] = useState<number | null>(null);
@@ -24,15 +27,16 @@ export default function Eggs({ job }: { job: JobView }) {
   const [log, setLog] = useState<LogEntry[]>(job.log);
   const frame = useRef<HTMLDivElement>(null);
   const newest = job.log[0]?.at;
-  const shown = picked !== null;
+  const { count } = job;
+  // Its last few entries come with the job. All of them are fetched when something is pressed, or when they do not tell the size of every backup.
+  const whole = picked !== null || made(job, job.log).length < (count ?? 0);
   useEffect(() => {
-    if (!shown) return;
+    if (!whole) return;
     let left = false;
     fetch(to(`/api/jobs/${job.id}/log`)).then((r) => r.json()).then((body: { log?: LogEntry[] }) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
     return () => { left = true; };
-  }, [shown, job.id, newest]);
+  }, [whole, job.id, newest]);
 
-  const { count } = job;
   const laid = `${count} ${job.keep} ${job.draft} ${newest}`;
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.egg), "stir", (i) => ({ first: 3000 + i * 3600, every: 18000, lasts: 720 }), laid);
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.fresh), "blink", () => ({ first: 1400, every: 9000, lasts: 3600 }), laid);
@@ -41,10 +45,12 @@ export default function Eggs({ job }: { job: JobView }) {
   const most = sync ? 1 : job.keep;
   const eggs = Math.min(MOST, most, count);
   if (!eggs) return null;
-  // A run that found nothing changed made no new one, so only those with a name count.
-  const all = log[0]?.at === newest ? log : [...job.log, ...log]; // the whole log is fetched only when something is pressed
-  const made = all.filter((e, i) => e.ok && (sync || (NAMED.test(e.message) && all.findIndex((o) => o.message === e.message) === i)));
-  const fresh = made[0] && now - Date.parse(made[0].at) - made[0].durationMs < DAY; // the newest one is marked for a day
+  const ones = made(job, log[0]?.at === newest ? log : [...job.log, ...log]);
+  const fresh = ones[0] && now - Date.parse(ones[0].at) - ones[0].durationMs < DAY; // the newest one is marked for a day
+  const kept = ones.slice(0, Math.min(most, count));
+  const sum = kept.reduce((n, e) => n + (e.size ?? 0), 0);
+  const total = `총 ${bytes(sum)}`;
+  const sure = kept.length === Math.min(most, count) && kept.every((e) => e.size !== undefined); // else the size of an older one was not written down
   const press = (i: number) => { setSaid(""); pick(picked === i ? null : i); };
   const place = job.drive ? cloudName(job.drive) : job.dest;
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
@@ -52,7 +58,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
 
   const tell = (i: number) => {
-    const one = made[i];
+    const one = ones[i];
     const name = one && (sync ? "동기화" : NAMED.exec(one.message)?.[1]);
     const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
@@ -80,20 +86,21 @@ export default function Eggs({ job }: { job: JobView }) {
 
   return (
     <div className={styles.eggs} ref={frame}>
-      <b className={styles.label}>{"백업 파일"}{job.keep > 0 && job.method !== "sync" && <small>{`최대 ${job.keep}개`}</small>}</b>
-      <svg viewBox={`0 0 ${eggs * 36} 40`} width={eggs * 36} height="40">
+      <b className={styles.label}>{"백업 파일"}{job.keep > 0 && job.method !== "sync" && <small>{`최대 ${job.keep}개`}</small>}<small className={styles.total} title={job.more?.length ? "저장 위치 1곳의 용량" : undefined}>{sum ? (sure ? total : `${total} 이상`) : "\u00a0"}</small></b>
+      <svg viewBox={`0 0 ${eggs * 36} 40`} width={eggs * 45} height="50">
         {Array.from({ length: eggs }, (_, i) => (
           <g key={i} className={styles.place} transform={`translate(${18 + i * 36} 21)`} role="button" tabIndex={0} aria-expanded={picked === i} aria-label={`백업 알 ${i + 1}`}
             onClick={() => press(i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i); } }}>
             {/* A new key for a new backup: it is laid again. */}
-            <g key={made[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": i } as CSSProperties}>
+            <g key={ones[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": i } as CSSProperties}>
               <path className={styles.shell} d={EGG} />
               <path className={styles.shine} d="M-7-5C-6-9.5-4-12-1.5-13.2" />
-              <Mark drive={job.drive} size={13} x={-6.5} y={-4.5} />
+              <Mark drive={job.drive} size={12} x={-6} y={-9.5} />
+              {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
             </g>
-            <circle className={styles.dot} cx="10.5" cy="12" r="6" /><text className={styles.number} x="10.5" y="15.2">{i + 1}</text>
-            {i === 0 && fresh && <g key={`new ${made[0].at}`} className={styles.fresh}><rect x="-15" y="-21" width="22" height="10" rx="5" /><text x="-4" y="-13.4">NEW</text></g>}
-            <path key={`flash ${made[i]?.at}`} className={styles.flash} style={{ "--i": i } as CSSProperties} d="M0-24V-31M12-19 17-24M17-6H24M-12-19-17-24M-17-6H-24" />
+            <circle className={styles.dot} cx="13" cy="14" r="5.5" /><text className={styles.number} x="13" y="17">{i + 1}</text>
+            {i === 0 && fresh && <g key={`new ${ones[0].at}`} className={styles.fresh}><rect x="-15" y="-21" width="22" height="10" rx="5" /><text x="-4" y="-13.4">NEW</text></g>}
+            <path key={`flash ${ones[i]?.at}`} className={styles.flash} style={{ "--i": i } as CSSProperties} d="M0-24V-31M12-19 17-24M17-6H24M-12-19-17-24M-17-6H-24" />
             <path className={styles.spark} style={{ "--i": i } as CSSProperties} d="M11-19l1.3 3.2 3.2 1.3-3.2 1.3L11-10l-1.3-3.2-3.2-1.3 3.2-1.3z" />
           </g>
         ))}

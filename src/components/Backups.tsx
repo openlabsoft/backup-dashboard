@@ -15,7 +15,7 @@ import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import { All } from "./Log";
 import { at, may, visit } from "./me";
-import Pcs, { Board, Choose, Group, Tabs, useView } from "./Pcs";
+import Pcs, { Board, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
 import look from "./Pcs.module.css";
 import { morph } from "./morph";
 import Popup from "./Popup";
@@ -54,8 +54,9 @@ export default function Backups() {
   const several = pcs.list.length > 1;
   const [chosen, setView] = useView();
   const view = several ? chosen : "all";
-  const [pc, setPc] = useState(""); // the one that is shown alone
-  const picked = view !== "pc" ? null : pcs.list.some((p) => p.id === pc) ? pc : ""; // null: all of them
+  const [which, setWhich] = useWhich();
+  const one = pcs.list.some((p) => p.id === which.one) ? which.one : null; // null: all of them
+  const shown = (id = "") => !several || (one === null ? !which.off.includes(id) : id === one);
   const pcName = (of: { pc?: string }) => pcs.list.find((p) => p.id === (of.pc ?? ""))?.name ?? "";
   const [editing, setEditing] = useState<JobView | null>(null); // its form is open at the bottom of its card
   const [folding, setFolding] = useState(false); // settings on their way out: still there until folded
@@ -126,6 +127,7 @@ export default function Backups() {
   async function add(type: JobType, onto: string) {
     show(null);
     setError("");
+    if (!shown(onto)) setWhich({ off: which.off.filter((id) => id !== onto) });
     try {
       const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
       setAdded((ids) => [...ids, id]);
@@ -218,19 +220,19 @@ export default function Backups() {
             <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
           </div>
-          {may("edit") && <Add pcs={picked === null ? pcs.list.filter((p) => p.online) : pcs.list.filter((p) => p.id === picked)} onPick={add} />}
+          {may("edit") && <Add pcs={pcs.list.filter((p) => p.online && (shown(p.id) || (one === null && pcs.list.every((other) => !shown(other.id)))))} onPick={add} />}
         </div>
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
       <Tabs pcs={pcs} view={view} onView={(next) => morph(() => setView(next))} />
-      {view === "pc" && <Choose list={pcs.list} picked={picked} onPick={(id) => morph(() => setPc(id))} />}
-      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setPc(id); setView("pc"); })} />}
+      {several && view === "all" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
+      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
-      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => (picked === null || (j.pc ?? "") === picked) && !leaving.includes(j.id))} />}
+      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => shown(j.pc) && !leaving.includes(j.id))} />}
       {jobs?.length === 0 && !several && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
-      {pcs.list.map((one) => { const seen = view === "all" || one.id === picked; return (
+      {pcs.list.map((one) => { const seen = view === "all" && shown(one.id); return (
       <Fragment key={one.id}>
       {several && seen && <Group pc={one} />}
       {several && seen && jobs?.every((job) => (job.pc ?? "") !== one.id) && <p className={styles.empty}>등록된 백업 없음</p>}

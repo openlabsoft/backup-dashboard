@@ -154,10 +154,11 @@
 
 - **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs, up to 50
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Views:** board, all, by PC
+- **Views:** board, backups. The list is of all PCs or of one; of all, only the checked ones are shown
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
 - **Managing PC off:** the other PCs go on with their backups
 - **Google Drive:** connecting the account only on the PC itself
+- **Encryption:** everything between the PCs is encrypted (TLS), with the key in the connection text. The key itself is never sent
 - **Connection text:** no time limit. Whoever has it can add a PC to the page

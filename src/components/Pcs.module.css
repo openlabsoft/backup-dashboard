@@ -3,7 +3,14 @@
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin-bottom: 20px; }
 .all .pc { display: grid; gap: 5px; min-width: 0; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 0.82rem; font-weight: 500; text-align: start; }
 .all .pc:hover { border-color: var(--field); }
-.all .pc[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); box-shadow: inset 0 0 0 1px var(--accent); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pick label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+.pick label:hover { border-color: var(--field); }
+.pick label:has(:checked) { border-color: var(--accent); }
+.pick select { min-width: 190px; padding: 7px 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
+.pick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.pick b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick label > span { flex: none; }
 .name { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--accent-strong); }
 .name b { flex: 1; min-width: 0; overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
 .name svg { flex: none; width: 17px; height: 17px; }
