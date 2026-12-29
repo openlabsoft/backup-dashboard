@@ -161,7 +161,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
               </select>
             </label>
             <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
-            <label hidden={sync}>백업 파일 최대 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
+            <label data-off={sync}>백업 파일 최대 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
           </div>
           {/* Both are always there, one on the other, so that nothing below moves when the other is chosen. */}
           <div className={styles.either}>
@@ -180,9 +180,12 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
                 <option value="wait">다음 백업 때까지 기다리기</option>
               </select>
             </label>
-            <label hidden={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
+            <label data-off={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
           </div>
-          <p className={styles.soft}>{miss === "wait" ? "실패하거나 PC가 꺼져 있어서 못 해도 다시 하지 않고, 다음 백업 시각까지 기다립니다." : "실패하면 정한 간격마다 될 때까지 다시 합니다. PC가 꺼져 있어서 못 한 백업은 PC가 켜지면 합니다."}</p>
+          <div className={styles.either}>
+            <p className={styles.soft} data-off={miss !== "wait"}>실패하거나 PC가 꺼져 있어서 못 해도 다시 하지 않고, 다음 백업 시각까지 기다립니다.</p>
+            <p className={styles.soft} data-off={miss === "wait"}>실패하면 정한 간격마다 될 때까지 다시 합니다. PC가 꺼져 있어서 못 한 백업은 PC가 켜지면 합니다.</p>
+          </div>
           <p className={styles.soft} hidden={sync}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
         </div>
         {/* Up here because the rest of the form follows from it. */}

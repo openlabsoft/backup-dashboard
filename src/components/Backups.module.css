@@ -449,7 +449,7 @@
 .either { display: grid; }
 .either > * { grid-area: 1 / 1; align-self: start; }
 .either > label { width: min(100%, 240px); }
-.either > [data-off="true"] { visibility: hidden; }
+.either > [data-off="true"], .across > [data-off="true"] { visibility: hidden; } /* its place is kept, so that nothing changes its size */
 .right { display: flex; justify-content: flex-end; }
 .weekdays { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
 .weekdays legend { margin-bottom: 6px; font-weight: 600; }
