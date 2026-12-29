@@ -36,7 +36,8 @@ const BRIEF = "backup-brief";
 const ISSUES = "https://github.com/openlabsoft/backup-dashboard/issues/new";
 const HINT = 8000; // ms
 const LEAVE = 650; // ms, the same as .leaving in the styles
-const FOLD = 300; // ms, the same as .unfold in the styles
+const UNFOLD = 300; // ms, the same as .unfold in the styles
+const FOLD = 1400; // ms, the same as .fold there and data-slow in globals.css
 
 export default function Backups() {
   const { jobs, acts, trash, notify, waiting, problem } = useLive();
@@ -64,7 +65,7 @@ export default function Backups() {
   const opened = editing?.id;
   useEffect(() => {
     if (!opened) return;
-    const timer = setTimeout(() => document.getElementById(opened)?.querySelector("[data-form]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), FOLD);
+    const timer = setTimeout(() => document.getElementById(opened)?.querySelector("[data-form]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), UNFOLD);
     return () => clearTimeout(timer);
   }, [opened]);
   // What lies above the settings stays where it is, or, when only their end is seen, what lies below them.

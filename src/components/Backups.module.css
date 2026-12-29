@@ -499,7 +499,7 @@
 .settings > .form h2 { font-size: 1.08rem; }
 .unfold { display: grid; animation: unfold 0.3s ease-out; }
 .unfold[hidden] { display: none; }
-.unfold.fold { animation: fold 0.3s ease-in forwards; }
+.unfold.fold { animation: fold 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 /* A little wider than what it holds, so the ring around a focused field is not cut off. */
 .unfold > div { min-height: 0; margin: 0 -6px -6px; padding: 0 6px 6px; overflow: hidden; }
 @keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
