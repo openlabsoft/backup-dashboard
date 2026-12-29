@@ -4,7 +4,7 @@ import { findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
 import { testAddress } from "../lib/perforce";
-import { FIRST_EXTRAS, type Held, HELD, isAway, isHeld } from "../lib/held";
+import { FIRST_EXTRAS, type Held, HELD, isAway, isBuilder, isHeld } from "../lib/held";
 import { testHeld } from "../lib/test-held";
 import { free, starts } from "../lib/filename";
 import { drivesOf, placesOf } from "../lib/places";
@@ -38,8 +38,8 @@ export const SETTINGS = z.object({
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
   alsoFolders: z.array(z.string()).optional().describe("gitea with copy or zip only: full paths of all folders outside of its own that it uses, such as the repositories. test_backup names one that is missing"),
   updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
-  container: z.string().max(128).optional().describe("Databases, jenkins and docker only: the name of the container, one of those that find_servers told of"),
-  include: z.array(z.enum(["image", "builds", "workspace", "caches"])).optional().describe("What goes along. docker: image (the image and what was changed outside of volumes). jenkins: builds (logs and results, big), workspace, caches. Everything else always does"),
+  container: z.string().max(128).optional().describe("Databases, jenkins, teamcity and docker only: the name of the container, one of those that find_servers told of"),
+  include: z.array(z.enum(["image", "builds", "workspace", "caches", "logs", "artifacts"])).optional().describe("What goes along. docker: image (the image and what was changed outside of volumes). jenkins: builds (logs and results, big), workspace, caches. teamcity: logs and artifacts (what builds made), both can be big. Everything else always does"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
   deletedDays: z.number().int().min(1).max(MOST.goneDays).optional(),
 });
@@ -74,7 +74,7 @@ async function merge(job: Job, w: Wanted) {
     const one = w.container ? all.find((f) => f.values.container === w.container) : pick(all, job.type, w.server);
     if (!one) throw new Error(`There is no container called "${w.container}" for this kind on this PC. Look at find_servers.`);
     for (const [key, value] of Object.entries(one.values)) if (value) form[key] = value;
-    if (form.via === "docker" && job.type === "jenkins") Object.assign(form, { source: "", service: "", remotePath: job.remotePath || "/var/jenkins_home" });
+    if (form.via === "docker" && isBuilder(job.type)) Object.assign(form, { source: "", service: "", remotePath: job.remotePath || (job.type === "jenkins" ? "/var/jenkins_home" : "/data/teamcity_server/datadir") });
   }
   if (w.include) form.extras = w.include;
   if (w.fileName) form.prefix = w.fileName;

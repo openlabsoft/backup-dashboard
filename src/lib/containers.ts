@@ -81,7 +81,7 @@ function recipe(job: Job, all: Inside, image: string | undefined, files: { mount
   ].join("\n");
 }
 
-type Off = (work: () => Promise<void>) => Promise<void>;
+export type Off = (work: () => Promise<void>) => Promise<void>;
 export async function fillContainer(job: Job, dir: string, id: string, phase: Phase, off: (names: string[]) => Off): Promise<void> {
   const { all, text } = await inspect(job);
   const wanted = job.extras?.includes("image"), mounts = all.Mounts.filter(own), others = await sharing(job, all);

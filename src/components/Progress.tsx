@@ -90,7 +90,7 @@ const DAYS = "일월화수목금토";
 // What a database, a container or Jenkins is saved as.
 function wayOf({ type, extras }: Pick<JobView, "type" | "extras">) {
   if (type === "docker" || type === "jenkins") return [type === "docker" ? "볼륨" : "설정", ...EXTRAS[type]!.filter(({ id }) => extras?.includes(id)).map(({ name }) => name)].join(", ");
-  return { oracle: "Data Pump 덤프", postgres: "pg_dumpall 덤프 (압축 파일 하나)", mssql: "데이터베이스마다 백업 파일 하나", mongodb: "mongodump 덤프 (압축 파일 하나)", mysql: "mysqldump 덤프 (압축 파일 하나)", mariadb: "mariadb-dump 덤프 (압축 파일 하나)", redis: "RDB 파일", sqlite: "데이터베이스 파일", elasticsearch: "스냅샷", cassandra: "스냅샷" }[type as string] ?? "";
+  return { oracle: "Data Pump 덤프", postgres: "pg_dumpall 덤프 (압축 파일 하나)", mssql: "데이터베이스마다 백업 파일 하나", mongodb: "mongodump 덤프 (압축 파일 하나)", mysql: "mysqldump 덤프 (압축 파일 하나)", mariadb: "mariadb-dump 덤프 (압축 파일 하나)", redis: "RDB 파일", sqlite: "데이터베이스 파일", teamcity: ["maintainDB 백업", ...EXTRAS.teamcity!.filter(({ id }) => extras?.includes(id)).map(({ name }) => name)].join(", "), elasticsearch: "스냅샷", cassandra: "스냅샷" }[type as string] ?? "";
 }
 
 // What is set for this backup: a name and a value on every line, no sentences.

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HIGHEST, type Limits, MOST, START } from "./limits";
 import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
-import { asksUser, EXTRAS, fromDisk, type Held, HELD, isHeld, viaOf } from "./held";
+import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import { tempHome } from "./store";
@@ -16,7 +16,7 @@ function after(word: string, closed: string, open: string) {
 
 const TYPES: JobType[] = ["folder", "perforce", "svn", "gitea", "forgejo", "gitlab", ...(Object.keys(HELD) as Held[])];
 export const isRemote = (type: JobType) => type === "forgejo" || type === "gitlab";
-const SOURCE: Partial<Record<JobType, string>> = { folder: "원본 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더", sqlite: "SQLite 파일 또는 폴더", jenkins: "젠킨스 홈 폴더" };
+const SOURCE: Partial<Record<JobType, string>> = { folder: "원본 폴더", perforce: "데이터 폴더", svn: "저장소 폴더", gitea: "Gitea 폴더", sqlite: "SQLite 파일 또는 폴더", jenkins: "젠킨스 홈 폴더", teamcity: "팀시티 데이터 폴더" };
 // The first is the one used when nothing was chosen.
 const METHODS: Partial<Record<JobType, NonNullable<JobInput["method"]>[]>> = { folder: ["copy", "sync", "zip"], perforce: ["checkpoint", "copy", "sync", "zip"], svn: ["dump", "hotcopy", "sync"], gitea: ["dump", "copy", "sync", "zip"] };
 const PROGRAM = { perforce: exe("p4d"), svn: exe("svnadmin") } as const;
@@ -240,11 +240,12 @@ export function remoteFields(b: Record<string, unknown>, gaps = new Gaps(), need
   return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? gaps.ask(() => whole(b.port, "SSH 포트", MOST.port), undefined) : undefined, keyFile: gaps.ask(() => (text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined), text(b.keyFile)) };
 }
 
+const there_ = (at: string) => { if (!/^\/[^\0-\x1f]*$/.test(at) || at.split("/").includes("..")) throw new Error("서버 안의 위치는 / 로 시작하는 전체 경로"); return at.replace(/\/+$/, ""); };
 // Databases, containers and Jenkins. The password stays the saved one when it is left empty, as long as it is for the same place and account.
 export function heldFields(type: Held, b: Record<string, unknown>, gaps = new Gaps(), old?: Job): Partial<JobInput> {
   const via = viaOf({ type, via: b.via as JobInput["via"] });
   const away = via !== "local" && type !== "sqlite";
-  const there = away ? remoteFields({ ...b, via, ...(type !== "jenkins" && type !== "cassandra" && { remotePath: "" }), ...(type !== "jenkins" && { service: "" }) }, gaps, type === "jenkins") : { ...(type !== "sqlite" && { via }) };
+  const there = away ? remoteFields({ ...b, via, ...(!isBuilder(type) && type !== "cassandra" && { remotePath: "" }), ...(!isBuilder(type) && { service: "" }) }, gaps, isBuilder(type)) : { ...(type !== "sqlite" && { via }) };
   if (type === "docker" && away && !text(b.container)) gaps.found = true;
   const extras = EXTRAS[type]?.map(({ id }) => id).filter((id) => (Array.isArray(b.extras) ? b.extras : [b.extras]).includes(id));
   const user = text(b.user), typed = typeof b.password === "string" ? b.password : "";
@@ -260,9 +261,9 @@ export function heldFields(type: Held, b: Record<string, unknown>, gaps = new Ga
     ...(asksUser(type) && { ...(user && { user }), ...(password && { password }) }),
     ...((asksUser(type)) && text(b.dbPort) && { dbPort: gaps.ask(() => whole(b.dbPort, "데이터베이스 포트", MOST.port), undefined) }),
     ...(type === "mssql" && !away && instance && { instance }),
-    ...(isHeld(type) && type !== "sqlite" && type !== "jenkins" && type !== "docker" && !away && text(b.tools) && { tools: gaps.ask(() => folder(b.tools, "도구 폴더"), text(b.tools)) }),
+    ...(isHeld(type) && type !== "sqlite" && type !== "jenkins" && type !== "docker" && (!away || (type === "teamcity" && !text(b.container))) && text(b.tools) && { tools: gaps.ask(() => (away ? there_(text(b.tools)) : folder(b.tools, "도구 폴더")), text(b.tools)) }),
     ...(extras && { extras }),
-    ...(type === "jenkins" && !away && serviceField(b, gaps)),
+    ...(isBuilder(type) && !away && serviceField(b, gaps)),
   };
 }
 

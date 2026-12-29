@@ -8,6 +8,7 @@ import { isRoot, windows } from "./platform";
 import { WAYS } from "./databases";
 import { fillContainer, fillJenkins } from "./containers";
 import { isDatabase, viaOf } from "./held";
+import { fillTeamcity } from "./teamcity";
 import { answers, waitForAnswer } from "./perforce";
 import { backupGitlab, dumpForgejo, lookPower, REMOTE, remoteAnswers, startRemote, stopRemote } from "./remote";
 import { additive, COMMON, copy, STRICT } from "./robocopy";
@@ -179,7 +180,7 @@ export async function fillHeld(job: Job, folder: string, phase: Phase, mark: Mar
   if (job.type === "docker") return fillContainer(job, folder, id, phase, (names) => containersOff(job, names, phase, mark));
   const off = viaOf(job) !== "local" ? remoteOff(job, phase, mark) : (work: () => Promise<void>) =>
     turnedOff({ name: job.service!, look: () => serviceState(job.service!), stop: () => stopService(job.service!), start: () => startService(job.service!) }, phase, mark, work);
-  return fillJenkins(job, folder, phase, off);
+  return (job.type === "teamcity" ? fillTeamcity : fillJenkins)(job, folder, phase, off);
 }
 
 export function stamp() {

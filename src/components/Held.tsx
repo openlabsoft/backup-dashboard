@@ -22,6 +22,7 @@ const TOOLS: Partial<Record<Kind, [windows: string, others: string]>> = {
   mariadb: ["예: C:\\Program Files\\MariaDB 11.4\\bin (mariadb-dump.exe가 있는 곳)", "예: /usr/bin (mariadb-dump가 있는 곳)"],
   redis: ["예: C:\\Program Files\\Redis (redis-cli.exe가 있는 곳)", "예: /usr/bin (redis-cli가 있는 곳)"],
   elasticsearch: ["예: C:\\Windows\\System32 (curl.exe가 있는 곳)", "예: /usr/bin (curl이 있는 곳)"],
+  teamcity: ["예: C:\\TeamCity\\bin (maintainDB.cmd가 있는 곳)", "예: /opt/TeamCity/bin (maintainDB.sh가 있는 곳)"],
   cassandra: ["", "예: /opt/cassandra/bin (nodetool이 있는 곳)"],
 };
 // What has to be known about one kind.
@@ -32,6 +33,7 @@ const NOTE: Partial<Record<Kind, string>> = {
   elasticsearch: "elasticsearch.yml에 path.repo 설정 필요. Elasticsearch가 백업을 만들 폴더를 정하는 설정",
   cassandra: "이 서버의 데이터만 백업. 서버가 여러 대이면 서버마다 백업 하나씩 필요",
   docker: "백업하는 동안 이 컨테이너와, 같은 볼륨에 쓰는 다른 컨테이너만 정지하고 자동으로 다시 시작",
+  teamcity: "백업하는 동안 팀시티를 정지하고 자동으로 다시 시작. 빌드 에이전트는 계속 켜져 있음",
   jenkins: "백업하는 동안 젠킨스를 정지하고 자동으로 다시 시작. 진행 중이던 빌드는 중단됨. 백업 파일에 젠킨스의 비밀 키가 들어 있음",
 };
 
@@ -59,6 +61,13 @@ export default function Held({ job, type, onSource }: { job: Job; type: Kind; on
           <ServiceField job={job.id} type={type} value={job.service} of="젠킨스" example={forPc("예: Jenkins", systemOf() === "mac" ? "예: homebrew.mxcl.jenkins-lts" : "예: jenkins")} />
         </>
         : <label key={`home ${inside}`}>서버 안의 젠킨스 홈 폴더<input name="remotePath" defaultValue={same && job.remotePath ? job.remotePath : inside ? "/var/jenkins_home" : "/var/lib/jenkins"} spellCheck={false} /></label>)}
+      {type === "teamcity" && (here
+        ? <>
+          <CheckField name="source" text="팀시티 데이터 폴더" example={forPc("예: C:\\ProgramData\\JetBrains\\TeamCity (config 폴더가 있는 곳)", "예: /home/teamcity/.BuildServer (config 폴더가 있는 곳)")} defaultValue={job.source} use="remote" browse job={job.id} type={type} onChange={(e) => onSource(e.target.value)} />
+          <ServiceField job={job.id} type={type} value={job.service} of="팀시티" example={forPc("예: TeamCity", systemOf() === "mac" ? "예: jetbrains.teamcity.server" : "예: teamcity")} />
+        </>
+        : <label key={`data ${inside}`}>서버 안의 팀시티 데이터 폴더<input name="remotePath" defaultValue={same && job.remotePath ? job.remotePath : inside ? "/data/teamcity_server/datadir" : "/home/teamcity/.BuildServer"} spellCheck={false} /></label>)}
+      {type === "teamcity" && via === "ssh" && !inside && <div className={styles.pair}><label>서비스 이름 (비우면 teamcity)<input name="service" defaultValue={same ? job.service : ""} placeholder="teamcity" spellCheck={false} autoComplete="off" /></label><label>팀시티 프로그램의 bin 폴더 (비우면 자동으로 찾음)<input name="tools" defaultValue={same ? job.tools : ""} placeholder="/opt/TeamCity/bin" spellCheck={false} autoComplete="off" /></label></div>}
       {type === "jenkins" && via === "ssh" && !inside && <label>서비스 이름 (비우면 jenkins)<input name="service" defaultValue={same ? job.service : ""} placeholder="jenkins" spellCheck={false} autoComplete="off" /></label>}
       {asksUser(type) && (
         <>
@@ -79,6 +88,7 @@ export default function Held({ job, type, onSource }: { job: Job; type: Kind; on
           <b>함께 백업할 것</b>
           <div className={styles.ways}>
             {type === "jenkins" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>설정, 작업, 플러그인, 비밀 키</b>항상 포함</span></label>}
+            {type === "teamcity" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>설정, 프로젝트, 데이터베이스, 플러그인</b>항상 포함</span></label>}
             {type === "docker" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>볼륨과 폴더, 컨테이너 설정</b>항상 포함</span></label>}
             {extras.map(({ id, name, about, big }) => <label key={id}><input type="checkbox" name="extras" value={id} checked={picked.includes(id)} onChange={(e) => setPicked(e.target.checked ? [...picked, id] : picked.filter((one) => one !== id))} /><span><b>{name}{big && <small>용량 클 수 있음</small>}</b>{about}</span></label>)}
           </div>

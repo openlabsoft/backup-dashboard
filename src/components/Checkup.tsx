@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { placesOf } from "@/lib/places";
-import { isAway, isHeld, viaOf } from "@/lib/held";
+import { isAway, isBuilder, isHeld, viaOf } from "@/lib/held";
 import { alsoOf, cloudName, needsTemp, signsIn } from "@/lib/steps";
 import { check } from "./check";
 import { TYPE_NAME } from "./kinds";
@@ -15,7 +15,7 @@ export type Checked = { of: string; problems: string[] | null }; // null: still 
 function settings(job: JobView): { text: string; use: CheckUse; value: string; place?: string }[] {
   const all: [text: string, use: CheckUse, value: string | undefined, place?: string][] = isHeld(job.type) ? [
     [TYPE_NAME[job.type], "remote", job.draft ? "" : JSON.stringify([job.via, job.container, job.host, job.port, job.keyFile, job.remotePath, job.source, job.user, job.hasPassword, job.dbPort, job.instance, job.tools, job.extras])],
-    ["서비스 이름", "service", job.type === "jenkins" && !isAway(job) ? job.service : ""],
+    ["서비스 이름", "service", isBuilder(job.type) && !isAway(job) ? job.service : ""],
   ] : job.type === "forgejo" || job.type === "gitlab" ? [
     ["서버 연결", "remote", job.draft ? "" : `${job.via} ${job.container} ${job.host} ${job.port} ${job.keyFile} ${job.remotePath} ${job.service}`],
   ] : job.type === "svn" ? [
@@ -53,11 +53,11 @@ function missing(job: JobView): string[] {
   const all: [string, unknown][] = [
     ...(job.type === "perforce" ? [["서버 주소", job.address]] as [string, unknown][] : []),
     ...(remote && via !== "local" ? [[via === "ssh" ? "SSH 주소" : "컨테이너 이름", via === "ssh" ? job.host : job.container], ...(job.type === "docker" && via === "ssh" ? [["컨테이너 이름", job.container]] : [])] as [string, unknown][] : []),
-    ...(remote && job.via && (!held || job.type === "jenkins") ? [["서버 안의 위치", job.remotePath]] as [string, unknown][] : []),
+    ...(remote && job.via && (!held || isBuilder(job.type)) ? [["서버 안의 위치", job.remotePath]] as [string, unknown][] : []),
     ...(job.type === "svn" ? [[`${exe("svnadmin", job)} 위치`, job.program]] as [string, unknown][] : []),
     ...(job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint" ? [[`${exe("p4d", job)} 위치`, job.program]] as [string, unknown][] : []),
     ...(job.type === "gitea" && (job.method ?? "dump") === "dump" ? [["실행 파일 위치", job.program]] as [string, unknown][] : []),
-    ...(remote ? [] : [[{ folder: "원본 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더", sqlite: "SQLite 파일 위치", jenkins: "젠킨스 홈 폴더" }[job.type as "folder"], job.source]] as [string, unknown][]),
+    ...(remote ? [] : [[{ folder: "원본 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더", sqlite: "SQLite 파일 위치", jenkins: "젠킨스 홈 폴더", teamcity: "팀시티 데이터 폴더" }[job.type as "folder"], job.source]] as [string, unknown][]),
     ...(job.type === "gitea" ? [["설정 파일 위치", job.configFile], ["상태 확인 주소", job.healthUrl]] as [string, unknown][] : []),
     ...(needsTemp(job) ? [["중간 저장 폴더", job.tempDir]] as [string, unknown][] : []),
     ...(job.time === undefined ? [] : [["백업 파일 이름", job.prefix]] as [string, unknown][]),

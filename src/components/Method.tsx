@@ -27,6 +27,7 @@ const CHOICES: Record<JobType, [Choice, Choice, Choice]> = {
   elasticsearch: [{ own: true, about: "Elasticsearch가 지원하는 스냅샷. 서버 정지 없음" }, null, null],
   cassandra: [{ own: true, about: "Cassandra가 지원하는 스냅샷(nodetool). 서버 정지 없음" }, null, null],
   docker: [null, { own: true, about: "볼륨마다 압축 파일 하나. 그동안 컨테이너 정지" }, null],
+  teamcity: [{ own: true, about: "팀시티가 지원하는 maintainDB. 그동안 팀시티 정지" }, null, null],
   jenkins: [null, { own: true, about: "젠킨스 홈 폴더를 압축 파일 하나로 만듦. 그동안 젠킨스 정지" }, null],
 };
 const ONE_ONLY = "\"하나만 두고 맞추기\"는 폴더 그대로만 지원";

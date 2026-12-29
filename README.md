@@ -49,6 +49,7 @@ http://localhost:3011
 - Forgejo server data
 - GitLab server data
 - Databases: Oracle Database, PostgreSQL, Microsoft SQL Server, MongoDB, MySQL, MariaDB, Redis, SQLite, Elasticsearch, Apache Cassandra
+- TeamCity (settings, projects, database, plugins; build logs and artifacts optional)
 - Jenkins (settings, jobs, plugins; build records, workspaces, logs and caches optional)
 - Docker containers (volumes and settings; image optional)
 
@@ -77,7 +78,7 @@ http://localhost:3011
 
 - Forgejo server in a Docker container
 - GitLab server in a Docker container
-- Databases and Jenkins in a Docker container
+- Databases, Jenkins and TeamCity in a Docker container
 - Docker on Windows: Docker Desktop, or Docker inside of WSL (over SSH when the dashboard runs with the system account)
 - Any container with its volumes: only that container, and others that write to the same volumes, are stopped during the backup, automatic restart
 

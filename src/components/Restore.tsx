@@ -70,6 +70,11 @@ const GUIDES: Record<string, Guide> = {
     steps: ["백업 폴더에서 명령 프롬프트나 터미널 열기", "같은 이름의 컨테이너가 남아 있으면 이름 변경. 예: docker rename 이름 이름-old", "restore.txt에 있는 명령을 위에서부터 차례로 실행. #으로 시작하는 줄은 설명"],
     note: "restore.txt에는 이 컨테이너에 맞는 이미지, 볼륨, 포트 명령이 모두 들어 있음. data로 시작하는 압축 파일은 볼륨 하나씩, container.json은 컨테이너의 모든 설정",
   },
+  teamcity: {
+    steps: ["같은 버전이거나 더 새로운 팀시티 설치. 켜지 않은 상태", "빈 데이터 폴더와 빈 데이터베이스 준비", "팀시티 프로그램의 bin 폴더에서 아래 명령 실행. 다른 데이터베이스를 쓰면 뒤에 -T database.properties 위치 추가", "artifacts 파일이 있으면 압축을 풀어 데이터 폴더의 system 폴더 안에 artifacts로 넣기", "팀시티 켜기"],
+    command: 'maintainDB restore -A "새 데이터 폴더" -F "백업 폴더\\teamcity.zip"',
+    url: "https://www.jetbrains.com/help/teamcity/restoring-teamcity-data-from-backup.html",
+  },
   jenkins: { steps: ["젠킨스 끄기", "빈 젠킨스 홈 폴더를 새로 만들고 jenkins-home 파일의 압축 풀기", "폴더의 주인을 젠킨스가 쓰는 계정으로 변경", "젠킨스 켜기"], note: "백업할 때와 같은 버전이거나 더 새로운 젠킨스 필요", url: "https://www.jenkins.io/doc/book/system-administration/backing-up/" },
   forgejo: { steps: ["Forgejo 끄기", "압축 파일 풀기", "data, repos, app.ini를 원래 위치에 넣기", "Forgejo 켜기"], url: "https://forgejo.org/docs/latest/admin/setup/backup/" },
   gitlab: {

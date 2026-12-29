@@ -99,6 +99,7 @@ body { font-family: Pretendard, sans-serif; background: var(--bg); color: var(--
 [data-kind="elasticsearch"] { --own: light-dark(#6d5c00, #e8d268); }
 [data-kind="cassandra"] { --own: light-dark(#38598c, #a9c3f0); }
 [data-kind="docker"] { --own: light-dark(#0b609e, #86c9ff); }
+[data-kind="teamcity"] { --own: light-dark(#0b6b62, #7fdccf); }
 [data-kind="jenkins"] { --own: light-dark(#4d5a63, #bccad4); }
 [data-kind="folder"] { --own: light-dark(#0a6785, #74d4f2); }
 [data-theme="glass"] body { background: none; }

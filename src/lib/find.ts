@@ -14,10 +14,10 @@ import { heldFields } from "./validate";
 // Looks for the servers that are installed on this PC, so that their settings need not be typed. Only looks; whatever is not sure is left out.
 type Service = { name: string; line: string; dir?: string; env: Record<string, string> };
 const WANTED: Partial<Record<JobType, RegExp>> = { perforce: /p4d|p4s|perforce/i, gitea: /gitea/i, svn: /svnserve|visualsvn/i,
-  jenkins: /jenkins/i, oracle: /^OracleService|oracle.*(db|rdbms)|^oracle/i, postgres: /postgres/i, mssql: /^MSSQL(\$|SERVER)|sqlservr|mssql-server/i, mongodb: /mongod(b|\b)/i, mysql: /mysql/i, mariadb: /maria/i,
+  jenkins: /jenkins/i, teamcity: /^teamcity(?!.*agent)/i, oracle: /^OracleService|oracle.*(db|rdbms)|^oracle/i, postgres: /postgres/i, mssql: /^MSSQL(\$|SERVER)|sqlservr|mssql-server/i, mongodb: /mongod(b|\b)/i, mysql: /mysql/i, mariadb: /maria/i,
   redis: /redis|memurai|valkey/i, elasticsearch: /elasticsearch/i, cassandra: /cassandra/i };
 // The same for the image of a container.
-const IMAGES: Partial<Record<JobType, RegExp>> = { gitea: /(^|\/)gitea(\/gitea)?(:|@|$)/i, forgejo: /forgejo(?!.*runner)/i, gitlab: /gitlab\/gitlab-|gitlab-(ce|ee)/i, jenkins: /jenkins\/jenkins|(^|\/)jenkins(:|@|$)/i,
+const IMAGES: Partial<Record<JobType, RegExp>> = { gitea: /(^|\/)gitea(\/gitea)?(:|@|$)/i, forgejo: /forgejo(?!.*runner)/i, gitlab: /gitlab\/gitlab-|gitlab-(ce|ee)/i, teamcity: /teamcity-server/i, jenkins: /jenkins\/jenkins|(^|\/)jenkins(:|@|$)/i,
   oracle: /oracle.*(free|xe|database|enterprise)/i, postgres: /postg(res|is)|timescale|pgvector/i, mssql: /mssql|azure-sql-edge/i, mongodb: /(^|\/)mongo(db)?(-.*)?(:|@|$)/i, mysql: /(^|\/)(mysql|percona)(-server)?(:|@|$)/i, mariadb: /mariadb/i,
   redis: /(^|\/)(redis|valkey|redis-stack.*)(:|@|$)/i, elasticsearch: /(^|\/)elasticsearch(:|@|$)/i, cassandra: /cassandra/i };
 
@@ -192,6 +192,14 @@ async function held(type: Held): Promise<Found[]> {
     const [run = ""] = words(s.line), beside = path.isAbsolute(run) ? path.dirname(run) : undefined;
     if (type === "mysql" && /maria/i.test(`${s.name} ${s.line}`)) continue; // calls itself so on some systems
     if (type === "oracle" && windows && !/^OracleService/i.test(s.name)) continue;
+    if (type === "teamcity") {
+      if (/agent/i.test(`${s.name} ${s.line}`)) continue;
+      const bin = beside && existsSync(path.join(beside, windows ? "maintainDB.cmd" : "maintainDB.sh")) ? beside : undefined;
+      const said = beside && /^\s*teamcity\.data\.path\s*=\s*(.+?)\s*$/m.exec(await fs.readFile(path.join(beside, "..", "conf", "teamcity-startup.properties"), "utf8").catch(() => ""))?.[1].replace(/\\(.)/g, "$1");
+      const home = [s.env.TEAMCITY_DATA_PATH, said || undefined, process.env.TEAMCITY_DATA_PATH, ...(windows ? ["C:\\ProgramData\\JetBrains\\TeamCity"] : []), path.join(os.homedir(), ".BuildServer")].find((p) => p && existsSync(path.join(p, "config", "main-config.xml")));
+      found.push({ title: s.name, values: { via: "local", source: home, service: s.name, tools: bin } });
+      continue;
+    }
     if (type === "jenkins") {
       const own = beside && await fs.readFile(path.join(beside, "jenkins.xml"), "utf8").catch(() => "");
       const said = own && /name="JENKINS_HOME"\s+value="([^"]+)"/i.exec(own)?.[1]?.replace(/%BASE%/gi, beside).replace(/%LocalAppData%/gi, process.env.LOCALAPPDATA ?? "").replace(/%ProgramData%/gi, process.env.ProgramData ?? "");

@@ -40,6 +40,7 @@
 | **Elasticsearch** | Snapshot into the folder of `path.repo`, which has to be set in `elasticsearch.yml`. The server stays on |
 | **Cassandra** | `nodetool snapshot` of one server. The server stays on. One backup for each server of a cluster |
 | **Jenkins** | Home folder. Settings, jobs, plugins and secrets always; build records, workspaces, logs and caches by choice. Jenkins is stopped, and builds that run are cut off |
+| **TeamCity** | `maintainDB` with settings, projects, database and plugins; build logs and what builds made by choice. TeamCity is stopped, build agents stay on |
 | **Docker** | Every volume of one container, its settings, `restore.txt` with the commands to bring it back, and by choice the image. This container is stopped, with others that write to the same volumes |
 
 - **Server restart:** automatic after the backup, also after a failure or cancellation
@@ -58,8 +59,9 @@
 | GitLab | `gitlab-backup` | | |
 | Databases | tool of each database | | |
 | Jenkins, Docker | | yes | |
+| TeamCity | `maintainDB` | | |
 
-- **Databases, Jenkins and Docker:** on this PC, in Docker on this PC, or on a Linux computer over SSH. SQLite only on this PC
+- **Databases, Jenkins, TeamCity and Docker:** on this PC, in Docker on this PC, or on a Linux computer over SSH. SQLite only on this PC
 - **Account of a database:** for a container the one it was made with is used when the fields are empty. A password stays on this PC
 - **Not supported:** containers with `--rm`, containers of Docker Swarm, Cassandra installed on Windows, the lite image of Oracle without `expdp`
 

@@ -98,8 +98,8 @@ export async function dumpForgejo(r: Remote, target: string) {
 // Switching the server off and on again, so that nobody changes anything while it is backed up. Of GitLab only the two parts through which people work: its own backup needs the others.
 export const REMOTE = "/remote"; // instead of the name of a service of this PC
 const PARTS = ["puma", "sidekiq"];
-const nameOf = (r: Remote) => (r.type === "jenkins" ? "젠킨스" : "Forgejo");
-const unit = (r: Remote) => r.service || (r.type === "jenkins" ? "jenkins" : "forgejo");
+const nameOf = (r: Remote) => (r.type === "jenkins" ? "젠킨스" : r.type === "teamcity" ? "팀시티" : "Forgejo");
+const unit = (r: Remote) => r.service || (r.type === "jenkins" || r.type === "teamcity" ? r.type : "forgejo");
 const START = 3 * 60 * 1000;
 
 export async function lookPower(r: Remote) {

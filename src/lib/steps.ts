@@ -1,11 +1,11 @@
-import { type Held, HELD, isAway, isHeld, viaOf } from "./held";
+import { type Held, HELD, isAway, isBuilder, isHeld, viaOf } from "./held";
 import { isMany, placesOf } from "./places";
 import type { Drive, Job, JobType, Progress, S3, StepId } from "./types";
 
 // What the place on the internet is called.
 export const CLOUDS = { aws: "아마존 S3", naver: "네이버 클라우드", b2: "백블레이즈 B2", wasabi: "와사비", r2: "클라우드플레어 R2", azure: "마이크로소프트 애저", onedrive: "원드라이브", dropbox: "드롭박스" };
 // What the files and folders of a backup are called: a start of one's own, then the date. No two backups share a start.
-export const FIRST: Record<JobType, string> = { folder: "my-backup-data", perforce: "perforce", svn: "svn", gitea: "gitea", forgejo: "forgejo", gitlab: "gitlab", docker: "docker", jenkins: "jenkins", oracle: "oracle", postgres: "postgresql", mssql: "mssql", mongodb: "mongodb", mysql: "mysql", mariadb: "mariadb", redis: "redis", sqlite: "sqlite", elasticsearch: "elasticsearch", cassandra: "cassandra" };
+export const FIRST: Record<JobType, string> = { folder: "my-backup-data", perforce: "perforce", svn: "svn", gitea: "gitea", forgejo: "forgejo", gitlab: "gitlab", docker: "docker", jenkins: "jenkins", teamcity: "teamcity", oracle: "oracle", postgres: "postgresql", mssql: "mssql", mongodb: "mongodb", mysql: "mysql", mariadb: "mariadb", redis: "redis", sqlite: "sqlite", elasticsearch: "elasticsearch", cassandra: "cassandra" };
 // What the files of a folder are called when nobody says: after the folder. Only a name that was given by itself is replaced.
 export const givenName = (prefix?: string) => /^(my-backup-data|folder)(-\d\d+)?$/.test(prefix ?? "");
 export const folderName = (source: string) => (source.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/[:*?"<>|\x00-\x1f]/g, "").trim().slice(0, 50);
@@ -55,7 +55,7 @@ export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: unkn
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
 // Whether something is switched off for the backup, and what it is called.
-export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "docker" ? "컨테이너" : job.type === "jenkins" ? "젠킨스" : job.type === "svn" && job.service ? "SVN" : null);
+export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "docker" ? "컨테이너" : isBuilder(job.type) ? HELD[job.type as Held] : job.type === "svn" && job.service ? "SVN" : null);
 
 export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more" | "via" | "extras">>): Step[] {
   if (isMany(job)) return stepsOfMany(job);
@@ -76,7 +76,7 @@ function stepsOfMany(job: Parameters<typeof steps>[0]): Step[] {
 }
 
 // Each database is saved with the tool that comes with it. It stays on.
-const TOOL: Record<Exclude<Held, "docker" | "jenkins">, [name: string, dump: string, verify: string]> = {
+const TOOL: Record<Exclude<Held, "docker" | "jenkins" | "teamcity">, [name: string, dump: string, verify: string]> = {
   oracle: ["Data Pump로 백업", "expdp로 데이터베이스 전체를 덤프로 만들고, 되살릴 수 있는지 impdp로 읽어 본 뒤 이 PC로 가져옴. 서버의 덤프는 삭제", "원본과 가져온 파일이 같은지 확인"],
   postgres: ["덤프 받아 오기", "pg_dumpall로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
   mssql: ["데이터베이스마다 백업", "BACKUP DATABASE로 데이터베이스마다 백업 파일을 만들고, RESTORE VERIFYONLY로 검사한 뒤 이 PC로 가져옴. 서버의 백업 파일은 삭제", "원본과 가져온 파일이 같은지 확인"],
@@ -99,6 +99,9 @@ function heldSteps(job: { type: Held; via?: Job["via"]; extras?: Job["extras"] }
   if (type === "jenkins") return [look("젠킨스 홈 폴더를 확인. 바꾸는 것은 없음"),
     ...whileOff("젠킨스", [{ id: "dump", name: "홈 폴더 압축", short: "끈 채로", about: "젠킨스 홈 폴더에서 고른 것을 압축 파일 하나로 만듦. 설정, 작업, 플러그인, 비밀 키는 항상 포함. 진행 중이던 빌드는 중단됨", long: true }], isAway(job)),
     verify("압축 파일을 끝까지 읽어 깨진 곳이 없는지 확인")];
+  if (type === "teamcity") return [look("팀시티 데이터 폴더와 백업 도구를 확인. 바꾸는 것은 없음"),
+    ...whileOff("팀시티", [{ id: "dump", name: "팀시티 백업 만들기", short: "끈 채로", about: "팀시티가 지원하는 maintainDB로 설정, 프로젝트, 데이터베이스를 압축 파일 하나로 만들고, 고른 빌드 결과물도 복사", long: true }], isAway(job)),
+    verify("압축 파일을 끝까지 읽어 깨진 곳이 없고, 설정과 데이터베이스가 들어 있는지 확인")];
   const [name, dump, last] = TOOL[type];
   return [look(viaOf(job) === "local" && type !== "sqlite" ? "데이터베이스에 연결하고 권한을 확인. 바꾸는 것은 없음" : type === "sqlite" ? "SQLite 파일을 열 수 있는지 확인" : "서버의 데이터베이스에 연결하고 권한을 확인. 바꾸는 것은 없음"),
     { id: "dump", name, short: `${HELD[type]}는 켜 둔 채로`, about: dump, long: true },
