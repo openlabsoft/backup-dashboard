@@ -8,7 +8,7 @@
 
 Pick a time, and the dashboard takes it from there. Drop by now and then to watch: what was backed up and when, what comes next, and how far the current one is.
 
-**Backs up folders and the data of repository servers.** Documents, photos, projects: any folder works as it is. Repository servers get professional support: for Perforce, SVN, Gitea, Forgejo and GitLab it also knows how each server wants to be backed up.
+**Backs up the data of repository servers, and ordinary folders.** Documents, photos, projects: any folder works as it is. Repository servers get professional support: for Perforce, SVN, Gitea, Forgejo and GitLab it also knows how each server wants to be backed up.
 
 **Runs on Windows, macOS and Linux**, and saves to a disk, a shared folder or [nine clouds](#where-should-it-all-go), from Google Drive to Amazon S3. If something goes wrong, it tells you.
 
@@ -130,7 +130,7 @@ A server without a desktop is fine: open the page from another PC, at the addres
 
 1. The first start downloads and builds what it needs and takes a few minutes.
 2. Open http://localhost:3011 **on the same PC** and choose the name and password of the administrator. On a server without a desktop, run `ssh -L 3011:localhost:3011 you@server` on your own PC and open the same address there.
-3. Press **+ Add backup** and choose what to back up. Perforce, Gitea and SVN on this PC are found and filled in by themselves; folders are chosen from a list. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
+3. Press **+ Add backup** and choose what to back up. Perforce, Gitea and SVN on this PC are found and filled in by themselves; folders are picked with **Browse**. **Test** next to a field tells you whether it is right, and **Test run** tries the whole backup without stopping a server.
 4. Leave **Start with the PC** ticked: without it there are no automatic backups after the PC was switched off and on. Windows asks for permission once.
 
 ## Does this sound like you?
@@ -148,12 +148,12 @@ Any folder. And for repository servers it goes further: copying the folder of a 
 
 | What | What it does for you |
 |---|---|
-| **Any folder** | Copies it as it is and next time only what changed, packs it into one .zip file, or keeps one copy equal to the original |
+| **Any folder** | Packs it into one .zip file, or copies it as it is and next time only what changed. Git and SVN copies in it can be updated first |
 | **Perforce** | Copies most files while the server is on, stops it only for the checkpoint and what changed since, starts it again and checks the checkpoint for damage |
-| **SVN** | Uses `svnadmin` to copy or dump every repository while people keep working |
+| **SVN** | Uses `svnadmin` to copy or dump every repository, with the server stopped meanwhile |
 | **Gitea** | Runs `gitea dump` with the service stopped, starts it again and waits until it answers |
-| **Forgejo** | Runs `forgejo dump` in Docker or over SSH and brings the file here |
-| **GitLab** | Runs `gitlab-backup` and adds the settings and secrets, without which it cannot be restored |
+| **Forgejo** | Stops Forgejo in Docker or over SSH, brings its `forgejo dump` here and starts it again |
+| **GitLab** | Stops the parts that people use, runs `gitlab-backup`, starts them again and adds the settings and secrets, without which it cannot be restored |
 
 Each card also tells you, step by step, how to restore it.
 
@@ -204,14 +204,15 @@ You choose how many to keep and what the backup files look like, with the same n
 
 | Kind | Dump | Zipped folder | Folder as it is |
 |---|---|---|---|
-| Folder | | yes | recommended |
+| Folder | | yes | yes |
 | Perforce | checkpoint, recommended | yes | yes |
 | SVN | `svnadmin dump`, recommended | | yes |
 | Gitea | `gitea dump`, recommended | yes | yes |
 | Forgejo | `forgejo dump` | | |
 | GitLab | `gitlab-backup` with settings and secrets | | |
 
-- **Perforce and Gitea stop for part of the backup** and are started again, also when the backup fails. SVN, Forgejo and GitLab stay on.
+- **Every server stops for part of the backup**, because a backup made while somebody pushes can be broken without anybody noticing. It is started again by itself, also when the backup fails or is cancelled. SVN needs the name of its service for that; leave it empty only when there is no server, just the folder.
+- **When a backup failed or was missed** because the PC was off, it is tried again until it works, or waits for the next time: you choose.
 - **You name the backup files**, and the date is put behind: `perforce-20261228-103000`. A second backup of the same kind gets `perforce-02`, so no two are ever mixed up.
 - **Copy and .zip of Gitea** work only with SQLite and when everything is inside the Gitea folder. Otherwise use the dump.
 - Forgejo and GitLab can run on this PC or on another one. SSH signs in with a key only. That account must be able to use `sudo` without a password.

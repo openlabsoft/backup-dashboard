@@ -8,6 +8,8 @@ import { readDest } from "./marker";
 import { keepKakao, tell } from "./notify";
 import { checkPerforce } from "./perforce";
 import { rehearse } from "./rehearse";
+import { fetchLatest } from "./latest";
+import { REMOTE, startRemote } from "./remote";
 import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { stepEntry, steps, stepText } from "./steps";
@@ -37,8 +39,13 @@ async function run(job: Job, phase: Phase): Promise<Done> {
     if (!byItself(job)) await checkInside(job);
   }
   if (job.type === "perforce") await checkPerforce(job);
-  if (job.drive) return runDrive(job, phase, mark);
-  return runDisk(job, phase, mark);
+  let note = "";
+  if (job.type === "folder" && job.latest) {
+    await phase("latest");
+    note = await fetchLatest(job.source, job.skip);
+  }
+  const done = await (job.drive ? runDrive : runDisk)(job, phase, mark);
+  return note ? { ...done, message: `${done.message} ${note}` } : done;
 }
 
 const setState = (id: string, change: Partial<RunState>, entry?: LogEntry) =>
@@ -249,12 +256,15 @@ export async function list(): Promise<JobView[]> {
 
 // This program was closed while a service was off for a backup: switch it on before anything else runs.
 async function switchOnAgain() {
-  for (const [id, s] of Object.entries((await read()).state)) {
+  const { state, jobs } = await read();
+  for (const [id, s] of Object.entries(state)) {
     const service = s.stoppedService;
     if (!service) continue;
     shared.queue = shared.queue.then(async () => {
       try {
-        await startService(service);
+        const job = jobs.find((j) => j.id === id);
+        if (service !== REMOTE) await startService(service);
+        else if (job) await startRemote(job);
         await setState(id, { stoppedService: undefined });
       } catch (e) {
         console.error("service did not start", service, e);

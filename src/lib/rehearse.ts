@@ -8,8 +8,9 @@ import { ask, checkDrive } from "./drive";
 import { exec, NoSpace } from "./exec";
 import { byItself, checkInside, checkSettings, serviceState, testHealth } from "./gitea";
 import { exe, windows } from "./platform";
+import { fetchLatest } from "./latest";
 import { answers, checkPerforce } from "./perforce";
-import { testRemote } from "./remote";
+import { lookPower, remoteAnswers, testRemote } from "./remote";
 import { unixMay } from "./services";
 import { needsTemp, steps } from "./steps";
 import { findRepos } from "./svn";
@@ -98,6 +99,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
 
   // What is not in here can only be done for real.
   const checks: Partial<Record<StepId, () => Promise<unknown>>> = {
+    latest: async () => { const said = await fetchLatest(job.source, job.skip, true); if (said) notes.push(said); },
     look: async () => {
       if (isRemote(job.type)) await testRemote(job);
       else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`백업할 폴더를 열 수 없습니다: ${job.source} (${code(e)})`); })).length) throw new Error("백업할 폴더가 비어 있습니다.");
@@ -119,6 +121,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     zip: () => whole(job.method === "zip"),
     ...(!server && { copy: () => whole(false) }),
     off: async () => {
+      if (isRemote(job.type)) return lookPower(job);
       await serviceState(job.service!);
       if (!windows) return unixMay(job.service!);
       const { output } = await exec("whoami.exe", ["/groups"]);
@@ -133,6 +136,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       else await room(known.size, true); // the server itself was asked in the first step
     },
     answer: async () => {
+      if (isRemote(job.type)) return remoteAnswers(job);
       if (job.type === "gitea") await testHealth(job.healthUrl);
       else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않습니다: ${job.address}`);
     },

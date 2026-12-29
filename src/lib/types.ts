@@ -55,6 +55,7 @@ export type JobInput = {
   configFile?: string; // full path of app.ini
   healthUrl?: string;
   service?: string; // Windows service name; Gitea and Perforce
+  latest?: true; // folder only: Git and SVN copies in it are brought up to date first; see latest.ts
   prefix?: string; // start of the names of the backup files; see filename.ts for what is used when it was never set
   time?: string; // HH:MM
   retryMinutes?: number;
@@ -67,7 +68,7 @@ export type JobInput = {
 export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean }; // draft: some settings are still empty, so it cannot run
 
 // One step of a backup; src/lib/steps.ts says which ones there are for a job.
-export type StepId = "look" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size";
+export type StepId = "look" | "latest" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size";
 
 // Where a running backup is. Only known while the program runs.
 export type Progress = {

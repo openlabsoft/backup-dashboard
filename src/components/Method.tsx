@@ -13,13 +13,13 @@ const CHOICES: Record<JobType, [Choice, Choice, Choice]> = {
   folder: [null, { way: "zip", about: "폴더 전체를 압축 파일 하나로 만듭니다." }, { way: "copy", about: "압축하지 않고 폴더 모양 그대로 복사합니다. 바뀐 파일만 복사해서 빠릅니다.", update: true }],
   perforce: [{ way: "checkpoint", about: "퍼포스가 지원하는 체크포인트로 만듭니다. 서버가 꺼지는 시간이 짧습니다.", update: true }, { way: "zip", about: ZIP }, { way: "copy", about: EASY, update: true }],
   gitea: [{ way: "dump", about: "Gitea가 지원하는 gitea dump로 만듭니다. 그동안 서버가 꺼집니다." }, { way: "zip", about: ZIP }, { way: "copy", about: EASY, update: true }],
-  svn: [{ way: "dump", about: "SVN이 지원하는 svnadmin dump로 만듭니다. 다른 버전의 SVN으로도 되살릴 수 있습니다." }, null, { way: "hotcopy", about: "저장소를 폴더 모양 그대로 복사합니다. 저장소가 크면 이것이 더 빠릅니다.", update: true }],
-  forgejo: [{ own: true, about: "Forgejo가 지원하는 forgejo dump로 만듭니다. 서버는 켜 둡니다." }, null, null],
-  gitlab: [{ own: true, about: "GitLab이 지원하는 gitlab-backup에 설정과 비밀키까지 넣습니다. 서버는 켜 둡니다." }, null, null],
+  svn: [{ way: "dump", about: "SVN이 지원하는 svnadmin dump로 만듭니다. 그동안 서버가 꺼집니다. 다른 버전의 SVN으로도 되살릴 수 있습니다." }, null, { way: "hotcopy", about: "저장소를 폴더 모양 그대로 복사합니다. 그동안 서버가 꺼집니다. 저장소가 크면 이것이 더 빠릅니다.", update: true }],
+  forgejo: [{ own: true, about: "Forgejo가 지원하는 forgejo dump로 만듭니다. 그동안 서버가 꺼집니다." }, null, null],
+  gitlab: [{ own: true, about: "GitLab이 지원하는 gitlab-backup에 설정과 비밀키까지 넣습니다. 그동안 서버가 꺼집니다." }, null, null],
 };
 const ONE_ONLY = "\"하나만 두고 맞추기\"에서는 폴더 그대로만 됩니다.";
 
-const best = (type: JobType) => (type === "folder" ? 2 : 0);
+const best = (type: JobType) => (type === "folder" ? 1 : 0); // what a new backup starts with
 export const firstForm = (type: JobType) => CHOICES[type][best(type)]!.way;
 export const updates = (type: JobType, way?: string) => !!CHOICES[type].find((c) => c?.way && c.way === way)?.update;
 
@@ -52,7 +52,7 @@ export function Form({ type, form, one, onForm }: { type: JobType; form?: string
       {CHOICES[type].map((c, i) => {
         if (!c) return null;
         const off = one && i !== 2;
-        return <Card key={FORMS[i]} group="form" name={FORMS[i]} about={off && c.way ? ONE_ONLY : c.about} best={i === best(type) && !one} can={!off && !!(c.way || c.own)} checked={one ? i === 2 : c.own || (!!c.way && c.way === form)} onPick={() => c.way && onForm(c.way)} />;
+        return <Card key={FORMS[i]} group="form" name={FORMS[i]} about={off && c.way ? ONE_ONLY : c.about} best={type !== "folder" && i === best(type) && !one} can={!off && !!(c.way || c.own)} checked={one ? i === 2 : c.own || (!!c.way && c.way === form)} onPick={() => c.way && onForm(c.way)} />;
       })}
     </div>
   );

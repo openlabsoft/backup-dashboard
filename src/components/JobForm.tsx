@@ -9,6 +9,7 @@ import Remote from "./Remote";
 import Gone from "./Gone";
 import { firstForm, Form, Keeping, updates } from "./Method";
 import Ignored from "./Ignored";
+import Latest from "./Latest";
 import About from "./About";
 import Bubble from "./Bubble";
 import { Sign } from "./Icon";
@@ -27,7 +28,7 @@ const source = () => ({
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
 });
 
-const OFF: Partial<Record<JobType, string>> = { forgejo: "서버를 끄지 않고 백업합니다. 그 사이에 누가 올리면 기록과 파일이 조금 어긋날 수 있으니 쓰지 않는 시각으로 정하세요.", gitlab: "서버를 끄지 않고 백업합니다. 서버에 백업 파일이 잠깐 만들어지므로 서버에도 빈 공간이 필요합니다.", svn: "서버를 끄지 않고 백업합니다." };
+const OFF: Partial<Record<JobType, string>> = { gitlab: "서버에 백업 파일이 잠깐 만들어지므로 서버에도 빈 공간이 필요합니다.", svn: "서비스 이름을 비워 두면 서버를 끄지 않습니다. 서버 없이 폴더로만 쓸 때만 비워 두세요." };
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -46,7 +47,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const [repeat, setRepeat] = useState(untouched || job.weekdays ? "weekdays" : "days");
   const [miss, setMiss] = useState(job.wait ? "wait" : "retry");
   const [sync, setSync] = useState(job.method === "sync"); // always exactly one
-  const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || firstForm(type)!);
+  const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || (type === "folder" && !untouched ? "copy" : firstForm(type)!));
   const method = sync ? "sync" : shape;
   const update = updates(type, method);
   const [store, setStore] = useState<string>(job.drive?.s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
@@ -115,6 +116,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
   const all = <button type="button" onClick={() => testAll(true)}>모두 테스트</button>;
   const server = type === "perforce" || type === "gitea";
   const notes = [
+    type !== "folder" && `기록과 파일이 어긋나지 않게 ${TYPE_NAME[type]} 서버를 끄고 백업합니다. 끝나면 저절로 다시 켜고, 백업이 실패하거나 취소해도 다시 켭니다.`,
     server && method === "zip" && `압축이 끝날 때까지 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 폴더가 크면 오래 걸립니다.`,
     server && (sync || (method === "copy" && !(drive && !files))) && "파일 대부분은 서버를 켜 둔 채 미리 복사하고, 서버를 끈 뒤 바뀐 파일만 다시 복사합니다.",
     server && method === "copy" && drive && !files && `파일 하나로 묶는 동안 ${TYPE_NAME[type]} 서버가 꺼져 있습니다. 올리는 동안에는 켜져 있습니다.`,
@@ -129,6 +131,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
           <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>
+          <p>설정이 복잡하면 클로드나 코덱스에 부탁하세요.</p>
           <button type="button" data-close aria-expanded={asks} onClick={leave}><Sign of="close" />닫기</button>
         </header>
         {asks && (
@@ -194,6 +197,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <h3>{TYPE_NAME[type]} 위치 설정</h3>
           {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={!!untouched} onFilled={tested}>{all}</Finder> : <div className={styles.right}>{all}</div>}
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
+          {type === "svn" && <ServiceField job={job.id} type={type} value={job.service} of="SVN" example={forPc("예: VisualSVNServer (서버 없이 폴더로만 쓰면 비워 둠)", me.system === "mac" ? "예: homebrew.mxcl.subversion (서버 없이 폴더로만 쓰면 비워 둠)" : "예: svnserve (서버 없이 폴더로만 쓰면 비워 둠)")} />}
           {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
           {type === "perforce" && (
             <div className={styles.pair}>
@@ -204,7 +208,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           {type === "perforce" && <div hidden={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} example={forPc("예: C:\\Program Files\\Perforce\\Server\\p4d.exe", "예: /opt/perforce/sbin/p4d")} defaultValue={job.program} use="p4d" /></div>}
           {type === "gitea" && <div hidden={method !== "dump"}><CheckField name="program" text="실행 파일 위치" example={forPc("예: D:\\Gitea\\gitea-28.4.0-windows-amd64.exe", "예: /usr/local/bin/gitea")} defaultValue={job.program} use="program" /></div>}
           {type !== "forgejo" && type !== "gitlab" && <CheckField name="source" text={source()[type].label} example={source()[type].example} defaultValue={job.source} use={type} onChange={(e) => { setFrom(e.target.value); nameAfter(e.target.value); }} />}
-          {type === "folder" && <Ignored saved={job.skip ?? []} at={from} />}
+          {type === "folder" && <><Ignored saved={job.skip ?? []} at={from} /><Latest saved={!!job.latest} at={from} /></>}
           {type === "gitea" && (
             <>
               <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" />

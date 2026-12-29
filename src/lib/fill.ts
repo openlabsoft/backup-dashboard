@@ -5,7 +5,7 @@ import { exec, NoSpace } from "./exec";
 import { giteaOff, hash, serviceState, startService, stopService } from "./gitea";
 import { isRoot, windows } from "./platform";
 import { answers, waitForAnswer } from "./perforce";
-import { backupGitlab, dumpForgejo } from "./remote";
+import { backupGitlab, dumpForgejo, lookPower, REMOTE, remoteAnswers, startRemote, stopRemote } from "./remote";
 import { additive, COMMON, copy, STRICT } from "./robocopy";
 import { names } from "./sync";
 import { readZip } from "./zip";
@@ -14,21 +14,21 @@ import type { Job, RunState, StepId } from "./types";
 // What the ways of saving have in common: a server is switched off and on again, and a folder or a file is filled with what it needs.
 const CHECKPOINT_LIMIT = 2 * 60 * 60 * 1000; // one that hangs must not keep Perforce off
 export type Phase = (step: StepId) => Promise<void>;
-export type Mark = (stoppedService?: string) => Promise<void>; // remembers that a service is off, in case this program is closed meanwhile
+export type Mark = (stoppedService?: string) => Promise<void>; // remembers that a service (or the server elsewhere, see REMOTE) is off, in case this program is closed meanwhile
 export type Done = { message: string; size?: number; count?: number; same?: RunState["same"] };
 
 export const ranOut = (e: unknown) =>
   e instanceof NoSpace || (e as NodeJS.ErrnoException).code === "ENOSPC" || /disk is full/i.test((e as Error).message);
 
-// Does `work` with the server off. Nothing may keep Perforce from being switched on again, a cancel included.
-export async function whileOff(job: Job, phase: Phase, mark: Mark, work: () => Promise<void>) {
-  const service = job.service!;
+type Power = { name: string; look: () => Promise<unknown>; stop: () => Promise<void>; start: () => Promise<void>; answer?: () => Promise<unknown> };
+
+// Does `work` with a server off. Nothing may keep it from being switched on again, a cancel included.
+async function turnedOff({ name, look, stop, start, answer }: Power, phase: Phase, mark: Mark, work: () => Promise<void>) {
   await phase("off");
-  await serviceState(service);
-  await mark(service);
+  await look();
+  await mark(name);
   try {
-    await stopService(service);
-    if (await answers(job.address)) throw new Error(`"${service}" 서비스를 껐는데도 퍼포스가 응답합니다. 서비스 이름과 서버 주소를 확인하세요.`);
+    await stop();
     await work();
   } catch (e) {
     stopped();
@@ -36,16 +36,39 @@ export async function whileOff(job: Job, phase: Phase, mark: Mark, work: () => P
   } finally {
     await always(async () => {
       await phase("on").catch(console.error);
-      await startService(service);
+      await start();
       await mark(undefined).catch(console.error);
     }).catch((e) => {
       stopped("on");
       throw e;
     });
   }
+  if (!answer) return;
   await phase("answer");
-  await waitForAnswer(job.address);
+  await answer();
 }
+
+export function whileOff(job: Job, phase: Phase, mark: Mark, work: () => Promise<void>) {
+  const service = job.service!;
+  return turnedOff({
+    name: service,
+    look: () => serviceState(service),
+    stop: async () => {
+      await stopService(service);
+      if (await answers(job.address)) throw new Error(`"${service}" 서비스를 껐는데도 퍼포스가 응답합니다. 서비스 이름과 서버 주소를 확인하세요.`);
+    },
+    start: () => startService(service),
+    answer: () => waitForAnswer(job.address),
+  }, phase, mark, work);
+}
+
+// SVN without a server, only used as a folder, has nothing to switch off.
+export const svnOff = (job: Job, phase: Phase, mark: Mark) => (work: () => Promise<void>) => (job.service
+  ? turnedOff({ name: job.service, look: () => serviceState(job.service!), stop: () => stopService(job.service!), start: () => startService(job.service!) }, phase, mark, work)
+  : work());
+
+const remoteOff = (job: Job, phase: Phase, mark: Mark) => (work: () => Promise<void>) =>
+  turnedOff({ name: REMOTE, look: () => lookPower(job), stop: () => stopRemote(job), start: () => startRemote(job), answer: () => remoteAnswers(job) }, phase, mark, work);
 
 // The whole folder of a server as it is on the disk. Most of it is copied with the server still on, so that it is off only briefly;
 // what changes all the time waits for the second round. That one looks at the exact times, so that nothing that changed just before is missed.
@@ -108,17 +131,19 @@ export async function fillServer(job: Job, work: string, phase: Phase, mark: Mar
   });
 }
 
-export async function fillForgejo(job: Job, zip: string, phase: Phase) {
-  await phase("dump");
-  await dumpForgejo(job, zip);
+export async function fillForgejo(job: Job, zip: string, phase: Phase, mark: Mark) {
+  await remoteOff(job, phase, mark)(async () => {
+    await phase("dump");
+    await dumpForgejo(job, zip);
+  });
   await phase("verify");
   await readZip(zip, { needs: ["app.ini", "forgejo-db.sql"] });
 }
 
-export async function fillGitlab(job: Job, folder: string, phase: Phase) {
+export async function fillGitlab(job: Job, folder: string, phase: Phase, mark: Mark) {
   const name = zipStamp();
   const backup = path.join(folder, `${name}_gitlab_backup.tar`);
-  const original = await backupGitlab(job, job.id, name, { backup, config: path.join(folder, "etc-gitlab.tar") }, phase, always);
+  const original = await backupGitlab(job, job.id, name, { backup, config: path.join(folder, "etc-gitlab.tar") }, phase, always, remoteOff(job, phase, mark));
   const { size } = await fs.stat(backup);
   let done = 0;
   if (original !== (await hash(backup, undefined, (bytes) => count((done += bytes), size)))) throw new Error("가져온 파일이 원본과 다릅니다.");

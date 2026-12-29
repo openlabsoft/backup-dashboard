@@ -31,11 +31,11 @@ const UPLOAD_ZIP: Step[] = [
 ];
 
 // A server is off only between these, and is switched on again whatever happens there.
-const whileOff = (server: string, work: Step[]): Step[] => [
+const whileOff = (server: string, work: Step[], answers = true): Step[] => [
   { id: "off", name: `${server} 끄기`, short: "잠깐 멈춤", about: `${server} 서비스를 끕니다. 끈 채로 복사해야 기록과 파일이 서로 맞습니다. 다시 켤 때까지는 ${server}를 쓸 수 없습니다.` },
   ...work,
   { id: "on", name: `${server} 켜기`, short: "다시 쓸 수 있음", about: `${server} 서비스를 다시 켭니다. 앞 단계가 실패해도 켭니다.` },
-  { id: "answer", name: `${server} 응답 확인`, short: "잘 켜졌는지", about: `${server}가 응답하는지 확인합니다.` },
+  ...(answers ? [{ id: "answer", name: `${server} 응답 확인`, short: "잘 켜졌는지", about: `${server}가 응답하는지 확인합니다.` }] as Step[] : []),
 ];
 
 type Kind = Pick<Job, "type" | "method">;
@@ -47,7 +47,10 @@ export const needsTemp = (job: Kind & { drive?: { files?: boolean } }) => (job.d
 
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
-export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile">): Step[] {
+// Whether something is switched off for the backup, and what it is called.
+export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "svn" && job.service ? "SVN" : null);
+
+export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service">): Step[] {
   const list = stepsOf(job);
   return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
 }
@@ -57,7 +60,7 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   const drive: Partial<Drive> | undefined = job.drive ?? (type === "gitea" && job.configFile === undefined ? { files: false } : undefined); // Drive is what a new Gitea starts with
   const sync = method === "sync";
   const server = serverOf(job);
-  const look: Step = { id: "look", name: type === "forgejo" || type === "gitlab" ? "저장할 위치 확인" : "폴더 확인", short: "열 수 있는지", about: type === "forgejo" || type === "gitlab" ? "저장할 위치를 열 수 있는지 확인합니다. 서버에는 도커나 SSH로 연결하고, 서버는 끄지 않습니다." : "백업할 폴더와 저장할 위치를 열 수 있는지 확인합니다." };
+  const look: Step = { id: "look", name: type === "forgejo" || type === "gitlab" ? "저장할 위치 확인" : "폴더 확인", short: "열 수 있는지", about: type === "forgejo" || type === "gitlab" ? "저장할 위치를 열 수 있는지 확인합니다. 서버에는 도커나 SSH로 연결합니다." : "백업할 폴더와 저장할 위치를 열 수 있는지 확인합니다." };
   const goneAbout = `원본에서 지운 것은 ${ON_GONE[job.gone ?? "trash"]}.`;
   const checkpoint: Step = { id: "checkpoint", name: "체크포인트 만들기", short: "기록 전체", about: "누가 언제 무엇을 올렸는지 적힌 기록 전체를 파일 하나로 만듭니다.", long: true };
   const same: Step = { id: "same", name: "바뀐 것 확인", short: "지난번과 비교", about: "지난 백업 뒤로 바뀐 것이 없고 드라이브의 백업도 그대로이면 여기서 끝냅니다." };
@@ -94,21 +97,26 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   }
 
   if (type === "forgejo") return [look,
-    { id: "dump", name: "덤프 받아 오기", short: "끄지 않고", about: "forgejo dump로 압축 파일을 만들면서 바로 이 PC로 가져옵니다. 서버에는 남지 않습니다.", long: true },
+    ...whileOff("Forgejo", [{ id: "dump", name: "덤프 받아 오기", short: "끈 채로", about: "Forgejo를 끈 채로 forgejo dump로 압축 파일을 만들면서 바로 이 PC로 가져옵니다. 서버에는 남지 않습니다.", long: true }]),
     { ...VERIFY_ZIP, about: "압축 파일을 끝까지 읽어 깨진 곳이 없고, 설정과 데이터베이스가 들어 있는지 확인합니다." }, ...(drive ? UPLOAD_ZIP : [OLD])];
   if (type === "gitlab") return [look,
-    { id: "dump", name: "서버에서 백업 만들기", short: "끄지 않고", about: "서버에서 gitlab-backup으로 백업 파일을 만듭니다.", long: true },
+    ...whileOff("GitLab", [{ id: "dump", name: "서버에서 백업 만들기", short: "끈 채로", about: "사람들이 쓰는 부분을 끈 채로 서버에서 gitlab-backup으로 백업 파일을 만듭니다.", long: true }]),
     { id: "fetch", name: "이 PC로 가져오기", short: "만든 파일 받기", about: "백업 파일을 이 PC로 가져옵니다.", long: true },
     { id: "config", name: "설정과 비밀키 가져오기", short: "되살릴 때 필요", about: "백업 파일에 들어가지 않는 설정과 비밀키(/etc/gitlab)도 따로 가져옵니다." },
     { id: "compare", name: "원본과 비교", short: "똑같은지", about: "원본과 가져온 파일이 같은지 확인하고 서버의 백업 파일을 지웁니다. 실패해도 지웁니다." }, ...(drive ? uploadFolder : [OLD, SIZE])];
 
   const diff: Step = { id: "diff", name: "바뀐 것 확인", short: "지난번과 비교", about: sync && type === "folder" ? "원본과 \"동기화\" 폴더를 비교합니다. 날짜별로 만들지 않고 폴더 하나만 둡니다." : "지난 백업 뒤로 바뀐 것이 없으면 여기서 끝냅니다." };
+  if (type === "folder" && job.latest) {
+    const [first, ...rest] = stepsOf({ ...job, latest: undefined });
+    return [first, { id: "latest", name: "깃, SVN 최신으로", short: "새로 올라온 것 받기", about: "폴더 안의 깃과 SVN 작업 폴더를 최신으로 받습니다. 아직 올리지 않은 작업이 있거나 받을 수 없는 곳은 건드리지 않고 있는 그대로 백업합니다.", long: true }, ...rest];
+  }
   if (type === "folder" && drive?.files) return [look, same, ...uploadFolder];
   if (type === "svn") {
-    if (method === "dump") return [look, drive ? same : diff, { id: "dump", name: "덤프 만들기", short: "켜 둔 채로", about: "SVN을 켜 둔 채로 svnadmin dump로 저장소마다 압축된 덤프 파일을 하나씩 만듭니다. 저장소 설정과 계정, 권한 파일도 옆에 복사합니다.", long: true }, ...(drive ? uploadFolder : [OLD, SIZE])];
+    const off = (step: Step) => (job.service ? whileOff("SVN", [step], false) : [step]);
+    if (method === "dump") return [look, drive ? same : diff, ...off({ id: "dump", name: "덤프 만들기", short: "저장소마다 하나", about: "svnadmin dump로 저장소마다 압축된 덤프 파일을 하나씩 만듭니다. 저장소 설정과 계정, 권한 파일도 옆에 복사합니다.", long: true }), ...(drive ? uploadFolder : [OLD, SIZE])];
     return [look, drive ? same : diff,
-      { id: "copy", name: "저장소 복사", short: "켜 둔 채로", about: `SVN을 켜 둔 채로 svnadmin hotcopy로 저장소를 하나씩 복사합니다. 이미 있는 기록은 건너뜁니다. ${drive ? "중간 저장 폴더에 복사합니다." : sync ? goneAbout : "보관 개수가 차 있으면 가장 오래된 백업을 새 내용으로 바꿉니다."}`, long: true },
-      { id: "verify", name: "저장소 검사", short: "깨진 곳 찾기", about: "복사한 저장소가 깨지지 않았는지 svnadmin verify로 확인합니다. 계정과 권한 파일도 복사합니다.", long: true },
+      ...off({ id: "copy", name: "저장소 복사", short: "하나씩", about: `svnadmin hotcopy로 저장소를 하나씩 복사합니다. 이미 있는 기록은 건너뜁니다. ${drive ? "중간 저장 폴더에 복사합니다." : sync ? goneAbout : "보관 개수가 차 있으면 가장 오래된 백업을 새 내용으로 바꿉니다."} 계정과 권한 파일도 복사합니다.`, long: true }),
+      { id: "verify", name: "저장소 검사", short: "깨진 곳 찾기", about: "복사한 저장소가 깨지지 않았는지 svnadmin verify로 확인합니다.", long: true },
       ...(drive ? uploadFolder : [...(sync ? [] : [OLD]), SIZE])];
   }
   if (drive) return [look, same, { id: "zip", name: method === "zip" ? "폴더 압축" : "파일 하나로 묶기", short: "파일 하나로", about: `폴더 전체를 중간 저장 폴더에 ${method === "zip" ? "압축 파일" : "압축하지 않은 묶음 파일"} 하나로 만듭니다.`, long: true }, VERIFY_ZIP, ...UPLOAD_ZIP];
@@ -119,7 +127,7 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
 }
 
 // What one step works with on this PC or elsewhere, for under it on the card. Empty while that is not filled in.
-export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | "dest" | "tempDir" | "service" | "address" | "healthUrl" | "keep">, id: StepId): string[] {
+export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | "dest" | "tempDir" | "service" | "address" | "healthUrl" | "keep" | "container" | "host">, id: StepId): string[] {
   const { type, source, dest, drive } = job;
   const remote = type === "forgejo" || type === "gitlab";
   const made = needsTemp(job) ? job.tempDir : dest; // where it is made
@@ -131,8 +139,8 @@ export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | 
       case "diff": return [drive ? cloud : source];
       case "pre": case "copy": case "checkpoint": case "zip": case "dump": case "fetch": case "config": return [made && `→ ${made}`];
       case "verify": return [made];
-      case "off": case "on": return [job.service && `${job.service} 서비스`];
-      case "answer": return [type === "gitea" ? job.healthUrl : job.address];
+      case "off": case "on": return [remote ? job.container || job.host : job.service && `${job.service} 서비스`];
+      case "answer": return [remote ? job.container || job.host : type === "gitea" ? job.healthUrl : job.address];
       case "drive": case "finish": return [cloud];
       case "upload": return [`→ ${cloud}`];
       case "put": return [dest && `→ ${dest}`];

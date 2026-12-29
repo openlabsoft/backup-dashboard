@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { commit, sleep } from "./cancel";
-import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, stamp, whileOff, zipStamp } from "./fill";
+import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, whileOff, zipStamp } from "./fill";
 import { zipStart } from "./filename";
 import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
@@ -118,7 +118,7 @@ async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   let gone = 0;
   let same = false;
   if (job.type === "svn") {
-    await hotcopy(job.program, job.source, mirror, phase, async (name, must) => {
+    await hotcopy(job.program, job.source, mirror, phase, svnOff(job, phase, mark), async (name, must) => {
       gone++;
       await drop(name, must);
     });
@@ -168,18 +168,18 @@ async function fromNothing(job: Job, zip: boolean, fill: (work: string) => Promi
   return { marker, work };
 }
 
-async function runForgejo(job: Job, phase: Phase): Promise<Done> {
-  const { marker, work } = await fromNothing(job, true, (zip) => fillForgejo(job, zip, phase));
+async function runForgejo(job: Job, phase: Phase, mark: Mark): Promise<Done> {
+  const { marker, work } = await fromNothing(job, true, (zip) => fillForgejo(job, zip, phase, mark));
   return keepZip(job, marker, work, phase);
 }
 
-async function runGitlab(job: Job, phase: Phase): Promise<Done> {
-  const { marker, work } = await fromNothing(job, false, (folder) => fillGitlab(job, folder, phase));
+async function runGitlab(job: Job, phase: Phase, mark: Mark): Promise<Done> {
+  const { marker, work } = await fromNothing(job, false, (folder) => fillGitlab(job, folder, phase, mark));
   return keepFolder(job, marker, work, phase);
 }
 
-async function runDump(job: Job, phase: Phase, print: string): Promise<Done> {
-  const { marker, work } = await fromNothing(job, false, (folder) => dump(job.program, job.source, folder, phase));
+async function runDump(job: Job, phase: Phase, mark: Mark, print: string): Promise<Done> {
+  const { marker, work } = await fromNothing(job, false, (folder) => dump(job.program, job.source, folder, phase, svnOff(job, phase, mark)));
   return keepFolder(job, marker, work, phase, print);
 }
 
@@ -195,8 +195,8 @@ async function runGitea(job: Job, phase: Phase, mark: Mark): Promise<Done> {
 
 // Every way of backing up to a disk. The rest of it is for folders with a date, of which the oldest is brought up to date when there are enough.
 export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done> {
-  if (job.type === "forgejo") return runForgejo(job, phase);
-  if (job.type === "gitlab") return runGitlab(job, phase);
+  if (job.type === "forgejo") return runForgejo(job, phase, mark);
+  if (job.type === "gitlab") return runGitlab(job, phase, mark);
   if (job.type === "gitea" && byItself(job)) return runGitea(job, phase, mark);
   if (job.method === "sync") return runSync(job, phase, mark);
   if (job.method === "zip") return runZip(job, phase, mark);
@@ -218,7 +218,7 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
     await phase("diff");
     print = `${job.method} ${await fingerprint(job.source, [])}`;
     if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않았습니다." };
-    if (job.method === "dump") return runDump(job, phase, print);
+    if (job.method === "dump") return runDump(job, phase, mark, print);
   }
   await saveMarker(job, marker);
   // Full: update the oldest backup instead of copying everything again. A zip cannot be updated; it is removed at the end.
@@ -230,7 +230,7 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
   }
   if (job.type === "perforce" && job.method !== "copy") await fillPerforce(job, work, phase, mark);
   else if (job.type === "perforce" || job.type === "gitea") await fillServer(job, work, phase, mark);
-  else if (job.type === "svn") await hotcopy(job.program, job.source, work, phase);
+  else if (job.type === "svn") await hotcopy(job.program, job.source, work, phase, svnOff(job, phase, mark));
   else {
     await phase("copy");
     await dropSkipped(work, job.skip ?? []);

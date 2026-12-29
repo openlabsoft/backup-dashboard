@@ -23,7 +23,7 @@ export const SETTINGS = z.object({
   cloudOf: z.string().optional().describe("Save to the cloud that this other backup (name or id) is already connected to, instead of saveTo"),
   cloudFolder: z.string().optional().describe("With cloudOf: the address of another Google Drive folder, or another folder in the bucket"),
   tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs. Needed for gitea and for .zip files that go to a cloud"),
-  method: z.enum(["copy", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("What the backup files look like. Leave it out for the recommended one. folder: copy, zip. perforce: checkpoint, copy, zip. gitea: dump, copy, zip. svn: dump, hotcopy (faster for big repositories)"),
+  method: z.enum(["copy", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("What the backup files look like. Leave it out for the recommended one. folder: zip, copy. perforce: checkpoint, copy, zip. gitea: dump, copy, zip. svn: dump, hotcopy (faster for big repositories)"),
   keep: z.number().int().min(1).max(100).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
   time: z.string().optional().describe("HH:MM, 24 hours"),
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
@@ -31,6 +31,7 @@ export const SETTINGS = z.object({
   afterFailure: z.enum(["retry", "wait"]).optional().describe("What happens when a backup failed, or was missed because the PC was off. retry: again after retryMinutes until it works, and a missed one as soon as the PC is on. wait: not before the next set time"),
   retryMinutes: z.number().int().min(1).max(10080).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
+  updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
   deletedDays: z.number().int().min(1).max(3650).optional(),
 });
@@ -41,9 +42,9 @@ function formOf(job: Job): Record<string, unknown> {
   const { drive } = job;
   const s3 = drive?.s3;
   return {
-    name: job.name, source: job.source, dest: job.dest, address: job.address, program: job.program, method: job.method, service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
+    name: job.name, source: job.source, dest: job.dest, address: job.address, program: job.program, method: job.method ?? (job.type === "folder" && job.draft ? "zip" : undefined), service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
     keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30, miss: job.wait ? "wait" : "retry",
-    skip: job.skip?.join(", "), gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
+    skip: job.skip?.join(", "), latest: job.latest ? "yes" : "no", gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
     storage: s3?.kind ?? (drive ? "drive" : "folder"), upload: drive?.files ? "files" : drive?.split ? "split" : "whole", splitGb: drive?.splitGb,
     clientId: drive?.clientId, driveFolder: s3 ? undefined : drive?.folder,
     s3Region: s3?.region, s3Bucket: s3?.bucket, s3Prefix: s3?.prefix, s3AccessKey: s3?.accessKey,
@@ -66,6 +67,7 @@ async function merge(job: Job, w: Wanted) {
   if (w.fileName) form.prefix = w.fileName;
   else if (job.type === "folder" && w.source && !job.source && givenName(job.prefix) && folderName(w.source)) form.prefix = free(folderName(w.source), [...starts((await read()).jobs.filter((j) => j.id !== job.id)).values()]);
   if (w.skip) form.skip = w.skip.join(", ");
+  if (w.updateFirst !== undefined) form.latest = w.updateFirst ? "yes" : "no";
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;
   if (w.afterFailure) form.miss = w.afterFailure;

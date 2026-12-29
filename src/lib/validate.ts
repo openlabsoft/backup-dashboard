@@ -188,7 +188,7 @@ export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
   const host = text(b.host);
   if (!host) gaps.found = true;
   else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) throw new Error("SSH 주소는 계정@서버 형식이어야 합니다. 예: root@192.168.0.10");
-  return { via, container, remotePath, host, port: text(b.port) ? whole(b.port, "SSH 포트", 65535) : undefined, keyFile: text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined };
+  return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? whole(b.port, "SSH 포트", 65535) : undefined, keyFile: text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined };
 }
 
 // "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
@@ -251,8 +251,9 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   const extra: Partial<JobInput> = {
     ...(type === "gitea" && giteaFields(b, gaps)),
     ...(needsTemp({ type, method, drive }) && tempField(b, source, dest, gaps)),
-    ...(type === "folder" && skipField(b.skip)),
+    ...(type === "folder" && { ...skipField(b.skip), ...(b.latest === "yes" && { latest: true as const }) }),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
+    ...(type === "svn" && serviceField(b, new Gaps())), // empty: there is no server, only the folder
     ...(remote && remoteFields(b, gaps)),
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", !!drive && !drive.s3)),
     ...prefixField(b, others, old, gaps),

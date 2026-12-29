@@ -151,9 +151,10 @@ async function svn(): Promise<Found[]> {
   const roots = [visual.RepositoriesRoot, ...all.map((s) => option(words(s.line), "-r", "--root")), ...(windows ? ["C:\\Repositories", "D:\\Repositories"] : ["/srv/svn", "/var/svn", "/var/lib/svn", "/home/svn"])];
   const found: Found[] = [];
   const admin = await program("svnadmin", undefined, usual);
+  const service = (all.find((s) => /^visualsvnserver$/i.test(s.name)) ?? all.find((s) => /svnserve/i.test(s.name + s.line)))?.name;
   for (const root of new Set(roots)) {
     if (!there(root) || !(await findRepos(root!).catch(() => null))?.repos.length) continue;
-    found.push({ title: root!, values: { source: root, program: admin } });
+    found.push({ title: root!, values: { source: root, program: admin, service } });
   }
   return found.length || !admin ? found : [{ title: admin, values: { program: admin } }];
 }

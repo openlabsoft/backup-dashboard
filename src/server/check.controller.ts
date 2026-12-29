@@ -7,6 +7,7 @@ import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
+import { findCopies } from "../lib/latest";
 import { allServices, browse, findServers, holds } from "../lib/find";
 import type { CheckUse, JobType } from "../lib/types";
 import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
@@ -55,6 +56,14 @@ export class CheckController {
   async holds(@Body() body: { at?: unknown; names?: unknown } = {}) {
     const names = Array.isArray(body.names) ? body.names.filter((n): n is string => typeof n === "string" && !!n.trim()) : [];
     return { found: await holds(folder(body.at, "폴더"), names) };
+  }
+
+  // How many working copies of Git and SVN are in the folder of the backup.
+  @Post("copies")
+  @HttpCode(200)
+  async copies(@Body() body: { at?: unknown } = {}) {
+    const all = await findCopies(folder(body.at, "폴더"), [], 3000);
+    return { git: all.filter((c) => c.kind === "git").length, svn: all.filter((c) => c.kind === "svn").length };
   }
 
   private async ask(body: Question): Promise<string> {

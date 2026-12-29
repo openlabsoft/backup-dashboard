@@ -22,6 +22,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["제외할 폴더", ["skip"]],
+  ["깃, SVN 최신으로", ["latest"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes", "wait"]],
   ["백업 파일 최대 보관 개수", ["keep"]],
   ["서버 설정", ["program", "service", "configFile", "healthUrl", "prefix", "tempDir"]],

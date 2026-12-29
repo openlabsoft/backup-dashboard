@@ -13,6 +13,7 @@ const USUAL = {
 // How to reach a Forgejo or GitLab server. One test button tries everything that is typed here.
 export default function Remote({ job, type }: { job: Job; type: "forgejo" | "gitlab" }) {
   const [via, setVia] = useState(job.via ?? "docker");
+  const [box, setBox] = useState(job.container ?? "");
   const same = (job.via ?? "docker") === via;
   const container = { name: "container", defaultValue: job.container, spellCheck: false, autoComplete: "off" };
   return (
@@ -30,8 +31,9 @@ export default function Remote({ job, type }: { job: Job; type: "forgejo" | "git
             <CheckField key="ssh" name="host" defaultValue={job.host} spellCheck={false} autoComplete="off" text="SSH 주소" example="예: root@192.168.0.10 (비밀번호 없이 sudo를 쓸 수 있는 계정)" use="remote" type={type} />
             <div className={styles.pair}>
               <label>SSH 포트 (비우면 22)<input name="port" type="number" min={1} max={65535} defaultValue={job.port} /></label>
-              <label>컨테이너 이름 (도커로 설치했을 때만)<input {...container} /></label>
+              <label>컨테이너 이름 (도커로 설치했을 때만)<input {...container} onChange={(e) => setBox(e.target.value)} /></label>
             </div>
+            {type === "forgejo" && !box.trim() && <label>서비스 이름 (끄고 켤 때 씀. 비우면 forgejo)<input name="service" defaultValue={job.service} placeholder="forgejo" spellCheck={false} autoComplete="off" /></label>}
             <CheckField name="keyFile" defaultValue={job.keyFile} text="SSH 키 파일 위치 (비우면 이 PC의 기본 키)" example={forPc("예: C:\\Users\\이름\\.ssh\\id_ed25519 (비밀번호는 저장하지 않음)", "예: /home/이름/.ssh/id_ed25519 (비밀번호는 저장하지 않음)")} use="file" />
           </>
         )}

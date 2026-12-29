@@ -11,10 +11,11 @@ export type Checked = { of: string; problems: string[] | null }; // null: still 
 // The saved settings that can be tested. Empty ones are left out.
 function settings(job: JobView): { text: string; use: CheckUse; value: string }[] {
   const all: [string, CheckUse, string | undefined][] = job.type === "forgejo" || job.type === "gitlab" ? [
-    ["서버 연결", "remote", job.draft ? "" : `${job.via} ${job.container} ${job.host} ${job.port} ${job.keyFile} ${job.remotePath}`],
+    ["서버 연결", "remote", job.draft ? "" : `${job.via} ${job.container} ${job.host} ${job.port} ${job.keyFile} ${job.remotePath} ${job.service}`],
   ] : job.type === "svn" ? [
     [`${exe("svnadmin")} 위치`, "svnadmin", job.program],
     ["SVN 저장소 폴더", "svn", job.source],
+    ["서비스 이름", "service", job.service],
   ] : job.type === "folder" ? [
     ["백업할 폴더", "folder", job.source],
   ] : job.type === "perforce" ? [

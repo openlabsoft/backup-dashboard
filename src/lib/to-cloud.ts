@@ -6,7 +6,7 @@ import { saveFolderToBucket } from "./bucket-folder";
 import { check } from "./cancel";
 import { checkDrive, intact, saveToDrive } from "./drive";
 import { saveFolderToDrive } from "./drive-folder";
-import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, whileOff, zipStamp } from "./fill";
+import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, svnOff, whileOff, zipStamp } from "./fill";
 import { cloudStart } from "./filename";
 import { backupGitea, inTemp } from "./gitea";
 import { cloudName, needsTemp } from "./steps";
@@ -58,9 +58,9 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
     if (files) {
       await fs.mkdir(work);
       let how: Parameters<typeof sendFolder>[1];
-      if (type === "gitlab") await fillGitlab(job, work, phase);
+      if (type === "gitlab") await fillGitlab(job, work, phase, mark);
       else if (type === "svn") {
-        await (method === "dump" ? dump : hotcopy)(job.program, job.source, work, phase);
+        await (method === "dump" ? dump : hotcopy)(job.program, job.source, work, phase, svnOff(job, phase, mark));
         // Inside a repository that is still there, a file that is gone would only be in the way.
         const repos = (await findRepos(work)).repos.map((name) => `${name.replaceAll("\\", "/")}/`);
         how = { alive: (at) => repos.some((repo) => at.startsWith(repo)) };
@@ -69,7 +69,7 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
       return sendFolder(work, how);
     }
     const zip = path.join(own, "backup.zip");
-    if (type === "forgejo") await fillForgejo(job, zip, phase);
+    if (type === "forgejo") await fillForgejo(job, zip, phase, mark);
     else {
       let count = 0;
       const make = async () => {
