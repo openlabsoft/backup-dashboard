@@ -1,45 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { outlook, steps } from "@/lib/steps";
 import type { JobView } from "@/lib/types";
-import { about } from "./format";
+import { ask } from "./ask";
+import Bubble from "./Bubble";
+import { about, took } from "./format";
 import styles from "./Going.module.css";
-import Icon from "./Icon";
+import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import { may } from "./me";
 
-// What is backed up right now, on all PCs, in one place: how far each is, and behind them the ones that wait for their turn. A press goes to its card.
-// The row is there without any too, so that nothing below it moves when a backup begins or ends.
-export default function Going({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
+const MOST = 8; // small pictures, before the rest are only three dots
+
+// What is told of one of them, and what can be done with it from here.
+function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
   const [at, setAt] = useState(Date.now);
-  const busy = [...jobs.filter((j) => j.status === "running"), ...jobs.filter((j) => j.status === "queued")];
-  const runs = busy.length > 0;
+  const [said, setSaid] = useState("");
   useEffect(() => {
-    if (!runs) return;
     const timer = setInterval(() => setAt(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [runs]);
+  }, []);
+  const list = steps(job);
+  const now = job.status === "running" ? job.progress : null;
+  const seen = now && outlook(list, now, job.laps ?? null, at);
+  const percent = !seen ? 0 : job.trying ? Math.floor((Math.max(0, seen.here) / list.length) * 100) : seen.percent;
   return (
-    <div className={styles.going} data-going>
-      <h3><i className={runs ? styles.live : undefined} aria-hidden="true" />진행 중인 백업{runs && <b>{busy.length}</b>}</h3>
-      <ul>
-        {busy.map((job) => {
-          const waits = job.status === "queued" || !job.progress;
-          const list = steps(job);
-          const seen = waits ? null : outlook(list, job.progress!, job.laps ?? null, at);
-          const percent = !seen ? 0 : job.trying ? Math.floor((Math.max(0, seen.here) / list.length) * 100) : seen.percent;
-          return (
-            <li key={job.id} data-kind={job.type}>
-              <button type="button" className={waits ? styles.waits : undefined} onClick={() => onShow(job)}>
-                <span className={styles.icon}><Icon type={job.type} /></span>
-                <span className={styles.who}><b>{nameOf(job)}</b>{pcOf && <small>{pcOf(job)}</small>}</span>
-                <strong>{waits ? "" : `${percent}%`}</strong>
-                <span className={styles.what}>{waits ? "차례 기다림" : <>{seen!.here >= 0 && `${seen!.here + 1}/${list.length} `}{job.detail}</>}</span>
-                <span className={styles.left}>{seen && !job.trying && seen.left !== null ? about(seen.left) : ""}</span>
-                <span className={styles.whole} aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <div className={styles.about} data-kind={job.type} data-keep>
+      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{seen ? `${percent}%` : ""}</strong></header>
+      <div className={styles.whole}><i style={{ width: `${percent}%` }} /></div>
+      <dl>
+        <dt>지금 단계</dt><dd>{!seen ? "차례 기다림" : <>{seen.here >= 0 && `${seen.here + 1}/${list.length} `}{job.detail}</>}</dd>
+        <dt>걸린 시간</dt><dd>{now ? took(Math.max(0, at - now.began)) : "\u00a0"}</dd>
+        <dt>남은 시간</dt><dd>{seen && !job.trying && seen.left !== null ? about(seen.left) : "\u00a0"}</dd>
+      </dl>
+      <footer>
+        <button type="button" className={styles.first} onClick={onShow}><Sign of="open" />카드로 이동</button>
+        {job.cancel && may("edit") && <button type="button" disabled={job.cancel === "going"} onClick={() => { setSaid(""); ask(`/api/jobs/${job.id}/cancel`, "POST").catch((e: Error) => setSaid(e.message)); }}><Sign of="stop" />{job.cancel === "going" ? "취소 중" : "취소"}</button>}
+        {said && <span>{said}</span>}
+      </footer>
+    </div>
+  );
+}
+
+// How many backups run right now, on all PCs, and for each only its picture: a press tells the rest. Those that wait for their turn are pale.
+export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; onMore: () => void }) {
+  const [picked, pick] = useState<string | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const busy = [...jobs.filter((j) => j.status === "running"), ...jobs.filter((j) => j.status === "queued")];
+  if (!busy.length) return null;
+  const shown = busy.slice(0, MOST);
+  const told = shown.find((j) => j.id === picked);
+  return (
+    <div className={styles.going} ref={frame} data-going>
+      <span>진행 중 <b>{busy.length}</b></span>
+      {shown.map((job) => {
+        const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ");
+        return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /></button>;
+      })}
+      {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
+      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
     </div>
   );
 }

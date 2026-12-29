@@ -1,6 +1,6 @@
 import { check, Cancelled, signal, sleep } from "./cancel";
 import { NoSpace } from "./exec";
-import { Denied, Later, PATIENCE, type Found, type Talk } from "./s3";
+import { Denied, Later, LONG, PATIENCE, type Found, type Talk } from "./s3";
 import { forgetPass, passOf } from "./signin";
 import { dropboxSum, sumOfBuffer, sumOfFile, type Sum } from "./sums";
 import type { S3 } from "./types";
@@ -90,6 +90,7 @@ export function talkDropbox(s3: S3): Talk {
       }
       return { found, next: "" };
     },
+    open: (key) => ask(s3, "files/download", { path: at(key) }, { content: true, timeout: LONG }),
     get: async (key) => (await ask(s3, "files/download", { path: at(key) }, { content: true })).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }),
     head: async (key) => ({ etag: (await infoOf(key)).content_hash ?? "" }),
     async put(key, body) {

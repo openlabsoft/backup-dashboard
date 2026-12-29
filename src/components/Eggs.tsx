@@ -8,7 +8,7 @@ import { copy, paste } from "./copy";
 import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import Mark from "./Mark";
-import { may, opens, systemOf, to } from "./me";
+import { at as via, may, opens, systemOf, to } from "./me";
 import styles from "./Eggs.module.css";
 import Steady from "./Steady";
 import { useNowAndThen } from "./now-and-then";
@@ -59,6 +59,16 @@ export default function Eggs({ job }: { job: JobView }) {
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
 
+  const fetchIt = async (name: string) => {
+    setSaid("내려받기 준비 중");
+    try {
+      const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
+      location.assign(via(job.pc, `/api/jobs/download/${pass}`)); // the browser saves it, and this page stays
+      setSaid("내려받기 시작. 진행은 브라우저에 표시");
+    } catch (e) {
+      setSaid((e as Error).message);
+    }
+  };
   const drop = async (name: string) => {
     setSaid("");
     setSure("goes");
@@ -99,6 +109,7 @@ export default function Eggs({ job }: { job: JobView }) {
           {web && <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />구글 드라이브 열기</a>}
           {job.dest && opens(job) && may("edit") && <button type="button" onClick={() => open(at)}><Sign of="folder" />저장된 곳 열기</button>}
           {at && may("edit") && <button type="button" onClick={() => take(at)}><Sign of="copy" />주소 복사</button>}
+          {name && !sync && may("admin") && <button type="button" onClick={() => fetchIt(name)}><Sign of="down" />내려받기</button>}
           {name && !sync && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
           {said && <span>{said}</span>}
         </footer>

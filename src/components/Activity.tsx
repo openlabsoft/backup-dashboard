@@ -4,8 +4,7 @@ import styles from "./Backups.module.css";
 import { ago, time } from "./format";
 import { nameOf } from "./kinds";
 import Ring from "./Ring";
-
-const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+import { showCard } from "./show-card";
 
 // One line at the top: the backup that is running, or the last thing that happened. Opens the list of what happened before.
 export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] }) {
@@ -67,7 +66,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
         <ul className={styles.acts} onScroll={low}>
           {all.map((act) => (
             <li key={act.id}>
-              <button type="button" disabled={!jobs.some((j) => j.id === act.job)} onClick={() => { setOpen(false); show(act.job); }}>
+              <button type="button" disabled={!jobs.some((j) => j.id === act.job)} onClick={() => { setOpen(false); showCard(act.job); }}>
                 <span className={`${styles.dot} ${styles[act.tone]}`} />
                 <p><b>{act.name}</b>{act.text}</p>
                 <time dateTime={act.at}>{time(act.at)}</time>

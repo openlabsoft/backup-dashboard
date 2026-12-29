@@ -116,7 +116,7 @@
 
 .soft { color: var(--soft); font-size: 0.9rem; font-weight: 400; }
 .alert { color: var(--failed); margin-bottom: 16px; overflow-wrap: anywhere; }
-.empty { padding: 56px 20px; border: 1.5px dashed var(--field); border-radius: 16px; color: var(--soft); text-align: center; }
+.empty { padding: 17px 20px; border: 1.5px dashed var(--field); border-radius: 16px; color: var(--soft); text-align: center; }
 
 .list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .list[hidden] { display: none; }

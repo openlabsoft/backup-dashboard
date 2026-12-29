@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Cancelled, check, signal, sleep } from "./cancel";
-import { bare, Denied, Later, PATIENCE, plain, tag, type Talk } from "./s3";
+import { bare, Denied, Later, LONG, PATIENCE, plain, tag, type Talk } from "./s3";
 import type { S3 } from "./types";
 
 // Microsoft Azure keeps files in "containers" and has requests of its own.
@@ -67,6 +67,7 @@ export const talkAzure = (s3: S3): Talk => ({
     return { found, next: tag(xml, "NextMarker") ?? "" };
   },
   get: async (key) => text(await ask(s3, { key })),
+  open: (key) => ask(s3, { key, timeout: LONG }),
   head: async (key) => { const r = await ask(s3, { method: "HEAD", key }); return { sum: r.headers.get("x-ms-meta-sha256") ?? undefined, etag: etagOf(r) }; },
   put: async (key, body, sum) => etagOf(await ask(s3, { method: "PUT", key, body, headers: { "x-ms-blob-type": "BlockBlob", ...(sum && { "x-ms-meta-sha256": sum }) }, timeout: PATIENCE })),
   remove: async (key) => void (await ask(s3, { method: "DELETE", key })),

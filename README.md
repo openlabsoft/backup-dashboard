@@ -99,7 +99,7 @@ http://localhost:3011
 
 ## Claude and Codex connection (MCP)
 
-- **Connection:** **Connect MCP** in the dashboard > **Make a key** > run the displayed command in a terminal
+- **Connection:** **Connect MCP** in the dashboard > **Copy the connection command** > paste it in a terminal
 - **Example requests:** "Set up a Perforce backup", "Start the backup"
 
 ## License

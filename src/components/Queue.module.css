@@ -7,6 +7,7 @@
 .band p { flex: 1; min-width: 0; padding-inline-start: 12px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 40%, var(--solid)); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band p b { color: var(--accent-strong); font-weight: 700; }
 .queue .band .more { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
+.queue .band [data-going] + .more { margin-inline-start: 0; }
 .queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 /* What went wrong stands in the band until it works again; a press goes to its card. */
 .queue .band .alarm { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 13px 5px 6px; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.82rem; animation: alarm 2.4s ease-out infinite; }
@@ -125,3 +126,9 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 .several .none { height: 252px; }
 .days li .running small, .days li .queued small { color: inherit; }
 .list em { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-style: normal; font-weight: 500; }
+/* All of one day, in a bubble over what was pressed. */
+.whole { width: min(380px, calc(100vw - 56px)); }
+.whole h3 { display: flex; align-items: baseline; gap: 7px; margin-bottom: 9px; font-size: 1.02rem; }
+.whole h3 strong { margin-inline-start: auto; color: var(--accent-strong); font-size: 1.35rem; font-weight: 800; }
+.whole ul.list { max-height: 46vh; margin: 0; padding: 0; border: 0; overflow-y: auto; }
+.whole .list li::before { content: none; }

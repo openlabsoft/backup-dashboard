@@ -1,6 +1,6 @@
 import { check, Cancelled, each, signal, sleep } from "./cancel";
 import { NoSpace } from "./exec";
-import { Denied, Later, PATIENCE, type Found, type Talk } from "./s3";
+import { Denied, Later, LONG, PATIENCE, type Found, type Talk } from "./s3";
 import { forgetPass, passOf } from "./signin";
 import { quickXor, sumOfBuffer, sumOfFile, type Sum } from "./sums";
 import type { S3 } from "./types";
@@ -114,6 +114,7 @@ export function talkOneDrive(s3: S3): Talk {
       }
       return { found, next: "" };
     },
+    open: (key) => ask(s3, at(key, "content"), { timeout: LONG }),
     get: async (key) => (await ask(s3, at(key, "content"))).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }),
     head: async (key) => ({ etag: etagOf(await infoOf(key)) }),
     async put(key, body) {

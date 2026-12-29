@@ -1,13 +1,18 @@
 import { All, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Req, Res } from "@nestjs/common";
 import { type OnGatewayConnection, WebSocketGateway } from "@nestjs/websockets";
 import type { Request, Response } from "express";
+import { once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
 import { firewall, openFirewall } from "../lib/firewall";
 import { isHere, member } from "../lib/login";
+import type { Level } from "../lib/types";
+import { asDownload } from "./as-download";
 import { admit, forget, handOn, invite, join, leave, pageOf, startPcs, stopPcs, through } from "../lib/pcs";
 
 const OK = { ok: true };
+type Pass = { pass: string; name: string; size?: number };
+const known = new Map<string, Pass & { at: number }>(); // of other PCs, asked for here
 
 // Where the other PCs come in.
 @WebSocketGateway({ path: "/api/link", maxPayload: 16 * 1024 * 1024 })
@@ -65,14 +70,39 @@ export class PcsController {
     return OK;
   }
 
+  // A backup file from another PC, one piece after the other through the connection there is.
+  private async pass(res: Response, id: string, level: Level, pass: string) {
+    for (const [key, one] of known) if (Date.now() - one.at > 10 * 60 * 1000) known.delete(key);
+    const one = known.get(pass);
+    if (!one) throw new Error("내려받기 시간이 지남. 다시 내려받기 필요");
+    known.delete(pass);
+    asDownload(res, one.name, one.size);
+    try {
+      for (;;) {
+        const { status, body } = await through(id, level, "POST", `/api/jobs/download/${pass}/next`, {});
+        if (status >= 400) throw new Error((body as { error?: string } | null)?.error ?? "처리 실패");
+        const { data } = body as { data?: string };
+        if (!data) return void res.end();
+        if (res.destroyed) return void await through(id, level, "POST", `/api/jobs/download/${pass}/stop`, {});
+        if (!res.write(Buffer.from(data, "base64"))) await Promise.race([once(res, "drain"), once(res, "close")]);
+      }
+    } catch (e) {
+      console.error("download from the other PC broke off", e);
+      res.destroy();
+    }
+  }
+
   // The same address as here, but for another PC: /api/pc/<id>/api/jobs. What it takes was looked at in main.ts, and is again on that PC.
   @All("pc/:id/*path")
   async there(@Req() req: Request, @Res() res: Response, @Param("id") id: string) {
     const url = req.originalUrl.replace(/^\/api\/pc\/[^/]+/i, "");
     const { level } = member(req)!;
+    const taken = req.method === "GET" && /^\/api\/jobs\/download\/([\w-]+)$/.exec(url)?.[1];
+    if (taken) return this.pass(res, id, level, taken);
     // Google comes back to the PC in front of the person, which is this one.
     const connects = req.method === "POST" && /^\/api\/jobs\/[\w-]+\/connect\/?$/i.test(url);
     const { status, body } = await through(id, level, req.method, url, connects ? { ...req.body, port: req.headers.host?.split(":")[1] ?? "80" } : req.body);
+    if (status < 400 && req.method === "POST" && /\/download$/.test(url)) known.set((body as Pass).pass, { ...(body as Pass), at: Date.now() });
     if (connects && status < 400) handOn(id, level, (body as { url?: unknown } | null)?.url);
     res.status(status).json(body);
   }

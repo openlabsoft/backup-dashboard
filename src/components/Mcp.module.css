@@ -1,0 +1,9 @@
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tools.tools button { padding: 13px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); color: var(--ink); font-size: 1.02rem; font-weight: 700; }
+.tools.tools button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--wash) 16%, var(--solid)); color: var(--accent-strong); }
+.way { display: grid; gap: 12px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: way; }
+.way li { display: flex; align-items: center; gap: 12px; font-size: 0.95rem; font-weight: 600; counter-increment: way; }
+.way li::before { content: counter(way); display: grid; place-items: center; flex: none; width: 27px; height: 27px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.86rem; }
+.way.way button { padding: 11px 24px; font-size: 0.98rem; }
+/* As high as the longest text, so that nothing moves when it comes. */
+.text { min-height: 6.6em; padding: 10px 13px; border: 1px dashed var(--line); border-radius: 9px; background: var(--well); font: 0.82rem/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }

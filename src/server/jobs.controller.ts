@@ -1,5 +1,8 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
+import type { Response } from "express";
 import { randomUUID } from "node:crypto";
+import { pipeline } from "node:stream/promises";
+import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
@@ -9,6 +12,7 @@ import { beginSignIn, finishSignIn } from "../lib/signin";
 import { placed, placesOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
+import { asDownload } from "./as-download";
 import { checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 // A backup is added first and filled in later. The name each kind starts with.
@@ -158,6 +162,39 @@ export class JobsController {
     const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
     if (!entry) throw new Error("없는 백업 파일");
     await removeFile(id, entry, name);
+    return OK;
+  }
+
+  // A pass to fetch a kept backup with. The browser goes there next; for another PC it is fetched in pieces.
+  @Post(":id/download")
+  @HttpCode(200)
+  async download(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    const job = await find(id);
+    const name = text(body.name);
+    const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
+    if (!entry) throw new Error("없는 백업 파일");
+    const pass = await prepare(job, entry, name);
+    await update((d) => addAct(d, job, `백업 파일 내려받기 · ${name}`));
+    return pass;
+  }
+
+  @Get("download/:pass")
+  async give(@Param("pass") pass: string, @Res() res: Response) {
+    const { name, size, from } = fetchIt(pass);
+    asDownload(res, name, size);
+    await pipeline(from, res).catch((e) => { console.error("download broke off", e); res.destroy(); });
+  }
+
+  @Post("download/:pass/next")
+  @HttpCode(200)
+  async piece(@Param("pass") pass: string) {
+    return nextPiece(pass);
+  }
+
+  @Post("download/:pass/stop")
+  @HttpCode(200)
+  stop(@Param("pass") pass: string) {
+    stopPieces(pass);
     return OK;
   }
 

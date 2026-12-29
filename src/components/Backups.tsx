@@ -29,6 +29,7 @@ import Title from "./Title";
 import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
+import { showCard } from "./show-card";
 import { TRAVEL, travel } from "./travel";
 import Version from "./Version";
 import type { Place } from "./Where";
@@ -233,7 +234,7 @@ export default function Backups() {
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
       {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onShow={(job) => {
-        const go = () => document.getElementById(job.id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+        const go = () => showCard(job.id);
         if (shown(job.pc)) return go();
         setWhich({ one: null, off: which.off.filter((id) => id !== (job.pc ?? "")) });
         setTimeout(go, 100);

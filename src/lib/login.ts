@@ -77,6 +77,7 @@ export function needs(method: string, url: string): Level {
   const look = method === "GET" || method === "HEAD";
   const there = /^\/api\/pc\/[^/]+(\/.*)$/.exec(url)?.[1]; // the same on another PC
   if (there) return /\.\.|%|\/\//.test(there) || there.startsWith("/api/pc/") ? "admin" : needs(method, there);
+  if (/^\/api\/jobs\/([^/]+\/download$|download\/)/.test(url)) return "admin"; // all that is in the backup, passwords of a server too
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/check(\/|$)/.test(url)) return "edit";
   if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";
@@ -187,18 +188,18 @@ export async function addKey(req: IncomingMessage, body: Record<string, unknown>
   const name = String(body.name ?? "").trim();
   if (!name || name.length > 40) throw new Error("이름은 1자에서 40자");
   if (body.level !== "view" && body.level !== "edit") throw new Error("권한 선택 필요");
-  if (body.level === "edit" && !atLeast(who, "edit")) throw new Error("내 권한보다 높은 열쇠는 만들 수 없음");
-  if (keysOf(req).length >= MOST_KEYS) throw new Error("열쇠 개수 초과");
+  if (body.level === "edit" && !atLeast(who, "edit")) throw new Error("내 권한보다 높은 API 키는 만들 수 없음");
+  if (keysOf(req).length >= MOST_KEYS) throw new Error("API 키 개수 초과");
   const key = `bd_${randomBytes(32).toString("base64url")}`;
   const made: Key = { id: randomUUID(), member: who.id, name, level: body.level, hash: keyHash(key), at: new Date().toISOString() };
-  await change((l) => (l.keys ??= []).push(made), `${who.name} MCP 열쇠 생성 (${name})`);
+  await change((l) => (l.keys ??= []).push(made), `${who.name} MCP API 키 생성 (${name})`);
   return key;
 }
 export async function removeKey(req: IncomingMessage, id: string) {
   const who = member(req)!;
   const found = login!.keys?.find((k) => k.id === id && k.member === who.id);
-  if (!found) throw new Error("없는 열쇠");
-  await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} MCP 열쇠 삭제 (${found.name})`, "off");
+  if (!found) throw new Error("없는 API 키");
+  await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} MCP API 키 삭제 (${found.name})`, "off");
 }
 // What the key in a request may do: undefined when there is no such key, or its member was taken out.
 export function keyLevel(req: IncomingMessage): "view" | "edit" | undefined {

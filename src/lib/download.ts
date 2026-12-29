@@ -1,0 +1,133 @@
+import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
+import yazl from "yazl";
+import { backups as inBucket, open as openInBucket, place as placeIn } from "./bucket";
+import { backups as inDrive, openFile, tree } from "./drive";
+import { readDest } from "./marker";
+import { only, placesOf } from "./places";
+import { cloudName } from "./steps";
+import type { Job, LogEntry } from "./types";
+import { driveFolderId } from "./validate";
+import { walk } from "./zip";
+
+// A kept backup, handed to the browser as one file, from wherever it was saved: the zip as it is, one in parts put together again, and a folder as a zip that is made on the way.
+type Bit = { size: number; open: () => Promise<Readable> };
+type Ready = { name: string; size?: number; open: () => Readable };
+const SOON = 10 * 60 * 1000; // between asking for it and fetching it
+const IDLE = 5 * 60 * 1000; // between two pieces for another PC
+const PIECE = 4 * 1024 * 1024;
+
+async function* joined(bits: Bit[]) {
+  for (const bit of bits) yield* await bit.open();
+}
+
+// Not packed any smaller: mostly it is packed already, and so it goes as fast as it can be read. An empty folder has a name that ends with "/".
+function zipped(files: { name: string; bit?: Bit }[]): Readable {
+  const zip = new yazl.ZipFile();
+  const out = zip.outputStream as Readable;
+  zip.on("error", (e: Error) => out.destroy(e));
+  for (const { name, bit } of files) {
+    if (!bit) zip.addEmptyDirectory(name);
+    else zip.addReadStreamLazy(name, { size: bit.size, compress: false }, (go) => void bit.open().then((from) => { from.on("error", (e) => zip.emit("error", e)); go(null as never, from); }, (e) => zip.emit("error", e)));
+  }
+  zip.end();
+  return out;
+}
+
+const asFile = (name: string, bits: Bit[]): Ready => ({ name, size: bits.reduce((n, b) => n + b.size, 0), open: () => Readable.from(joined(bits), { objectMode: false }) });
+const asZip = (name: string, files: { name: string; bit?: Bit }[]): Ready => ({ name: `${name}.zip`, open: () => zipped(files) });
+
+// Only what this program made for this very backup is ever found here. Undefined when it is not there.
+async function find(job: Job, name: string): Promise<Ready | undefined> {
+  const { drive } = job;
+  if (!drive) {
+    if (!(await readDest(job)).snapshots.includes(name)) return;
+    const at = path.join(job.dest, name);
+    const own = async (file: string): Promise<Bit> => ({ size: (await fs.stat(file)).size, open: async () => createReadStream(file) });
+    if (!(await fs.stat(at)).isDirectory()) return asFile(name, [await own(at)]);
+    const files: { name: string; bit?: Bit }[] = [];
+    for await (const e of walk(at, [])) files.push({ name: e.name, bit: e.folder ? undefined : await own(path.join(at, e.name)) });
+    return asZip(name, files);
+  }
+  if (drive.s3) {
+    const { s3 } = drive;
+    const b = (await inBucket(job)).find((one) => one.done && !one.sync && one.name === name);
+    if (!b) return;
+    const bits = Object.entries(b.files).sort(([a], [c]) => (a < c ? -1 : 1)).map(([end, [size]]) => ({ name: end, bit: end.endsWith("/") ? undefined : { size, open: () => openInBucket(s3, placeIn(job, b) + end) } }));
+    return b.folder ? asZip(name, bits) : asFile(name, bits.flatMap(({ bit }) => bit ?? []));
+  }
+  const part = (file: string) => file === name || (file.startsWith(`${name}.`) && /^\d{3}$/.test(file.slice(name.length + 1)));
+  const b = (await inDrive(job, driveFolderId(drive.folder))).find((one) => one.done && !one.sync && one.files.every((f) => part(f.name)));
+  if (!b) return;
+  const bit = (f: { id: string; size?: string | number }): Bit => ({ size: Number(f.size ?? 0), open: () => openFile(job, f.id) });
+  if (!b.folder) return asFile(name, b.files.toSorted((x, y) => (x.name < y.name ? -1 : 1)).map(bit));
+  return asZip(name, [...(await tree(job, b.set, b.files[0].id)).found].map(([at, item]) => ({ name: at, bit: at.endsWith("/") ? undefined : bit(item) })));
+}
+
+const ready = new Map<string, Ready & { at: number; taken?: { from: Readable; pieces: AsyncIterator<Buffer>; at: number } }>();
+setInterval(() => {
+  for (const [key, one] of ready) if (one.taken ? Date.now() - one.taken.at > IDLE : Date.now() - one.at > SOON) { one.taken?.from.destroy(); ready.delete(key); }
+}, 60 * 1000).unref();
+
+// Looks for it at one place after the other, and gives a pass to fetch it with, once.
+export async function prepare(job: Job, entry: LogEntry, name: string): Promise<{ pass: string; name: string; size?: number }> {
+  const failed: string[] = [];
+  for (const place of placesOf(job)) {
+    const called = entry.names ? entry.names[place.id] : name;
+    if (!called) continue;
+    try {
+      const found = await find(only(job, place), called);
+      if (!found) continue;
+      const pass = randomUUID();
+      ready.set(pass, { ...found, at: Date.now() });
+      return { pass, name: found.name, size: found.size };
+    } catch (e) {
+      failed.push(`${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
+    }
+  }
+  throw new Error(failed.join(". ") || "백업 파일이 저장 위치에 없음");
+}
+
+export function fetchIt(pass: string): { name: string; size?: number; from: Readable } {
+  const one = ready.get(pass);
+  if (!one || one.taken) throw new Error("내려받기 시간이 지남. 다시 내려받기 필요");
+  ready.delete(pass);
+  return { name: one.name, size: one.size, from: one.open() };
+}
+
+// The same for another PC, which asks for one piece after the other.
+async function* pieces(from: Readable) {
+  let some: Buffer[] = [], long = 0;
+  for await (const chunk of from as AsyncIterable<Buffer>) {
+    some.push(chunk);
+    if ((long += chunk.length) < PIECE) continue;
+    yield Buffer.concat(some);
+    some = [];
+    long = 0;
+  }
+  if (long) yield Buffer.concat(some);
+}
+export async function nextPiece(pass: string): Promise<{ data?: string }> {
+  const one = ready.get(pass);
+  if (!one) throw new Error("내려받기 시간이 지남. 다시 내려받기 필요");
+  if (!one.taken) {
+    const from = one.open();
+    one.taken = { from, pieces: pieces(from), at: Date.now() };
+  }
+  one.taken.at = Date.now();
+  try {
+    const { value, done } = await one.taken.pieces.next();
+    if (done) ready.delete(pass);
+    return done ? {} : { data: (value as Buffer).toString("base64") };
+  } catch (e) {
+    ready.delete(pass);
+    throw e;
+  }
+}
+export function stopPieces(pass: string) {
+  ready.get(pass)?.taken?.from.destroy();
+  ready.delete(pass);
+}
