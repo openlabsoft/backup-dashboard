@@ -6,9 +6,9 @@
 
 ## Supported features
 
-- **Automatic backups:** day and time schedule
+- **Automatic backup:** day and time schedule
 - **Status:** backup history, backup schedule, backup progress
-- **Server backups:** official backup method of each server
+- **Server data backup:** official backup method of each server
 - **Git and SVN folders:** support for updating to the latest version before backup
 - **Setup:** automatic server detection, settings test
 - **Notifications:** e-mail and messenger alerts for backup failures
@@ -84,7 +84,7 @@ git clone https://github.com/openlabsoft/backup-dashboard
 - **macOS:** `start.command`
 - **Linux:** `start.sh`
 
-Perforce, Gitea and SVN server backups: administrator privileges required
+Perforce, Gitea and SVN server data backup: administrator privileges required
 
 ### Web address
 
