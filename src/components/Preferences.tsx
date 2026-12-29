@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { chose, forget } from "@/i18n";
 import type { NotifyView } from "@/lib/types";
 import Autostart from "./Autostart";
 import styles from "./Backups.module.css";
@@ -15,8 +16,9 @@ const PARTS = [["start", "자동 시작", "admin"], ["notify", "알림", "admin"
 
 // The settings of the dashboard itself, all in one place. What belongs to one backup is on its card.
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
-  const [open, setOpen] = useState(false);
-  const [part, setPart] = useState<(typeof PARTS)[number][0]>(may("admin") ? "start" : "reach");
+  const [open, setOpen] = useState(chose); // stays open when the language is changed
+  const [part, setPart] = useState<(typeof PARTS)[number][0]>(() => (chose() ? "language" : may("admin") ? "start" : "reach"));
+  useEffect(forget, []);
   const silent = !!notify && unheard(notify);
   const mark = <span className={styles.gap} title="카카오톡 연결 안 됨">!</span>;
   return (

@@ -25,9 +25,18 @@ function wanted() {
   return "en";
 }
 
+// The page loads again in the new language. Where one chose it is open again then: see `chose`.
 export function choose(id: string) {
-  try { localStorage.setItem(KEY, id); } catch { /* lasts until the page closes */ }
+  try { localStorage.setItem(KEY, id); sessionStorage.setItem(KEY, "chosen"); } catch { /* lasts until the page closes */ }
   location.reload();
+}
+
+// Whether the page was just loaded again because of that.
+export function chose() {
+  try { return sessionStorage.getItem(KEY) === "chosen"; } catch { return false; }
+}
+export function forget() {
+  try { sessionStorage.removeItem(KEY); } catch { /* nothing to forget */ }
 }
 
 let translate = (text: string) => text;
