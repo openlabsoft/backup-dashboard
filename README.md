@@ -78,7 +78,7 @@ http://localhost:3011
 - Forgejo server in a Docker container
 - GitLab server in a Docker container
 - Databases and Jenkins in a Docker container
-- Any container with its volumes: only that container is stopped during the backup, automatic restart
+- Any container with its volumes: only that container, and others that write to the same volumes, are stopped during the backup, automatic restart
 
 ### Notifications
 

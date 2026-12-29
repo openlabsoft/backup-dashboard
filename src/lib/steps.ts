@@ -80,7 +80,7 @@ const TOOL: Record<Exclude<Held, "docker" | "jenkins">, [name: string, dump: str
   oracle: ["Data Pump로 백업", "expdp로 데이터베이스 전체를 덤프로 만들고, 되살릴 수 있는지 impdp로 읽어 본 뒤 이 PC로 가져옴. 서버의 덤프는 삭제", "원본과 가져온 파일이 같은지 확인"],
   postgres: ["덤프 받아 오기", "pg_dumpall로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
   mssql: ["데이터베이스마다 백업", "BACKUP DATABASE로 데이터베이스마다 백업 파일을 만들고, RESTORE VERIFYONLY로 검사한 뒤 이 PC로 가져옴. 서버의 백업 파일은 삭제", "원본과 가져온 파일이 같은지 확인"],
-  mongodb: ["덤프 받아 오기", "mongodump로 모든 데이터베이스를 이 PC에 바로 저장. 서버에는 남지 않음. 복제 세트이면 모두 같은 시점의 내용", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
+  mongodb: ["덤프 받아 오기", "mongodump로 모든 데이터베이스를 이 PC에 바로 저장. 서버에는 남지 않음. 복제 세트가 아니면 덤프하는 동안 쓰기 정지", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
   mysql: ["덤프 받아 오기", "mysqldump로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
   mariadb: ["덤프 받아 오기", "mariadb-dump로 모든 데이터베이스와 계정을 이 PC에 바로 저장. 서버에는 남지 않음", "덤프가 끝까지 들어 있고 깨진 곳이 없는지 확인"],
   redis: ["RDB 파일 받아 오기", "redis-cli로 메모리의 데이터 전체를 RDB 파일로 이 PC에 바로 저장. 서버에는 남지 않음", "RDB 파일이 끝까지 들어 있고 깨진 곳이 없는지 확인"],
@@ -93,7 +93,7 @@ function heldSteps(job: { type: Held; via?: Job["via"]; extras?: Job["extras"] }
   const look = (about: string): Step => ({ id: "look", name: "연결 확인", short: "백업할 수 있는지", about });
   const verify = (about: string): Step => ({ ...VERIFY_ZIP, name: "백업 파일 검사", about });
   if (type === "docker") return [look("컨테이너와 볼륨을 확인. 바꾸는 것은 없음"),
-    ...whileOff("컨테이너", [{ id: "dump", name: "볼륨 복사", short: "끈 채로", about: "컨테이너가 쓰는 볼륨과 폴더를 하나씩 압축 파일로 저장. 이 컨테이너만 정지. 원래 꺼져 있던 컨테이너는 켜지 않음", long: true }]),
+    ...whileOff("컨테이너", [{ id: "dump", name: "볼륨 복사", short: "끈 채로", about: "컨테이너가 쓰는 볼륨과 폴더를 하나씩 압축 파일로 저장. 이 컨테이너와 같은 볼륨에 쓰는 컨테이너만 정지. 원래 꺼져 있던 컨테이너는 켜지 않음", long: true }]),
     ...(job.extras?.includes("image") ? [{ id: "fetch", name: "이미지 저장", short: "다시 켠 뒤", about: "컨테이너를 만든 이미지와 볼륨 밖에서 바뀐 파일을 압축 파일로 저장", long: true }] as Step[] : []),
     verify("압축 파일을 끝까지 읽어 깨진 곳이 없는지 확인하고, 컨테이너 설정과 복원 명령을 함께 저장")];
   if (type === "jenkins") return [look("젠킨스 홈 폴더를 확인. 바꾸는 것은 없음"),

@@ -35,22 +35,21 @@ export async function inspect(job: Job): Promise<{ all: Inside; text: string }> 
 const OURS = /^(\/|\/(proc|sys|dev|run|var\/run)(\/.*)?|\/etc\/(localtime|timezone|hosts|resolv\.conf)|.*docker\.sock|\\\\\.\\pipe\\.*)$/i;
 const own = (m: Mount) => (m.Type === "volume" || m.Type === "bind") && !OURS.test(m.Source.replace(/^\/\//, "/"));
 
-// Others that are on and may write to the same volume.
+// Others that are on and may write to the same volume or folder: they have to be off as well.
 async function sharing(job: Job, all: Inside) {
-  const names = new Set<string>();
-  for (const m of all.Mounts.filter((one) => own(one) && one.Type === "volume" && one.Name)) {
-    const ids = (await ask(job, ["ps", "-q", "--no-trunc", "--filter", `volume=${m.Name}`], "", raw)).split(/\s+/).filter((id) => id && id !== all.Id);
-    if (!ids.length) continue;
-    for (const other of JSON.parse(await ask(job, ["inspect", ...ids], "", raw)) as Inside[]) if (other.Mounts.some((o) => o.Name === m.Name && o.RW)) names.add(other.Name.slice(1));
-  }
-  return [...names];
+  const ids = (await ask(job, ["ps", "-q", "--no-trunc"], "", raw)).split(/\s+/).filter((id) => id && id !== all.Id), mine = all.Mounts.filter(own).map((m) => `${m.Source}/`);
+  if (!ids.length || !mine.length) return [];
+  const others = (JSON.parse(await ask(job, ["inspect", ...ids], "", raw)) as Inside[]).filter((o) => o.Mounts.some((m) => m.RW && own(m) && mine.some((at) => at.startsWith(`${m.Source}/`) || `${m.Source}/`.startsWith(at))));
+  const gone = others.find((o) => o.HostConfig.AutoRemove || o.Config.Labels?.["com.docker.swarm.service.name"]);
+  if (gone) throw new Error(`같은 볼륨에 쓰는 "${gone.Name.slice(1)}" 컨테이너는 멈추면 지워져서 백업 불가`);
+  return others.map((o) => o.Name.slice(1));
 }
 
 export async function testContainer(job: Job): Promise<string> {
   const { all } = await inspect(job);
   const mounts = all.Mounts.filter(own), left = all.Mounts.length - mounts.length, others = await sharing(job, all);
   if (!mounts.length && !job.extras?.includes("image")) throw new Error("볼륨이 없는 컨테이너. 이미지를 빼면 백업할 것이 없음");
-  return [`정상 (볼륨과 폴더 ${mounts.length}개${left ? `, 제외 ${left}개` : ""})`, others.length && `같은 볼륨을 쓰는 다른 컨테이너: ${others.join(", ")}`].filter(Boolean).join(". ");
+  return [`정상 (볼륨과 폴더 ${mounts.length}개${left ? `, 제외 ${left}개` : ""})`, others.length && `함께 멈출 컨테이너: ${others.join(", ")}`].filter(Boolean).join(". ");
 }
 
 export const isOn = async (job: Job) => (await inspect(job)).all.State.Running;
@@ -83,7 +82,7 @@ function recipe(job: Job, all: Inside, image: string | undefined, files: { mount
 }
 
 type Off = (work: () => Promise<void>) => Promise<void>;
-export async function fillContainer(job: Job, dir: string, id: string, phase: Phase, off: Off): Promise<string> {
+export async function fillContainer(job: Job, dir: string, id: string, phase: Phase, off: (names: string[]) => Off): Promise<void> {
   const { all, text } = await inspect(job);
   const wanted = job.extras?.includes("image"), mounts = all.Mounts.filter(own), others = await sharing(job, all);
   const image = `backup-dashboard/${all.Name.slice(1).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "container"}:${id}`;
@@ -101,7 +100,8 @@ export async function fillContainer(job: Job, dir: string, id: string, phase: Ph
   };
   await tidy();
   try {
-    await (all.State.Running ? off(work) : work()); // one that was off stays off
+    const on = [...(all.State.Running ? [all.Name.slice(1)] : []), ...others]; // one that was off stays off
+    await (on.length ? off(on)(work) : work());
     if (wanted) {
       await phase("fetch");
       const tar = new Tar();
@@ -115,7 +115,6 @@ export async function fillContainer(job: Job, dir: string, id: string, phase: Ph
   await fs.writeFile(path.join(dir, "restore.txt"), recipe(job, all, wanted ? image : undefined, files));
   await phase("verify");
   for (const [file, tar] of tars) await readTar(path.join(dir, file), tar);
-  return others.length ? `같은 볼륨을 쓰는 ${others.join(", ")} 컨테이너는 켜져 있어서, 그동안 바뀐 파일은 섞일 수 있음` : "";
 }
 
 const HOME = "연결됐지만 젠킨스 홈 폴더가 아님. config.xml이 없음";

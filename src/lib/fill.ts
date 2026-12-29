@@ -74,6 +74,22 @@ export const svnOff = (job: Job, phase: Phase, mark: Mark) => (work: () => Promi
 const remoteOff = (job: Job, phase: Phase, mark: Mark) => (work: () => Promise<void>) =>
   turnedOff({ name: REMOTE, look: () => lookPower(job), stop: () => stopRemote(job), start: () => startRemote(job), answer: () => remoteAnswers(job) }, phase, mark, work);
 
+// Several containers, switched on again the other way round. Their names are remembered with the mark.
+const containersOff = (job: Job, names: string[], phase: Phase, mark: Mark) => (work: () => Promise<void>) => {
+  const all = names.map((container) => ({ ...job, container }));
+  return turnedOff({
+    name: [REMOTE, ...names].join(" "), look: () => lookPower(job),
+    stop: async () => { for (const one of all) await stopRemote(one); },
+    start: () => startContainers(job, names),
+    answer: async () => { for (const one of all) await remoteAnswers(one); },
+  }, phase, mark, work);
+};
+export async function startContainers(job: Job, names: string[]) {
+  let problem: unknown;
+  for (const container of [...names].reverse()) await startRemote({ ...job, container }).catch((e) => { problem ??= e; });
+  if (problem) throw problem;
+}
+
 // The whole folder of a server as it is on the disk. Most of it is copied with the server still on, so that it is off only briefly;
 // what changes all the time waits for the second round. That one looks at the exact times, so that nothing that changed just before is missed.
 const LIVE = {
@@ -160,7 +176,7 @@ export async function fillGitlab(job: Job, folder: string, phase: Phase, mark: M
 export async function fillHeld(job: Job, folder: string, phase: Phase, mark: Mark): Promise<void> {
   const id = job.id.replaceAll("-", "").slice(0, 8);
   if (isDatabase(job.type)) return remark(await WAYS[job.type].save(job, { dir: folder, phase, id }));
-  if (job.type === "docker") return remark(await fillContainer(job, folder, id, phase, remoteOff(job, phase, mark)));
+  if (job.type === "docker") return fillContainer(job, folder, id, phase, (names) => containersOff(job, names, phase, mark));
   const off = viaOf(job) !== "local" ? remoteOff(job, phase, mark) : (work: () => Promise<void>) =>
     turnedOff({ name: job.service!, look: () => serviceState(job.service!), stop: () => stopService(job.service!), start: () => startService(job.service!) }, phase, mark, work);
   return fillJenkins(job, folder, phase, off);

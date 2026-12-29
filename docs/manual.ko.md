@@ -35,14 +35,14 @@
 | **오라클** | 열려 있는 데이터베이스마다 Data Pump(`expdp`)로 덤프를 만들고 `impdp`로 다시 읽어 확인. 서버 정지 없음 |
 | **PostgreSQL** | `pg_dumpall`. 서버 정지 없음 |
 | **MS SQL** | 데이터베이스마다 `BACKUP DATABASE`, `RESTORE VERIFYONLY`로 검사. 서버 정지 없음 |
-| **MongoDB** | `mongodump`. 복제 세트이면 모두 같은 시점. 서버 정지 없음 |
+| **MongoDB** | `mongodump`. 복제 세트이면 정지 없음. 한 대만 쓰면 덤프하는 동안 쓰기 정지(`mongosh` 필요) |
 | **MySQL, MariaDB** | `mysqldump`, `mariadb-dump`로 전체. 서버 정지 없음. 트랜잭션을 지원하지 않는 테이블(MyISAM)이 있을 때만 쓰기 대기 |
 | **Redis** | `redis-cli`로 RDB 파일. 서버 정지 없음. `redis.conf`는 포함되지 않음 |
 | **SQLite** | 파일 하나 또는 폴더 안의 모든 SQLite 파일. SQLite의 백업 기능으로 복사하고 `integrity_check`로 검사 |
 | **Elasticsearch** | `path.repo` 폴더에 스냅샷. `elasticsearch.yml`에 `path.repo` 설정 필요. 서버 정지 없음 |
 | **Cassandra** | 서버 한 대의 `nodetool snapshot`. 서버가 여러 대이면 서버마다 백업 하나. 서버 정지 없음 |
 | **젠킨스** | 홈 폴더. 설정, 작업, 플러그인, 비밀 키는 항상 포함. 빌드 기록, 작업 공간, 로그와 캐시는 선택. 젠킨스 정지, 진행 중이던 빌드는 중단됨 |
-| **도커** | 컨테이너 하나의 볼륨과 설정, 복원 명령(`restore.txt`), 선택하면 이미지까지. 이 컨테이너만 정지 |
+| **도커** | 컨테이너 하나의 볼륨과 설정, 복원 명령(`restore.txt`), 선택하면 이미지까지. 이 컨테이너와 같은 볼륨에 쓰는 컨테이너 정지 |
 
 카드마다 되살리는 순서도 나옵니다.
 

@@ -1,7 +1,9 @@
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Transform } from "node:stream";
+import { always, sleep } from "./cancel";
 import { exec, stream } from "./exec";
 import { type Held, HELD, viaOf } from "./held";
 import { exe, windows } from "./platform";
@@ -45,6 +47,27 @@ export async function fetchTo(job: Job, cmd: string[], target: string, what: str
   if (code !== 0) throw wrong(what, output);
   return output;
 }
+// Keeps a program there running while `work` is done: one that says "BD-LOCKED" once it holds the database still, and lets go of it when its input ends.
+// Its input also ends when this program or the line to that computer breaks off, so nothing stays held.
+export async function hold(job: Job, cmd: string[], what: string, work: () => Promise<void>, call: Call) {
+  const { file, args, env, input = "" } = lineOf(job, cmd, { ...call, input: call.input ?? "" });
+  const child = spawn(file, args, { windowsHide: true, env, stdio: ["pipe", "pipe", "pipe"] });
+  let output = "", over = false;
+  const ended = new Promise<void>((done) => child.once("error", (e) => { output += e.message; over = true; done(); }).once("close", () => { over = true; done(); }));
+  child.stdin.on("error", () => {}).write(input);
+  const held = new Promise<void>((done) => { for (const from of [child.stdout, child.stderr]) from.setEncoding("utf8").on("data", (text: string) => { output = (output + text).slice(-8000); if (output.includes("BD-LOCKED")) done(); }); });
+  try {
+    await Promise.race([held, ended, sleep(60_000)]);
+    if (over || !output.includes("BD-LOCKED")) throw wrong(what, output);
+    await work();
+    if (over) throw new Error("백업하는 동안 쓰기를 막은 연결이 끊김. 내용이 어긋날 수 있어 저장하지 않음");
+  } finally {
+    child.stdin.end();
+    await always(() => Promise.race([ended, sleep(60_000)]));
+    child.kill();
+  }
+  if (!output.includes("BD-OPEN 1")) throw new Error("쓰기를 다시 풀었는지 확인하지 못함. 데이터베이스 확인 필요");
+}
 export const shell = (script: string, ...words: string[]) => ["sh", "-c", script, "sh", ...words];
 
 // Where the programs of a database usually are on Windows and the Mac. The newest one is taken.
@@ -53,7 +76,7 @@ const USUAL: Partial<Record<Held, string[]>> = windows ? {
   postgres: [`${PF}\\PostgreSQL\\*\\bin`],
   mysql: [`${PF}\\MySQL\\MySQL Server *\\bin`],
   mariadb: [`${PF}\\MariaDB *\\bin`],
-  mongodb: [`${PF}\\MongoDB\\Tools\\*\\bin`],
+  mongodb: [`${PF}\\MongoDB\\Tools\\*\\bin`, `${PF}\\mongosh`, `${process.env.LOCALAPPDATA ?? PF}\\Programs\\mongosh`],
   mssql: [`${PF}\\Microsoft SQL Server\\Client SDK\\ODBC\\*\\Tools\\Binn`, `${PF}\\Microsoft SQL Server\\*\\Tools\\Binn`],
   redis: [`${PF}\\Redis`, `${PF}\\Memurai`, `${PF86}\\Redis`],
 } : { postgres: ["/opt/homebrew/opt/postgresql*/bin", "/usr/local/opt/postgresql*/bin", "/usr/lib/postgresql/*/bin"], mysql: ["/usr/local/mysql/bin", "/opt/homebrew/opt/mysql*/bin"], mariadb: ["/opt/homebrew/opt/mariadb*/bin"], mongodb: ["/opt/homebrew/bin"], mssql: ["/opt/mssql-tools18/bin", "/opt/mssql-tools/bin"], cassandra: ["/opt/cassandra/bin", "/opt/homebrew/bin"] };

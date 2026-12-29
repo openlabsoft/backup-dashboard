@@ -19,14 +19,14 @@ const CHOICES: Record<JobType, [Choice, Choice, Choice]> = {
   oracle: [{ own: true, about: "오라클이 지원하는 Data Pump(expdp). 서버 정지 없음. 다른 버전의 오라클로도 복구 가능" }, null, null],
   postgres: [{ own: true, about: "PostgreSQL이 지원하는 pg_dumpall. 서버 정지 없음. 다른 버전의 PostgreSQL로도 복구 가능" }, null, null],
   mssql: [{ own: true, about: "MS SQL이 지원하는 BACKUP DATABASE. 데이터베이스마다 파일 하나. 서버 정지 없음" }, null, null],
-  mongodb: [{ own: true, about: "MongoDB가 지원하는 mongodump. 서버 정지 없음" }, null, null],
+  mongodb: [{ own: true, about: "MongoDB가 지원하는 mongodump. 복제 세트가 아니면 그동안 쓰기만 정지" }, null, null],
   mysql: [{ own: true, about: "MySQL이 지원하는 mysqldump. 서버 정지 없음. 트랜잭션을 지원하지 않는 테이블(MyISAM)이 있으면 그동안 쓰기만 막음" }, null, null],
   mariadb: [{ own: true, about: "MariaDB가 지원하는 mariadb-dump. 서버 정지 없음. 트랜잭션을 지원하지 않는 테이블(MyISAM)이 있으면 그동안 쓰기만 막음" }, null, null],
   redis: [{ own: true, about: "Redis가 지원하는 RDB 파일. 서버 정지 없음" }, null, null],
   sqlite: [{ own: true, about: "SQLite가 지원하는 백업 방법으로 파일 복사. 쓰는 중인 프로그램 정지 없음" }, null, null],
   elasticsearch: [{ own: true, about: "Elasticsearch가 지원하는 스냅샷. 서버 정지 없음" }, null, null],
   cassandra: [{ own: true, about: "Cassandra가 지원하는 스냅샷(nodetool). 서버 정지 없음" }, null, null],
-  docker: [null, { own: true, about: "볼륨마다 압축 파일 하나. 그동안 이 컨테이너만 정지" }, null],
+  docker: [null, { own: true, about: "볼륨마다 압축 파일 하나. 그동안 컨테이너 정지" }, null],
   jenkins: [null, { own: true, about: "젠킨스 홈 폴더를 압축 파일 하나로 만듦. 그동안 젠킨스 정지" }, null],
 };
 const ONE_ONLY = "\"하나만 두고 맞추기\"는 폴더 그대로만 지원";

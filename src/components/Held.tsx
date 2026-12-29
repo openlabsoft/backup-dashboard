@@ -27,11 +27,11 @@ const TOOLS: Partial<Record<Kind, [windows: string, others: string]>> = {
 // What has to be known about one kind.
 const NOTE: Partial<Record<Kind, string>> = {
   oracle: "비밀번호 없이 오라클을 설치한 계정으로 연결. 열려 있는 데이터베이스(PDB)를 모두 백업",
-  mongodb: "복제 세트가 아니면 백업하는 동안 바뀐 내용은 일부만 들어 있을 수 있음",
+  mongodb: "복제 세트가 아니면 덤프하는 동안 쓰기를 정지하고 자동으로 다시 시작. 읽기는 계속 가능. mongosh 필요",
   redis: "데이터만 백업. 설정 파일(redis.conf)은 일반 폴더 백업 필요",
   elasticsearch: "elasticsearch.yml에 path.repo 설정 필요. Elasticsearch가 백업을 만들 폴더를 정하는 설정",
   cassandra: "이 서버의 데이터만 백업. 서버가 여러 대이면 서버마다 백업 하나씩 필요",
-  docker: "백업하는 동안 이 컨테이너만 정지하고 자동으로 다시 시작",
+  docker: "백업하는 동안 이 컨테이너와, 같은 볼륨에 쓰는 다른 컨테이너만 정지하고 자동으로 다시 시작",
   jenkins: "백업하는 동안 젠킨스를 정지하고 자동으로 다시 시작. 진행 중이던 빌드는 중단됨. 백업 파일에 젠킨스의 비밀 키가 들어 있음",
 };
 

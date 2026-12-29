@@ -6,7 +6,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { createGzip } from "node:zlib";
-import { ask, type Call, fetchTo, program, said, shell } from "./call";
+import { ask, type Call, fetchTo, hold, program, said, shell } from "./call";
 import { always, check, count, signal } from "./cancel";
 import type { Phase } from "./fill";
 import { hash } from "./gitea";
@@ -167,6 +167,12 @@ const mongodb: Way = (() => {
   };
   const dump = async (job: Job) => program(job, ["mongodump"]);
   const alone = /oplog|replica/i;
+  // The shell can be somewhere else than the tools.
+  const mongosh = (job: Job) => program(job, ["mongosh"]).catch(() => program({ ...job, tools: undefined }, ["mongosh"]));
+  const sign = async (job: Job): Promise<Call> => { const { user, password } = await login(job); return { env: { ...(user && { BD_USER: user }) }, ...(user && { secret: ["BD_PASSWORD", password] as [string, string] }) }; };
+  const enter = (job: Job) => `const a = new Mongo("mongodb://127.0.0.1:${job.dbPort ?? 27017}/?directConnection=true").getDB("admin"); if (process.env.BD_USER) a.auth(process.env.BD_USER, process.env.BD_PASSWORD);`;
+  // Nothing is written until its input ends; reading goes on.
+  const still = (job: Job) => `${enter(job)} let over = false; for (const e of ["data", "end", "close"]) process.stdin.on(e, () => { over = true; }); process.stdin.resume(); const r = a.fsyncLock(); if (!r.ok) throw new Error(r.errmsg); print("BD-LOCKED"); while (!over) sleep(300); print("BD-OPEN " + a.fsyncUnlock().ok);`;
   const failed = (output: string) => new Error(/auth/i.test(output) ? "로그인할 수 없음. 계정 또는 비밀번호 문제" : `mongodump가 실패함. ${output.slice(-300)}`);
   return {
     async test(job) {
@@ -174,24 +180,25 @@ const mongodb: Way = (() => {
       // Saves the small collection with the version to nowhere: that needs the right to read what a backup reads first.
       const { code, output } = await said(job, [await dump(job), ...base, "--db", "admin", "--collection", "system.version", "--archive"], how);
       if (code !== 0) throw failed(output);
-      return "정상";
+      const shell = await mongosh(job).catch(() => "");
+      if (!shell) return "정상. mongosh 프로그램이 없어서 복제 세트일 때만 백업 가능";
+      const set = await said(job, [shell, "--nodb", "--quiet", "--eval", `${enter(job)} print("BD-SET " + !!a.hello().setName)`], await sign(job));
+      return /BD-SET false/.test(set.output) ? "정상. 덤프하는 동안 쓰기 정지" : "정상";
     },
     async save(job, { dir, phase }) {
       const { base, call: how } = await call(job), file = path.join(dir, "all.archive.gz"), tool = await dump(job);
       await phase("dump");
-      let whole = true;
       const go = (more: string[]) => fetchTo(job, [tool, ...base, "--archive", ...more], file, "mongodump가 실패함.", [pack()], how);
       // Only a replica set keeps the log that makes everything of the same moment.
       await go(["--oplog"]).catch(async (e: Error) => {
         check();
         if (!alone.test(e.message)) throw e;
-        whole = false;
-        await go([]);
+        const shell = await mongosh(job).catch(() => { throw new Error("복제 세트가 아니면 쓰기를 멈추고 백업해야 해서 mongosh 프로그램 필요"); });
+        await hold(job, [shell, "--nodb", "--quiet", "--eval", still(job)], "쓰기를 멈추지 못함.", () => go([]).then(() => {}), await sign(job));
       });
       await phase("verify");
       const { first, last } = await readGz(file);
       if (first.readUInt32LE(0) !== 0x8199e26d || last.readUInt32LE(last.length - 4) !== 0xffffffff) throw new Error("덤프가 끝까지 만들어지지 않음");
-      if (!whole) return "복제 세트가 아니어서 백업하는 동안 바뀐 내용은 일부만 들어 있을 수 있음";
     },
   };
 })();

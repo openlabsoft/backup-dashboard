@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { Cancelled, check, enter, isCancel, newRun, within } from "./cancel";
-import { type Done, type Mark, type Phase, ranOut } from "./fill";
+import { type Done, type Mark, type Phase, ranOut, startContainers } from "./fill";
 import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
 import { connection } from "./google";
@@ -303,8 +303,9 @@ async function switchOnAgain() {
     shared.queue = shared.queue.then(async () => {
       try {
         const job = jobs.find((j) => j.id === id);
-        if (service !== REMOTE) await startService(service);
-        else if (job) await startRemote(job);
+        const [kind, ...names] = service.split(" ");
+        if (kind !== REMOTE) await startService(service);
+        else if (job) await (names.length ? startContainers(job, names) : startRemote(job));
         await setState(id, { stoppedService: undefined });
       } catch (e) {
         console.error("service did not start", service, e);
