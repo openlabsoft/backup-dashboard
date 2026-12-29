@@ -88,7 +88,7 @@ body { font-family: Pretendard, sans-serif; background: var(--bg); color: var(--
 [data-kind="forgejo"] { --own: light-dark(#9f3a0c, #ffab78); }
 [data-kind="gitlab"] { --own: light-dark(#6644b8, #c0a8ff); }
 [data-kind="svn"] { --own: light-dark(#7a5700, #f0c860); }
-[data-kind="folder"] { --own: light-dark(#a12a66, #ff9fcb); }
+[data-kind="folder"] { --own: light-dark(#0a6785, #74d4f2); }
 [data-theme="glass"] body { background: none; }
 [data-theme="glass"] body::before { content: ""; position: fixed; z-index: -1; inset: 0; background: var(--sky); }
 button, input, textarea, select { font: inherit; color: inherit; }

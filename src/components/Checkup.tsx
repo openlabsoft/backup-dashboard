@@ -107,6 +107,7 @@ export function Needs({ job }: { job: JobView }) {
   return <>{`백업에 필요한 설정 ${left.length}개`} <span className={styles.needs}>({left.map((name, i) => <Fragment key={name}>{i > 0 && ", "}{name}</Fragment>)})</span></>;
 }
 
-export function Todo({ job }: { job: JobView }) {
-  return missing(job).length > 0 && <section className={`${styles.log} ${styles.slab} ${styles.todo}`}><h3><Needs job={job} /></h3></section>;
+// A press anywhere on it opens the settings.
+export function Todo({ job, onOpen }: { job: JobView; onOpen?: () => void }) {
+  return missing(job).length > 0 && <section className={`${styles.log} ${styles.slab} ${styles.todo}`}><h3>{onOpen ? <button type="button" title="설정 열기" onClick={onOpen}><Needs job={job} /></button> : <Needs job={job} />}</h3></section>;
 }

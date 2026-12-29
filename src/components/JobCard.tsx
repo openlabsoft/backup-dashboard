@@ -91,7 +91,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       <Where job={job} onOpen={onPlace} />
       {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
-      {fresh ? <Todo job={job} /> : <Log job={job} />}
+      {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Log job={job} />}
       </>}
       {form && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} hidden={short} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
       {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
