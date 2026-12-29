@@ -220,6 +220,12 @@
 .away { display: flex; justify-content: flex-end; margin: 10px 0 -6px; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); color: var(--accent); flex: none; }
 .name { min-width: 0; }
+.main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 16px); margin: -3px -8px; padding: 3px 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
+.rename span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rename svg { flex: none; width: 15px; height: 15px; opacity: 0.45; }
+.main .title .rename:hover:enabled { background: color-mix(in srgb, currentColor 11%, transparent); }
+.rename:hover svg, .rename:focus-visible svg { opacity: 1; }
+.naming input { width: min(300px, 60vw); padding: 3px 9px; border: 2px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--ink); font: inherit; }
 .title h2 { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 11px; border-radius: 99px; font-size: 0.88rem; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
@@ -439,7 +445,8 @@
 .cap { display: flex; align-items: center; gap: 10px; margin: 0 -16px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); }
 .cap svg { flex: none; width: 19px; height: 19px; }
 .cap h2 { flex: 1; min-width: 0; }
-.main .cap button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; background: var(--solid); color: var(--accent-strong); font-size: 0.82rem; }
+.main .cap button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; background: #ffd596; color: #4a2a00; font-size: 0.82rem; font-weight: 700; }
+.main .cap button:hover:enabled { background: #ffc26a; }
 .main .cap button svg { width: 15px; height: 15px; }
 .settings .soft { font-size: 0.86rem; }
 .settings .example { font-size: 0.8rem; }

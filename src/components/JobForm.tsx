@@ -101,7 +101,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
       <form onSubmit={submit} ref={form}>
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
-          <h2 id="form-title">{TYPE_NAME[type]} 설정</h2>
+          <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>
           <button type="button" data-close aria-expanded={asks} onClick={leave}><Sign of="close" />닫기</button>
         </header>
         {asks && (
@@ -155,8 +155,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           <div hidden={sync && !drive}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜가 붙습니다. 예: ${job.prefix || type}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></div>
         </div>
         <div className={styles.group}>
-          <h3>무엇을 백업할까요?</h3>
-          <label>이름 (사용자 임의 설정)<input name="name" defaultValue={job.name} maxLength={80} /></label>
+          <h3>{TYPE_NAME[type]} 위치 설정</h3>
           {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={!!untouched} onFilled={tested}>{all}</Finder> : <div className={styles.right}>{all}</div>}
           {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
           {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}

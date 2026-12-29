@@ -29,6 +29,7 @@ const SIGNS = {
   remove: <path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v5.5M14 10.5v5.5" />,
   lines: <path d="M4 7h16M4 12h16M4 17h16" />,
   cards: <><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13.5" width="16" height="7" rx="1.5" /></>,
+  pen: <path d="M4 20l1-4.2L16 4.8a1.8 1.8 0 0 1 2.5 0l.7.7a1.8 1.8 0 0 1 0 2.5L8.2 19z" />,
   down: <path d="m6 9 6 6 6-6" />,
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
   power: <><path d="M12 3.5v8" /><path d="M7 6.6a7.5 7.5 0 1 0 10 0" /></>,

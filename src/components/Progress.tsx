@@ -121,7 +121,7 @@ function Lines({ job }: { job: JobView }) {
 }
 
 const place = (list: { id: string }[], id?: string | null) => list.findIndex((s) => s.id === id);
-const stoppedAt = (job: JobView) => { const list = steps(job); return job.trial ? (job.trial.ok ? -1 : place(list, job.trial.step)) : place(list, job.stopped); };
+const stoppedAt = (job: JobView) => { const list = steps(job); return job.trial ? (job.trial.ok ? -1 : place(list, job.trial.step)) : job.status === "cancelled" ? -1 : place(list, job.stopped); }; // where somebody cancelled is only in the log
 const isFirst = (job: JobView) => !job.draft && !job.lastSuccess && !job.stopped && job.status !== "queued";
 
 // The seconds left of the first minute after the dashboard came on.
@@ -149,21 +149,20 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
     text = hint;
   } else if (job.progress) {
     // The box of the running backup says it all.
-  } else if (left > 0) {
+  } else if (left > 0 && (job.status === "queued" || job.next === job.calm)) { // only when one really begins then
     const booked = job.status === "queued", what = job.trying ? "시험 백업" : "백업";
     tone = styles.running;
-    text = <><b>{booked ? `${left}초 뒤에 ${what}을 시작합니다` : job.next === job.calm ? `${left}초 뒤에 백업을 시작합니다` : `백업 준비 중 (${left}초)`}</b> <span className={styles.soft}>{booked ? "예약해 두었습니다. 그만두려면 \"취소\"를 누르세요."
-      : job.next === job.calm ? "꺼져 있는 동안 놓친 백업입니다. 그냥 두면 됩니다."
-      : "대시보드가 막 켜져서 서버가 다 켜지기를 기다립니다. 지금 백업을 누르면 예약됩니다."}</span></>;
+    text = <><b>{booked ? `${left}초 뒤에 ${what}을 시작합니다` : `${left}초 뒤에 백업을 시작합니다`}</b> <span className={styles.soft}>{booked ? "예약해 두었습니다. 그만두려면 \"취소\"를 누르세요."
+      : "꺼져 있는 동안 놓친 백업입니다. 그냥 두면 됩니다."}</span></>;
   } else if (job.status === "queued") {
     // It says so at the name.
   } else if (trial?.ok) {
     text = <><b className={styles.ok}>✓ 시험 백업 통과</b> {trial.message}</>;
     at = trial.at;
   } else if (stopped >= 0) {
-    const list = steps(job), cancelled = !trial && job.status === "cancelled";
-    tone = cancelled ? styles.off : styles.failed;
-    text = <><b>{trial && "시험 백업: "}{list.length}단계 중 <b>{stopped + 1}단계</b> "{list[stopped].name}"에서 {cancelled ? "취소했습니다" : "멈췄습니다"}</b>{!cancelled && <> · {trial?.message ?? last?.message ?? job.detail}</>}</>;
+    const list = steps(job);
+    tone = styles.failed;
+    text = <><b>{trial && "시험 백업: "}{list.length}단계 중 <b>{stopped + 1}단계</b> "{list[stopped].name}"에서 멈췄습니다</b> · {trial?.message ?? last?.message ?? job.detail}</>;
     at = trial?.at ?? last?.at;
   } else if (trial) { // before its first step
     tone = styles.failed;
@@ -171,7 +170,7 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
     at = trial.at;
   } else if (isFirst(job) && !job.detail) {
     text = <b>{`설정이 끝났습니다. ${job.next ? `첫 백업은 ${time(job.next)}에 합니다` : "자동 백업은 꺼져 있습니다"}`}</b>;
-  } else if (!hidden && job.detail) {
+  } else if (!hidden && job.detail && job.status !== "cancelled") {
     tone = ["failed", "retry", "late", "disconnected", "space"].includes(job.status) ? styles.failed : "";
     text = job.detail;
     at = last?.message === job.detail ? last.at : undefined;
@@ -194,7 +193,7 @@ export default function Progress({ job }: { job: JobView }) {
   return (
     <Fold open={show.steps || (show.detail && !job.draft)}><section data-tour="steps" className={`${styles.order} ${styles.slab}`}>
       <div className={styles.head}><h3>{show.steps || !show.detail ? "백업 순서" : "백업 내용"}</h3></div>
-      <Fold open={show.steps}><Steps list={steps(job)} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped} stopped={stopped >= 0} cancelled={!trial && job.status === "cancelled"} trial={!!trial} skipped={trial?.skipped} /></Fold>
+      <Fold open={show.steps}><Steps list={steps(job)} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped} stopped={stopped >= 0} trial={!!trial} skipped={trial?.skipped} /></Fold>
       {!job.draft && <Fold open={show.detail}><div className={styles.more}><Lines job={job} />{isFirst(job) && stopped < 0 && <p className={styles.press}>{job.enabled ? "그냥 두면 됩니다. 바로 한 번 해 보려면 위의 \"지금 백업\"을 누르세요." : "저절로 하게 하려면 위의 \"자동 백업\"을 켜고, 바로 하려면 \"지금 백업\"을 누르세요."} 저장하지 않고 잘 되는지만 보려면 "시험 백업"을 누르세요.</p>}</div></Fold>}
     </section></Fold>
   );

@@ -60,7 +60,7 @@ export class JobsController {
     return { id };
   }
 
-  // Change a backup, or only switch it on and off with { enabled }.
+  // Change a backup, only switch it on and off with { enabled }, or only its name with { rename }.
   @Put(":id")
   async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     await update((d) => {
@@ -73,6 +73,15 @@ export class JobsController {
         if (old.draft) throw new Error("설정에 빈칸이 있습니다.");
         if (old.enabled !== body.enabled) addAct(d, old, `자동 백업을 ${body.enabled ? "켰습니다" : "껐습니다"}.`);
         Object.assign(old, { enabled: body.enabled, scheduledFrom });
+        return;
+      }
+      if (body.rename !== undefined) {
+        const name = text(body.rename).slice(0, 80);
+        if (!name) throw new Error("이름을 입력하세요.");
+        if (name === old.name) return;
+        addAct(d, { ...old, name }, `이름을 바꿨습니다. (전에는 ${old.name})`);
+        // Files in a cloud that are still called after the backup keep the name they have.
+        Object.assign(old, { name, ...(old.drive && old.prefix === undefined && { prefix: starts(d.jobs).get(id) }) });
         return;
       }
       const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old);

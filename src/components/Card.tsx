@@ -5,6 +5,7 @@ import { language } from "@/i18n";
 import { bytes, time, took } from "./format";
 import Icon from "./Icon";
 import { TYPE_NAME } from "./JobForm";
+import Name from "./Name";
 
 // What stands at the top of a card.
 const STATUS: Record<JobStatus, { text: string; tone: string }> = {
@@ -61,7 +62,7 @@ export function Heading({ job, checked, short }: { job: JobView; checked?: Check
         {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
       </span>
       <div className={styles.name}>
-        <h2>{job.name || TYPE_NAME[job.type]}</h2>
+        <Name job={job} />
         {job.name && job.name !== TYPE_NAME[job.type] && <p className={styles.soft}>{TYPE_NAME[job.type]}</p>}
       </div>
       {/* A draft says so with the mark on its corner. */}

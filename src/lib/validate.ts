@@ -227,7 +227,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   if (!TYPES.includes(type)) throw new Error("백업 종류를 고르세요.");
   const gaps = new Gaps();
   const fill = gaps.fill.bind(gaps) as typeof gaps.fill;
-  const name = text(b.name).slice(0, 80);
+  const name = (b.name === undefined && old ? old.name : text(b.name)).slice(0, 80); // the page changes it at the title of the card
   if (!name) gaps.found = true;
   const remote = isRemote(type);
   const source = remote ? "" : fill(b.source, "", () => folder(b.source, SOURCE[type]!));

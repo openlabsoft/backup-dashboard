@@ -11,7 +11,6 @@ type Props = {
   at: number; // which one it is at or where it stopped; -1 while no backup runs
   stopped?: boolean;
   running?: boolean;
-  cancelled?: boolean;
   trial?: boolean; // it stopped in a trial, where no server is off
   part?: number | null; // per cent of the step it is at, when that is known
   skipped?: StepId[]; // a trial: only a real backup does these
@@ -25,7 +24,7 @@ const ONE_ROW = 7; // boxes; more than that stand in two rows
 
 // The order of a backup as boxes with arrows between them, always on the card. Only how it looks is in here and in its styles:
 // which steps there are comes from src/lib/steps.ts, where it is from the engine.
-export default function Steps({ list, at, stopped = false, running = false, cancelled = false, trial = false, part, laps, skipped, where, detail, before }: Props) {
+export default function Steps({ list, at, stopped = false, running = false, trial = false, part, laps, skipped, where, detail, before }: Props) {
   const wide = list.length > ONE_ROW ? Math.ceil(list.length / 2) : list.length;
   // A server that was switched off is switched on again, also after it went wrong in between.
   const place = (id: StepId) => list.findIndex((s) => s.id === id);
@@ -41,7 +40,7 @@ export default function Steps({ list, at, stopped = false, running = false, canc
           const state = i === again ? (running ? "now" : "done") : at < 0 ? "plain" : i > at ? "later" : i < at ? "done" : stopped ? "stopped" : "now";
           const only = !!skipped?.includes(step.id);
           const time = laps?.[step.id] ?? 0;
-          const note = i === again ? (running ? "다시 켜는 중" : "다시 켰음") : state === "plain" ? step.short : state === "later" ? (stopped ? "하지 않음" : "기다림") : state === "stopped" ? (cancelled ? "여기서 취소" : "여기서 멈춤") : state === "now" ? `하는 중${typeof part === "number" ? ` ${part}%` : ""}` : skipped ? (only ? "실제 백업 때만" : "확인함") : time >= 1000 ? `끝남 · ${took(time)}` : "끝남";
+          const note = i === again ? (running ? "다시 켜는 중" : "다시 켰음") : state === "plain" ? step.short : state === "later" ? (stopped ? "하지 않음" : "기다림") : state === "stopped" ? ("여기서 멈춤") : state === "now" ? `하는 중${typeof part === "number" ? ` ${part}%` : ""}` : skipped ? (only ? "실제 백업 때만" : "확인함") : time >= 1000 ? `끝남 · ${took(time)}` : "끝남";
           return (
             <li key={step.id} style={{ "--i": i } as CSSProperties} className={`${styles[state]} ${only && state === "done" ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
               <div className={`${styles.box} ${picked === step.id ? styles.picked : ""}`} role="button" tabIndex={0} aria-expanded={picked === step.id} onClick={() => press(step.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(step.id); } }}>
