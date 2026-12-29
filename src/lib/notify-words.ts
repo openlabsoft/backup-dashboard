@@ -37,6 +37,16 @@ export type Ended = Pick<LogEntry, "ok" | "message" | "size" | "step" | "stepNo"
 
 export type Words = { name: string; ok: boolean; title: string; long: string; short: string };
 
+// That other PCs can no longer be reached, or can again. `since`: when the first of them was last there.
+export async function composePcs(names: string[], back: boolean, since: number, language = "ko"): Promise<Words> {
+  const tr = await speaker(language);
+  const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, most - 1)}…` : s);
+  const name = names.join(", ");
+  const title = `${back ? `✅ ${tr("PC 다시 연결됨")}` : `🔴 ${tr("PC 연결 끊김")}`}: ${name}`;
+  const rest = [`${tr("끊긴 시각")}: ${when(since, language)}`, ...(back ? [] : [tr("PC 꺼짐, 네트워크 문제 또는 백업 대시보드 꺼짐")])].join("\n");
+  return { name, ok: back, title, long: `${title}\n${rest}`, short: `${cut(title, LONGEST - rest.length - 1)}\n${rest}` };
+}
+
 // `next`: null when it is not going to run by itself.
 export async function compose(name: string, entry: Ended, next: number | null, language = "ko"): Promise<Words> {
   const tr = await speaker(language);

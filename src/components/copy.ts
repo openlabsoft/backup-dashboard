@@ -9,9 +9,10 @@ export async function copy(text: string): Promise<boolean> {
     const before = document.activeElement as HTMLElement | null;
     const box = Object.assign(document.createElement("textarea"), { value: text, readOnly: true });
     box.style.cssText = "position: fixed; top: 0; opacity: 0";
-    document.body.append(box);
+    // While a popup is open nothing outside of it can be selected.
+    ([...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body).append(box);
     box.select();
-    const done = document.execCommand("copy");
+    const done = document.activeElement === box && document.execCommand("copy");
     box.remove();
     before?.focus();
     return done;

@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import { WebSocket } from "ws";
 import { INSIDE, isOpen, isOwn, reachView } from "./login";
+import { tellPcs } from "./notify";
 import { system } from "./platform";
 import { addAct, read, shared, update } from "./store";
 import type { JobView, Level, PcView, PcsView, System, TrashView } from "./types";
@@ -11,7 +12,7 @@ import { version } from "./version";
 // Several PCs on one page. One PC gives out a text; a dashboard where that text is put in connects to it and stays connected, and is looked after from there.
 // A PC can do both at once: only its own backups are told on. Each goes on by itself: a PC that has lost the other one makes its backups as before.
 // The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for.
-export type Known = { key: string; list: { id: string; name: string; system: System; hash: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so
+export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
 type State = { jobs?: JobView[]; trash?: TrashView[] };
 type Hello = { v: number; id: string; secret: string; name: string; system: System };
@@ -22,6 +23,8 @@ const HEAD = "backup-dashboard-pc:";
 const MOST = 50;
 const BEAT = 20 * 1000; // ms between two signs of life
 const PATIENCE = 60 * 1000; // for an answer
+const AWAY = Number(process.env.BACKUP_AWAY_MS) || 5 * 60 * 1000; // that a PC may be gone before it is told: it can be starting again, or be updated
+const GLANCE = Math.min(30 * 1000, AWAY / 4);
 const RARELY = 10 * 1000; // how often a PC tells how it stands while nobody looks
 
 const hashOf = (text: string) => createHash("sha256").update(text).digest("base64url");
@@ -109,6 +112,38 @@ function listen(id: string, news: Record<string, unknown>) {
   line!.waits.delete(news.did as number);
   wait.done({ status: Number(news.status) || 500, body: news.body });
 }
+
+// Tells when a PC has been away for long, and when it is back after that. All that are found at once go into one message.
+const since = new Map<string, number>(); // when each was last here
+let glanced = Date.now();
+async function glance() {
+  const now = Date.now();
+  if (now - glanced > GLANCE * 3 + 5000) since.clear(); // this PC itself was asleep: they get their time to come back
+  glanced = now;
+  const { pcs } = await read();
+  const lost: string[] = [], back: string[] = [];
+  for (const { id, away } of pcs?.list ?? []) {
+    if (lines.has(id)) {
+      since.delete(id);
+      if (away) back.push(id);
+    } else {
+      if (!since.has(id)) since.set(id, now);
+      if (!away && now - since.get(id)! >= AWAY) lost.push(id);
+    }
+  }
+  for (const [ids, here] of [[lost, false], [back, true]] as const) {
+    if (!ids.length) continue;
+    const told = await update((d) => (d.pcs?.list ?? []).filter((p) => ids.includes(p.id)).map((p) => {
+      const at = here ? Date.parse(p.away!) : since.get(p.id) ?? now;
+      if (here) delete p.away;
+      else p.away = new Date(at).toISOString();
+      addAct(d, null, here ? `${p.name} PC 다시 연결됨` : `${p.name} PC 연결 끊김`, here ? "ok" : "failed");
+      return { name: p.name, at };
+    }));
+    if (told.length) tellPcs(told.map((p) => p.name), here, Math.min(...told.map((p) => p.at)));
+  }
+}
+let glances: NodeJS.Timeout | undefined;
 
 // Tells the others whether anybody looks: only then do they send every change at once.
 export function watch(on: boolean) {
@@ -302,10 +337,15 @@ function keep() {
     });
   }, Math.min(60000, 1000 * 2 ** Math.min(tries, 6)));
 }
-export const startPcs = () => { turn++; keep(); };
+export function startPcs() {
+  turn++;
+  keep();
+  glances = setInterval(() => void glance().catch((e) => console.error("PCs not looked at", e)), GLANCE);
+}
 export function stopPcs() {
   turn++;
   clearTimeout(again);
+  clearInterval(glances);
   line?.terminate();
   for (const { socket } of lines.values()) socket.terminate();
 }

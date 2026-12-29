@@ -1,4 +1,4 @@
-import { dictionary, compose, type Ended, speaker, type Words } from "./notify-words";
+import { dictionary, compose, composePcs, type Ended, speaker, type Words } from "./notify-words";
 import { Final, NAME, need, type Way, WAYS } from "./notify-base";
 import { isHook, readHook, sendHook } from "./notify-hooks";
 import { kakaoReturn, sendKakao } from "./notify-kakao";
@@ -109,14 +109,16 @@ async function persist(way: Way, words: Words, job: Pick<Job, "id" | "name">) {
 }
 
 // Returns at once. Nothing that goes wrong here reaches the backup.
-export function tell(job: Pick<Job, "id" | "name">, entry: Ended, next: number | null) {
+function spread(about: Pick<Job, "id" | "name">, make: (language?: string) => Promise<Words>) {
   void (async () => {
     const { notify } = await read();
-    const language = notify?.language;
-    const words = await compose(job.name || (await speaker(language))("이름 없는 백업"), entry, next, language);
-    await Promise.all(WAYS.filter((way) => notify?.[way]?.on && (way !== "kakao" || notify.kakao?.refreshToken)).map((way) => persist(way, words, job)));
+    const words = await make(notify?.language);
+    await Promise.all(WAYS.filter((way) => notify?.[way]?.on && (way !== "kakao" || notify.kakao?.refreshToken)).map((way) => persist(way, words, about)));
   })().catch((e) => console.error("not told", (e as Error).message));
 }
+export const tell = (job: Pick<Job, "id" | "name">, entry: Ended, next: number | null) =>
+  spread(job, async (language) => compose(job.name || (await speaker(language))("이름 없는 백업"), entry, next, language));
+export const tellPcs = (names: string[], back: boolean, since: number) => spread({ id: "", name: "" }, (language) => composePcs(names, back, since, language));
 
 export async function testNotify(way: Way): Promise<string> {
   const { notify } = await read();

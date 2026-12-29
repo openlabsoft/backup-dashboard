@@ -157,6 +157,7 @@
 - **Views:** board, all, by PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
+- **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
 - **Managing PC off:** the other PCs go on with their backups
 - **Google Drive:** connecting the account only on the PC itself
 - **Connection text:** no time limit. Whoever has it can add a PC to the page
