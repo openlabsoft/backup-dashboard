@@ -730,7 +730,6 @@
  "비워 두면 맨 위에 저장. 없으면 자동 생성": "Empty: saved at the top. Made by itself when missing",
  "올리는 방법": "How to upload",
  "압축 파일 하나당 최대 용량 (GB)": "Largest size of one file (GB)",
- "예: 10 → 10GB보다 크면 10GB씩 나눠 올림": "e.g. 10 → anything over 10 GB goes up in parts of 10 GB",
  "{0} 준비하는 방법": "How to prepare {0}",
  "누르면 바로 적용. 이 브라우저에만 저장": "Changes at once. Only this browser remembers it",
  "백업 대시보드": "Backup Dashboard",
