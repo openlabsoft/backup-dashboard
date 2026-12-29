@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-## Automatic backups of repository servers and folders
+## Backup automation and management software
 
 Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a shared folder or nine clouds. It is a **web application that runs on Node.js**: you open it in the browser.
 
