@@ -17,14 +17,57 @@ Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a
 
 ## Supported features
 
-| Item | Supported |
-|---|---|
-| **Backup sources** | Any ordinary folder, Perforce, SVN, Gitea, Forgejo, GitLab |
-| **Backup destinations** | Disk, external disk, shared folder, Google Drive, OneDrive, Dropbox, Amazon S3, Microsoft Azure, NAVER Cloud, Backblaze B2, Wasabi, Cloudflare R2 |
-| **Backup file formats** | Dump, ZIP archive, plain folder copy |
-| **Notifications** | E-mail, Slack, Discord, Telegram, Microsoft Teams, webhook, KakaoTalk |
-| **Operating systems** | Windows, macOS, Linux |
-| **Languages** | 64 languages (English and Korean are complete, the others are partly translated) |
+### Backup sources
+
+- Any ordinary folder
+- Git and SVN folders (can be updated first)
+- Perforce (Helix Core)
+- SVN (Subversion, VisualSVN Server)
+- Gitea
+- Forgejo
+- GitLab
+
+### Backup destinations
+
+- Disk in the PC, external disk
+- Shared folder
+- Google Drive
+- OneDrive
+- Dropbox
+- Amazon S3
+- Microsoft Azure (Blob Storage)
+- NAVER Cloud (Object Storage)
+- Backblaze B2
+- Wasabi
+- Cloudflare R2
+
+### Backup file formats
+
+- Dump (made by the server's own backup tool)
+- ZIP archive
+- Plain folder copy
+
+### Notifications
+
+- E-mail
+- Slack
+- Discord
+- Telegram
+- Microsoft Teams
+- Webhook
+- KakaoTalk
+
+### Operating systems
+
+- Windows
+- macOS
+- Linux
+
+### Languages
+
+- English
+- Korean
+- 62 more languages (main texts only)
 
 ## Installation
 
