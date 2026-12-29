@@ -5,6 +5,7 @@ import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import { Sign } from "./Icon";
 import { may, me } from "./me";
+import { formName } from "./Method";
 
 export type Place = "source" | "temp" | "save";
 
@@ -18,6 +19,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
   }, [done]);
   const remote = job.type === "forgejo" || job.type === "gitlab";
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
+  const form = formName(job);
   const lines: { of: Place; label: string; at?: string; cloud?: string }[] = [
     remote ? { of: "source", label: "백업할 서버", at: [job.host || job.container, job.remotePath].filter(Boolean).join(" ") } : { of: "source", label: "백업 폴더", at: job.source },
     ...(needsTemp(job) ? [{ of: "temp" as const, label: "중간 저장 폴더", at: job.tempDir }] : []),
@@ -25,6 +27,10 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
   ];
   return (
     <dl className={styles.where}>
+      <div>
+        <dt>백업 파일 양식</dt>
+        <dd className={form ? undefined : styles.none}>{form ? <b>{form}</b> : <span>아직 정하지 않았습니다</span>}</dd>
+      </div>
       {lines.map(({ of, label, at, cloud }) => (
         <div key={of}>
           <dt>{label}</dt>

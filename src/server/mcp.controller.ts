@@ -86,7 +86,7 @@ function build(level: "view" | "edit") {
   tool("set_automatic", "Switches the scheduled backups of one entry on or off.", which.extend({ on: z.boolean() }), { ...DOES, idempotentHint: true }, async ({ backup, on }) => {
     const j = await find(backup);
     await jobs.change(j.id, { enabled: on });
-    return { backup: j.name, automatic: on };
+    return { backup: j.name, automatic: on, ...(on && j.draft && { note: "Some settings are still empty. It starts once they are filled in." }) };
   });
   return server;
 }

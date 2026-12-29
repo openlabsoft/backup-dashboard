@@ -153,7 +153,7 @@
 @keyframes round { to { --turn: 1turn; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .now, .ring { animation: none; } .whole span { transition: none; } }
-.main button[aria-disabled="true"], .toggle input[aria-disabled="true"] { opacity: 0.5; }
+.main button[aria-disabled="true"] { opacity: 0.5; }
 /* Blinks until the settings are open. */
 .main .title button.point { animation: blink 1.3s ease-in-out infinite; }
 @keyframes blink { 50% { background: #bd5f00; color: #fff; box-shadow: 0 0 0 4px rgb(189 95 0 / 0.28); } }

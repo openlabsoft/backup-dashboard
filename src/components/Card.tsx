@@ -72,11 +72,11 @@ export function Heading({ job, checked, short }: { job: JobView; checked?: Check
   );
 }
 
-// Without settings it cannot be switched on: pressing it says why.
-export function Switch({ job, busy, onChange, onDraft }: { job: JobView; busy: boolean; onChange: (enabled: boolean) => void; onDraft: () => void }) {
+// Always there to be pressed, also during a backup or with settings still empty: a backup starts by itself once they are filled in.
+export function Switch({ job, off, onChange }: { job: JobView; off: boolean; onChange: (enabled: boolean) => void }) {
   return (
     <label className={styles.toggle}>
-      <input type="checkbox" role="switch" checked={job.enabled} aria-disabled={job.draft} disabled={busy} onChange={(e) => (job.draft ? onDraft() : onChange(e.target.checked))} />
+      <input type="checkbox" role="switch" checked={job.enabled} disabled={off} onChange={(e) => onChange(e.target.checked)} />
       자동 백업 {job.enabled ? "켜짐" : "꺼짐"}
     </label>
   );

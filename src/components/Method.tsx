@@ -24,6 +24,11 @@ const best = (type: JobType) => (type === "folder" ? 2 : 0);
 export const firstForm = (type: JobType) => CHOICES[type][best(type)].way;
 export const updates = (type: JobType, way?: string) => !!CHOICES[type].find((c) => c.way && c.way === way)?.update;
 
+// The name of the form that a backup is set to; none yet for a draft without one.
+export function formName({ type, method }: Pick<Job, "type" | "method">) {
+  return FORMS[method === "sync" ? 2 : CHOICES[type].findIndex((c) => c.own || (!!c.way && c.way === method))];
+}
+
 type CardProps = { group: string; name: string; about: string; checked: boolean; can: boolean; best?: boolean; onPick: () => void };
 const Card = ({ group, name, about, checked, can, best: suggested, onPick }: CardProps) => (
   <label data-can={can}>

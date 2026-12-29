@@ -66,15 +66,14 @@ export class JobsController {
     await update((d) => {
       const i = d.jobs.findIndex((j) => j.id === id);
       if (i < 0) throw new Error("없는 백업입니다.");
-      if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
       const old = d.jobs[i];
       const scheduledFrom = new Date().toISOString();
       if (typeof body.enabled === "boolean") {
-        if (old.draft) throw new Error("설정에 빈칸이 있습니다.");
         if (old.enabled !== body.enabled) addAct(d, old, `자동 백업을 ${body.enabled ? "켰습니다" : "껐습니다"}.`);
         Object.assign(old, { enabled: body.enabled, scheduledFrom });
         return;
       }
+      if (shared.active.has(id)) throw new Error("백업 중에는 설정을 바꿀 수 없습니다.");
       if (body.rename !== undefined) {
         const name = text(body.rename).slice(0, 80);
         if (!name) throw new Error("이름을 입력하세요.");

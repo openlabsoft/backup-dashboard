@@ -229,7 +229,7 @@ export default function Backups() {
                 <Heading job={job} checked={checks[job.id]} short={short} />
                 {short && <Brief job={job} />}
                 {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => act("POST", `${url}/run`)}><Sign of="run" />지금 백업</button>))}
-                {!short && <Switch job={job} busy={busy || !may("edit")} onChange={(enabled) => act("PUT", url, { enabled })} onDraft={() => needsSettings(job, "자동 백업을 켤")} />}
+                {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => act("PUT", url, { enabled })} />}
                 {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : show(here ? editing : job))}><Sign of="settings" />설정</button>}
                 {!here && <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>}
               </div>
