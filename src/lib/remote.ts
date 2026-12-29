@@ -1,4 +1,5 @@
 import { always, check, sleep } from "./cancel";
+import { docker as local, quote } from "./docker";
 import { exec, stream } from "./exec";
 import type { Job, StepId } from "./types";
 
@@ -8,7 +9,6 @@ export type Remote = Pick<Job, "type" | "via" | "container" | "host" | "port" | 
 const FORGEJO_USER = "git"; // Forgejo refuses to run as root
 const SECRETS = "/etc/gitlab/gitlab-secrets.json";
 
-export const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 // How to reach the other computer. Never asks anything: signing in works with a key, and the account may use sudo without a password.
 export const reach = (r: Remote) => ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30", "-o", "StrictHostKeyChecking=accept-new", ...(r.port ? ["-p", String(r.port)] : []), ...(r.keyFile ? ["-i", r.keyFile] : []), "--", r.host!];
@@ -16,12 +16,14 @@ export const reach = (r: Remote) => ["-o", "BatchMode=yes", "-o", "ConnectTimeou
 // A command there; `raw`: one of Docker itself instead of one inside the container.
 function line(r: Remote, cmd: string[], user?: string, raw = false): [string, string[]] {
   const inside = raw ? cmd : r.container ? ["exec", ...(user ? ["-u", user] : []), r.container, ...cmd] : cmd;
-  if (r.via !== "ssh") return ["docker", inside];
+  if (r.via !== "ssh") { const { file, args } = local(inside); return [file, args]; }
   const there = ["sudo", "-n", ...(r.container ? ["docker"] : user ? ["-u", user] : []), ...inside];
   return ["ssh", [...reach(r), there.map(quote).join(" ")]];
 }
 
+// WSL answers in letters of two bytes, with zeros between them, when there is no Linux in it.
 function reason(output: string): string | undefined {
+  if (/\0|docker: (command )?not found|no installed distributions|DISTRO_NOT_FOUND/i.test(output)) return "이 PC에 도커가 없음";
   if (/ENOENT/.test(output)) return /docker/.test(output) ? "이 PC에 도커가 없음" : "이 PC에 SSH 프로그램이 없음";
   if (/no such (container|object)/i.test(output)) return "그 이름의 컨테이너가 없음";
   if (/is not running/i.test(output)) return "컨테이너가 꺼져 있음";

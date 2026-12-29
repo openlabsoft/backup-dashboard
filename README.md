@@ -78,6 +78,7 @@ http://localhost:3011
 - Forgejo server in a Docker container
 - GitLab server in a Docker container
 - Databases and Jenkins in a Docker container
+- Docker on Windows: Docker Desktop, or Docker inside of WSL
 - Any container with its volumes: only that container, and others that write to the same volumes, are stopped during the backup, automatic restart
 
 ### Notifications

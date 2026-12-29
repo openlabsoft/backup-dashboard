@@ -6,7 +6,7 @@ import { always } from "./cancel";
 import type { Phase } from "./fill";
 import { jenkinsLeft, viaOf } from "./held";
 import { windows } from "./platform";
-import { quote } from "./remote";
+import { inWsl, quote } from "./docker";
 import { readTar, Tar } from "./tar";
 import type { Job } from "./types";
 import { readZip, zipFolder } from "./zip";
@@ -58,7 +58,7 @@ const parent = (at: string) => path.posix.dirname(at.replace(/\/+$/, "") || "/")
 
 // How to make it again, to be copied line by line.
 function recipe(job: Job, all: Inside, image: string | undefined, files: { mount: Mount; file: string }[]) {
-  const q = windows && viaOf(job) === "docker" ? (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : `"${s.replace(/(["\\])/g, "\\$1")}"`) : (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : quote(s));
+  const q = windows && viaOf(job) === "docker" && !inWsl() ? (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : `"${s.replace(/(["\\])/g, "\\$1")}"`) : (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : quote(s));
   const { Config: c, HostConfig: h } = all, name = all.Name.slice(1), from = image ?? c.Image;
   const at = (m: Mount, free: boolean) => ["-v", q(`${m.Type === "volume" ? m.Name : m.Source}:${m.Destination}${m.RW || free ? "" : ":ro"}`)];
   const net = h.NetworkMode && !["default", "bridge"].includes(h.NetworkMode) ? h.NetworkMode : "";

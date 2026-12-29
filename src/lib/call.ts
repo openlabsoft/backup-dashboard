@@ -5,9 +5,10 @@ import path from "node:path";
 import type { Transform } from "node:stream";
 import { always, sleep } from "./cancel";
 import { exec, stream } from "./exec";
+import { docker, quote } from "./docker";
 import { type Held, HELD, viaOf } from "./held";
 import { exe, windows } from "./platform";
-import { quote, reach, wrong } from "./remote";
+import { reach, wrong } from "./remote";
 import type { Job } from "./types";
 
 // A command where a database, a container or Jenkins is: on this PC, inside a container, or on another computer.
@@ -25,7 +26,10 @@ export function lineOf(job: Job, cmd: string[], { secret, env = {}, input, user,
   const inside = raw ? ["docker", ...cmd]
     : job.container ? ["docker", "exec", ...(input !== undefined ? ["-i"] : []), ...(user ? ["-u", user] : []), ...names.flatMap((n) => ["-e", n]), job.container, ...cmd]
     : [...(Object.keys(env).length ? ["env", ...names.filter((n) => n.includes("="))] : []), ...cmd];
-  if (via !== "ssh") return { file: inside[0], args: inside.slice(1), env: { ...process.env, ...(secret && { [secret[0]]: secret[1] }) }, input };
+  if (via !== "ssh") {
+    const { file, args, env: more } = docker(inside.slice(1), secret && [secret[0]]);
+    return { file, args, env: { ...process.env, ...more, ...(secret && { [secret[0]]: secret[1] }) }, input };
+  }
   const there = ["sudo", "-n", ...(user && !job.container && !raw ? ["-u", user] : []),
     ...(secret ? ["sh", "-c", `IFS= read -r ${secret[0]}; export ${secret[0]}; exec "$@"`, "sh"] : []), ...inside];
   return { file: "ssh", args: [...reach(job), there.map(quote).join(" ")], input: secret ? `${secret[1]}\n${input ?? ""}` : input };

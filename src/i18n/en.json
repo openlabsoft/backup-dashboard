@@ -1383,6 +1383,7 @@
  "만든 체크포인트가 올바르지 않음": "The checkpoint is not valid",
  "서비스 목록을 가져오지 못함. 직접 입력 필요": "Could not get the list of services. The name has to be typed",
  "SSH 주소 필요": "The SSH address is needed",
+ "도커가 응답하지 않음": "Docker does not answer",
  "컨테이너 목록을 가져오지 못함.": "The list of containers could not be read.",
  "(꺼짐)": "(off)",
  "폴더 이름 필요": "A name for the folder is needed",

@@ -174,7 +174,8 @@ type Box = { name: string; image: string; on: boolean };
 async function boxes(form: Record<string, unknown> = {}): Promise<Box[]> {
   const { via, host, port, keyFile } = heldFields("docker", { ...form, container: "" });
   if (via === "ssh" && !host) throw new Error("SSH 주소 필요");
-  const { code, output } = await said({ type: "docker", via, host, port, keyFile } as Job, ["ps", "-a", "--format", "{{.Names}}\t{{.Image}}\t{{.State}}"], { raw: true });
+  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("도커가 응답하지 않음")), 30_000).unref());
+  const { code, output } = await Promise.race([late, said({ type: "docker", via, host, port, keyFile } as Job, ["ps", "-a", "--format", "{{.Names}}\t{{.Image}}\t{{.State}}"], { raw: true })]);
   if (code !== 0) throw wrong("컨테이너 목록을 가져오지 못함.", output);
   return output.split(/\r?\n/).filter((l) => l.includes("\t")).map((l) => { const [name, image, state] = l.split("\t"); return { name, image, on: state === "running" }; });
 }
