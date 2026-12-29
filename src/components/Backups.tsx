@@ -218,7 +218,7 @@ export default function Backups() {
     <main className={styles.main}>
       <header className={styles.header}>
         <div className={styles.top}>
-          <Title key={String(dev)} dev={dev} busy={!!jobs?.some((j) => j.status === "running")} />
+          <Title dev={dev} busy={!!jobs?.some((j) => j.status === "running")} />
           <p className={look.here} title={pcName({})}><Sign of="pc" /><span data-keep>{pcName({}) || "\u00a0"}</span></p>
           {jobs && <Activity jobs={jobs} acts={acts} />}
         </div>

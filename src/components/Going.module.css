@@ -4,8 +4,10 @@
 .going.going button { flex: none; --tone: var(--own, var(--accent)); position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; background: var(--tone); color: var(--solid); }
 .going.going button:hover:enabled { background: color-mix(in srgb, var(--tone) 82%, var(--ink)); }
 .going button svg { width: 16px; height: 16px; }
-/* The ones that run, as one group with a light round it, and each with one of its own. All are equally wide, so that nothing moves when the next one begins. */
-.group { position: relative; z-index: 0; display: flex; align-items: center; gap: 9px; height: 34px; margin-inline-start: -10px; padding: 0 10px; border-radius: 99px; }
+/* A light round how many run, and round each one of its own. All are equally wide, so that nothing moves when the next one begins. */
+.group { display: flex; align-items: center; gap: 9px; margin-inline-start: -10px; }
+.group .count > span { margin: 0; }
+.group .count { position: relative; z-index: 0; height: 30px; padding: 0 9px 0 10px; border-radius: 99px; }
 .going.going .group button { grid-template-columns: auto 1fr; gap: 4px; width: 66px; height: 26px; padding: 0 7px; border-radius: 8px; isolation: isolate; }
 .group em { font-size: 0.76rem; font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; text-align: end; }
 .group button:not(.waits, .rest)::before { content: ""; position: absolute; z-index: -2; inset: -3px; border-radius: 11px; background: conic-gradient(from var(--spin), color-mix(in srgb, var(--tone) 25%, var(--solid)) 55%, var(--tone) 90%, color-mix(in srgb, var(--tone) 25%, var(--solid))); animation: spin 1.6s linear infinite; }
