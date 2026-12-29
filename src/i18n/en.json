@@ -352,7 +352,7 @@
  "PC가 꺼져 있거나 절전 상태이면 백업되지 않습니다. 놓친 백업은 다시 켜지면 합니다.": "There are no backups while the PC is off or asleep. Missed ones are made when it is on again.",
  "해결 방법": "Solution",
  "필독": "Read this",
- "잠금 화면에서 지원 상황": "What works on the lock screen",
+ "잠금 화면에서 지원 현황 (로그인한 상태에서는 해당 사항 아님)": "Support on the lock screen (does not apply while you are signed in)",
  "펴기": "Open",
  "지원되는 방식": "What works",
  "PC가 켜지고 인터넷만 되면, 로그인하지 않아도 대시보드가 직접 저장합니다. 첫 로그인 뒤에 화면을 잠가도 똑같이 됩니다.": "Once the PC is on and has internet, the dashboard saves by itself, without anybody signing in. It works the same when the screen is locked after the first sign-in.",

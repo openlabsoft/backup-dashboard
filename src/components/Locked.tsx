@@ -33,7 +33,7 @@ export default function Locked() {
   return (
     <div className={styles.must} role="note">
       <button type="button" className={styles.unfolds} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <b>필독</b><span>잠금 화면에서 지원 상황</span><small>{open ? "접기" : "펴기"}</small><Sign of="down" />
+        <b>필독</b><span>잠금 화면에서 지원 현황 (로그인한 상태에서는 해당 사항 아님)</span><small>{open ? "접기" : "펴기"}</small><Sign of="down" />
       </button>
       <Fold open={open}>
         <div className={styles.told}>
