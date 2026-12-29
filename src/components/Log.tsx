@@ -9,11 +9,12 @@ import styles from "./Backups.module.css";
 import look from "./Log.module.css";
 import { nameOf } from "./kinds";
 
+const ROWS = 3; // on a card, always: the lines without a backup stay empty
+
 function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string }) {
-  if (!log.length) return <p className={styles.soft}>백업 기록 없음</p>;
   return (
     <ol>
-      {log.map((entry) => (
+      {log.slice(0, ROWS).map((entry) => (
         <li key={entry.at}>
           <span className={`${styles.dot} ${entry.ok ? styles.ok : entry.cancelled ? styles.off : styles.failed}`}>{entry.ok ? "성공" : entry.cancelled ? "취소됨" : "실패"}</span>
           <p title={entry.message}>{entry.step && <b className={styles.failed}>{stepText(entry)}에서 멈춤 · </b>}{entry.message}</p>
@@ -21,6 +22,7 @@ function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string })
           <time dateTime={entry.at}>{when(entry.at)}</time>
         </li>
       ))}
+      {Array.from({ length: Math.max(0, ROWS - log.length) }, (_, i) => <li key={i} aria-hidden="true"><span>{"\u00a0"}</span></li>)}
     </ol>
   );
 }
