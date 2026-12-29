@@ -18,6 +18,7 @@ function Test-Ports([string]$ports) {
 function Get-Ours {
   foreach ($rule in $firewall.Rules) {
     if (-not $rule.Enabled -or $rule.Direction -ne 1 -or $rule.Protocol -notin 6, 256 -or $rule.serviceName) { continue }
+    if ($rule.LocalAppPackageId -or $rule.LocalUserOwner -or $rule.InterfaceTypes -ne "All") { continue } # for apps from the store, one account or one kind of network
     if ($rule.ApplicationName -and [Environment]::ExpandEnvironmentVariables($rule.ApplicationName) -ne $Node) { continue }
     if (Test-Ports $rule.LocalPorts) { $rule }
   }
