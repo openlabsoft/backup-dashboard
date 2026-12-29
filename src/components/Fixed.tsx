@@ -86,7 +86,7 @@ export default function Fixed() {
     "카카오톡 연결은 끊기기 전에 자동 연장",
     "처음 설치할 때 자동 시작과 다른 기기에서 열기가 켜진 상태",
     `새 백업의 처음 값: 보관 ${START.keep}개, 시작 ${START.time}, 다시 할 간격 ${span(START.retryMinutes * 60_000)}`,
-    "새 버전 확인은 대시보드 화면이 열려 있을 때만",
+    "새 버전 확인은 웹페이지가 열려 있을 때만",
     "보이지 않는 화면의 움직임은 멈춤",
   ];
   return <><Longest /><Dev />{groups.map(([name, rows]) => (

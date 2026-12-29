@@ -16,7 +16,7 @@ export default function Dev() {
         <h3>개발 모드</h3>
         <label className={styles.toggle}><input type="checkbox" role="switch" checked={!!on} disabled={on === null} onChange={(e) => change(e.target.checked)} />개발 모드 {on ? "켜짐" : "꺼짐"}</label>
       </div>
-      <p className={wrong ? styles.failed : styles.soft} role="status">{wrong || "새 버전 확인: 화면을 연 뒤 30분 동안 5초마다, 그 뒤와 꺼짐일 때는 5분마다"}</p>
+      <p className={wrong ? styles.failed : styles.soft} role="status">{wrong || "웹페이지가 열려 있을 때만 해당. 새 버전 확인: 웹페이지를 연 뒤 30분 동안 5초마다, 그 뒤와 꺼짐일 때는 5분마다"}</p>
     </div>
   );
 }
