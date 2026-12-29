@@ -1,6 +1,6 @@
 # 백업 대시보드 설명서
 
-[English](manual.md) | **한국어** | [처음으로](../README.ko.md)
+[English](manual.md) | **한국어** | [처음으로](../README.md)
 
 ## 설치한 다음
 

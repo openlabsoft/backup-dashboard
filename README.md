@@ -1,7 +1,5 @@
 # Backup Dashboard
 
-**English** | [한국어](README.ko.md)
-
 ## Backup automation and management software
 
 **Node.js web application**

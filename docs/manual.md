@@ -1,6 +1,6 @@
 # Backup Dashboard manual
 
-**English** | [한국어](manual.ko.md) | [Back](../README.md)
+[Back](../README.md)
 
 ## After the installation
 
