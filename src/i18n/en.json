@@ -446,6 +446,7 @@
  "예: D:\\중간저장": "e.g. D:\\Temp",
  "예: /var/tmp/backup": "e.g. /var/tmp/backup",
  "뒤에 날짜 추가. 예: {0}-20261228-213000": "The date is put behind. For example: {0}-20261228-213000",
+ "대상 폴더 위치": "Folder to back up",
  "{0} 위치 설정": "Where {0} is",
  "예: VisualSVNServer (서버 없이 폴더로만 쓰면 비워 둠)": "For example VisualSVNServer (leave empty when there is no server, just the folder)",
  "예: homebrew.mxcl.subversion (서버 없이 폴더로만 쓰면 비워 둠)": "For example homebrew.mxcl.subversion (leave empty when there is no server, just the folder)",
