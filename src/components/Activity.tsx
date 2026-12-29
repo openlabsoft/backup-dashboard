@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Act, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { ago, time } from "./format";
-import { TYPE_NAME } from "./JobForm";
+import { nameOf } from "./kinds";
 
 const show = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
 
@@ -50,7 +50,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
 
   const running = jobs.find((j) => j.status === "running");
   const last = acts[0];
-  const name = running ? running.name || TYPE_NAME[running.type] : last?.name;
+  const name = running ? nameOf(running) : last?.name;
   const what = running ? `백업 중 · ${running.detail}` : last?.text ?? "아직 활동이 없습니다.";
   const tone = running ? `${styles.running} ${styles.busy}` : last ? styles[last.tone] : styles.off;
   return (

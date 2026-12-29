@@ -7,7 +7,7 @@ import { took } from "./format";
 import { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
-import { TYPE_NAME } from "./JobForm";
+import { nameOf } from "./kinds";
 import Popup from "./Popup";
 import { useShuffle } from "./shuffle";
 import { trouble } from "./trouble";
@@ -64,7 +64,6 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
   const on = (day: Date) => all.filter((t) => new Date(t.at).toDateString() === day.toDateString());
   const full = days.map((day, n) => ({ day, n, list: on(day) })).filter(({ list }) => list.length);
   const line = full.slice(0, LINE);
-  const nameOf = (job: JobView) => job.name || TYPE_NAME[job.type];
   const next = all.find((t) => t.state === "running" || t.state === "queued") ?? all.find((t) => t.state === "next");
   const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
   // Everybody in the line at the top can speak.

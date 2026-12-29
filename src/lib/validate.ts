@@ -1,4 +1,5 @@
 import path from "node:path";
+import { MOST, START } from "./limits";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
@@ -89,7 +90,7 @@ function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old:
   if (!folder) gaps.found = true;
   else driveFolderId(folder);
   const split = !files && b.upload === "split";
-  const splitGb = split && text(b.splitGb) ? whole(b.splitGb, "압축 파일 하나당 최대 용량", 5000) : undefined;
+  const splitGb = split && text(b.splitGb) ? whole(b.splitGb, "압축 파일 하나당 최대 용량", MOST.splitGb) : undefined;
   if (split && !splitGb) gaps.found = true;
   return { ...kept, folder, split, splitGb, ...(files && { files }) };
 }
@@ -188,7 +189,7 @@ export function remoteFields(b: Record<string, unknown>, gaps = new Gaps()) {
   const host = text(b.host);
   if (!host) gaps.found = true;
   else if (!/^[a-z_][\w.-]*@[a-z0-9][\w.:-]*$/i.test(host)) throw new Error("SSH 주소는 계정@서버 형식이어야 합니다. 예: root@192.168.0.10");
-  return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? whole(b.port, "SSH 포트", 65535) : undefined, keyFile: text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined };
+  return { via, container, ...(!container && text(b.service) && serviceField(b, gaps)), remotePath, host, port: text(b.port) ? whole(b.port, "SSH 포트", MOST.port) : undefined, keyFile: text(b.keyFile) ? folder(b.keyFile, "SSH 키 파일 위치") : undefined };
 }
 
 // "Saved, Content\\Dev": a name leaves out every folder called that, a path only that one.
@@ -203,7 +204,7 @@ function skipField(value: unknown) {
 // What is left over of a server can harm it when it is restored: a file of a database that no longer belongs to it.
 function goneFields(b: Record<string, unknown>, gaps: Gaps, server: boolean, drive: boolean): Partial<JobInput> {
   const gone = b.gone === "delete" ? "delete" : b.gone === "keep" && !server ? "keep" : "trash";
-  return { gone, ...(gone === "trash" && !drive && { goneDays: gaps.fill(b.goneDays, 0, () => whole(b.goneDays, "보관할 날수", 3650)) }) };
+  return { gone, ...(gone === "trash" && !drive && { goneDays: gaps.fill(b.goneDays, 0, () => whole(b.goneDays, "보관할 날수", MOST.goneDays)) }) };
 }
 
 function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
@@ -214,7 +215,7 @@ function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
   const weekdays = b.repeat === "weekdays" ? [...new Set(Array.isArray(b.weekdays) ? b.weekdays.map(Number) : [])].sort() : undefined;
   if (weekdays && !weekdays.length) gaps.found = true;
   if (weekdays?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("요일을 고르세요.");
-  return { time, weekdays, ...(b.miss === "wait" && { wait: true as const }), retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "다시 할 간격", 10080)) };
+  return { time, weekdays, ...(b.miss === "wait" && { wait: true as const }), retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "다시 할 간격", MOST.retryMinutes)) };
 }
 
 // Another backup that already keeps its files in the same place.
@@ -259,7 +260,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
     ...prefixField(b, others, old, gaps),
     ...scheduleFields(b, gaps),
   };
-  const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", 365));
-  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= 100) ? 3 : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", 100));
+  const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", MOST.days));
+  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= MOST.keep) ? START.keep : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", MOST.keep));
   return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
 }

@@ -6,7 +6,7 @@ import { checkClientId, driveFolderId, text } from "./validate";
 // Google's sign-in for desktop programs: the person signs in at Google, which sends a one-time code back to this PC.
 const SIGN_IN = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
-const ABOUT = "https://www.googleapis.com/drive/v3/about?fields=kind";
+export const DRIVE = "https://www.googleapis.com/drive/v3";
 const LOGIN_TIME = 10 * 60 * 1000;
 
 // The whole drive: with less, Google does not let a program into a folder the person made.
@@ -83,7 +83,7 @@ export async function finishLogin(query: URLSearchParams) {
   if (!tokens.scope?.split(" ").includes(SCOPE)) throw new Error("구글 드라이브 권한이 빠졌습니다. 다시 연결하면서 드라이브 권한을 허용하세요.");
   const refreshToken = tokens.refresh_token;
   if (!refreshToken) throw new Error("구글이 계속 쓸 수 있는 연결을 주지 않았습니다. 다시 연결하세요.");
-  const about = await reach(ABOUT, { headers: { authorization: `Bearer ${tokens.access_token}` } });
+  const about = await reach(`${DRIVE}/about?fields=kind`, { headers: { authorization: `Bearer ${tokens.access_token}` } });
   if (!about.ok) {
     const why = await about.text().catch(() => "");
     throw new Error(/accessNotConfigured|SERVICE_DISABLED/.test(why) ? "구글 프로젝트에서 Google Drive API가 켜져 있지 않습니다. 켠 뒤 다시 연결하세요." : `구글 드라이브를 열 수 없습니다. (${about.status})`);
@@ -145,7 +145,7 @@ export async function driveFolders(job: Job | undefined): Promise<{ value: strin
   if (!job?.drive || connection(job.drive) !== "ok") throw new Error("구글 연결을 한 뒤 고를 수 있습니다.");
   const token = await accessToken(job);
   const ask = async (where: string) => {
-    const r = await reach(`https://www.googleapis.com/drive/v3/files?${new URLSearchParams({ q: `mimeType='application/vnd.google-apps.folder' and trashed=false and ${where}`, fields: "files(id,name)", orderBy: "modifiedTime desc", pageSize: "100", supportsAllDrives: "true", includeItemsFromAllDrives: "true" })}`, { headers: { authorization: `Bearer ${token}` } });
+    const r = await reach(`${DRIVE}/files?${new URLSearchParams({ q: `mimeType='application/vnd.google-apps.folder' and trashed=false and ${where}`, fields: "files(id,name)", orderBy: "modifiedTime desc", pageSize: "100", supportsAllDrives: "true", includeItemsFromAllDrives: "true" })}`, { headers: { authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error(`구글 드라이브를 열 수 없습니다. (${r.status})`);
     return ((await r.json()) as { files: { id: string; name: string }[] }).files;
   };
@@ -161,7 +161,7 @@ export async function testDriveFolder(job: Job | undefined, value: unknown): Pro
   const id = driveFolderId(address);
   if (!job?.drive || connection(job.drive) !== "ok") throw new Error(NOT_CONNECTED);
   const token = await accessToken(job);
-  const r = await reach(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,mimeType,trashed,capabilities/canAddChildren`, { headers: { authorization: `Bearer ${token}` } });
+  const r = await reach(`${DRIVE}/files/${id}?supportsAllDrives=true&fields=name,mimeType,trashed,capabilities/canAddChildren`, { headers: { authorization: `Bearer ${token}` } });
   if (r.status === 404) throw new Error("폴더를 찾을 수 없습니다. 주소와 연결한 구글 계정을 확인하세요.");
   if (!r.ok) throw new Error(`구글 드라이브를 열 수 없습니다. (${r.status})`);
   const found = (await r.json()) as { name: string; mimeType: string; trashed?: boolean; capabilities?: { canAddChildren?: boolean } };

@@ -3,7 +3,7 @@ import type { TrashView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { time } from "./format";
 import Icon from "./Icon";
-import { TYPE_NAME } from "./JobForm";
+import { nameOf, TYPE_NAME } from "./kinds";
 import Popup from "./Popup";
 
 const ALL = "all"; // asked about the whole trash instead of one
@@ -36,7 +36,7 @@ export default function Trash({ trash, onRestore, onErase, onEmpty }: { trash: T
               {trash.map((one) => (
                 <li key={one.id}>
                   <span className={styles.icon}><Icon type={one.type} /></span>
-                  <div className={styles.name}><b>{one.name || TYPE_NAME[one.type]}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {time(one.at)}에 삭제</p></div>
+                  <div className={styles.name}><b>{nameOf(one)}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {time(one.at)}에 삭제</p></div>
                   {sure === one.id
                     ? <><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onErase(one.id)); }}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure("")}>취소</button></>
                     : <><button type="button" onClick={async () => setError(await onRestore(one.id))}>되살리기</button><button type="button" className={styles.quiet} onClick={() => setSure(one.id)}>완전히 지우기</button></>}

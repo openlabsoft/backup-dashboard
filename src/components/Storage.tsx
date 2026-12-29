@@ -1,3 +1,4 @@
+import { MOST, START } from "@/lib/limits";
 import { forPc, me } from "./me";
 import { useRef, useState } from "react";
 import type { Drive, Job, JobType, S3 } from "@/lib/types";
@@ -171,7 +172,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         <About title={`${WAYS[upload]}란?`}>
           <ul>{explain(type, method, upload, !!kind).map((line) => <li key={line}>{inCloud(line, cloud)}</li>)}</ul>
         </About>
-        <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={5000} defaultValue={job.drive?.split ? job.drive.splitGb : 10} disabled={!split} /></label>
+        <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label>
       </div>
       </div>
     </div>

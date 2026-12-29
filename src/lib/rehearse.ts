@@ -5,6 +5,7 @@ import path from "node:path";
 import { testBucket } from "./bucket";
 import { check, count, sleep } from "./cancel";
 import { ask, checkDrive } from "./drive";
+import { DRIVE } from "./google";
 import { exec, NoSpace } from "./exec";
 import { byItself, checkInside, checkSettings, serviceState, testHealth } from "./gitea";
 import { exe, windows } from "./platform";
@@ -143,7 +144,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     drive: async () => {
       if (job.drive!.s3) return testBucket(job.drive!.s3);
       await checkDrive(job);
-      const about = await ask(job, "https://www.googleapis.com/drive/v3/about?fields=storageQuota").then((r) => r.json() as Promise<{ storageQuota?: { limit?: string; usage?: string } }>, (e) => { check(); return void console.error("quota not known", e); });
+      const about = await ask(job, `${DRIVE}/about?fields=storageQuota`).then((r) => r.json() as Promise<{ storageQuota?: { limit?: string; usage?: string } }>, (e) => { check(); return void console.error("quota not known", e); });
       const { limit, usage } = about?.storageQuota ?? {};
       if (limit && known.size && Number(limit) - Number(usage) < known.size) notes.push(`구글 드라이브에 남은 용량이 ${gb(Math.max(0, Number(limit) - Number(usage)))}라서 모자랄 수 있습니다.`);
     },

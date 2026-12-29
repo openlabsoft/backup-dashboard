@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { MOST } from "../lib/limits";
 import { findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
@@ -24,16 +25,16 @@ export const SETTINGS = z.object({
   cloudFolder: z.string().optional().describe("With cloudOf: the address of another Google Drive folder, or another folder in the bucket"),
   tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs. Needed for gitea and for .zip files that go to a cloud"),
   method: z.enum(["copy", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("What the backup files look like. Leave it out for the recommended one. folder: zip, copy. perforce: checkpoint, copy, zip. gitea: dump, copy, zip. svn: dump, hotcopy (faster for big repositories)"),
-  keep: z.number().int().min(1).max(100).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
+  keep: z.number().int().min(1).max(MOST.keep).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
   time: z.string().optional().describe("HH:MM, 24 hours"),
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
-  everyDays: z.number().int().min(1).max(365).optional(),
+  everyDays: z.number().int().min(1).max(MOST.days).optional(),
   afterFailure: z.enum(["retry", "wait"]).optional().describe("What happens when a backup failed, or was missed because the PC was off. retry: again after retryMinutes until it works, and a missed one as soon as the PC is on. wait: not before the next set time"),
-  retryMinutes: z.number().int().min(1).max(10080).optional(),
+  retryMinutes: z.number().int().min(1).max(MOST.retryMinutes).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
   updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
-  deletedDays: z.number().int().min(1).max(3650).optional(),
+  deletedDays: z.number().int().min(1).max(MOST.goneDays).optional(),
 });
 type Wanted = z.infer<typeof SETTINGS>;
 

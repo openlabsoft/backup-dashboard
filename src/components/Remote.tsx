@@ -1,3 +1,4 @@
+import { MOST } from "@/lib/limits";
 import { forPc } from "./me";
 import { useState } from "react";
 import type { Job } from "@/lib/types";
@@ -30,7 +31,7 @@ export default function Remote({ job, type }: { job: Job; type: "forgejo" | "git
           <>
             <CheckField key="ssh" name="host" defaultValue={job.host} spellCheck={false} autoComplete="off" text="SSH 주소" example="예: root@192.168.0.10 (비밀번호 없이 sudo를 쓸 수 있는 계정)" use="remote" type={type} />
             <div className={styles.pair}>
-              <label>SSH 포트 (비우면 22)<input name="port" type="number" min={1} max={65535} defaultValue={job.port} /></label>
+              <label>SSH 포트 (비우면 22)<input name="port" type="number" min={1} max={MOST.port} defaultValue={job.port} /></label>
               <label>컨테이너 이름 (도커로 설치했을 때만)<input {...container} onChange={(e) => setBox(e.target.value)} /></label>
             </div>
             {type === "forgejo" && !box.trim() && <label>서비스 이름 (끄고 켤 때 씀. 비우면 forgejo)<input name="service" defaultValue={job.service} placeholder="forgejo" spellCheck={false} autoComplete="off" /></label>}

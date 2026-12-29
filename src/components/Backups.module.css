@@ -101,7 +101,7 @@
 .main .pick button { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px; background: transparent; color: var(--ink); text-align: left; }
 .main .pick button svg { color: var(--accent); flex: none; }
 .main .pick button:hover { background: var(--tint); }
-/* The repository servers first, then a plain folder. */
+/* A plain folder first, then the repository servers. */
 .main .pick button.apart { margin-top: 7px; }
 .main .pick button.apart::before { top: -9px; left: 0; right: 0; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 35%, var(--panel)); }
 .pick button + button::before { content: ""; position: absolute; top: -4px; left: 10px; right: 10px; height: 1px; background: var(--line); }

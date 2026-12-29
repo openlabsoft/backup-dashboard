@@ -1,6 +1,6 @@
 const FRAME = 1000 / 30; // ms between two pictures
 
-export type Mouse = { x: number; y: number; over: boolean }; // -1 to 1, up is 1
+type Mouse = { x: number; y: number; over: boolean }; // -1 to 1, up is 1
 
 // Draws a picture behind the page 30 times a second, and not at all while nobody can see it or when Windows is set to show less movement.
 // Returns what ends it.

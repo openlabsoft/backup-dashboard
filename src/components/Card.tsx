@@ -3,7 +3,7 @@ import styles from "./Backups.module.css";
 import { type Checked, CheckMark } from "./Checkup";
 import { bytes, time, took } from "./format";
 import Icon from "./Icon";
-import { TYPE_NAME } from "./JobForm";
+import { TYPE_NAME } from "./kinds";
 import Name from "./Name";
 
 // What stands at the top of a card.

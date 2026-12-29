@@ -9,7 +9,8 @@ import { check } from "./check";
 import Garden from "./Garden";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
-import JobForm, { TYPE_NAME } from "./JobForm";
+import JobForm from "./JobForm";
+import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import Log, { All } from "./Log";
 import { may } from "./me";
@@ -263,7 +264,7 @@ export default function Backups() {
               {fresh ? <Todo job={job} /> : <Log job={job} />}
               </>}
               {here && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
-              {!short && may("delete") && <Remove name={job.name || TYPE_NAME[job.type]} disabled={busy} onRemove={() => remove(job.id)} />}
+              {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={() => remove(job.id)} />}
               <Garden job={job.id} />
             </li>
           );

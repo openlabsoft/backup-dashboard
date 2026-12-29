@@ -94,7 +94,7 @@ async function program(name: string, beside: string | undefined, usual: string[]
   return near ?? there((await ask(windows ? "where.exe" : "which", [file])).split(/\r?\n/)[0]?.trim());
 }
 
-const FILES = process.env.ProgramFiles ?? "C:\\Program Files";
+const PROGRAMS = process.env.ProgramFiles ?? "C:\\Program Files";
 const BIN = windows ? [] : ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin", "/opt/perforce/sbin", "/usr/sbin", "/usr/local/sbin"];
 
 const address = (port: string | undefined) => {
@@ -112,7 +112,7 @@ async function perforce(): Promise<Found[]> {
     const env = { ...shared, ...s.env };
     const root = there(option(all, "-r") ?? env.P4ROOT);
     if (!root && !windows) continue;
-    const p4d = await program("p4d", path.isAbsolute(all[0] ?? "") ? path.dirname(all[0]) : undefined, windows ? [path.join(FILES, "Perforce", "Server")] : BIN);
+    const p4d = await program("p4d", path.isAbsolute(all[0] ?? "") ? path.dirname(all[0]) : undefined, windows ? [path.join(PROGRAMS, "Perforce", "Server")] : BIN);
     found.push({ title: s.name, values: { service: s.name, source: root, address: address(option(all, "-p") ?? env.P4PORT ?? "1666"), program: p4d } });
   }
   // p4dctl on Linux starts the servers that its own files tell of.
@@ -147,7 +147,7 @@ async function gitea(): Promise<Found[]> {
 async function svn(): Promise<Found[]> {
   const visual = windows ? await registry("HKLM\\SOFTWARE\\VisualSVN\\VisualSVN Server") : {};
   const all = await services(WANTED.svn!);
-  const usual = windows ? [...(visual.InstallDir ? [path.join(visual.InstallDir, "bin")] : []), path.join(FILES, "VisualSVN Server", "bin"), path.join(FILES, "TortoiseSVN", "bin")] : BIN;
+  const usual = windows ? [...(visual.InstallDir ? [path.join(visual.InstallDir, "bin")] : []), path.join(PROGRAMS, "VisualSVN Server", "bin"), path.join(PROGRAMS, "TortoiseSVN", "bin")] : BIN;
   const roots = [visual.RepositoriesRoot, ...all.map((s) => option(words(s.line), "-r", "--root")), ...(windows ? ["C:\\Repositories", "D:\\Repositories"] : ["/srv/svn", "/var/svn", "/var/lib/svn", "/home/svn"])];
   const found: Found[] = [];
   const admin = await program("svnadmin", undefined, usual);

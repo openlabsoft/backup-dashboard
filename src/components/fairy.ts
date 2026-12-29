@@ -2,15 +2,15 @@ import type { JobStatus, JobView } from "@/lib/types";
 import { bytes, time } from "./format";
 import { stepText } from "@/lib/steps";
 import { missing } from "./Checkup";
-import { TYPE_NAME } from "./JobForm";
+import { nameOf } from "./kinds";
 
 // What Tori the acorn fairy does all day: flies about the page, tells about the backups and looks after them like a garden.
 // All places are measured on the page, not on the window; x and y are where the feet are.
 
 export type Mood = "idle" | "work" | "party" | "worry" | "sleep" | "relief";
 export type Tool = "" | "can" | "cloth" | "box" | "pee" | "juggle" | "dance" | "snack" | "heart" | "dig";
-export type View = { x: number; y: number; ms: number; left: boolean; mood: Mood; tool: Tool; said: string; under: boolean; spin: number; party: number; shine: { x: number; y: number; w: number; h: number; id: number } | null; bug: { x: number; y: number; ms: number } | null; hidden: boolean };
-export type Flower = { id: number; job: string; at: number; kind: number; size: number; wet: number }; // at: 0 to 1 along the bottom of the card
+type View = { x: number; y: number; ms: number; left: boolean; mood: Mood; tool: Tool; said: string; under: boolean; spin: number; party: number; shine: { x: number; y: number; w: number; h: number; id: number } | null; bug: { x: number; y: number; ms: number } | null; hidden: boolean };
+type Flower = { id: number; job: string; at: number; kind: number; size: number; wet: number }; // at: 0 to 1 along the bottom of the card
 
 type Script = () => Promise<void>;
 
@@ -36,7 +36,6 @@ const CHAT = ["오늘도 정원이 반짝반짝해요!", "심심하면 저를 �
 const rand = (from: number, to: number) => from + Math.random() * (to - from);
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text); // the card has all of it
-const nameOf = (job: JobView) => job.name || TYPE_NAME[job.type];
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function load<T>(key: string, other: T): T {

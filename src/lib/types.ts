@@ -116,7 +116,7 @@ export type Act = { id: string; job: string; name: string; text: string; tone: "
 export type KakaoWay = { on: boolean; restKey: string; clientSecret?: string; refreshToken?: string; until?: string; expired?: boolean }; // until: when the connection runs out unless it is renewed
 export type MailWay = { on: boolean; user: string; password: string; to: string; host: string }; // host: with :port when it is not 465
 // url: the secret address at Slack, Discord, Teams or anywhere else that takes messages.
-export type HookWay = { on: boolean; url: string };
+type HookWay = { on: boolean; url: string };
 export type TelegramWay = { on: boolean; token: string; chat: string };
 export type HookName = "slack" | "discord" | "teams" | "webhook";
 export type NotifySettings = { language?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay } & Partial<Record<HookName, HookWay>>;

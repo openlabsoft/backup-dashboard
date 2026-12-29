@@ -3,7 +3,7 @@ import styles from "./Backups.module.css";
 import { cloudName, signsIn } from "@/lib/steps";
 import { forPc, me } from "./me";
 import Popup from "./Popup";
-import { TYPE_NAME } from "./JobForm";
+import { TYPE_NAME } from "./kinds";
 
 type Guide = { steps: string[]; command?: string; note?: string; url?: string };
 

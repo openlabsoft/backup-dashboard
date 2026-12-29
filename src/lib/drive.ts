@@ -2,12 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { always, Cancelled, check, commit, count, signal, sleep } from "./cancel";
 import { NoSpace } from "./exec";
-import { accessToken, connection, forget, Refused, testDriveFolder } from "./google";
+import { accessToken, connection, DRIVE, forget, Refused, testDriveFolder } from "./google";
 import { hash } from "./gitea";
 import type { Job, StepId } from "./types";
 import { driveFolderId } from "./validate";
 
-export const FILES = "https://www.googleapis.com/drive/v3/files";
+export const FILES = `${DRIVE}/files`;
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?supportsAllDrives=true&fields=id,sha256Checksum&uploadType=";
 const SMALL = 4 * 1024 * 1024; // sent in one request, up to here
 const CHUNK = 16 * 1024 * 1024; // Google wants a multiple of 256 KB
@@ -17,7 +17,7 @@ export const TREE = "backupDashboardTree"; // marks what is inside a backup that
 export const FOLDER = "application/vnd.google-apps.folder";
 
 type Phase = (step: StepId) => Promise<void>;
-export type Stored = { id: string; createdTime: string; sha256Checksum?: string; appProperties?: Record<string, string> };
+type Stored = { id: string; createdTime: string; sha256Checksum?: string; appProperties?: Record<string, string> };
 
 class Later extends Error {} // worth trying again
 class Denied extends Error {

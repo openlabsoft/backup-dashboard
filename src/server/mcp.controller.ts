@@ -6,7 +6,7 @@ import type { ReadableStream } from "node:stream/web";
 import * as z from "zod";
 import { list } from "../lib/engine";
 import { keyLevel } from "../lib/login";
-import { speaker } from "../lib/notify";
+import { speaker } from "../lib/notify-words";
 import { cloudName, offOf, stepEntry, steps } from "../lib/steps";
 import { read, readHistory } from "../lib/store";
 import type { JobView, LogEntry } from "../lib/types";

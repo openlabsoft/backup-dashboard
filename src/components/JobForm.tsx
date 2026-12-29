@@ -6,8 +6,8 @@ import { check } from "./check";
 import { fill } from "./Choose";
 import ServiceField from "./ServiceField";
 import Remote from "./Remote";
-import Gone from "./Gone";
-import { firstForm, Form, Keeping, updates } from "./Method";
+import { TYPE_NAME } from "./kinds";
+import { firstForm, Form, updates } from "./Method";
 import Ignored from "./Ignored";
 import Latest from "./Latest";
 import About from "./About";
@@ -15,11 +15,9 @@ import Bubble from "./Bubble";
 import { Sign } from "./Icon";
 import { Finder } from "./Finder";
 import { exe, forPc, me } from "./me";
+import Schedule from "./Schedule";
 import Storage, { startsAsFiles, startsOnDrive } from "./Storage";
 import styles from "./Backups.module.css";
-
-// In the order of the menu.
-export const TYPE_NAME: Record<JobType, string> = { gitea: "Gitea", perforce: "퍼포스", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN", folder: "일반 폴더" };
 
 const source = () => ({
   folder: { label: "원본 폴더", example: forPc("예: D:\\폴더 또는 \\\\PC이름\\폴더", "예: /home/이름/폴더") },
@@ -30,22 +28,13 @@ const source = () => ({
 
 const OFF: Partial<Record<JobType, string>> = { gitlab: "서버에 백업 파일이 잠깐 만들어지므로 서버에도 빈 공간이 필요합니다.", svn: "서비스 이름을 비워 두면 서버를 끄지 않습니다. 서버 없이 폴더로만 쓸 때만 비워 두세요." };
 
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-
-// What a form starts with, until it is saved for the first time. The days of the way of repeating that was not chosen stay on offer after that.
-const START = { keep: 3, days: 5, weekdays: [3, 6], time: "21:30", retryMinutes: 30 };
-
 type Props = { job: Job; lender?: Drive; connection?: Drive["connection"]; locked?: boolean; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void> };
 
 export default function JobForm({ job, lender, connection, locked, onClose, onSave }: Props) {
   const { type } = job;
   const untouched = job.draft && job.time === undefined; // never saved from this form
-  const weekdays = untouched || !job.weekdays ? START.weekdays : job.weekdays;
-  const days = untouched || job.weekdays ? START.days : job.days || undefined;
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
-  const [repeat, setRepeat] = useState(untouched || job.weekdays ? "weekdays" : "days");
-  const [miss, setMiss] = useState(job.wait ? "wait" : "retry");
   const [sync, setSync] = useState(job.method === "sync"); // always exactly one
   const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || (type === "folder" && !untouched ? "copy" : firstForm(type)!));
   const method = sync ? "sync" : shape;
@@ -125,6 +114,9 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
     OFF[type],
   ].filter((note): note is string => !!note);
 
+  // What the number to keep means for the space, where the backups go.
+  const room = bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다.";
+
   return (
     <section className={styles.form} aria-labelledby="form-title">
       <form onSubmit={submit} ref={form}>
@@ -149,45 +141,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
         {locked && <p className={styles.locked} role="status">백업 중에는 설정을 바꿀 수 없습니다.</p>}
         <fieldset className={styles.lock} disabled={locked}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
-        <div className={`${styles.group} ${styles.lead}`}>
-          <h3>백업 주기 및 개수</h3>
-          {job.method === "sync" && <Keeping one={sync} onOne={setSync} />}
-          {sync && <Gone job={job} drive={store === "drive"} />}
-          <div className={styles.across}>
-            <label>백업 주기
-              <select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} required>
-                <option value="days">며칠마다</option>
-                <option value="weekdays">요일</option>
-              </select>
-            </label>
-            <label>백업 시작 시각<input name="time" type="time" defaultValue={job.time ?? START.time} /></label>
-            <label data-off={sync}>백업 파일 최대 보관 개수<input name="keep" type="number" min={1} max={100} defaultValue={untouched ? START.keep : job.keep || undefined} /></label>
-          </div>
-          {/* Both are always there, one on the other, so that nothing below moves when the other is chosen. */}
-          <div className={styles.either}>
-            <label data-off={repeat !== "days"}>며칠마다 (일)<input name="days" type="number" min={1} max={365} defaultValue={days} disabled={repeat !== "days"} /></label>
-            <fieldset className={styles.weekdays} data-off={repeat !== "weekdays"} disabled={repeat !== "weekdays"}>
-              <legend>요일</legend>
-              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                <label key={d}><input type="checkbox" name="weekdays" value={d} defaultChecked={weekdays.includes(d)} />{WEEKDAYS[d]}</label>
-              ))}
-            </fieldset>
-          </div>
-          <div className={styles.across}>
-            <label>실패하거나 못 했을 때
-              <select name="miss" value={miss} onChange={(e) => setMiss(e.target.value)}>
-                <option value="retry">다시 하기</option>
-                <option value="wait">다음 백업 때까지 기다리기</option>
-              </select>
-            </label>
-            <label data-off={miss === "wait"}>다시 할 간격 (분)<input name="retryMinutes" type="number" min={1} max={10080} defaultValue={(job.retryMinutes ?? START.retryMinutes) || undefined} /></label>
-          </div>
-          <div className={styles.either}>
-            <p className={styles.soft} data-off={miss !== "wait"}>실패하거나 PC가 꺼져 있어서 못 해도 다시 하지 않고, 다음 백업 시각까지 기다립니다.</p>
-            <p className={styles.soft} data-off={miss === "wait"}>실패하면 정한 간격마다 될 때까지 다시 합니다. PC가 꺼져 있어서 못 한 백업은 PC가 켜지면 합니다.</p>
-          </div>
-          <p className={styles.soft} hidden={sync}>{bucket ? "새 백업을 다 올린 뒤에 오래된 백업을 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다." : drive ? (asFiles ? "보관 개수가 차면 드라이브에서 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 올리는 동안에는 온전한 백업이 없습니다." : "새 백업을 다 올린 뒤에 오래된 백업을 드라이브에서 바로 지웁니다. 보관 개수보다 하나 더 들어갈 공간이 필요합니다.") : update ? "보관 개수가 차면 가장 오래된 백업을 새 내용으로 바꿉니다. 1개만 보관하면 백업하는 동안에는 온전한 백업이 없습니다." : "새 백업이 다 끝난 뒤에 오래된 백업을 지우므로, 저장할 위치에 보관 개수보다 하나 더 들어갈 공간이 필요합니다."}</p>
-        </div>
+        <Schedule job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={store === "drive"} room={room} />
         {/* Up here because the rest of the form follows from it. */}
         <div className={`${styles.group} ${styles.lead}`}>
           <h3>백업 파일 양식</h3>

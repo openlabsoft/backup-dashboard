@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { beginKakao, finishKakao, forgetNotify, saveNotify, saveNotifyLanguage, testNotify, WAYS, type Way } from "../lib/notify";
+import { forgetNotify, saveNotify, saveNotifyLanguage, testNotify } from "../lib/notify";
+import { type Way, WAYS } from "../lib/notify-base";
+import { beginKakao, finishKakao } from "../lib/notify-kakao";
 import { answerPage } from "./google";
 
 const known = (way: string): Way => {

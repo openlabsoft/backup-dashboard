@@ -2,7 +2,7 @@ import { steps } from "@/lib/steps";
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Popup from "./Popup";
-import { TYPE_NAME } from "./JobForm";
+import { TYPE_NAME } from "./kinds";
 
 export default function Process({ job, onClose }: { job: Job; onClose: () => void }) {
   return (

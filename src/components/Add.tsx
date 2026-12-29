@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { JobType } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Icon from "./Icon";
-import { TYPE_NAME } from "./JobForm";
+import { TYPE_NAME, TYPES } from "./kinds";
 
 // The add button with the kinds in a small popup right below it. Closes on a choice, a click elsewhere or Escape.
 export default function Add({ onPick }: { onPick: (type: JobType) => void }) {
@@ -33,8 +33,8 @@ export default function Add({ onPick }: { onPick: (type: JobType) => void }) {
       <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => setOpen(!open)}>+ 백업 추가</button>
       {open && (
         <div className={styles.pick}>
-          {(Object.keys(TYPE_NAME) as JobType[]).map((type) => (
-            <button key={type} className={type === "folder" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type); }}><Icon type={type} />{TYPE_NAME[type]}</button>
+          {TYPES.map((type) => (
+            <button key={type} className={type === "gitea" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type); }}><Icon type={type} />{TYPE_NAME[type]}</button>
           ))}
         </div>
       )}

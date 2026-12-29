@@ -4,7 +4,7 @@ import type { JobView } from "@/lib/types";
 
 // The backups in the queue are little creatures: now and then one of them hops and says something.
 export type Mood = "running" | "queued" | "ok" | "failed" | "off" | "next";
-export const SPEAKS = 4200; // ms: how long a line stays
+const SPEAKS = 4200; // ms: how long a line stays
 const PAUSE = [7000, 13000]; // ms: at least and at most between two of them
 
 // What one could say. `days`: how many until it is its turn.

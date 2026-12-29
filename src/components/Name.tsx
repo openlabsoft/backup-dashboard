@@ -2,13 +2,13 @@ import { useState } from "react";
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { Sign } from "./Icon";
-import { TYPE_NAME } from "./JobForm";
+import { nameOf } from "./kinds";
 import { may } from "./me";
 import { ask } from "./SignIn";
 
 // The title of a card. A press on it changes the name: Enter or a click beside it keeps it, Esc does not.
 export default function Name({ job }: { job: JobView }) {
-  const name = job.name || TYPE_NAME[job.type];
+  const name = nameOf(job);
   const [typed, setTyped] = useState<string | null>(null); // while it is being changed
   const [sent, setSent] = useState<{ from: string; to: string } | null>(null); // shown until the program tells the new one
   const [said, setSaid] = useState("");

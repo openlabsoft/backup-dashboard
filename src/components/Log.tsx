@@ -6,7 +6,7 @@ import { bytes, time, took } from "./format";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
 import look from "./Log.module.css";
-import { TYPE_NAME } from "./JobForm";
+import { nameOf } from "./kinds";
 
 function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string }) {
   if (!log.length) return <p className={styles.soft}>아직 백업한 기록이 없습니다.</p>;
@@ -50,7 +50,7 @@ export function All({ job, onClose }: { job: JobView; onClose: () => void }) {
   const seen = log?.filter((e) => only === "all" || endOf(e) === only) ?? [];
   const days = [...new Set(seen.map((e) => dayOf(e.at)))];
   return (
-    <Popup title={`${job.name || TYPE_NAME[job.type]} 백업 로그`} sign="log" onClose={onClose}>
+    <Popup title={`${nameOf(job)} 백업 로그`} sign="log" onClose={onClose}>
       {error && <p className={styles.alert} role="alert">{error}</p>}
       {!log && !error && <p className={styles.nothing}>불러오는 중</p>}
       {log?.length === 0 && <p className={styles.nothing}>아직 백업한 기록이 없습니다.</p>}
