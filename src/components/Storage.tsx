@@ -13,6 +13,7 @@ import SignAt from "./SignAt";
 import About from "./About";
 import Dim from "./Dim";
 import { resize } from "./resize";
+import Keys from "./Keys";
 import Locked from "./Locked";
 import styles from "./Backups.module.css";
 
@@ -109,7 +110,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       {kind && <div className={styles.fields} key={kind}>
         {asks.region && <label><Caption text={asks.region.text} example={asks.region.example} />{asks.region.list ? <Region list={asks.region.list} saved={kept?.region} /> : <input name="s3Region" defaultValue={kept?.region} autoComplete="off" spellCheck={false} />}</label>}
         <div className={styles.field}>
-          <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label>{!asks.secret && <Source url={asks.url} of={asks.access} />}</div>
+          <div className={styles.head}><label htmlFor={`${id}-access`}><Caption text={asks.access} example={asks.example ?? ""} /></label><Keys kind={kind} />{!asks.secret && <Source url={asks.url} of={asks.access} />}</div>
           <input id={`${id}-access`} name="s3AccessKey" defaultValue={kept?.accessKey} autoComplete="off" spellCheck={false} />
         </div>
         {asks.secret && <div className={styles.field}>
