@@ -22,7 +22,7 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
 
   onApplicationBootstrap() {
     shared.changed = () => { this.soon ??= setTimeout(() => this.send(), SOON); };
-    this.look = setInterval(() => this.server.clients.size && this.send(), LOOK);
+    this.look = setInterval(() => this.send(), LOOK);
   }
 
   onModuleDestroy() {
@@ -39,8 +39,14 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
     page.send(this.of(await this.now(), req));
   }
 
-  private now() {
-    return Promise.all([list(), read()]).then(([jobs, { acts = [], trash, notify }]) => ({ jobs, acts, trash: trashView(trash), notify: notifyView(notify), waiting: waiting() }), (e: Error) => ({ error: e.message }));
+  private async now() {
+    try {
+      const data = await read();
+      const { acts = [], trash, notify } = data;
+      return { jobs: await list(data), acts, trash: trashView(trash), notify: notifyView(notify), waiting: waiting() };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
   }
   // Only the administrator sees where notices go and who wants to join.
   private of(now: Awaited<ReturnType<LiveGateway["now"]>>, req: IncomingMessage) {
@@ -50,6 +56,7 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
 
   private async send() {
     this.soon = undefined;
+    if (!this.server.clients.size) return; // nobody looks: a backup at night says this every second
     // Signed out or taken out meanwhile, or the dashboard was closed to other devices. Someone who may do more or less now starts anew as well.
     for (const page of this.server.clients) {
       const from = this.from.get(page);

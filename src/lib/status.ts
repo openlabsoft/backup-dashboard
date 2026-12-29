@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { accessToken, connection } from "./google";
@@ -16,9 +15,14 @@ const FRESH = 30 * 1000; // look at the folders again after this long
 const LATE = 90 * 1000; // the schedule is checked once a minute, so allow a little more
 
 const within = <T>(work: Promise<T>, ms: number) =>
-  Promise.race([work, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+  new Promise<T>((done, no) => {
+    const timer = setTimeout(() => no(new Error("timeout")), ms);
+    work.then(done, no).finally(() => clearTimeout(timer));
+  });
 
 async function look(job: Job): Promise<Probe> {
+  // Never the kind that waits: a network folder that does not answer would hold up the whole program.
+  const isThere = (p: string) => within(fs.access(p), 5000).then(() => true, () => false);
   const isFolder = (p: string) => within(fs.stat(p), 5000).then((s) => s.isDirectory(), () => false);
   if (job.drive && !job.drive.s3 && connection(job.drive) === "ok") await accessToken(job).catch((e) => console.error("google check failed", (e as Error).message));
   if (job.drive) return { sourceOk: isRemote(job.type) || await isFolder(job.source), destOk: true, count: null, free: null };
@@ -30,7 +34,7 @@ async function look(job: Job): Promise<Probe> {
   if (destExists) {
     try {
       const marker = JSON.parse(await fs.readFile(path.join(job.dest, MARKER), "utf8")) as { snapshots: string[]; synced?: boolean };
-      count = job.method === "sync" ? Number(!!marker.synced && existsSync(path.join(job.dest, MIRROR))) : marker.snapshots.filter((s) => existsSync(path.join(job.dest, s))).length;
+      count = job.method === "sync" ? Number(!!marker.synced && await isThere(path.join(job.dest, MIRROR))) : (await Promise.all(marker.snapshots.map((s) => isThere(path.join(job.dest, s))))).filter(Boolean).length;
     } catch {
       // No backup made here yet.
     }

@@ -7,7 +7,7 @@ import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
 
 const AGAIN = 75; // start.mjs starts the program afresh when it ends with this
-const EVERY = 60 * 1000; // ask the repository no more often than this
+const EVERY = 5 * 60 * 1000; // ask the repository no more often than this, however many pages are open; the button on the page asks at once
 const root = process.cwd();
 const file = path.join(dataDir, "update.json");
 const run = promisify(execFile);
@@ -32,25 +32,35 @@ function reason(e: unknown) {
 type Seen = Pick<VersionView, "number" | "date" | "behind" | "commits" | "error">;
 
 // Once for each version that is installed, however many newer ones follow.
-async function announce(installed: string) {
-  if ((await read()).told === installed) return;
+async function announce(head: string) {
+  if ((await read()).told === head) return;
   await save((d) => {
-    d.told = installed;
+    d.told = head;
     addAct(d, null, "최신 버전 있음");
   });
+}
+
+// What is installed: only looked up again when that has changed.
+let installed: { head: string; number: number; date: string } | undefined;
+async function own() {
+  const head = await git("rev-parse", "HEAD");
+  if (installed?.head !== head) {
+    // The public repository has one commit for each version it got, named after it; a fork can have its own on top. Elsewhere the commits are counted.
+    const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s"));
+    installed = { head, number: Number(named?.[1] ?? await git("rev-list", "--count", "HEAD")), date: await git("log", "-1", "--format=%cI") };
+  }
+  return installed;
 }
 
 async function look(): Promise<Seen> {
   const seen: Seen = { number: null, date: null, behind: 0, commits: [] };
   try {
-    // The public repository has one commit for each version it got, named after it; a fork can have its own on top. Elsewhere the commits are counted.
-    const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s"));
-    seen.number = Number(named?.[1] ?? await git("rev-list", "--count", "HEAD"));
-    seen.date = await git("log", "-1", "--format=%cI");
+    const { head, number, date } = await own();
+    Object.assign(seen, { number, date });
     await git("fetch", "--quiet");
     seen.behind = Number(await git("rev-list", "--count", "HEAD..@{u}"));
     if (seen.behind) seen.commits = (await git("log", "--format=%s", "-5", "HEAD..@{u}")).split("\n");
-    if (seen.behind) await announce(await git("rev-parse", "HEAD")).catch((e) => console.error("new version not announced", e));
+    if (seen.behind) await announce(head).catch((e) => console.error("new version not announced", e));
   } catch (e) {
     seen.error = reason(e);
   }

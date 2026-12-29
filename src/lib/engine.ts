@@ -223,8 +223,8 @@ function cancelView(id: string): JobView["cancel"] {
   return current.abort.signal.aborted ? "going" : "can";
 }
 
-export async function list(): Promise<JobView[]> {
-  const { jobs, state, logs, trials } = await read();
+export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
+  const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
   return jobs.map((full) => {
     const { drive } = full;
