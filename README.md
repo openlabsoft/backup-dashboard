@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-## Your repository backups, all on one page
+## Backups run by themselves. You see it all at a glance.
 
 See what was backed up and when, what comes next and how far the current backup is. It runs at the times you choose and keeps as many backups as you want.
 
