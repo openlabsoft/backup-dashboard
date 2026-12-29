@@ -40,26 +40,27 @@ async function announce(head: string) {
   });
 }
 
-// What is installed: only looked up again when that has changed.
-let installed: { head: string; number: number; date: string } | undefined;
-async function own() {
+// The version that runs is the one the folder had when this program started. The folder can be newer already, when somebody else took the new code:
+// then only a start is missing, and that is offered in the same way.
+type Own = { head: string; number: number; date: string };
+async function find(): Promise<Own> {
   const head = await git("rev-parse", "HEAD");
-  if (installed?.head !== head) {
-    // The public repository has one commit for each version it got, named after it; a fork can have its own on top. Elsewhere the commits are counted.
-    const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s"));
-    installed = { head, number: Number(named?.[1] ?? await git("rev-list", "--count", "HEAD")), date: await git("log", "-1", "--format=%cI") };
-  }
-  return installed;
+  // The public repository has one commit for each version it got, named after it; a fork can have its own on top. Elsewhere the commits are counted.
+  const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s", head));
+  return { head, number: Number(named?.[1] ?? await git("rev-list", "--count", head)), date: await git("log", "-1", "--format=%cI", head) };
 }
+const running = find().catch(() => null); // looked up at once, before anybody can change the folder
 
 async function look(): Promise<Seen> {
   const seen: Seen = { number: null, date: null, behind: 0, commits: [] };
   try {
-    const { head, number, date } = await own();
+    const { head, number, date } = await running ?? await find();
     Object.assign(seen, { number, date });
-    await git("fetch", "--quiet");
-    seen.behind = Number(await git("rev-list", "--count", "HEAD..@{u}"));
-    if (seen.behind) seen.commits = (await git("log", "--format=%s", "-5", "HEAD..@{u}")).split("\n");
+    const offline = await git("fetch", "--quiet").then(() => null, (e) => e as unknown);
+    const newer = ["HEAD", ...(offline ? [] : ["@{u}"]), `^${head}`];
+    seen.behind = Number(await git("rev-list", "--count", ...newer));
+    if (seen.behind) seen.commits = (await git("log", "--format=%s", "-5", ...newer)).split("\n");
+    else if (offline) throw offline;
     if (seen.behind) await announce(head).catch((e) => console.error("new version not announced", e));
   } catch (e) {
     seen.error = reason(e);
@@ -89,7 +90,7 @@ export async function update() {
     await fs.mkdir(dataDir, { recursive: true });
     await fs.writeFile(file, JSON.stringify({ from }));
     try {
-      await git("merge", "--ff-only", "--quiet", "@{u}");
+      if (Number(await git("rev-list", "--count", "HEAD..@{u}"))) await git("merge", "--ff-only", "--quiet", "@{u}"); // otherwise the folder has it already
     } catch (e) {
       await (before === null ? fs.rm(file, { force: true }) : fs.writeFile(file, before));
       throw new Error(reason(e));

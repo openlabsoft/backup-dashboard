@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { JobView, PcsView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
@@ -6,6 +6,7 @@ import { copy } from "./copy";
 import { time } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import { me } from "./me";
 import look from "./Pcs.module.css";
 import Popup from "./Popup";
 import Steady from "./Steady";
@@ -67,6 +68,39 @@ export function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[];
 // The title over the backups of one PC.
 export const Group = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Sign of="pc" />{pc.name}<State online={pc.online} /></h2>;
 
+// The other PCs come in through one port of this one. Whether Windows lets them, and a button that sees to it, on this PC itself.
+function Firewall() {
+  const [is, setIs] = useState<{ open: boolean | null; port: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState("");
+  useEffect(() => {
+    let left = false;
+    ask<{ open: boolean | null; port: number }>("/api/pcs/firewall").then((a) => { if (!left) setIs(a); }, () => { /* then only what is needed is said */ });
+    return () => { left = true; };
+  }, []);
+  async function open() {
+    setBusy(true);
+    setWrong("");
+    try {
+      await ask("/api/pcs/firewall", "POST");
+      setIs({ ...is!, open: true });
+    } catch (e) {
+      setWrong((e as Error).message);
+    }
+    setBusy(false);
+  }
+  const port = is?.port ?? (Number(location.port) || 80);
+  const known = is && is.open !== null;
+  return (
+    <div className={look.wall}>
+      <p>{`이 PC의 방화벽에서 ${port} 포트가 열려 있어야 함`}</p>
+      <b className={known ? (is.open ? styles.ok : styles.failed) : undefined}>{known ? (is.open ? "열려 있음" : "닫혀 있음") : "\u00a0"}</b>
+      {me.system === "windows" && <button type="button" disabled={!known || !!is.open || busy || !me.here} title={me.here ? undefined : "대시보드가 켜진 PC의 화면에서만 가능"} onClick={open}>포트 열기</button>}
+      {(busy || wrong) && <p className={busy ? styles.soft : styles.failed} role="status">{busy ? "윈도우 허용 창에서 \"예\" 대기 중" : wrong}</p>}
+    </div>
+  );
+}
+
 // Gives out the text that connects another PC, and takes in the one of another PC. A PC can do both.
 export default function Pcs({ pcs }: { pcs: PcsView }) {
   const [open, setOpen] = useState(false);
@@ -91,7 +125,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
     const made = (await ask<{ text: string }>("/api/pcs/invite", "POST")).text;
     setText(made);
     if (!(await copy(made))) throw new Error("자동 복사 실패. 아래 연결 정보 직접 복사 필요");
-    return "복사 완료. 다른 PC의 \"여러 PC 관리\"에 붙여 넣기";
+    return "복사 완료. 다른 PC의 \"여러 PC 관리\"에 붙여넣기";
   });
   const take = () => run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
   const drop = (id: string, url: string, at: "list" | "take") => (sure === id ? void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; }) : setSure(id));
@@ -107,6 +141,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
           <div className={styles.group}>
             <h3>이 화면에서 다른 PC 관리 (본부)</h3>
             <p className={styles.soft}>연결 정보를 다른 PC의 백업 대시보드에 붙여 넣으면 연결. 여러 PC에 같은 연결 정보 사용 가능</p>
+            <Firewall />
             <div className={look.act}><button type="button" className={styles.primary} disabled={busy} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
             {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
             <ul className={styles.members}>
@@ -116,10 +151,10 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
           </div>
           <div className={styles.group}>
             <h3>다른 PC에서 이 PC 관리 (일꾼)</h3>
-            <p className={styles.soft}>본부 PC에서 복사한 연결 정보 붙여 넣기. 본부 PC의 회원이 자기 권한만큼 이 PC의 백업을 보고 바꿀 수 있음</p>
+            <p className={styles.soft}>본부 PC에서 복사한 연결 정보 붙여넣기. 본부 PC의 회원이 자기 권한만큼 이 PC의 백업을 보고 바꿀 수 있음</p>
             {pcs.boss
               ? <ul className={styles.members}><li><b>{pcs.boss.name}</b><State online={pcs.boss.online} />{cut("boss", "/api/pcs/join", "take")}</li></ul>
-              : <div className={look.take}><input aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed.trim() && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="연결 정보" /><button type="button" className={styles.primary} disabled={busy || !typed.trim()} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>}
+              : <div className={look.take}><input aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed.trim() && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="연결 정보 붙여넣기" /><button type="button" className={styles.primary} disabled={busy || !typed.trim()} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>}
             {note("take")}
           </div>
           </div>

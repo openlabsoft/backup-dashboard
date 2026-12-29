@@ -1,9 +1,10 @@
-import { All, Body, Controller, Delete, Headers, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Req, Res } from "@nestjs/common";
+import { All, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Req, Res } from "@nestjs/common";
 import { type OnGatewayConnection, WebSocketGateway } from "@nestjs/websockets";
 import type { Request, Response } from "express";
 import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
-import { member } from "../lib/login";
+import { firewall, openFirewall } from "../lib/firewall";
+import { isHere, member } from "../lib/login";
 import { admit, forget, invite, join, leave, startPcs, stopPcs, through } from "../lib/pcs";
 
 const OK = { ok: true };
@@ -22,6 +23,21 @@ export class PcsController {
   @HttpCode(200)
   async invite(@Headers("host") host: string) {
     return { text: await invite(host) };
+  }
+
+  // Whether other PCs get through to this one.
+  @Get("pcs/firewall")
+  async look() {
+    return { open: await firewall(), port: Number(process.env.PORT) };
+  }
+
+  // Windows asks for permission on the screen of this PC, so only from there.
+  @Post("pcs/firewall")
+  @HttpCode(200)
+  async letIn(@Req() req: Request) {
+    if (!isHere(req)) throw new ForbiddenException("대시보드가 켜진 PC에서만 변경 가능");
+    await openFirewall();
+    return { open: true };
   }
 
   @Post("pcs/join")

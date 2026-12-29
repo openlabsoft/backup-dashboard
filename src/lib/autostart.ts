@@ -9,7 +9,7 @@ import { addAct, update } from "./store";
 
 // Starting with the PC. On Windows by the Task Scheduler: autostart.ps1 does it, here it is asked. Elsewhere a file for systemd or launchd is written here.
 const TASK = "\\Backup dashboard";
-const run = (file: string, args: string[], timeout: number) =>
+export const run = (file: string, args: string[], timeout: number) =>
   new Promise<{ code: number; output: string }>((done) => {
     execFile(file, args, { windowsHide: true, timeout, encoding: "buffer" }, (e, out, err) => done({ code: e ? (typeof e.code === "number" ? e.code : -1) : 0, output: new TextDecoder("euc-kr").decode(Buffer.concat([out, err])) }));
   });

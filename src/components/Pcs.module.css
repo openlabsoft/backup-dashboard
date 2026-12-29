@@ -36,3 +36,6 @@
 .sum div { padding: 11px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .sum dt { color: var(--soft); font-size: 0.8rem; }
 .sum dd { font-size: 1.7rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.wall { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 11px; min-height: 34px; }
+.wall b { min-width: 4.6em; }
+.wall > [role="status"] { flex: 1 0 100%; }
