@@ -16,9 +16,9 @@
 @keyframes alarm { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--failed) 55%, transparent); } 60%, to { box-shadow: 0 0 0 9px transparent; } }
 @media (prefers-reduced-motion: reduce) { .queue .band .alarm { animation: none; } }
 
-/* The next one is at the right end, what comes later goes to the left. Four days or more fill the width; fewer keep their size. */
-.days { direction: rtl; display: grid; grid-template-columns: repeat(var(--days), minmax(0, 230px)); gap: 9px; padding: 13px 16px 15px; list-style: none; }
-.days li { direction: ltr; display: flex; flex-direction: column; min-width: 0; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
+/* The next one is at the right end, what comes later goes to the left. Every day has the size it has in a full line, and room for all its places, so nothing moves when days or backups come and go. */
+.days { direction: rtl; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }
+.days li { direction: ltr; display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding-bottom: 6px; border-radius: 12px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 2px 6px rgb(8 40 34 / 0.06); overflow: hidden; }
 [dir="rtl"] .days li { direction: rtl; }
 /* When the page opens they come one at a time: today first at the right end, then each flies in from the left and claps against the one before, until the row is full. */
 .days li { transform-origin: 100% 50%; animation: stack 0.42s calc(0.15s + var(--nth) * 0.24s) backwards; }
@@ -48,7 +48,7 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 .queue li button { --tone: var(--accent); display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink); font-weight: 600; text-align: start; }
 .queue li button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue li time { flex: none; color: var(--tone); font-weight: 700; font-variant-numeric: tabular-nums; }
-.days li button { margin: 0 6px; padding: 5px 7px; border-radius: 10px; background: color-mix(in srgb, var(--tone) 8%, var(--solid)); font-size: 0.8rem; line-height: 1.25; }
+.days li button { flex: none; height: 41px; margin: 0 6px; padding: 5px 7px; border-radius: 10px; background: color-mix(in srgb, var(--tone) 8%, var(--solid)); font-size: 0.8rem; line-height: 1.25; }
 .days li time { display: block; font-size: 0.74rem; }
 /* A little creature with two eyes in the colour of how it goes. It breathes, blinks, and looks about now and then. */
 .face { position: relative; flex: none; width: 21px; height: 19px; border-radius: 50% 50% 44% 44%; background: var(--tone); transform-origin: 50% 100%; animation: breathe 3.4s ease-in-out var(--turn) infinite, hop 13s ease-in-out var(--turn) infinite; }
@@ -106,5 +106,5 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 .list small { margin-inline-start: auto; color: var(--soft); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
 
 @media (max-width: 860px) {
-  .days { grid-template-columns: repeat(var(--days), minmax(132px, 230px)); overflow-x: auto; }
+  .days { grid-template-columns: repeat(var(--days), 132px); overflow-x: auto; }
 }
