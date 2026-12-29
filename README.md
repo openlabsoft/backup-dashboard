@@ -2,12 +2,12 @@
 
 **English** | [한국어](README.ko.md)
 
-## That boring thing you never want to do. The one that nags at you when you don't.
+## Automatic backups of repository servers and folders
 
-**Backup automation is back.** Backups run by themselves, and you see it all at a glance.
+Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a shared folder or nine clouds.
 
 - **Pick a time** and backups run by themselves. You see what was backed up and when, what comes next, and how far the current one is.
-- **Repository servers and ordinary folders.** Each server is backed up the way it needs, with professional support.
+- **Professional support for repository servers.** Each one is backed up the way it needs.
 - **Git and SVN folders** can be updated first and then backed up.
 - **Easy to set up.** It finds your servers, fills in the fields and tells you right away whether they are right.
 - **Tells you when something goes wrong**, by e-mail or messenger.
