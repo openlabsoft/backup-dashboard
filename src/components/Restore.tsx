@@ -63,7 +63,7 @@ export default function Restore({ job, onClose }: { job: Job; onClose: () => voi
   const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서")));
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
-      <p className={styles.hint}>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>
+      <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command))}</pre>}
       {me.system !== "windows" && first && <p className={styles.soft}>되살린 폴더의 주인을 서버가 쓰는 계정으로 변경. 예: sudo chown -R git:git 폴더</p>}

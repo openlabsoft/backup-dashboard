@@ -1,0 +1,95 @@
+import type { JobView } from "@/lib/types";
+import styles from "./Backups.module.css";
+import { Heading, Info, Switch } from "./Card";
+import { type Checked, Checkup, Faults, Todo } from "./Checkup";
+import Eggs from "./Eggs";
+import { Sign } from "./Icon";
+import { nameOf } from "./kinds";
+import Log from "./Log";
+import { may } from "./me";
+import Progress, { Brief, News } from "./Progress";
+import Remove from "./Remove";
+import Steady from "./Steady";
+import { trouble } from "./trouble";
+import Where, { type Place } from "./Where";
+
+export type Hint = { text: string; draft: boolean }; // something was pressed that did not work; draft: because settings are still empty
+export type Telling = "process" | "log" | "restore"; // the popups that a card opens
+
+type Props = {
+  job: JobView;
+  checked?: Checked; // what the test of its settings found
+  hint?: Hint;
+  form: React.ReactNode; // the open settings
+  open: boolean; // they are, and not on their way out
+  short: boolean; // only one line
+  added: boolean;
+  popping: boolean;
+  leaving: boolean;
+  onAct: (method: string, what: string, body?: unknown) => void; // asks the server for something about this backup
+  onChecked: (id: string, checked: Checked) => void;
+  onSettings: () => void;
+  onFold: (pressed: HTMLElement) => void;
+  onNeeds: (what: string) => void;
+  onPlace: (which: Place) => void;
+  onTell: (what: Telling) => void;
+  onRemove: () => void;
+};
+
+// The card of one backup.
+export default function JobCard({ job, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
+  const busy = job.status === "running" || job.status === "queued";
+  const bad = !busy && !!checked?.problems?.length;
+  const fresh = job.draft && !job.log.length;
+  const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
+  const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
+  return (
+    <li id={job.id} data-kind={job.type} className={card} inert={leaving}>
+      <div className={styles.badges}>
+        {added && <span className={styles.new}>NEW</span>}
+        {(bad || job.draft) && (may("edit")
+          ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" onClick={onSettings}>{bad ? "BAD" : "설정 필요"}</button>
+          : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
+      </div>
+      {may("edit") && <Checkup job={job} busy={busy} onChecked={onChecked} />}
+      <div className={`${styles.title} ${short ? styles.line : ""}`}>
+        <Heading job={job} checked={checked} short={short} />
+        {short && <Brief job={job} />}
+        {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
+        {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
+        {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
+        <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={(e) => onFold(e.currentTarget)}><Sign of="down" /></button>
+      </div>
+      {!short && <>
+      {/* Everything there is to press stands here; what comes below is only to look at. */}
+      <div className={styles.corner}>
+        <News job={job} hint={hint && (!hint.draft || (job.draft && !open)) ? hint.text : undefined} hidden={job.status === "disconnected" && !!checked?.problems?.length} />
+        <div className={styles.row}>
+          <Eggs job={job} />
+          {/* What starts something, and what only shows something. */}
+          <div className={styles.sets}>
+            {(cancel || may("edit")) && (
+              <div className={styles.set}>
+                {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? onNeeds("백업할") : onAct("POST", "/run"))}><Sign of="run" />지금 백업</button>)}
+                {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장 없이 단계별 동작만 확인" onClick={() => (job.draft ? onNeeds("테스트할") : onAct("POST", "/try"))}><Sign of="try" />백업 테스트</button>}
+              </div>
+            )}
+            <div className={styles.set}>
+              <button aria-haspopup="dialog" onClick={() => onTell("process")}><Sign of="steps" />백업 프로세스</button>
+              {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("log")}><Sign of="log" />백업 로그</button>}
+              {!fresh && <button aria-haspopup="dialog" onClick={() => onTell("restore")}><Sign of="restore" />되살리는 방법</button>}
+            </div>
+          </div>
+        </div>
+      </div>
+      <Info job={job} />
+      <Where job={job} onOpen={onPlace} />
+      {bad && <Faults problems={checked!.problems!} onOpen={open ? undefined : onSettings} />}
+      <Progress job={job} />
+      {fresh ? <Todo job={job} /> : <Log job={job} />}
+      </>}
+      {form && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} hidden={short} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
+      {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
+    </li>
+  );
+}

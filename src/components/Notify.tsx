@@ -75,7 +75,7 @@ function Way({ way, hidden, title, on, saved, about, children, more }: WayProps)
     }, "지우는 중");
   };
   return (
-    <form hidden={hidden} className={`${styles.group} ${styles.way}`} aria-label={title} onSubmit={save} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "checkbox") { setChanged(true); setSaid(undefined); } }}>
+    <form hidden={hidden} className={styles.group} aria-label={title} onSubmit={save} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "checkbox") { setChanged(true); setSaid(undefined); } }}>
       <div className={styles.heading}>
         <h3>{title}</h3>
         <label className={styles.toggle}>

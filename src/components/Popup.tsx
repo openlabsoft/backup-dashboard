@@ -15,7 +15,7 @@ export default function Popup({ title, sign, wide, danger, onClose, children }: 
     if (document.activeElement?.closest("header")) dialog.focus();
   }, []);
   return (
-    <dialog ref={ref} tabIndex={-1} className={`${form.popup} ${styles.popup} ${wide ? styles.wide : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && e.target === ref.current) ref.current?.close(); }}>
+    <dialog ref={ref} tabIndex={-1} className={`${styles.popup} ${wide ? styles.wide : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && e.target === ref.current) ref.current?.close(); }}>
       <header className={styles.band}>
         <span className={styles.sign}><Sign of={sign} /></span>
         <h2 id="popup-title">{title}</h2>

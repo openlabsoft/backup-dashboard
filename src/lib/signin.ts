@@ -5,7 +5,7 @@ import type { Job, S3 } from "./types";
 
 // OneDrive and Dropbox: the person signs in there once, and this program gets a pass that it renews by itself. Neither needs a secret or an address to come back to,
 // so it can be done from any device: OneDrive is given a code to type there, Dropbox shows one to type here.
-export type Signed = "onedrive" | "dropbox";
+type Signed = "onedrive" | "dropbox";
 const MICROSOFT = process.env.BACKUP_ONEDRIVE_ENDPOINT ?? "https://login.microsoftonline.com"; // the others are servers for tests
 const DROPBOX = process.env.BACKUP_DROPBOX_ENDPOINT ?? "https://api.dropboxapi.com";
 const SCOPE = "Files.ReadWrite offline_access";

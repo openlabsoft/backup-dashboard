@@ -7,7 +7,7 @@ import { left } from "./zip";
 
 // One folder that is kept the same as the original, instead of one folder for each backup.
 export const MIRROR = "동기화";
-export const GONE = "지운 파일"; // what is no longer in the original, in a folder for each time
+const GONE = "지운 파일"; // what is no longer in the original, in a folder for each time
 const DATED = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)$/;
 const DAY = 24 * 60 * 60 * 1000;
 

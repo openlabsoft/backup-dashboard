@@ -38,7 +38,7 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string }[
 }
 
 // The settings of a draft that are still empty, by the names they have in the form.
-export function missing(job: JobView): string[] {
+function missing(job: JobView): string[] {
   const remote = job.type === "forgejo" || job.type === "gitlab";
   const all: [string, unknown][] = [
     ...(job.type === "perforce" ? [["서버 주소", job.address]] as [string, unknown][] : []),

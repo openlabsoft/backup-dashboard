@@ -12,7 +12,7 @@ export const signsIn = (s3?: Pick<S3, "kind">) => s3?.kind === "onedrive" || s3?
 type Named = { s3?: Pick<S3, "kind"> };
 export const cloudName = (drive?: Named) => (drive?.s3 ? CLOUDS[drive.s3.kind] : "구글 드라이브");
 // The texts are written for Google Drive; for the others its name is put in instead.
-export const inCloud = (text: string, drive?: Named) => (drive?.s3 ? text.replace(/(?:구글 )?드라이브/g, cloudName(drive)) : text);
+const inCloud = (text: string, drive?: Named) => (drive?.s3 ? text.replace(/(?:구글 )?드라이브/g, cloudName(drive)) : text);
 
 // What a backup does, in order: the engine goes through these, and the page shows the same ones. Nothing here may need Node.
 export type Step = { id: StepId; name: string; short: string; about: string; long?: boolean }; // short: under the name on the card; long: what usually takes the time

@@ -132,7 +132,7 @@ const ends = ({ parts = 1 }: Backup) => (parts > 1 ? Array.from({ length: parts 
 const thereOf = async (job: Job, b: Backup) => (b.folder ? await list(job.drive!.s3!, place(job, b)) : (await Promise.all(ends(b).map((end) => list(job.drive!.s3!, place(job, b) + end)))).flat());
 
 // Whether every file of it is still there as it was sent.
-export async function whole(job: Job, b: Backup) {
+async function whole(job: Job, b: Backup) {
   if (!b.done) return false;
   const there = new Map((await thereOf(job, b)).map((f) => [f.key, f]));
   return Object.entries(b.files).every(([at, [size, , etag]]) => { const f = there.get(place(job, b) + at); return f?.size === size && !unlike(etag, f.etag); });
