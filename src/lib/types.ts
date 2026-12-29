@@ -58,6 +58,7 @@ export type JobInput = {
   prefix?: string; // start of the names of the backup files; see filename.ts for what is used when it was never set
   time?: string; // HH:MM
   retryMinutes?: number;
+  wait?: true; // one that failed, or was missed while the PC was off, is not made up for: the next one is at the next set time
   weekdays?: number[]; // 0 = Sunday; when set, used instead of days
   days: number;
   keep: number;

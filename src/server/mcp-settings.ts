@@ -28,6 +28,7 @@ export const SETTINGS = z.object({
   time: z.string().optional().describe("HH:MM, 24 hours"),
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
   everyDays: z.number().int().min(1).max(365).optional(),
+  afterFailure: z.enum(["retry", "wait"]).optional().describe("What happens when a backup failed, or was missed because the PC was off. retry: again after retryMinutes until it works, and a missed one as soon as the PC is on. wait: not before the next set time"),
   retryMinutes: z.number().int().min(1).max(10080).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
@@ -41,7 +42,7 @@ function formOf(job: Job): Record<string, unknown> {
   const s3 = drive?.s3;
   return {
     name: job.name, source: job.source, dest: job.dest, address: job.address, program: job.program, method: job.method, service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
-    keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30,
+    keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30, miss: job.wait ? "wait" : "retry",
     skip: job.skip?.join(", "), gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
     storage: s3?.kind ?? (drive ? "drive" : "folder"), upload: drive?.files ? "files" : drive?.split ? "split" : "whole", splitGb: drive?.splitGb,
     clientId: drive?.clientId, driveFolder: s3 ? undefined : drive?.folder,
@@ -67,6 +68,7 @@ async function merge(job: Job, w: Wanted) {
   if (w.skip) form.skip = w.skip.join(", ");
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;
+  if (w.afterFailure) form.miss = w.afterFailure;
   if (w.weekdays) Object.assign(form, { repeat: "weekdays", weekdays: w.weekdays });
   else if (w.everyDays) Object.assign(form, { repeat: "days", days: w.everyDays });
   if (w.saveTo) Object.assign(form, { storage: "folder", dest: w.saveTo });

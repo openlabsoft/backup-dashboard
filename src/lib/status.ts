@@ -76,7 +76,7 @@ export function judge(job: Job, state: RunState | undefined, due: number | null,
   if (needsNewFolder && seen.free !== null && state?.size && seen.free < state.size) {
     return { status: "space", detail: "남은 공간이 지난 백업 용량보다 작습니다." };
   }
-  if (state?.status === "failed") return { status: job.enabled ? "retry" : "failed", detail: state.message };
+  if (state?.status === "failed") return { status: job.enabled && !job.wait ? "retry" : "failed", detail: state.message };
   if (state?.status === "cancelled") return { status: "cancelled", detail: state.message };
   if (!job.enabled) return { status: "off", detail: "" };
   if (due && due < Date.now() - LATE) return { status: "late", detail: "" };

@@ -45,8 +45,23 @@ function dueTime(job: Job, state?: RunState): number {
   return first >= from ? first : atTime(from, 1, job.time);
 }
 
+// The first set time after a moment, counted on from one that is known.
+function following(job: Job, known: number, after: number): number {
+  let t = known;
+  for (let i = 1; t <= after; i++) {
+    if (!job.weekdays) t = atTime(known, i * Math.max(1, job.days), job.time!);
+    else do t = atTime(t, 1, job.time!); while (!job.weekdays.includes(new Date(t).getDay()));
+  }
+  return t;
+}
+
 export function nextTime(job: Job, state?: RunState): number | null {
   if (!job.enabled || job.draft) return null;
+  if (job.wait && job.time && (!job.weekdays || job.weekdays.length)) {
+    const failed = state?.status === "failed" && state.finishedAt ? Date.parse(state.finishedAt) : 0;
+    const due = following(job, Math.max(dueTime(job, state), awake - 400 * DAY), Math.max(failed, awake - 1));
+    return due < awake + QUIET && Date.now() < awake + QUIET ? awake + QUIET : due;
+  }
   const wait = job.retryMinutes ? job.retryMinutes * 60000 : RETRY;
   const retry = state?.status === "failed" && state.finishedAt ? Date.parse(state.finishedAt) + wait : 0;
   const next = Math.max(dueTime(job, state), retry);

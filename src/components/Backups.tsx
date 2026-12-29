@@ -186,10 +186,11 @@ export default function Backups() {
       <header className={styles.header}>
         <div className={styles.top}>
           <Title />
-          <Version busy={!!jobs?.some((j) => running(j.status))} updating={updating} onUpdating={setUpdating} />
           {jobs && <Activity jobs={jobs} acts={acts} />}
         </div>
-        <Together notify={notify} />
+        <Together notify={notify}>
+          <Version busy={!!jobs?.some((j) => running(j.status))} updating={updating} onUpdating={setUpdating} />
+        </Together>
         <div className={styles.tools}>
           <div className={styles.bar}>
             {jobs && may("delete") && <Trash trash={trash} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={() => quietly("DELETE", "/api/jobs/trash/all")} />}

@@ -214,7 +214,7 @@ function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
   const weekdays = b.repeat === "weekdays" ? [...new Set(Array.isArray(b.weekdays) ? b.weekdays.map(Number) : [])].sort() : undefined;
   if (weekdays && !weekdays.length) gaps.found = true;
   if (weekdays?.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("요일을 고르세요.");
-  return { time, weekdays, retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "실패하면 다시 할 간격", 10080)) };
+  return { time, weekdays, ...(b.miss === "wait" && { wait: true as const }), retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "다시 할 간격", 10080)) };
 }
 
 // Another backup that already keeps its files in the same place.
@@ -259,6 +259,6 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
     ...scheduleFields(b, gaps),
   };
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", 365));
-  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= 100) ? 3 : fill(b.keep, 0, () => whole(b.keep, "백업 파일 보관 개수", 100));
+  const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= 100) ? 3 : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", 100));
   return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...extra, days, keep, ...(gaps.found && { draft: true as const }) };
 }

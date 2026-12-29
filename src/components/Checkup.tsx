@@ -57,7 +57,7 @@ export function missing(job: JobView): string[] {
       : [["저장할 폴더", job.dest]] as [string, unknown][]),
     ...(job.method === "sync" && job.gone === "trash" && (!job.drive || job.drive.s3) ? [["보관할 날수", job.goneDays]] as [string, unknown][] : []),
     // These start filled in, so they can only be empty once the form was saved.
-    ...(job.time === undefined ? [] : [["백업 파일 보관 개수", job.keep], ["백업 주기", job.weekdays ? job.weekdays.length : job.days], ["백업 시작 시각", job.time], ["실패하면 다시 할 간격", job.retryMinutes]] as [string, unknown][]),
+    ...(job.time === undefined ? [] : [["백업 파일 최대 보관 개수", job.keep], ["백업 주기", job.weekdays ? job.weekdays.length : job.days], ["백업 시작 시각", job.time], ["다시 할 간격", job.retryMinutes]] as [string, unknown][]),
   ];
   return all.flatMap(([name, value]) => (value ? [] : [name]));
 }

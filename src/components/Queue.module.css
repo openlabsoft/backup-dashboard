@@ -29,9 +29,13 @@
   76% { transform: translateX(0) scaleX(0.9); }
   90% { transform: translateX(0) scaleX(1.03); }
 }
-.day { display: flex; align-items: baseline; height: 34px; justify-content: space-between; gap: 6px; margin-bottom: 5px; padding: 7px 11px 6px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.day { display: flex; align-items: baseline; height: 34px; justify-content: space-between; gap: 4px; margin-bottom: 5px; padding: 7px 10px 6px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.day { container-type: inline-size; }
+.day i, .list h3 i { font-style: normal; }
+@container (max-width: 150px) { .day i { display: none; } .day b + span { font-size: 0.77rem; letter-spacing: -0.02em; } } /* room for the date */
+:global([data-theme="retro"]) .day b + span { font-size: 0.66rem !important; }
 .day b { font-size: 0.92rem; font-weight: 800; }
-.day span { font-size: 0.84rem; font-weight: 700; }
+.day span { margin-inline-start: auto; white-space: nowrap; font-size: 0.82rem; font-weight: 700; }
 .day b, .list h3 b { display: inline-block; }
 .day b::first-letter, .list h3 b::first-letter { text-transform: uppercase; }
 html:not(:lang(ko)) .day { padding-inline: 9px; gap: 3px; }

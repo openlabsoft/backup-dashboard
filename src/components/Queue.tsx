@@ -68,7 +68,7 @@ export default function Queue({ jobs }: { jobs: JobView[] }) {
   const seen = line.flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
   const said = useChatter(seen);
   const frame = useRef<HTMLElement>(null);
-  const label = (day: Date, n: number) => <>{n < 2 && <><b>{language !== "ko" ? near.format(n, "day") : n ? "내일 백업" : "오늘 백업"}</b> </>}<span>{day.toLocaleDateString(language, { month: "numeric", day: "numeric" })}</span></>;
+  const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{day.toLocaleDateString(language, { year: n < 2 && language !== "ko" ? undefined : "numeric", month: "numeric", day: "numeric" }).replace(/\.$/, "")}</span></>;
   if (!jobs.some((j) => !j.draft)) return null;
   return (
     <section ref={frame} data-tour="queue" className={styles.queue} aria-labelledby="queue-title">

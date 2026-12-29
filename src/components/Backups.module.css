@@ -28,14 +28,15 @@
 .says q { quotes: "“" "”"; }
 .stack { display: grid; gap: 14px; }
 .together { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -5px; color: var(--soft); font-size: 0.9rem; }
-.main .together > button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 0.8rem; }
+.end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-inline-start: auto; }
+.main .together > button, .main .end > button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 0.8rem; }
 .header h1 { flex: none; }
 .version { position: relative; flex: none; }
 .main .version button.quiet { padding: 6px 4px; font-size: 0.85rem; }
 .main .version button.chip { display: flex; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 0.76rem; line-height: 1.6; }
 .chip span { padding: 1px 9px; }
 .chip span + span { padding-right: 10px; background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 650; }
-.note { pointer-events: none; position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: max-content; max-width: 300px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--soft); font-size: 0.8rem; box-shadow: 0 6px 18px rgb(8 40 34 / 0.1); }
+.note { pointer-events: none; position: absolute; z-index: 5; top: calc(100% + 4px); inset-inline-end: 0; width: max-content; max-width: 300px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--soft); font-size: 0.8rem; box-shadow: 0 6px 18px rgb(8 40 34 / 0.1); }
 .recent { position: relative; flex: 1 1 0; min-width: 0; }
 .activity { display: flex; width: 100%; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 0.85rem; }
 .main button.activity { padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--ink); font-weight: 400; text-align: left; }
