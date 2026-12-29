@@ -8,7 +8,7 @@ import Caption from "./Caption";
 import CheckField from "./CheckField";
 import { Choose, Region } from "./Choose";
 import { Sign } from "./Icon";
-import { BUCKETS } from "./places";
+import { BUCKETS, GOOGLE } from "./places";
 import SignAt from "./SignAt";
 import About from "./About";
 import Dim from "./Dim";
@@ -23,7 +23,7 @@ const STATE = {
   expired: { text: "다시 연결 필요", tone: styles.failed },
 };
 
-const CLIENTS = "https://console.cloud.google.com/auth/clients";
+const CLIENTS = GOOGLE.url;
 const MY_DRIVE = "https://drive.google.com/drive/my-drive";
 
 // Opens the page where the value of a field is found.
@@ -31,7 +31,6 @@ function Source({ url, of, word = "열기", onClick }: { url: string; of: string
   return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of}: ${word}`} onClick={onClick}>{word}</a>;
 }
 
-const GOOGLE_GUIDE = "https://developers.google.com/workspace/guides/create-credentials#desktop-app";
 const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />사용법 보기</a></p>;
 
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
@@ -101,7 +100,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       </div>
       <div className={styles.fields} hidden={!drive} ref={box}>
         <div className={styles.pair}>
-          <CheckField text="클라이언트 ID" example="예: 숫자-글자.apps.googleusercontent.com" name="clientId" defaultValue={saved?.clientId || (lent ? lent.clientId : undefined)} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Source url={CLIENTS} of="클라이언트 ID" word="구글 클라우드 열기" /></CheckField>
+          <CheckField text="클라이언트 ID" example="예: 숫자-글자.apps.googleusercontent.com" name="clientId" defaultValue={saved?.clientId || (lent ? lent.clientId : undefined)} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Keys /><Source url={CLIENTS} of="클라이언트 ID" word="구글 클라우드 열기" /></CheckField>
           <CheckField text="클라이언트 보안 비밀" example={saved?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : lent ? "다른 백업에 저장된 것을 같이 씀. 비워 두면 됨" : "저장한 뒤에는 다시 보이지 않음"} name="clientSecret" placeholder={saved?.hasSecret || lent ? "•".repeat(35) : undefined} className={styles.secret} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Source url={CLIENTS} of="클라이언트 보안 비밀" word="구글 클라우드 열기" /></CheckField>
         </div>
         <CheckField text="구글 드라이브 저장 폴더 주소" example="예: https://drive.google.com/drive/folders/글자" name="driveFolder" defaultValue={saved?.folder.startsWith("https://") ? saved.folder : undefined} use="drive" job={job.id} stamp={connection} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 폴더 주소" word="구글 드라이브 열기" onClick={(e) => { const typed = e.currentTarget.closest("[data-page]")!.querySelector<HTMLInputElement>("[name=driveFolder]")!.value.trim(); e.currentTarget.href = typed.startsWith("https://drive.google.com/") ? typed : MY_DRIVE; }} /></CheckField>
@@ -132,7 +131,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       </div>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
-      {drive && <Guide url={GOOGLE_GUIDE} />}
+      {drive && <Guide url={GOOGLE.guide} />}
       {kind && <About key={`about ${kind}`} title={`${CLOUDS[kind]} 준비하는 방법`}><ul>{asks.about.map((line) => <li key={line}>{line}</li>)}</ul><Guide url={asks.guide} /></About>}
       {storage === "folder" && <Locked />}
     </div>
