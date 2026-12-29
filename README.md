@@ -7,7 +7,7 @@
 - **Automatic backup:** day and time schedule
 - **Status:** backup history, backup schedule, backup progress
 - **Server data backup:** official backup method of each server
-- **Git and SVN folders:** support for updating to the latest version before backup
+- **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test
 - **Notifications:** e-mail and messenger alerts for backup failures
 - **Price:** free for personal and business use (MIT License)
@@ -19,7 +19,7 @@
 ### Data to back up
 
 - Any ordinary folder
-- Git and SVN folders (support for updating to the latest version before backup)
+- Git and SVN folders (support for automatic updates to the latest version before backup)
 - Perforce (Helix Core)
 - SVN (Subversion, VisualSVN Server)
 - Gitea
