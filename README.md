@@ -4,31 +4,33 @@
 
 **Node.js web application**
 
+## Supported features
+
 - **Automatic backups:** day and time schedule
 - **Status:** backup history, backup schedule, backup progress
 - **Server backups:** official backup method of each server
-- **Git and SVN folders:** update to the latest version before backup
+- **Git and SVN folders:** support for updating to the latest version before backup
 - **Setup:** automatic server detection, settings test
 - **Notifications:** e-mail and messenger alerts for backup failures
 - **Price:** free for personal and business use (MIT License)
 
 ![Backup Dashboard](docs/dashboard.png)
 
-## Supported features
+## Supported data and services
 
-### Backup sources
+### Data to back up
 
 - Any ordinary folder
-- Git and SVN folders (update to the latest version before backup)
+- Git and SVN folders (support for updating to the latest version before backup)
 - Perforce (Helix Core)
 - SVN (Subversion, VisualSVN Server)
 - Gitea
 - Forgejo
 - GitLab
 
-### Backup destinations
+### Backup storage locations
 
-- Disk in the PC, external disk
+- Internal disk, external disk
 - Shared folder
 - Google Drive
 - OneDrive
@@ -42,9 +44,9 @@
 
 ### Backup file formats
 
-- Dump (official server backup)
-- ZIP archive
-- Plain folder copy
+- Dump (official backup method of the server)
+- ZIP file
+- Uncompressed folder copy
 
 ### Notifications
 
