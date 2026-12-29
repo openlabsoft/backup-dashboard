@@ -7,7 +7,8 @@
 .band p { flex: 1; min-width: 0; padding-inline-start: 12px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 40%, var(--solid)); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band p b { color: var(--accent-strong); font-weight: 700; }
 .queue .band .more { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
-.queue .band [data-going] + .more { margin-inline-start: 0; }
+.queue .band .size { margin-inline-start: auto; padding: 6px 13px; background: var(--solid); font-size: 0.82rem; }
+.queue .band [data-going] ~ button, .queue .band .size + .more { margin-inline-start: 0; }
 .queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 /* What went wrong stands in the band until it works again; a press goes to its card. */
 .queue .band .alarm { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 13px 5px 6px; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.82rem; animation: alarm 2.4s ease-out infinite; }
@@ -132,3 +133,19 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 .whole h3 strong { margin-inline-start: auto; color: var(--accent-strong); font-size: 1.35rem; font-weight: 800; }
 .whole ul.list { max-height: 46vh; margin: 0; padding: 0; border: 0; overflow-y: auto; }
 .whole .list li::before { content: none; }
+/* The short way: a small box for each day, with only the pictures of what is backed up. A press tells all of that day. */
+.brief { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 11px 16px 13px; list-style: none; }
+.little { height: 88px; }
+.queue .brief li button { display: grid; justify-items: start; align-content: space-between; gap: 6px; width: 100%; height: 64px; padding: 8px 10px; border-radius: 11px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
+.queue .brief li .near { box-shadow: 0 0 0 2px var(--accent); }
+.queue .brief li button:hover:enabled { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
+.queue .brief li button .date { flex: none; width: 100%; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.brief .date b { color: var(--accent-strong); font-weight: 800; }
+.brief .date i { display: none; }
+.queue .brief li button .icons { display: flex; align-items: center; gap: 4px; overflow: visible; }
+.queue .brief .icons i { --tone: var(--own, var(--accent)); display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 7px; background: var(--tone); color: var(--solid); }
+.icons i svg { width: 13px; height: 13px; }
+.queue .brief .icons .failed { --tone: var(--failed); }
+.icons .ok { opacity: 0.5; }
+.icons small { color: var(--soft); font-size: 0.75rem; font-weight: 700; }
+@media (max-width: 760px) { .brief { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); } .little { height: auto; } }

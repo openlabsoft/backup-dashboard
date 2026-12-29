@@ -84,7 +84,7 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
           <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>
-          <p>클로드나 코덱스로도 설정 가능</p>
+          <p>클로드나 코덱스에 부탁해 편리하게 설정 가능</p>
           <button type="button" data-close aria-expanded={asks} onClick={leave}><Sign of="close" />닫기</button>
         </header>
         {asks && (

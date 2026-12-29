@@ -11,10 +11,13 @@ import Going from "./Going";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
 import { useShuffle } from "./shuffle";
+import Steady from "./Steady";
 import { trouble } from "./trouble";
 
 const LINE = 7; // days in the line at the top, only those with a backup
 const LIST = 30; // days in the popup
+const FEW = 4; // pictures in a small box
+const BRIEF = "backup-queue-brief";
 const FIT = 3; // backups in a box of the line
 
 type State = "running" | "queued" | "ok" | "failed" | "off" | "next";
@@ -54,6 +57,7 @@ const placeOf = (t: Turn, day: Turn[]) => `${t.job.id} ${new Date(t.at).toDateSt
 export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
   const [now, setNow] = useState(Date.now);
   const [open, setOpen] = useState(false);
+  const [brief, setBrief] = useState(() => { try { return localStorage.getItem(BRIEF) === "yes"; } catch { return false; } }); // each day in one small box
   const [whole, setWhole] = useState<string | null>(null); // the day of which all are told
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -69,9 +73,10 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
   const next = all.find((t) => t.state === "next");
   const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
   // Everybody in the line at the top can speak.
-  const seen = line.flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
+  const seen = (brief ? [] : line).flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
   const said = useChatter(seen);
   const frame = useRef<HTMLElement>(null);
+  const small = useRef<HTMLOListElement>(null);
   const row = useRef<HTMLOListElement>(null);
   const gone = useRef<HTMLDivElement>(null);
   useShuffle(row, gone);
@@ -84,10 +89,21 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
         {jobs.filter(trouble).map((job) => <button key={job.id} type="button" className={styles.alarm} onClick={() => onShow(job)}><b>{trouble(job)}</b> <span>{nameOf(job)}{pcOf && ` · ${pcOf(job)}`}</span></button>)}
         {next && <p>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</p>}
         <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
+        <button type="button" className={styles.size} aria-pressed={brief} onClick={() => { setWhole(null); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Steady of={["간략히 보기", "모두 펼치기"]} now={brief ? "모두 펼치기" : "간략히 보기"} /></button>
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
       </header>
-      {!line.length && <div className={styles.none} />}
-      {line.length > 0 && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
+      {!line.length && <div className={brief ? styles.little : styles.none} />}
+      {line.length > 0 && brief && <ol ref={small} className={styles.brief}>
+        {line.map(({ day, n, list }, i) => (
+          <li key={day.toDateString()}>
+            <button type="button" className={i === 0 ? styles.near : undefined} aria-expanded={whole === day.toDateString()} onClick={() => setWhole(whole === day.toDateString() ? null : day.toDateString())}>
+              <span className={styles.date}>{label(day, n)}</span>
+              <span className={styles.icons}>{sorted(list).slice(0, list.length > FEW ? FEW - 1 : FEW).map((t) => <i key={placeOf(t, list)} data-kind={t.job.type} className={styles[t.state]}><Icon type={t.job.type} /></i>)}{list.length > FEW && <small>+{list.length - FEW + 1}</small>}</span>
+            </button>
+          </li>
+        ))}
+      </ol>}
+      {line.length > 0 && !brief && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
         {line.map(({ day, n, list: unsorted }, i) => {
           const list = sorted(unsorted);
           return (
@@ -103,7 +119,7 @@ export default function Queue({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
           );
         })}
       </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div>}
-      {day && <Bubble key={whole} frame={row} onClose={() => setWhole(null)}>
+      {day && <Bubble key={whole} frame={brief ? small : row} onClose={() => setWhole(null)}>
         <div className={styles.whole}>
           <h3>{label(day.day, day.n)}<strong>{day.list.length}개</strong></h3>
           <ul className={styles.list}><li>{sorted(day.list).map((t) => (
