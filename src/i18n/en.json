@@ -1055,7 +1055,7 @@
  "압축 파일 하나당 최대 용량 (GB, 1~{0})": "Most for each ZIP file (GB, 1–{0})",
  "{0} 준비하는 방법": "How to prepare {0}",
  "저장 위치 설정": "Where to save",
- "저장 위치 추가 ({0} / 최대 {1}곳)": "Add a place ({0} of up to {1})",
+ "저장 위치 추가 ({0}/{1})": "Add a place to save ({0}/{1})",
  "누르면 바로 적용. 이 브라우저에만 저장": "Changes at once. Only this browser remembers it",
  "무거움": "Heavy",
  "백업 대시보드": "Backup Dashboard",
