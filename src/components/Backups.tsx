@@ -51,12 +51,14 @@ export default function Backups() {
   }
   const [editing, setEditing] = useState<JobView | null>(null); // its form is open at the bottom of its card
   const [folding, setFolding] = useState(false); // settings on their way out: still there until folded
+  const [tucked, setTucked] = useState(false); // the card with the open settings is folded: they stay as they are, out of sight
   const foldTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(foldTimer.current), []);
 
   function show(next: typeof editing) {
     clearTimeout(foldTimer.current);
     setFolding(false);
+    setTucked(false);
     setEditing(next);
   }
   // The settings open at the bottom of the card: go there once they have unfolded.
@@ -214,7 +216,7 @@ export default function Backups() {
           const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => act("POST", `${url}/cancel`)}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
           const here = editing?.id === job.id;
           const open = here && !folding;
-          const short = brief !== turned.includes(job.id) && !here && hint?.id !== job.id;
+          const short = here ? tucked : brief !== turned.includes(job.id) && hint?.id !== job.id;
           const fresh = job.draft && !job.log.length;
           return (
             <li key={job.id} id={job.id} data-kind={job.type} className={card} inert={leaving.includes(job.id)}>
@@ -231,7 +233,7 @@ export default function Backups() {
                 {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => act("POST", `${url}/run`)}><Sign of="run" />지금 백업</button>))}
                 {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => act("PUT", url, { enabled })} />}
                 {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : show(here ? editing : job))}><Sign of="settings" />설정</button>}
-                <button type="button" className={`${styles.quiet} ${styles.spread}`} disabled={here} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>
+                <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); if (here) setTucked(!tucked); else setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>
               </div>
               {!short && <>
               {/* Everything there is to press stands here; what comes below is only to look at. */}
@@ -261,7 +263,7 @@ export default function Backups() {
               <Progress job={job} />
               {fresh ? <Todo job={job} /> : <Log job={job} />}
               </>}
-              {here && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
+              {here && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} hidden={short} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
               {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={() => remove(job.id)} />}
             </li>
           );
