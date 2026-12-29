@@ -1,5 +1,4 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { tori } from "./fairy";
 import { type Theme, theme } from "./theme";
 
 // Their code is fetched only when one of these themes is chosen.
@@ -39,12 +38,7 @@ export default function Backdrop() {
     let end: (() => void) | undefined, left = false;
     scene().then(({ start }) => { if (!left && canvas.current) end = start(canvas.current); }).catch(() => { /* no 3D on this computer: the plain colour stays */ });
     const flatten = lean();
-    let parties = tori.getView().party; // one for every backup that went well
-    const listen = chosen !== "retro" ? undefined : tori.subscribe(() => {
-      if (tori.getView().party > parties) import("./arcade").then(({ chime }) => chime()).catch(() => { /* no sound here */ });
-      parties = tori.getView().party;
-    });
-    return () => { left = true; flatten(); listen?.(); end?.(); };
-  }, [scene, chosen]);
+    return () => { left = true; flatten(); end?.(); };
+  }, [scene]);
   return scene ? <canvas key={chosen} ref={canvas} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: -1, width: "100%", height: "100%" }} /> : null;
 }

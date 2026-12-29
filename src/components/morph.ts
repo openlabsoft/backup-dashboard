@@ -6,8 +6,7 @@ export function morph(change: () => void) {
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
   const near = (el: Element) => { const { top, bottom } = el.getBoundingClientRect(); return bottom > -innerHeight && top < innerHeight * 2; };
   const cards = [...document.querySelectorAll<HTMLElement>("li[data-kind]")].filter(near);
-  const all = [...cards, ...document.querySelectorAll<HTMLElement>("[data-tori]")]; // Tori flies above the cards
-  all.forEach((el, i) => el.style.setProperty("view-transition-name", `part-${i}`));
-  const tidy = () => all.forEach((el) => el.style.removeProperty("view-transition-name"));
+  cards.forEach((el, i) => el.style.setProperty("view-transition-name", `part-${i}`));
+  const tidy = () => cards.forEach((el) => el.style.removeProperty("view-transition-name"));
   document.startViewTransition(() => flushSync(change)).finished.then(tidy, tidy);
 }

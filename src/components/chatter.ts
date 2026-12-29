@@ -31,7 +31,7 @@ export function useChatter(who: { id: string; job: JobView; mood: Mood; days: nu
     let timer: ReturnType<typeof setTimeout>;
     const later = (ms = PAUSE[0] + Math.random() * (PAUSE[1] - PAUSE[0])) => { timer = setTimeout(speak, ms); };
     const speak = () => {
-      const still = document.hidden || !!document.querySelector("dialog[open], [popover][role=status], [data-tori] [role=status]") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const still = document.hidden || !!document.querySelector("dialog[open], [popover][role=status]") || matchMedia("(prefers-reduced-motion: reduce)").matches;
       const others = latest.current.filter((one) => one.id !== last);
       const one = still ? undefined : pick(others.length ? others : latest.current);
       if (!one) return later();

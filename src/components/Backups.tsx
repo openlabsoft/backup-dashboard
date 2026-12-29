@@ -6,7 +6,6 @@ import styles from "./Backups.module.css";
 import { type Checked, Checkup, Faults, Todo } from "./Checkup";
 import { Heading, Info, Switch } from "./Card";
 import { check } from "./check";
-import Garden from "./Garden";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import { ask, Unreachable } from "./ask";
@@ -24,11 +23,9 @@ import Progress, { Brief, News } from "./Progress";
 import Queue from "./Queue";
 import Remove from "./Remove";
 import Restore from "./Restore";
-import { tori } from "./fairy";
 import Title from "./Title";
 import Stay from "./Stay";
 import Together from "./Together";
-import Tori from "./Tori";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
 import Where, { type Place } from "./Where";
@@ -136,7 +133,6 @@ export default function Backups() {
   const [checks, setChecks] = useState<Record<string, Checked>>({});
   const onChecked = useCallback((id: string, checked: Checked) => {
     setChecks((all) => ({ ...all, [id]: checked }));
-    tori.checked(id, checked.problems ?? []);
   }, []);
 
   // Something was pressed on a card that still has empty settings.
@@ -144,7 +140,6 @@ export default function Backups() {
   function needsSettings(job: JobView, what: string) {
     const text = `설정에 빈칸이 있어서 ${what} 수 없음`;
     setHint({ id: job.id, text, draft: true });
-    tori.hint(document.querySelector(`[id="${job.id}"] [data-settings]`));
   }
   // Shows a folder of a backup in a window on this PC.
   async function openPlace(job: JobView, which: Place) {
@@ -268,7 +263,6 @@ export default function Backups() {
               </>}
               {here && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
               {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={() => remove(job.id)} />}
-              <Garden job={job.id} />
             </li>
           );
         })}
@@ -278,7 +272,6 @@ export default function Backups() {
       {showProcess && <Process job={showProcess} onClose={() => setShowProcess(null)} />}
     </main>
     {tour.length > 0 && <Tour key={tour.join()} names={tour} onClose={() => setTour([])} />}
-    {jobs && <Tori jobs={jobs} problem={updating ? "" : problem} />}
     </>
   );
 }
