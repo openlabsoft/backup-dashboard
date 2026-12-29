@@ -1,3 +1,4 @@
+import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
 import { drivesOf, placesOf } from "./places";
@@ -59,7 +60,7 @@ export function beginLogin(job: Job, at: string | undefined, port: string, fresh
   const verifier = random();
   const redirect = `http://127.0.0.1:${port}`;
   const { clientId } = job.drive;
-  shared.logins.set(state, { jobId: job.id, place: at, clientId, fresh, verifier, redirect, at: Date.now() });
+  shared.logins.set(state, { jobId: job.id, place: at, clientId, fresh, verifier, redirect, by: actor(), at: Date.now() });
   return `${SIGN_IN}?${new URLSearchParams({
     client_id: fresh?.clientId ?? clientId,
     redirect_uri: redirect,
@@ -104,7 +105,7 @@ export async function finishLogin(query: URLSearchParams) {
     // Others that used the same connection, or have the same client and none yet, use this one too.
     for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
     Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
-    addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료");
+    addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
   });
   remember(refreshToken, tokens);
 }

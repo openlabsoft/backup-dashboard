@@ -30,11 +30,11 @@ export async function loadLogin() {
   if (login && login !== saved) await update((d) => { d.login = login; });
   return isOpen();
 }
-async function change(work: (l: Login) => void, act?: string, tone: "did" | "off" = "did") {
+async function change(work: (l: Login) => void, act?: string, tone: "did" | "off" = "did", by?: string) {
   const next: Login = structuredClone(login ?? { open: true, key: randomBytes(32).toString("base64"), members: [] });
   work(next);
   await update((d) => {
-    if (act) addAct(d, null, act, tone);
+    if (act) addAct(d, null, act, tone, by);
     d.login = next;
   });
   login = next;
@@ -57,10 +57,13 @@ export const isFirst = (req: IncomingMessage) => isOwn(req) && isHere(req) && !l
 
 // This program asks itself, for a member on the PC that looks after this one: see pcs.ts. Only it knows the word, which is a new one at every start.
 export const INSIDE = { "x-backup-inside": randomBytes(32).toString("base64url") };
+function nameOf(req: IncomingMessage) {
+  try { return decodeURIComponent(String(req.headers["x-backup-by"] ?? "")).slice(0, 80); } catch { return ""; }
+}
 function fromBoss(req: IncomingMessage): Member | undefined {
   const level = ORDER.find((one) => one === req.headers["x-backup-level"]);
   if (!level || !isHere(req) || !same(Buffer.from(String(req.headers["x-backup-inside"])), Buffer.from(INSIDE["x-backup-inside"]))) return undefined;
-  return { id: "", name: "", salt: "", hash: "", level, at: "" };
+  return { id: "", name: nameOf(req), salt: "", hash: "", level, at: "" };
 }
 
 // Who asks, once let in.
@@ -137,7 +140,7 @@ export async function signUp(req: IncomingMessage, body: Record<string, unknown>
   if (login?.members.some((m) => alike(m.name, name))) throw new Error("이미 있는 아이디");
   if ((login?.members.length ?? 0) >= MOST) throw new Error("가입 인원 초과");
   const id = randomUUID();
-  await change((l) => l.members.push({ id, name, ...made, level: first ? "admin" : "view", ...(!first && { waits: true }), at: new Date().toISOString() }), first ? "관리자 등록" : `${name} 가입 신청`);
+  await change((l) => l.members.push({ id, name, ...made, level: first ? "admin" : "view", ...(!first && { waits: true }), at: new Date().toISOString() }), first ? "관리자 등록" : `${name} 가입 신청`, "did", name);
   // Notices start in the language the dashboard was set up in.
   const { language } = body;
   if (first && typeof language === "string" && /^[a-zA-Z-]{2,8}$/.test(language)) await update((d) => { (d.notify ??= {}).language ??= language; });
@@ -202,14 +205,14 @@ export async function removeKey(req: IncomingMessage, id: string) {
   if (!found) throw new Error("없는 API 키");
   await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} MCP API 키 삭제 (${found.name})`, "off");
 }
-// What the key in a request may do: undefined when there is no such key, or its member was taken out.
-export function keyLevel(req: IncomingMessage): "view" | "edit" | undefined {
+// What the key in a request may do, and whose it is: undefined when there is no such key, or its member was taken out.
+export function keyOf(req: IncomingMessage): { level: "view" | "edit"; by: string } | undefined {
   const [, key] = /^Bearer\s+(bd_[\w-]{20,100})$/i.exec(req.headers.authorization ?? "") ?? [];
   if (!key || !login || !isOwn(req) || !(isHere(req) || login.open)) return undefined;
   const hash = Buffer.from(keyHash(key));
   const found = login.keys?.find((k) => same(Buffer.from(k.hash), hash));
   const who = found && login.members.find((m) => m.id === found.member && !m.waits);
-  return who && (found.level === "edit" && atLeast(who, "edit") ? "edit" : "view");
+  return who && { level: found.level === "edit" && atLeast(who, "edit") ? "edit" : "view", by: `${who.name} · ${found.name}` };
 }
 
 // reset-login.bat leaves this file for an administrator who forgot the password: only someone at this PC can.

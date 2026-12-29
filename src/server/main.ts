@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from "express";
 import type { Server } from "node:http";
 import path from "node:path";
 import "reflect-metadata";
+import { as } from "../lib/actor";
 import { atLeast, isHere, isOpen, isOwn, loadLogin, member, needs } from "../lib/login";
 import { shared } from "../lib/store";
 import { AppModule } from "./app.module";
@@ -24,18 +25,20 @@ async function main() {
     const api = req.path.toLowerCase().replace(/\/+$/, "");
     // Coming back from Kakao the browser leaves the cookie out; that has a secret of its own in the address.
     // MCP has a key of its own instead of the cookie: mcp.controller.ts looks at it.
+    let by = "";
     const free = api === "/api/mcp" || api === "/api/login" || api === "/api/signup" || (here && req.method === "GET" && api === "/api/notify/kakao");
     if (api.startsWith("/api") && !free) {
       const who = member(req);
       if (!who) return void res.status(401).json({ error: "로그인 필요" });
       if (!atLeast(who, needs(req.method, api))) return void res.status(403).json({ error: "권한 없음" });
+      by = who.name;
     }
     if (!here) {
       // Google and Kakao come back to the address of the PC itself.
       if (api.endsWith("/connect")) return void res.status(403).json({ error: "구글과 카카오 연결은 대시보드가 켜진 PC의 http://localhost 주소에서만 가능" });
     }
     if (req.path.startsWith("/api/")) res.setHeader("cache-control", "no-store");
-    next();
+    as(by, next);
   });
   app.use((req: Request, res: Response, next: NextFunction) => (isHere(req) ? void googleReturn(req, res, next) : next()));
   app.useStaticAssets(path.join(process.cwd(), "dist", "web"));

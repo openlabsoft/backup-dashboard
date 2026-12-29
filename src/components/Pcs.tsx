@@ -72,17 +72,17 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
     seen.observe(at);
     return () => seen.disconnect();
   }, [one]);
-  const checks = list.map((pc) => <label key={pc.id} title={pc.name}><input type="checkbox" checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></label>);
+  const checks = list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></div>);
   const shown = list.filter((p) => !off.includes(p.id)).length;
   return (
     <div ref={frame} className={look.pick} data-long={(long && one === null) || undefined}>
       <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
-        <option value="all">전체</option>
+        <option value="all">전체 PC</option>
         {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
       </select>
       {one === null && (long ? (
         <div className={look.list}>
-          <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 선택</b><span>{`${list.length}대 중 ${shown}대 표시`}</span></label><button type="button" aria-expanded={!folded} aria-label={folded ? "펼치기" : "접기"} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of="down" /></button></div>
+          <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><Sign of="down" /></button></div>
           <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
         </div>
       ) : checks)}

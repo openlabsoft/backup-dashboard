@@ -68,7 +68,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
             <li key={act.id}>
               <button type="button" disabled={!jobs.some((j) => j.id === act.job)} onClick={() => { setOpen(false); showCard(act.job); }}>
                 <span className={`${styles.dot} ${styles[act.tone]}`} />
-                <p><b>{act.name}</b>{act.text}</p>
+                <p><b>{act.name}</b>{act.text}{act.by !== undefined && <small className={styles.by}>{act.by || "자동"}</small>}</p>
                 <time dateTime={act.at}>{time(act.at)}</time>
               </button>
             </li>

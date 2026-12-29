@@ -5,7 +5,8 @@ import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import * as z from "zod";
 import { list } from "../lib/engine";
-import { keyLevel } from "../lib/login";
+import { keyOf } from "../lib/login";
+import { as } from "../lib/actor";
 import { speaker } from "../lib/notify-words";
 import { placesOf } from "../lib/places";
 import { cloudName, offOf, stepEntry, steps } from "../lib/steps";
@@ -99,13 +100,13 @@ const handlers = { view: createMcpHandler(() => build("view")), edit: createMcpH
 export class McpController {
   @All()
   async serve(@Req() req: Request, @Res() res: Response) {
-    const level = keyLevel(req);
-    if (!level) return void res.status(401).json({ error: "MCP API 키가 맞지 않음. 대시보드 설정의 MCP에서 새로 만들기 가능" });
+    const key = keyOf(req);
+    if (!key) return void res.status(401).json({ error: "MCP API 키가 맞지 않음. 대시보드 설정의 MCP에서 새로 만들기 가능" });
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) if (name !== "authorization" && name !== "cookie" && name !== "content-length" && typeof value === "string") headers.set(name, value);
     const gone = new AbortController();
     res.on("close", () => gone.abort());
-    const answer = await handlers[level].fetch(new globalThis.Request(`http://localhost${req.originalUrl}`, { method: req.method, headers, signal: gone.signal, ...(req.method === "POST" && { body: JSON.stringify(req.body) }) }));
+    const answer = await as(key.by, () => handlers[key.level].fetch(new globalThis.Request(`http://localhost${req.originalUrl}`, { method: req.method, headers, signal: gone.signal, ...(req.method === "POST" && { body: JSON.stringify(req.body) }) })));
     res.status(answer.status);
     answer.headers.forEach((value, name) => res.setHeader(name, value));
     if (!answer.body) return void res.end();

@@ -128,7 +128,7 @@ export type Trial = { ok: boolean; at: string; message: string; step?: StepId; s
 export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number; names?: Record<string, string>; gone?: boolean }; // names: what it is called at each of several places; gone: its files were deleted by hand; at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
 
 // One thing that happened, for the line of recent activity: what was done on the page, and how a backup ended.
-export type Act = { id: string; job: string; name: string; text: string; tone: "did" | "ok" | "failed" | "off"; at: string }; // job: empty for the program itself
+export type Act = { id: string; job: string; name: string; text: string; tone: "did" | "ok" | "failed" | "off"; by?: string; at: string }; // job: empty for the program itself; by: the member who did it, or empty when the program did it by itself. None from an older version
 
 // Where the end of a backup is told. The secrets stay on this PC and are never sent to the page.
 export type KakaoWay = { on: boolean; restKey: string; clientSecret?: string; refreshToken?: string; until?: string; expired?: boolean }; // until: when the connection runs out unless it is renewed

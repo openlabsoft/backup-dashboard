@@ -38,7 +38,7 @@ async function announce(head: string) {
   if ((await read()).told === head) return;
   await save((d) => {
     d.told = head;
-    addAct(d, null, "최신 버전 있음");
+    addAct(d, null, "최신 버전 있음", "did", "");
   });
 }
 

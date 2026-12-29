@@ -68,8 +68,8 @@
 .activity > span:first-of-type::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .activity b { flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
 /* While a backup runs the colours of the edge go through it. */
-.activity > span.lit:first-of-type { background: linear-gradient(90deg, #0c6b5e, #2f6fb5, #7b55c7, #c05a24, #0c6b5e) 0 0 / 300% 100%; color: #fff; animation: through 5s linear infinite; }
-@keyframes through { to { background-position: -300% 0; } }
+.activity > span.lit:first-of-type { background: linear-gradient(90deg, #1f6fe5, #7c4fe8, #2f8df0, #1f6fe5) 0 0 / 200% 100%; color: #fff; animation: through 5s linear infinite; }
+@keyframes through { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .activity > span.lit:first-of-type { animation: none; } }
 .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .when { flex: none; padding-left: 10px; border-left: 1px solid var(--line); color: var(--soft); }
@@ -83,6 +83,7 @@
 .main .acts button:disabled { opacity: 1; }
 .main .acts button:hover:enabled { background: var(--well); }
 .acts b { margin-right: 8px; font-weight: 650; }
+.acts .by { margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.74rem; font-weight: 650; white-space: nowrap; }
 .acts p { overflow-wrap: anywhere; }
 .acts time { color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .fresh { animation: none; } }
@@ -125,11 +126,11 @@
 .job, .form { padding: 16px 20px; background: var(--panel); border-radius: 14px; box-shadow: 0 1px 2px rgb(8 40 34 / 0.06), 0 6px 20px rgb(8 40 34 / 0.05); }
 
 .job { position: relative; box-shadow: var(--lift); }
-/* A light that goes once round the whole card and on, while its backup runs: it is seen on a folded card too. */
-.round { position: absolute; inset: -3px; padding: 4px; border-radius: 17px; background: conic-gradient(from var(--light), color-mix(in srgb, var(--accent) 22%, transparent) 60%, var(--accent) 88% 96%, color-mix(in srgb, var(--accent) 22%, transparent)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; animation: light 2.6s linear infinite; }
-@property --light { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes light { to { --light: 1turn; } }
-@media (prefers-reduced-motion: reduce) { .round { animation: none; } }
+/* A light that goes round the whole card while its backup runs: it is seen on a folded card too. */
+.round { container-type: size; position: absolute; inset: -3px; padding: 4px; overflow: hidden; border-radius: 17px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.round::before { content: ""; position: absolute; left: 50%; top: 50%; width: 145cqmax; aspect-ratio: 1; background: conic-gradient(var(--live), var(--live-pale) 25%, var(--live-violet) 50%, var(--live-pale) 75%, var(--live)); translate: -50% -50%; animation: spin 5s linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .round::before { animation: none; } }
 /* A card that was just added: it pops up, then its mark does. */
 .badges { position: absolute; z-index: 2; top: -14px; left: -10px; display: flex; gap: 5px; }
 .new { padding: 3px 11px; border-radius: 99px; background: linear-gradient(120deg, #ff6b8b, #ff9a4d); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 3px 10px rgb(255 107 107 / 0.4); transform: rotate(-6deg); }
@@ -158,8 +159,8 @@
 .icon { position: relative; }
 .icon:has(.ring) { isolation: isolate; background: none; }
 .icon:has(.ring)::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--tint); }
-.ring { position: absolute; z-index: -2; inset: -5px; border-radius: 17px; background: color-mix(in srgb, var(--accent) 15%, var(--panel)); overflow: hidden; }
-.ring::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 25%, var(--accent) 97%, transparent); animation: round 1.8s linear infinite; }
+.ring { position: absolute; z-index: -2; inset: -5px; border-radius: 17px; background: var(--live-pale); overflow: hidden; }
+.ring::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 25%, var(--live) 70%, var(--live-violet) 97%, transparent); animation: round 1.8s linear infinite; }
 .ring::after { content: ""; position: absolute; inset: 2px; border-radius: 15px; background: var(--panel); }
 .now { margin-top: 12px; padding: 9px 16px 12px; border-radius: 12px; background: var(--tint); animation: arrive 0.35s ease-out; }
 .now p { color: var(--accent-strong); font-weight: 600; overflow-wrap: anywhere; }
@@ -256,10 +257,9 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .job { --py: 16px; --px: 20px; }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: calc(-1 * var(--py)) calc(-1 * var(--px)) 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
 .job:not(.wrong, .unset) .title .icon { background: var(--own); color: var(--solid); }
-/* While its backup runs, soft colours go through the band. */
-.lively { background-image: repeating-linear-gradient(100deg, transparent 0 8%, color-mix(in srgb, var(--accent) 34%, transparent) 15%, rgb(63 143 214 / 0.34) 20%, rgb(154 111 224 / 0.34) 25%, rgb(242 137 90 / 0.34) 30%, transparent 37% 50%); background-size: 200% 100%; animation: lively 12s linear infinite; }
-@keyframes lively { from { background-position: 200% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .lively { animation: none; } }
+/* While its backup runs, its band is blue and violet: see Ring.tsx. */
+.lively { position: relative; isolation: isolate; --kind: var(--live); --ok: light-dark(#1550ad, #a9cdff); --own: var(--live); --accent: var(--live); --accent-strong: light-dark(#1550ad, #a9cdff); --on-accent: var(--on-live); --running: light-dark(#1550ad, #a9cdff); --tint: color-mix(in srgb, var(--solid) 72%, transparent); --wash: var(--live); }
+.job:not(.wrong, .unset) .lively .icon { background: none; color: var(--live); }
 /* A card in one line. */
 /* Red until it works again. */
 .trouble > .title { --own: var(--failed); --kind: var(--failed); --wash-kind: var(--failed); }

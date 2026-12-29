@@ -1,3 +1,4 @@
+import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -19,7 +20,7 @@ export type Known = { key: string; list: { id: string; name: string; system: Sys
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
 type State = { jobs?: JobView[]; trash?: TrashView[]; limits?: Limits };
 type Hello = { v: number; id: string; secret: string; name: string; system: System };
-type Order = { do: number; method: string; url: string; level: Level; body?: unknown };
+type Order = { do: number; method: string; url: string; level: Level; by?: string; body?: unknown };
 
 const WAY = 2; // how the two talk; another number does not understand this one
 const HEAD = "backup-dashboard-pc:";
@@ -169,7 +170,7 @@ export function together(known: Known | undefined, own: { jobs: JobView[]; trash
 export function through(id: string, level: Level, method: string, url: string, body: unknown): Promise<{ status: number; body: unknown }> {
   const line = lines.get(id);
   if (!line) return Promise.reject(new Error("PC와 연결이 끊김"));
-  const order: Order = { do: ++orders, method, url, level, ...(body !== undefined && { body }) };
+  const order: Order = { do: ++orders, method, url, level, by: actor(), ...(body !== undefined && { body }) };
   return new Promise<{ status: number; body: unknown }>((done, no) => {
     const timer = setTimeout(() => { line.waits.delete(order.do); no(new Error("PC가 응답하지 않음")); }, PATIENCE);
     line.waits.set(order.do, { done: (answer) => { clearTimeout(timer); done(answer); }, no: (e) => { clearTimeout(timer); no(e); } });
@@ -287,7 +288,7 @@ export async function report({ jobs, trash }: State) {
 
 // What may be asked from there: what belongs to the backups. Not the members, the keys, where notices go or how the dashboard is reached.
 const MAY = /^\/api\/(jobs|check)(\/|$)/;
-async function obey(line: Sealed, { do: did, method, url, level, body }: Order) {
+async function obey(line: Sealed, { do: did, method, url, level, by, body }: Order) {
   const answer = (status: number, body: unknown) => line.say({ did, status, body });
   try {
     const base = `http://127.0.0.1:${process.env.PORT}`;
@@ -296,7 +297,7 @@ async function obey(line: Sealed, { do: did, method, url, level, body }: Order) 
     if (to.origin !== base || !MAY.test(path) || path.includes("..") || path.includes("//")) return answer(403, { error: "다른 PC에서는 사용 불가" });
     const look = method === "GET" || method === "HEAD";
     // Through the same door as everybody else: the level is looked at there.
-    const r = await fetch(to, { method, headers: { ...INSIDE, "x-backup-level": level, "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });
+    const r = await fetch(to, { method, headers: { ...INSIDE, "x-backup-level": level, "x-backup-by": encodeURIComponent(String(by ?? "")), "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });
     answer(r.status, await r.json().catch(() => null));
   } catch (e) {
     console.error("order from the other PC", e);

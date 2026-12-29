@@ -1,3 +1,4 @@
+import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { type Limits, setLimits } from "./limits";
 import type { Login } from "./login";
@@ -66,8 +67,8 @@ export function tidyActs() {
 }
 
 // The name is kept with it: the backup can be renamed or removed later.
-export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did") {
-  const act: Act = { id: randomUUID(), job: job?.id ?? "", name: job?.name || "프로그램", text, tone, at: new Date().toISOString() };
+export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did", by = actor()) {
+  const act: Act = { id: randomUUID(), job: job?.id ?? "", name: job?.name || "프로그램", text, tone, by, at: new Date().toISOString() };
   data.acts = [act, ...(data.acts ?? [])].slice(0, ACTS_KEEP);
 }
 
@@ -112,13 +113,13 @@ export async function emptyTrash() {
   if (((await read()).trash?.length ?? 0) <= TRASH_KEEP) return;
   const gone = await update((d) => {
     const old = [...(d.trash ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(TRASH_KEEP);
-    for (const { job } of old) addAct(d, job, "휴지통이 500개를 넘어 가장 오래된 것을 지움");
+    for (const { job } of old) addAct(d, job, "휴지통이 500개를 넘어 가장 오래된 것을 지움", "did", "");
     d.trash = d.trash?.filter((t) => !old.includes(t));
     return old.map((t) => t.job.id);
   });
   for (const id of gone) await removeHistory(id).catch((e) => console.error("log not removed", e));
 }
-type GoogleLogin = { jobId: string; place?: string; clientId: string; fresh?: { clientId: string; clientSecret: string }; verifier: string; redirect: string; at: number };
+type GoogleLogin = { jobId: string; place?: string; clientId: string; fresh?: { clientId: string; clientSecret: string }; verifier: string; by: string; redirect: string; at: number };
 type Kakao = { looked: number; login?: { state: string; restKey: string; at: number }; access?: { token: string; until: number } };
 type Shared = { reach?: (open: boolean) => Promise<void>; kakao: Kakao; started: number; changed?: () => void; updating?: boolean; version?: { at: number; value: Promise<Pick<VersionView, "number" | "date" | "behind" | "commits" | "error">> }; logins: Map<string, GoogleLogin>; access: Map<string, { token: string; until: number }>; lock: Promise<unknown>; queue: Promise<unknown>; active: Set<string>; runs: Map<string, Run>; probes: Map<string, { place: string; at: number; busy: boolean; value: Probe | null }>; timer?: NodeJS.Timeout };
 

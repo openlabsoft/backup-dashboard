@@ -64,7 +64,7 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
         <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={online === undefined ? look.on : `${look.on} ${look.both}`} title={pc}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && <State online={online} />}</span>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}</div>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
-      {(!job.draft || wrong) && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
+      {(!job.draft || wrong) && (short || job.status === "running" || job.status === "queued") && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
     </>
   );
 }

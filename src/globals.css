@@ -119,3 +119,9 @@ html[data-slow]::view-transition-old(*), html[data-slow]::view-transition-new(*)
 ::view-transition-image-pair(*) { overflow: clip; overflow-clip-margin: 24px; }
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; }
+
+/* What runs right now, in every theme: blue to violet. */
+:root {
+  --live: light-dark(#1f6fe5, #5ea6ff); --live-violet: light-dark(#7c4fe8, #b197ff); --live-pale: light-dark(#9cc7ff, #2c4c86); --on-live: light-dark(#ffffff, #071630);
+  --flow-1: light-dark(#d3e6ff, #1b3764); --flow-2: light-dark(#a9ccff, #274f92); --flow-3: light-dark(#d6cbff, #3d3380);
+}
