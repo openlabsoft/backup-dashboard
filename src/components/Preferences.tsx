@@ -12,7 +12,7 @@ import Popup from "./Popup";
 import Reach from "./Reach";
 import Themes from "./Themes";
 
-const PARTS = [["start", "자동 시작", "admin"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["reach", "로그인", "view"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"]] as const;
+const PARTS = [["start", "자동 시작", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"]] as const;
 
 // The settings of the dashboard itself, all in one place. What belongs to one backup is on its card.
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
