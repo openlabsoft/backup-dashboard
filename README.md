@@ -4,7 +4,7 @@
 
 ## Automatic backups of repository servers and folders
 
-Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a shared folder or nine clouds.
+Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a shared folder or nine clouds. It is a **web application that runs on Node.js**: you open it in the browser.
 
 - **Pick a time** and backups run by themselves. You see what was backed up and when, what comes next, and how far the current one is.
 - **Professional support for repository servers.** Each one is backed up the way it needs.
@@ -28,7 +28,7 @@ Backs up Perforce, SVN, Gitea, Forgejo, GitLab and ordinary folders to a disk, a
 
 ## Installation
 
-**This program runs on Node.js.** Install [Node.js and Git](#required) first.
+**A web application that runs on Node.js.** Install [Node.js and Git](#required) first.
 
 **1. Get it**
 
