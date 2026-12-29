@@ -18,8 +18,37 @@ export function hold() {
   timer = setTimeout(() => { timer = undefined; document.documentElement.style.overflowAnchor = ""; giveBack(); }, LONG);
 }
 
+// The same in a list that scrolls by itself: a point at the end of what is seen keeps it as long as it is.
+const points = new WeakMap<Element, HTMLElement>();
+function holdList(list: HTMLElement) {
+  const seen = () => list.scrollTop + list.clientHeight;
+  const point = points.get(list) ?? document.createElement("i");
+  const put = () => { point.style.cssText = `position: absolute; left: 0; top: ${Math.floor(seen()) - 1}px; width: 1px; height: 1px; pointer-events: none;`; };
+  if (getComputedStyle(list).position === "static") list.style.position = "relative";
+  list.style.overflowAnchor = "none";
+  put();
+  if (points.has(list)) return;
+  points.set(list, point);
+  list.append(point);
+  const fit = () => {
+    const end = Math.max(...[...list.children].map((part) => (part === point ? -Infinity : part.getBoundingClientRect().bottom)));
+    if (end < list.getBoundingClientRect().top + list.clientHeight) return put();
+    point.remove();
+    points.delete(list);
+    list.removeEventListener("scroll", fit);
+  };
+  list.addEventListener("scroll", fit, { passive: true });
+}
+
+function pressed({ target }: Event) {
+  hold();
+  const popup = target instanceof Element && target.closest<HTMLElement>("dialog[open]");
+  if (!popup || target === popup) return;
+  for (let at = target.parentElement; at && at !== popup; at = at.parentElement) if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY)) holdList(at);
+}
+
 // For everything that is pressed; what comes later, such as after saving, asks for it itself.
 export function still() {
-  addEventListener("click", hold, true);
-  addEventListener("change", hold, true);
+  addEventListener("click", pressed, true);
+  addEventListener("change", pressed, true);
 }
