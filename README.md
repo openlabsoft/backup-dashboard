@@ -10,7 +10,6 @@
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test
 - **Notifications:** e-mail and messenger alerts for backup failures
-- **Price:** free for personal and business use (MIT License)
 
 ## Required software
 
@@ -103,7 +102,10 @@ http://localhost:3011
 
 - [Detailed manual](docs/manual.md)
 - [Report an issue](https://github.com/openlabsoft/backup-dashboard/issues)
-- [MIT License](LICENSE)
+
+## License
+
+[MIT License](LICENSE)
 
 ---
 
