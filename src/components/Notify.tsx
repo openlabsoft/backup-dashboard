@@ -33,7 +33,7 @@ function Field({ text, example, children, ...input }: FieldProps) {
   );
 }
 
-const NAMES = { mail: "메일", kakao: "카카오톡", slack: "슬랙", discord: "디스코드", telegram: "텔레그램", teams: "팀즈", webhook: "웹훅" };
+const NAMES = { mail: "메일", slack: "슬랙", discord: "디스코드", telegram: "텔레그램", teams: "팀즈", webhook: "웹훅", kakao: "카카오톡" };
 type WayName = keyof typeof NAMES;
 
 type WayProps = { way: WayName; hidden: boolean; title: string; on: boolean; saved: boolean; about: string[]; children: React.ReactNode; more?: React.ReactNode };

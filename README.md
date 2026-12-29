@@ -189,7 +189,7 @@ Choose the place for each backup by itself.
 - **Keeps as many as you want.** Only backups this program made are ever deleted.
 - **Nine clouds.** Google Drive, Amazon S3, Microsoft Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2, without a drive letter. Buckets, regions and Google Drive folders are chosen from a list, and every place has a link that shows how to set it up.
 - **Eggs.** One for each backup that is kept. Press one to see when it was made, where it is and how big it is.
-- **Notices** by e-mail, Slack, Discord, Telegram, Microsoft Teams, KakaoTalk or any webhook.
+- **Notices** by e-mail, Slack, Discord, Telegram, Microsoft Teams, any webhook or KakaoTalk.
 - **MCP** for Claude, Codex and other programs: they set up, start and check backups for you.
 - **Members.** People sign up, and the administrator decides: look only, change settings, or also delete.
 - **Backup queue.** The next seven days with a backup in one line at the top, and everything of the next 30 days in a list. A failed backup turns red there and on its card until it works again.
