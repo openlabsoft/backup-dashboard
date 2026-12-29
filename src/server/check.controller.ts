@@ -70,7 +70,7 @@ export class CheckController {
   @HttpCode(200)
   async copies(@Body() body: { at?: unknown } = {}) {
     const all = await findCopies(folder(body.at, "폴더"), [], 3000);
-    return { git: all.filter((c) => c.kind === "git").length, svn: all.filter((c) => c.kind === "svn").length };
+    return { git: all.filter((c) => c.kind === "git").length, svn: all.filter((c) => c.kind === "svn").length, itself: all[0]?.dir === "" };
   }
 
   private async ask(body: Question): Promise<string> {

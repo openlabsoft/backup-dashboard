@@ -85,6 +85,10 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
       if (missing.length) throw new Error(`폴더는 열리지만 안에 ${missing.join(", ")} 폴더가 없습니다.`);
       return "정상입니다. custom, data 폴더가 있습니다.";
     }
+    // Only told by the test: the backups would end up in the middle of the project, and in its next commit.
+    if (use === "save" && found) for (const [mark, name] of [[".git", "깃"], [".svn", "SVN"]]) {
+      if (await fs.stat(path.join(p, mark)).then(() => true, () => false)) throw new Error(`${name} 프로젝트 폴더입니다. 백업 파일이 프로젝트에 섞이니 다른 폴더를 고르세요.`);
+    }
     if (found === null) {
       if (!(await isFolder(diskOf(p)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없습니다.");
       return "아직 없는 폴더입니다. 첫 백업 때 만듭니다.";

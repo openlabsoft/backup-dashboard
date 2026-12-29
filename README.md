@@ -10,6 +10,8 @@ Pick a time, and the dashboard takes it from there. Drop by now and then to watc
 
 **Backs up the data of repository servers, and ordinary folders.** Documents, photos, projects: any folder works as it is. Repository servers get professional support: for Perforce, SVN, Gitea, Forgejo and GitLab it also knows how each server wants to be backed up.
 
+**Updates Git and SVN folders before it backs them up.** It notices when there are some in your folder. Choose it once, and every backup fetches the latest version first. Work you have not pushed or committed yet is left alone.
+
 **Runs on Windows, macOS and Linux**, and saves to a disk, a shared folder or [nine clouds](#where-should-it-all-go), from Google Drive to Amazon S3. If something goes wrong, it tells you.
 
 **Setting it up is easy.** Perforce, Gitea and SVN on this PC are found and filled in for you, folders are picked from a list, and every field tells you right away whether it is right.
@@ -24,7 +26,7 @@ Pick a time, and the dashboard takes it from there. Drop by now and then to watc
 
 **Data it backs up**
 
-- Any ordinary folder
+- Any ordinary folder (Git and SVN folders can be updated first)
 - Perforce (Helix Core)
 - SVN (Subversion, VisualSVN Server)
 - Gitea
@@ -185,6 +187,7 @@ Choose the place for each backup by itself.
 - **Shows every step.** Boxes and arrows show what a backup does, where it is now and where it stopped. Click a box to read more.
 - **Test run.** Checks folders, free space, services, server answers and the connection to the cloud without stopping a server or saving anything.
 - **Easy settings.** Finds the servers on this PC and fills in the fields. Folders, buckets and regions are chosen from lists, and every field has a test.
+- **Git and SVN folders.** Found inside the folder you back up, and brought up to date first if you like.
 - **Schedule.** Every few days or on chosen weekdays, with retries after a failure. Missed backups are caught up.
 - **Keeps as many as you want.** Only backups this program made are ever deleted.
 - **Nine clouds.** Google Drive, Amazon S3, Microsoft Azure, OneDrive, Dropbox, NAVER Cloud, Backblaze B2, Wasabi and Cloudflare R2, without a drive letter. Buckets, regions and Google Drive folders are chosen from a list, and every place has a link that shows how to set it up.
