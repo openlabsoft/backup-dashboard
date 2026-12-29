@@ -32,7 +32,7 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string }[
   all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []), ...(job.drive?.s3
     ? [[`${cloudName(job.drive)} 연결`, "s3", job.drive.hasSecret ? JSON.stringify(job.drive.s3) : ""]] : job.drive
     ? [["클라이언트 ID와 보안 비밀", "client", job.drive.clientId], ["구글 드라이브 저장 폴더 주소", "drive", job.drive.folder]]
-    : [["저장할 위치", "save", job.dest]]) as typeof all);
+    : [["저장할 폴더", "save", job.dest]]) as typeof all);
   return all.flatMap(([text, use, value]) => (value ? [{ text, use, value }] : []));
 }
 
@@ -54,7 +54,7 @@ export function missing(job: JobView): string[] {
     ...(job.drive?.s3
       ? [[`${cloudName(job.drive)}에 저장할 곳`, job.drive.s3.bucket && (job.drive.s3.region || job.drive.s3.kind === "azure")], [`${cloudName(job.drive)}의 키`, job.drive.s3.accessKey && job.drive.hasSecret]] as [string, unknown][] : job.drive
       ? [["클라이언트 ID", job.drive.clientId], ["클라이언트 보안 비밀", job.drive.hasSecret], ["구글 드라이브 저장 폴더 주소", job.drive.folder], ...(job.drive.split ? [["압축 파일 하나당 최대 용량", job.drive.splitGb]] : [])] as [string, unknown][]
-      : [["저장할 위치", job.dest]] as [string, unknown][]),
+      : [["저장할 폴더", job.dest]] as [string, unknown][]),
     ...(job.method === "sync" && job.gone === "trash" && (!job.drive || job.drive.s3) ? [["보관할 날수", job.goneDays]] as [string, unknown][] : []),
     // These start filled in, so they can only be empty once the form was saved.
     ...(job.time === undefined ? [] : [["백업 파일 보관 개수", job.keep], ["백업 주기", job.weekdays ? job.weekdays.length : job.days], ["백업 시작 시각", job.time], ["실패하면 다시 할 간격", job.retryMinutes]] as [string, unknown][]),

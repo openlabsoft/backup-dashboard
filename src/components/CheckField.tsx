@@ -52,7 +52,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
       <div className={styles.head}>
         <label htmlFor={id}><Caption text={text} example={example} /></label>
         {children}
-        {FILES.includes(use) && <button type="button" aria-label={`${text} 고르기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>고르기</button>}
+        {FILES.includes(use) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
         {me.opens && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
         <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}>{result && "✓ "}테스트</button>
         <p className={now?.tone} role="status">{now?.text}</p>

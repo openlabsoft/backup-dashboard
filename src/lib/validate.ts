@@ -236,7 +236,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job): JobInput & { 
   const cloudFiles = onlyFiles({ type, method }) || (method === "copy" && b.upload === "files");
   const s3 = Object.hasOwn(CLOUDS, String(b.storage)) ? bucketFields(b, others, old?.drive?.s3, gaps) : undefined;
   const drive: Drive | undefined = s3 ? { s3, clientId: "", folder: signsIn(s3) ? s3.prefix || "/" : s3.bucket && [s3.bucket, s3.prefix].filter(Boolean).join("/"), ...(cloudFiles && { files: true }) } : b.storage === "drive" ? driveFields(b, gaps, others, old?.drive, cloudFiles) : undefined;
-  const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "저장할 위치"));
+  const dest = drive ? "" : fill(b.dest, "", () => folder(b.dest, "저장할 폴더"));
   const address = type === "perforce" ? text(b.address) : "";
   if (type === "perforce" && !address) gaps.found = true;
   else if (address) checkAddress(address);

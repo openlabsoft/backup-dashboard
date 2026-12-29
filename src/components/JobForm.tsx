@@ -162,7 +162,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
           {type === "perforce" && (
             <div className={styles.pair}>
               <CheckField name="address" text="서버 주소" example="예: localhost:1666" defaultValue={job.address} use="address" />
-              <ServiceField value={job.service} of="퍼포스" example={forPc("예: Perforce", me.system === "mac" ? "예: com.perforce.p4d" : "예: p4d")} />
+              <ServiceField job={job.id} type={type} value={job.service} of="퍼포스" example={forPc("예: Perforce", me.system === "mac" ? "예: com.perforce.p4d" : "예: p4d")} />
             </div>
           )}
           {type === "perforce" && <div hidden={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} example={forPc("예: C:\\Program Files\\Perforce\\Server\\p4d.exe", "예: /opt/perforce/sbin/p4d")} defaultValue={job.program} use="p4d" /></div>}
@@ -173,7 +173,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
             <>
               <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" />
               <div className={styles.pair}>
-                <ServiceField value={job.service} of="Gitea" example={forPc("예: gitea", me.system === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
+                <ServiceField job={job.id} type={type} value={job.service} of="Gitea" example={forPc("예: gitea", me.system === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
                 <CheckField name="healthUrl" text="상태 확인 주소" example="예: http://localhost:3100/api/healthz" defaultValue={job.healthUrl} use="health" />
               </div>
             </>

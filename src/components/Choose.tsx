@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { CheckUse, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
+import { Sign } from "./Icon";
 import Popup from "./Popup";
 import styles from "./Choose.module.css";
 
-type One = { value: string; text: string };
+type One = { value: string; text: string; note?: string; best?: boolean };
 
 // The way a person would: what listens to the field hears of it.
 export function fill(box: HTMLInputElement, value: string) {
@@ -16,6 +17,7 @@ export function fill(box: HTMLInputElement, value: string) {
 export function Choose({ use, into, title, job, type }: { use: CheckUse; into: string; title: string; job: string; type?: JobType }) {
   const [list, setList] = useState<One[] | null>(null);
   const [said, setSaid] = useState("");
+  const [word, setWord] = useState("");
   const [box, setBox] = useState<HTMLInputElement | null>(null);
   async function open(button: HTMLButtonElement) {
     const { form } = button;
@@ -26,6 +28,7 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
       if (!r.ok) throw new Error(answer.error);
       setBox(form!.querySelector<HTMLInputElement>(`[name="${into}"]`));
       setList(answer.choices);
+      setWord("");
       setSaid("");
     } catch (e) {
       setSaid((e as Error).message);
@@ -35,11 +38,17 @@ export function Choose({ use, into, title, job, type }: { use: CheckUse; into: s
     if (box) fill(box, value);
     setList(null);
   }
+  const plain = (s = "") => s.normalize("NFC").toLowerCase();
+  const shown = list?.filter((o) => plain(`${o.text} ${o.note}`).includes(plain(word.trim())));
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={(e) => open(e.currentTarget)}>고르기</button>
+      <button type="button" aria-haspopup="dialog" onClick={(e) => open(e.currentTarget)}>찾아보기</button>
       {said && <p className={form.failed} role="status">{said}</p>}
-      {list && <Popup title={title} sign="folder" onClose={() => setList(null)}><div className={styles.list}>{list.map(({ value, text }) => <button key={value} type="button" onClick={() => take(value)}>{text}</button>)}</div></Popup>}
+      {list && <Popup title={title} sign="folder" onClose={() => setList(null)}><div className={form.stack}>
+        {list.length > 8 && <div className={styles.bar}><label className={styles.search}><input type="search" autoFocus value={word} onChange={(e) => setWord(e.target.value)} placeholder="이름으로 검색" aria-label="이름으로 검색" /><Sign of="search" /></label></div>}
+        <div className={styles.list}>{shown!.map(({ value, text, note, best }) => <button key={value} type="button" className={best ? styles.best : undefined} onClick={() => take(value)}>{text}{best && <em>추천</em>}{note && <small data-keep>{note}</small>}</button>)}</div>
+        {!shown!.length && <p className={form.soft}>그런 이름이 없습니다.</p>}
+      </div></Popup>}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
 import styles from "./Choose.module.css";
@@ -14,26 +14,44 @@ const ABOUT: Partial<Record<JobType, string>> = {
   svn: "이 PC에서 SVN의 실행 파일과 저장소 폴더를 찾아 아래 빈칸을 채웁니다",
 };
 
+type Other = { input: HTMLInputElement; value: string; label: string };
+const plain = (path: string) => path.replace(/[\\/]+$/, "").replaceAll("/", "\\").toLowerCase();
+
 // Finds the server on this PC and fills in what is still empty. By itself when the settings were never saved.
 export function Finder({ type, now, onFilled, children }: { type: JobType; now: boolean; onFilled: () => void; children?: React.ReactNode }) {
   const [said, setSaid] = useState<{ text: string; good?: boolean } | null>(null);
   const [several, setSeveral] = useState<Found[] | null>(null);
+  const [others, setOthers] = useState<Other[]>([]); // found, but something else is typed there
   const box = useRef<HTMLDivElement>(null);
   const begun = useRef(false);
   const take = useCallback((found: Found) => {
     const inside = box.current!.closest("form")!;
     let filled = 0;
+    const differ: Other[] = [];
     for (const [name, value] of Object.entries(found.values)) {
       const input = inside.querySelector<HTMLInputElement>(`input[name="${name}"]`);
-      if (!value || !input || input.value.trim()) continue; // what somebody typed stays
+      if (!value || !input) continue;
+      const typed = input.value.trim();
+      if (typed) {
+        if (input.offsetParent && plain(typed) !== plain(value)) differ.push({ input, value, label: input.labels?.[0]?.innerText.split("\n")[0] ?? "" });
+        continue; // what somebody typed is only replaced when they say so
+      }
       fill(input, value);
       if (input.offsetParent) filled++;
     }
     setSeveral(null);
-    setSaid({ text: filled ? `이 PC에서 찾아 ${filled}칸을 채웠습니다. 맞는지 확인하세요.` : "찾았지만 아래 칸이 이미 다 차 있어서 그대로 두었습니다.", good: true });
+    setOthers(differ);
+    setSaid({ text: differ.length ? `찾은 것과 다르게 적힌 칸이 ${differ.length}개 있습니다. 적용을 누르면 찾은 것으로 바꿉니다.` : filled ? `이 PC에서 찾아 ${filled}칸을 채웠습니다. 맞는지 확인하세요.` : "찾았습니다. 이미 맞게 적혀 있습니다.", good: true });
     if (filled) onFilled();
   }, [onFilled]);
+  function replace() {
+    for (const o of others) fill(o.input, o.value);
+    setSaid({ text: `찾은 것으로 ${others.length}칸을 바꿨습니다. 저장을 누르면 끝납니다.`, good: true });
+    setOthers([]);
+    onFilled();
+  }
   const look = useCallback(async (quiet: boolean) => {
+    setOthers([]);
     if (!quiet) setSaid({ text: "찾는 중" });
     try {
       const { found } = await ask<{ found: Found[] }>("/api/check/find", "POST", { type });
@@ -53,12 +71,49 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
       <button type="button" onClick={() => look(false)}><Sign of="search" />자동으로 찾기</button>
       <p className={said?.good ? form.ok : said?.good === false ? form.failed : form.soft} role="status">{said?.text ?? ABOUT[type]}</p>
       {children}
+      {!!others.length && (
+        <div className={styles.others}>
+          <ul>{others.map((o) => <li key={o.input.name}><b>{o.label}</b><span data-keep>{o.value}</span></li>)}</ul>
+          <button type="button" className={form.primary} onClick={replace}>적용</button>
+        </div>
+      )}
       {several && <Popup title="어느 것을 백업할까요?" sign="search" onClose={() => setSeveral(null)}><div className={styles.list}>{several.map((one) => <button key={one.title} type="button" onClick={() => take(one)}>{one.title}{one.values.source && one.values.source !== one.title && <small>{one.values.source}</small>}</button>)}</div></Popup>}
     </div>
   );
 }
 
 type Here = { at: string; up: string | null; items: { name: string; path: string; folder: boolean }[] };
+
+// The folders above a path, each with its own path: D:\Git\Web is D:, Git and Web.
+function steps(at: string) {
+  const root = /^(?:\\\\[^\\]+\\[^\\]+|[A-Za-z]:|)[\\/]?/.exec(at)![0];
+  const mark = at.includes("\\") ? "\\" : "/";
+  const all = root ? [{ name: root.length > 1 ? root.replace(/[\\/]$/, "") : root, path: root }] : [];
+  let path = root.replace(/[\\/]$/, "");
+  for (const name of at.slice(root.length).split(/[\\/]/).filter(Boolean)) all.push({ name, path: path += mark + name });
+  return all;
+}
+
+// Like the address bar of a file manager: a press on a folder goes there, a press beside them makes it a field to type in.
+function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boolean> }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (line.current) line.current.scrollLeft = line.current.scrollWidth; }, [at, typed]); // the end matters most
+  if (typed !== null) return (
+    <input className={styles.address} autoFocus aria-label="주소" value={typed} spellCheck={false} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped(null)} onKeyDown={(e) => {
+      if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+      e.preventDefault();
+      e.stopPropagation(); // Esc leaves the field, not the window
+      if (e.key === "Escape") setTyped(null); else void onGo(typed.trim()).then((ok) => { if (ok) setTyped(null); });
+    }} />
+  );
+  return (
+    <div ref={line} className={styles.address} data-keep title="빈 곳을 누르면 주소를 직접 쓸 수 있습니다" onClick={(e) => { if (e.target === e.currentTarget) setTyped(at); }}>
+      <button type="button" onClick={() => onGo("")}>이 PC</button>
+      {steps(at).map((s) => <Fragment key={s.path}><i aria-hidden="true">›</i><button type="button" onClick={() => onGo(s.path)}>{s.name}</button></Fragment>)}
+    </div>
+  );
+}
 
 // Goes through the folders of the PC with the dashboard, for a field that wants one of them.
 export function Browse({ title, start, files, onPick, onClose }: { title: string; start: string; files: boolean; onPick: (path: string) => void; onClose: () => void }) {
@@ -82,14 +137,15 @@ export function Browse({ title, start, files, onPick, onClose }: { title: string
     begun.current = true;
     void go(start).then((ok) => { if (!ok) void go(""); }); // what is typed is not there (yet)
   }, [go, start]);
+  const name = steps(here?.at ?? "").at(-1)?.name ?? "이 PC";
   const shown = here?.items.filter((i) => i.name.normalize("NFC").toLowerCase().includes(word.trim().normalize("NFC").toLowerCase())) ?? [];
   return (
     <Popup title={title} sign="folder" onClose={onClose}><div className={form.stack}>
-      <div className={styles.at}>
-        <button type="button" disabled={!here || here.up === null} onClick={() => go(here!.up!)}>위로</button>
-        <b data-keep>{here?.at || "이 PC"}</b>
+      <div className={styles.bar}>
+        <button type="button" aria-label="위로" title="위로" disabled={!here || here.up === null} onClick={() => go(here!.up!)}><Sign of="up" /></button>
+        <Address at={here?.at ?? ""} onGo={go} />
+        <label className={styles.search}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder={`${name} 검색`} aria-label={`${name} 검색`} /><Sign of="search" /></label>
       </div>
-      <input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder="이름으로 찾기" aria-label="이름으로 찾기" />
       {said && <p className={form.failed} role="alert">{said}</p>}
       <div className={`${styles.list} ${styles.folders}`} data-keep>
         {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}

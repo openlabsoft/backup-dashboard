@@ -108,7 +108,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       }
       if (!job.drive) {
         await checkPlace();
-        await writable(job.dest, "저장할 위치");
+        await writable(job.dest, "저장할 폴더");
       }
       if (needsTemp(job)) {
         if (!job.tempDir) throw new Error("중간 저장 폴더가 비어 있습니다. 설정을 다시 저장하세요.");

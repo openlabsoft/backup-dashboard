@@ -1,15 +1,18 @@
 import { useState } from "react";
+import type { JobType } from "@/lib/types";
 import CheckField from "./CheckField";
+import { Choose } from "./Choose";
 import { me } from "./me";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
 
 // The Windows service name, with a button that explains what that is.
-export default function ServiceField({ value, of, example }: { value?: string; of: string; example: string }) {
+export default function ServiceField({ value, of, example, job, type }: { value?: string; of: string; example: string; job: string; type: JobType }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <CheckField name="service" text="서비스 이름" example={example} defaultValue={value} use="service">
+        <Choose use="service" into="service" title="서비스 고르기" job={job} type={type} />
         <button type="button" aria-label="서비스 이름 자세히" aria-haspopup="dialog" onClick={() => setOpen(true)}>자세히</button>
       </CheckField>
       {open && (
@@ -21,6 +24,7 @@ export default function ServiceField({ value, of, example }: { value?: string; o
               <h3>마음대로 정해도 되나요?</h3>
               <p>아니요. {of}를 서비스로 등록할 때 정해진 이름을 그대로 적어야 합니다.</p>
               <h3>어디서 확인하나요?</h3>
+              <p>찾아보기를 누르면 이 PC의 서비스가 모두 나옵니다. {of}로 보이는 것이 맨 위에 있으니 그것을 고르세요. 직접 확인하려면 이렇게 합니다.</p>
               {me.system === "windows" ? <ol>
                 <li>윈도우 시작 메뉴에서 &quot;서비스&quot;를 찾아 엽니다.</li>
                 <li>목록에서 {of}를 찾아 더블클릭합니다.</li>

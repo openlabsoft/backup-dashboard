@@ -69,6 +69,24 @@ async function macServices(wanted: RegExp): Promise<Service[]> {
 
 const services = (wanted: RegExp) => (windows ? windowsServices(wanted) : system === "mac" ? macServices(wanted) : linuxServices(wanted));
 
+// Every service of this PC, to choose one; those that look like the wanted server come first.
+export async function allServices(type: JobType): Promise<{ value: string; text: string; note?: string; best?: boolean }[]> {
+  let all: { value: string; text: string }[];
+  if (windows) {
+    const said = await ask("powershell.exe", ["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Service -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + [char]9 + $_.DisplayName }; exit 0"]);
+    all = said.split(/\r?\n/).filter((l) => l.includes("\t")).map((l) => { const [value, text] = l.split("\t"); return { value, text }; });
+  } else if (system === "mac") {
+    all = (await macServices(/./)).map(({ name }) => ({ value: name, text: name }));
+  } else {
+    const said = await ask("systemctl", ["list-units", "--type=service", "--all", "--plain", "--no-legend", "--no-pager"]);
+    all = [...said.matchAll(/^\s*(\S+)\.service\s+loaded\s+\S+\s+\S+\s+(.*)$/gm)].map(([, value, text]) => ({ value, text }));
+  }
+  if (!all.length) throw new Error("서비스 목록을 가져오지 못했습니다. 직접 넣어 주세요.");
+  const wanted = WANTED[type];
+  return all.map((s) => ({ value: s.value, text: s.text || s.value, ...(s.text !== s.value && { note: s.value }), best: !!wanted && (wanted.test(s.value) || wanted.test(s.text)) }))
+    .sort((a, b) => Number(b.best) - Number(a.best) || a.text.localeCompare(b.text));
+}
+
 // A program by its name: beside what the service runs, where it is usually put, or on the way to all programs.
 async function program(name: string, beside: string | undefined, usual: string[]) {
   const file = exe(name);

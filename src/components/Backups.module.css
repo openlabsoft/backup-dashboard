@@ -10,10 +10,13 @@
 .unfolds small { flex: none; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
 .unfolds svg { flex: none; width: 17px; height: 17px; transition: transform 0.2s; }
 .unfolds[aria-expanded="true"] svg { transform: rotate(180deg); }
+.unfolds em { display: block; margin-top: 3px; color: var(--ok, var(--accent-strong)); font-size: 0.84rem; font-style: normal; font-weight: 600; }
 .told { display: grid; gap: 18px; padding: 8px 18px 18px; line-height: 1.65; }
 .told h4 { margin-bottom: 6px; font-size: 0.96rem; }
 .told ul { display: grid; list-style: none; }
 .told li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 18px; padding: 11px 2px; border-top: 1px solid color-mix(in srgb, #e08a1e 30%, var(--line)); }
+.told li p { display: flex; gap: 10px; grid-column: 1 / -1; align-items: baseline; margin-top: 5px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
+.told li em { flex: none; color: var(--accent-strong); font-style: normal; font-weight: 700; }
 .stay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; padding: 10px 14px; border: 1.5px solid color-mix(in srgb, #e08a1e 60%, var(--line)); border-radius: 12px; background: color-mix(in srgb, #e08a1e 13%, var(--solid)); font-size: 0.88rem; }
 .stay p { flex: 1 1 260px; }
 .main .stay button { background: #a85a00; color: #fff; }

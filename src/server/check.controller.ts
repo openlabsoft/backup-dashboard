@@ -7,7 +7,7 @@ import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
-import { browse, findServers } from "../lib/find";
+import { allServices, browse, findServers } from "../lib/find";
 import type { CheckUse, JobType } from "../lib/types";
 import { checkPrefix, folder, remoteFields, bucketFields, text } from "../lib/validate";
 
@@ -22,12 +22,13 @@ export class CheckController {
     return { message: await this.ask(body) };
   }
 
-  // What can be chosen for a field, so that nobody has to type it: the buckets of the keys in the form, or the folders in Google Drive.
+  // What can be chosen for a field, so that nobody has to type it: the services of this PC, the buckets of the keys in the form, or the folders in Google Drive.
   @Post("choices")
   @HttpCode(200)
   async choices(@Body() body: Question = {}) {
     const { jobs } = await read();
     const job = jobs.find((j) => j.id === body.job);
+    if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
     if (body.use === "drive") return { choices: await driveFolders(job) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
     if (!s3.accessKey || !s3.secretKey || (!s3.region && s3.kind !== "azure")) throw new Error("키를 먼저 넣으세요.");

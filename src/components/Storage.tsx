@@ -32,7 +32,7 @@ const Guide = ({ url }: { url: string }) => <p className={styles.guide}><a href=
 
 // What a new one starts with. A plain folder needs no second copy on this PC when it goes up as it is.
 export const startsAsFiles = (job: Job) => (job.drive ? !!job.drive.files : job.type === "folder");
-export const startsOnDrive = (job: Job) => !!job.drive || (job.type === "gitea" && job.configFile === undefined);
+export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 
 const OF: Record<JobType, string> = { folder: "폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소", gitea: "Gitea 폴더", forgejo: "Forgejo", gitlab: "GitLab" };
 
@@ -117,7 +117,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
     <div className={styles.group}>
       <h3>어디에 저장할까요?</h3>
       <Locked />
-      <label>저장 방법
+      <label>백업 파일 저장 위치
         <select name="storage" value={storage} onChange={(e) => { setStorage(e.target.value); onDrive(e.target.value); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
@@ -125,7 +125,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         </select>
       </label>
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text="저장할 위치" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text="저장할 폴더" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
       <div className={styles.fields} hidden={!drive} ref={box}>
         <Guide url={GOOGLE_GUIDE} />
@@ -153,7 +153,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
           <div className={styles.head}><label htmlFor="s3-secret"><Caption text={asks.secret} example={kept && job.drive?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "저장한 뒤에는 다시 보이지 않음"} /></label><Source url={asks.url} of={asks.secret} word="키 만드는 곳" /></div>
           <input id="s3-secret" name="s3SecretKey" placeholder={kept && job.drive?.hasSecret ? "•".repeat(35) : undefined} className={styles.secret} autoComplete="off" spellCheck={false} />
         </div>}
-        {asks.bucket && <CheckField text={asks.bucket} example="고르기를 누르면 만들어 둔 것이 나옴" name="s3Bucket" defaultValue={kept?.bucket} use="s3" job={job.id} autoComplete="off" spellCheck={false}><Choose use="s3" into="s3Bucket" title={asks.bucket} job={job.id} /></CheckField>}
+        {asks.bucket && <CheckField text={asks.bucket} example="찾아보기를 누르면 만들어 둔 것이 나옴" name="s3Bucket" defaultValue={kept?.bucket} use="s3" job={job.id} autoComplete="off" spellCheck={false}><Choose use="s3" into="s3Bucket" title={asks.bucket} job={job.id} /></CheckField>}
         {(kind === "onedrive" || kind === "dropbox") ? <>
           <SignAt job={job} kind={kind} connection={connection} />
           <CheckField text="안에 만들 폴더" example="비워 두면 맨 위에 저장. 없으면 저절로 만듦" name="s3Prefix" defaultValue={kept ? kept.prefix : "backup"} use="s3" job={job.id} stamp={connection} autoComplete="off" spellCheck={false} />
