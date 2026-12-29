@@ -406,7 +406,7 @@
  "볼륨과 폴더, 컨테이너 설정": "Volumes, folders and settings of the container",
  "용량 클 수 있음": "Can be big",
  "있음": "is there",
- "제외할 폴더 ({0} / 최대 {1}개)": "Folders to leave out ({0} of up to {1})",
+ "제외할 폴더 ({0}/{1})": "Folders to leave out ({0}/{1})",
  "자주 쓰는 것": "Often used",
  "예: .git": "For example .git",
  "지금 백업": "Back up now",
