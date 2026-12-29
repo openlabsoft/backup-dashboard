@@ -63,7 +63,7 @@ export function Heading({ job, checked, short }: { job: JobView; checked?: Check
         {job.name && job.name !== TYPE_NAME[job.type] && <p className={styles.soft}>{TYPE_NAME[job.type]}</p>}
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
-      {!job.draft && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "시험 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
+      {!job.draft && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
     </>
   );
 }

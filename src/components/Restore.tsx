@@ -57,7 +57,7 @@ export default function Restore({ job, onClose }: { job: Job; onClose: () => voi
     : job.drive?.split ? ["구글 드라이브에서 번호가 붙은 파일(.001, .002 …)을 모두 한 폴더에 내려받기", "명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙이기"]
     : job.drive ? ["구글 드라이브의 저장 폴더에서 되살릴 날짜의 파일 내려받기"] : [];
   // A folder that went up as one file has to be unpacked first.
-  const packed = job.drive && !job.drive.files && job.method === "copy" ? ["받은 파일의 압축 풀기"] : [];
+  const packed = job.drive && !job.drive.files && (job.method === "copy" || job.type === "svn" || (job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint")) ? ["받은 파일의 압축 풀기"] : [];
   const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더 열기. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있음", job.drive!.s3 ? "원본에서 지운 파일은 옆에 있는 이름이 \"지운 파일\"로 끝나는 폴더에 날짜별로 있음" : "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 복구 가능").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
   const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace("명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 이름.zip 처럼 번호 순서대로 모두 이어 붙이기", "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서")));
   return (

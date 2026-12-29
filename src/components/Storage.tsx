@@ -40,13 +40,12 @@ export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts w
 const OF: Record<JobType, string> = { folder: "폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소", gitea: "Gitea 폴더", forgejo: "Forgejo", gitlab: "GitLab" };
 
 // What arrives in Drive, for each kind and way of backing up and of uploading. The rest of the page only names them.
-const file = (type: JobType, method: string) => (type === "forgejo" ? "Forgejo가 만든 압축 파일(.zip)을" : method === "dump" ? "Gitea가 만든 압축 파일(.zip)을" : method === "copy" ? `${OF[type]} 전체를 압축하지 않고 .zip 파일로 묶어서, 그 파일을` : `${OF[type]} 전체를 압축한 .zip 파일을`);
-const inside = (type: JobType, method: string) => (type === "gitlab" ? "GitLab이 만든 백업 파일과, 설정과 비밀키 파일을 날짜 폴더 하나에 넣어 올림"
-  : type === "svn" ? (method === "dump" ? "저장소마다 만든 덤프 파일과 설정을 날짜 폴더 하나에 넣어 올림" : "저장소를 모두 날짜 폴더 하나에 넣어, 있는 그대로 올림")
-  : method === "checkpoint" ? "체크포인트 파일과 서버 파일을 날짜 폴더 하나에 넣어, 있는 그대로 올림" : `${OF[type]}를 압축하거나 묶지 않고, 폴더와 파일을 있는 그대로 하나씩 올림`);
-const NAMES: Record<string, string> = { whole: "통으로 올리기", split: "분할해서 올리기", files: "폴더 그대로 올리기" };
-const WAYS: Record<string, string> = { whole: "통으로 올리기 (.zip 파일 하나)", split: "분할해서 올리기 (.zip 파일을 여러 개로 나눔)", files: "폴더 그대로 올리기" };
-const ONLY: Record<string, string> = { whole: ".zip 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
+const file = (type: JobType, method: string) => (method === "checkpoint" ? "체크포인트 파일과 서버 파일을 압축한 .zip 파일을" : type === "forgejo" ? "Forgejo가 만든 압축 파일(.zip)을" : type === "svn" ? "저장소마다 만든 덤프 파일과 설정을 .zip 파일 하나로 묶어서, 그 파일을" : method === "dump" ? "Gitea가 만든 압축 파일(.zip)을" : method === "copy" ? `${OF[type]} 전체를 압축하지 않고 .zip 파일로 묶어서, 그 파일을` : `${OF[type]} 전체를 압축한 .zip 파일을`);
+const inside = (type: JobType) => (type === "gitlab" ? "GitLab이 만든 백업 파일과, 설정과 비밀키 파일을 날짜 폴더 하나에 넣어 올림"
+  : type === "svn" ? "저장소를 모두 날짜 폴더 하나에 넣어, 있는 그대로 올림"
+  : `${OF[type]}를 압축하거나 묶지 않고, 폴더와 파일을 있는 그대로 하나씩 올림`);
+const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP 파일 분할", files: "폴더 그대로 올리기" };
+const ONLY: Record<string, string> = { whole: "ZIP 파일 하나로 올림", files: "폴더가 있는 상태 그대로 올림" };
 function explain(type: JobType, method: string, upload: string, bucket = false): string[] {
   const direct = type === "folder" ? ["이 PC에 사본을 만들지 않고 원본에서 바로 올림. 올리는 동안 내용이 계속 바뀌는 파일이 있으면 실패할 수 있음"] : [];
   if (method === "sync") return [
@@ -57,7 +56,7 @@ function explain(type: JobType, method: string, upload: string, bucket = false):
     bucket ? "중간에 멈추면 다음 백업 때 이어서 올림" : "올리는 동안에는 이름 앞에 \"(올리는 중)\" 표시. 중간에 멈추면 다음 백업 때 이어서 올림",
   ];
   if (upload === "files") return [
-    inside(type, method),
+    inside(type),
     ...direct,
     "드라이브에는 폴더로 표시. 안에 있는 파일 하나만 열거나 받는 것도 가능",
     bucket ? "파일이 수천 개면 처음 올릴 때 오래 걸림. 두 번째부터는 바뀐 파일만 올리고, 나머지는 저장소 안에서 복사해서 빠름" : "파일이 수천 개면 처음 올릴 때 오래 걸림. 보관 개수가 찬 뒤에는 가장 오래된 백업에서 바뀐 파일만 새로 올려 빨라짐",
@@ -173,7 +172,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
               {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
             </select>
           </label>
-          <About title={`${NAMES[upload]}란?`}>
+          <About title={`${WAYS[upload]}란?`}>
             <ul>{explain(type, method, upload, !!kind).map((line) => <li key={line}>{inCloud(line, cloud)}</li>)}</ul>
           </About>
         </>}

@@ -13,7 +13,7 @@ import { fetchLatest } from "./latest";
 import { answers, checkPerforce } from "./perforce";
 import { lookPower, remoteAnswers, testRemote } from "./remote";
 import { unixMay } from "./services";
-import { needsTemp, steps } from "./steps";
+import { needsTemp, packsTwice, steps } from "./steps";
 import { findRepos } from "./svn";
 import type { Job, StepId } from "./types";
 import { isRemote } from "./validate";
@@ -89,7 +89,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
   };
   const whole = async (packed: boolean) => {
     const { size, files } = await measure(job, !server && job.type !== "svn");
-    if (!known.full) await room(size, !packed);
+    if (!known.full) await room(packsTwice(job) ? size * 2 : size, !packed && !packsTwice(job));
     notes.push(`원본은 파일 ${files.toLocaleString("ko-KR")}개, ${gb(size)}`);
   };
   const program = async (args: string[], what: string) => {
@@ -119,7 +119,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       }
     },
     pre: () => whole(false),
-    zip: () => whole(job.method === "zip"),
+    ...(!packsTwice(job) && { zip: () => whole(job.method === "zip") }),
     ...(!server && { copy: () => whole(false) }),
     off: async () => {
       if (isRemote(job.type)) return lookPower(job);

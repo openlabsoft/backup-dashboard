@@ -41,7 +41,9 @@ const whileOff = (server: string, work: Step[], answers = true): Step[] => [
 type Kind = Pick<Job, "type" | "method">;
 const checkpoints = ({ type, method }: Kind) => type === "perforce" && (method ?? "checkpoint") === "checkpoint";
 // In Google Drive: what is more than one file by nature stays one folder there for each backup.
-export const onlyFiles = (job: Kind) => job.type === "gitlab" || job.type === "svn" || job.method === "sync" || checkpoints(job);
+export const onlyFiles = (job: Kind) => job.type === "gitlab" || (job.type === "svn" && job.method !== "dump") || job.method === "sync";
+// Several files that go up as one: they are made first and packed then, so there is room needed for both.
+export const packsTwice = (job: Kind & { drive?: { files?: boolean } }) => !!job.drive && !job.drive.files && (checkpoints(job) || (job.type === "svn" && job.method === "dump"));
 // Whether it is made on this PC first. A plain folder goes up from where it is.
 export const needsTemp = (job: Kind & { drive?: { files?: boolean } }) => (job.drive ? !(job.type === "folder" && job.drive.files) : job.type === "gitea" && (job.method ?? "dump") === "dump");
 
@@ -80,7 +82,7 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
     const zip: Step = { id: "zip", name: "폴더 압축", short: "파일 하나로", about: `${server} 폴더 전체를 ${drive ? "중간 저장 폴더에 묶음 파일" : "저장할 위치에 압축 파일"} 하나로 만듦`, long: true };
     const folder = method === "copy" || sync;
     if (drive) {
-      if (checkpoints(job)) return [look, pre("중간 저장 폴더"), ...whileOff(server, [checkpoint, rest]), CHECKPOINT_TEST, ...uploadFolder];
+      if (checkpoints(job)) return [look, pre("중간 저장 폴더"), ...whileOff(server, [checkpoint, rest]), CHECKPOINT_TEST, ...(drive.files ? uploadFolder : [{ id: "zip", name: "폴더 압축", short: "파일 하나로", about: "체크포인트와 서버 파일을 중간 저장 폴더에 ZIP 파일 하나로 압축", long: true }, { ...VERIFY_ZIP, id: "compare" }, ...UPLOAD_ZIP] as Step[])];
       if (folder && drive.files) return [look, pre("중간 저장 폴더"), ...whileOff(server, [rest]), ...uploadFolder];
       if (folder || method === "zip") return [look, ...whileOff(server, [zip]), VERIFY_ZIP, ...UPLOAD_ZIP];
     }
@@ -113,7 +115,8 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   if (type === "folder" && drive?.files) return [look, same, ...uploadFolder];
   if (type === "svn") {
     const off = (step: Step) => (job.service ? whileOff("SVN", [step], false) : [step]);
-    if (method === "dump") return [look, drive ? same : diff, ...off({ id: "dump", name: "덤프 만들기", short: "저장소마다 하나", about: "svnadmin dump로 저장소마다 압축된 덤프 파일을 하나씩 만듦. 저장소 설정과 계정, 권한 파일도 옆에 복사", long: true }), ...(drive ? uploadFolder : [OLD, SIZE])];
+    if (method === "dump") return [look, drive ? same : diff, ...off({ id: "dump", name: "덤프 만들기", short: "저장소마다 하나", about: "svnadmin dump로 저장소마다 압축된 덤프 파일을 하나씩 만듦. 저장소 설정과 계정, 권한 파일도 옆에 복사", long: true }),
+      ...(!drive ? [OLD, SIZE] : drive.files ? uploadFolder : [{ id: "zip", name: "파일 하나로 묶기", short: "ZIP 파일로", about: "덤프 파일과 설정을 중간 저장 폴더에 ZIP 파일 하나로 묶음", long: true }, VERIFY_ZIP, ...UPLOAD_ZIP] as Step[])];
     return [look, drive ? same : diff,
       ...off({ id: "copy", name: "저장소 복사", short: "하나씩", about: `svnadmin hotcopy로 저장소를 하나씩 복사. 이미 있는 기록은 건너뜀. ${drive ? "중간 저장 폴더에 복사" : sync ? goneAbout : "보관 개수가 차 있으면 가장 오래된 백업을 새 내용으로 바꿈"} 계정과 권한 파일도 복사`, long: true }),
       { id: "verify", name: "저장소 검사", short: "깨진 곳 찾기", about: "복사한 저장소가 깨지지 않았는지 svnadmin verify로 확인", long: true },

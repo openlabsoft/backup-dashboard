@@ -201,13 +201,13 @@ export function tryOut(id: string): boolean {
         };
         return rehearse(mine, { size: state[id]?.size, get full() { return full; } }, place, phase, (step) => void (current.progress.skipped = [...current.progress.skipped!, step]));
       });
-      await end({ ok: true, at: new Date().toISOString(), message }, `시험 백업 통과 · ${message}`, "ok");
+      await end({ ok: true, at: new Date().toISOString(), message }, `백업 테스트 통과 · ${message}`, "ok");
     } catch (e) {
-      if (isCancel(e)) return void (await end(null, "시험 백업을 취소함", "off"));
+      if (isCancel(e)) return void (await end(null, "백업 테스트를 취소함", "off"));
       console.error("trial failed", id, e);
       const { step, skipped } = current.progress;
       const { message } = e as Error;
-      await end({ ok: false, at: new Date().toISOString(), message, step, skipped }, `시험 백업 실패 · ${job && stepText(stepEntry(steps(job), step))}에서 멈춤 · ${message}`, "failed");
+      await end({ ok: false, at: new Date().toISOString(), message, step, skipped }, `백업 테스트 실패 · ${job && stepText(stepEntry(steps(job), step))}에서 멈춤 · ${message}`, "failed");
     } finally {
       shared.active.delete(id);
       shared.runs.delete(id);
@@ -237,7 +237,7 @@ export async function list(): Promise<JobView[]> {
       ...job,
       prefix: names.get(job.id),
       ...judge(job, s, due, seen),
-      ...(run?.trial && (run.begun ? { status: "running" as const, detail: `${steps(job).find((one) => one.id === run.progress.step)?.name ?? ""} (시험)` } : { status: "queued" as const, detail: "" })),
+      ...(run?.trial && (run.begun ? { status: "running" as const, detail: `${steps(job).find((one) => one.id === run.progress.step)?.name ?? ""} (테스트)` } : { status: "queued" as const, detail: "" })),
       next: due === null ? null : new Date(due || Date.now()).toISOString(),
       calm: !job.draft && !run?.begun && Date.now() < quietUntil() ? new Date(quietUntil()).toISOString() : null,
       lastSuccess: s?.lastSuccess ?? null,

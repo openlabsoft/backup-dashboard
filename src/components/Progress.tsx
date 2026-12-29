@@ -42,7 +42,7 @@ function Running({ job, now }: { job: JobView; now: Now }) {
   const stopped = now.stopped ? list.findIndex((s) => s.id === now.stopped) : -1;
   return (
     <div className={styles.now} data-now data-keep>
-      <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>시험 백업 · 저장하지 않음</span>}</p>
+      <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트 · 저장하지 않음</span>}</p>
       <div className={styles.whole} role="progressbar" aria-label="백업 진행" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
       <p className={styles.times}><span>{took(Math.max(0, at - now.began))}째 하는 중</span>{!job.trying && stopped < 0 && left !== null && <span>{about(left)} (지난 백업 기준)</span>}</p>
       <Fold open={show.steps}><Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} /></Fold>
@@ -151,23 +151,23 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   } else if (job.progress) {
     // The box of the running backup says it all.
   } else if (left > 0 && (job.status === "queued" || job.next === job.calm)) { // only when one really begins then
-    const booked = job.status === "queued", what = job.trying ? "시험 백업" : "백업";
+    const booked = job.status === "queued", what = job.trying ? "백업 테스트" : "백업";
     tone = styles.running;
     text = <><b>{booked ? `${left}초 뒤 ${what} 시작` : `${left}초 뒤 백업 시작`}</b> <span className={styles.soft}>{booked ? "예약됨. \"취소\"로 중지 가능"
       : "꺼져 있는 동안 놓친 백업. 자동 실행"}</span></>;
   } else if (job.status === "queued") {
     // It says so at the name.
   } else if (trial?.ok) {
-    text = <><b className={styles.ok}>✓ 시험 백업 통과</b> {trial.message}</>;
+    text = <><b className={styles.ok}>✓ 백업 테스트 통과</b> {trial.message}</>;
     at = trial.at;
   } else if (stopped >= 0) {
     const list = steps(job);
     tone = styles.failed;
-    text = <><b>{trial && "시험 백업: "}{list.length}단계 중 <b>{stopped + 1}단계</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> · {trial?.message ?? last?.message ?? job.detail}</>;
+    text = <><b>{trial && "백업 테스트: "}{list.length}단계 중 <b>{stopped + 1}단계</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> · {trial?.message ?? last?.message ?? job.detail}</>;
     at = trial?.at ?? last?.at;
   } else if (trial) { // before its first step
     tone = styles.failed;
-    text = <><b>시험 백업 실패</b> · {trial.message}</>;
+    text = <><b>백업 테스트 실패</b> · {trial.message}</>;
     at = trial.at;
   } else if (isFirst(job) && !job.detail) {
     text = <b>{`설정 완료. ${job.next ? `첫 백업 ${time(job.next)}` : "자동 백업 꺼짐"}`}</b>;

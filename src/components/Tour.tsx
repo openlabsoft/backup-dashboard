@@ -20,7 +20,7 @@ export const TOURS = {
   ],
   card: [
     { at: "settings", no: 1, title: "설정 입력", text: "백업할 대상과 저장할 위치. 칸 옆의 테스트로 값 확인" },
-    { at: "try", no: 2, title: "시험 백업", text: "저장 없이 모든 단계의 동작만 확인. 서버도 끄지 않음" },
+    { at: "try", no: 2, title: "백업 테스트", text: "저장 없이 모든 단계의 동작만 확인. 서버도 끄지 않음" },
     { at: "run", no: 3, title: "지금 백업", text: "바로 백업. 정한 시각에는 자동 백업" },
     { at: "steps", title: "백업 진행 순서", text: "백업은 이 순서대로 진행. 칸을 누르면 설명 표시" },
     { at: "queue", title: "백업 큐", text: "앞으로 할 백업의 날짜와 시각. 실패한 것은 빨간색" },

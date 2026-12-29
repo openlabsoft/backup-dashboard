@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
-import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
+import { FIRST, folderName, givenName, needsTemp, onlyFiles, packsTwice } from "@/lib/steps";
 import CheckField from "./CheckField";
 import { check } from "./check";
 import { fill } from "./Choose";
@@ -175,7 +175,7 @@ export default function JobForm({ job, lender, connection, locked, onClose, onSa
                 <li>폴더가 없으면 백업을 시작할 때 자동 생성. 없는 드라이브는 생성 불가</li>
                 <li>실패하거나 취소해도 삭제. 백업 중에 PC가 꺼져서 남은 것은 다음 백업을 시작할 때 삭제</li>
                 <li>이 프로그램이 만든 것만 삭제. 폴더와 안에 있던 다른 파일, 원본은 유지</li>
-                <li>백업 하나가 통째로 들어갈 빈 공간 필요</li>
+                <li>{packsTwice({ type, method: method as Job["method"], drive: drive ? { files: asFiles } : undefined }) ? "백업 두 개가 들어갈 빈 공간 필요" : "백업 하나가 통째로 들어갈 빈 공간 필요"}</li>
               </ul>
             </About>
           </div>

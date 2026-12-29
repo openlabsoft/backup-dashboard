@@ -9,7 +9,7 @@ import { saveFolderToDrive } from "./drive-folder";
 import { type Done, fillForgejo, fillGitlab, fillPerforce, fillServer, type Mark, type Phase, svnOff, whileOff, zipStamp } from "./fill";
 import { cloudStart } from "./filename";
 import { backupGitea, inTemp } from "./gitea";
-import { cloudName, needsTemp } from "./steps";
+import { cloudName, needsTemp, packsTwice } from "./steps";
 import { read } from "./store";
 import { dump, findRepos, hotcopy } from "./svn";
 import { MIRROR } from "./sync";
@@ -72,6 +72,15 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark): Promise<Done
     }
     const zip = path.join(own, "backup.zip");
     if (type === "forgejo") await fillForgejo(job, zip, phase, mark);
+    else if (packsTwice(job)) {
+      await fs.mkdir(work);
+      await (type === "svn" ? dump(job.program, job.source, work, phase, svnOff(job, phase, mark)) : fillPerforce(job, work, phase, mark));
+      await phase("zip");
+      const count = await zipFolder(work, zip, [], type === "perforce"); // the dumps of SVN are compressed already
+      await phase(type === "svn" ? "verify" : "compare"); // the checkpoint was the one that was verified
+      await readZip(zip, { count });
+      await fs.rm(work, { recursive: true, force: true, maxRetries: 3 });
+    }
     else {
       let count = 0;
       const make = async () => {
