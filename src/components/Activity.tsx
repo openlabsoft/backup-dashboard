@@ -51,7 +51,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
   const running = jobs.find((j) => j.status === "running");
   const last = acts[0];
   const name = running ? nameOf(running) : last?.name;
-  const what = running ? `백업 중 · ${running.detail}` : last?.text ?? "아직 활동이 없음";
+  const what = running ? `백업 중 · ${running.detail}` : last?.text ?? "활동 없음";
   const tone = running ? `${styles.running} ${styles.busy}` : last ? styles[last.tone] : styles.off;
   return (
     <div className={styles.recent} ref={box}>

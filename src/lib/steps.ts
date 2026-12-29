@@ -108,7 +108,7 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   const diff: Step = { id: "diff", name: "바뀐 것 확인", short: "지난번과 비교", about: sync && type === "folder" ? "원본과 \"동기화\" 폴더를 비교. 날짜별로 만들지 않고 폴더 하나만 둠" : "지난 백업 뒤로 바뀐 것이 없으면 여기서 종료" };
   if (type === "folder" && job.latest) {
     const [first, ...rest] = stepsOf({ ...job, latest: undefined });
-    return [first, { id: "latest", name: "깃, SVN 최신으로", short: "새로 올라온 것 받기", about: "폴더 안의 깃과 SVN 작업 폴더를 최신으로 받음. 아직 올리지 않은 작업이 있거나 받을 수 없는 곳은 건드리지 않고 있는 그대로 백업함", long: true }, ...rest];
+    return [first, { id: "latest", name: "깃, SVN 최신으로", short: "새로 올라온 것 받기", about: "폴더 안의 깃과 SVN 작업 폴더를 최신으로 받음. 올리지 않은 작업이 있거나 받을 수 없는 곳은 건드리지 않고 있는 그대로 백업함", long: true }, ...rest];
   }
   if (type === "folder" && drive?.files) return [look, same, ...uploadFolder];
   if (type === "svn") {

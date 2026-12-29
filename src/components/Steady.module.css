@@ -1,0 +1,3 @@
+.steady { display: inline-grid; justify-items: center; }
+.steady > span { grid-area: 1 / 1; }
+.steady > [data-now="false"] { visibility: hidden; }

@@ -25,7 +25,7 @@ export default function Latest({ saved, at }: { saved: boolean; at: string }) {
       <p><b>{itself ? (git ? "깃 폴더 감지" : "SVN 폴더 감지") : git && svn ? `하위 깃 폴더 ${git}개, SVN 폴더 ${svn}개 감지` : git ? `하위 깃 폴더 ${git}개 감지` : svn ? `하위 SVN 폴더 ${svn}개 감지` : "깃, SVN 폴더"}</b>{(git || svn) ? " " + "추가 지원 기능: 최신으로 받고 백업" : null}</p>
       <div className={styles.ways} role="radiogroup" aria-label="깃, SVN 폴더">
         <Card group="latest" value="no" name="그대로 백업" about="지금 있는 그대로 백업" can checked={on === "no"} onPick={() => setOn("no")} />
-        <Card group="latest" value="yes" name="최신으로 받고 백업" about="백업할 때마다 먼저 최신으로 받음. 아직 올리지 않은 작업이 있거나 받을 수 없는 곳은 그대로 백업" can checked={on === "yes"} onPick={() => setOn("yes")} />
+        <Card group="latest" value="yes" name="최신으로 받고 백업" about="백업할 때마다 먼저 최신으로 받음. 올리지 않은 작업이 있거나 받을 수 없는 곳은 그대로 백업" can checked={on === "yes"} onPick={() => setOn("yes")} />
       </div>
     </div>
   );

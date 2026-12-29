@@ -6,6 +6,7 @@ import { fill } from "./Choose";
 import { Browse } from "./Finder";
 import { me } from "./me";
 import styles from "./Backups.module.css";
+import Steady from "./Steady";
 
 type Props = {
   text: string;
@@ -54,7 +55,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
         {children}
         {FILES.includes(use) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
         {me.opens && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
-        <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}>{result && "✓ "}테스트</button>
+        <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
         <p className={now?.tone} role="status">{now?.text}</p>
       </div>
       {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} make={use === "save"} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void ask(false); }} />}

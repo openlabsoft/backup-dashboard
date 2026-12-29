@@ -81,12 +81,6 @@ export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean;
   return null;
 }
 
-// Next to the name: only that they are being tested, or that all is well. What is wrong gets a box of its own.
-export function CheckMark({ checked }: { checked?: Checked }) {
-  if (!checked?.of || checked.problems?.length) return null;
-  return checked.problems ? <p className={`${styles.checkup} ${styles.ok}`} role="status">✓ 설정 정상</p> : <p className={`${styles.checkup} ${styles.off}`} role="status">설정 점검 중</p>;
-}
-
 export function Faults({ problems, onOpen }: { problems: string[]; onOpen?: () => void }) {
   return (
     <div className={styles.faults} role="status">

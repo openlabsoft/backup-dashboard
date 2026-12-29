@@ -5,6 +5,7 @@ import { time } from "./format";
 import Icon from "./Icon";
 import { nameOf, TYPE_NAME } from "./kinds";
 import Popup from "./Popup";
+import Steady from "./Steady";
 
 const ALL = "all"; // asked about the whole trash instead of one
 
@@ -37,9 +38,9 @@ export default function Trash({ trash, onRestore, onErase, onEmpty }: { trash: T
                 <li key={one.id}>
                   <span className={styles.icon}><Icon type={one.type} /></span>
                   <div className={styles.name}><b>{nameOf(one)}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {time(one.at)}에 삭제</p></div>
-                  {sure === one.id
-                    ? <><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onErase(one.id)); }}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure("")}>취소</button></>
-                    : <><button type="button" onClick={async () => setError(await onRestore(one.id))}>되살리기</button><button type="button" className={styles.quiet} onClick={() => setSure(one.id)}>완전히 지우기</button></>}
+                  {/* The same two buttons, so that nothing moves when it asks once more. */}
+                  <button type="button" className={sure === one.id ? styles.danger : undefined} onClick={async () => { setSure(""); setError(await (sure === one.id ? onErase : onRestore)(one.id)); }}><Steady of={["되살리기", "정말 지우기"]} now={sure === one.id ? "정말 지우기" : "되살리기"} /></button>
+                  <button type="button" className={styles.quiet} onClick={() => setSure(sure === one.id ? "" : one.id)}><Steady of={["완전히 지우기", "취소"]} now={sure === one.id ? "취소" : "완전히 지우기"} /></button>
                 </li>
               ))}
             </ul>

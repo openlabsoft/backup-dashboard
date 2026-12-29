@@ -133,7 +133,7 @@ export async function remoteAnswers(r: Remote) {
     return /^true (healthy|none)$/.test((await docker(r, ["inspect", "-f", "{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}", r.container], "")).trim());
   };
   for (const end = Date.now() + START; Date.now() < end; await sleep(2000)) if (await up().catch(() => false)) return;
-  throw new Error("서버를 켰지만 아직 응답하지 않음. 서버 확인 필요");
+  throw new Error("서버를 켰지만 응답하지 않음. 서버 확인 필요");
 }
 
 type Phase = (step: StepId) => Promise<void>;

@@ -54,7 +54,7 @@ const why = (output: string) => {
   if (/ENOENT|not recognized/i.test(output)) return "프로그램 미설치";
   if (/authentication|could not read (username|password)|permission denied|authorization|access denied|terminal prompts|E170001|E215004|403|401/i.test(output)) return "로그인 필요";
   if (/could not resolve|unable to (connect|access)|timed out|could not read from remote|E170013|E731001|E670|refused/i.test(output)) return "서버에 연결할 수 없음";
-  if (/would be overwritten|not possible to fast-forward|diverging|divergent/i.test(output)) return "아직 올리지 않은 작업 있음";
+  if (/would be overwritten|not possible to fast-forward|diverging|divergent/i.test(output)) return "올리지 않은 작업 있음";
   return output.split("\n").filter(Boolean).at(-1)?.slice(0, 160) ?? "알 수 없는 이유";
 };
 
@@ -86,7 +86,7 @@ async function svnUpdate(dir: string, only: boolean): Promise<string | null> {
   if (reach.code !== 0) return why(reach.output);
   const changed = await exec(file, ["status", "-q", "--ignore-externals", dir], { ...run, timeout: 15 * 60 * 1000 });
   if (changed.code !== 0) return why(changed.output);
-  if (/^[^X\s]/m.test(changed.output)) return "아직 올리지 않은 작업 있음"; // merging into it could leave conflicts
+  if (/^[^X\s]/m.test(changed.output)) return "올리지 않은 작업 있음"; // merging into it could leave conflicts
   if (only) return null;
   const { code, output } = await whole(file, ["update", "--quiet", "--non-interactive", "--accept", "postpone", dir], run);
   if (code === 0) return null;

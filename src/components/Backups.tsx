@@ -33,6 +33,7 @@ import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
 import Where, { type Place } from "./Where";
 import Version from "./Version";
+import Steady from "./Steady";
 
 const POP = 900; // ms, a little longer than .pop in the styles
 const BRIEF = "backup-brief";
@@ -149,7 +150,7 @@ export default function Backups() {
   async function openPlace(job: JobView, which: Place) {
     const folder = { save: job.dest, source: job.source, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true });
-    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더가 아직 없음" ? "저장 위치가 아직 없음. 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
+    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
   }
   useEffect(() => {
     if (!hint) return;
@@ -215,7 +216,7 @@ export default function Backups() {
           const bad = !busy && !!checks[job.id]?.problems?.length;
           const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping === job.id ? styles.pop : ""} ${leaving.includes(job.id) ? styles.leaving : ""}`;
           const url = `/api/jobs/${job.id}`;
-          const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => act("POST", `${url}/cancel`)}><Sign of="stop" />{job.cancel === "going" ? "취소하는 중" : "취소"}</button>;
+          const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => act("POST", `${url}/cancel`)}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
           const here = editing?.id === job.id;
           const open = here && !folding;
           const short = brief !== turned.includes(job.id) && !here && hint?.id !== job.id;
@@ -235,7 +236,7 @@ export default function Backups() {
                 {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => act("POST", `${url}/run`)}><Sign of="run" />지금 백업</button>))}
                 {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => act("PUT", url, { enabled })} />}
                 {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : show(here ? editing : job))}><Sign of="settings" />설정</button>}
-                {!here && <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>}
+                <button type="button" className={`${styles.quiet} ${styles.spread}`} disabled={here} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={() => morph(() => { setHint(null); setTurned((ids) => (ids.includes(job.id) ? ids.filter((id) => id !== job.id) : [...ids, job.id])); })}><Sign of="down" /></button>
               </div>
               {!short && <>
               {/* Everything there is to press stands here; what comes below is only to look at. */}

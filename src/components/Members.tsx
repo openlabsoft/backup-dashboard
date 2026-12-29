@@ -3,6 +3,7 @@ import type { Level, MemberView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { time } from "./format";
 import { ask } from "./ask";
+import Steady from "./Steady";
 
 const LEVELS: [Level, string][] = [["view", "보기만"], ["edit", "설정까지"], ["delete", "삭제까지"]];
 
@@ -31,7 +32,7 @@ export default function Members({ waiting }: { waiting: number }) {
             {LEVELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
           {m.waits && <button type="button" onClick={() => set(m.id, picked[m.id] ?? "view")}>수락</button>}
-          <button type="button" className={styles.quiet} onClick={() => remove(m.id)}>{sure === m.id ? "한 번 더 누르면 삭제" : m.waits ? "거절" : "내보내기"}</button>
+          <button type="button" className={styles.quiet} onClick={() => remove(m.id)}><Steady of={[m.waits ? "거절" : "내보내기", "한 번 더 누르면 삭제"]} now={sure === m.id ? "한 번 더 누르면 삭제" : m.waits ? "거절" : "내보내기"} /></button>
         </>
       )}
       {m.waits && <time dateTime={m.at}>{time(m.at)}</time>}

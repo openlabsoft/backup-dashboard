@@ -23,15 +23,13 @@ const WIDE = 40, TALL = 94; // px: half its width, and its height
 const STOP = Symbol("stop"); // thrown in a script when something else takes over
 const TROUBLE: JobStatus[] = ["failed", "retry", "late", "disconnected", "space"];
 const TIPS = [
-  "+ 백업 추가를 누르면 백업할 것을 고를 수 있어요. 새 카드가 생기면 설정을 채워 주세요.",
-  "자동 백업을 켜 두면 정한 시각에 알아서 백업해요. 대신 이 프로그램이 켜져 있어야 해요.",
-  "백업 프로세스를 누르면 어떤 순서로 백업하는지 볼 수 있어요.",
-  "도토리도 한곳에만 묻어 두면 위험해요. 저장할 위치는 원본과 다른 디스크가 좋아요.",
-  "위쪽의 최근 활동을 누르면 지금까지 한 일이 쭉 나와요.",
-  "설정이 복잡하면 클로드나 코덱스에 부탁하세요. MCP 연결을 누르면 돼요.",
-  "실수로 삭제해도 괜찮아요. 휴지통에서 되살릴 수 있어요.",
+  "자동 백업: 프로그램이 켜져 있을 때 정한 시각에 실행",
+  "백업 프로세스: 백업 순서 표시",
+  "저장 위치: 원본과 다른 디스크가 안전",
+  "최근 활동: 지금까지 한 일 표시",
+  "MCP 연결: 클로드, 코덱스로 설정 가능",
+  "휴지통: 삭제한 백업 복구 가능",
 ];
-const CHAT = ["오늘도 정원이 반짝반짝해요!", "심심하면 저를 눌러 보세요.", "흥얼흥얼, 도토리를 모아요.", "꽃이 많이 피었으면 좋겠어요."];
 
 const rand = (from: number, to: number) => from + Math.random() * (to - from);
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
@@ -45,30 +43,19 @@ function save(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* only for this visit then */ }
 }
 
-const KIND = {
-  folder: (j: JobView) => (j.method === "sync" ? "폴더를 원본과 똑같게 맞춰 둬요." : j.method === "zip" ? "폴더를 압축 파일 하나로 담아 둬요." : "폴더를 그대로 복사해 둬요."),
-  perforce: (j: JobView) => (j.method === "sync" ? "퍼포스 서버 폴더를 원본과 똑같게 맞춰 둬요." : j.method === "zip" ? "퍼포스 서버를 통째로 압축해 둬요." : j.method === "copy" ? "퍼포스 서버 폴더를 그대로 복사해 둬요." : "퍼포스 기록과 파일을 함께 챙겨요."),
-  svn: () => "SVN 저장소를 지켜요.",
-  gitea: (j: JobView) => (j.method === "sync" ? "Gitea 폴더를 원본과 똑같게 맞춰 둬요." : j.method === "copy" ? "Gitea 폴더를 그대로 챙겨요." : j.method === "zip" ? "Gitea 폴더를 통째로 압축해 둬요." : "Gitea 저장소들을 지켜요."),
-  forgejo: () => "Forgejo 저장소들을 지켜요.",
-  gitlab: () => "GitLab 저장소와 비밀 키까지 챙겨요.",
-};
-
-// Things to say about one backup.
+// Things to say about one backup: how it stands, never something the person is told to do.
 function facts(job: JobView, faults: string[] = []): string[] {
   const name = nameOf(job);
-  if (faults.length) return [`${name} 설정에 잘못된 곳이 있어요. ${faults[0]}`, `${name} 설정을 확인하고 다시 저장해 주세요. 잘못된 곳이 ${faults.length}개예요.`];
-  const left = job.draft ? missing(job) : [];
-  if (left.length) return [`${name}, 아직 채울 설정이 ${left.length}개 있어요. ${left.slice(0, 3).join(", ")}${left.length > 3 ? " 같은 것들이에요." : "만 채우면 돼요!"}`, `여기는 ${name} 자리예요. 설정을 채우면 꽃밭이 될 거예요!`];
-  if (job.draft) return [`${name} 카드는 아직 설정 전이에요. 설정을 눌러 빈칸을 채워 주세요.`, `여기는 ${name} 자리예요. 설정을 채우면 꽃밭이 될 거예요!`];
-  const all = [`여기는 ${name} 백업이에요. ${KIND[job.type](job)}`, job.lastSuccess ? `${name}, 마지막 백업은 ${time(job.lastSuccess)}에 했어요.` : `${name}, 아직 한 번도 백업한 적이 없어요.`];
-  if (job.next) all.push(`${name}, 다음 백업은 ${time(job.next)}에 시작해요.`);
-  else if (!job.enabled) all.push(`${name}, 자동 백업이 꺼져 있어요. 켜 두면 제가 시간 맞춰 챙길게요.`);
-  if (job.count) all.push(`${name}, 백업을 ${job.count}개 모아 뒀어요.${job.size ? ` 가장 새것은 ${bytes(job.size)}예요.` : ""}`);
+  if (faults.length) return [`${name}: ${faults[0]}`];
+  if (job.draft) return [`${name}: 백업에 필요한 설정 ${missing(job).length}개`];
   if (TROUBLE.includes(job.status)) {
     const last = job.log[0];
-    return [job.stopped && last?.step ? `${name} 백업, ${stepText(last)}에서 멈췄어요. ${short(last.message)}` : `${name} 백업을 봐 주세요. ${short(job.detail) || "제때 하지 못했어요."}`];
+    return [job.stopped && last?.step ? `${name}: ${stepText(last)}에서 멈춤. ${short(last.message)}` : `${name}: ${short(job.detail) || "백업 실패"}`];
   }
+  const all: string[] = [];
+  if (job.lastSuccess) all.push(`${name}: 마지막 백업 ${time(job.lastSuccess)}`);
+  all.push(job.next ? `${name}: 다음 백업 ${time(job.next)}` : `${name}: 자동 백업 꺼짐`);
+  if (job.count) all.push(`${name}: 백업 ${job.count}개 보관 중${job.size ? `, 최근 용량 ${bytes(job.size)}` : ""}`);
   return all;
 }
 
@@ -149,10 +136,10 @@ class Tori {
       if (entry.ok) {
         this.set({ mood: "party", party: ++this.count });
         this.plant(job.id, this.free(job.id), true);
-        await this.say(`${nameOf(job)} 백업 끝! 도토리 하나 잘 묻어 뒀어요.`, 5500);
+        await this.say(`${nameOf(job)}: 백업 완료`, 5500);
       } else {
         this.set({ mood: "worry" });
-        await this.say(`${nameOf(job)} 백업, ${entry.step ? `${stepText(entry)}에서 멈췄어요. ` : "실패했어요. "}${short(entry.message)}`, 10000);
+        await this.say(`${nameOf(job)}: ${entry.step ? `${stepText(entry)}에서 멈춤` : "백업 실패"}. ${short(entry.message)}`, 10000);
       }
     }, true);
   }
@@ -170,7 +157,7 @@ class Tori {
     this.live(async () => {
       const r = button.getBoundingClientRect();
       await this.fly({ x: scrollX + r.left + r.width / 2, y: scrollY + r.bottom + 100 }, 600, true);
-      this.set({ spin: ++this.count, under: true, said: "여기 설정부터 눌러 주세요!" });
+      this.set({ spin: ++this.count, under: true, said: "백업에 필요한 설정" });
       await this.wait(6500);
     }, true);
   }
@@ -179,7 +166,7 @@ class Tori {
     save(HIDDEN, hidden ? "yes" : "no");
     this.set({ hidden, said: "" });
     if (hidden) this.turn++;
-    else { this.set({ ...this.home(), ms: 0 }); this.live(async () => { await this.fly(this.middle(), 1100); await this.say("다시 불러 줘서 고마워요!", 4000); }, true); }
+    else { this.set({ ...this.home(), ms: 0 }); this.live(async () => { await this.fly(this.middle(), 1100); }, true); }
   };
 
   // ---- the life of a fairy
@@ -244,7 +231,6 @@ class Tori {
     const since = this.moved;
     while (since === this.moved && !this.jobs?.some((j) => j.status === "running")) await this.wait(1000);
     this.set({ mood: "idle" });
-    await this.say("앗, 깜빡 졸았어요!", 2500);
   }
 
   private async roam() {
@@ -257,7 +243,6 @@ class Tori {
       await this.fly(pick(spots));
       await this.wait(rand(300, 1100));
     }
-    if (Math.random() < 0.35) await this.say(pick(CHAT), 3200);
   }
 
   private async trick() {
@@ -286,34 +271,31 @@ class Tori {
     if (old) this.bloom(old.id); else this.plant(job.id, at);
     await this.wait(900);
     this.set({ tool: "" });
-    if (Math.random() < 0.5) await this.say(pick(["무럭무럭 자라라!", "물 많이 먹고 쑥쑥 커요.", `${nameOf(job)} 정원도 예쁘게 가꿔야죠.`]), 2600);
   }
 
   // Acorns round and round over its hands.
   private async juggle(ms = 3600) {
-    this.set({ tool: "juggle", said: pick(["빙글빙글, 도토리 돌리기!", "떨어뜨리면 안 돼요, 안 돼!", "하나, 둘, 셋, 빙글!"]) });
+    this.set({ tool: "juggle" });
     await this.wait(ms);
-    if (Math.random() < 0.25) { this.set({ tool: "", said: "앗, 떨어뜨렸다!", spin: ++this.count }); await this.wait(1400); }
+    if (Math.random() < 0.25) { this.set({ tool: "", spin: ++this.count }); await this.wait(1400); }
     this.set({ tool: "", said: "" });
   }
 
   private async dance() {
-    this.set({ tool: "dance", said: pick(["랄랄라~ 정원사의 춤!", "흔들흔들, 신난다!"]) });
+    this.set({ tool: "dance" });
     await this.wait(4200);
     this.set({ tool: "", said: "" });
   }
 
   private async snack() {
-    this.set({ tool: "snack", said: "냠냠, 간식 시간이에요." });
+    this.set({ tool: "snack" });
     await this.wait(3200);
-    this.set({ tool: "", said: "아, 배부르다!" });
-    await this.wait(1500);
+    this.set({ tool: "" });
   }
 
   private async greet() {
-    const hour = new Date().getHours();
     this.set({ mood: "party" });
-    await this.say(hour < 6 ? "아직 안 주무세요? 백업은 제가 볼게요." : hour < 11 ? "좋은 아침이에요!" : hour < 14 ? "점심은 드셨어요?" : hour < 18 ? "오후도 힘내세요!" : "오늘도 고생 많으셨어요!", 3600);
+    await this.wait(2600);
   }
 
   private async smell(job: JobView) {
@@ -322,7 +304,7 @@ class Tori {
     if (!spot) return this.water(job);
     await this.fly({ x: spot.x + 34, y: spot.y + 2 });
     this.set({ tool: "heart", mood: "relief", left: false });
-    await this.say(pick(["킁킁, 향기 좋다!", "예쁘게 피었네요.", "이 꽃이 제일 좋아요."]), 3000);
+    await this.wait(3000);
   }
 
   private async bury(job: JobView) {
@@ -330,7 +312,7 @@ class Tori {
     const spot = this.ground(job.id, at);
     if (!spot) return;
     await this.fly({ x: spot.x + 26, y: spot.y + 2 });
-    this.set({ tool: "dig", said: "여기에 도토리를 묻어 둬야지." });
+    this.set({ tool: "dig" });
     await this.wait(2200);
     this.set({ tool: "", said: "" });
     this.plant(job.id, at);
@@ -346,11 +328,11 @@ class Tori {
     await this.wait(60);
     for (let i = 0; i < 4; i++) {
       const to = away();
-      this.set({ bug: { ...to, ms: 1500 }, said: i === 0 ? "앗, 나비다!" : i === 2 ? "같이 놀자!" : "" });
+      this.set({ bug: { ...to, ms: 1500 } });
       await this.wait(500);
       await this.fly({ x: to.x + 34, y: to.y + 62 }, 1500);
     }
-    this.set({ bug: { x: rand(west, east - 40), y: scrollY - 60, ms: 1800 }, said: "잘 가, 또 놀러 와!" });
+    this.set({ bug: { x: rand(west, east - 40), y: scrollY - 60, ms: 1800 } });
     await this.wait(1900);
     this.set({ bug: null, said: "" });
   }
@@ -360,16 +342,15 @@ class Tori {
     const spot = this.ground(job.id, at);
     if (!spot) return;
     await this.fly({ x: spot.x + 30, y: spot.y + 2 });
-    await this.say("두리번두리번...", 1300);
+    await this.wait(1300);
     this.set({ said: "", tool: "pee", mood: "relief", left: false });
     await this.wait(1900);
     this.plant(job.id, at);
-    this.set({ tool: "", mood: "idle", said: "앗, 들켰다! 도망가요!" });
+    this.set({ tool: "", mood: "idle" });
     await this.wait(700);
     const { from: west, to: east } = this.span();
     const far = this.view.x > (west + east) / 2 ? west : east;
     await this.fly({ x: far, y: scrollY + rand(160, innerHeight - 60) }, 480);
-    await this.say("거름이에요, 거름! 꽃이 피었잖아요.", 3000);
   }
 
   private async wipe(job: JobView) {
@@ -377,7 +358,6 @@ class Tori {
     if (!r) return;
     const w = 130, x = r.left + rand(60, Math.max(61, r.width - 60 - w));
     await this.rub(new DOMRect(x, Math.min(r.bottom - 70, innerHeight - 90), w, 40));
-    if (Math.random() < 0.5) await this.say(pick(["뽀득뽀득! 반짝반짝!", "먼지 한 톨도 안 돼요."]), 2400);
   }
 
   private async rub(r: DOMRect) {
@@ -400,7 +380,7 @@ class Tori {
       await this.fly({ x: scrollX + r.left + r.width * 0.45, y }, 1000);
       this.set({ mood: "work", tool: "box" });
       const now = this.jobs?.find((j) => j.id === job.id);
-      if (now?.detail && now.detail !== told) { told = now.detail; const said = `영차영차! 지금은 '${told}' 단계예요.`; this.set({ under: this.below(said), said }); }
+      if (now?.detail && now.detail !== told) { told = now.detail; const said = `백업 중: ${told}`; this.set({ under: this.below(said), said }); }
       await this.fly({ x: scrollX + r.right - 40, y }, 2600);
       await this.wait(400);
       this.set({ tool: "", said: "", under: false });
@@ -459,12 +439,12 @@ class Tori {
     const jobs = this.jobs ?? [];
     if (this.problem) return this.problem;
     const running = jobs.find((j) => j.status === "running");
-    if (running) return `${nameOf(running)} 백업하는 중이에요. 지금은 '${running.detail}' 단계예요.`;
+    if (running) return `${nameOf(running)}: ${running.detail}`;
     const first = jobs.find(this.bad) ?? jobs.find((j) => j.draft);
     if (first) return facts(first, this.faults[first.id])[0];
-    if (!jobs.length) return "아직 등록된 백업이 없어요. + 백업 추가를 눌러 시작해요!";
+    if (!jobs.length) return "등록된 백업 없음";
     const next = jobs.filter((j) => j.next).sort((a, b) => Date.parse(a.next!) - Date.parse(b.next!))[0];
-    return next ? `다음은 ${nameOf(next)} 백업이에요. ${time(next.next!)}에 시작해요.` : "자동 백업이 모두 꺼져 있어요. 켜 두면 제가 시간 맞춰 챙길게요.";
+    return next ? `다음 백업: ${nameOf(next)} ${time(next.next!)}` : "자동 백업 꺼짐";
   }
 
   // Where it flies: about the cards, also when the window is much wider than they are.
@@ -521,7 +501,7 @@ class Tori {
     if (Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)) < 36) return;
     if (this.busy || this.view.hidden || calm() || document.querySelector("dialog[open]") || document.activeElement?.closest("main form") || this.jobs?.some((j) => j.status === "running")) return;
     this.pressed = null;
-    this.live(async () => { await this.rub(r); if (Math.random() < 0.4) await this.say("손자국 닦았어요!", 1800); });
+    this.live(async () => { await this.rub(r); });
   };
 }
 

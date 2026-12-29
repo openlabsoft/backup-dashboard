@@ -1,10 +1,11 @@
 import type { JobStatus, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
-import { type Checked, CheckMark } from "./Checkup";
+import { type Checked } from "./Checkup";
 import { bytes, time, took } from "./format";
 import Icon from "./Icon";
 import { TYPE_NAME } from "./kinds";
 import Name from "./Name";
+import Steady from "./Steady";
 
 // What stands at the top of a card.
 const STATUS: Record<JobStatus, { text: string; tone: string }> = {
@@ -38,10 +39,10 @@ export function Info({ job }: { job: JobView }) {
     <dl className={styles.info} data-keep>
       <div>
         <dt>마지막 백업</dt>
-        <dd className={failed ? styles.failed : job.lastSuccess ? styles.ok : styles.none}>{failed ? `${time(failed.at)} 실패` : job.lastSuccess ? `${time(job.lastSuccess)} 성공` : "아직 없음"}</dd>
+        <dd className={failed ? styles.failed : job.lastSuccess ? styles.ok : styles.none}>{failed ? `${time(failed.at)} 실패` : job.lastSuccess ? `${time(job.lastSuccess)} 성공` : "\u00a0"}</dd>
         {failed && job.lastSuccess && <dd><small className={styles.soft}>마지막 성공 {time(job.lastSuccess)}</small></dd>}
       </div>
-      {info.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? undefined : styles.none}>{value || "아직 없음"}</dd></div>)}
+      {info.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? undefined : styles.none}>{value || "\u00a0"}</dd></div>)}
     </dl>
   );
 }
@@ -63,7 +64,6 @@ export function Heading({ job, checked, short }: { job: JobView; checked?: Check
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
       {!job.draft && short && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "시험 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
-      {!job.draft && !short && <CheckMark checked={checked} />}
     </>
   );
 }
@@ -73,7 +73,7 @@ export function Switch({ job, off, onChange }: { job: JobView; off: boolean; onC
   return (
     <label className={styles.toggle}>
       <input type="checkbox" role="switch" checked={job.enabled} disabled={off} onChange={(e) => onChange(e.target.checked)} />
-      자동 백업 {job.enabled ? "켜짐" : "꺼짐"}
+      <Steady of={["자동 백업 켜짐", "자동 백업 꺼짐"]} now={job.enabled ? "자동 백업 켜짐" : "자동 백업 꺼짐"} />
     </label>
   );
 }

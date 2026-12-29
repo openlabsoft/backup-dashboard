@@ -173,7 +173,7 @@ export default function Storage({ job, lender, method, connection, onDrive, onFi
         <label hidden={!split}><Caption text="압축 파일 하나당 최대 용량 (GB)" example="예: 10 → 10GB보다 크면 10GB씩 나눠 올림" /><input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label>
       </div>
       </div>
-      <Locked />
+      {storage === "folder" && <Locked />}
     </div>
   );
 }

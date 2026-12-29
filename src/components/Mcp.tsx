@@ -5,6 +5,7 @@ import { copy } from "./copy";
 import { time } from "./format";
 import { may } from "./me";
 import { ask } from "./ask";
+import Steady from "./Steady";
 
 const LEVELS = { view: "보기만", edit: "모든 기능" };
 
@@ -17,7 +18,7 @@ function Command({ text }: { text: string }) {
   return (
     <>
       <p className={styles.copy} style={{ whiteSpace: "pre-wrap" }}>{text}</p>
-      <div className={styles.actions}><button type="button" onClick={async () => setDone(await copy(text))}>{done === null ? "복사" : done ? "복사됨" : "복사 못 함"}</button></div>
+      <div className={styles.actions}><button type="button" onClick={async () => setDone(await copy(text))}><Steady of={["복사", "복사됨", "실패"]} now={done === null ? "복사" : done ? "복사됨" : "실패"} /></button></div>
     </>
   );
 }
@@ -103,7 +104,7 @@ export default function Mcp() {
             {keys.map((k) => (
               <li key={k.id}>
                 <b>{k.name}</b><span className={styles.soft}>{LEVELS[k.level]}</span><time dateTime={k.at}>{time(k.at)}</time>
-                <button type="button" className={styles.quiet} disabled={busy} onClick={() => (sure === k.id ? void run(() => ask(`/api/keys/${k.id}`, "DELETE")) : setSure(k.id))}>{sure === k.id ? "한 번 더 누르면 삭제" : "지우기"}</button>
+                <button type="button" className={styles.quiet} disabled={busy} onClick={() => (sure === k.id ? void run(() => ask(`/api/keys/${k.id}`, "DELETE")) : setSure(k.id))}><Steady of={["지우기", "한 번 더 누르면 삭제"]} now={sure === k.id ? "한 번 더 누르면 삭제" : "지우기"} /></button>
               </li>
             ))}
           </ul>

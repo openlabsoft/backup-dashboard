@@ -24,7 +24,7 @@ export const canOpen = () => (windows ? os.userInfo().username.toUpperCase() !==
 export async function openFolder(value: unknown, use: PathUse) {
   const p = folder(value, isFile(use) ? "파일 위치" : "폴더");
   const found = await within(isFolder(p));
-  if (found === null) throw new Error(isFile(use) ? "파일이 없음" : "폴더가 아직 없음");
+  if (found === null) throw new Error(isFile(use) ? "파일이 없음" : "폴더 없음");
   if (found === isFile(use)) throw new Error(isFile(use) ? "파일이 아니라 폴더" : "폴더가 아니라 파일");
   if (!canOpen()) throw new Error(`자동 시작된 프로그램은 폴더 창을 띄울 수 없음. 설정된 폴더: ${p}`);
   // Quoted by hand: Explorer reads a bare comma as the end of the path. A path cannot hold a quote, folder() refuses it.
@@ -91,7 +91,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
     }
     if (found === null) {
       if (!(await isFolder(diskOf(p)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-      return "아직 없는 폴더. 첫 백업 때 자동 생성";
+      return "첫 백업 때 자동 생성";
     }
     return "정상";
   })());
