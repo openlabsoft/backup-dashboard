@@ -9,14 +9,17 @@ export default function Popup({ title, sign, wide, danger, onClose, children }: 
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // The browser marks the first button, which is the one to close: nothing is marked until somebody uses the keyboard.
+    if (document.activeElement?.closest("header")) dialog.focus();
   }, []);
   return (
-    <dialog ref={ref} className={`${form.popup} ${styles.popup} ${wide ? styles.wide : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && e.target === ref.current) ref.current?.close(); }}>
+    <dialog ref={ref} tabIndex={-1} className={`${form.popup} ${styles.popup} ${wide ? styles.wide : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && e.target === ref.current) ref.current?.close(); }}>
       <header className={styles.band}>
         <span className={styles.sign}><Sign of={sign} /></span>
         <h2 id="popup-title">{title}</h2>
-        <button type="button" className={styles.close} onClick={() => ref.current?.close()}><Sign of="close" />닫기</button>
+        <button type="button" className={styles.close} aria-label="닫기" title="닫기" onClick={() => ref.current?.close()}><Sign of="close" /></button>
       </header>
       <div className={styles.body}><section className={form.form}>{children}</section></div>
     </dialog>

@@ -12,8 +12,10 @@
 .sign { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--tone); color: var(--panel); }
 .sign svg { width: 19px; height: 19px; }
 .band h2 { flex: 1; min-width: 0; font-size: 1.12rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.popup .band .close { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 7px 13px; background: var(--panel); font-size: 0.82rem; }
-.popup .band .close:hover:enabled { background: var(--tint); }
+.popup:focus { outline: none; }
+.popup .band .close { display: grid; place-items: center; flex: none; padding: 8px; border: 0; background: none; color: var(--ink); box-shadow: none; }
+.popup .band .close svg { width: 20px; height: 20px; }
+.popup .band .close:hover:enabled { background: none; color: var(--tone); }
 
 .body { min-height: 0; padding: 18px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
 .popup .body > section { padding: 0; border-radius: 0; box-shadow: none; font-size: 0.86rem; line-height: 1.6; }
