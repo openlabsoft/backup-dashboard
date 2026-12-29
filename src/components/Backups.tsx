@@ -74,7 +74,7 @@ export default function Backups() {
   function hide() {
     const card = editing && document.getElementById(editing.id);
     hold();
-    if (card && !tucked && card.querySelector("[data-form]")!.getBoundingClientRect().top < 0) return morph(() => show(null), () => card.getBoundingClientRect().bottom);
+    if (card && !tucked && card.querySelector("[data-form]")!.getBoundingClientRect().top < 0) return morph(() => show(null), () => card.getBoundingClientRect().bottom, true);
     if (!editing || matchMedia("(prefers-reduced-motion: reduce)").matches) return show(null);
     clearTimeout(foldTimer.current);
     setFolding(true);
