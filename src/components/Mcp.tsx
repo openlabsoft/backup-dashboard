@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
@@ -23,18 +23,25 @@ function Command({ text }: { text: string }) {
   );
 }
 
-// Keys for Claude, Codex and other programs that speak MCP. Everyone has their own.
-export default function Mcp() {
+// Keys for Claude, Codex and other programs that speak MCP. Everyone has their own. Who has none yet gets one as soon as this is really seen (`shown`).
+export default function Mcp({ shown = true }: { shown?: boolean }) {
   const [keys, setKeys] = useState<KeyView[]>([]);
   const [made, setMade] = useState("");
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState("");
   const [busy, setBusy] = useState(false);
+  const asked = useRef(false);
   useEffect(() => {
-    let left = false;
-    ask<KeyView[]>("/api/keys").then((k) => { if (!left) setKeys(k); }, (e: Error) => { if (!left) setSaid(e.message); });
-    return () => { left = true; };
-  }, []);
+    if (!shown || asked.current) return;
+    asked.current = true;
+    ask<KeyView[]>("/api/keys").then(async (k) => {
+      setKeys(k);
+      if (k.length) return;
+      const first = await ask<{ key: string; keys: KeyView[] }>("/api/keys", "POST", { name: "Claude", level: may("edit") ? "edit" : "view" });
+      setKeys(first.keys);
+      setMade(first.key);
+    }).catch((e: Error) => setSaid(e.message));
+  }, [shown]);
   async function run(work: () => Promise<{ key?: string; keys: KeyView[] }>) {
     setBusy(true);
     setSaid("");

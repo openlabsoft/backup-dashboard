@@ -38,7 +38,7 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
               {may("admin") && <div hidden={part !== "members"}><Members waiting={waiting} /></div>}
               <div hidden={part !== "notify"}>{notify && <Notify view={notify} />}</div>
               <div hidden={part !== "reach"}><Reach /></div>
-              <div hidden={part !== "mcp"}><Mcp /></div>
+              <div hidden={part !== "mcp"}><Mcp shown={part === "mcp"} /></div>
               <div hidden={part !== "theme"}><Themes /></div>
               <div hidden={part !== "language"}><Language /></div>
             </div>
