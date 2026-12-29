@@ -24,12 +24,14 @@ import { HowTo } from "./WebLink";
 type One = { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; onStore: (store: string) => void };
 
 // Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here.
-function PlaceFields({ job, lender, method, connection, onStore }: One) {
+function PlaceFields({ job, lender, method, connection: known, onStore }: One) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const lent = !saved?.hasSecret && !lender?.s3 && lender; // another card has them already
   const [storage, setStorage] = useState<string>(storeOf(job));
   const [chosen, setChosen] = useState(job.drive?.split ? "split" : "whole");
+  const beginRef = useRef<(() => Promise<string>) | null>(null);
+  const connection = storage === storeOf(job) ? known : undefined; // of what is chosen now
   const only = onlyFiles({ type: job.type, method: method as Job["method"] });
   const split = !only && chosen === "split";
   const drive = storage === "drive";
@@ -44,14 +46,14 @@ function PlaceFields({ job, lender, method, connection, onStore }: One) {
           {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
         </select>
       </label>
-      {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} />}
-      {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} />}
+      {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
+      {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       <div hidden={drive || !!kind}>
         <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", systemOf() === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
-      <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} />
+      <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} beginRef={beginRef} />
       {/* Every kind has fields of its own; another one starts empty. */}
-      {kind && <Bucket key={kind} job={job} kind={kind} connection={connection} />}
+      {kind && <Bucket key={kind} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       {/* A folder goes up as it is: nothing to choose. */}
       {only && (drive || kind) && <p>동일한 폴더로 업로드<input type="hidden" name="upload" value="files" /></p>}
       <div className={styles.pair} hidden={!!only || (!drive && !kind)}>

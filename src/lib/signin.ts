@@ -36,7 +36,7 @@ const tokenOf = (kind: Signed) => (kind === "onedrive" ? `${MICROSOFT}/common/oa
 
 const cloudOf = (job: Job) => {
   const s3 = job.drive?.s3;
-  if (s3?.kind !== "onedrive" && s3?.kind !== "dropbox") throw new Error("저장한 뒤 설정을 다시 열면 연결 가능");
+  if (s3?.kind !== "onedrive" && s3?.kind !== "dropbox") throw new Error("저장 후 연결 가능");
   if (!s3.accessKey) throw new Error(s3.kind === "onedrive" ? "앱 ID 저장 필요" : "앱 키 저장 필요");
   return s3 as S3 & { kind: Signed };
 };

@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { cloudName } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import { ask } from "./ask";
 import { copy } from "./copy";
+import type { Begin } from "./GoogleDrive";
+import { Keep } from "./keep";
+import { travel } from "./travel";
 import { beside, placeOf } from "./values";
 import own from "./SignAt.module.css";
 
 const ASK = 5000; // ms: how often it looks whether the person is through
 
 // Connects OneDrive or Dropbox. OneDrive: a code from here is typed there. Dropbox: a code from there is typed here.
-export default function SignAt({ job, kind, connection }: { job: Job; kind: "onedrive" | "dropbox"; connection?: Drive["connection"] }) {
+export default function SignAt({ job, kind, connection, beginRef }: { job: Job; kind: "onedrive" | "dropbox"; connection?: Drive["connection"]; beginRef: Begin }) {
   const name = cloudName({ s3: { kind } });
+  const keep = useContext(Keep);
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ url: string; code?: string } | null>(null);
   const [typed, setTyped] = useState("");
@@ -20,17 +24,22 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
   const saved = job.drive?.s3?.kind === kind ? job.drive.s3 : undefined;
   const state = done ? "ok" : saved ? connection ?? "none" : "none";
 
+  const tell = (text: string) => { setSaid(text); return text; };
   async function begin() {
     const now = beside(box.current!, "s3AccessKey").value.trim();
-    if (!saved?.accessKey || now !== saved.accessKey) return setSaid("저장한 뒤 설정을 다시 열면 연결 가능");
+    if (!now) return tell(kind === "onedrive" ? "앱 ID 필요" : "앱 키 필요");
     setSaid("");
     setDone(false);
     try {
+      if (now !== saved?.accessKey) await keep();
       setAt(await ask<{ url: string; code?: string }>(`/api/jobs/${job.id}/signin`, "POST", { place: placeOf(box.current!) }));
+      return `${name} 로그인 대기 중`;
     } catch (e) {
-      setSaid((e as Error).message);
+      return tell((e as Error).message);
     }
   }
+  // Asked for from a field further down: the rest is to be done here.
+  useEffect(() => { beginRef.current = () => { travel(box.current!); return begin(); }; });
   async function finish(code: string) {
     try {
       const { done } = await ask<{ done: boolean }>(`/api/jobs/${job.id}/signed`, "POST", { code, place: placeOf(box.current!) });
@@ -58,7 +67,7 @@ export default function SignAt({ job, kind, connection }: { job: Job; kind: "one
           {!at.code && <li>드롭박스에 나온 코드 <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); finish(typed); } }} autoComplete="off" spellCheck={false} aria-label="드롭박스가 보여 준 코드" /> <button type="button" onClick={() => finish(typed)}>확인</button></li>}
         </ol>
       )}
-      <div className={styles.connect}>
+      <div className={styles.connect} data-off={state !== "ok" || undefined}>
         <button type="button" onClick={begin}>{`${name} 연결`}</button>
         <p className={state === "ok" ? styles.ok : state === "expired" ? styles.failed : styles.off}>{state === "ok" ? "연결됨" : state === "expired" ? "다시 연결 필요" : "연결 안 됨"}</p>
         {said && <p className={styles.example} role="status">{said}</p>}

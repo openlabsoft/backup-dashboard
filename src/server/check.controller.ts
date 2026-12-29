@@ -97,7 +97,7 @@ export class CheckController {
         // What is typed in the form now, or the saved settings.
         const s3 = body.form ? bucketFields(body.form, jobs, job?.drive?.s3) : job?.drive?.s3;
         if (s3 && signsIn(s3)) {
-          if (!s3.accessKey || !s3.secretKey) throw new Error("저장과 연결 후 테스트 가능");
+          if (!s3.accessKey || !s3.secretKey) throw new Error("연결 후 테스트 가능");
           return testBucket(s3);
         }
         if (!s3 || (!s3.region && s3.kind !== "azure") || !s3.bucket || !s3.accessKey || !s3.secretKey) throw new Error("저장할 곳과 키 모두 필요");

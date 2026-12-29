@@ -8,13 +8,15 @@ import Schedule from "./Schedule";
 import Page from "./Page";
 import Wrong from "./Wrong";
 import { only, placesOf } from "@/lib/places";
+import { Keep } from "./keep";
 import { storeOf } from "./stores";
 import { valuesIn } from "./values";
 import styles from "./Backups.module.css";
 
-type Props = { job: Job; lender?: Drive; connections: Record<string, Drive["connection"]>; locked?: boolean; wrong: string[]; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void> };
+// `live`: as the program has it now; `job`: as it was when the settings were opened.
+type Props = { job: Job; live?: Job; lender?: Drive; connections: Record<string, Drive["connection"]>; locked?: boolean; wrong: string[]; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void>; onKeep: (values: Record<string, unknown>) => Promise<unknown> };
 
-export default function JobForm({ job, lender, connections, locked, wrong, onClose, onSave }: Props) {
+export default function JobForm({ job, live, lender, connections, locked, wrong, onClose, onSave, onKeep }: Props) {
   const { type } = job;
   const untouched = job.draft && job.time === undefined; // never saved from this form
   const form = useRef<HTMLFormElement>(null);
@@ -22,24 +24,34 @@ export default function JobForm({ job, lender, connections, locked, wrong, onClo
   const [sync, setSync] = useState(job.method === "sync"); // always exactly one
   const [shape, setShape] = useState<string>((job.method !== "sync" && job.method) || (type === "folder" && !untouched ? "copy" : firstForm(type)!));
   const method = sync ? "sync" : shape;
-  const [places, setPlaces] = useState(() => placesOf(job).map((p) => ({ id: p.id, job: only(job, p), store: storeOf(p) })));
-  const added = useRef(0);
+  const [kept, setKept] = useState(false); // something was saved with the form still open
+  const [chosen, setPlaces] = useState(() => placesOf(job).map((p) => ({ id: p.id, job: only(job, p), store: storeOf(p) })));
+  const now = kept && live ? placesOf(live) : [];
+  const places = chosen.map((p) => { const own = now.find((one) => one.id === p.id); return own ? { ...p, job: only(live!, own) } : p; });
   function add() {
-    const id = `new${++added.current}`;
+    const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8); // the program keeps it
     setPlaces((all) => [...all, { id, job: only(job, { dest: "" }), store: "folder" }]);
     return id;
   }
   const [saving, setSaving] = useState(false);
 
+  function values() {
+    const { current } = form;
+    const more = [...current!.querySelectorAll<HTMLElement>("[data-place]")].map((box) => ({ id: box.dataset.place, ...valuesIn(current!, box) }));
+    return { ...valuesIn(current!, null), weekdays: new FormData(current!).getAll("weekdays"), more };
+  }
+  async function keep() {
+    await onKeep(values());
+    setKept(true);
+    for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey]")) box.value = ""; // saved, and never shown again
+    before.current = filled();
+  }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const more = [...form.querySelectorAll<HTMLElement>("[data-place]")].map((box) => ({ id: box.dataset.place, ...valuesIn(form, box) }));
-    const values = { ...valuesIn(form, null), weekdays: new FormData(form).getAll("weekdays"), more };
     setSaving(true);
     setError("");
     try {
-      await onSave(values);
+      await onSave(values());
     } catch (problem) {
       setError((problem as Error).message);
       setSaving(false);
@@ -89,14 +101,14 @@ export default function JobForm({ job, lender, connections, locked, wrong, onClo
         )}
         {locked && <p className={styles.locked} role="status">백업 중에는 설정 변경 불가</p>}
         {wrong.length > 0 && <Wrong form={form} problems={wrong} />}
-        <fieldset className={styles.lock} disabled={locked}>
+        <Keep value={keep}><fieldset className={styles.lock} disabled={locked}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <Schedule job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={places.every((p) => p.store === "drive")} />
         <Page job={job} lender={lender} method={method} untouched={!!untouched} connections={connections} places={places} onStore={(id, store) => setPlaces((all) => all.map((p) => (p.id === id ? { ...p, store } : p)))} onAdd={add} onRemove={(id) => setPlaces((all) => all.filter((p) => p.id !== id))} onAll={() => testAll(true)} onFilled={tested}>
           <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); setTimeout(() => testAll(false, true)); }} />
           <input type="hidden" name="method" value={method ?? ""} />
         </Page>
-        </fieldset>
+        </fieldset></Keep>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>
           <button type="submit" className={styles.primary} disabled={saving || locked}>저장</button>

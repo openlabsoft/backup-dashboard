@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CheckUse, JobType } from "@/lib/types";
 import Caption from "./Caption";
 import { check } from "./check";
@@ -16,13 +16,14 @@ type Props = {
   job?: string; // id, for the checks that need the saved connection to Google
   type?: JobType; // for "remote", which tests the whole form
   stamp?: string; // a result is dropped when this changes
+  connect?: () => Promise<string>; // there while the cloud is not connected: a test connects first. Says how that goes
   children?: React.ReactNode; // more buttons
 } & React.InputHTMLAttributes<HTMLInputElement>;
 
 const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "program", "p4d", "svnadmin", "file"];
 
 // A field with a button that tests what is typed now, saved or not. Folders and files can be opened too.
-export default function CheckField({ text, example, use, job, type, stamp, children, onChange, ...input }: Props) {
+export default function CheckField({ text, example, use, job, type, stamp, connect, children, onChange, ...input }: Props) {
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; tone?: string; stamp?: string } | null>(null);
@@ -49,6 +50,26 @@ export default function CheckField({ text, example, use, job, type, stamp, child
     setBusy(false);
   }
 
+  // Pressed by a person; when the settings open they are pressed by the page, which must not open a sign-in.
+  const waits = useRef(false);
+  async function test(byHand: boolean) {
+    if (!byHand || !connect) return void ask(false);
+    waits.current = true;
+    setPassed(null);
+    setSaid({ text: "연결 먼저 진행", stamp });
+    const text = await connect();
+    setSaid({ text, stamp });
+  }
+  const latest = useRef(ask);
+  useEffect(() => { latest.current = ask; });
+  const connected = !connect;
+  useEffect(() => {
+    if (!connected || !waits.current) return;
+    waits.current = false;
+    const timer = setTimeout(() => void latest.current(false));
+    return () => clearTimeout(timer);
+  }, [connected]);
+
   return (
     <div className={styles.field}>
       <div className={styles.head}>
@@ -56,7 +77,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
         {children}
         {FILES.includes(use) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
         {opens() && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
-        <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
+        <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={(e) => void test(e.nativeEvent.isTrusted)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
         <p className={now?.tone === styles.failed ? `${styles.failed} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>
       </div>
       {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} make={use === "save"} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void ask(false); }} />}

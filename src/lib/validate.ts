@@ -298,7 +298,8 @@ function moreFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: 
   const taken = new Set([FIRST_PLACE]);
   return sent.map((one) => {
     const known = old?.more?.find((p) => p.id === one?.id && !taken.has(p.id));
-    const id = known?.id ?? randomUUID().slice(0, 8);
+    const wished = String(one?.id); // of a new one: the page goes on with it
+    const id = known?.id ?? (/^[a-z0-9]{8}$/.test(wished) && !taken.has(wished) ? wished : randomUUID().slice(0, 8));
     taken.add(id);
     // What another place of the same backup is connected with does for this one too.
     return { id, ...placeFields(one ?? {}, gaps, old ? [...others, old] : others, known?.drive, files) };

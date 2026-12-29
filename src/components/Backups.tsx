@@ -187,11 +187,13 @@ export default function Backups() {
     <JobForm
       key={editing.id}
       job={editing}
+      live={editingNow}
       lender={jobs?.filter((j) => j.id !== editing.id && j.pc === editing.pc && j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
       connections={Object.fromEntries(placesOf(editingNow ?? editing).map((p) => [p.id, p.drive?.connection]))}
       locked={running(editingNow?.status)}
       wrong={[...new Set([...(editingNow?.wrong ?? []), ...(checks[editing.id]?.problems ?? [])])]}
       onClose={hide}
+      onKeep={(values) => ask(`/api/jobs/${editing.id}`, "PUT", { ...values, loose: true })}
       onSave={async (values) => {
         const { wrong } = await ask<{ wrong?: string[] }>(`/api/jobs/${editing.id}`, "PUT", { ...values, loose: true });
         hide();

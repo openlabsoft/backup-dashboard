@@ -463,6 +463,11 @@
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+/* Nothing works before this is done: seen at once until then. The box is there afterwards too, so that nothing moves. */
+.form form [data-storage] .connect { padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 11px; }
+.form form [data-storage] .connect[data-off] { border-color: light-dark(#a34a00, #f0ad5e); background: color-mix(in srgb, light-dark(#a34a00, #f0ad5e) 9%, var(--panel)); }
+.main .form .connect[data-off] > button { background: var(--accent); color: var(--on-accent); }
+.main .form .connect[data-off] > button:hover:enabled { background: var(--accent-strong); }
 /* The choices on how many are kept and what the data looks like: the same cards for every kind of backup. */
 .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border: 0; }
 .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
