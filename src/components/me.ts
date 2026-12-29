@@ -4,8 +4,29 @@ import type { Level, System } from "@/lib/types";
 // Who is signed in: set before anything of the dashboard is drawn. The server checks every request again.
 export const me: { name: string; level: Level; here: boolean; opens: boolean; system: System; stay?: boolean } = { name: "", level: "view", here: false, opens: false, system: "windows" };
 
-// The names and examples of the PC that the dashboard runs on.
-export const exe = (name: string) => (me.system === "windows" ? `${name}.exe` : name);
-export const forPc = (windows: string, others: string) => (me.system === "windows" ? windows : others);
+// The other PCs on the page, and on which one each backup is. `there`: the PC whose settings are open, empty for this one.
+export type On = { pc?: string };
+const systems = new Map<string, System>(), owner = new Map<string, string>();
+const there = { pc: "" };
+export const visit = (pc = "") => { there.pc = pc; };
+export function learn(pcs: { id: string; system: System }[], all: ({ id: string } & On)[]) {
+  systems.clear();
+  owner.clear();
+  for (const { id, system } of pcs) if (id) systems.set(id, system);
+  for (const { id, pc } of all) if (pc) owner.set(id, pc);
+}
+// What a request about a backup, or about the PC whose settings are open, has to be sent to.
+export function to(url: string, body?: unknown): string {
+  const job = /^\/api\/jobs\/([\w-]+)/.exec(url)?.[1] ?? (body as { job?: string } | undefined)?.job;
+  const pc = (job && owner.get(job)) || (!job && url.startsWith("/api/check") ? there.pc : "");
+  return pc ? at(pc, url) : url;
+}
+export const at = (pc: string | undefined, url: string) => (pc ? `/api/pc/${pc}${url}` : url);
+
+// The names and examples of the PC that a backup is on, or without one of that whose settings are open.
+export const systemOf = (job: On = there): System => systems.get(job.pc ?? "") ?? me.system;
+export const opens = (job: On = there) => me.opens && !job.pc; // a folder can only be shown on the screen in front of one
+export const exe = (name: string, job?: On) => (systemOf(job) === "windows" ? `${name}.exe` : name);
+export const forPc = (windows: string, others: string, job?: On) => (systemOf(job) === "windows" ? windows : others);
 const ORDER: Level[] = ["view", "edit", "delete", "admin"];
 export const may = (level: Level) => ORDER.indexOf(me.level) >= ORDER.indexOf(level);

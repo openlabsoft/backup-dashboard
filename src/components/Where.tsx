@@ -5,7 +5,7 @@ import type { JobView, Saved } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import { Sign } from "./Icon";
-import { may, me } from "./me";
+import { may, opens } from "./me";
 import { formName } from "./Method";
 import Steady from "./Steady";
 
@@ -40,7 +40,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
           {at && (
             <div className={styles.set}>
               {of === "save" && web ? <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>
-                : me.opens && may("edit") && !cloud && !(remote && of === "source") && <button type="button" onClick={() => onOpen(of, at)}><Sign of="folder" />열기</button>}
+                : opens(job) && may("edit") && !cloud && !(remote && of === "source") && <button type="button" onClick={() => onOpen(of, at)}><Sign of="folder" />열기</button>}
               <button type="button" onClick={async () => setDone({ of: key, good: await copy(at) })}><Sign of="copy" /><Steady of={["복사", "복사됨", "실패"]} now={done?.of !== key ? "복사" : done.good ? "복사됨" : "실패"} /></button>
             </div>
           )}

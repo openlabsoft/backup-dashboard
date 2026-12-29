@@ -1,0 +1,126 @@
+import { useState } from "react";
+import type { JobView, PcsView, PcView } from "@/lib/types";
+import { ask } from "./ask";
+import styles from "./Backups.module.css";
+import { copy } from "./copy";
+import { time } from "./format";
+import { Sign } from "./Icon";
+import { nameOf } from "./kinds";
+import look from "./Pcs.module.css";
+import Popup from "./Popup";
+import Steady from "./Steady";
+import { trouble } from "./trouble";
+
+const State = ({ online }: { online: boolean }) => <span className={`${look.state} ${online ? styles.ok : styles.failed}`}><i aria-hidden="true" /><Steady of={["연결됨", "연결 끊김"]} now={online ? "연결됨" : "연결 끊김"} /></span>;
+
+const VIEW = "backup-pc-view";
+const VIEWS = [["board", "상황판"], ["all", "전체 보기"], ["pc", "PC별 보기"]] as const;
+export type View = (typeof VIEWS)[number][0];
+
+// How several PCs are shown, as it was the last time in this browser.
+export function useView(): [View, (next: View) => void] {
+  const [view, setView] = useState<View>(() => { try { return VIEWS.find(([id]) => id === localStorage.getItem(VIEW))?.[0] ?? "all"; } catch { return "all"; } });
+  return [view, (next) => { setView(next); try { localStorage.setItem(VIEW, next); } catch { /* only for now then */ } }];
+}
+
+// Above the backups, once there is more than one PC. A PC that is looked after says from where.
+export function Tabs({ pcs: { list, boss }, view, onView }: { pcs: PcsView; view: View; onView: (view: View) => void }) {
+  if (list.length < 2 && !boss) return null;
+  return (
+    <div className={look.top}>
+      {list.length > 1 && <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>}
+      {boss && <p className={look.boss}><Sign of="link" />연결된 본부 <b>{boss.name}</b><State online={boss.online} /></p>}
+    </div>
+  );
+}
+
+const Box = ({ pc, picked, trouble, onPick }: { pc: PcView; picked?: boolean; trouble?: string; onPick: (id: string) => void }) => (
+  <button type="button" className={look.pc} aria-pressed={picked} data-away={!pc.online} data-bad={trouble !== undefined && (!pc.online || pc.bad > 0)} onClick={() => onPick(pc.id)}>
+    <span className={look.name}><Sign of="pc" /><b title={pc.name}>{pc.name}</b><State online={pc.online} /></span>
+    <span className={look.sums}><span className={pc.ok ? styles.ok : undefined}>{`성공 ${pc.ok}`}</span><span className={pc.bad ? styles.failed : undefined}>{`실패 ${pc.bad}`}</span><span className={pc.busy ? styles.running : undefined}>{`백업 중 ${pc.busy}`}</span></span>
+    <span className={look.next}>다음 백업 <b>{pc.next ? time(pc.next) : "\u00a0"}</b></span>
+    {trouble !== undefined && <span className={look.trouble} title={trouble}>{trouble || "\u00a0"}</span>}
+  </button>
+);
+
+// One PC is chosen here, and only its backups are shown.
+export const Choose = ({ list, picked, onPick }: { list: PcView[]; picked: string | null; onPick: (id: string) => void }) => (
+  <div className={look.all} role="group" aria-label="PC">{list.map((pc) => <Box key={pc.id} pc={pc} picked={pc.id === picked} onPick={onPick} />)}</div>
+);
+
+// How all of them stand, at one glance: what is wrong comes first. A press goes to the backups of that PC.
+export function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[]; onPick: (id: string) => void }) {
+  const sum = (of: "ok" | "bad" | "busy") => list.reduce((n, p) => n + p[of], 0);
+  const away = list.filter((p) => !p.online).length;
+  const sums: [string, number, string?][] = [["PC", list.length], ["연결 끊김", away, styles.failed], ["백업 성공", sum("ok"), styles.ok], ["백업 실패", sum("bad"), styles.failed], ["백업 중", sum("busy"), styles.running]];
+  const rank = (p: PcView) => (p.bad ? 0 : p.online ? 2 : 1);
+  return (
+    <section aria-label="상황판">
+      <dl className={look.sum}>{sums.map(([name, n, tone]) => <div key={name}><dt>{name}</dt><dd className={n ? tone : undefined}>{n}</dd></div>)}</dl>
+      <div className={look.all}>
+        {[...list].sort((a, b) => rank(a) - rank(b)).map((pc) => <Box key={pc.id} pc={pc} trouble={jobs.filter((j) => (j.pc ?? "") === pc.id && trouble(j)).map(nameOf).join(", ")} onPick={onPick} />)}
+      </div>
+    </section>
+  );
+}
+
+// The title over the backups of one PC.
+export const Group = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Sign of="pc" />{pc.name}<State online={pc.online} /></h2>;
+
+// Gives out the text that connects another PC, and takes in the one of another PC. A PC can do both.
+export default function Pcs({ pcs }: { pcs: PcsView }) {
+  const [open, setOpen] = useState(false);
+  const [said, setSaid] = useState<{ at: "give" | "take" | "list"; text: string; good: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [sure, setSure] = useState(""); // asked once more before a PC is let go
+  const others = pcs.list.filter((p) => p.id);
+  async function run(at: "give" | "take" | "list", work: () => Promise<string>) {
+    setSaid(null);
+    setSure("");
+    setBusy(true);
+    try {
+      setSaid({ at, text: await work(), good: true });
+    } catch (e) {
+      setSaid({ at, text: (e as Error).message, good: false });
+    }
+    setBusy(false);
+  }
+  const give = () => run("give", async () => {
+    const { text } = await ask<{ text: string }>("/api/pcs/invite", "POST");
+    if (!(await copy(text))) throw new Error("복사 실패");
+    return "연결 정보 복사 완료";
+  });
+  const take = () => run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
+  const drop = (id: string, url: string, at: "list" | "take") => (sure === id ? void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; }) : setSure(id));
+  const note = (at: string) => <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.at === at ? said.text : "\u00a0"}</p>;
+  const cut = (id: string, url: string, at: "list" | "take") => <button type="button" className={styles.quiet} disabled={busy} onClick={() => drop(id, url, at)}><Steady of={["연결 끊기", "한 번 더 누르면 끊기"]} now={sure === id ? "한 번 더 누르면 끊기" : "연결 끊기"} /></button>;
+  return (
+    <>
+      <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="pc" />여러 PC 관리</button>
+      {open && (
+        <Popup wide title="여러 PC 관리" sign="pc" onClose={() => { setOpen(false); setSaid(null); setSure(""); }}>
+          <div className={styles.stack}>
+          <div className={styles.group}>
+            <h3>이 화면에서 다른 PC 관리 (본부)</h3>
+            <p className={styles.soft}>연결 정보를 다른 PC의 백업 대시보드에 붙여 넣으면 연결. 여러 PC에 같은 연결 정보 사용 가능</p>
+            <div className={look.act}><button type="button" className={styles.primary} disabled={busy} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
+            <ul className={styles.members}>
+              {others.map((p) => <li key={p.id}><b>{p.name}</b><State online={p.online} />{p.version !== null && <span className={styles.soft}>버전 {p.version}</span>}{cut(p.id, `/api/pcs/${p.id}`, "list")}</li>)}
+            </ul>
+            {said?.at === "list" && note("list")}
+          </div>
+          <div className={styles.group}>
+            <h3>다른 PC에서 이 PC 관리</h3>
+            <p className={styles.soft}>본부 PC에서 복사한 연결 정보 붙여 넣기. 본부 PC의 회원이 자기 권한만큼 이 PC의 백업을 보고 바꿀 수 있음</p>
+            {pcs.boss
+              ? <ul className={styles.members}><li><b>{pcs.boss.name}</b><State online={pcs.boss.online} />{cut("boss", "/api/pcs/join", "take")}</li></ul>
+              : <div className={look.take}><input aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed.trim() && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="연결 정보" /><button type="button" className={styles.primary} disabled={busy || !typed.trim()} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>}
+            {note("take")}
+          </div>
+          </div>
+        </Popup>
+      )}
+    </>
+  );
+}

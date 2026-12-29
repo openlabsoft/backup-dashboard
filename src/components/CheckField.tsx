@@ -4,7 +4,7 @@ import Caption from "./Caption";
 import { check } from "./check";
 import { fill } from "./Choose";
 import { Browse } from "./Finder";
-import { me } from "./me";
+import { opens } from "./me";
 import styles from "./Backups.module.css";
 import Steady from "./Steady";
 import { boxOf, placeOf, valuesIn } from "./values";
@@ -55,7 +55,7 @@ export default function CheckField({ text, example, use, job, type, stamp, child
         <label htmlFor={id}><Caption text={text} example={example} /></label>
         {children}
         {FILES.includes(use) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
-        {me.opens && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
+        {opens() && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
         <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={() => ask(false)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
         <p className={now?.tone === styles.failed ? `${styles.failed} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>
       </div>

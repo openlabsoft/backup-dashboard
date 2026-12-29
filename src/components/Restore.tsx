@@ -3,7 +3,7 @@ import type { Job } from "@/lib/types";
 import { placed, placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
 import { cloudName, signsIn } from "@/lib/steps";
-import { forPc, me } from "./me";
+import { forPc, type On, systemOf } from "./me";
 import Popup from "./Popup";
 import { TYPE_NAME } from "./kinds";
 
@@ -48,7 +48,7 @@ const JOIN = "명령 프롬프트에서 copy /b 이름.zip.001+이름.zip.002 �
 const unix = (command: string) => command.replace("& \"p4d.exe 위치\"", "sudo -u perforce \"p4d 위치\"").replaceAll("\\", "/");
 
 // Nothing is restored from the page: that could overwrite a server that is in use. It only tells how.
-export default function Restore({ job: whole, onClose }: { job: Job; onClose: () => void }) {
+export default function Restore({ job: whole, onClose }: { job: Job & On; onClose: () => void }) {
   const places = placesOf(whole);
   const [from, setFrom] = useState(places[0].id); // which of several places it is brought back from
   const job = placed(whole, from);
@@ -65,15 +65,15 @@ export default function Restore({ job: whole, onClose }: { job: Job; onClose: ()
   // A folder that went up as one file has to be unpacked first.
   const packed = job.drive && !job.drive.files && (job.method === "copy" || job.type === "svn" || (job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint")) ? ["받은 파일의 압축 풀기"] : [];
   const drives = job.drive ? guide.steps.filter((s) => !/^저장 위치에서 되살릴 날짜의/.test(s)).map((s) => s.replace("저장 위치에서 \"동기화\" 폴더 열기. 원본에서 지운 파일은 \"지운 파일\" 폴더의 날짜 폴더에 있음", job.drive!.s3 ? "원본에서 지운 파일은 옆에 있는 이름이 \"지운 파일\"로 끝나는 폴더에 날짜별로 있음" : "원본에서 지운 파일은 30일 안이면 드라이브 휴지통에서 복구 가능").replace(/"동기화" 폴더|백업 날짜 폴더/, "받은 폴더")) : guide.steps;
-  const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서")));
+  const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서"), job));
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 되살리는 방법`} sign="restore" onClose={onClose}>
       {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }, i) => <option key={id} value={id}>{`저장 위치 ${i + 1}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
       <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
-      {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command))}</pre>}
-      {me.system !== "windows" && first && <p className={styles.soft}>되살린 폴더의 주인을 서버가 쓰는 계정으로 변경. 예: sudo chown -R git:git 폴더</p>}
-      {guide.note && <p className={styles.soft}>{forPc(guide.note, guide.note.replace(LONG, ""))}</p>}
+      {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command), job)}</pre>}
+      {systemOf(job) !== "windows" && first && <p className={styles.soft}>되살린 폴더의 주인을 서버가 쓰는 계정으로 변경. 예: sudo chown -R git:git 폴더</p>}
+      {guide.note && <p className={styles.soft}>{forPc(guide.note, guide.note.replace(LONG, ""), job)}</p>}
       {guide.url && <p className={styles.soft}>자세한 순서: <a href={guide.url} target="_blank" rel="noopener noreferrer">{guide.url}</a></p>}
       <p className={styles.soft}>클로드나 코덱스에 이 순서를 보여 주면 함께 복구 가능</p>
     </Popup>

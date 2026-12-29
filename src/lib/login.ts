@@ -54,8 +54,17 @@ export const isOpen = () => login?.open ?? true; // on from the start: nobody se
 // There is no administrator yet: whoever is at the PC itself becomes one.
 export const isFirst = (req: IncomingMessage) => isOwn(req) && isHere(req) && !login?.members.some((m) => m.level === "admin");
 
+// This program asks itself, for a member on the PC that looks after this one: see pcs.ts. Only it knows the word, which is a new one at every start.
+export const INSIDE = { "x-backup-inside": randomBytes(32).toString("base64url") };
+function fromBoss(req: IncomingMessage): Member | undefined {
+  const level = ORDER.find((one) => one === req.headers["x-backup-level"]);
+  if (!level || !isHere(req) || !same(Buffer.from(String(req.headers["x-backup-inside"])), Buffer.from(INSIDE["x-backup-inside"]))) return undefined;
+  return { id: "", name: "", salt: "", hash: "", level, at: "" };
+}
+
 // Who asks, once let in.
 export function member(req: IncomingMessage): Member | undefined {
+  if (req.headers["x-backup-inside"] !== undefined) return fromBoss(req);
   if (!login || !isOwn(req) || !(isHere(req) || login.open)) return undefined;
   const [, until, id, mark] = /(?:^|;\s*)backup_dashboard=(\d+)\.([\w-]+)\.([\w-]+)/.exec(req.headers.cookie ?? "") ?? [];
   const who = login.members.find((m) => m.id === id && !m.waits);
@@ -66,6 +75,8 @@ export const atLeast = (who: Member | undefined, level: Level) => !!who && ORDER
 // How much a request takes. What is not named here is for the administrator.
 export function needs(method: string, url: string): Level {
   const look = method === "GET" || method === "HEAD";
+  const there = /^\/api\/pc\/[^/]+(\/.*)$/.exec(url)?.[1]; // the same on another PC
+  if (there) return /\.\.|%|\/\//.test(there) || there.startsWith("/api/pc/") ? "admin" : needs(method, there);
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/check(\/|$)/.test(url)) return "edit";
   if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";

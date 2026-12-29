@@ -10,7 +10,7 @@ import { Finder } from "./Finder";
 import Ignored from "./Ignored";
 import { TYPE_NAME } from "./kinds";
 import Latest from "./Latest";
-import { exe, forPc, me } from "./me";
+import { exe, forPc, systemOf } from "./me";
 import Remote from "./Remote";
 import ServiceField from "./ServiceField";
 import Storage from "./Storage";
@@ -75,12 +75,12 @@ export default function Page({ job, lender, method, untouched, connections, plac
         <h3>{type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>}</h3>
         {type === "perforce" || type === "gitea" || type === "svn" ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
         {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
-        {type === "svn" && <ServiceField job={job.id} type={type} value={job.service} of="SVN" example={forPc("예: VisualSVNServer (서버 없이 폴더로만 쓰면 비워 둠)", me.system === "mac" ? "예: homebrew.mxcl.subversion (서버 없이 폴더로만 쓰면 비워 둠)" : "예: svnserve (서버 없이 폴더로만 쓰면 비워 둠)")} />}
+        {type === "svn" && <ServiceField job={job.id} type={type} value={job.service} of="SVN" example={forPc("예: VisualSVNServer (서버 없이 폴더로만 쓰면 비워 둠)", systemOf() === "mac" ? "예: homebrew.mxcl.subversion (서버 없이 폴더로만 쓰면 비워 둠)" : "예: svnserve (서버 없이 폴더로만 쓰면 비워 둠)")} />}
         {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
         {type === "perforce" && (
           <div className={styles.pair}>
             <CheckField name="address" text="서버 주소" example="예: localhost:1666" defaultValue={job.address} use="address" />
-            <ServiceField job={job.id} type={type} value={job.service} of="퍼포스" example={forPc("예: Perforce", me.system === "mac" ? "예: com.perforce.p4d" : "예: p4d")} />
+            <ServiceField job={job.id} type={type} value={job.service} of="퍼포스" example={forPc("예: Perforce", systemOf() === "mac" ? "예: com.perforce.p4d" : "예: p4d")} />
           </div>
         )}
         {type === "perforce" && <Dim off={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} example={forPc("예: C:\\Program Files\\Perforce\\Server\\p4d.exe", "예: /opt/perforce/sbin/p4d")} defaultValue={job.program} use="p4d" /></Dim>}
@@ -91,7 +91,7 @@ export default function Page({ job, lender, method, untouched, connections, plac
           <>
             <CheckField name="configFile" text="설정 파일 위치" example={forPc("예: D:\\Gitea\\custom\\conf\\app.ini", "예: /etc/gitea/app.ini")} defaultValue={job.configFile} use="file" />
             <div className={styles.pair}>
-              <ServiceField job={job.id} type={type} value={job.service} of="Gitea" example={forPc("예: gitea", me.system === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
+              <ServiceField job={job.id} type={type} value={job.service} of="Gitea" example={forPc("예: gitea", systemOf() === "mac" ? "예: homebrew.mxcl.gitea" : "예: gitea")} />
               <CheckField name="healthUrl" text="상태 확인 주소" example="예: http://localhost:3100/api/healthz" defaultValue={job.healthUrl} use="health" />
             </div>
           </>

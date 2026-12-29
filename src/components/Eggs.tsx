@@ -7,7 +7,7 @@ import { copy, paste } from "./copy";
 import { bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import Mark from "./Mark";
-import { may, me } from "./me";
+import { may, opens, systemOf, to } from "./me";
 import styles from "./Eggs.module.css";
 import { useNowAndThen } from "./now-and-then";
 
@@ -28,7 +28,7 @@ export default function Eggs({ job }: { job: JobView }) {
   useEffect(() => {
     if (!shown) return;
     let left = false;
-    fetch(`/api/jobs/${job.id}/log`).then((r) => r.json()).then((body: { log?: LogEntry[] }) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
+    fetch(to(`/api/jobs/${job.id}/log`)).then((r) => r.json()).then((body: { log?: LogEntry[] }) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
     return () => { left = true; };
   }, [shown, job.id, newest]);
 
@@ -48,15 +48,15 @@ export default function Eggs({ job }: { job: JobView }) {
   const press = (i: number) => { setSaid(""); pick(picked === i ? null : i); };
   const place = job.drive ? cloudName(job.drive) : job.dest;
   const web = job.drive?.folder.startsWith("https://") ? job.drive.folder : "";
-  const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true })).text);
-  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste() : "주소 복사 완료") : "주소를 복사하지 못함");
+  const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
+  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
 
   const tell = (i: number) => {
     const one = made[i];
     const name = one && (sync ? "동기화" : NAMED.exec(one.message)?.[1]);
     const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
-    const at = web || (job.drive ? [job.drive.folder, name].filter(Boolean).join("/") : name && !sync ? `${job.dest.replace(/[\\/]$/, "")}${me.system === "windows" ? "\\" : "/"}${name}` : job.dest);
+    const at = web || (job.drive ? [job.drive.folder, name].filter(Boolean).join("/") : name && !sync ? `${job.dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${name}` : job.dest);
     const done = one && time(new Date(Date.parse(one.at) + one.durationMs).toISOString());
     return (
       <div className={styles.told}>
@@ -70,7 +70,7 @@ export default function Eggs({ job }: { job: JobView }) {
         </dl>
         <footer>
           {web && <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />구글 드라이브 열기</a>}
-          {job.dest && me.opens && may("edit") && <button type="button" onClick={() => open(at)}><Sign of="folder" />저장된 곳 열기</button>}
+          {job.dest && opens(job) && may("edit") && <button type="button" onClick={() => open(at)}><Sign of="folder" />저장된 곳 열기</button>}
           {at && may("edit") && <button type="button" onClick={() => take(at)}><Sign of="copy" />주소 복사</button>}
           {said && <span>{said}</span>}
         </footer>

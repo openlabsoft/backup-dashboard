@@ -1,0 +1,38 @@
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.top > :first-child { flex: 1; }
+.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.all .pc { display: grid; gap: 5px; min-width: 0; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 0.82rem; font-weight: 500; text-align: start; }
+.all .pc:hover { border-color: var(--field); }
+.all .pc[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); box-shadow: inset 0 0 0 1px var(--accent); }
+.name { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--accent-strong); }
+.name b { flex: 1; min-width: 0; overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+.name svg { flex: none; width: 17px; height: 17px; }
+.sums { display: flex; gap: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.next { overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.next b { color: var(--ink); font-weight: 600; }
+.pc[data-away="true"] .sums, .pc[data-away="true"] .next { opacity: 0.5; }
+.state { display: inline-flex; flex: none; align-items: center; gap: 5px; font-size: 0.76rem; font-weight: 700; }
+.state i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.boss { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 0.86rem; }
+.boss svg, .group svg { flex: none; width: 18px; height: 18px; color: var(--accent-strong); }
+.group { display: flex; align-items: center; gap: 9px; margin: 26px 0 12px; color: var(--accent-strong); font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.away { opacity: 0.55; }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.act button { display: inline-flex; align-items: center; gap: 6px; }
+.act svg { width: 15px; height: 15px; }
+.take { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
+/* Which PC this page is of: beside the title of the page. */
+.here { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 13px; border-radius: 10px; background: color-mix(in srgb, var(--wash) 16%, transparent); color: var(--accent-strong); font-size: 1.15rem; font-weight: 700; }
+.here span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.here svg { flex: none; width: 20px; height: 20px; }
+/* On a card, beside its kind. */
+.line { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.on { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink); font-weight: 600; vertical-align: bottom; }
+.on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.on svg { flex: none; width: 13px; height: 13px; }
+.all .pc[data-bad="true"] { border-color: var(--failed); background: color-mix(in srgb, var(--failed) 7%, var(--panel)); }
+.trouble { overflow: hidden; color: var(--failed); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sum div { padding: 11px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.sum dt { color: var(--soft); font-size: 0.8rem; }
+.sum dd { font-size: 1.7rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }

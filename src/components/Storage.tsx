@@ -11,7 +11,7 @@ import Dim from "./Dim";
 import GoogleDrive, { Connect } from "./GoogleDrive";
 import { Sign } from "./Icon";
 import Locked from "./Locked";
-import { forPc, me } from "./me";
+import { forPc, systemOf } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
 import { close, open, resize } from "./resize";
 import SignAt from "./SignAt";
@@ -47,7 +47,7 @@ function PlaceFields({ job, lender, method, connection, onStore }: One) {
       {drive && <Connect job={job} saved={saved} lent={lent} connection={connection} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} />}
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", me.system === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text="백업 파일 폴더" example={forPc("예: E:\\백업\\이름", systemOf() === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름")} defaultValue={job.dest} use="save" />
       </div>
       <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} />
       {/* Every kind has fields of its own; another one starts empty. */}

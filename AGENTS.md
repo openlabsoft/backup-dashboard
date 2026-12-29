@@ -8,6 +8,7 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 - The `data` folder holds settings, secrets and logs. Do not show, commit or delete what is in it.
 - Ask before you delete backups or original folders, or stop a server or service.
 - Only backups this program made may be deleted. Never report a backup as successful that could not be restored.
+- Several PCs (`src/lib/pcs.ts`): a managed PC takes orders only about backups (`MAY`), with the level of the member who gives them. Members, keys, notices and sign-in stay on their own PC.
 - Do not open a way around signing in and permissions (`src/server/main.ts`, `src/lib/login.ts`). A new address needs its level in `needs`; without one it is for the administrator only. MCP (`src/server/mcp.controller.ts`) can set up and change backups, but never gets secrets, members or deleting, and takes programs and services only from what `find_servers` found on the PC.
 
 ## Install and start

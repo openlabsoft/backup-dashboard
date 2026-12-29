@@ -134,7 +134,7 @@ export type NotifyView = {
 } & Record<HookName, { on: boolean; hasUrl: boolean }>;
 
 // A removed backup, as the page gets it. Until: when it is gone for good.
-export type TrashView = { id: string; name: string; type: JobType; at: string };
+export type TrashView = { pc?: string; id: string; name: string; type: JobType; at: string };
 
 export type VersionView = {
   number: number | null; // how many commits
@@ -156,9 +156,14 @@ export type MemberView = { id: string; name: string; level: Level; waits: boolea
 export type KeyView = { id: string; name: string; level: "view" | "edit"; at: string };
 export type ReachView = { open: boolean; addresses: string[] };
 
+// Several PCs looked after from one page. id: empty for the one that is asked.
+export type PcView = { id: string; name: string; system: System; online: boolean; version: number | null; count: number; ok: number; bad: number; busy: number; next: string | null };
+export type PcsView = { list: PcView[]; boss: { name: string; online: boolean } | null }; // boss: this one is looked after from there
+
 export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";
 
 export type JobView = Job & {
+  pc?: string; // the id of the PC it is on; none for the one that was asked
   status: JobStatus;
   detail: string;
   calm: string | null; // the dashboard has only just come on: no backup begins before then

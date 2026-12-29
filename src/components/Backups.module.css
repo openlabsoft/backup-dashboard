@@ -108,6 +108,8 @@
 /* A plain folder first, then the repository servers. */
 .main .pick button.apart { margin-top: 7px; }
 .main .pick button.apart::before { top: -9px; left: 0; right: 0; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 35%, var(--panel)); }
+.onto { display: grid; gap: 5px; padding: 4px 4px 2px; font-size: 0.8rem; font-weight: 600; }
+.onto select { width: 100%; padding: 7px 9px; border: 1px solid var(--field); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
 .pick button + button::before { content: ""; position: absolute; top: -4px; left: 10px; right: 10px; height: 1px; background: var(--line); }
 
 .soft { color: var(--soft); font-size: 0.9rem; font-weight: 400; }
@@ -115,6 +117,7 @@
 .empty { padding: 56px 20px; border: 1.5px dashed var(--field); border-radius: 16px; color: var(--soft); text-align: center; }
 
 .list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.list[hidden] { display: none; }
 .job, .form { padding: 16px 20px; background: var(--panel); border-radius: 14px; box-shadow: 0 1px 2px rgb(8 40 34 / 0.06), 0 6px 20px rgb(8 40 34 / 0.05); }
 
 .job { position: relative; box-shadow: var(--lift); }
@@ -538,7 +541,8 @@
   .header { padding: 13px 0 14px; }
   .header h1 { flex: 1; font-size: 1.5rem; }
   .header .recent { order: 1; flex: 1 0 100%; min-width: 0; }
-  .job, .form { padding: 18px; }
+  .list[hidden] { display: none; }
+.job, .form { padding: 18px; }
   .job { --py: 18px; --px: 18px; }
   .info { grid-template-columns: 1fr 1fr; }
   .where { display: block; }

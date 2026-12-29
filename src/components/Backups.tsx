@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { JobStatus, JobType, JobView } from "@/lib/types";
 import Activity from "./Activity";
 import Add from "./Add";
@@ -14,7 +14,9 @@ import JobForm from "./JobForm";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import { All } from "./Log";
-import { may } from "./me";
+import { at, may, visit } from "./me";
+import Pcs, { Board, Choose, Group, Tabs, useView } from "./Pcs";
+import look from "./Pcs.module.css";
 import { morph } from "./morph";
 import Popup from "./Popup";
 import Preferences from "./Preferences";
@@ -40,7 +42,7 @@ const UNFOLD = 300; // ms, the same as .unfold in the styles
 const FOLD = 1400; // ms, the same as .fold there and data-slow in globals.css
 
 export default function Backups() {
-  const { jobs, acts, trash, notify, waiting, problem } = useLive();
+  const { pcs, jobs, acts, trash, notify, waiting, problem } = useLive();
   const [error, setError] = useState("");
   // What could not be reached for a moment is told for a moment: the page connects again by itself.
   const away = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -49,6 +51,12 @@ export default function Backups() {
     setError((e as Error).message);
     if (e instanceof Unreachable) away.current = setTimeout(() => setError(""), HINT);
   }
+  const several = pcs.list.length > 1;
+  const [chosen, setView] = useView();
+  const view = several ? chosen : "all";
+  const [pc, setPc] = useState(""); // the one that is shown alone
+  const picked = view !== "pc" ? null : pcs.list.some((p) => p.id === pc) ? pc : ""; // null: all of them
+  const pcName = (of: { pc?: string }) => pcs.list.find((p) => p.id === (of.pc ?? ""))?.name ?? "";
   const [editing, setEditing] = useState<JobView | null>(null); // its form is open at the bottom of its card
   const [folding, setFolding] = useState(false); // settings on their way out: still there until folded
   const [tucked, setTucked] = useState(false); // the card with the open settings is folded: they stay as they are, out of sight
@@ -59,6 +67,7 @@ export default function Backups() {
     clearTimeout(foldTimer.current);
     setFolding(false);
     setTucked(false);
+    visit(next?.pc);
     setEditing(next);
   }
   // The settings open at the bottom of the card: go there once they have unfolded.
@@ -114,11 +123,11 @@ export default function Backups() {
   const [popping, setPopping] = useState(""); // the one that is just appearing
 
   // Added without settings: they are filled in from the settings button of the card. A new card goes to the end of the list, which can be out of sight.
-  async function add(type: JobType) {
+  async function add(type: JobType, onto: string) {
     show(null);
     setError("");
     try {
-      const { id } = await ask<{ id: string }>("/api/jobs", "POST", { type, draft: true });
+      const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
       setAdded((ids) => [...ids, id]);
       setPopping(id);
       setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
@@ -150,7 +159,7 @@ export default function Backups() {
   // Shows a folder of a backup in a window on this PC.
   async function openPlace(job: JobView, which: Place, at: string) {
     const folder = { save: at, source: job.source, temp: job.tempDir ?? "" }[which];
-    const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true });
+    const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true, job: job.id });
     if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
   }
   useEffect(() => {
@@ -176,7 +185,7 @@ export default function Backups() {
     <JobForm
       key={editing.id}
       job={editing}
-      lender={jobs?.filter((j) => j.id !== editing.id && j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
+      lender={jobs?.filter((j) => j.id !== editing.id && j.pc === editing.pc && j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
       connections={Object.fromEntries(placesOf(editingNow ?? editing).map((p) => [p.id, p.drive?.connection]))}
       locked={running(editingNow?.status)}
       onClose={hide}
@@ -194,33 +203,45 @@ export default function Backups() {
       <header className={styles.header}>
         <div className={styles.top}>
           <Title />
+          <p className={look.here} title={pcName({})}><Sign of="pc" /><span data-keep>{pcName({}) || "\u00a0"}</span></p>
           {jobs && <Activity jobs={jobs} acts={acts} />}
         </div>
         <Together notify={notify}>
-          <Version busy={!!jobs?.some((j) => running(j.status))} updating={updating} onUpdating={setUpdating} />
+          <Version busy={!!jobs?.some((j) => !j.pc && running(j.status))} updating={updating} onUpdating={setUpdating} />
         </Together>
         <div className={styles.tools}>
           <div className={styles.bar}>
-            {jobs && may("delete") && <Trash trash={trash} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={() => quietly("DELETE", "/api/jobs/trash/all")} />}
+            {jobs && may("delete") && <Trash trash={trash} pcOf={pcName} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={async () => (await Promise.all([...new Set(trash.map((t) => t.pc))].map((one) => quietly("DELETE", at(one, "/api/jobs/trash/all"))))).find(Boolean) ?? ""} />}
+            {may("admin") && <Pcs pcs={pcs} />}
             <Preferences notify={notify} waiting={waiting} />
             <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-pressed={brief} onClick={() => { morph(() => { setBrief(!brief); setTurned([]); }); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of={brief ? "cards" : "lines"} />{brief ? "모두 펼치기" : "간략히 보기"}</button>
             <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
           </div>
-          {may("edit") && <Add onPick={add} />}
+          {may("edit") && <Add pcs={picked === null ? pcs.list.filter((p) => p.online) : pcs.list.filter((p) => p.id === picked)} onPick={add} />}
         </div>
       </header>
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
-      {jobs && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} />}
-      {jobs?.length === 0 && <p className={styles.empty}>등록된 백업 없음</p>}
-      <ul className={styles.list}>
-        {jobs?.map((job) => {
+      <Tabs pcs={pcs} view={view} onView={(next) => morph(() => setView(next))} />
+      {view === "pc" && <Choose list={pcs.list} picked={picked} onPick={(id) => morph(() => setPc(id))} />}
+      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setPc(id); setView("pc"); })} />}
+
+      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => (picked === null || (j.pc ?? "") === picked) && !leaving.includes(j.id))} />}
+      {jobs?.length === 0 && !several && <p className={styles.empty}>등록된 백업 없음</p>}
+      {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
+      {pcs.list.map((one) => { const seen = view === "all" || one.id === picked; return (
+      <Fragment key={one.id}>
+      {several && seen && <Group pc={one} />}
+      {several && seen && jobs?.every((job) => (job.pc ?? "") !== one.id) && <p className={styles.empty}>등록된 백업 없음</p>}
+      <ul className={`${styles.list} ${one.online ? "" : look.away}`} inert={!one.online} hidden={!seen}>
+        {jobs?.filter((job) => (job.pc ?? "") === one.id).map((job) => {
           const here = editing?.id === job.id;
           return (
             <JobCard
               key={job.id}
               job={job}
+              pc={one.name}
               checked={checks[job.id]}
               hint={hint?.id === job.id ? hint : undefined}
               form={here && form}
@@ -241,6 +262,8 @@ export default function Backups() {
           );
         })}
       </ul>
+      </Fragment>
+      ); })}
       {mistakes && (
         <Popup title="잘못된 설정" sign="settings" onClose={() => setMistakes(null)}>
           <div className={styles.stack}>

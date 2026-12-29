@@ -6,12 +6,13 @@ import { LiveGateway } from "./live.gateway";
 import { LoginController } from "./login.controller";
 import { McpController } from "./mcp.controller";
 import { NotifyController } from "./notify.controller";
+import { LinkGateway, PcsController } from "./pcs.controller";
 import { SchedulerService } from "./scheduler.service";
 import { SettingsController } from "./settings.controller";
 import { VersionController } from "./version.controller";
 
 @Module({
-  controllers: [ActivityController, JobsController, CheckController, LoginController, McpController, NotifyController, SettingsController, VersionController],
-  providers: [SchedulerService, LiveGateway],
+  controllers: [ActivityController, JobsController, CheckController, LoginController, McpController, NotifyController, PcsController, SettingsController, VersionController],
+  providers: [SchedulerService, LiveGateway, LinkGateway],
 })
 export class AppModule {}

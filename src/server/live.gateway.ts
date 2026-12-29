@@ -5,6 +5,7 @@ import { type Server, WebSocket } from "ws";
 import { list } from "../lib/engine";
 import { member, waiting } from "../lib/login";
 import { notifyView } from "../lib/notify";
+import { pcsView, report, together, wanted, watch } from "../lib/pcs";
 import { read, shared, trashView } from "../lib/store";
 import type { Level } from "../lib/types";
 
@@ -15,8 +16,7 @@ const LOOK = 5000; // ms: for what changes by itself, such as a full disk or a f
 @WebSocketGateway({ path: "/api/live" })
 export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap, OnModuleDestroy {
   @WebSocketServer() private readonly server!: Server;
-  private readonly from = new WeakMap<WebSocket, { req: IncomingMessage; level?: Level }>();
-  private last = "";
+  private readonly from = new WeakMap<WebSocket, { req: IncomingMessage; level?: Level; last?: string }>();
   private soon?: NodeJS.Timeout;
   private look?: NodeJS.Timeout;
 
@@ -36,36 +36,44 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
     if (!member(req)) return page.close(1008);
     this.from.set(page, { req, level: member(req)?.level });
     page.on("error", console.error);
-    page.send(this.of(await this.now(), req));
+    page.on("close", () => watch(this.server.clients.size > 0));
+    watch(true);
+    this.show(page, await this.now());
   }
 
   private async now() {
     try {
       const data = await read();
-      const { acts = [], trash, notify } = data;
-      return { jobs: await list(data), acts, trash: trashView(trash), notify: notifyView(notify), waiting: waiting() };
+      const { acts = [], trash, notify, pcs, boss } = data;
+      const jobs = await list(data);
+      const own = { jobs, trash: trashView(trash) };
+      return { own, pcs: pcsView(pcs, boss, jobs), acts, ...together(pcs, own), notify: notifyView(notify), waiting: waiting() };
     } catch (e) {
       return { error: (e as Error).message };
     }
   }
   // Only the administrator sees where notices go and who wants to join.
-  private of(now: Awaited<ReturnType<LiveGateway["now"]>>, req: IncomingMessage) {
-    const all = member(req)?.level === "admin";
-    return JSON.stringify(now, (key, value) => (!all && (key === "notify" || key === "waiting") ? undefined : value));
+  private show(page: WebSocket, now: Awaited<ReturnType<LiveGateway["now"]>>) {
+    const from = this.from.get(page);
+    if (!from || page.readyState !== WebSocket.OPEN) return;
+    const all = member(from.req)?.level === "admin";
+    const text = JSON.stringify({ ...now, own: undefined }, (key, value) => (!all && (key === "notify" || key === "waiting") ? undefined : value));
+    if (text === from.last) return;
+    from.last = text;
+    page.send(text);
   }
 
   private async send() {
     this.soon = undefined;
-    if (!this.server.clients.size) return; // nobody looks: a backup at night says this every second
+    const far = wanted();
+    if (!this.server.clients.size && !far) return; // nobody looks: a backup at night says this every second
     // Signed out or taken out meanwhile, or the dashboard was closed to other devices. Someone who may do more or less now starts anew as well.
     for (const page of this.server.clients) {
       const from = this.from.get(page);
       if (from && member(from.req)?.level !== from.level) page.close(1008);
     }
     const now = await this.now();
-    const text = JSON.stringify(now);
-    if (text === this.last) return;
-    this.last = text;
-    for (const page of this.server.clients) if (page.readyState === WebSocket.OPEN) page.send(this.of(now, this.from.get(page)!.req));
+    if (far && "own" in now) await report(now.own).catch((e) => console.error("not told to the other PC", e));
+    for (const page of this.server.clients) this.show(page, now);
   }
 }

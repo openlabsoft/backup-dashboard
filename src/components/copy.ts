@@ -19,4 +19,4 @@ export async function copy(text: string): Promise<boolean> {
 }
 
 // What to do with the address of a folder that was copied.
-export const paste = () => forPc("주소 복사 완료. 탐색기 주소 칸에 붙여 넣기 가능", "주소 복사 완료. 파일 관리자의 주소 칸에 붙여 넣기 가능");
+export const paste = (job: { pc?: string }) => forPc("주소 복사 완료. 탐색기 주소 칸에 붙여 넣기 가능", "주소 복사 완료. 파일 관리자의 주소 칸에 붙여 넣기 가능", job);

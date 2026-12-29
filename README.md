@@ -9,6 +9,7 @@
 - **Server data backup:** official backup method of each server
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test
+- **Several PCs:** the backups of all PCs on one page, status board, remote settings and start
 - **Notifications:** e-mail and messenger alerts for backup success and failure
 
 ## Required software (installed automatically at the first start when missing)

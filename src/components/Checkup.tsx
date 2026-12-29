@@ -14,14 +14,14 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string; p
   const all: [text: string, use: CheckUse, value: string | undefined, place?: string][] = job.type === "forgejo" || job.type === "gitlab" ? [
     ["서버 연결", "remote", job.draft ? "" : `${job.via} ${job.container} ${job.host} ${job.port} ${job.keyFile} ${job.remotePath} ${job.service}`],
   ] : job.type === "svn" ? [
-    [`${exe("svnadmin")} 위치`, "svnadmin", job.program],
+    [`${exe("svnadmin", job)} 위치`, "svnadmin", job.program],
     ["SVN 저장소 폴더", "svn", job.source],
     ["서비스 이름", "service", job.service],
   ] : job.type === "folder" ? [
     ["원본 폴더", "folder", job.source],
   ] : job.type === "perforce" ? [
     ["서버 주소", "address", job.address],
-    [`${exe("p4d")} 위치`, "p4d", job.method === "checkpoint" ? job.program : ""],
+    [`${exe("p4d", job)} 위치`, "p4d", job.method === "checkpoint" ? job.program : ""],
     ["서버 데이터 폴더", "perforce", job.source],
     ["서비스 이름", "service", job.service],
   ] : [
@@ -48,8 +48,8 @@ function missing(job: JobView): string[] {
     ...(job.type === "perforce" ? [["서버 주소", job.address]] as [string, unknown][] : []),
     ...(remote ? [[job.via === "ssh" ? "SSH 주소" : "컨테이너 이름", job.via === "ssh" ? job.host : job.container]] as [string, unknown][] : []),
     ...(remote && job.via ? [["서버 안의 위치", job.remotePath]] as [string, unknown][] : []),
-    ...(job.type === "svn" ? [[`${exe("svnadmin")} 위치`, job.program]] as [string, unknown][] : []),
-    ...(job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint" ? [[`${exe("p4d")} 위치`, job.program]] as [string, unknown][] : []),
+    ...(job.type === "svn" ? [[`${exe("svnadmin", job)} 위치`, job.program]] as [string, unknown][] : []),
+    ...(job.type === "perforce" && (job.method ?? "checkpoint") === "checkpoint" ? [[`${exe("p4d", job)} 위치`, job.program]] as [string, unknown][] : []),
     ...(job.type === "gitea" && (job.method ?? "dump") === "dump" ? [["실행 파일 위치", job.program]] as [string, unknown][] : []),
     ...(remote ? [] : [[{ folder: "원본 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더" }[job.type as "folder"], job.source]] as [string, unknown][]),
     ...(job.type === "gitea" ? [["설정 파일 위치", job.configFile], ["상태 확인 주소", job.healthUrl]] as [string, unknown][] : []),

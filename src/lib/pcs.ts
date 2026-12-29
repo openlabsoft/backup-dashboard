@@ -1,0 +1,354 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import type { IncomingMessage } from "node:http";
+import os from "node:os";
+import { WebSocket } from "ws";
+import { INSIDE, isOpen, isOwn, reachView } from "./login";
+import { system } from "./platform";
+import { addAct, read, shared, update } from "./store";
+import type { JobView, Level, PcView, PcsView, System, TrashView } from "./types";
+import { version } from "./version";
+
+// Several PCs on one page. One PC gives out a text; a dashboard where that text is put in connects to it and stays connected, and is looked after from there.
+// A PC can do both at once: only its own backups are told on. Each goes on by itself: a PC that has lost the other one makes its backups as before.
+// The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for.
+export type Known = { key: string; list: { id: string; name: string; system: System; hash: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so
+export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
+type State = { jobs?: JobView[]; trash?: TrashView[] };
+type Hello = { v: number; id: string; secret: string; name: string; system: System };
+type Order = { do: number; method: string; url: string; level: Level; body?: unknown };
+
+const WAY = 1; // how the two talk; another number does not understand this one
+const HEAD = "backup-dashboard-pc:";
+const MOST = 50;
+const BEAT = 20 * 1000; // ms between two signs of life
+const PATIENCE = 60 * 1000; // for an answer
+const RARELY = 10 * 1000; // how often a PC tells how it stands while nobody looks
+
+const hashOf = (text: string) => createHash("sha256").update(text).digest("base64url");
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const say = (to: WebSocket, what: unknown) => { if (to.readyState === WebSocket.OPEN) to.send(JSON.stringify(what)); };
+const hear = (data: unknown) => { try { return JSON.parse(String(data)) as Record<string, unknown>; } catch { return {}; } };
+
+// ---- The PC that looks after others ----
+
+type Line = { socket: WebSocket; alive: boolean; waits: Map<number, { done: (answer: { status: number; body: unknown }) => void; no: (e: Error) => void }> };
+const lines = new Map<string, Line>();
+const states = new Map<string, State>(); // what each said last, also of one that is away
+const versions = new Map<string, number | null>();
+let watched = false;
+let orders = 0;
+
+// A dashboard knocks. Only one that has the text, and never a web page: that says where it comes from.
+export async function admit(socket: WebSocket, req: IncomingMessage) {
+  socket.on("error", console.error);
+  const early: unknown[] = []; // what comes while the settings are read
+  let act = (data: unknown): void => { early.push(data); };
+  socket.on("message", (data) => act(data));
+  const { pcs } = await read();
+  const [, key] = /^Bearer\s+([\w-]{20,100})$/.exec(req.headers.authorization ?? "") ?? [];
+  if (req.headers.origin || !isOwn(req) || !isOpen() || !pcs || !key || !same(hashOf(key), hashOf(pcs.key))) return socket.close(1008);
+  let id = "";
+  act = (data) => {
+    const news = hear(data);
+    if (id) return listen(id, news);
+    void welcome(socket, news as unknown as Hello).then((known) => { id = known; }, (e) => { console.error("PC not taken", e); socket.close(1011); });
+  };
+  early.forEach(act);
+}
+
+async function welcome(socket: WebSocket, hello: Hello): Promise<string> {
+  const { id, secret } = hello;
+  const refuse = (why: string, gone = false) => { say(socket, { no: why, gone }); socket.close(1008); return ""; };
+  if (hello.v !== WAY) return refuse("두 PC의 프로그램 버전이 맞지 않음. 둘 다 최신 버전 필요");
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id) || typeof secret !== "string" || secret.length < 20) return refuse("연결 정보가 올바르지 않음");
+  const name = String(hello.name ?? "").trim().slice(0, 60) || "PC";
+  const kind = (["windows", "mac", "linux"] as const).find((one) => one === hello.system) ?? "linux";
+  const why = await update((d) => {
+    const { pcs } = d;
+    if (!pcs) return "연결 정보가 올바르지 않음";
+    if (pcs.gone?.includes(id)) return "gone";
+    const known = pcs.list.find((p) => p.id === id);
+    if (known && !same(known.hash, hashOf(secret))) return "연결 정보가 올바르지 않음";
+    if (known) return void Object.assign(known, { name, system: kind });
+    if (pcs.list.length >= MOST) return `연결 가능한 PC는 ${MOST}대까지`;
+    pcs.list.push({ id, name, system: kind, hash: hashOf(secret) });
+    addAct(d, null, `${name} PC 연결`);
+  });
+  if (why === "gone") return refuse("본부 PC에서 연결을 끊음", true);
+  if (why) return refuse(why);
+  lines.get(id)?.socket.terminate(); // the same one, come back before the old line was seen to be dead
+  const line: Line = { socket, alive: true, waits: new Map() };
+  lines.set(id, line);
+  socket.on("pong", () => { line.alive = true; });
+  const beat = setInterval(() => {
+    if (!line.alive) return socket.terminate();
+    line.alive = false;
+    socket.ping();
+  }, BEAT);
+  socket.on("close", () => {
+    clearInterval(beat);
+    if (lines.get(id) === line) lines.delete(id);
+    for (const { no } of line.waits.values()) no(new Error("PC와 연결이 끊김"));
+    shared.changed?.();
+  });
+  say(socket, { ok: os.hostname(), watch: watched });
+  shared.changed?.();
+  return id;
+}
+
+function listen(id: string, news: Record<string, unknown>) {
+  if (news.state) {
+    states.set(id, news.state as State);
+    versions.set(id, (news.version as number | null) ?? null);
+    return shared.changed?.();
+  }
+  if (news.bye) return void forget(id, false).catch(console.error);
+  const line = lines.get(id);
+  const wait = line?.waits.get(news.did as number);
+  if (!wait) return;
+  line!.waits.delete(news.did as number);
+  wait.done({ status: Number(news.status) || 500, body: news.body });
+}
+
+// Tells the others whether anybody looks: only then do they send every change at once.
+export function watch(on: boolean) {
+  if (on === watched) return;
+  watched = on;
+  for (const { socket } of lines.values()) say(socket, { watch: on });
+}
+
+// The backups and the trash of all PCs, each with the id of its PC. An id counts only once: this PC first.
+export function together(known: Known | undefined, own: { jobs: JobView[]; trash: TrashView[] }) {
+  const all = { jobs: [...own.jobs], trash: [...own.trash] };
+  const taken = new Set([...own.jobs, ...own.trash].map((one) => one.id));
+  const fresh = <T extends { id: string }>(list: T[] | undefined, pc: string) => (Array.isArray(list) ? list : []).filter((one) => typeof one?.id === "string" && !taken.has(one.id) && taken.add(one.id)).map((one) => ({ ...one, pc }));
+  for (const { id } of known?.list ?? []) {
+    all.jobs.push(...fresh(states.get(id)?.jobs, id));
+    all.trash.push(...fresh(states.get(id)?.trash, id));
+  }
+  return all;
+}
+
+// Does something on another PC in the name of a member here, who may do as much there as here.
+export function through(id: string, level: Level, method: string, url: string, body: unknown): Promise<{ status: number; body: unknown }> {
+  const line = lines.get(id);
+  if (!line) return Promise.reject(new Error("PC와 연결이 끊김"));
+  const order: Order = { do: ++orders, method, url, level, ...(body !== undefined && { body }) };
+  return new Promise<{ status: number; body: unknown }>((done, no) => {
+    const timer = setTimeout(() => { line.waits.delete(order.do); no(new Error("PC가 응답하지 않음")); }, PATIENCE);
+    line.waits.set(order.do, { done: (answer) => { clearTimeout(timer); done(answer); }, no: (e) => { clearTimeout(timer); no(e); } });
+    say(line.socket, order);
+  });
+}
+
+// The text for the other PCs. It stays the same, for as many as there are.
+export async function invite(host?: string): Promise<string> {
+  if (!isOpen()) throw new Error("\"다른 기기에서 열기\"가 꺼져 있어 연결 불가. 대시보드 설정 > 로그인");
+  const key = await update((d) => (d.pcs ??= { key: randomBytes(24).toString("base64url"), list: [] }).key);
+  // The address it was opened with comes first: that one works from somewhere else already.
+  const own = host && !/^(localhost|127\.|\[)/.test(host) ? [`http://${host}`] : [];
+  const addresses = [...new Set([...own, ...reachView().addresses])];
+  if (!addresses.length) throw new Error("이 PC의 네트워크 주소를 찾지 못함");
+  return HEAD + Buffer.from(JSON.stringify({ a: addresses, k: key })).toString("base64url");
+}
+
+// Takes a PC out. One that is away hears of it when it comes back.
+export async function forget(id: string, tell = true) {
+  await update((d) => {
+    const found = d.pcs?.list.find((p) => p.id === id);
+    if (!found) throw new Error("없는 PC");
+    d.pcs!.list = d.pcs!.list.filter((p) => p !== found);
+    if (tell && !lines.has(id)) d.pcs!.gone = [...(d.pcs!.gone ?? []), id].slice(-200);
+    addAct(d, null, `${found.name} PC 연결 끊음`, "off");
+  });
+  const line = lines.get(id);
+  if (tell && line) say(line.socket, { no: "본부 PC에서 연결을 끊음", gone: true });
+  line?.socket.close(1000);
+  states.delete(id);
+  versions.delete(id);
+  shared.changed?.();
+}
+
+const BAD = ["failed", "retry", "late", "disconnected", "space"];
+function sum(jobs: JobView[] = []) {
+  const count = (of: string[]) => jobs.filter((j) => of.includes(j.status)).length;
+  const next = jobs.flatMap((j) => (j.enabled && j.next ? [j.next] : [])).sort()[0] ?? null;
+  return { count: jobs.length, ok: count(["ok"]), bad: count(BAD), busy: count(["running", "queued"]), next };
+}
+
+// How all of them stand, this one first.
+export function pcsView(known: Known | undefined, boss: Boss | undefined, own: JobView[] | undefined): PcsView {
+  const list = known?.list ?? [];
+  const here: PcView = { id: "", name: os.hostname(), system, online: true, version: null, ...sum(own) };
+  return {
+    list: [here, ...list.map(({ id, name, system: kind }): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, ...sum(states.get(id)?.jobs) }))],
+    boss: boss ? { name: boss.name, online: !!line } : null,
+  };
+}
+
+// ---- A PC that is looked after ----
+
+let line: WebSocket | null = null; // to the PC that looks after this one, once that has said yes
+let eager = false; // somebody looks there
+let told = 0;
+let before = "";
+let again: NodeJS.Timeout | undefined;
+let tries = 0;
+let turn = 0; // an older attempt no longer counts
+
+class Refused extends Error {
+  constructor(message: string, public gone: boolean) { super(message); }
+}
+
+// Whether the other PC should hear now how this one stands.
+export const wanted = () => !!line && (eager || Date.now() - told > RARELY);
+export async function report({ jobs, trash }: State) {
+  if (!line || !jobs) return;
+  told = Date.now();
+  const number = await version(false).then((v) => v.number, () => null);
+  const text = JSON.stringify({ state: { jobs, trash }, version: number });
+  if (text === before || !line) return;
+  before = text;
+  line.send(text);
+}
+
+// What may be asked from there: what belongs to the backups. Not the members, the keys, where notices go or how the dashboard is reached.
+const MAY = /^\/api\/(jobs|check)(\/|$)/;
+async function obey({ do: did, method, url, level, body }: Order) {
+  const answer = (status: number, body: unknown) => line && say(line, { did, status, body });
+  try {
+    const base = `http://127.0.0.1:${process.env.PORT}`;
+    const to = new URL(url, base); // as it will really be asked for
+    const path = decodeURIComponent(to.pathname).toLowerCase().replace(/\/+$/, "");
+    if (to.origin !== base || !MAY.test(path) || path.includes("..") || path.includes("//")) return answer(403, { error: "다른 PC에서는 사용 불가" });
+    if (path.endsWith("/connect")) return answer(403, { error: "구글 연결은 그 PC의 화면에서만 가능" });
+    const look = method === "GET" || method === "HEAD";
+    // Through the same door as everybody else: the level is looked at there.
+    const r = await fetch(to, { method, headers: { ...INSIDE, "x-backup-level": level, "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });
+    answer(r.status, await r.json().catch(() => null));
+  } catch (e) {
+    console.error("order from the other PC", e);
+    answer(500, { error: "처리 실패" });
+  }
+}
+
+// Connects to one address and is done once the other side has said yes.
+function dial(address: string, { key, id, secret }: Pick<Boss, "key" | "id" | "secret">, mine: number): Promise<string> {
+  return new Promise((done, no) => {
+    const socket = new WebSocket(`${address.replace(/^http/, "ws")}/api/link`, { headers: { authorization: `Bearer ${key}` }, handshakeTimeout: 6000 });
+    let quiet: NodeJS.Timeout | undefined;
+    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => socket.terminate(), BEAT * 3); };
+    alive();
+    let problem: Error = new Error("본부 PC에 연결할 수 없음");
+    socket.on("open", () => say(socket, { v: WAY, id, secret, name: os.hostname(), system } satisfies Hello));
+    socket.on("ping", alive);
+    socket.on("error", (e) => { problem = Object.assign(new Error("본부 PC에 연결할 수 없음"), { cause: e }); });
+    socket.on("message", (data) => {
+      alive();
+      const news = hear(data);
+      if (news.no) {
+        problem = new Refused(String(news.no), !!news.gone);
+        if (news.gone && line === socket) void leave(false).catch(console.error);
+        return;
+      }
+      if (typeof news.ok === "string") {
+        if (mine !== turn) return socket.close();
+        line = socket;
+        tries = 0;
+        before = "";
+        told = 0;
+        done(news.ok);
+      }
+      if (typeof news.watch === "boolean") eager = news.watch;
+      if (news.ok || news.watch) return shared.changed?.();
+      if (line === socket && typeof news.do === "number") void obey(news as unknown as Order);
+    });
+    socket.on("close", () => {
+      clearTimeout(quiet);
+      no(problem); // nothing, when it had been connected
+      if (line !== socket) return;
+      line = null;
+      shared.changed?.();
+      if (mine === turn) keep();
+    });
+  });
+}
+
+async function reach(boss: Pick<Boss, "addresses" | "key" | "id" | "secret">, mine: number) {
+  let problem: unknown = new Error("본부 PC에 연결할 수 없음");
+  for (const address of boss.addresses) {
+    try {
+      return await dial(address, boss, mine);
+    } catch (e) {
+      problem = e;
+      if (e instanceof Refused) break;
+    }
+  }
+  throw problem;
+}
+
+// Stays connected: tries again, at first soon and then once a minute.
+function keep() {
+  clearTimeout(again);
+  const mine = turn;
+  again = setTimeout(async () => {
+    const { boss } = await read().catch(() => ({ boss: undefined }));
+    if (!boss || mine !== turn || line) return;
+    await reach(boss, mine).catch((e) => {
+      if (mine !== turn) return;
+      if (e instanceof Refused && e.gone) return leave(false).catch(console.error);
+      tries++;
+      keep();
+    });
+  }, Math.min(60000, 1000 * 2 ** Math.min(tries, 6)));
+}
+export const startPcs = () => { turn++; keep(); };
+export function stopPcs() {
+  turn++;
+  clearTimeout(again);
+  line?.terminate();
+  for (const { socket } of lines.values()) socket.terminate();
+}
+
+function parse(text: unknown): Pick<Boss, "addresses" | "key"> {
+  const bad = new Error("연결 정보가 올바르지 않음. 본부 PC의 \"연결 정보 복사\"로 복사한 내용 필요");
+  const [, code] = /backup-dashboard-pc:([\w-]+)/.exec(typeof text === "string" ? text.slice(0, 5000) : "") ?? [];
+  if (!code) throw bad;
+  try {
+    const { a, k } = JSON.parse(Buffer.from(code, "base64url").toString()) as { a: string[]; k: string };
+    if (!/^[\w-]{20,100}$/.test(k) || !a.length || a.length > 20 || !a.every((one) => /^http:\/\/[\w.-]+(:\d+)?$/.test(one))) throw bad;
+    return { addresses: a, key: k };
+  } catch {
+    throw bad;
+  }
+}
+
+// The text was put in here: from now on this PC is looked after from there.
+export async function join(text: unknown) {
+  const to = parse(text);
+  const { pcs, boss } = await read();
+  if (boss) throw new Error("이미 본부 PC에 연결됨");
+  if (pcs?.key === to.key) throw new Error("이 PC에서 복사한 연결 정보. 다른 PC에 붙여 넣기 필요");
+  const mine = ++turn;
+  clearTimeout(again);
+  const next = { ...to, id: randomUUID(), secret: randomBytes(24).toString("base64url") };
+  const name = await reach(next, mine).catch((e) => {
+    throw e instanceof Refused ? e : new Error(`본부 PC에 연결할 수 없음 (${to.addresses.map((a) => a.replace("http://", "")).join(", ")}). 전원, 네트워크, 방화벽 문제`);
+  });
+  await update((d) => { d.boss = { ...next, name }; addAct(d, null, `본부 PC에 연결 (${name})`); });
+}
+
+// No longer looked after from there.
+export async function leave(tell = true) {
+  turn++;
+  clearTimeout(again);
+  if (tell && line) say(line, { bye: true });
+  const old = line;
+  line = null;
+  old?.close(1000);
+  await update((d) => {
+    if (!d.boss) return;
+    addAct(d, null, `본부 PC와 연결 끊음 (${d.boss.name})`, "off");
+    delete d.boss;
+  });
+}

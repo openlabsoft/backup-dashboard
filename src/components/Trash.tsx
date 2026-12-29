@@ -10,7 +10,7 @@ import Steady from "./Steady";
 const ALL = "all"; // asked about the whole trash instead of one
 
 // The backups that were removed last. Each can come back as it was.
-export default function Trash({ trash, onRestore, onErase, onEmpty }: { trash: TrashView[]; onRestore: (id: string) => Promise<string>; onErase: (id: string) => Promise<string>; onEmpty: () => Promise<string> }) {
+export default function Trash({ trash, pcOf, onRestore, onErase, onEmpty }: { trash: TrashView[]; pcOf: (one: TrashView) => string; onRestore: (id: string) => Promise<string>; onErase: (id: string) => Promise<string>; onEmpty: () => Promise<string> }) {
   const [open, setOpen] = useState(false);
   const [sure, setSure] = useState(""); // asked once more before it is gone for good
   const [error, setError] = useState("");
@@ -37,7 +37,7 @@ export default function Trash({ trash, onRestore, onErase, onEmpty }: { trash: T
               {trash.map((one) => (
                 <li key={one.id}>
                   <span className={styles.icon}><Icon type={one.type} /></span>
-                  <div className={styles.name}><b>{nameOf(one)}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {time(one.at)}에 삭제</p></div>
+                  <div className={styles.name}><b>{nameOf(one)}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {pcOf(one)} · {time(one.at)}에 삭제</p></div>
                   {/* The same two buttons, so that nothing moves when it asks once more. */}
                   <button type="button" className={sure === one.id ? styles.danger : undefined} onClick={async () => { setSure(""); setError(await (sure === one.id ? onErase : onRestore)(one.id)); }}><Steady of={["되살리기", "정말 지우기"]} now={sure === one.id ? "정말 지우기" : "되살리기"} /></button>
                   <button type="button" className={styles.quiet} onClick={() => setSure(sure === one.id ? "" : one.id)}><Steady of={["완전히 지우기", "취소"]} now={sure === one.id ? "취소" : "완전히 지우기"} /></button>

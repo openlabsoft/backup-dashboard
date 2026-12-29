@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { JobType } from "@/lib/types";
+import type { JobType, PcView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Icon from "./Icon";
 import { TYPE_NAME, TYPES } from "./kinds";
 
 // The add button with the kinds in a small popup right below it. Closes on a choice, a click elsewhere or Escape.
-export default function Add({ onPick }: { onPick: (type: JobType) => void }) {
+// `pcs`: the ones to choose from, when there are several and none is chosen on the page.
+export default function Add({ pcs, onPick }: { pcs: PcView[]; onPick: (type: JobType, pc: string) => void }) {
+  const [pc, setPc] = useState("");
+  const on = pcs.some((p) => p.id === pc) ? pc : pcs[0]?.id ?? "";
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -33,8 +36,9 @@ export default function Add({ onPick }: { onPick: (type: JobType) => void }) {
       <button ref={button} data-tour="add" className={styles.primary} aria-expanded={open} onClick={() => setOpen(!open)}>+ 백업 추가</button>
       {open && (
         <div className={styles.pick}>
+          {pcs.length > 1 && <label className={styles.onto}>추가할 PC<select value={on} onChange={(e) => setPc(e.target.value)}>{pcs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           {TYPES.map((type) => (
-            <button key={type} className={type === "gitea" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type); }}><Icon type={type} />{TYPE_NAME[type]}</button>
+            <button key={type} className={type === "gitea" ? styles.apart : undefined} onClick={() => { setOpen(false); onPick(type, on); }}><Icon type={type} />{TYPE_NAME[type]}</button>
           ))}
         </div>
       )}

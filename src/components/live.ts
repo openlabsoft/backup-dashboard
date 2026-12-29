@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import type { Act, JobView, NotifyView, TrashView } from "@/lib/types";
+import type { Act, JobView, NotifyView, PcsView, TrashView } from "@/lib/types";
+import { learn } from "./me";
 
 const AGAIN = 1500; // ms
 
 // The list as the program sends it, at once when something changes. Connects again by itself.
 export function useLive() {
   const [jobs, setJobs] = useState<JobView[] | null>(null);
+  const [pcs, setPcs] = useState<PcsView>({ list: [], boss: null });
   const [acts, setActs] = useState<Act[]>([]);
   const [trash, setTrash] = useState<TrashView[]>([]);
   const [notify, setNotify] = useState<NotifyView>();
@@ -18,7 +20,8 @@ export function useLive() {
     const connect = () => {
       socket = new WebSocket(`${location.origin.replace("http", "ws")}/api/live`);
       socket.onmessage = (e) => {
-        const news = JSON.parse(e.data) as { jobs?: JobView[]; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; error?: string };
+        const news = JSON.parse(e.data) as { pcs?: PcsView; jobs?: JobView[]; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; error?: string };
+        if (news.pcs) { learn(news.pcs.list, [...(news.jobs ?? []), ...(news.trash ?? [])]); setPcs(news.pcs); }
         if (news.jobs) setJobs(news.jobs);
         if (news.acts) setActs(news.acts);
         if (news.trash) setTrash(news.trash);
@@ -40,5 +43,5 @@ export function useLive() {
       socket.close();
     };
   }, []);
-  return { jobs, acts, trash, notify, waiting, problem };
+  return { pcs, jobs, acts, trash, notify, waiting, problem };
 }
