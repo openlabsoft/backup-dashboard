@@ -17,8 +17,6 @@ import { HowTo } from "./WebLink";
 
 export const startsOnDrive = (job: Job) => !!job.drive; // a new backup starts with a folder
 
-const WAYS: Record<string, string> = { whole: "ZIP 파일 하나", split: "ZIP 파일 분할" };
-
 // Where the backup goes: a folder, or Google Drive. The unused half stays in the page, hidden, so switching does not lose what was typed.
 export default function Storage({ job, lender, method, connection, temp, onDrive }: { job: Job; lender?: Drive; method: string; connection?: Drive["connection"]; temp: React.ReactNode; onDrive: (to: string) => void }) {
   const s3 = job.drive?.s3;
@@ -28,9 +26,7 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
   const [storage, setStorage] = useState<string>(s3?.kind ?? (startsOnDrive(job) ? "drive" : "folder"));
   const [chosen, setChosen] = useState(job.drive?.split ? "split" : "whole");
   const only = onlyFiles({ type, method: method as Job["method"] });
-  const upload = only ? "files" : chosen;
-  const split = upload === "split";
-  const ways = only ? ["files"] : ["whole", "split"];
+  const split = !only && chosen === "split";
   const drive = storage === "drive";
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
 
@@ -53,16 +49,16 @@ export default function Storage({ job, lender, method, connection, temp, onDrive
       <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} />
       {/* Every kind has fields of its own; another one starts empty. */}
       {kind && <Bucket key={kind} job={job} kind={kind} connection={connection} />}
-      <div hidden={!drive && !kind}>
-      <div className={styles.pair}>
-        {only && <input type="hidden" name="upload" value="files" />}
-        <Dim off={!!only}><label>올리는 방법
-          <select name={only ? undefined : "upload"} value={upload} onChange={(e) => setChosen(e.target.value)}>
-            {ways.map((way) => <option key={way} value={way}>{WAYS[way]}</option>)}
+      {/* A folder goes up as it is: nothing to choose. */}
+      {only && (drive || kind) && <p>동일한 폴더로 업로드<input type="hidden" name="upload" value="files" /></p>}
+      <div className={styles.pair} hidden={!!only || (!drive && !kind)}>
+        <label>올리는 방법
+          <select name="upload" value={chosen} disabled={!!only} onChange={(e) => setChosen(e.target.value)}>
+            <option value="whole">ZIP 파일 하나</option>
+            <option value="split">ZIP 파일 분할</option>
           </select>
-        </label></Dim>
+        </label>
         <Dim off={!split}><label>압축 파일 하나당 최대 용량 (GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
-      </div>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
       {drive && <HowTo url={GOOGLE.guide} />}
