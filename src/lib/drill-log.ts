@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { addAct, dataDir, read, update } from "./store";
+import { finishedAt } from "./test-selection";
 import type { DrillRecord } from "./types";
 
 // Every restore drill there was, one line each, on this PC only. Nothing is ever taken out by the program: also not when the backup itself is gone.
@@ -30,17 +31,22 @@ export async function drillPage(from: number, tests = false) {
 
 export function clearTests(body: Record<string, unknown>, record = true) {
   return update(async (data) => {
-    const { card, result, count, revision } = body ?? {};
+    const { card, result, count, revision, until } = body ?? {};
     const invalid = "삭제 대상 확인 불가";
     if (typeof card !== "string" || typeof result !== "string" || !["", "ok", "failed", "skipped", "stopped"].includes(result)) throw new Error(invalid);
     const current = await history(data.removedTests);
-    if (revision !== current.revision) throw new Error(invalid);
+    // Earlier dashboards send only a revision. They cannot safely widen a changed selection.
+    if (until === undefined ? revision !== current.revision : typeof until !== "number" || !Number.isSafeInteger(until) || until <= 0) throw new Error(invalid);
     const active = await markedDrill();
-    const ids = current.records.filter((r) => (!card || r.job === card) && (!result || r.result === result)).map((r) => r.id);
-    if (!ids.length || ids.length !== count || new Set(ids).size !== count || ids.some((id) => !id || id === active?.id)) throw new Error(invalid);
-    data.removedTests = [...(data.removedTests ?? []), ...ids];
-    if (record) addAct(data, null, `테스트 기록 ${ids.length}개 삭제됨`, "did", undefined, { kind: "drill" });
-    return { gone: ids.length };
+    const matching = current.records.filter((r) => (!card || r.job === card) && (!result || r.result === result)
+      && (typeof until !== "number" || finishedAt(r) <= until));
+    if (until === undefined && matching.length !== count) throw new Error(invalid);
+    const ids = [...new Set(matching.flatMap((r) => r.id && r.id !== active?.id ? [r.id] : []))];
+    if (ids.length) {
+      data.removedTests = [...(data.removedTests ?? []), ...ids];
+      if (record) addAct(data, null, `테스트 기록 ${ids.length}개 삭제됨`, "did", undefined, { kind: "drill" });
+    }
+    return { gone: ids.length, active: active?.id };
   });
 }
 

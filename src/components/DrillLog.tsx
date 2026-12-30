@@ -1,3 +1,4 @@
+import { deletionPrompt, loadTests, testSelection, type TestPage } from "@/lib/test-selection";
 import { restoreText } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -63,37 +64,29 @@ function told(r: DrillRecord): Told {
 // A drill as a picture: the how manyth of its backup it was, on the colour of how it ended, with the sign of that in the corner.
 const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
 
-type Source = { revision?: string; error?: string };
+type Source = { revision?: string };
 
 // Every drill on the PCs that are shown, read anew when one begins or ends.
 function useRecords(list: PcView[], jobs: JobView[]) {
   const [all, setAll] = useState<{ key: string; sources: Map<string, Source>; records: Rec[]; waits: string[]; left: Left[] } | null>(null);
   const [asked, again] = useState(0);
-  const key = `${list.map((p) => `${p.id} ${p.online}`).join()} ${jobs.map((j) => `${j.id} ${j.drilled?.at ?? ""} ${!!j.drilling}`).join()}`;
+  const key = `${asked} ${list.map((p) => `${p.id} ${p.online}`).join()} ${jobs.map((j) => `${j.id} ${j.drilled?.at ?? ""} ${!!j.drilling}`).join()}`;
   const now = useRef(list);
   useEffect(() => { now.current = list; });
   useEffect(() => {
     let left = false;
     void Promise.all(now.current.map(async ({ id }) => {
-      const records: Rec[] = [];
-      let rest: Left[] = [];
-      const source: Source = {};
       try {
         const remote = id && !id.startsWith(OURS);
-        for (;;) {
-          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[]; revision?: string }>(remote ? `/api/drills/remote?pc=${encodeURIComponent(id)}&from=${records.length}` : at(id, `/api/drills?from=${records.length}&tests=1`));
-          if ((records.length && source.revision !== some.revision) || (some.more && !some.records.length)) throw new Error("삭제 대상 확인 불가");
-          source.revision = some.revision;
-          records.push(...some.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id })));
-          rest = some.left ?? rest;
-          if (!some.more || left) return { id, source, records, waits: some.waits, left: rest };
-        }
-      } catch (e) { return { id, source: { error: (e as Error).message || "삭제 대상 확인 불가" }, records, waits: [], left: rest }; }
+        const page = await loadTests((from) => ask<TestPage>(remote ? `/api/drills/remote?pc=${encodeURIComponent(id)}&from=${from}` : at(id, `/api/drills?from=${from}&tests=1`)), () => left);
+        const records = page.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id }));
+        return { id, source: { revision: page.revision }, records, waits: page.waits, left: page.left ?? [] };
+      } catch { return { id, source: {}, records: [], waits: [], left: [] }; }
     })).then((parts) => {
       if (!left) setAll({ key, sources: new Map(parts.map((p) => [p.id, p.source])), records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left) });
     });
     return () => { left = true; };
-  }, [key, asked]);
+  }, [key]);
   // A short one can be over before anything was told of it: looked at until nothing waits any more.
   const waiting = !!all?.waits.length;
   useEffect(() => {
@@ -388,62 +381,74 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
   rows: React.RefObject<HTMLOListElement | null>; done: (removed: Set<string>) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [asked, setAsked] = useState<{ key: string; count: number } | null>(null);
+  const [asked, setAsked] = useState<{ found: Rec[]; card: string; result: string; list: PcView[]; sources: Map<string, Source> } | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<{ gone: number; groups: Map<string, string[]> } | null>(null);
-  const counts = new Map<string, number>();
-  for (const r of found) counts.set(r.pc, (counts.get(r.pc) ?? 0) + 1);
-  const parts = list.filter(({ id }) => !id.startsWith(OURS) && counts.has(id)).map(({ id }) =>
-    ({ pc: id, count: counts.get(id)!, revision: sources.get(id)?.revision }));
-  const virtual = found.filter((r) => r.pc.startsWith(OURS));
-  const key = JSON.stringify([card, result, parts, virtual.map((r) => r.id)]);
-  const reason = busy ? "삭제 중" : !may("delete") ? "삭제 권한 없음" : !loaded ? "불러오는 중"
-    : !found.length ? "테스트 기록 없음"
-    : (parts.reduce((sum, p) => sum + p.count, virtual.length) !== found.length || (asked && asked.key !== key)) && "삭제 대상 확인 불가";
+  const reason = busy ? "삭제 중" : !may("delete") ? "삭제 권한 없음" : "";
+  const request = () => {
+    const action = deletionPrompt(may("delete"), loaded, found.length);
+    if (action === "wait") { setWaiting(true); return; }
+    setWaiting(false);
+    if (action !== "confirm") {
+      if (button.current) explain(button.current, action);
+      return;
+    }
+    setAsked({ found, card, result, list, sources });
+  };
+  const ready = useEffectEvent(request);
+  useEffect(() => {
+    if (!waiting || !loaded) return;
+    const frame = requestAnimationFrame(() => ready());
+    return () => cancelAnimationFrame(frame);
+  }, [waiting, loaded]);
   const close = () => { if (!busy) setAsked(null); };
   const clear = async () => {
     if (reason || !asked) return;
     setBusy(true);
-    try {
-      const answer = parts.length ? await ask<{ gone: number; failed: { pc: string; reason: string }[] }>("/api/drills/selection", "DELETE", { card, result, parts }) : { gone: 0, failed: [] };
-      const failed = new Map(answer.failed.map(({ pc, reason }) => [pc, reason]));
-      for (const { id, online } of list) {
-        if (!online && !counts.has(id)) failed.set(id, "연결 안 됨");
-        if (id.startsWith(OURS) && !online) failed.set(id, "연결 안 됨");
-      }
-      const removed = found.filter((r) => !failed.has(r.pc));
-      const ids = virtual.filter((r) => !failed.has(r.pc)).map((r) => r.id);
-      if (removed.length !== answer.gone + ids.length) throw new Error("삭제 대상 확인 불가");
-      hideVirtualTests(ids);
-      const groups = new Map<string, string[]>();
-      for (const { id, name } of list) {
-        const problem = failed.get(id);
-        if (!problem) continue;
-        const names = groups.get(problem) ?? [];
-        names.push(name || "이 PC");
-        groups.set(problem, names);
-      }
-      const finish = () => {
-        setBusy(false);
-        setAsked(null);
-        if (removed.length) done(new Set(removed.map((r) => JSON.stringify([r.pc, r.id]))));
-        if (groups.size) setReport({ gone: removed.length, groups });
-        else requestAnimationFrame(() => { if (button.current) explain(button.current, `${n(removed.length)}개 삭제`); });
-      };
-      if (rows.current && removed.length === found.length) slide(rows.current, false, finish);
-      else {
-        const fading = [...(rows.current?.children ?? [])].filter((_, i) => found[i] && !failed.has(found[i].pc));
-        if (!still() && fading.length) await Promise.allSettled(fading.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], how).finished));
-        finish();
-      }
-    } catch (e) {
+    const parts = testSelection(asked.found).filter(({ pc }) => !pc.startsWith(OURS)).map((p) =>
+      ({ ...p, revision: asked.sources.get(p.pc)?.revision }));
+    type Answer = { gone: number; failed: { pc: string; reason: string }[]; active?: { pc: string; id: string }[] };
+    const answer: Answer = parts.length ? await ask<Answer>("/api/drills/selection", "DELETE", {
+      card: asked.card, result: asked.result, parts,
+    }).catch((e: Error) => ({ gone: 0, failed: parts.map(({ pc }) => ({ pc, reason: e.message || "기록 삭제 실패" })) })) : { gone: 0, failed: [] };
+    const failed = new Map(answer.failed.map(({ pc, reason }) => [pc, reason]));
+    for (const { id, online } of asked.list) {
+      if (!online && !parts.some((p) => p.pc === id)) failed.set(id, "연결 안 됨");
+    }
+    const active = new Map(answer.active?.map(({ pc, id }) => [pc, id]));
+    const removed = asked.found.filter((r) => !failed.has(r.pc) && active.get(r.pc) !== r.id);
+    const virtual = removed.filter((r) => r.pc.startsWith(OURS)).map((r) => r.id);
+    hideVirtualTests(virtual);
+    const gone = answer.gone + virtual.length;
+    const groups = new Map<string, string[]>();
+    for (const { id, name } of asked.list) {
+      const problem = failed.get(id);
+      if (!problem) continue;
+      const names = groups.get(problem) ?? [];
+      names.push(name || "이 PC");
+      groups.set(problem, names);
+    }
+    const ids = new Set(removed.map((r) => JSON.stringify([r.pc, r.id])));
+    const finish = () => {
       setBusy(false);
       setAsked(null);
-      if (button.current) explain(button.current, (e as Error).message || "기록 삭제 실패");
+      if (ids.size) done(ids);
+      if (groups.size) setReport({ gone, groups });
+      // Let the browser finish adjusting scroll after the rows collapse.
+      else requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (button.current) explain(button.current, gone ? `${n(gone)}개 삭제` : "테스트 기록 없음");
+      }));
+    };
+    if (rows.current && found.length && found.every((r) => ids.has(JSON.stringify([r.pc, r.id])))) slide(rows.current, false, finish);
+    else {
+      const fading = [...(rows.current?.children ?? [])].filter((_, i) => found[i] && ids.has(JSON.stringify([found[i].pc, found[i].id])));
+      if (!still() && fading.length) await Promise.allSettled(fading.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], how).finished));
+      finish();
     }
   };
   return <>
-    <button type="button" ref={button} aria-haspopup="dialog" aria-expanded={!!asked || !!report} {...block(reason, busy)} onClick={() => setAsked({ key, count: found.length })}><Sign of="remove" />테스트 기록 삭제</button>
+    <button type="button" ref={button} aria-haspopup="dialog" aria-expanded={!!asked || !!report} {...block(reason, busy)} onClick={request}><Sign of="remove" />테스트 기록 삭제</button>
     {report && <Bubble frame={button} at="" confirm="테스트 기록 삭제" onClose={() => setReport(null)}>
       <div className={styles.report}>
         <div><strong>{`${n(report.gone)}개 삭제`}</strong><button type="button" onClick={() => setReport(null)}>닫기</button></div>
@@ -456,7 +461,7 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
     </Bubble>}
     {asked && <Bubble frame={button} at="" confirm="테스트 기록 삭제" onClose={close}>
       <div className={styles.confirm}>
-        <strong>{`${n(asked.count)}개 삭제?`}</strong>
+        <strong>{`${n(asked.found.length)}개 삭제?`}</strong>
         <button type="button" {...block(busy && "삭제 중", busy)} onClick={close}>취소</button>
         <button type="button" {...block(reason, busy)} onClick={clear}>{busy ? "삭제 중" : "확인"}</button>
       </div>

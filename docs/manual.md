@@ -153,7 +153,7 @@
 - **No test:** synced backups, backups with blanks in their settings, backups without a backup file
 - **Test with several locations:** one location at a time, first the one that was not checked for the longest
 - **Regular tests:** for each backup the last 8 results, the date each location was last checked, the interval and the next test. Switched on and off in the settings of the backup
-- **Delete test records** removes all matching completed entries for the selected PCs, card and result, including entries beyond the current page. Offline PCs and PCs without deletion support keep their entries. The result lists each affected PC and the reason. The log tab keeps its records.
+- **Delete test records** removes all matching completed entries for the selected PCs, card and result, including entries beyond the current page. Tests still running or completed after the confirmation opened are kept. Offline PCs and PCs without deletion support keep their entries. The result lists each affected PC and the reason. The log tab keeps its records.
 - **Test records:** totals, counts by result and latest dates for the selected PCs and backup card. The ring shows passed tests out of all tests. The result filter applies only to the newest-first list below. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
 - **How long test records are kept:** no time limit. They stay when the backup is deleted
 - **Tests of other PCs:** records and **Test now** on the managing PC. Both PCs need a version with this function
