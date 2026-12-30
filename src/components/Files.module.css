@@ -68,6 +68,14 @@
 .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: var(--apart); padding: 10px; }
 .files .controls button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding-inline: 5px; font-size: 0.88rem; white-space: normal; overflow-wrap: anywhere; }
 .files .controls button[aria-pressed="true"] { background: var(--accent); box-shadow: none; color: var(--on-accent); }
+.files .controls button:active:enabled { transform: none; }
+.lists { position: relative; }
+.lists[data-switching] { overflow: clip; overflow-clip-margin: var(--apart); }
+.lists[data-switching] > div { transition: opacity var(--slide); }
+.lists > [inert] { position: absolute; inset: 0 0 auto; opacity: 0; }
+@starting-style {
+  .lists[data-switching] > div:not([inert]) { opacity: 0; }
+}
 .sums, .controls, .shelves { border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
 .sums { display: flex; align-items: center; gap: 18px; margin-bottom: var(--apart); padding: 12px 24px; background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, var(--solid)), var(--solid) 55%); }
 .sums > svg { flex: none; }

@@ -1,7 +1,7 @@
 import { deleteWait, useTransfers } from "./transfers";
 import EggFlow from "./EggFlow";
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { titleOf } from "@/lib/places";
 import { wordOf } from "@/lib/file-kind";
 import { cloudName } from "@/lib/steps";
@@ -32,7 +32,7 @@ import { may, opens, pcNameOf, systemOf } from "./me";
 import { Near, Tiles } from "./near";
 import Retention from "./Retention";
 import Store from "./Store";
-import { TIME } from "./slide";
+import { how, still, TIME } from "./slide";
 
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
@@ -304,9 +304,32 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
   const [look, setLook] = useState(readLook);
+  const lists = useRef<HTMLDivElement>(null);
+  const resizing = useRef<Animation | null>(null);
+  const [switching, setSwitching] = useState(false);
   const chooseLook = (next: Look) => {
     setPicked("");
-    setLook(next);
+    if (next === look) return;
+    const box = lists.current;
+    const from = box?.getBoundingClientRect().height;
+    resizing.current?.cancel();
+    if (box && from && !still()) {
+      // Keep both lists at the same origin until the new tiles and nearby cards
+      // have measured themselves. A second press starts at the current height.
+      flushSync(() => { setSwitching(true); setLook(next); });
+      const target = box.querySelector<HTMLElement>(":scope > :not([inert])")!;
+      const to = target.getBoundingClientRect().height;
+      const resize = box.animate([{ height: from + "px" }, { height: to + "px" }], how);
+      resizing.current = resize;
+      resize.onfinish = () => {
+        if (resizing.current !== resize) return;
+        resizing.current = null;
+        setSwitching(false);
+      };
+    } else {
+      setSwitching(false);
+      setLook(next);
+    }
     try { localStorage.setItem(LOOK, next); } catch { /* until the page closes */ }
   };
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
@@ -472,9 +495,10 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>
-        {view === "files" ? look === "full" ? <div className={styles.stack}>{sorted.map(detail)}</div>
-          : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
-          : byPc ? list.map((pc) => {
+        {view === "files" ? <div ref={lists} className={styles.lists} data-switching={switching || undefined}>
+          {(look === "full" || switching) && <div inert={look !== "full"} className={styles.stack}>{sorted.map(detail)}</div>}
+          {(look === "brief" || switching) && <div inert={look !== "brief"}>{results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />}</div>}
+        </div> : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
             return group && <section className={styles.group} key={pc.id}>
               <h3><Sign of="pc" />{pc.name || "이 PC"}<Arrow open={open} name={pc.name || "이 PC"} onTurn={() => fold(id)} /></h3>
