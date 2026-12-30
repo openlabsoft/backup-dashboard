@@ -15,7 +15,7 @@ import { walk } from "./zip";
 
 // A kept backup, handed to the browser as one file, from wherever it was saved: the zip as it is, one in parts put together again, and a folder as a zip that is made on the way.
 export type Bit = { size: number; open: () => Promise<Readable>; at?: string }; // at: the file itself, when it is on a disk
-type Located = { name: string; folder: boolean; files: { name: string; bit?: Bit }[] }; // no folder: one file, maybe in several parts
+export type Located = { name: string; folder: boolean; files: { name: string; bit?: Bit }[] }; // no folder: one file, maybe in several parts
 type Ready = { name: string; size?: number; open: () => Readable };
 const SOON = 10 * 60 * 1000; // between asking for it and fetching it
 const IDLE = 5 * 60 * 1000; // between two pieces for another PC

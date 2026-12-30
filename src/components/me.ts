@@ -11,6 +11,7 @@ const limits = new Map<string, Limits>(), called = new Map<string, string>();
 const systems = new Map<string, System>(), owner = new Map<string, string>();
 const there = { pc: "" };
 export const visit = (pc = "") => { there.pc = pc; };
+export const visited = () => there.pc;
 export function learn(pcs: { id: string; name: string; system: System; limits?: Limits }[], all: ({ id: string } & On)[]) {
   systems.clear();
   owner.clear();

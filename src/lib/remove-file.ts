@@ -2,9 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { backups as inBucket, drop } from "./bucket";
 import { backups as inDrive, remove } from "./drive";
+import { notCopying } from "./copies";
 import { stopDrill } from "./drill";
 import { readDest, saveMarker } from "./marker";
-import { only, placesOf } from "./places";
+import { only, placesOf, titleOf } from "./places";
 import { lookAgain } from "./room";
 import { cloudName } from "./steps";
 import { addAct, forgetFile, read, shared, update } from "./store";
@@ -34,6 +35,7 @@ async function away(job: Job, name: string): Promise<boolean> {
 }
 
 export async function removeFile(id: string, entry: LogEntry, name: string) {
+  notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // no backup of it begins meanwhile
   try {
@@ -61,7 +63,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string) {
         });
       } catch (e) {
         console.error("backup file not removed", id, place.id, e);
-        failed.push(`${places.length > 1 ? `저장 위치 ${i + 1} ` : ""}${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
+        failed.push(`${places.length > 1 ? `${titleOf(job, place.id)} ` : ""}${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
       }
     }
     if (failed.length) throw new Error(`백업 파일 삭제 실패. ${failed.join(". ")}`);

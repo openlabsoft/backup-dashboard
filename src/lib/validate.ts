@@ -359,6 +359,33 @@ function moreFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: 
   });
 }
 
+const within = (a: string, b: string) => key(a).startsWith(key(b)) || key(b).startsWith(key(a));
+
+// Another folder for one place of a backup.
+export function checkPlace(job: Job, id: string, wanted: unknown, others: Job[]): string {
+  const dest = folder(wanted, "새 저장 위치"), places = placesOf(job);
+  if (within(dest, places.find((p) => p.id === id)!.dest)) throw new Error("새 저장 위치가 지금 위치와 같거나 겹침");
+  if ([job.source, ...(job.also ?? [])].some((at) => at && within(dest, at))) throw new Error("원본 폴더와 저장할 위치는 서로 안에 들어 있을 수 없음");
+  if (job.tempDir && within(dest, job.tempDir)) throw new Error("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
+  if (places.some((p) => p.id !== id && p.dest && within(dest, p.dest))) throw new Error("저장 위치끼리 서로 같거나 안에 들어 있을 수 없음");
+  const taken = clash({ dest }, others);
+  if (taken) throw new Error(`"${taken.name}" 백업이 이미 쓰는 저장 위치`);
+  return dest;
+}
+
+// The copy stores, as they are entered.
+export function parseStores(sent: unknown, jobs: Job[]) {
+  if (!Array.isArray(sent)) throw new Error("복사 저장소 목록 필요");
+  if (sent.length > MOST.places) throw new Error(`복사 저장소는 ${MOST.places}곳까지`);
+  const all = (sent as Record<string, unknown>[]).map((one) => ({ id: /^[\da-f-]{8,36}$/.test(text(one?.id)) ? text(one.id) : randomUUID(), name: text(one?.name).slice(0, 40), dest: folder(one?.dest, "복사 저장소 폴더") }));
+  for (const [i, { dest }] of all.entries()) {
+    if (all.some((o, n) => n !== i && within(o.dest, dest))) throw new Error("복사 저장소끼리 서로 같거나 안에 들어 있을 수 없음");
+    const job = jobs.find((j) => [j.source, ...(j.also ?? []), ...placesOf(j).map((p) => p.dest)].some((at) => at && within(at, dest)));
+    if (job) throw new Error(`"${job.name}" 백업의 원본 폴더나 저장 위치와 겹치는 복사 저장소: ${dest}`);
+  }
+  return all;
+}
+
 // Two places of one backup must not be the same one, or lie in each other.
 function apart(places: Omit<Place, "id">[], gaps: Gaps) {
   const where = places.flatMap(({ dest, drive }) => {
@@ -416,5 +443,5 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const days = extra.weekdays ? 0 : fill(b.days, 0, () => whole(b.days, "백업 주기", MOST.days));
   const keep = method === "sync" && !(Number(b.keep) >= 1 && Number(b.keep) <= MOST.keep) ? Math.min(START.keep, MOST.keep) : fill(b.keep, 0, () => whole(b.keep, "백업 파일 최대 보관 개수", MOST.keep));
   wrong?.push(...new Set(gaps.wrong));
-  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(more.length && { more }), ...extra, days, keep, ...(gaps.found && { draft: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
+  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(more.length && { more }), ...(old?.called && { called: old.called }), ...extra, days, keep, ...(gaps.found && { draft: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
 }

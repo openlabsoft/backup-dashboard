@@ -1,0 +1,9 @@
+/* As wide and as high while it is typed in: nothing around it moves. */
+.name, .typing { box-sizing: border-box; width: 128px; height: 28px; margin: 0 -7px; }
+button.name.name.name { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border: 1px solid transparent; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: start; }
+button.name.name.name:hover { border-color: var(--line); background: var(--solid); }
+.name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name svg { flex: none; opacity: 0.55; }
+.name[data-bad] { color: var(--failed); }
+span.name { display: inline-block; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input.typing.typing.typing { min-width: 0; padding: 0 5px; border: 2px solid var(--accent); border-radius: 7px; background: var(--solid); color: var(--ink); font: inherit; }

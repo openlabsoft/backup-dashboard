@@ -1,6 +1,6 @@
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
-import { FIRST_PLACE, type Place, placesOf } from "@/lib/places";
+import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
@@ -9,6 +9,7 @@ import { copy, paste } from "./copy";
 import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import Copies from "./Copies";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf, to } from "./me";
 import Popup from "./Popup";
@@ -68,6 +69,7 @@ function Marks({ places }: { places: Place[] }) {
 export default function Eggs({ job }: { job: JobView }) {
   const [picked, pick] = useState<number | null>(null);
   const [all, setAll] = useState(false); // every one of them, in a popup
+  const [ticked, setTicked] = useState<string[]>([]); // to be copied, by their names
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const [now] = useState(Date.now);
@@ -123,10 +125,10 @@ export default function Eggs({ job }: { job: JobView }) {
     const name = one && (sync ? "동기화" : fileOf(one.message));
     const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
-    const spots = having(one).map((place, i) => {
+    const spots = having(one).map((place) => {
       const called = one && !sync ? calledAt(one, place.id) : undefined, { dest, drive } = place;
       const web = drive?.folder.startsWith("https://") ? drive.folder : "";
-      return { id: place.id, nth: places.indexOf(place) + 1, first: !i, word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
+      return { id: place.id, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
     });
     const done = one && time(new Date(Date.parse(one.at) + one.durationMs).toISOString());
     return (
@@ -134,7 +136,7 @@ export default function Eggs({ job }: { job: JobView }) {
         <header><Mark drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive} size={18} /><b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
         {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있음. 만든 날짜 기록은 없음</p>}
         <dl>
-          {spots.map((s) => <Fragment key={s.id}><dt>{many ? `저장 위치 ${s.nth}` : "위치"}</dt><dd>{s.word}</dd></Fragment>)}
+          {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd>{s.word}</dd></Fragment>)}
           {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{name}</dd></>}
           {one?.size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(one.size)}</dd></>}
           {one && one.durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(one.durationMs)}</dd></>}
@@ -146,8 +148,8 @@ export default function Eggs({ job }: { job: JobView }) {
           <button type="button" className={styles.danger} disabled={sure === "goes"} onClick={() => drop(name!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
         </footer>
         <footer hidden={!!sure}>
-          {spots.map(({ id, nth, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `저장 위치 ${nth} 열기` : "구글 드라이브 열기"}</a>
-            : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `저장 위치 ${nth} 열기` : "저장된 곳 열기"}</button>))}
+          {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>
+            : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
           {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
           {name && !sync && may("admin") && <button type="button" onClick={() => fetchIt(name)}><Sign of="down" />내려받기</button>}
           {name && !sync && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
@@ -175,21 +177,28 @@ export default function Eggs({ job }: { job: JobView }) {
       </g>
     </svg>
   );
+  const shownOnes = ones.slice(0, eggs), names = shownOnes.flatMap((e) => fileOf(e.message) ?? []), taken = names.filter((name) => ticked.includes(name));
+  const tick = (i: number) => {
+    const name = ones[i] && fileOf(ones[i].message);
+    return copies && name && <input type="checkbox" aria-label={`복사할 백업 ${i + 1}`} checked={ticked.includes(name)} onChange={(e) => setTicked(e.target.checked ? [...ticked, name] : ticked.filter((one) => one !== name))} />;
+  };
+  const copies = !sync && may("edit");
   const bubble = picked !== null && picked < eggs && <Bubble key={picked} frame={frame} onClose={() => pick(null)}>{tell(picked)}</Bubble>;
 
   return (
     <div className={styles.eggs} ref={all ? undefined : frame}>
       <b className={styles.label}>{"백업 파일"}{job.keep > 0 && !sync && <small>{count ? `${count} / ${job.keep}개` : `최대 ${job.keep}개`}</small>}<small className={styles.total} title={many ? "모든 저장 위치의 합계" : undefined}>{total || "\u00a0"}</small></b>
       <div className={styles.few}>{Array.from({ length: Math.min(MOST, eggs) }, (_, i) => egg(i))}</div>
-      {eggs > MOST && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAll(true); }}>모두 보기</button>}
+      {(eggs > MOST || copies) && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAll(true); }}>{eggs > MOST ? "모두 보기" : "파일 복사"}</button>}
       {!all && bubble}
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
           <p className={styles.sum}><b>{`${count} / ${job.keep}개`}</b>{total}</p>
           <div className={styles.all} ref={frame}>
-            {Array.from({ length: eggs }, (_, i) => <figure key={i}>{egg(i)}<figcaption>{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}
+            {Array.from({ length: eggs }, (_, i) => <figure key={i}>{egg(i)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}
             {bubble}
           </div>
+          {copies && <Copies job={job} names={taken} all={names.length > 0 && taken.length === names.length} onAll={(on) => setTicked(on ? names : [])} />}
         </Popup>
       )}
     </div>

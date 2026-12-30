@@ -1,5 +1,5 @@
 import { type Held, HELD, isAway, isBuilder, isHeld, viaOf } from "./held";
-import { isMany, placesOf } from "./places";
+import { isMany, placesOf, titleOf } from "./places";
 import type { Drive, Job, JobType, Progress, S3, StepId } from "./types";
 
 // What the place on the internet is called.
@@ -65,7 +65,7 @@ export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Git
 // Whether something is switched off for the backup, and what it is called.
 export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "docker" ? "컨테이너" : isBuilder(job.type) ? HELD[job.type as Held] : job.type === "svn" && job.service ? "SVN" : null);
 
-export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more" | "via" | "extras">>): Step[] {
+export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more" | "via" | "extras" | "called">>): Step[] {
   if (isMany(job)) return stepsOfMany(job);
   const list = stepsOf(job);
   return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
@@ -79,7 +79,7 @@ function stepsOfMany(job: Parameters<typeof steps>[0]): Step[] {
   const made = stepsOf({ ...job, more: undefined, drive: { clientId: "", folder: "", files } });
   return [
     ...made.slice(0, made.findIndex((s) => s.id === "drive")).filter((s) => !straight || s.id !== "same").map((s) => (s.id === "same" ? { ...s, about: "지난 백업 뒤로 바뀐 것이 없고 모든 저장 위치의 백업도 그대로이면 여기서 종료" } : s)),
-    ...places.map(({ drive }, i): Step => ({ id: `to${i}`, name: `저장 위치 ${i + 1}`, short: drive ? cloudName(drive) : "폴더", about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true })),
+    ...places.map(({ id, drive }, i): Step => ({ id: `to${i}`, name: titleOf({ ...job, dest: job.dest ?? "" }, id), short: drive ? cloudName(drive) : "폴더", about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true })),
   ];
 }
 
@@ -258,8 +258,8 @@ export const alsoOf = (job: Pick<Job, "type" | "method" | "also">): string[] => 
 export const fileOf = (message: string): string | undefined => /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip)?)/.exec(message)?.[1];
 
 // Where a room is, by its id: see room.ts.
-export function placeName(job: Pick<Job, "dest" | "drive" | "more">, id: string) {
+export function placeName(job: Pick<Job, "dest" | "drive" | "more" | "called">, id: string) {
   if (id === "temp") return "중간 저장 폴더";
-  const places = placesOf(job), i = places.findIndex((p) => p.id === id), place = places[i];
-  return [...(places.length > 1 ? [`저장 위치 ${i + 1}`] : []), place?.drive ? cloudName(place.drive) : place?.dest].join(" ");
+  const places = placesOf(job), place = places.find((p) => p.id === id);
+  return [...(places.length > 1 || job.called?.[id] ? [titleOf(job, id)] : []), place?.drive ? cloudName(place.drive) : place?.dest].join(" ");
 }

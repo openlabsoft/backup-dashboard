@@ -4,7 +4,7 @@ import { again, check, clean, isCancel, stopped } from "./cancel";
 import { type Done, type Mark, type Phase, ranOut } from "./fill";
 import { backupGitea, byItself, inTemp } from "./gitea";
 import { openDest } from "./marker";
-import { only, placesOf } from "./places";
+import { only, placesOf, titleOf } from "./places";
 import { nextTime } from "./schedule";
 import { fileOf, isStraight, packsTwice } from "./steps";
 import { checkSvn } from "./svn";
@@ -121,7 +121,7 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
 
   if (bad.length) {
     stopped(`to${bad[0].one.i}`);
-    const why = bad.map(({ one, e }) => `저장 위치 ${one.i + 1} 저장 실패 (${one.job.drive ? one.job.drive.folder : one.job.dest}): ${(e as Error).message}`).join(". ");
+    const why = bad.map(({ one, e }) => `${titleOf(job, one.id)} 저장 실패 (${one.job.drive ? one.job.drive.folder : one.job.dest}): ${(e as Error).message}`).join(". ");
     throw Object.assign(new Error(round.done.length ? `${why}. 나머지 ${round.done.length}곳은 저장 완료` : why), bad.some(({ e }) => ranOut(e)) && { code: "ENOSPC" });
   }
   await save({ round: undefined });

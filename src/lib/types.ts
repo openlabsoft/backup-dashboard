@@ -75,6 +75,7 @@ export type JobInput = {
   weekdays?: number[]; // 0 = Sunday; when set, used instead of days
   days: number;
   keep: number;
+  called?: Record<string, string>; // the names that places were given, by their ids
   drill?: { days: number; dir: string; since?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
@@ -125,6 +126,11 @@ export type RunState = {
 
 // How the last restore drill went. skipped: there was no room for it.
 export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number };
+
+// Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends.
+export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; ended?: { good: boolean; text: string; at: string } };
+// Somewhere to copy kept backups to by hand. title: its name, or its number.
+export type StoreView = { id: string; name: string; dest: string; title: string };
 
 // How the last trial went: every step was looked at without saving anything.
 export type Trial = { ok: boolean; at: string; message: string; step?: StepId; skipped?: StepId[] }; // step: where it failed
@@ -206,6 +212,7 @@ export type JobView = Job & {
   saved: RunState["saved"] | null; // with several places
   drilled?: Drilled | null; // none from a PC with an older version
   drilling?: { share: number } | null; // while a restore drill runs
+  copying?: Copying | null; // none from a PC with an older version
   drillHome?: string; // where one is held when no other folder was chosen
   rooms?: Record<string, RoomView>; // by the id of the place, and "temp"; none from a PC with an older version
   log: LogEntry[]; // newest first

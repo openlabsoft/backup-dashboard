@@ -1,7 +1,7 @@
 import { language } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { FIXED } from "@/lib/fixed";
-import { placesOf } from "@/lib/places";
+import { placesOf, titleOf } from "@/lib/places";
 import { cloudName, fileOf, stepText } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
@@ -18,7 +18,7 @@ const ROWS = 3; // on a card, always: the lines without a backup stay empty
 // What is told of one line when it is pressed.
 export function Line({ job, entry: e }: { job: JobView; entry: LogEntry }) {
   const places = placesOf(job);
-  const at = places.map((p, i) => ({ word: places.length > 1 ? `저장 위치 ${i + 1}` : "저장 위치", where: p.drive ? [cloudName(p.drive), p.drive.folder].filter(Boolean).join(" ") : p.dest, file: e.names ? e.names[p.id] : fileOf(e.message) }));
+  const at = places.map((p) => ({ word: places.length > 1 || job.called?.[p.id] ? titleOf(job, p.id) : "저장 위치", where: p.drive ? [cloudName(p.drive), p.drive.folder].filter(Boolean).join(" ") : p.dest, file: e.names ? e.names[p.id] : fileOf(e.message) }));
   const facts: [string, string | undefined][] = [
     ["결과", WORD[endOf(e)]],
     ["시작 시각", time(e.at)],

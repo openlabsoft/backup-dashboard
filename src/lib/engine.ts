@@ -25,6 +25,7 @@ import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
+import { copyView } from "./copies";
 import { drillHome, drillLater, drillView, stopDrill, tidyDrills } from "./drill";
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
@@ -308,6 +309,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),
       drillHome,
+      copying: copyView(job.id),
       rooms,
       log: logs?.[job.id] ?? [],
     };

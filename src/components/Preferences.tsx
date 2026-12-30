@@ -4,6 +4,7 @@ import type { NotifyView } from "@/lib/types";
 import Autostart from "./Autostart";
 import Stop from "./Stop";
 import styles from "./Backups.module.css";
+import { Stores } from "./Copies";
 import Dev from "./Dev";
 import Fixed from "./Fixed";
 import Language from "./Language";
@@ -16,7 +17,7 @@ import Popup from "./Popup";
 import Reach from "./Reach";
 import Themes from "./Themes";
 
-const PARTS = [["start", "시작, 중지", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["limits", "개수 제한", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"], ["fixed", "제한 사항", "admin"], ["dev", "개발자", "admin"]] as const;
+const PARTS = [["start", "시작, 중지", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["limits", "개수 제한", "admin"], ["stores", "복사 저장소", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"], ["fixed", "제한 사항", "admin"], ["dev", "개발자", "admin"]] as const;
 
 // The settings of the dashboard itself, all in one place. What belongs to one backup is on its card.
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
@@ -41,6 +42,7 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
               {may("admin") && <div hidden={part !== "start"}><Autostart /><Stop /></div>}
               {may("admin") && <div hidden={part !== "members"}><Members waiting={waiting} /></div>}
               {may("admin") && <div hidden={part !== "limits"}><Limits /></div>}
+              {may("admin") && part === "stores" && <Stores />}
               <div hidden={part !== "notify"}>{notify && <Notify view={notify} />}</div>
               <div hidden={part !== "reach"}><Reach /></div>
               <div hidden={part !== "mcp"}>{part === "mcp" && <Mcp />}</div>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Job } from "@/lib/types";
-import { placed, placesOf } from "@/lib/places";
+import { placed, placesOf, titleOf } from "@/lib/places";
 import { fromDisk, isHeld } from "@/lib/held";
 import styles from "./Backups.module.css";
 import { alsoOf, cloudName, signsIn } from "@/lib/steps";
@@ -110,7 +110,7 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
   const steps = [...get, ...packed, ...drives].map((s) => forPc(s, s.replace("관리자 PowerShell에서", "터미널에서").replace(JOIN, "터미널에서 cat 이름.zip.0* > 이름.zip 으로 모두 이어 붙이기").replace("명령 프롬프트에서", "터미널에서"), job));
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 복원 방법`} sign="restore" onClose={onClose}>
-      {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }, i) => <option key={id} value={id}>{`저장 위치 ${i + 1}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
+      {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }) => <option key={id} value={id}>{`${titleOf(job, id)}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
       {(!isHeld(job.type) || fromDisk(job)) && <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>}
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{forPc(guide.command, unix(guide.command), job)}</pre>}

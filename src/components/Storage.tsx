@@ -96,13 +96,13 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
       </div>
       {temp}
       <section className={styles.extra} data-box>
-        <header><h4>{`저장 위치 ${1}`}</h4></header>
+        <header><h4>{first.job.called?.first || `저장 위치 ${1}`}</h4></header>
         <PlaceFields {...first} lender={own ?? first.lender} />
       </section>
       {more.map(({ id, job }, i) => (
         <section key={id} className={styles.extra} data-place={id} data-box>
           <header>
-            <h4>{`저장 위치 ${i + 2}`}</h4>
+            <h4>{first.job.called?.[id] || `저장 위치 ${i + 2}`}</h4>
             <button type="button" onClick={(e) => close(boxOf(e.currentTarget)!).then(() => onRemove(id))}><Sign of="remove" />삭제</button>
           </header>
           <PlaceFields job={job} place={id} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} />

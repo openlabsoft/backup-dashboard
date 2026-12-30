@@ -66,12 +66,13 @@
 .eggs .told footer .drop, .eggs .told footer .drop:hover { border-color: var(--failed); background: var(--solid); color: var(--failed); }
 .eggs .told footer button:disabled { opacity: 0.5; cursor: default; }
 .few { display: flex; }
-.eggs .every { padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
+.eggs .every { min-width: 80px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .eggs .sum { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
 /* All of them, in the popup. */
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 18px 8px; margin-top: 14px; }
 .all figure { display: grid; justify-items: center; gap: 6px; margin: 0; }
-.all figcaption { color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.all figcaption { display: flex; align-items: center; gap: 6px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.all figcaption input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 /* In the line of a place. */
 .kept { margin: 6px 0 0; color: var(--soft); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .kept b { color: var(--accent-strong); font-weight: 700; }

@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
+import { changePlace, copyFiles, notCopying, stopCopy, storesOf } from "../lib/copies";
 import { stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
@@ -11,7 +12,7 @@ import { type Held, HELD } from "../lib/held";
 import { FIRST, fileOf } from "../lib/steps";
 import { beginLogin, finishLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
-import { placed, placesOf } from "../lib/places";
+import { placed, placesOf, titleOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
 import { asDownload } from "./as-download";
@@ -93,6 +94,15 @@ export class JobsController {
         delete old.drill;
         return;
       }
+      if (typeof body.called === "string") {
+        const at = placesOf(old).find((p) => p.id === text(body.place)), name = text(body.called).slice(0, 40);
+        if (!at) throw new Error("없는 저장 위치");
+        const before = titleOf(old, at.id);
+        old.called = Object.fromEntries(Object.entries({ ...old.called, [at.id]: name }).filter(([key, value]) => value && placesOf(old).some((p) => p.id === key)));
+        if (before !== titleOf(old, at.id)) addAct(d, old, `저장 위치 이름 변경 · ${before} → ${titleOf(old, at.id)}`);
+        return;
+      }
+      notCopying(id);
       if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
       if (body.drill === true) {
         const drill = drillOf(body, old);
@@ -138,6 +148,7 @@ export class JobsController {
   @Delete(":id")
   async remove(@Param("id") id: string) {
     await update((d) => {
+      notCopying(id);
       if (shared.active.has(id)) throw new Error("백업 중에는 삭제 불가");
       const job = d.jobs.find((j) => j.id === id);
       if (!job) throw new Error("없는 백업");
@@ -181,6 +192,36 @@ export class JobsController {
     const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
     if (!entry) throw new Error("없는 백업 파일");
     await removeFile(id, entry, name);
+    return OK;
+  }
+
+  // Where kept backups can be copied to, and copying them there.
+  @Get(":id/copies")
+  async copies() {
+    return { stores: storesOf((await read()).stores) };
+  }
+
+  @Post(":id/copies")
+  @HttpCode(200)
+  async copy(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    await copyFiles(id, Array.isArray(body.names) ? body.names.map(text).filter(Boolean) : [], text(body.store));
+    return OK;
+  }
+
+  @Post(":id/copies/stop")
+  @HttpCode(200)
+  async stopCopy(@Param("id") id: string) {
+    stopCopy(id);
+    return OK;
+  }
+
+  // Another folder for one of its places, with or without what is kept there.
+  @Post(":id/place")
+  @HttpCode(200)
+  async place(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    const files = (["move", "copy", "leave"] as const).find((one) => one === body.files);
+    if (!files) throw new Error("백업 파일을 옮길지 선택 필요");
+    await changePlace(id, text(body.place), body.dest, files);
     return OK;
   }
 
@@ -248,6 +289,7 @@ export class JobsController {
   async run(@Param("id") id: string) {
     const job = await find(id);
     if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정에 빈칸이 있음");
+    notCopying(id);
     if (shared.active.has(id)) throw new Error("이미 백업 중");
     if (!shared.updating) await update((d) => addAct(d, job, "지금 백업 누름")); // before the backup, which can end at once
     if (!(await start(id))) throw new Error("이미 백업 중");
@@ -260,6 +302,7 @@ export class JobsController {
   async try(@Param("id") id: string) {
     const job = await find(id);
     if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정에 빈칸이 있음");
+    notCopying(id);
     if (!tryOut(id)) throw new Error("이미 백업 중");
     return OK;
   }
