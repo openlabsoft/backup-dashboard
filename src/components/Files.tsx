@@ -85,14 +85,13 @@ const liesOf = ({ spots, job }: Egg): Lies[] => spots.map((s) => ({ id: s.id, ti
 // What keeps a backup from being moved.
 const whyFixed = (egg: Egg, job: JobView) => holds(egg, job) || (!may("delete") ? "권한 없음" : egg.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
 
-// Split only the detailed file view, before filtering. Keep the backup's date and ordinal.
+// Split only the detailed file view, after filtering. Keep the backup's date and ordinal.
 function separate(egg: Egg): Egg[] {
   return egg.spots.map((spot) => {
     const { file } = spot;
-    const form = file.parts && file.parts > 1 ? { shape: "split" as const, parts: file.parts } : spot.form;
     return {
-      ...egg, id: JSON.stringify([egg.job.id, spot.pc, spot.id, file.name]), spots: [{ ...spot, form }],
-      name: file.name, size: file.bytes, drill: file.drill, shapes: [form.shape],
+      ...egg, id: JSON.stringify([egg.job.id, spot.pc, spot.id, file.name]), spots: [spot],
+      name: file.name, size: file.bytes, drill: file.drill, shapes: [spot.form.shape],
     };
   });
 }
@@ -127,15 +126,15 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
     ["백업 날짜", egg.at && time(egg.at)],
     ["용량", size === undefined ? "" : bytes(size)],
     ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
-    ["저장 위치", <button key="spot" type="button" title={whole(spot)} {...buttonState(denied(spot), "unavailable")} onClick={(e) => void show(spot, e.currentTarget)}><Mark drive={spot.drive} size={14} /><span>{spot.name}</span>{spot.copy && <small>복사본</small>}</button>],
+    ["저장 위치", <button key="spot" type="button" title={`${whole(spot)} (${web(spot) || canOpen(spot) ? "열기" : "주소 복사"})`} {...buttonState(denied(spot), "unavailable")} onClick={(e) => void show(spot, e.currentTarget)}><Mark drive={spot.drive} size={14} /><span>{spot.name}</span>{spot.copy && <small>복사본</small>}</button>],
     ["복원 테스트", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
   return (
-    <section className={styles.stage} data-open={open || undefined} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name, spot.name].filter(Boolean).join(", ")}>
+    <section className={styles.stage} data-open={open || undefined} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(", ")}>
       <header>
         <div className={styles.mini} data-lies={open ? undefined : egg.id} aria-hidden="true"><OneEgg egg={egg} wide={38} big /></div>
         <div className={styles.title}><Who job={job} />{pc && <small>{pc}</small>}{open && <strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째 백업`}</strong>}</div>
-        {!open && <><b title={whole(spot)}><span className={styles.location}><Mark drive={spot.drive} size={14} /><span>{spot.name}</span>{spot.copy && <small>복사본</small>}</span><span className={styles.filename}>{calledIn(egg.name, liesOf(egg))}</span></b><span>{egg.at ? time(egg.at) : NONE}</span><span>{size === undefined ? NONE : bytes(size)}</span></>}
+        {!open && <><b title={egg.name}>{spot.name} {spot.copy && <><small>복사본</small>{" "}</>}{calledIn(egg.name, liesOf(egg))}</b><span>{egg.at ? time(egg.at) : NONE}</span><span>{size === undefined ? NONE : bytes(size)}</span></>}
         <Arrow open={open} name={egg.name} onTurn={() => onTurn(egg.id)} />
       </header>
       <Fold open={open} lazy><div className={styles.body}>
@@ -153,10 +152,10 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
         <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main, true, source)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!, source)}><Sign of="restore" />복원 테스트</button>
-        <button ref={remove} aria-haspopup="dialog" aria-expanded={popup} type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, (busy || waiting) && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
+        <button ref={remove} type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, (busy || waiting) && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
       </div>
       </div></Fold>
-      {popup && <DisksDrop single frame={remove} waiting={not.drop} file={spot.file} type={job.type} card={nameOf(job)} on={spot.pc} onDone={onGone} onClose={() => setPopup(false)} />}
+      {popup && <DisksDrop single frame={remove} waiting={not.drop} file={spot.file} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={spot.pc} onDone={onGone} onClose={() => setPopup(false)} />}
     </section>
   );
 }
@@ -350,9 +349,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const looks = words.length > 0 || !!place || !!within[0];
   const wanted = words.join(" ");
   const detailed = view === "files" && look === "full";
-  const split = detailed || (view === "files" && switching);
-  const inventory = useMemo(() => split ? shelves.map((shelf) => ({ ...shelf, eggs: shelf.eggs.flatMap(separate) })) : shelves, [shelves, split]);
-  const filterRows = useMemo(() => {
+  const rows = useMemo(() => {
     const isIt = (egg: Egg) => {
       if (within[0] && !(egg.at && within[2]((now - Date.parse(egg.at)) / DAY))) return false;
       if (place && !egg.spots.some((s) => placeOf(egg.job, s) === place)) return false;
@@ -360,12 +357,11 @@ export default function Files({ management, bar, summary, filtering, filterPane,
       const text = wordsOf(egg, pcOf?.(egg.job) ?? "");
       return wanted.split(" ").every((word) => text.includes(word));
     };
-    return (items: Shelf[]) => items.map((shelf) => ({ id: shelf.job.id, shelf, eggs: looks ? shelf.eggs.filter(isIt) : shelf.eggs })).filter(({ eggs }) => !looks || eggs.length);
+    return shelves.map((shelf) => ({ id: shelf.job.id, shelf, eggs: looks ? shelf.eggs.filter(isIt) : shelf.eggs })).filter(({ eggs }) => !looks || eggs.length);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the names of the PCs come with their shelves
-  }, [wanted, place, within, looks, now]);
-  const rows = useMemo(() => filterRows(detailed ? inventory : shelves), [filterRows, detailed, inventory, shelves]);
+  }, [shelves, wanted, place, within, looks, now]);
   const files = shelves.flatMap((shelf) => shelf.eggs);
-  const fileCount = view === "files" ? files.reduce((sum, egg) => sum + egg.spots.length, 0) : files.length;
+  const fileCount = detailed ? files.reduce((sum, egg) => sum + egg.spots.length, 0) : files.length;
   const results = rows.flatMap((row) => row.eggs);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
   const pick = useCallback((one: Egg | null) => setPicked(one?.id ?? ""), []);
@@ -399,9 +395,8 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
     </Near>;
   };
-  const ordered = (items: Egg[]) => items.toSorted((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : (a.at ?? "") > (b.at ?? "") ? -1 : 0));
-  const sorted = view === "files" ? ordered(results) : [];
-  const outgoing = switching ? ordered(filterRows(detailed ? shelves : inventory).flatMap((row) => row.eggs)) : [];
+  const sorted = view === "files" ? results.toSorted((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : (a.at ?? "") > (b.at ?? "") ? -1 : 0)) : [];
+  const details = detailed || switching ? sorted.flatMap(separate) : [];
   const timeline = (group: TimelineRow[], pc?: string, line = regularLine) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
       <Row key={id} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
@@ -410,7 +405,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   );
   // To every copy store, also one of another PC or in a cloud.
   const ghost = useRef<HTMLDivElement>(null);
-  const eggOf = (id: string) => [...visible, ...below].flatMap((row) => row.eggs).find((egg) => egg.id === id);
+  const eggOf = (id: string) => details.find((egg) => egg.id === id) ?? [...visible, ...below].flatMap((row) => row.eggs).find((egg) => egg.id === id);
   // Only real transfers need shipping support at both ends.
   const cannot = (pc: PcView, from: string, cloud: boolean) => (!pc.online ? "연결 끊김" : pc.id === from && !cloud ? "" : [pc.id, from].some((id) => id.startsWith("virtual-")) ? "가상 PC에서는 안 됨" : ships.has(pc.id) && ships.has(from) ? "" : "프로그램 버전업 필요");
   const refuses = (egg: Egg, id: string) => {
@@ -513,8 +508,8 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {storeGroup(true)}
       </div> : <>
         {view === "files" ? (results.length > 0 || switching) && <div ref={lists} className={styles.lists} data-switching={switching || undefined}>
-          {(look === "full" || switching) && <div inert={look !== "full"} className={styles.stack}>{(detailed ? sorted : outgoing).map(detail)}</div>}
-          {(look === "brief" || switching) && <div inert={look !== "brief"}>{results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={detailed ? outgoing : sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />}</div>}
+          {(look === "full" || switching) && <div inert={look !== "full"} className={styles.stack}>{details.map(detail)}</div>}
+          {(look === "brief" || switching) && <div inert={look !== "brief"}>{results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />}</div>}
         </div> : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
             return group && <section className={styles.group} key={pc.id}>

@@ -120,13 +120,6 @@ export function forgetTransfers(id?: string, pc?: string) {
   for (const item of guests) if (item.id === id || item.pc === pc) guests.delete(item);
 }
 
-export function removeVisitor(pc: string, id: string, place: string, name: string) {
-  const item = [...guests].find((g) => g.pc === pc && g.id === id && g.place === place && g.name === name);
-  if (!item) return false;
-  guests.delete(item);
-  return true;
-}
-
 export function visitors(pc: string) {
   return [...guests].flatMap((item) => {
     if (item.pc !== pc) return [];

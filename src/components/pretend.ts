@@ -1,5 +1,4 @@
 import { nextDrill } from "@/lib/schedule";
-import { FIRST_PLACE } from "@/lib/places";
 import { START } from "@/lib/limits";
 import { useLayoutEffect, useMemo } from "react";
 import type { Rec } from "@/lib/records";
@@ -9,7 +8,7 @@ import { missing } from "./missing-settings";
 import { disksAnswer, removeFile, stopTasks } from "./pretend-disks";
 import { drillsAnswer, drillsOn, drillTick, forgetDrill, forgetDrills, HOME, stopDrill } from "./pretend-drills";
 import { blankCard, build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
-import { bring, carry, copyTargets, depotsOf, forgetStores, forgetTransfers, removeVisitor, stopBringing, storesAnswer } from "./pretend-stores";
+import { bring, carry, copyTargets, depotsOf, forgetStores, forgetTransfers, stopBringing, storesAnswer } from "./pretend-stores";
 import { between, change, type Ends, isBusy, keepLog, logs, now, OURS, set, useVirtual, withRooms } from "./pretend-state";
 
 // Developer mode: PCs, backup cards, disks and drills that are only drawn, and what becomes of them while the page is open. See pretend-state.ts for where they live.
@@ -207,22 +206,6 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
       if (!job) throw new Error("없는 백업");
       bring(job, names, store, true, (body as { overwrite?: boolean }).overwrite === true);
       return { answer: { ok: true } };
-    }
-    if ((rest ?? url) === "/api/disks/drop" && (body as { single?: boolean })?.single) {
-      const { id, place, name } = body as { id: string; place: string; name: string };
-      if (id.startsWith(OURS)) {
-        if (isOff(pc)) throw new Error("PC와 연결이 끊김");
-        const job = now.jobs.find((j) => j.id === id);
-        if (!job) throw new Error("없는 백업");
-        if (isBusy(job)) throw new Error("백업 중에는 백업 파일 삭제 불가");
-        if (removeVisitor(pc ?? "", id, place, name)) return { answer: { over: true, rows: [{ state: "gone" }] } };
-        if ((job.pc ?? "") !== (pc ?? "")) throw new Error("없는 백업 파일");
-        if (!pc) {
-          if (place !== FIRST_PLACE) throw new Error("없는 백업 파일");
-          removeFile(id, name);
-          return { answer: { over: true, rows: [{ state: "gone" }] } };
-        }
-      }
     }
     if (pc) return { answer: aboutPc(pc, rest, method, body) };
     const { job, id: named, files } = (body ?? {}) as { job?: unknown; id?: unknown; files?: unknown };
