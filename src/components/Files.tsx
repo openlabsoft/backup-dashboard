@@ -261,11 +261,14 @@ function Dock({ targets, over, several }: { targets: () => { id: string; store: 
   return (
     <div className={styles.dock} data-dock="yes">
       <h3>마우스 드래그하여 복사 저장소에 복사 또는 이동</h3>
-      <div>{items.length ? items.map(({ id, store, name }) => (
-        <span key={id} data-store={id} data-drop={over === id ? "over" : "yes"}>
-          <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
-        </span>
-      )) : <small>놓을 수 있는 저장소 없음</small>}</div>
+      <div>
+        {items.length ? items.slice(0, 2).map(({ id, store, name }) => (
+          <span key={id} data-store={id} data-drop={over === id ? "over" : "yes"}>
+            <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
+          </span>
+        )) : <small>놓을 수 있는 저장소 없음</small>}
+        {items.length > 2 && <b aria-hidden="true">...</b>}
+      </div>
     </div>
   );
 }
@@ -365,7 +368,14 @@ export default function Files({ management, tools, summary, filtering, filterPan
     if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
     return egg.spots.map((s) => cannot(to.pc, s.pc, !!to.store.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || to.store.lacks || (to.group ? "" : "조회 불가");
   };
-  const takersFor = (egg: Egg) => registered.filter(({ id }) => !refuses(egg, id));
+  const takersFor = (egg: Egg) => {
+    const found = [];
+    for (const target of registered) {
+      if (!refuses(egg, target.id)) found.push(target);
+      if (found.length === 3) break;
+    }
+    return found;
+  };
   const drags = may("edit") && registered.some(({ store }) => isCopy(store));
   const drag = useDrag(frame, ghost, drags, (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store, node) => {
     const egg = eggOf(id);
