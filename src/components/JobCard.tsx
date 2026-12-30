@@ -1,3 +1,5 @@
+import { Component, createRef, type ReactNode } from "react";
+import { how, still } from "./slide";
 import { block, buttonState } from "./explain";
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -42,6 +44,84 @@ type Props = {
   onRemove: () => void;
 };
 
+type HeadProps = { short: boolean; children: ReactNode };
+
+// Measure before React replaces the controls and reflows the PC line. Coordinates
+// are relative to this card so moving another card never moves the title twice.
+function measure(head: HTMLDivElement) {
+  const box = head.getBoundingClientRect();
+  const parts = new Map<HTMLElement, DOMRect>();
+  for (const el of head.querySelectorAll<HTMLElement>(
+    `.${styles.soft} > span:first-child, [role="button"]:has(> [data-keep]), [data-keep], [data-open-pc], .${styles.icon}, h2, :scope > :not(.${styles.name})`
+  )) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width && rect.height) parts.set(el, new DOMRect(rect.left - box.left, rect.top - box.top, rect.width, rect.height));
+  }
+  return { height: box.height, parts };
+}
+
+type Start = ReturnType<typeof measure> | null;
+
+class CardHead extends Component<HeadProps, object, Start> {
+  private head = createRef<HTMLDivElement>();
+  private motion: Animation[] = [];
+
+  getSnapshotBeforeUpdate(prev: HeadProps): Start {
+    if (prev.short === this.props.short) return null;
+    const head = this.head.current!;
+    const box = head.getBoundingClientRect();
+    const before = !still() && box.bottom > 0 && box.top < innerHeight ? measure(head) : null;
+    for (const animation of this.motion) animation.cancel();
+    this.motion = [];
+    return before;
+  }
+
+  componentDidUpdate(_prev: HeadProps, _state: object, before: Start) {
+    if (!before) return;
+    const head = this.head.current!, height = head.getBoundingClientRect().height;
+    const frame = (height: number) => ({ height: height + "px", alignContent: "flex-start", overflow: "clip" });
+    this.motion.push(head.animate([frame(before.height), frame(height)], how));
+    const label = head.querySelector<HTMLElement>("[data-keep]");
+    const pc = label?.parentElement;
+    const old = pc && before.parts.get(pc);
+    if (label && pc && old) {
+      // Keep the final flex footprint while the connection label opens or closes.
+      const end = pc.getBoundingClientRect();
+      const size = (box: DOMRect) => ({
+        width: box.width + "px", marginInlineEnd: end.width - box.width + "px",
+        height: box.height + "px", marginBottom: end.height - box.height + "px", overflow: "clip",
+      });
+      const width = label.getBoundingClientRect().width + "px";
+      this.motion.push(label.animate([{ minWidth: width, maxWidth: width }, { minWidth: width, maxWidth: width }], how));
+      this.motion.push(pc.animate([size(old), size(end)], how));
+    }
+    // In a single flex line, centering depends on the animated height.
+    // Read it at the start height so the first frame matches the old card.
+    const start = measure(head).parts;
+    const end = pc && start.get(pc);
+    for (const [el, to] of start) {
+      const from = before.parts.get(el);
+      if (!from) {
+        this.motion.push(el.animate([{ opacity: 0 }, { opacity: 1 }], how));
+        continue;
+      }
+      const nested = el === label && old && end;
+      const x = from.x - to.x - (nested ? old.x - end.x : 0);
+      const y = from.y - to.y - (nested ? old.y - end.y : 0);
+      const scale = el.matches("h2") ? from.height / to.height : 1;
+      const width = el.hasAttribute("data-open-pc") ? from.width / to.width : scale;
+      const height = el.hasAttribute("data-open-pc") ? from.height / to.height : scale;
+      const transform = `translate(${x}px, ${y}px) scale(${width}, ${height})`;
+      this.motion.push(el.animate([{ transformOrigin: "0 0", transform }, { transformOrigin: "0 0", transform: "none" }], how));
+    }
+  }
+
+  render() {
+    const { short, children } = this.props;
+    return <div ref={this.head} className={`${styles.title} ${short ? styles.line : ""}`}>{children}</div>;
+  }
+}
+
 // The card of one backup.
 export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, onAct, onChecked, onSettings, onFold, onPlace, onTell, onRemove }: Props) {
   const [show] = useShow(job.id);
@@ -66,7 +146,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
           : <span className={styles.new + " " + styles.bad}>BAD</span>)}
       </div>
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
-      <div className={`${styles.title} ${short ? styles.line : ""}`}>
+      <CardHead short={short}>
         <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
         {job.draft && (may("edit")
           ? <button type="button" className={styles.setup} title="설정 열기" {...settings} onClick={onSettings}>설정 필요</button>
@@ -76,7 +156,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
         {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
         <Arrow open={!short} onTurn={onFold} />
-      </div>
+      </CardHead>
       {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
       <Fold open={!short} lazy={!form}><div className={styles.body}>
       {/* Everything there is to press stands here; what comes below is only to look at. */}
