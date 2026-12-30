@@ -20,6 +20,7 @@ import { placed, placesOf, titleOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
 import { asDownload } from "./as-download";
+import { learnWays } from "../lib/ways";
 import { wordsOf } from "./words-of";
 import { drillOf, checkPrefix, clash, parseJob, text } from "../lib/validate";
 
@@ -150,6 +151,7 @@ export class JobsController {
       delete d.trials?.[id];
     });
     if (!(await find(id)).drill) await stopDrill(id);
+    if (typeof body.dest === "string" || body.storage !== undefined) void learnWays((one) => one.id === id);
     return { ...OK, ...(wrong.length && { wrong }) };
   }
 

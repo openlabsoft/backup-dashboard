@@ -15,11 +15,13 @@ import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
 import { most } from "./me";
+import Lies from "./Lies";
+import { EMPTY, inDepot } from "./folder-names";
 import { arrive, New } from "./New";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import Popup from "./Popup";
-import { Choice, Either, Give, Joined, Lies, storeFolder, Whose } from "./Shared";
+import { Choice, Either, Give, Joined, storeFolder, Whose } from "./Shared";
 
 const activity = (job: JobView) => job.copying?.waiting ? "차례 기다림" : job.copying?.kind === "move" ? "이동 중" : "복사 중";
 
@@ -128,7 +130,7 @@ function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; st
   const depot = depots.find((d) => d.id === id);
   return (
     <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4><span data-keep={!!store.name || undefined}>{called}</span>{isNew && <New />}</h4>}
-      brief={share ? <Lies at={depot && `${depot.title}\u2002${depot.dest}`} room={depot?.room} /> : <Lies at={typed} room={!store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
+      brief={<Lies filled={{ ...EMPTY, dest: !share ? typed : !depot ? "" : store.depot?.id === id ? storeFolder(job as JobView, store) : inDepot(depot, job).dest }} called={share ? depot?.title : undefined} room={share ? depot?.room : !store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
       tools={<><Whose share={share} name="storeShare" onShare={(next) => { setShare(next); if (!open) setOpen(true); }} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
       <Either share={share}
         own={<>
@@ -139,7 +141,7 @@ function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; st
           <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
         </>}
         shared={<>
-          <Choice copy job={job} id={id} name="storeDepot" now={store.depot?.id && store.depot.id === id ? storeFolder(job as JobView, store) : undefined} onPick={(one) => { setThere(""); setId(one); }} />
+          <Choice copy job={job} id={id} name="storeDepot" now={store.depot?.id && store.depot.id === id ? { dest: storeFolder(job as JobView, store) } : undefined} onPick={(one) => { setThere(""); setId(one); }} />
           <Joined there={there} />
         </>} />
     </Part>

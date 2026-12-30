@@ -86,8 +86,8 @@ const disk = (id: string, total: number, rest: number, cloud?: Disk["cloud"]): D
 const copies = (): Disk => ({ ...disk(COPIES, 4 * TB, 0.8 * TB), used: (jobs) => jobs.reduce((n, j) => n + copiesOf(j).reduce((all, { files }) => all + sumOf(files), 0), 0) });
 export const newPc = (): Pc => ({ id: `${OURS}pc-${++madePcs}`, name: `가상 PC ${madePcs}`, online: true, behind: 0, disks: [disk(MAKES, TB, 0.6 * TB), disk(SAVES, 4 * TB, TB), copies()] });
 
-const GOOGLE: Drive = { clientId: "", folder: "virtual", connection: "ok" };
-const DROPBOX: Drive = { ...GOOGLE, s3: { kind: "dropbox", region: "", bucket: "", prefix: "virtual", accessKey: "virtual" } };
+const GOOGLE: Drive = { clientId: "", folder: "virtual", connection: "ok", way: { mine: true, names: ["백업", "virtual"], at: "" } };
+const DROPBOX: Drive = { ...GOOGLE, way: undefined, s3: { kind: "dropbox", region: "", bucket: "", prefix: "virtual", accessKey: "virtual" } };
 
 // Everything as it was asked for, at once, instead of what was there.
 export function build({ pcs: many, runs, files, drills, troubles }: Scene) {

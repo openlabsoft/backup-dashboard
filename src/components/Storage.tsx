@@ -9,7 +9,7 @@ import styles from "./Backups.module.css";
 import Bucket from "./Bucket";
 import CheckField from "./CheckField";
 import { useComing } from "./coming";
-import { kindOf, useDepots } from "./depots";
+import { useDepots } from "./depots";
 import Dim from "./Dim";
 import { unfold, useFold } from "./folds";
 import GoogleDrive, { Connect } from "./GoogleDrive";
@@ -17,11 +17,14 @@ import { Sign } from "./Icon";
 import Locked from "./Locked";
 import { most } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
+import Lies from "./Lies";
+import { EMPTY, filledIn, filledOf, inDepot, useWay, wayIn } from "./folder-names";
 import { arrive, New } from "./New";
+import part from "./Part.module.css";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import { resize } from "./resize";
-import { Choice, Either, Give, Joined, Lies, Whose } from "./Shared";
+import { Choice, Either, Give, Joined, Whose } from "./Shared";
 import SignAt from "./SignAt";
 import { storeOf } from "./stores";
 import { HowTo } from "./WebLink";
@@ -85,21 +88,24 @@ function OnePlace({ place = FIRST_PLACE, called, first, isNew, onStore, onRemove
   const [id, setId] = useState(job.depot?.id ?? "");
   const [there, setThere] = useState("");
   const [own, setOwn] = useState<string>(storeOf(job));
-  const [typed, setTyped] = useState(job.depot ? "" : job.dest); // the folder of its own, as typed now
+  const [filled, setFilled] = useState(() => (job.depot ? EMPTY : filledOf(job))); // its own, as filled in now
   const depot = depots.find((d) => d.id === id);
+  const fields = useRef<HTMLDivElement>(null), look = () => { setTimeout(() => { if (fields.current) setFilled(filledIn(fields.current)); }); };
   const choose = (next: boolean, one = id) => { setShare(next); setId(one); onStore(next ? storeOf(depots.find((d) => d.id === one) ?? {}) : own); };
-  const kept = !job.depot && !share && storeOf(job) === own && (own !== "folder" || typed === job.dest);
+  const kept = !job.depot && !share && storeOf(job) === own && JSON.stringify(filled) === JSON.stringify(filledOf(job));
+  const stays = share && !!job.depot?.id && job.depot.id === id, where = share ? depot && (stays ? filledOf(job) : inDepot(depot, job)) : filled; // where it is, or would be
+  const way = useWay(job.id, where?.address ?? "", stays || !share ? job.drive : undefined);
   return (
     <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4><span data-keep>{called}</span>{isNew && <New />}</h4>}
-      brief={share ? <Lies at={depot && `${depot.title}\u2002${depot.drive ? kindOf(depot) : depot.dest}`} room={depot?.room} /> : <Lies at={own === "folder" ? typed : own === "drive" ? "구글 드라이브 API" : CLOUDS[own as S3["kind"]]} room={kept ? rooms?.[place] : undefined} />}
-      tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove && <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button>}</>}>
+      brief={<Lies filled={where} way={share && depot ? (stays ? way : undefined) ?? wayIn(depot, job) : way} called={share ? depot?.title : undefined} room={share ? depot?.room : kept ? rooms?.[place] : undefined} />}
+      tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove ? <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button> : <span className={part.none} aria-hidden="true"><Sign of="remove" />삭제</span>}</>}>
       <Either share={share}
-        own={<div className={styles.fields} onInput={(e) => { const at = e.target as HTMLInputElement; if (at.name === "dest") setTyped(at.value.trim()); }}>
-          <PlaceFields {...its} place={place} onStore={(store) => { setOwn(store); onStore(store); }} />
+        own={<div className={styles.fields} ref={fields} onInput={look} onChange={look}>
+          <PlaceFields {...its} place={place} onStore={(store) => { setOwn(store); onStore(store); look(); }} />
           <Give job={job} called={called} what={{ place }} onDone={(one, there = "") => { setThere(there); choose(true, one); }} />
         </div>}
         shared={<>
-          <Choice job={job} id={id} name="depot" now={job.depot?.id && job.depot.id === id ? job.drive?.folder ?? job.dest : undefined} onPick={(one) => { setThere(""); choose(true, one); }} />
+          <Choice job={job} id={id} name="depot" now={job.depot?.id && job.depot.id === id ? job : undefined} onPick={(one) => { setThere(""); choose(true, one); }} />
           <Joined there={there} />
         </>} />
     </Part>

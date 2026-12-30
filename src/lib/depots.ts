@@ -10,7 +10,8 @@ import { diskThere } from "./platform";
 import { roomsOf } from "./room";
 import { onlyFiles, signsIn } from "./steps";
 import { addAct, read, shared, update } from "./store";
-import type { Depot, DepotView, Drive, Job } from "./types";
+import type { Depot, DepotView, Drive, Job, Way } from "./types";
+import { wayOf } from "./ways";
 import { checkPlace, driveFolderId, lacking, parseDepot, type Shared, text } from "./validate";
 
 // Stores that all backups of this PC can use: a folder or a cloud that is set up once. Each backup gets a folder of its own in it.
@@ -33,11 +34,19 @@ const whereOf = ({ dest, drive }: Pick<Depot, "dest" | "drive">) => (drive ? [dr
 const trashed = (d: Data) => (d.trash ?? []).map((t) => t.job);
 
 // Without what has to stay on this PC. Also of a place of a backup.
-export const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, joined: drive.joined, connection: connection(drive) });
+export const shown = (drive: Drive, way?: Way): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, joined: drive.joined, connection: connection(drive), ...(way && { way }) });
 
-export const depotViews = ({ depots = [], jobs }: Data): DepotView[] => depots.map((depot) => ({
-  id: depot.id, name: depot.name, copy: !!depot.copy, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive) }), title: titled(depots, depot), lacks: lacking(depot),
-  room: depot.dest || depot.drive ? roomsOf({ ...asJob(depot), draft: undefined }, undefined, [null]).first : undefined,
+// Only capacity belongs on the page. The internal disk grouping key can contain a cloud token.
+function depotRoom(depot: Depot) {
+  const room = roomsOf({ ...asJob(depot), draft: undefined }, undefined, [null]).first;
+  if (!room) return;
+  const { known, total, free, need, more, short } = room;
+  return { known, total, free, need, more, short };
+}
+
+export const depotViews = ({ depots = [], jobs, ways }: Data): DepotView[] => depots.map((depot) => ({
+  id: depot.id, name: depot.name, copy: !!depot.copy, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive, wayOf({ ways }, depot.drive)) }), title: titled(depots, depot), lacks: lacking(depot),
+  room: depot.dest || depot.drive ? depotRoom(depot) : undefined,
   uses: usesOf(depot.id, jobs).map(({ job, place, store, sub }) => {
     const its = place && placeAt(job, place);
     return { job: job.id, name: job.name, type: job.type, copy: !!store, at: its ? its.drive ? its.drive.folder : its.dest : path.join(depot.dest, sub) };

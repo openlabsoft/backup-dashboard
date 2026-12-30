@@ -12,7 +12,7 @@ import path from "node:path";
 import type { Run } from "./cancel";
 import { isCopied } from "./places";
 import { stepText } from "./steps";
-import type { Act, Depot, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Trial, VersionView } from "./types";
+import type { Act, Depot, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Trial, VersionView, Way } from "./types";
 
 export const dataDir = process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "data");
 export const tempHome = path.resolve(dataDir, "temp"); // where backups are made first when nobody chose another folder
@@ -27,7 +27,7 @@ const file = path.join(dataDir, "backups.json");
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
 export type Reserve = { by: string; at: string }; // an update that begins when nothing runs any more: see reserve.ts
 export type Resume = { runs: { id: string; auto?: boolean; trial?: boolean; by?: string }[]; drills: { id: string; at?: string; by?: string }[] }; // what was waiting for its turn when an update began, and goes on after it
-type Data = { records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; depots?: Depot[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; reserve?: Reserve; resume?: Resume; told?: string; cuts?: Record<string, 1 | 2> }; // depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
+type Data = { records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; jobs: Job[]; ways?: Record<string, Way>; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; depots?: Depot[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; reserve?: Reserve; resume?: Resume; told?: string; cuts?: Record<string, 1 | 2> }; // ways: the names of folders in Google Drive by their ids, see ways.ts; depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has them all
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all

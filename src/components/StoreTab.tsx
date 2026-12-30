@@ -6,14 +6,14 @@ import type { DepotView, Job, JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
-import { Depots, isCopy, join, kindOf, Pc } from "./depots";
+import { Depots, isCopy, join, Pc } from "./depots";
 import { useFold } from "./folds";
 import Fold from "./Fold";
-import { bytes } from "./format";
 import Icon, { Sign } from "./Icon";
 import { Keep } from "./keep";
 import Label from "./Label";
-import Mark from "./Mark";
+import Lies from "./Lies";
+import { filledIn, filledOf, EMPTY, useWay } from "./folder-names";
 import { at, belongs, may, visit, visited } from "./me";
 import Meter from "./Meter";
 import { arrive, New } from "./New";
@@ -42,6 +42,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   const [open, setOpen] = useFold(`depot ${pc} ${id}`, !depot || !!depot.lacks);
   const before = useRef({ all: "", spot: "" });
   const [state, setState] = useState({ dirty: false, moved: false, dest: "" });
+  const [filled, setFilled] = useState<ReturnType<typeof filledIn>>();
   const [how, setHow] = useState<Way>("move");
   const [going, setGoing] = useState<Along[]>([]); // the backups that are on their way to the new folder
   const [said, setSaid] = useState<{ text: string; good: boolean } | null>(null);
@@ -53,7 +54,8 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   const values = () => valuesIn(form.current!, form.current!.querySelector("[data-place]"));
   const rest = () => { const now = values(); before.current = { all: JSON.stringify(now), spot: spot(now) }; setState({ dirty: false, moved: false, dest: "" }); };
   useEffect(() => { const now = valuesIn(form.current!, form.current!.querySelector("[data-place]")); before.current = { all: JSON.stringify(now), spot: spot(now) }; }, []);
-  const look_ = () => { setSaid((was) => (was && !was.good ? null : was)); const now = values(), next = { dirty: JSON.stringify(now) !== before.current.all, moved: spot(now) !== before.current.spot, dest: now.storage === "folder" ? String(now.dest ?? "").trim() : "" }; if (JSON.stringify(next) !== JSON.stringify(state)) { if (next.moved !== state.moved && uses.length) resize(form.current!.querySelector<HTMLElement>("[data-more]")!, () => setState(next)); else setState(next); } };
+  const look_ = () => { if (!form.current) return; setFilled(filledIn(form.current)); setSaid((was) => (was && !was.good ? null : was)); const now = values(), next = { dirty: JSON.stringify(now) !== before.current.all, moved: spot(now) !== before.current.spot, dest: now.storage === "folder" ? String(now.dest ?? "").trim() : "" }; if (JSON.stringify(next) !== JSON.stringify(state)) { if (next.moved !== state.moved && uses.length) resize(form.current!.querySelector<HTMLElement>("[data-more]")!, () => setState(next)); else setState(next); } };
+  const lies = filled ?? (depot ? filledOf(depot) : EMPTY), way = useWay(job.id, lies.address, depot?.drive); // what is filled in now, or what is saved
   const cloud = !!depot?.drive, moves = state.moved && uses.length > 0;
   const along: Along[] = uses.map((u) => ({ ...u, to: state.dest ? join(state.dest, u.at.split(/[\\/]/).pop()!, pc) : "" }));
 
@@ -62,6 +64,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
     const { wrong, failed, lacks } = await ask<{ wrong?: string[]; failed?: string[]; lacks?: string }>(at(pc, `/api/depots/${id}`), "PUT", { ...values(), ...(copy && { copy }), ...(!depot && { name: called }), ...(moves && { files: cloud ? "leave" : how }) });
     for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey]")) box.value = ""; // saved, and never shown again
     rest();
+    setFilled(undefined);
     if (how !== "leave") setGoing(list);
     setSaid(wrong ? { text: wrong.join(". "), good: false } : failed ? { text: failed.join(". "), good: false } : { text: lacks ? `저장 완료. ${lacks}` : "저장 완료", good: true });
   }
@@ -78,8 +81,8 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   return (
     <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => { e.preventDefault(); if (admin && !busy && (!depot || state.dirty)) void run(save); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       <Part arrow data-place={id} open={open} onOpen={setOpen}
-        title={<h4 className={look.name}><Mark drive={depot?.drive} size={20} /><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}<span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined} title={depot?.lacks || undefined}>{word || NONE}</span></h4>}
-        brief={<>{(!depot || state.dirty) && <em>저장 안 됨</em>}{depot && <span data-keep title={depot.drive ? undefined : depot.dest}>{depot.drive ? kindOf(depot) : depot.dest}</span>}{!!depot?.room?.total && <b>{`남은 용량 ${bytes(depot.room.free!)}`}</b>}</>}
+        title={<h4 className={look.name}><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}<span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined} title={depot?.lacks || undefined}>{word || NONE}</span></h4>}
+        brief={<Lies filled={lies} way={way} room={depot?.room} note={(!depot || state.dirty) && <em>저장 안 됨</em>} />}
         tools={admin && <span ref={head}><button type="button" {...block(busy ? "저장하는 중" : uses.length > 0 && "쓰는 백업이 있어 삭제 불가", busy)} aria-expanded={sure || undefined} onClick={() => (depot ? setSure(!sure) : void run(gone))}><Sign of="remove" />삭제</button></span>}>
         {sure && !uses.length && admin && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
         <div className={look.facts}>

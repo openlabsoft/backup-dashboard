@@ -14,9 +14,10 @@ import { allServices, browse, containers, findServers, holds, makeFolder, presen
 import { isHeld } from "../lib/held";
 import { testHeld } from "../lib/test-held";
 import type { CheckUse, Job, JobType } from "../lib/types";
+import { wayNow } from "../lib/ways";
 import { checkPrefix, folder, heldFields, remoteFields, bucketFields, text } from "../lib/validate";
 
-type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; place?: string; // which of its places
+type Question = { value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
   clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 // All that can lend a key, and which one it is about: a backup, or a store that all of them can use.
@@ -31,7 +32,11 @@ export class CheckController {
   @Post()
   @HttpCode(200)
   async check(@Body() body: Question = {}) {
-    return { message: await this.ask(body) };
+    if (body.use !== "drive") return { message: await this.ask(body) };
+    const { found } = await known(body.job), job = found && placed(found, body.place);
+    const folder = await testDriveFolder(job, body.value, body.again === true);
+    const way = job && body.again === true ? await wayNow(job, text(body.value), folder) : undefined;
+    return { message: "정상", ...(way && { way }) };
   }
 
   // What can be chosen for a field, so that nobody has to type it: the services of this PC, or the buckets of the keys in the form.
@@ -110,7 +115,6 @@ export class CheckController {
       case "address": return testAddress(value);
       case "health": return testHealth(value);
       case "client": return testClient(job, body.clientId, body.clientSecret);
-      case "drive": return testDriveFolder(job, value);
       case "s3": {
         // What is typed in the form now, or the saved settings.
         const s3 = body.form ? bucketFields(body.form, jobs, job?.drive?.s3) : job?.drive?.s3;

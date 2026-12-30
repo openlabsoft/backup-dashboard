@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
 import { asJob, freeSub, inside, titled, within } from "./depot-place";
-import { drivesOf, FIRST_PLACE, type Place, placesOf, storeSub } from "./places";
+import { drivesOf, FIRST_PLACE, folderIn, type Place, placesOf, storeSub } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
@@ -87,7 +87,7 @@ export function checkClientId(clientId: string) {
 
 // The id in the address of a Drive folder.
 export function driveFolderId(address: string): string {
-  const id = address.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?(?:[?#]\S*)?$/)?.[1];
+  const id = folderIn(address);
   if (!id) throw new Error("폴더 주소는 구글 드라이브에서 폴더를 열었을 때 나오는 주소");
   return id;
 }

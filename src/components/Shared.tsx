@@ -1,15 +1,17 @@
+import { tr } from "@/i18n";
 import { explain, missing, buttonState } from "./explain";
 import { useContext, useRef, useState } from "react";
 import { folderFor, storeSub } from "@/lib/places";
-import type { Job, JobView, RoomView, Store } from "@/lib/types";
+import type { Drive, Job, JobView, Store } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
-import { canTake, join, kindOf, useDepots, whereIs } from "./depots";
-import { bytes } from "./format";
+import { canTake, join, kindOf, useDepots } from "./depots";
 import { Sign } from "./Icon";
 import { Keep } from "./keep";
 import { at, may } from "./me";
+import { Road } from "./Lies";
+import { cut, filledOf, inDepot, pathOf, pathOfWay, wayIn, wholeOf } from "./folder-names";
 import Meter from "./Meter";
 import part from "./Part.module.css";
 import { resize } from "./resize";
@@ -33,26 +35,36 @@ export function swap(at: Element, change: () => void) {
   if (held && !part!.hasAttribute("data-shut")) resize(held, change);
   else change();
 }
-// What the title line of a place says while it is folded.
-export function Lies({ at, room }: { at?: string; room?: RoomView }) {
-  return <>{at && <span data-keep title={at}>{at}</span>}{!!room?.total && <b>{`남은 용량 ${bytes(room.free!)}`}</b>}</>;
-}
 
-// Which of them. `copy`: for copies made by hand, which go only to folders. `now`: the folder it has there already.
-export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: string; onPick: (id: string) => void }) {
+// Which of them. `copy`: for copies made by hand, which go only to folders. `now`: where it lies there already.
+export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: { dest: string; drive?: Drive }; onPick: (id: string) => void }) {
   const { pc } = job as JobView, depots = useDepots(pc).filter((d) => canTake(d, copy)), depot = depots.find((d) => d.id === id);
   const why = (d: (typeof depots)[number]) => (copy && d.drive ? "복사 저장소로 사용 불가" : d.lacks);
-  const folder = now ?? (depot && (depot.drive && !depot.drive.s3 ? folderFor(job) : join(whereIs(depot), folderFor(job), pc, !!depot.drive)));
+  // By the names of the folders, where only an address is known otherwise.
+  const google = !!depot?.drive && !depot.drive.s3;
+  const way = depot && (now?.drive?.way ?? wayIn(depot, job));
+  const folder = google
+    ? (way ? pathOfWay(way) : cut(job.depot && job.depot.id === id ? job.depot.sub : folderFor(job)))
+    : now ? pathOf(filledOf(now)) : depot && pathOf(inDepot(depot, job));
+  const at = (d: (typeof depots)[number]) => pathOf(filledOf(d), d.drive?.way);
+  const selected = depot && at(depot);
+  const option = (d: (typeof depots)[number]) => {
+    const path = at(d);
+    return [d.title, tr(kindOf(d)), path && wholeOf(path), tr(why(d))].filter(Boolean).join("\u2002");
+  };
   return (
     <>
       <label>공용 저장소
-        <select name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
-          <option value="">{depots.length ? "저장소 선택" : "등록된 공용 저장소 없음"}</option>
-          {depots.map((d) => <option key={d.id} value={d.id}>{[d.title, kindOf(d), whereIs(d), why(d)].filter(Boolean).join("\u2002")}</option>)}
-        </select>
+        <span className={look.choice}>
+          <select title={depot && option(depot)} name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
+            <option value="">{depots.length ? "저장소 선택" : "등록된 공용 저장소 없음"}</option>
+            {depots.map((d) => <option key={d.id} value={d.id}>{option(d)}</option>)}
+          </select>
+          {depot && selected && <span aria-hidden="true"><b>{depot.title} {tr(kindOf(depot))}</b><Road path={selected} /></span>}
+        </span>
       </label>
       <div className={look.goes}>
-        <p><span>{copy ? "실제 복사 폴더" : "실제 저장 폴더"}</span><b data-keep title={folder}>{folder ?? "\u00a0"}</b></p>
+        <p><span>{copy ? "실제 복사 폴더" : "실제 저장 폴더"}</span><b data-keep title={folder && wholeOf(folder)}>{folder ? <Road path={folder} /> : "\u00a0"}</b></p>
         <Meter room={depot?.room} />
       </div>
     </>

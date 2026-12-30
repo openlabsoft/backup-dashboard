@@ -22,12 +22,13 @@ type Props = {
   connect?: () => Promise<string>; // there while the cloud is not connected: a test connects first. Says how that goes
   browse?: boolean; // a folder, though the test looks at more than that
   children?: React.ReactNode; // more buttons
+  onTested?: (good: boolean | null) => void; // how the test of what is typed went; null: it was not tested yet
 } & React.InputHTMLAttributes<HTMLInputElement>;
 
 const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "program", "p4d", "svnadmin", "file", "sqlite", "jenkins"];
 
 // A field with a button that tests what is typed now, saved or not. Folders and files can be opened too.
-export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, onChange, ...input }: Props) {
+export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, onChange, onTested, ...input }: Props) {
   const id = useId(), pc = useContext(Pc);
   const box = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; tone?: string; stamp?: string } | null>(null);
@@ -38,20 +39,21 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
   const now = said?.stamp === stamp ? said : null;
   const result = now ? passed : null;
 
-  async function ask(open: boolean) {
+  async function ask(open: boolean, byHand = false) {
     const typed = box.current!.value;
     const others: Record<string, unknown> = use === "client" || use === "remote" || use === "s3" ? valuesIn(box.current!.form!, boxOf(box.current!)) : {};
     const show = (text: string, good: boolean) => {
       if (box.current?.value !== typed) return;
       setSaid({ text, tone: good ? styles.ok : styles.failed, stamp });
       if (!open) setPassed(good);
+      if (!open) onTested?.(good);
       if (!open && !good && box.current.offsetParent === null && inUse(box.current)) unfold(box.current); // what is not right is not left folded away
       if (!open && good) box.current?.closest("[data-wrong]")?.removeAttribute("data-wrong"); // right after all
     };
     setBusy(true);
     if (!open || !now) setPassed(null);
     setSaid({ text: "확인 중", stamp });
-    const { good, text: answer } = await check({ value: typed, use, open, job, place: placeOf(box.current!), clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
+    const { good, text: answer } = await check({ value: typed, use, open, ...(byHand && use === "drive" && { again: true }), job, place: placeOf(box.current!), clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
     show(answer, good);
     setBusy(false);
   }
@@ -59,7 +61,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
   // Pressed by a person; when the settings open they are pressed by the page, which must not open a sign-in.
   const waits = useRef(false);
   async function test(byHand: boolean) {
-    if (!byHand || !connect) return void ask(false);
+    if (!byHand || !connect) return void ask(false, byHand);
     waits.current = true;
     setPassed(null);
     setSaid({ text: "연결 먼저 진행", stamp });
@@ -72,7 +74,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
   useEffect(() => {
     if (!connected || !waits.current) return;
     waits.current = false;
-    const timer = setTimeout(() => void latest.current(false));
+    const timer = setTimeout(() => void latest.current(false, true));
     return () => clearTimeout(timer);
   }, [connected]);
 
@@ -87,7 +89,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
         <p className={now?.tone === styles.failed ? `${styles.failed} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>
       </div>
       {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} make={use === "save"} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void ask(false); }} />}
-      <input id={id} ref={box} {...input} onChange={(e) => { setSaid(null); setPassed(null); onChange?.(e); }} />
+      <input id={id} ref={box} {...input} onChange={(e) => { setSaid(null); setPassed(null); onTested?.(null); onChange?.(e); }} />
     </div>
   );
 }

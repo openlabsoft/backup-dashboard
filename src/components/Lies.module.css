@@ -1,0 +1,36 @@
+/* Where a place lies, in its folded title line: see Lies.tsx. All parts have their own width, so that they stand under one another from line to line. */
+.lies { container: location / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-width: 0; text-align: start; }
+.lies[data-noted] { grid-template-columns: minmax(0, 1fr) 80px; }
+@media (max-width: 940px) { .lies[data-noted] { grid-template-columns: minmax(0, 1fr) auto; } }
+.where { display: grid; grid-template-columns: 110px minmax(0, 1fr) 116px; align-items: center; gap: 8px; min-width: 0; min-height: 36px; }
+.kind { display: flex; align-items: center; gap: 7px; min-width: 0; font-weight: 650; }
+.kind svg { flex: none; width: 18px; height: 18px; }
+.kind span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 1px; line-height: 1.28; }
+.free { grid-column: 3; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.at i { min-width: 0; font-size: 0.78rem; overflow: hidden; color: var(--accent-strong); font-style: normal; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.note { justify-self: end; }
+@container location (width < 338px) {
+  .where { grid-template-columns: 110px minmax(0, 1fr); gap: 2px 8px; }
+  .free { grid-column: 2; }
+}
+@container location (width < 260px) {
+  .where { grid-template-columns: minmax(0, 1fr); }
+  .free { grid-column: 1; }
+  .where { gap: 1px; }
+  .kind { font-size: 0.8rem; }
+}
+
+/* Its start is cut, not its end. */
+.path { display: flex; min-width: 0; white-space: pre; }
+.path > span { flex: 0 9999 auto; min-width: 0; overflow: hidden; color: var(--soft); direction: rtl; text-align: left; text-overflow: ellipsis; }
+.path > span bdi { direction: ltr; }
+.path > b { flex: 0 1 auto; direction: rtl; text-align: left; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+
+/* Under the field for an address: the line is there from the start. */
+.real { display: flex; align-items: center; gap: 7px; min-width: 0; height: 22px; margin-top: 7px; padding-inline: 2px; color: var(--ink); font-size: 0.86rem; opacity: 0; transition: opacity var(--slide); }
+.real[data-on] { opacity: 1; }
+.real svg { flex: none; width: 16px; height: 16px; }
+.real > span { display: block; min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) { .real { transition: none; } }

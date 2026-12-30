@@ -2,7 +2,9 @@
 .part.part { gap: 0; padding-bottom: 0; background: var(--solid); }
 .part.part > header { justify-content: flex-start; min-height: 48px; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
 .part.part[data-shut] > header { border-bottom-color: transparent; border-radius: 10px; }
-.part > header > h4 { display: flex; flex: none; align-items: center; gap: 4px 8px; min-width: 0; max-width: 60%; }
+.part > header > h4 { display: flex; flex: none; align-items: center; gap: 4px 8px; width: 142px; min-width: 0; } /* the same in every line, so that what comes after it begins at one spot */
+.part[data-named] > header > h4 { width: 168px; }
+.none { visibility: hidden; display: inline-flex; flex: none; align-items: center; gap: 5px; margin-inline-start: 4px; padding: 5px 12px; font-size: 0.82rem; font-weight: 600; } /* as wide as the button to delete, on the one that cannot be deleted */
 .part > header > h4 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A store or a place in a list stands out as one thing, folded and open; what is in it lies flat. */
 .part.part { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--rise); }
@@ -34,10 +36,11 @@
 .part:not([data-shut]) > header > .brief { pointer-events: none; }
 .brief > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brief > b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.brief > em { flex: none; padding: 1px 10px; border-radius: 99px; background: light-dark(#a34a00, #f0ad5e); color: var(--solid); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+.brief em { flex: none; padding: 1px 10px; border-radius: 99px; background: light-dark(#a34a00, #f0ad5e); color: var(--solid); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; white-space: nowrap; }
 @media (max-width: 680px) {
   .part.part > header { flex-wrap: wrap; }
-  .part > header > h4 { flex: 1; max-width: none; }
+  .part > header > h4, .part[data-named] > header > h4 { flex: 1; width: auto; }
+  .none { display: none; }
   .big.big > :first-child { flex-wrap: wrap; }
   .big > :first-child > h3 { flex: 1 1 calc(100% - 60px); max-width: calc(100% - 50px); }
   .big > :first-child > button[aria-expanded] { order: 1; }
@@ -45,7 +48,8 @@
   .part.part > header { gap: 6px 4px; }
   .part:not([data-named]) > header > h4 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .big > :first-child > .brief { order: 9; flex: 1 0 100%; justify-content: flex-start; min-height: 22px; opacity: 1; }
-  .part > header > .brief { order: 9; flex: 1 0 100%; justify-content: space-between; min-height: 22px; opacity: 1; }
+  .part > header > .brief { order: 9; flex: 1 0 100%; max-height: 100px; overflow: hidden; transition: opacity var(--slide), max-height var(--slide), margin-top var(--slide); }
+  .part:not([data-shut]) > header > .brief { max-height: 0; margin-top: -6px; }
 }
 
 /* One of two, in the title line of a place: like tabs, and unlike the button beside them. */

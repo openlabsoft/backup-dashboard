@@ -25,6 +25,9 @@ export const drivesOf = (jobs: Placed[]) => jobs.flatMap((job) => placesOf(job).
 // With those of the stores that all backups can use: a connection is renewed and lost for all that share it.
 export const drivesIn = ({ jobs, depots }: { jobs: Placed[]; depots?: Depot[] }) => [...drivesOf(jobs), ...(depots ?? []).flatMap(({ drive }) => drive ?? [])];
 
+// The id in the address of a folder in Google Drive.
+export const folderIn = (address: string) => address.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?(?:[?#]\S*)?$/)?.[1];
+
 // A folder that is called after a backup.
 export const folderFor = (job: Pick<Job, "id" | "name">) => job.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim().replace(/[. ]+$/, "") || job.id;
 // The one that a backup has in a copy store.

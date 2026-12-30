@@ -34,7 +34,10 @@ export type Drive = {
   joined?: string; // when it was connected last
   ends?: string; // when Google will end the connection by itself: an app that is still being tested gets seven days
   connection?: "none" | "ok" | "expired"; // only in what the page gets
+  way?: Way; // only in what the page gets
 };
+// The folders around one in Google Drive and itself, the outermost first: see ways.ts. mine: they are in the drive of the account itself, and not in a shared one or given by somebody else.
+export type Way = { mine?: true; names: string[]; at: string };
 
 // A place that lies in a store all backups can use, see depots.ts. sub: the folder of this backup in it; name: what the store is called, only in what the page gets.
 export type In = { id: string; sub: string; name?: string };

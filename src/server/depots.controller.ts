@@ -1,8 +1,11 @@
 import { Body, Controller, Delete, HttpCode, Param, Post, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { openDepot, removeDepot, renameDepot, saveDepot, shareFrom } from "../lib/depots";
+import { DEPOT } from "../lib/depot-place";
 import { isHere } from "../lib/login";
+import { placesOf } from "../lib/places";
 import { text } from "../lib/validate";
+import { learnWays } from "../lib/ways";
 
 const OK = { ok: true };
 
@@ -19,7 +22,11 @@ export class DepotsController {
   // A new one, or a change. Only its name with { called }.
   @Put(":id")
   async save(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
-    if (typeof body.called !== "string") return { ...OK, ...(await saveDepot(id, body)) };
+    if (typeof body.called !== "string") {
+      const said = await saveDepot(id, body);
+      void learnWays((one) => one.id === DEPOT + id || placesOf(one).some((p) => p.depot?.id === id));
+      return { ...OK, ...said };
+    }
     await renameDepot(id, text(body.called));
     return OK;
   }

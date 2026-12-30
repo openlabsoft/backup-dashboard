@@ -18,7 +18,7 @@ export default function Part({ open, onOpen, title, brief, tools, arrow, childre
     <section ref={box} {...its} className={`${styles.extra} ${look.part}`} data-shut={!open || undefined} data-named={arrow}>
       <header onClick={arrow ? undefined : press(open, onOpen)}>
         {title}
-        <div className={look.brief} aria-hidden={open}>{brief}</div>
+        <div className={look.brief} aria-hidden={open} inert={open}>{brief}</div>
         {tools}
         <Arrow open={open} onTurn={() => onOpen(!open)} />
       </header>

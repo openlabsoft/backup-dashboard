@@ -34,7 +34,8 @@ import { shown } from "./depots";
 import { titled } from "./depot-place";
 import { tidyFailed } from "./tidy-failed";
 import { settle } from "./changed";
-import type { Act, During, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
+import { learnWays, wayOf } from "./ways";
+import type { Act, Drive, During, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
 const TICK = Number(process.env.BACKUP_TICK_MS) || FIXED.tick;
@@ -202,6 +203,7 @@ export async function start(id: string, auto = false): Promise<boolean> {
       roomsTold = 0;
       shared.changed?.();
       if (ended?.ok) drillLater(id);
+      if (ended?.ok) void learnWays((one) => one.id === id);
       if (ended) void report(id, ended).catch((e) => console.error("not told", e));
     }
   });
@@ -250,6 +252,7 @@ export function tryOut(id: string): boolean {
         return rehearse({ ...mine, tempDir: tempOf(mine) }, { size: state[id]?.size, get full() { return full; } }, place, phase, (step) => void (current.progress.skipped = [...current.progress.skipped!, step]));
       });
       await end({ ok: true, at: new Date().toISOString(), message }, `백업 테스트 통과 ${message}`, "ok");
+      void learnWays((one) => one.id === id);
     } catch (e) {
       if (isCancel(e)) return void (await end(null, "백업 테스트를 취소함", "off"));
       console.error("trial failed", current.name ?? id, e);
@@ -298,7 +301,8 @@ async function tellRooms() {
 const duringOf = ({ type, method, drive, gone, configFile, latest, service, dest, more, via, extras, called }: Job): During => ({ type, method, gone, configFile, latest, service, dest, via, extras, called, ...(drive && { drive: shown(drive) }), ...(more && { more: more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) });
 
 export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
-  const { jobs, state, logs, trials, depots = [] } = known ?? await read();
+  const { jobs, state, logs, trials, ways, depots = [] } = known ?? await read();
+  const forPage = (drive: Drive) => shown(drive, wayOf({ ways }, drive));
   const called = (link: In): In => { const depot = depots.find((d) => d.id === link.id); return { ...link, ...(depot && { name: titled(depots, depot) }) }; };
   const names = starts(jobs);
   const looked = jobs.map((full) => {
@@ -310,7 +314,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
   const allRooms = together(jobs.map((full, i) => ({ id: full.id, on: full.enabled && !full.draft, busy: looked[i].busy, rooms: roomsOf(full, state[full.id], looked[i].counts) })));
   return jobs.map((full, nth) => {
     const { each, counts, busy } = looked[nth];
-    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: shown(full.drive) }), ...(full.depot && { depot: called(full.depot) }), ...(full.stores && { stores: full.stores.map((one) => ({ ...one, ...(one.depot && { depot: called(one.depot) }) })) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }), ...(p.depot && { depot: called(p.depot) }) })) }) };
+    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: forPage(full.drive) }), ...(full.depot && { depot: called(full.depot) }), ...(full.stores && { stores: full.stores.map((one) => ({ ...one, ...(one.depot && { depot: called(one.depot) }) })) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: forPage(p.drive) }), ...(p.depot && { depot: called(p.depot) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
     const [seen] = each;

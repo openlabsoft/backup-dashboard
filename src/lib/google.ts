@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { drivesIn, placesOf } from "./places";
 import { depotOf, titled } from "./depot-place";
 import { addAct, read, shared, update } from "./store";
-import type { Depot, Drive, Job } from "./types";
+import type { Depot, Drive, Job, Way } from "./types";
 import { checkClientId, driveFolderId, text } from "./validate";
 
 // Google's sign-in for desktop programs: the person signs in at Google, which sends a one-time code back to the PC in front of the person.
@@ -118,7 +118,7 @@ const remember = (refreshToken: string, t: Tokens) => shared.access.set(refreshT
 export const forget = (job: Job) => shared.access.delete(job.drive?.refreshToken ?? "");
 
 // A pass for about an hour. Marks the connection when Google no longer accepts it.
-export async function accessToken(job: Job): Promise<string> {
+export async function accessToken(job: Job, displayOnly = false): Promise<string> {
   const refreshToken = job.drive?.refreshToken;
   if (!job.drive || !refreshToken) throw new Error("구글 드라이브 API가 연결되어 있지 않음");
   const known = shared.access.get(refreshToken);
@@ -127,10 +127,10 @@ export async function accessToken(job: Job): Promise<string> {
     const tokens = await askTokens(job.drive, { grant_type: "refresh_token", refresh_token: refreshToken });
     remember(refreshToken, tokens);
     const ends = endOf(tokens);
-    if (ends && !job.drive.ends) await update((d) => { for (const drive of drivesIn(d)) if (drive.refreshToken === refreshToken) drive.ends = ends; });
+    if (!displayOnly && ends && !job.drive.ends) await update((d) => { for (const drive of drivesIn(d)) if (drive.refreshToken === refreshToken) drive.ends = ends; });
     return tokens.access_token;
   } catch (e) {
-    if (e instanceof Refused) {
+    if (!displayOnly && e instanceof Refused) {
       await update((d) => {
         for (const drive of drivesIn(d)) if (drive.refreshToken === refreshToken) drive.expired = true;
       });
@@ -157,19 +157,48 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
   return "정상";
 }
 
+export type Folder = { id: string; name: string; parents?: string[]; driveId?: string };
+
 // Only reads about the folder; nothing is made in the drive.
-export async function testDriveFolder(job: Job | undefined, value: unknown): Promise<string> {
+export async function testDriveFolder(job: Job | undefined, value: unknown, withParents = false): Promise<Folder> {
   const address = text(value);
   if (!address) throw new Error("저장 폴더 주소 필요");
   const id = driveFolderId(address);
   if (!job?.drive || connection(job.drive) !== "ok") throw new Error(NOT_CONNECTED);
   const token = await accessToken(job);
-  const r = await reach(`${DRIVE}/files/${id}?supportsAllDrives=true&fields=name,mimeType,trashed,capabilities/canAddChildren`, { headers: { authorization: `Bearer ${token}` } });
+  const r = await reach(`${DRIVE}/files/${id}?supportsAllDrives=true&fields=name,mimeType,trashed,capabilities/canAddChildren${withParents ? ",id,parents,driveId" : ""}`, { headers: { authorization: `Bearer ${token}` } });
   if (r.status === 404) throw new Error("폴더를 찾을 수 없음. 주소 또는 연결한 구글 계정 문제");
   if (!r.ok) throw new Error(`구글 드라이브를 열 수 없음. (${r.status})`);
-  const found = (await r.json()) as { name: string; mimeType: string; trashed?: boolean; capabilities?: { canAddChildren?: boolean } };
+  const found = (await r.json()) as Folder & { mimeType: string; trashed?: boolean; capabilities?: { canAddChildren?: boolean } };
   if (found.mimeType !== "application/vnd.google-apps.folder") throw new Error("폴더가 아님");
   if (found.trashed) throw new Error("휴지통에 있는 폴더");
   if (!found.capabilities?.canAddChildren) throw new Error("이 폴더에 저장할 권한이 없음");
-  return "정상";
+  return found;
+}
+
+const DEEP = 100; // bound the walk even for incomplete metadata
+
+// The names of a folder and of those around it, from the outside in. Where the account may look no further up it begins there; only the folder itself has to be readable.
+export async function nameFolder(job: Job, id: string, first?: Folder): Promise<Way> {
+  const token = await accessToken(job, true);
+  const get = async <T>(what: string): Promise<T | undefined> => {
+    const r = await reach(`${DRIVE}/${what}`, { headers: { authorization: `Bearer ${token}` } });
+    if (r.status === 403 || r.status === 404) return void (await r.body?.cancel());
+    if (!r.ok) throw new Error(`구글 드라이브를 열 수 없음. (${r.status})`);
+    return (await r.json()) as T;
+  };
+  const names: string[] = [], seen = new Set<string>();
+  let mine = false;
+  for (let at: string | undefined = id; at && !seen.has(at) && names.length < DEEP;) {
+    seen.add(at);
+    const one: Folder | undefined = (at === id && first) || await get<Folder>(`files/${encodeURIComponent(at)}?supportsAllDrives=true&fields=id,name,parents,driveId`).catch(() => undefined);
+    if (!one?.name) break;
+    // The outermost folder of a shared drive only goes by "Drive" there: the drive itself has the name.
+    if (one.driveId && one.driveId === one.id) { names.unshift((await get<{ name: string }>(`drives/${encodeURIComponent(one.id)}?fields=name`).catch(() => undefined))?.name ?? one.name); break; }
+    if (!one.parents?.length && !one.driveId && (await get<{ id: string }>("files/root?fields=id").catch(() => undefined))?.id === at) { mine = true; break; }
+    names.unshift(one.name);
+    at = one.parents?.[0];
+  }
+  if (!names.length && !mine) throw new Error("폴더를 찾을 수 없음");
+  return { ...(mine && { mine }), names, at: new Date().toISOString() };
 }
