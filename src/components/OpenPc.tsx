@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
-import { Sign } from "./Icon";
 import look from "./Pcs.module.css";
 import Popup from "./Popup";
 
@@ -22,7 +21,7 @@ export default function OpenPc({ id, name, brief }: { id: string; name: string; 
   }
   return (
     <>
-      <button type="button" data-open-pc className={brief ? `${look.open} ${look.small}` : look.open} onClick={open}><Sign of="pc" /><span>이 PC의 대시보드 열기</span></button>
+      <button type="button" data-open-pc className={brief ? `${look.open} ${look.small}` : look.open} onClick={open}><span>이 PC의 대시보드 열기</span></button>
       {said && <Popup title={name} sign="pc" onClose={() => setSaid("")}><p className={styles.failed} role="status">{said}</p></Popup>}
     </>
   );
