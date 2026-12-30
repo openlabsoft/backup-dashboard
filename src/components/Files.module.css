@@ -20,13 +20,15 @@
 @media (max-width: 660px) {
   .files .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.stores { padding: 14px 20px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
-.stores h3 { margin: 0 0 6px; font-size: 1rem; color: var(--accent-strong); }
-.stores dl > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
-.stores dl > div + div { border-top: 1px solid var(--line); }
-.stores dt { overflow-wrap: anywhere; }
-.stores dd { font-weight: 700; white-space: nowrap; }
-.stores p { color: var(--soft); font-size: .9rem; }
+.stores { padding-block: 14px 6px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.stores h3 { margin: 0 18px 6px; font-size: 1rem; color: var(--accent-strong); }
+.stores h4 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 18px; padding: 9px 0; font-size: .95rem; font-weight: 600; }
+.stores h4 span { overflow-wrap: anywhere; }
+.stores h4 b { white-space: nowrap; }
+.stores section + section h4 { border-top: 1px solid var(--line); }
+.stores > p { margin: 0 18px 8px; color: var(--soft); font-size: .9rem; }
+.stores .shelves { box-shadow: none; padding-top: 0; }
+.stores .shelf > div[data-open] > div { margin-inline: 0; padding-inline: 0; }
 .stack { display: grid; gap: var(--apart); grid-template-columns: minmax(0, 1fr); }
 .group + .group { margin-top: var(--apart); }
 .group > h3 { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--accent-strong); font-size: 1rem; overflow-wrap: anywhere; }
@@ -101,7 +103,7 @@
 /* A shelf for each card: its name, twelve eggs at most, and the button for the rest. */
 .shelves { padding: 4px 18px 14px; list-style: none; }
 .shelf { padding-top: 14px; }
-.files > .shelves > .shelf + .shelf { margin-top: 8px; border-top: 1px solid var(--line); }
+.files > .shelves > .shelf + .shelf, .stores .shelf + .shelf { margin-top: 8px; border-top: 1px solid var(--line); }
 .first { display: grid; grid-template-columns: calc(var(--shelf-name) - 12px) minmax(0, 1fr) 62px; align-items: start; gap: 12px; }
 .name { min-width: 0; padding-top: 6px; }
 .name p { display: flex; gap: 8px; min-width: 0; padding-inline-start: 39px; color: var(--soft); font-size: 0.79rem; white-space: nowrap; }

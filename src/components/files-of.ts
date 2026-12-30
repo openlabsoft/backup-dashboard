@@ -12,7 +12,7 @@ const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and w
 const DAY = 24 * 60 * 60 * 1000;
 export const OLD = 30; // days, then an egg is pale
 
-export type Spot = { pc: string; id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
+export type Spot = { kind?: FileKind; pc: string; id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
 export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean };
 export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
@@ -128,6 +128,7 @@ function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[
     // Of a synced one there can be two folders at a place: itself, and what was deleted from the original.
     const own = alike ? [...Map.groupBy(files, (f) => f.place).values()].map((all): KeptView => ({ ...all[0], bytes: all.some((f) => f.bytes === null) ? null : all.reduce((n, f) => n + f.bytes!, 0) })) : files;
     const spots = own.toSorted((a, b) => order(a) - order(b)).map(spotOf), [first] = spots;
+    for (const spot of spots) if (!alike) spot.kind = kindAt(job, entry ?? { message: spot.file.name }, placeOf(spot.id) ?? { id: "" });
     const from: Pick<Place, "id" | "drive">[] = spots.flatMap((s) => placeOf(s.id) ?? []);
     const at = alike ? job.lastSuccess ?? undefined : entry?.at ?? first.file.at, kinds: FileKind[] = alike ? ["sync"] : (from.length ? from : [{ id: "" }]).map((p) => kindAt(job, entry ?? { message: first.file.name }, p));
     return {

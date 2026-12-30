@@ -75,12 +75,13 @@ export function Kept({ job, id }: { job: JobView; id: string }) {
 // The list and file timelines share the same details and permission checks.
 // Only a name verified by the backup log can be used for a download or deletion.
 type EggDetailsProps = {
+  allowDelete?: boolean;
   job: JobView; i: number; count: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
   spots: { id: string; title: string; word: string; web: string; dest: string; at: string }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string) => void;
 };
-export function EggDetails({ job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+export function EggDetails({ allowDelete = true, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const file = !!name?.endsWith(".zip");
@@ -130,7 +131,7 @@ export function EggDetails({ job, i, count, many, drive, spots, name, main, size
           : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
         {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
         {main && may("admin") && <button type="button" onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
-        {main && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
+        {allowDelete && main && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
         {said && <span>{said}</span>}
       </footer>
     </div>
