@@ -217,13 +217,13 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
         {durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(durationMs)}</dd></>}
       </dl>
       <footer>
-        <div className={styles.buttons}>
+        <div ref={frame} className={styles.buttons}>
           {main ? paths[0] : paths}
           {main && <button type="button" {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main, false)}><Sign of="down" />내려받기</button>}
+          {main && paths.slice(1)}
+          {transfers}
+          {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
         </div>
-        {main && paths.length > 1 && <div className={styles.buttons}>{paths.slice(1)}</div>}
-        <div className={styles.buttons}>{transfers}</div>
-        {allowDelete && main && <div ref={frame} className={styles.buttons}><button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button></div>}
       </footer>
     </div>
     {sure && main === sure.main && <DisksDrop frame={frame} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
