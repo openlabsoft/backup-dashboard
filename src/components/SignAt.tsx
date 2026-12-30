@@ -60,13 +60,6 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
 
   return (
     <div ref={box}>
-      <div className={`${styles.connect} ${styles.cloud}`} data-off={state !== "ok" || undefined}>
-        <div className={styles.connectionState}>
-          <p className={state === "ok" ? styles.ok : state === "expired" ? styles.failed : styles.off}>{state === "ok" ? "연결됨" : state === "expired" ? "다시 연결 필요" : "연결 안 됨"}</p>
-          {said && <p className={styles.example} role="status">{said}</p>}
-        </div>
-        <button type="button" onClick={begin}>{`${name} 연결`}</button>
-      </div>
       {at && (
         <ol className={own.way}>
           {at.code && <li>코드 <b>{at.code}</b> <button type="button" onClick={async () => setSaid((await copy(at.code!)) ? "코드 복사 완료" : "복사 실패")}>코드 복사</button></li>}
@@ -74,6 +67,11 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
           {!at.code && <li>드롭박스에 나온 코드 <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); finish(typed); } }} autoComplete="off" spellCheck={false} aria-label="드롭박스가 보여 준 코드" /> <button type="button" onClick={() => finish(typed)}>확인</button></li>}
         </ol>
       )}
+      <div className={styles.connect} data-off={state !== "ok" || undefined}>
+        <p className={state === "ok" ? styles.ok : state === "expired" ? styles.failed : styles.off}>{state === "ok" ? "연결됨" : state === "expired" ? "다시 연결 필요" : "연결 안 됨"}</p>
+        <button type="button" onClick={begin}>{`${name} 연결`}</button>
+        {said && <p className={styles.example} role="status">{said}</p>}
+      </div>
     </div>
   );
 }
