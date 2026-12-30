@@ -7,10 +7,13 @@
 .top .views button { position: relative; display: inline-flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 4px; padding: 6px; font-size: 0.9375rem; }
 .views button svg { flex: none; }
 html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; padding-inline: 3px; gap: 3px; }
+html:lang(en) .top .views button { letter-spacing: -0.02em; }
 [data-theme="retro"] .top .views { column-gap: 9px; }
 [data-theme="retro"] .views > span { gap: 0; }
 [data-theme="retro"] .views > span::before { inset-inline-start: -6px; }
 [data-theme="retro"] .top .views button { gap: 4px; padding-inline: 5px; }
+html[data-theme="retro"]:lang(en) .top .views button { font-size: clamp(.625rem, 1.35cqi, .75rem); padding-inline: 1px; letter-spacing: -.04em; }
+html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
 /* Keep all tab names on desktop. On phones the buttons keep their accessible names. */
 @media (min-width: 641px) {
   @container navigation (width < 950px) {
@@ -18,6 +21,9 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
     .top .views.views > span { flex: auto; gap: 0; }
     .top .views > span + span::before { inset-inline-start: -3px; }
     .top .views.views > span > button { flex: auto; justify-content: center; letter-spacing: -0.02em; font-size: clamp(0.71875rem, 1.85cqi, 0.84375rem); padding-inline: clamp(1px, 2cqi - 11px, 5px); }
+    html:lang(en) .top .views.views > span > button { font-size: clamp(.625rem, 1.65cqi, .84375rem); padding-inline: 1px; }
+    html[data-theme="retro"]:lang(en) .top .views.views > span > button { font-size: 1.39cqi; }
+    html[data-theme="retro"]:is(:lang(ko), :lang(de)) .top .views.views > span > button { font-size: min(1.65cqi, .84375rem); padding-inline: 1px; }
     .top .views > span > button > svg { display: none; }
   }
 }

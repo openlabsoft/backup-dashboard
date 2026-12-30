@@ -263,10 +263,10 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 - **Commands:** `npm run dev`, `npm run check`, `npm run build`
 - **Rules:** [AGENTS.md](../AGENTS.md)
 
-## Several PCs
+## PC connections
 
-- **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs. One PC can be managed from several
-- **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
+- **Connect:** **PC connections > Copy connection text** on the managing PC, pasted into **PC connections** on the other PC. The same text works for any number of PCs. One PC can be managed from several
+- **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **PC connections** shows whether it is open and has a button to open it (Windows, on that PC itself)
 - **Tabs:** backups, monthly plan, restore drill, disks, daily report, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
