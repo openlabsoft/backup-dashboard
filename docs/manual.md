@@ -155,6 +155,7 @@
 | Schedule | "Which backups run next, and when?" |
 | Reason for a failure | "Did any backup fail? Tell me why." |
 | Test run | "Do a test run of the Gitea backup." |
+| Result of the test run | "How did the test run of the Gitea backup go?" Kept until the next real backup or change of settings |
 | Start, cancel | "Back up my documents now." "Cancel the backup that is running." |
 
 - **Only in the dashboard:** deletion, members, passwords, cloud connections

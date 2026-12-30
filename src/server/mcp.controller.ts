@@ -12,7 +12,7 @@ import { speaker } from "../lib/notify-words";
 import { placesOf } from "../lib/places";
 import { cloudName, offOf, stepEntry, steps } from "../lib/steps";
 import { read, readHistory } from "../lib/store";
-import type { JobView, LogEntry } from "../lib/types";
+import type { JobView, LogEntry, Trial } from "../lib/types";
 import { browse, findServers } from "../lib/find";
 import { folder } from "../lib/validate";
 import { JobsController } from "./jobs.controller";
@@ -35,9 +35,13 @@ async function find(wanted: string): Promise<JobView> {
 
 type Say = (text: string) => string;
 const entry = (say: Say, e: LogEntry) => ({ at: e.at, result: e.cancelled ? "cancelled" : e.ok ? "succeeded" : "failed", message: say(e.message), ...(e.step && { stoppedAt: say(e.step) }), bytes: e.size, durationMs: e.durationMs });
+const tested = (say: Say, j: JobView, t: Trial) => {
+  const { step } = stepEntry(steps(j), t.step);
+  return { at: t.at, result: t.ok ? "passed" : "failed", message: say(t.message), ...(step && { stoppedAt: say(step) }) };
+};
 const brief = (say: Say, j: JobView) => ({
   id: j.id, name: j.name, kind: j.type, status: j.status, ...(j.detail && { detail: say(j.detail) }), automatic: j.enabled, lastSuccess: j.lastSuccess, next: j.next, kept: j.count, bytes: j.size,
-  ...(j.progress && { runningStep: say(stepEntry(steps(j), j.progress.step)?.step ?? ""), testRun: j.trying }),
+  ...(j.progress && { runningStep: say(stepEntry(steps(j), j.progress.step)?.step ?? "") }), ...((j.progress || j.trying) && { testRun: j.trying }), // also while it waits for its turn
 });
 
 function build(level: "view" | "edit") {
@@ -56,12 +60,13 @@ function build(level: "view" | "edit") {
     }) as never);
 
   tool("list_backups", "All backups with their state, last success and next run.", z.object({}), LOOKS, async (_, say) => (await list()).map((j) => brief(say, j)));
-  tool("get_backup", "One backup in detail: state, where it reads and saves, its steps and the latest results.", which, LOOKS, async ({ backup }, say) => {
+  tool("get_backup", "One backup in detail: state, where it reads and saves, its steps, the latest results and how the last test run ended (lastTest; null when there was none since the last real backup or change of settings).", which, LOOKS, async ({ backup }, say) => {
     const j = await find(backup);
     return {
       ...brief(say, j), source: j.source || j.host || j.container, saves: placesOf(j).map((p) => (p.drive ? say(cloudName(p.drive)) : p.dest)).join(", "), method: j.method, keep: j.keep, fileName: j.prefix, afterFailure: j.wait ? "wait" : "retry", retryMinutes: j.retryMinutes, stopsServer: !!offOf(j),
       ...(j.type === "folder" && { skip: j.skip ?? [], updateFirst: !!j.latest }),
       schedule: { time: j.time, everyDays: j.days, weekdays: j.weekdays }, steps: steps(j).map((s) => ({ name: say(s.name), about: say(s.about) })), latest: j.log.map((e) => entry(say, e)),
+      lastTest: j.trial && tested(say, j, j.trial),
     };
   });
   tool("get_log", "Finished runs of one backup, newest first, with the reason of every failure.", which.extend({ limit: z.number().int().min(1).max(100).default(20) }), LOOKS, async ({ backup, limit }, say) => (await readHistory((await find(backup)).id)).slice(0, limit).map((e) => entry(say, e)));
@@ -73,7 +78,7 @@ function build(level: "view" | "edit") {
   const DOES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
   tool("add_backup", "Sets up a new backup. Perforce, Gitea and SVN on this PC are found by themselves, so often only where to save is needed. Without a schedule: Wednesday and Saturday at 21:30, three kept.", SETTINGS.extend({ kind: z.enum(KINDS) }), DOES, async ({ kind, ...wanted }) => addBackup(kind, wanted));
   tool("change_backup", "Changes settings of a backup. Only what is given changes.", which.extend(SETTINGS.shape), { ...DOES, destructiveHint: true }, async ({ backup, ...wanted }) => changeBackup((await find(backup)).id, wanted));
-  tool("test_backup", "Goes through the steps of a backup without stopping a server or saving anything. Look at get_backup for how it went.", which, DOES, async ({ backup }) => {
+  tool("test_backup", "Goes through the steps of a backup without stopping a server or saving anything. It goes on after this answer: when testRun is gone from get_backup, lastTest there tells how it went.", which, DOES, async ({ backup }) => {
     const j = await find(backup);
     await jobs.try(j.id);
     return { started: "test run", backup: j.name };
