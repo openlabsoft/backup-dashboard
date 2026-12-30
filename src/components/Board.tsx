@@ -7,6 +7,7 @@ import type { JobView, LogEntry, PcView, VersionView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import look from "./Board.module.css";
+import BoardDay from "./BoardDay";
 import { bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -255,6 +256,7 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
           );
         })}</ul>
       </section>
+      <BoardDay list={list} jobs={jobs} now={now} onShow={show} />
       <div className={look.sum} role="group" aria-label="보기">{sums.map(([id, name, n, tone]) => <button key={id} type="button" aria-pressed={which === id} onClick={() => setWhich(which === id ? "pc" : id)}><span>{name}</span><b className={n ? tone : undefined}>{n}</b></button>)}</div>
       {picked.length > 0 && <ul className={look.picked}>{picked.map((job) => (
         <Line key={job.id} job={job} pc={several ? pcName(pcOf(job)) : undefined} tone={which === "ok" ? "ok" : which === "bad" ? "bad" : "runs"} word={which === "ok" ? "성공" : which === "bad" ? trouble(job)! : state(job)}

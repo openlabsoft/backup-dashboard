@@ -1,0 +1,59 @@
+/* The coming day. A line grows with what is in it: nothing lies over anything else. */
+.day { --side: 148px; margin-bottom: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
+.day > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 7px 16px; background: color-mix(in srgb, var(--wash) 14%, var(--solid)); color: var(--accent-strong); }
+.day > header svg { flex: none; width: 19px; height: 19px; }
+.day h2 { font-size: 1.02rem; font-weight: 700; }
+.when { color: var(--soft); font-size: 0.84rem; }
+.sums { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; }
+.sums b { color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 22px; height: 6px; border-radius: 3px; background: var(--accent); }
+.sums [data-some], .sums [data-some] b { color: var(--failed); font-weight: 700; }
+.scroll { max-height: 620px; overflow: auto; }
+.grid { position: relative; min-width: calc(var(--side) + var(--least)); }
+.head, .row { position: relative; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
+.row { border-top: 1px solid var(--line); }
+.side { position: sticky; z-index: 2; inset-inline-start: 0; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 5px 10px 5px 16px; border-inline-end: 1px solid var(--line); background: var(--solid); font-size: 0.84rem; line-height: 1.3; }
+.side b { overflow-wrap: anywhere; }
+.side small { color: var(--failed); font-size: 0.74rem; font-weight: 700; }
+.row[data-away] .line, .row[data-away] .side b { opacity: 0.55; }
+
+/* The hours stay in sight while the PCs are scrolled. */
+.head { position: sticky; z-index: 3; top: 0; background: var(--solid); }
+.head .side { justify-content: flex-end; padding-bottom: 8px; color: var(--soft); font-weight: 700; }
+.axis, .line { position: relative; margin-inline-end: 12px; }
+.axis > b { position: absolute; top: 4px; padding-inline-start: 6px; font-size: 0.82rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.axis > time { position: absolute; top: 25px; width: 44px; color: var(--soft); font-size: 0.76rem; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+.day .axis > button { position: absolute; width: 46px; height: 22px; padding: 0; overflow: hidden; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.74rem; font-weight: 700; line-height: 1; }
+.day .axis > button:hover:enabled { background: color-mix(in srgb, var(--failed) 84%, var(--ink)); }
+
+.back { position: absolute; inset-block: 0; inset-inline: var(--side) 12px; }
+.back i { position: absolute; inset-block: 0; border-inline-start: 1px dashed var(--line); }
+.back i[data-night] { border-inline-start: 2px solid var(--field); }
+.back em { position: absolute; inset-block: 0; background: color-mix(in srgb, var(--failed) 20%, transparent); }
+
+.day .line > button { position: absolute; display: block; height: 30px; padding: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, var(--solid)); color: var(--ink); font-size: 0.78rem; line-height: 1.3; text-align: start; }
+.day .line > button:hover:enabled { background: color-mix(in srgb, var(--accent) 22%, var(--solid)); }
+.line i { display: block; height: 6px; border-radius: 3px; background: var(--accent); }
+.line span { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 6px; }
+.line svg { flex: none; width: 14px; height: 14px; color: var(--own, var(--accent-strong)); }
+.line time { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.line em { min-width: 0; overflow: hidden; font-style: normal; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.day .line > [data-meets] { background: color-mix(in srgb, var(--failed) 12%, var(--solid)); }
+.day .line > [data-meets]:hover:enabled { background: color-mix(in srgb, var(--failed) 24%, var(--solid)); }
+.line [data-meets] i { background: var(--failed); }
+.line [data-meets] time { color: var(--failed); }
+
+.day header b.whole.whole.whole { white-space: normal; overflow-wrap: anywhere; }
+.on { margin-top: 6px; color: var(--soft); font-size: 0.84rem; overflow-wrap: anywhere; }
+.group { width: min(340px, calc(100vw - 60px)); }
+.group h3 { display: flex; justify-content: space-between; margin-bottom: 9px; font-size: 0.95rem; }
+.group h3 small { color: var(--soft); }
+.group > div { display: grid; gap: 5px; max-height: 320px; overflow-y: auto; }
+.day .group button { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 9px; padding: 7px 10px; background: var(--well); color: var(--ink); font-size: 0.86rem; font-weight: 500; text-align: start; white-space: normal; }
+.day .group button:hover:enabled { background: var(--tint); }
+.group svg { width: 18px; height: 18px; color: var(--own, var(--accent-strong)); }
+.group button time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.group button span { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
+.group button small { color: var(--soft); }
+@media (max-width: 640px) { .day { --side: 104px; } .sums { margin-inline-start: 0; } .side { padding-inline: 10px 6px; font-size: 0.78rem; } }
