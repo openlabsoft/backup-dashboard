@@ -219,9 +219,10 @@ export async function buckets(s3: S3): Promise<string[]> {
 }
 
 // Looks into the bucket, and really puts a small file there and takes it away again.
-export async function testBucket(s3: S3): Promise<string> {
+export async function testBucket(s3: S3, preview = false): Promise<string> {
   const to = talk(s3);
   await patiently(() => to.page(rootOf(s3), "", 1), 5000);
+  if (preview) return "정상";
   const key = `${rootOf(s3)}.backup-dashboard-test-${randomUUID().slice(0, 8)}`;
   await patiently(() => to.put(key, Buffer.from("test")), 5000);
   await patiently(() => to.remove(key), 5000).catch(() => { throw new Error("올릴 수는 있지만 지울 권한이 없음. 오래된 백업 정리에 지우는 권한 필요"); });

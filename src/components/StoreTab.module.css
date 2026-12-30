@@ -63,6 +63,8 @@
 .how.how label input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .how b { display: block; color: var(--ink); font-size: 0.95rem; }
 .choice { position: relative; min-width: 0; }
+.checked { position: relative; }
+.checked > [role="status"] { position: absolute; inset-inline: 2px; top: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.72rem; line-height: 17px; }
 .choice.choice select:has(+ span) { color: transparent; }
 @media (forced-colors: active) { .choice.choice select:has(+ span) { color: CanvasText; } .choice.choice > span { display: none; } }
 .choice > span { position: absolute; inset: 0; padding-inline: 12px 38px; display: flex; align-items: center; gap: 10px; min-width: 0; pointer-events: none; color: var(--accent-strong); }

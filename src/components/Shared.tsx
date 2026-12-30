@@ -3,6 +3,9 @@ import { explain, missing, buttonState } from "./explain";
 import { useContext, useRef, useState } from "react";
 import { folderFor, storeSub } from "@/lib/places";
 import type { Drive, Job, JobView, Store } from "@/lib/types";
+import { check } from "./check";
+import { useOpeningCheck } from "./opening-check";
+import { placeOf } from "./values";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
@@ -39,6 +42,17 @@ export function swap(at: Element, change: () => void) {
 // Which of them. `copy`: for copies made by hand, which go only to folders. `now`: where it lies there already.
 export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: { dest: string; drive?: Drive }; onPick: (id: string) => void }) {
   const { pc } = job as JobView, depots = useDepots(pc).filter((d) => canTake(d, copy) && !(copy && d.drive)), depot = depots.find((d) => d.id === id);
+  const select = useRef<HTMLSelectElement>(null);
+  const [result, setResult] = useState<{ id: string; text: string; good?: boolean }>();
+  useOpeningCheck(select, (owner) => {
+    if (!now || !id) return;
+    const { drive, dest } = now;
+    const value = drive?.folder ?? dest;
+    if (!value && !drive?.s3) return;
+    setResult({ id, text: "확인 중" });
+    void check({ preview: true, job: owner, place: placeOf(select.current!), value, use: drive?.s3 ? "s3" : drive ? "drive" : "save" })
+      .then((answer) => setResult({ id, ...answer }));
+  });
   const why = (d: (typeof depots)[number]) => d.lacks;
   // By the names of the folders, where only an address is known otherwise.
   const google = !!depot?.drive && !depot.drive.s3;
@@ -54,9 +68,10 @@ export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job;
   };
   return (
     <>
-      <label>공용 저장소
+      <label className={look.checked}>공용 저장소
+        {result?.id === id && <span role="status" title={result.text} className={result.good === false ? styles.failed : result.good ? styles.ok : undefined}>{result.text}</span>}
         <span className={look.choice}>
-          <select title={depot && option(depot)} name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
+          <select ref={select} title={depot && option(depot)} name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
             <option value="">{depots.length ? "저장소 선택" : "등록된 공용 저장소 없음"}</option>
             {depots.map((d) => <option key={d.id} value={d.id}>{option(d)}</option>)}
           </select>

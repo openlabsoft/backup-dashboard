@@ -1,3 +1,4 @@
+import { useOpeningChecks } from "./opening-check";
 import Tip from "./Tip";
 import Guard from "./Guard";
 import { tr } from "@/i18n";
@@ -39,7 +40,7 @@ const PLACE = ["storage", "dest", "driveFolder", "s3Region", "s3Bucket", "s3Pref
 const spot = (values: Record<string, unknown>) => { const { storage } = values; return JSON.stringify(PLACE.filter((name) => (name === "dest" ? storage === "folder" : name === "driveFolder" ? storage === "drive" : name === "storage" || (storage !== "folder" && storage !== "drive"))).map((name) => String(values[name] ?? "").trim())); };
 
 // One store, with the same fields as a place of a backup. `depot`: none while it is only on the page; copy: for copies.
-function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: string; pc: string; copy: boolean; isNew?: boolean; depot?: DepotView; title: string; jobs: JobView[]; lender?: DepotView["drive"]; onGone: () => void }) {
+function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { shown: boolean; id: string; pc: string; copy: boolean; isNew?: boolean; depot?: DepotView; title: string; jobs: JobView[]; lender?: DepotView["drive"]; onGone: () => void }) {
   const form = useRef<HTMLFormElement>(null), head = useRef<HTMLSpanElement>(null);
   // One that is new or still lacks something starts open, the others folded.
   const [open, setOpen] = useFold(`depot ${pc} ${id}`, !depot || !!depot.lacks);
@@ -55,6 +56,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   const uses = depot?.uses ?? [], admin = may("admin");
   const inUse = uses.length ? [tr("쓰는 백업이 있어 삭제 불가"), uses.map(nameOf).join(", ")].join("\n") : undefined;
   const job = { id: `depot-${id}`, pc: pc || undefined, type: "folder", method: "zip", name: "", source: "", address: "", program: "", dest: depot?.dest ?? "", drive: depot?.drive, days: 0, keep: 0, enabled: false } as Job;
+  useOpeningChecks(form, job.id, shown && open && admin);
   const values = () => valuesIn(form.current!, form.current!.querySelector("[data-place]"));
   const rest = () => { const now = values(); before.current = { all: JSON.stringify(now), spot: spot(now) }; setState({ dirty: false, moved: false, dest: "" }); };
   useEffect(() => { const now = valuesIn(form.current!, form.current!.querySelector("[data-place]")); before.current = { all: JSON.stringify(now), spot: spot(now) }; }, []);
@@ -138,7 +140,7 @@ const merge = (rows: Row[], depots: DepotView[]): Row[] => [
 ];
 
 // One of the two lists of a PC: the stores for places, or those for copies. They never mix.
-function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: DepotView[]; jobs: JobView[] }) {
+function Side({ shown, pc, copy, told, jobs }: { shown: boolean; pc: PcView; copy: boolean; told?: DepotView[]; jobs: JobView[] }) {
   const mine = (all: DepotView[] = []) => all.filter((one) => isCopy(one) === copy);
   const [rows, setRows] = useState<Row[]>(() => mine(told).map((depot) => ({ id: depot.id, depot })));
   const [last, setLast] = useState(told);
@@ -188,7 +190,7 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
       <div className={look.rows}>
         <Fold open={!stay.length}><p className={look.empty}>{!old ? "등록된 저장소 없음" : pc.online ? "이 PC의 프로그램 버전업 필요" : NONE}</p></Fold>
         {rows.map(({ id, depot, gone, enter, isNew }) => (
-          <Fold key={id} open={!gone} enter={enter}><div className={look.row}><One id={id} pc={pc.id} copy={copy} isNew={isNew} depot={depot} title={depot?.title ?? called(stay.findIndex((row) => row.id === id) + 1 || rows.length)} jobs={jobs} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} /></div></Fold>
+          <Fold key={id} open={!gone} enter={enter}><div className={look.row}><One shown={shown} id={id} pc={pc.id} copy={copy} isNew={isNew} depot={depot} title={depot?.title ?? called(stay.findIndex((row) => row.id === id) + 1 || rows.length)} jobs={jobs} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} /></div></Fold>
         ))}
       </div>
     </section>
@@ -216,9 +218,9 @@ function Group({ pc, several, jobs }: { pc: PcView; several: boolean; jobs: JobV
           <Fold open={open}>
             <div className={look.sides}>
               <Guard reason={!pc.online && "연결 끊김"}>
-                <Side copy={false} {...its} />
+                <Side shown={open && pc.online} copy={false} {...its} />
                 <hr className={styles.storeDivider} />
-                <Side copy {...its} />
+                <Side shown={open && pc.online} copy {...its} />
               </Guard>
             </div>
           </Fold>

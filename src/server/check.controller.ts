@@ -17,7 +17,7 @@ import type { CheckUse, Job, JobType } from "../lib/types";
 import { wayNow } from "../lib/ways";
 import { checkPrefix, folder, heldFields, remoteFields, bucketFields, text } from "../lib/validate";
 
-type Question = { value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
+type Question = { preview?: boolean; value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
   clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 // All that can lend a key, and which one it is about: a backup, or a store that all of them can use.
@@ -34,7 +34,7 @@ export class CheckController {
   async check(@Body() body: Question = {}) {
     if (body.use !== "drive") return { message: await this.ask(body) };
     const { found } = await known(body.job), job = found && placed(found, body.place);
-    const folder = await testDriveFolder(job, body.value, body.again === true);
+    const folder = await testDriveFolder(job, body.value, body.again === true, body.preview === true);
     const way = job && body.again === true ? await wayNow(job, text(body.value), folder) : undefined;
     return { message: "정상", ...(way && { way }) };
   }
@@ -120,10 +120,10 @@ export class CheckController {
         const s3 = body.form ? bucketFields(body.form, jobs, job?.drive?.s3) : job?.drive?.s3;
         if (s3 && signsIn(s3)) {
           if (!s3.accessKey || !s3.secretKey) throw new Error("연결 후 테스트 가능");
-          return testBucket(s3);
+          return testBucket(s3, body.preview === true);
         }
         if (!s3 || (!s3.region && s3.kind !== "azure") || !s3.bucket || !s3.accessKey || !s3.secretKey) throw new Error("저장할 곳과 키 모두 필요");
-        return testBucket(s3);
+        return testBucket(s3, body.preview === true);
       }
       case "prefix": {
         const prefix = text(value);

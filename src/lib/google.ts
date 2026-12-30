@@ -160,12 +160,12 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
 export type Folder = { id: string; name: string; parents?: string[]; driveId?: string };
 
 // Only reads about the folder; nothing is made in the drive.
-export async function testDriveFolder(job: Job | undefined, value: unknown, withParents = false): Promise<Folder> {
+export async function testDriveFolder(job: Job | undefined, value: unknown, withParents = false, displayOnly = false): Promise<Folder> {
   const address = text(value);
   if (!address) throw new Error("저장 폴더 주소 필요");
   const id = driveFolderId(address);
   if (!job?.drive || connection(job.drive) !== "ok") throw new Error(NOT_CONNECTED);
-  const token = await accessToken(job);
+  const token = await accessToken(job, displayOnly);
   const r = await reach(`${DRIVE}/files/${id}?supportsAllDrives=true&fields=name,mimeType,trashed,capabilities/canAddChildren${withParents ? ",id,parents,driveId" : ""}`, { headers: { authorization: `Bearer ${token}` } });
   if (r.status === 404) throw new Error("폴더를 찾을 수 없음. 주소 또는 연결한 구글 계정 문제");
   if (!r.ok) throw new Error(`구글 드라이브를 열 수 없음. (${r.status})`);

@@ -1,3 +1,4 @@
+import { useOpeningChecks } from "./opening-check";
 import { buttonState } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
@@ -82,7 +83,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
       if (inUse(button) && (blanks || !blank) && !(fresh && button.parentElement!.querySelector("[role=status]")?.textContent)) button.click();
     }
   }
-  useEffect(() => testAll(false), []); // once, when the settings open
+  useOpeningChecks(form, job.id);
   const tested = useCallback(() => { setTimeout(() => testAll(false)); }, []); // after the fields have their new values
 
   return (

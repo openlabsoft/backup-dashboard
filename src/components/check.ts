@@ -1,13 +1,21 @@
 import type { CheckUse } from "@/lib/types";
 import { learn } from "./folder-names";
 import { to } from "./me";
+import { OURS } from "./pretend-state";
 import { answer as drawn } from "./pretend";
 
-type Question = { value: string; use: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
+type Question = { preview?: boolean; value: string; use: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 // Asks the program to test one setting. Nothing is saved.
 export async function check(question: Question): Promise<{ good: boolean; text: string }> {
-  if (drawn("/api/check", "POST", question)) return { good: true, text: "정상" };
+  // Leave the pending state visible even for cached answers and simulated cards.
+  if (!question.preview) return request(question);
+  const [result] = await Promise.all([request(question), new Promise((done) => setTimeout(done, 250))]);
+  return result;
+}
+
+async function request(question: Question): Promise<{ good: boolean; text: string }> {
+  if (drawn("/api/check", "POST", question) || question.job?.startsWith(`depot-${OURS}`)) return { good: true, text: "정상" };
   try {
     const r = await fetch(to("/api/check", question), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(question) });
     const answer = await r.json();

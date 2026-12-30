@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { isHeld } from "@/lib/held";
 import { folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
+import { OURS } from "./pretend-state";
 import Also from "./Also";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
@@ -33,6 +34,7 @@ export default function Page({ job, lender, method, untouched, begun, connection
   const page = useRef<HTMLDivElement>(null);
   const [first, ...more] = places;
   const [from, setFrom] = useState(job.source); // what is to be backed up, as typed now
+  const inspect = job.id.startsWith(OURS) ? "" : from; // Never scan a real folder for a virtual card.
   const [config, setConfig] = useState(job.configFile ?? "");
   const all = <button type="button" onClick={onAll}>모두 테스트</button>;
   const named = method !== "copy" && method !== "hotcopy" && method !== "sync"; // a folder that is copied as it is makes no file that has a name
@@ -89,11 +91,11 @@ export default function Page({ job, lender, method, untouched, begun, connection
         {type === "perforce" && <Dim off={method !== "checkpoint"}><CheckField name="program" text={`${exe("p4d")} 위치`} defaultValue={job.program} use="p4d" /></Dim>}
         {type === "gitea" && <Dim off={method !== "dump"}><CheckField name="program" text="실행 파일 위치" defaultValue={job.program} use="program" /></Dim>}
         {type !== "forgejo" && type !== "gitlab" && !held && <CheckField name="source" text={SOURCE[type]} defaultValue={job.source} use={type} onChange={(e) => { setFrom(e.target.value); nameAfter(e.target.value); }} />}
-        {type === "folder" && <><Ignored saved={job.skip ?? []} at={from} /><Latest saved={!!job.latest} at={from} /></>}
+        {type === "folder" && <><Ignored saved={job.skip ?? []} at={inspect} /><Latest saved={!!job.latest} at={inspect} /></>}
         {type === "gitea" && (
           <>
             <CheckField name="configFile" text="설정 파일 위치" defaultValue={job.configFile} use="file" onChange={(e) => setConfig(e.target.value)} />
-            <Dim off={method === "dump"}><Also saved={job.also ?? []} source={from} configFile={config} /></Dim>
+            <Dim off={method === "dump"}><Also saved={job.also ?? []} source={inspect} configFile={config} /></Dim>
             <div className={styles.pair}>
               <ServiceField job={job.id} type={type} value={job.service} of="Gitea" />
               <CheckField name="healthUrl" text="상태 확인 주소" defaultValue={job.healthUrl} use="health" />
