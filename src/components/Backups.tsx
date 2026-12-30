@@ -324,7 +324,7 @@ export default function Backups() {
       {may("admin") && <Stay />}
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} />
-      <Pick list={pcs.list} fixed={view === "logs" || view === "connections"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={siftBox} />
+      <Pick list={pcs.list} fixed={view === "logs" || view === "connections"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => setWhich({ off })} sift={siftBox} />
       {view !== "logs" && view !== "files" && view !== "connections" && filterPane(siftBar)}
       {view === "connections" && <Pcs pcs={pcs} />}
 

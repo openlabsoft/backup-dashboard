@@ -46,6 +46,7 @@ html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
 .toolbar { container: picker / inline-size; display: flex; flex: 1 1 244px; min-width: 0; align-items: flex-start; gap: 8px; min-height: 38px; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }
 .pick :is(label, input) { cursor: pointer; }
+.pick :is(label, .one) { user-select: none; }
 .pick .one:has(:checked) { border-color: var(--accent); }
 .boss > span { display: inline-flex; align-items: center; gap: 6px; }
 /* More of them than fit in one line. */

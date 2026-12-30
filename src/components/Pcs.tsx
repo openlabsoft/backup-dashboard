@@ -85,12 +85,16 @@ function Rows({ list, row }: { list: PcView[]; row: (pc: PcView) => React.ReactN
 
 // Keep the PC and view controls in one row, independent of the selected tab.
 type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; fixed: boolean; sift: React.ReactNode };
-export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
+export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Picking) {
   const choose = !fixed && list.length > 1;
+  // A tick shows at once. What it changes on the page follows after that was painted, the last one only. Not by morph.ts: while its pictures lie over the page, presses get lost.
+  const [ticked, setTicked] = useState<string[] | null>(null), asked = useRef<string[]>(null), off = ticked ?? chosen;
+  if (ticked && ticked === chosen) setTicked(null);
+  const tick = (next: string[]) => { asked.current = next; setTicked(next); requestAnimationFrame(() => setTimeout(() => { if (asked.current === next) onOff(next); })); };
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
   if (!choose && !sift) return null;
   const listed = choose && one === null, hidden = new Set(off);
-  const row = (pc: PcView) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!hidden.has(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>;
+  const row = (pc: PcView) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!hidden.has(pc.id)} onChange={(e) => tick(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>;
   const shown = listed ? list.filter((p) => !hidden.has(p.id)).length : 0;
   return (
     <div className={`${look.pane} ${look.pick}`}>
@@ -104,7 +108,7 @@ export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
             {listed && (
               <div className={look.list}>
                 <div className={look.every}>
-                  <label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label>
+                  <label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => tick(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label>
                   <button type="button" aria-expanded={!folded}
                     onPointerDown={(e) => { e.currentTarget.dataset.pointer = "yes"; }}
                     onBlur={(e) => { delete e.currentTarget.dataset.pointer; }}
