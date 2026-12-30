@@ -164,16 +164,17 @@ html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
 .wall { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 11px; min-height: 34px; }
 .wall b { min-width: 4.6em; }
 .management { --failed: var(--soft); grid-template-columns: minmax(0, 1fr); margin-bottom: var(--apart); }
-/* The hubs this PC is connected to. */
+/* Both connection lists share the frame, heading and row spacing. */
 .linked { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .linked h4 { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); color: var(--accent-strong); font-size: 0.9rem; font-weight: 700; }
 .linked svg { flex: none; width: 17px; height: 17px; color: var(--accent-strong); }
 .linked ul { min-height: 48px; margin: 0; padding: 0; list-style: none; }
-.linked li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 5em auto; align-items: center; gap: 4px 12px; min-height: 48px; padding: 6px 14px; }
+.linked:not([data-manage]) li { grid-template-columns: auto minmax(0, 1fr) auto 5em auto; }
+.linked li { display: grid; align-items: center; gap: 4px 12px; min-height: 48px; padding: 6px 14px; }
 .linked li + li { border-top: 1px solid var(--line); }
-.linked li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.linked li > span:not(.state) { color: var(--soft); font-size: 0.84rem; }
-@media (max-width: 600px) { .linked li { grid-template-columns: auto minmax(0, 1fr) auto; } .linked li > span:not(.state) { grid-column: 2; } }
+.linked:not([data-manage]) li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linked:not([data-manage]) li > span:not(.state) { color: var(--soft); font-size: 0.84rem; }
+@media (max-width: 600px) { .linked:not([data-manage]) li { grid-template-columns: auto minmax(0, 1fr) auto; } .linked:not([data-manage]) li > span:not(.state) { grid-column: 2; } }
 /* Adding a backup: the PC at the left, the kind at the right. */
 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .halves section { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--well); transition: opacity 0.25s; }

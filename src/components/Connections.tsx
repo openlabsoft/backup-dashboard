@@ -1,6 +1,8 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { language, tr } from "@/i18n";
 import type { PcView } from "@/lib/types";
+import { Sign } from "./Icon";
+import look from "./Pcs.module.css";
 import Rows from "./Rows";
 import styles from "./Connections.module.css";
 
@@ -28,8 +30,8 @@ export default memo(function Connections({ list, cut }: { list: PcView[]; cut?: 
   }, [now]);
   const ordered = useMemo(() => [...list.filter((p) => !p.online), ...list.filter((p) => p.online)], [list]);
   return (
-    <section className={styles.connections} data-manage={!!cut || undefined}>
-      <h2>PC 연결</h2>
+    <section className={cut ? styles.connections + " " + look.linked : styles.connections} data-manage={!!cut || undefined}>
+      {cut ? <h4><Sign of="link" />연결된 일꾼</h4> : <h2>PC 연결</h2>}
       <Rows items={ordered} keyOf={keyOf}>{({ id, name, online, disconnectedAt }) => (
         <li key={id}>
           <b><span data-keep>{name}</span>{!id && <span>(이 PC)</span>}</b>
