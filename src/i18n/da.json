@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Gendan servere til kodelagre",
  "데이터베이스 복원": "Gendan databaser",
  "빌드 서버 복원": "Gendan buildservere",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Dette program understøtter ikke direkte gendannelse",
  "복원 방법": "Sådan gendanner du",
  "{0} 백업 설정": "Indstillinger: {0}",
  "닫기": "Luk",

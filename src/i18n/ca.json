@@ -43,6 +43,7 @@
  "저장소 서버 복원": "Restauració de servidors de repositoris",
  "데이터베이스 복원": "Restauració de bases de dades",
  "빌드 서버 복원": "Restauració de servidors de compilació",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Aquest programa no admet la restauració directa",
  "복원 방법": "Com es restaura",
  "되살리기": "Restaura",
  "완전히 지우기": "Suprimeix per sempre",

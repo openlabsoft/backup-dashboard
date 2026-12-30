@@ -43,6 +43,7 @@
  "저장소 서버 복원": "Obnova serverov repozitárov",
  "데이터베이스 복원": "Obnova databáz",
  "빌드 서버 복원": "Obnova zostavovacích serverov",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Tento program nepodporuje priamu obnovu",
  "복원 방법": "Ako obnoviť",
  "되살리기": "Obnoviť",
  "완전히 지우기": "Vymazať navždy",

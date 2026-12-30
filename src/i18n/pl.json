@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Przywracanie serwerów repozytoriów",
  "데이터베이스 복원": "Przywracanie baz danych",
  "빌드 서버 복원": "Przywracanie serwerów kompilacji",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Ten program nie obsługuje bezpośredniego przywracania",
  "복원 방법": "Jak przywrócić",
  "{0} 백업 설정": "Ustawienia: {0}",
  "닫기": "Zamknij",

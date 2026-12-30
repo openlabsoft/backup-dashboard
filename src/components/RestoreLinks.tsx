@@ -44,6 +44,11 @@ const groups: { title: string; topics: Topic[] }[] = [
   { title: "도커", topics: ["docker"] },
 ];
 
+// Help shows the same links together, without selecting a particular backup.
+export const restoreGuides = groups.map(({ title, topics }) => ({
+  title, links: topics.map((key) => ({ key, name: docs[key][0], href: docs[key][1] })),
+}));
+
 function Group({ title, topics, active }: typeof groups[number] & { active: Set<Topic> }) {
   const id = useId();
   const [open, setOpen] = useState(() => topics.some((key) => active.has(key)));

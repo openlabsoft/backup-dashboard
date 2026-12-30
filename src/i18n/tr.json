@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Depo sunucularını geri yükleme",
  "데이터베이스 복원": "Veritabanlarını geri yükleme",
  "빌드 서버 복원": "Derleme sunucularını geri yükleme",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Bu program doğrudan geri yüklemeyi desteklemez",
  "복원 방법": "Nasıl geri yüklenir",
  "{0} 백업 설정": "Ayarlar: {0}",
  "닫기": "Kapat",

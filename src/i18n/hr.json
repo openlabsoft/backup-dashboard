@@ -43,6 +43,7 @@
  "저장소 서버 복원": "Vraćanje poslužitelja repozitorija",
  "데이터베이스 복원": "Vraćanje baza podataka",
  "빌드 서버 복원": "Vraćanje poslužitelja za izgradnju",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Ovaj program ne podržava izravnu obnovu",
  "복원 방법": "Kako vratiti",
  "되살리기": "Vrati",
  "완전히 지우기": "Trajno izbriši",

@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Återställ servrar för kodarkiv",
  "데이터베이스 복원": "Återställ databaser",
  "빌드 서버 복원": "Återställ byggservrar",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Programmet stöder inte direkt återställning",
  "복원 방법": "Så återställer du",
  "{0} 백업 설정": "Inställningar: {0}",
  "닫기": "Stäng",

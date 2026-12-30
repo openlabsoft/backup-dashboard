@@ -43,6 +43,7 @@
  "저장소 서버 복원": "Tietovarastopalvelinten palautus",
  "데이터베이스 복원": "Tietokantojen palautus",
  "빌드 서버 복원": "Koontipalvelinten palautus",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Tämä ohjelma ei tue suoraa palautusta",
  "복원 방법": "Näin palautat",
  "되살리기": "Palauta",
  "완전히 지우기": "Poista pysyvästi",

@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Khôi phục máy chủ kho mã",
  "데이터베이스 복원": "Khôi phục cơ sở dữ liệu",
  "빌드 서버 복원": "Khôi phục máy chủ bản dựng",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Chương trình này không hỗ trợ khôi phục trực tiếp",
  "복원 방법": "Cách khôi phục",
  "{0} 백업 설정": "Cài đặt: {0}",
  "닫기": "Đóng",

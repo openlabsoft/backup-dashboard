@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { tr } from "@/i18n";
 import type { Shape } from "@/lib/file-kind";
 import { Shell } from "./Egg";
+import { CLOUDS } from "@/lib/steps";
+import { ALSO, TYPE_NAME } from "./kinds";
 import FileEgg from "./FileEgg";
 import { HELP, type Picture } from "./help-data";
 import { Sign } from "./Icon";
@@ -27,19 +29,30 @@ function SymbolFor({ of }: { of: Picture }) {
 
 const compact = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s/g, "");
 
+const services = { ...TYPE_NAME, ...CLOUDS, google: "구글 드라이브" };
+const aliases: Record<string, string | undefined> = ALSO;
+
 function Help({ onStart }: { onStart: () => void }) {
   const [topic, select] = useState(HELP[0]);
   const [query, search] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const term = compact(query);
   const words = query.trim().split(/\s+/).map(compact);
-  const results = term ? HELP.map(({ title, items }) => ({
-    title,
-    items: items.filter(([, name, meaning]) => {
-      const text = compact([title, name, meaning ?? ""].map(tr).join(" "));
+  const results = term ? HELP.map(({ title, items, restore }) => {
+    const matches = (...parts: string[]) => {
+      const text = compact([title, ...parts].map(tr).join(" "));
       return words.every((word) => text.includes(word));
-    }),
-  })).filter(({ items }) => items.length) : [topic];
+    };
+    const groups = restore?.groups.map((group) => ({
+      title: group.title,
+      links: group.links.filter(({ key, name }) => matches(group.title, name, key, services[key], aliases[key] ?? "")),
+    })).filter((group) => group.links.length);
+    return {
+      title,
+      items: items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
+      restore: restore && groups && (groups.length || matches(restore.notice)) ? { ...restore, groups } : undefined,
+    };
+  }).filter(({ items, restore }) => items.length || restore) : [topic];
 
   return (
     <div className={own.guide}>
@@ -59,17 +72,27 @@ function Help({ onStart }: { onStart: () => void }) {
       </div>
       <div className={own.page} key={term ? query : topic.title} tabIndex={0}>
         {!results.length && <p role="status" className={own.empty}>검색 결과 없음</p>}
-        {results.map(({ title, items }) => (
+        {results.map(({ title, items, restore }) => (
           <section key={title}>
-            <h3>{title}</h3>
-            <ul className={items.length > 6 ? own.dense : undefined}>
+            {(!restore || term) && <h3>{title}</h3>}
+            {restore ? <div className={own.restore}>
+              <p>{restore.notice}</p>
+              {restore.groups.map(({ title: heading, links }) => (
+                <div key={heading}>
+                  <h4>{heading}</h4>
+                  <div>{links.map(({ key, name, href }) => (
+                    <a key={key} href={href} target="_blank" rel="noopener noreferrer">{name}</a>
+                  ))}</div>
+                </div>
+              ))}
+            </div> : <ul className={items.length > 6 ? own.dense : undefined}>
               {items.map(([picture, name, meaning]) => (
                 <li key={name}>
                   <span className={own.icon} data-art={isEgg(picture) || picture === "sample" || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
                   <div><b>{name}</b>{meaning && <p>{meaning}</p>}</div>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </section>
         ))}
       </div>

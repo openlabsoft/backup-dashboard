@@ -43,6 +43,7 @@
  "저장소 서버 복원": "Kódtárszerverek visszaállítása",
  "데이터베이스 복원": "Adatbázisok visszaállítása",
  "빌드 서버 복원": "Buildszerverek visszaállítása",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Ez a program nem támogatja a közvetlen visszaállítást",
  "복원 방법": "Visszaállítás menete",
  "되살리기": "Visszaállítás",
  "완전히 지우기": "Végleges törlés",

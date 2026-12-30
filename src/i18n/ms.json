@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Pemulihan pelayan repositori",
  "데이터베이스 복원": "Pemulihan pangkalan data",
  "빌드 서버 복원": "Pemulihan pelayan binaan",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Program ini tidak menyokong pemulihan langsung",
  "복원 방법": "Cara memulihkan",
  "{0} 백업 설정": "Tetapan: {0}",
  "닫기": "Tutup",

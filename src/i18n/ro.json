@@ -43,6 +43,7 @@
  "저장소 서버 복원": "Restaurarea serverelor de depozite",
  "데이터베이스 복원": "Restaurarea bazelor de date",
  "빌드 서버 복원": "Restaurarea serverelor de compilare",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Acest program nu permite restaurarea directă",
  "복원 방법": "Cum se restaurează",
  "되살리기": "Restaurează",
  "완전히 지우기": "Șterge definitiv",

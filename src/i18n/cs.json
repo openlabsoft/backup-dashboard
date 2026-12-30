@@ -317,6 +317,7 @@
  "저장소 서버 복원": "Obnova serverů repozitářů",
  "데이터베이스 복원": "Obnova databází",
  "빌드 서버 복원": "Obnova sestavovacích serverů",
+ "이 프로그램은 복원을 직접 지원하지 않음": "Tento program nepodporuje přímou obnovu",
  "복원 방법": "Jak obnovit",
  "{0} 백업 설정": "Nastavení: {0}",
  "닫기": "Zavřít",
