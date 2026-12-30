@@ -74,6 +74,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
     if (how !== "leave") setGoing(list);
     const reason = wrong?.join(". ") || failed?.join(". ") || lacks;
     if (saveButton.current) explain(saveButton.current, reason || "저장됨", reason ? 3500 : 2000, 420);
+    if (!copy && !reason) setOpen(false);
   }
   async function run(what: () => Promise<unknown>) {
     setBusy(true);
