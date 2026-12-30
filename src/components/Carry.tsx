@@ -18,10 +18,9 @@ import Steady from "./Steady";
 
 // Copies one backup file to a copy store, or moves it there. Nothing begins before it is chosen here and pressed.
 export type Way = "copy" | "move";
-export const LAST = "마지막 성공 백업은 이동 불가";
 const NOT: Record<string, string> = { "백업 기록으로 확인할 수 없어 삭제 불가": "백업 기록으로 확인할 수 없어 이동 불가", "백업할 때와 내용이 달라 삭제 불가": "백업할 때와 내용이 달라 이동 불가" };
 // Why this one cannot be taken from there; nothing when it can. `gone`: whether the original would go.
-export const stays = (spot: Spot, gone: boolean) => (!gone ? "" : spot.file.last && !spot.file.others ? LAST : spot.file.no ? NOT[spot.file.no] ?? spot.file.no : "");
+export const stays = (spot: Spot, gone: boolean) => (!gone ? "" : spot.file.no ? NOT[spot.file.no] ?? spot.file.no : "");
 // What keeps the whole backup from it.
 export const holds = (egg: Egg, job: JobView) => (egg.sync ? "동기화 백업은 복사와 이동 불가" : !may("edit") ? "권한 없음" : job.status === "running" || job.status === "queued" ? "백업 중. 끝난 뒤 가능" : "");
 

@@ -617,13 +617,7 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
   if (!source && !place) throw new Error("없는 백업 파일");
   if (source?.id === to.id) throw new Error("이미 그 저장소에 있음");
   const log = await readHistory(id);
-  if (place) {
-    if (!log.some((e) => e.ok && !e.gone && nameAt(e, from) === name && fileOf(e.message))) throw new Error("없는 백업 파일");
-    if (move) {
-      const found = await afresh(job, log);
-      if (isLast(job, log, found, from, name) && !besides(job, log, found, from, name).length) throw new Error("마지막 성공 백업은 이동 불가. 복사는 가능");
-    }
-  }
+  if (place && !log.some((e) => e.ok && !e.gone && nameAt(e, from) === name && fileOf(e.message))) throw new Error("없는 백업 파일");
   const facts: [string, string][] = [["파일", name], ["원래 위치", place ? place.drive ? `${cloudName(place.drive)} ${place.drive.folder}` : place.dest : source!.title], [move ? "옮긴 곳" : "복사한 곳", `${title} ${storeDir(job, to)}`]];
   start(id, "copy", title, facts, async (one) => {
     if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");

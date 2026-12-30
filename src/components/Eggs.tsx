@@ -115,7 +115,7 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
   return (
     <div className={styles.told}>
       <header data-shape={lies[0]?.form.shape}>{lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}<b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
-      {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있음. 만든 날짜 기록은 없음</p>}
+      <p>{done ? `백업 날짜: ${done}` : "\u00a0"}</p>
       <dl>
         {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd className={styles.at}><Mark drive={s.drive ?? (many ? undefined : drive)} size={15} />{s.word}</dd></Fragment>)}
         {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{calledIn(name, lies)}</dd></>}

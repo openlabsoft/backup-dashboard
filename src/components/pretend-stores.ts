@@ -74,7 +74,6 @@ export function carry(job: JobView, { from, name, store, depot }: { from: string
   if (!to) throw new Error("없는 복사 저장소");
   if (copiesOf(job).some((one) => one.store.id === to && one.place === from)) throw new Error("이미 그 저장소에 있음");
   const main = !from.startsWith(STORE_PLACE);
-  if (move && main && fileOf(keptOf(job)[0]?.message ?? "") === name) throw new Error("마지막 성공 백업은 이동 불가. 복사는 가능");
   bring(job, [name], to, move ? () => (main ? removeKept(now.jobs.find((j) => j.id === job.id)!, name) : removeCopy(job, from, name)) : undefined);
 }
 export function stopBringing(id: string) {
