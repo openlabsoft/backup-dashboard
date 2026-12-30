@@ -175,12 +175,13 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
       web, dest: s.drive || s.pc !== (job.pc ?? "") ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s)) };
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
+  const main = !sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined;
+  const allowDelete = !stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가");
+  const copy = <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>;
+  const move = <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>;
   return (
-    <EggDetails transfers={<>
-      <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>
-      <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>
-    </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
-      name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
+    <EggDetails transfers={allowDelete && main ? <>{move}{copy}</> : <>{copy}{move}</>} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+      name={sync ? "동기화" : egg.name} main={main}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );
 }

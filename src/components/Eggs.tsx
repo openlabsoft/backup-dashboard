@@ -100,8 +100,8 @@ function Transfers({ job, entry, onCarry, revision }: { revision: number; job: J
   const no = !may("edit") ? "권한 없음" : egg ? holds(egg, job) : found.error || "";
   const fixed = no || (!may("delete") ? "권한 없음" : egg?.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
   return <>
-    <button type="button" {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>
     <button type="button" {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>
+    <button type="button" {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>
   </>;
 }
 
@@ -222,8 +222,8 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
           {main ? paths[0] : paths}
           {main && <button type="button" {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main, false)}><Sign of="down" />내려받기</button>}
           {main && paths.slice(1)}
-          {transfers}
           {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
+          {transfers}
         </div>
       </footer>
     </div>
