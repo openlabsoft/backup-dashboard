@@ -1,3 +1,4 @@
+import { language } from "@/i18n";
 import type { JobStatus, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { Mark } from "./Drills";
@@ -54,6 +55,8 @@ export function Info({ job }: { job: JobView }) {
 // `wrong`: some of its settings are, which comes before how the last backup went.
 export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: string; online?: boolean; wrong: boolean; short: boolean }) {
   const now = shown(job);
+  const beside = !short && (language === "en" || language === "de");
+  const status = (!job.draft || wrong) && (short || job.status === "running" || job.status === "queued") && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>;
   return (
     <>
       <span className={styles.icon}>
@@ -62,11 +65,11 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
         {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
       </span>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
-        <Name job={job} />
+        {beside ? <div className={styles.caption}><Name job={job} />{status}</div> : <Name job={job} />}
         <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && <State online={online} />}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}{job.drill && <Mark job={job} />}</div>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
-      {(!job.draft || wrong) && (short || job.status === "running" || job.status === "queued") && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}
+      {!beside && status}
     </>
   );
 }

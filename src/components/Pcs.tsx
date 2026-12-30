@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
+import { language } from "@/i18n";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
@@ -28,6 +29,7 @@ const PARTS = [
 ] as const;
 const VIEWS = PARTS.flat();
 export type View = (typeof VIEWS)[number][0];
+const SHORT: Partial<Record<View, string>> = { stores: "저장소", month: "월별", drills: "훈련", files: "파일", daily: "보고서" };
 const MAKING: View[] = []; // not finished: only in developer mode
 
 // How several PCs are shown, as it was the last time in this browser.
@@ -50,9 +52,10 @@ export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin"
 // news: the tabs with something new; full: the disks and clouds without enough room, one line for each.
 export function Tabs({ pcs: { bosses }, view, dev, onView, sift, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; sift?: React.ReactNode; news: string[]; full: string[] }) {
   useWaves(news, full.length > 0);
+  const short = language === "de" ? SHORT : undefined;
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} />{name}<TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}{sift}</div>
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={short?.[id] && name} aria-label={short?.[id] && name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} />{short?.[id] ?? name}<TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}{sift}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );

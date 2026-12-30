@@ -304,6 +304,11 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .away { display: flex; justify-content: flex-end; margin: 10px 0 -6px; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); color: var(--accent); flex: none; }
 .name { min-width: 0; }
+/* Progress shares the name row so the PC details and controls stay in place. */
+.title:not(.line) > .name:has(.caption) { flex: 1 1 0; }
+.caption { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 28px; }
+.caption h2 { min-width: 0; max-width: 100%; }
+.caption .pill { font-size: 0.8rem; }
 .main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 16px); margin: -3px -8px; padding: 3px 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
 .rename span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .main .title .rename:hover:enabled { background: color-mix(in srgb, currentColor 11%, transparent); }

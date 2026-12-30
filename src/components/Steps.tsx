@@ -1,6 +1,7 @@
 import { type CSSProperties, Fragment, useRef, useState } from "react";
 import type { Step } from "@/lib/steps";
 import type { StepId } from "@/lib/types";
+import { stepNumber } from "@/i18n";
 import { took } from "./format";
 import Bubble from "./Bubble";
 import Fold from "./Fold";
@@ -44,7 +45,7 @@ export default function Steps({ list, at, stopped = false, running = false, tria
           return (
             <li key={step.id} style={{ "--i": i } as CSSProperties} className={`${styles[state]} ${only && state === "done" ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
               <div className={`${styles.box} ${picked === step.id ? styles.picked : ""}`} role="button" tabIndex={0} aria-expanded={picked === step.id} onClick={() => press(step.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(step.id); } }}>
-                <span className={styles.number}>{i + 1}단계</span>
+                <span className={styles.number}>{stepNumber(i + 1)}</span>
                 <b>{step.name}</b>
                 <span className={styles.note}>{note}</span>
                 <Fold open={detail} className={styles.places}>{where(step.id).map((one) => <span key={one} className={styles.where} title={one}>{one.split(/(?<=[\\/])/).map((piece, n) => <Fragment key={n}>{piece}<wbr /></Fragment>)}</span>)}</Fold>

@@ -6,6 +6,7 @@
 .views > span + span::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -6px; width: 1px; background: var(--line); }
 .top .views button { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px; font-size: 0.9375rem; }
 .views button svg { flex: none; }
+html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; padding-inline: 4px; gap: 3px; }
 [data-theme="retro"] .top .views { column-gap: 9px; }
 [data-theme="retro"] .views > span { gap: 0; }
 [data-theme="retro"] .views > span::before { inset-inline-start: -6px; }
@@ -69,6 +70,10 @@
 /* The PC and whether it is there belong together. */
 .both { gap: 6px; padding: 2px 10px 2px 8px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--wash) 9%, transparent); }
 .line.tight { gap: 5px; }
+/* Keep the connection inside the PC badge. Wrap whole badges together. */
+html:is(:lang(en), :lang(de)) .line { flex-wrap: wrap; row-gap: 4px; }
+html:is(:lang(en), :lang(de)) .line .on { flex: none; max-width: 100%; }
+html:is(:lang(en), :lang(de)) .tight > :is(.on, .open) { order: -1; }
 .tight .both { gap: 4px; padding: 2px 7px; }
 .on .state { overflow: visible; margin-inline-start: 3px; }
 .on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

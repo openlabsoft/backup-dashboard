@@ -51,6 +51,8 @@ export async function start() {
   document.title = tr(document.title);
 }
 
+export const stepNumber = (n: number) => language === "en" || language === "de" ? tr(`백업 ${n}단계`) : `${n}단계`;
+
 const seen = new Map<string, string>();
 export function tr(text: string): string {
   if (language === "ko" || !KOREAN.test(text)) return text;

@@ -5,7 +5,7 @@ import { placesOf, titleOf } from "@/lib/places";
 import type { JobView, Progress as Now } from "@/lib/types";
 import { Needs } from "./Checkup";
 import styles from "./Backups.module.css";
-import { language } from "@/i18n";
+import { language, stepNumber } from "@/i18n";
 import { about, bytes, clock, time, took } from "./format";
 import Fold from "./Fold";
 import { useShow } from "./show";
@@ -82,7 +82,7 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
     <dl className={styles.brief}>
       <div><dt>마지막 성공</dt><dd>{job.lastSuccess ? time(job.lastSuccess) : "\u00a0"}</dd></div>
       <div><dt>다음 백업</dt><dd>{job.next ? time(job.next) : "\u00a0"}</dd></div>
-      <div><dt>마지막 백업 용량</dt><dd>{job.size === null ? "\u00a0" : bytes(job.size)}</dd></div>
+      <div><dt title={language === "de" ? "마지막 백업 용량" : undefined}>{language === "de" ? "용량" : "마지막 백업 용량"}</dt><dd>{job.size === null ? "\u00a0" : bytes(job.size)}</dd></div>
     </dl>
   );
 }
@@ -183,7 +183,7 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   } else if (stopped >= 0) {
     const list = steps(job);
     tone = styles.failed;
-    text = <><b>{trial && "백업 테스트: "}{list.length}단계 중 <b>{stopped + 1}단계</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> · {trial?.message ?? last?.message ?? job.detail}</>;
+    text = <><b>{trial && "백업 테스트: "}{list.length}단계 중 <b>{stepNumber(stopped + 1)}</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> · {trial?.message ?? last?.message ?? job.detail}</>;
     at = trial?.at ?? last?.at;
   } else if (trial) { // before its first step
     tone = styles.failed;
