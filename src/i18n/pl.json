@@ -34,6 +34,8 @@
  "저장 위치는 첫 백업 때 자동 생성": "Miejsce kopii powstaje przy pierwszej kopii",
  "폴더를 열지 못함. {0}": "Nie udało się otworzyć folderu. {0}",
  "모두 펼치기": "Pełny widok",
+ "전체 접기": "Zwiń wszystko",
+ "전체 펴기": "Rozwiń wszystko",
  "간략히 보기": "Widok zwarty",
  "문제 알리기": "Zgłoś problem",
  "깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨": "Otwiera się GitHub. Każdy może to przeczytać: bez haseł i adresów",

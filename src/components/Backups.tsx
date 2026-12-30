@@ -287,10 +287,10 @@ export default function Backups() {
   const [fileFilter, setFileFilter] = useState(false);
   const [fileSummary, setFileSummary] = useState(true);
   const [fileManage, setFileManage] = useState(false);
-  const [fileTools, setFileTools] = useState(false);
+  const [fileBar, setFileBar] = useState<HTMLDivElement | null>(null);
   const [diskManage, setDiskManage] = useState(false);
   const siftBox = view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} /> : view === "files"
-    ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} tools={{ on: fileTools, onChange: setFileTools }} />
+    ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} barRef={setFileBar} />
     : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} schedule={{ on: scheduled, onChange: (on) => { setScheduled(on); keep(SCHEDULE, on ? "yes" : "no"); } }} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
   const filterPane = (bar: React.ReactNode) => <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
@@ -333,7 +333,7 @@ export default function Backups() {
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} />}
       {jobs && view === "drills" && <DrillLog list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 테스트" />}
-      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
+      {jobs && view === "files" && <Files management={fileManage} bar={fileBar} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
       {jobs && view === "disks" && <Disks management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}

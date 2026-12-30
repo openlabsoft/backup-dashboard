@@ -34,6 +34,8 @@
  "저장 위치는 첫 백업 때 자동 생성": "De opslagplek wordt bij de eerste back-up gemaakt",
  "폴더를 열지 못함. {0}": "De map kon niet worden geopend. {0}",
  "모두 펼치기": "Volledige weergave",
+ "전체 접기": "Alles inklappen",
+ "전체 펴기": "Alles uitklappen",
  "간략히 보기": "Compacte weergave",
  "문제 알리기": "Probleem melden",
  "깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨": "Dit opent GitHub. Iedereen kan het lezen, dus wachtwoorden en adressen horen er niet in",

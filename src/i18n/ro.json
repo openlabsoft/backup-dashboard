@@ -165,6 +165,8 @@
  "저장 위치는 첫 백업 때 자동 생성": "Locul de salvare se creează la prima copie",
  "폴더를 열지 못함. {0}": "Dosarul nu a putut fi deschis. {0}",
  "모두 펼치기": "Vizualizare completă",
+ "전체 접기": "Restrânge tot",
+ "전체 펴기": "Extinde tot",
  "간략히 보기": "Vizualizare compactă",
  "문제 알리기": "Raportează o problemă",
  "깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨": "Se deschide GitHub. Oricine poate citi, deci parolele și adresele nu au ce căuta acolo",

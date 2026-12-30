@@ -34,6 +34,8 @@
  "저장 위치는 첫 백업 때 자동 생성": "Tempat penyimpanan dibuat pada pencadangan pertama",
  "폴더를 열지 못함. {0}": "Folder tidak dapat dibuka. {0}",
  "모두 펼치기": "Tampilan lengkap",
+ "전체 접기": "Ciutkan semua",
+ "전체 펴기": "Luaskan semua",
  "간략히 보기": "Tampilan ringkas",
  "문제 알리기": "Laporkan masalah",
  "깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨": "GitHub terbuka. Dapat dibaca semua orang: tanpa kata sandi dan alamat",

@@ -3,10 +3,10 @@ import styles from "./Sift.module.css";
 import Steady from "./Steady";
 
 type Toggle = { on: boolean; onChange: (on: boolean) => void };
-export default function Sift({ on = false, brief, onChange, onBrief, schedule, summary, management, tools }: { on?: boolean; summary?: Toggle; management?: Toggle & { disks?: boolean }; tools?: Toggle; brief?: boolean; schedule?: Toggle; onChange?: (on: boolean) => void; onBrief?: () => void }) {
+export default function Sift({ on = false, brief, onChange, onBrief, schedule, summary, management, barRef }: { on?: boolean; summary?: Toggle; management?: Toggle & { disks?: boolean }; barRef?: React.Ref<HTMLDivElement>; brief?: boolean; schedule?: Toggle; onChange?: (on: boolean) => void; onBrief?: () => void }) {
   const sifts = !!onChange, name = management?.disks ? "디스크 관리" : "파일 관리";
   return (
-    <div className={styles.sift} role="group" aria-label={onBrief ? "백업 카드 보기" : sifts ? "백업 파일" : "디스크"} data-sift="yes">
+    <div ref={barRef} className={styles.sift} role="group" aria-label={onBrief ? "백업 카드 보기" : sifts ? "백업 파일" : "디스크"} data-sift="yes">
       {onBrief && <button type="button" aria-label={brief ? "카드 펼치기" : "카드 접기"} aria-pressed={brief} title={brief ? "카드 펼치기" : "카드 접기"} onClick={onBrief}><Sign of={brief ? "cards" : "lines"} /><span data-word="yes"><Steady of={["카드 접기", "카드 펼치기"]} now={brief ? "카드 펼치기" : "카드 접기"} /></span></button>}
       {onChange && <label title="필터">
         <input type="checkbox" aria-label="필터" checked={on} onChange={(e) => onChange(e.target.checked)} />
@@ -27,11 +27,6 @@ export default function Sift({ on = false, brief, onChange, onBrief, schedule, s
         <input type="checkbox" aria-label={name} checked={management.on} onChange={(e) => management.onChange(e.target.checked)} />
         <Sign of={management.disks ? "disk" : "folder"} />
         <span data-word="yes">{name}</span>
-      </label>}
-      {tools && <label title="보기">
-        <input type="checkbox" aria-label="보기" checked={tools.on} onChange={(e) => tools.onChange(e.target.checked)} />
-        <Sign of="lines" />
-        <span data-word="yes">보기</span>
       </label>}
     </div>
   );

@@ -59,7 +59,7 @@
 .group > h3 svg { flex: none; }
 
 /* All of them in numbers. */
-.sums, .controls, .shelves { border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.sums, .shelves { border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
 .sums { display: flex; align-items: center; gap: 18px; margin-bottom: var(--apart); padding: 12px 24px; background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, var(--solid)), var(--solid) 55%); }
 .sums > svg { flex: none; }
 .sums h3 { margin: 0; font-size: 1.05rem; font-weight: 750; }
@@ -70,15 +70,6 @@
 .sums dl div:last-child { padding-inline-end: 0; }
 .sums dt { color: var(--soft); font-size: 0.8rem; font-weight: 600; }
 .sums dd { font-size: 1.06rem; font-weight: 700; white-space: nowrap; }
-
-.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: var(--apart); padding: 10px; }
-.files .controls button[aria-pressed="true"] { background: var(--accent); box-shadow: none; color: var(--on-accent); }
-.controls b { margin-inline: 6px auto; font-size: 0.95rem; }
-.files .controls button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; font-size: 0.88rem; }
-@media (max-width: 420px) {
-  .controls b { display: none; }
-  .files .controls button { flex: 1; padding-inline: 5px; white-space: normal; }
-}
 
 /* Search, location and period. */
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

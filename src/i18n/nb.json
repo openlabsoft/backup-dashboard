@@ -165,6 +165,8 @@
  "저장 위치는 첫 백업 때 자동 생성": "Lagringsplassen opprettes ved første kopi",
  "폴더를 열지 못함. {0}": "Mappen kunne ikke åpnes. {0}",
  "모두 펼치기": "Full visning",
+ "전체 접기": "Skjul alle",
+ "전체 펴기": "Utvid alle",
  "간략히 보기": "Kompakt visning",
  "문제 알리기": "Meld fra om et problem",
  "깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨": "Dette åpner GitHub. Alle kan lese det, så passord og adresser hører ikke hjemme der",

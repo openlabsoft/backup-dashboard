@@ -20,6 +20,7 @@ import { calledIn, EggTarget, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
+import Steady from "./Steady";
 import Fold from "./Fold";
 import { useFolds } from "./folds";
 import FileEgg from "./FileEgg";
@@ -36,7 +37,7 @@ import { TIME } from "./slide";
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
 type View = (typeof VIEWS)[number][0];
-const LOOKS = [["brief", "간략히 보기", "egg"], ["full", "자세히 보기", "report"]] as const, LOOK = "backup-files-look"; // how the files are shown in their view
+const LOOK = "backup-files-look"; // how the files are shown in their view
 const readLook = () => { try { return localStorage.getItem(LOOK) === "brief" ? "brief" : "full"; } catch { return "full"; } };
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50; // px, the same as in the styles
@@ -285,7 +286,7 @@ function Dock({ targets, over, several }: { targets: () => { id: string; store: 
   );
 }
 
-export default function Files({ management, tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ management, bar, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; bar: HTMLDivElement | null; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again, checked, ships } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [carried, setCarried] = useState<{ egg: Egg; way: Way | ""; to?: string; there?: string; anchor?: HTMLElement; dock?: boolean } | null>(null); // is being copied or moved
@@ -298,7 +299,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   }, [filtering]);
   const { frame, line: regularLine, storeLine } = useLine();
   const [folded, setFolded] = useState<string[]>([]), [isOpen, setOpen] = useFolds();
-  const [look, setLook] = useState<(typeof LOOKS)[number][0]>(readLook), [closed, setClosed] = useState({ all: false, but: new Set<string>() }); // the detailed files that are folded: all or none, except some
+  const [look, setLook] = useState(readLook), [closed, setClosed] = useState(() => new Set<string>());
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
@@ -328,7 +329,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
     setCarried({ egg, way });
   }, []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
-  const turnFile = useCallback((id: string) => setClosed(({ all, but }) => { const next = new Set(but); if (!next.delete(id)) next.add(id); return { all, but: next }; }), []);
+  const turnFile = useCallback((id: string) => setClosed((ids) => { const next = new Set(ids); if (!next.delete(id)) next.add(id); return next; }), []);
   const depots = useContext(Depots);
   const stores = useMemo(() => byStore(rows, (spot, job) => !place || placeOf(job, spot) === place), [rows, place]);
   const registered = list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => {
@@ -339,21 +340,34 @@ export default function Files({ management, tools, summary, filtering, filterPan
   // Outside of the view by store the copies are there twice: on the shelf of their card and in their store below. They count once.
   const visible = view === "stores" ? registered.flatMap(({ group }) => group ?? []) : rows, below = view === "stores" ? [] : registered.filter(({ store }) => isCopy(store)).flatMap(({ group }) => group ?? []);
   // Only the rows that currently have a fold button, preserving hidden rows.
-  const longRows = [...(view === "files" ? [] : visible).filter(({ eggs }) => eggs.length > (view === "stores" ? storeLine : regularLine)), ...below.filter(({ eggs }) => eggs.length > storeLine)].map(({ id }) => id);
+  const longRows = [...(view === "files" ? [] : visible).filter(({ eggs }) => eggs.length > (view === "stores" ? storeLine : regularLine)), ...below.filter(({ eggs }) => loaded && eggs.length > storeLine)].map(({ id }) => id);
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
-  const boxes = [...(byPc ? list.filter((pc) => byPc.has(pc.id)).map((pc) => `files ${pc.id}`) : []), ...registered.filter(({ store, group }) => group?.length && (view === "stores" || isCopy(store))).map(({ id }) => `store ${id}`)];
+  const pcBoxes = byPc ? list.filter((pc) => byPc.has(pc.id)).map((pc) => `files ${pc.id}`) : [];
+  const shownStores = view === "stores" ? registered : registered.filter(({ store }) => loaded && isCopy(store));
+  const storeGroups = [...new Set(shownStores.map(({ store }) => isCopy(store) ? "store group copies" : "store group backups"))];
+  const anyOpen = pcBoxes.some(isOpen) || storeGroups.some(isOpen) ||
+    (view === "cards" && rows.some(({ id, eggs }) => eggs.length > regularLine && !folded.includes(id)));
   const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
-  const detailRows = view === "files" && look === "full";
-  const foldAll = (close: boolean) => {
-    fold(boxes, !close);
-    if (detailRows) setClosed({ all: close, but: new Set() });
-    setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
+  const brief = look === "brief";
+  const byFile = view === "files";
+  const action = byFile ? (brief ? "자세히 보기" : "간략히 보기") : (anyOpen ? "전체 접기" : "전체 펴기");
+  const toggle = () => {
+    if (byFile) {
+      const next = brief ? "full" : "brief";
+      setPicked("");
+      setLook(next);
+      try { localStorage.setItem(LOOK, next); } catch { /* until the page closes */ }
+      return;
+    }
+    const stores = shownStores.filter(({ group }) => group?.length).map(({ id }) => `store ${id}`);
+    fold([...pcBoxes, ...storeGroups, ...stores], !anyOpen);
+    setFolded((ids) => anyOpen ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
   const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const live = new Map(jobs.map((job) => [job.id, job]));
   const detail = (one: Egg) => {
-    const open = closed.all === closed.but.has(one.id);
+    const open = !closed.has(one.id);
     return <Near key={one.id} like={open ? "file" : "folded file"} first={open ? 256 : 62}>
       <Stage egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} open={open} onTurn={turnFile} onCarry={carry}
         onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
@@ -426,6 +440,12 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
     <section ref={frame} className={styles.files} data-drags={drags || undefined} aria-label={label} aria-busy={!loaded}>
+      {bar && createPortal(
+        <button type="button" aria-label={action} aria-pressed={byFile ? brief : !anyOpen} onClick={toggle}>
+          <Sign of={byFile ? (brief ? "report" : "egg") : (anyOpen ? "lines" : "cards")} />
+          <span data-word="yes"><Steady of={["전체 접기", "전체 펴기", "간략히 보기", "자세히 보기"]} now={action} /></span>
+        </button>, bar,
+      )}
       <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
         {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setPicked(""); setView(id); }}><Sign of={sign} />{title}</button>)}
       </div>
@@ -452,14 +472,6 @@ export default function Files({ management, tools, summary, filtering, filterPan
       </Fold>
       <Fold open={management} lazy>
         <Retention list={list} jobs={jobs} listed={management ? listed : []} loaded={loaded} again={again} />
-      </Fold>
-      <Fold open={tools} lazy>
-        <div className={styles.controls} role="group" aria-label="보기">
-          <b>보기</b>
-          {view === "files" && LOOKS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => { setPicked(""); setLook(id); try { localStorage.setItem(LOOK, id); } catch { /* until the page closes */ } }}><Sign of={sign} />{title}</button>)}
-          <button type="button" onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
-          <button type="button" onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
-        </div>
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {view !== "stores" && loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}

@@ -165,6 +165,8 @@
  "저장 위치는 첫 백업 때 자동 생성": "Nüsxənin yeri ilk nüsxələmədə yaradılır",
  "폴더를 열지 못함. {0}": "Qovluq açılmadı. {0}",
  "모두 펼치기": "Tam görünüş",
+ "전체 접기": "Hamısını yığ",
+ "전체 펴기": "Hamısını aç",
  "간략히 보기": "Yığcam görünüş",
  "문제 알리기": "Problemi bildir",
  "깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨": "GitHub açılır. Hamı oxuya bilir, ona görə parol və ünvanlar yazılmamalıdır",
