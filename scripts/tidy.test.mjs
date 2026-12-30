@@ -21,6 +21,7 @@ test("disk cleanup removes only the confirmed store's files", async (t) => {
     await mkdir(dir, { recursive: true });
     for (const name of [...names, extra]) await writeFile(join(dir, name), "fake");
   }
+  await mkdir(job.source);
   await writeFile(join(main, MARKER), JSON.stringify({ jobId: job.id, type: job.type, source: job.source, snapshots: names }));
   await update((d) => {
     d.jobs.push(job);
@@ -49,7 +50,7 @@ test("disk cleanup removes only the confirmed store's files", async (t) => {
   const stays = async (dir, name) => assert.equal(await readFile(join(dir, name), "utf8"), "fake");
   await tidy("main", { n: 1 }, names[0]);
   await stays(copies, names[0]);
-  const age = { before: "2001-01-01T00:00:00.000Z" };
+  const age = { days: 365 };
   await tidy("copies", { n: 1 }, names[0]);
   await tidy("copies", age, names[1]);
   await stays(main, names[1]);

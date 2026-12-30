@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { goes, type Rule, type Where, yearsAgo } from "./keep";
+import { byDays, dayPrefix, daysOf, goes, type Rule, type Where } from "./keep";
 
 // place, store: only of what is counted by itself: the folder in a copy store or one of several places of a backup, and what it is called.
 // bytes: null while it is being measured. It is only shown, and does not make another plan.
@@ -43,13 +43,13 @@ export function onlyListed(cards: Card[], listed?: Map<string, Set<string>>): Ca
 }
 
 // Which backups go, as it was chosen on the page for the disks.
-export function ruleOf(body: Record<string, unknown>, actual: string[]): Rule {
-  if (body.before === undefined) return { n: scope(body.n, body.ids, actual) };
+export function ruleOf(body: Record<string, unknown>, actual: string[], apply = false): Rule {
+  const days = daysOf(body);
+  if (days === undefined) return { n: scope(body.n, body.ids, actual) };
   scope(1, body.ids, actual);
-  // The clock of the PC that asks can be another one.
-  const at = typeof body.before === "string" ? Date.parse(body.before) : NaN;
-  if (!(at <= Date.parse(yearsAgo(1)) + 2 * 86400000)) throw new Error("1 이상의 정수 입력 필요");
-  return { before: new Date(at).toISOString() };
+  // Reuse the preview's exact instant, even if another backup crossed the boundary while confirming.
+  const before = apply && typeof body.token === "string" && tickets.get(body.token)?.before;
+  return before ? { days, before } : byDays(days);
 }
 
 // `rule`: a number keeps that many and always the last good one; a rule does only what it says.
@@ -64,12 +64,13 @@ export function plan(card: Card, rule: number | Rule) {
 }
 
 // Only the PC that read the inventory can redeem this one-use preview. No paths or credentials go to the browser.
-const tickets = new Map<string, { expires: number; key: string }>();
+const tickets = new Map<string, { expires: number; key: string; before?: string }>();
 export function preview(actor: string, cards: Card[], n: number | Rule, where?: Where, spot?: string): Preview {
-  const token = (where ? where + ":" : "") + randomUUID();
+  const age = typeof n !== "number" && "days" in n ? n : undefined;
+  const token = (where && age ? dayPrefix(where, age.days) : where ? where + ":" : "") + randomUUID();
   const result = { token, cards: cards.map((card) => plan(card, n)) };
   if (tickets.size >= 64) tickets.delete(tickets.keys().next().value!);
-  tickets.set(token, { expires: Date.now() + 300000, key: sure([actor, where, spot, cards, n]) });
+  tickets.set(token, { before: age?.before, expires: Date.now() + 300000, key: sure([actor, where, spot, cards, n]) });
   return result;
 }
 

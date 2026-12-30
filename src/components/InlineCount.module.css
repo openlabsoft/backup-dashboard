@@ -1,4 +1,6 @@
 .sentence.sentence { display: inline; color: inherit; font: inherit; cursor: text; }
+.days { display: inline-block; width: 3.4ch; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sentence.sentence .days input[type="text"] { box-sizing: border-box; }
 .sentence.sentence input[type="text"] {
   box-sizing: content-box;
   appearance: none;

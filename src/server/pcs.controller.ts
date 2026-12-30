@@ -5,7 +5,7 @@ import { once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
 import { firewall, openFirewall } from "../lib/firewall";
-import { scoped, tooOld, whereOf } from "../lib/keep";
+import { daysOf, dayTicket, scoped, tooOld, upgrade, whereOf } from "../lib/keep";
 import { isHere, member } from "../lib/login";
 import type { Level } from "../lib/types";
 import { asDownload } from "./as-download";
@@ -100,7 +100,8 @@ export class PcsController {
     const { level } = member(req)!;
     const retention = /^\/api\/disks\/retention\/(preview|apply)\/?$/i.exec(url.split("?")[0]);
     if (retention) {
-      const where = whereOf(req.body?.where);
+      const where = whereOf(req.body?.where), days = daysOf(req.body);
+      if (days && retention[1].toLowerCase() === "apply" && !dayTicket(req.body.token, where, days)) throw new Error(upgrade);
       // File management supplies its own explicit list. Disk cleanup requires a store-specific ticket.
       if (retention[1].toLowerCase() === "apply" && (where === "spot" || !Array.isArray(req.body.listed)) && !scoped(req.body.token, where)) throw new Error(tooOld);
     }
@@ -109,6 +110,10 @@ export class PcsController {
     // Google comes back to the PC in front of the person, which is this one.
     const connects = req.method === "POST" && /^\/api\/jobs\/[\w-]+\/connect\/?$/i.test(url);
     const { status, body } = await through(id, level, req.method, url, connects ? { ...req.body, port: req.headers.host?.split(":")[1] ?? "80" } : req.body);
+    if (retention?.[1].toLowerCase() === "preview" && req.body.days) {
+      const reply = body as { token?: string; error?: string } | null;
+      if ((status < 400 && !dayTicket(reply?.token, req.body.where, req.body.days)) || status === 404 || reply?.error === "1 이상의 정수 입력 필요") throw new Error(upgrade);
+    }
     if (status < 400 && req.method === "POST" && /\/download$/.test(url)) known.set((body as Pass).pass, { ...(body as Pass), at: Date.now() });
     if (connects && status < 400) handOn(id, level, (body as { url?: unknown } | null)?.url);
     res.status(status).json(body);

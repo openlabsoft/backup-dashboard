@@ -14,7 +14,7 @@ import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
 import { list } from "./engine";
 import { FIXED } from "./fixed";
 import { connection } from "./google";
-import { whereOf } from "./keep";
+import { daysOf, whereOf } from "./keep";
 import { GUEST, dropGuest, guestsNow, guestAt } from "./guests";
 import { machine } from "./machine";
 import { readDest } from "./marker";
@@ -578,8 +578,9 @@ async function diskCards(jobs: Job[], spot: string, listed: Listed[]) {
 // `where` is mandatory, even for a preview. `free`: by a rule of the page for the disks, which spares nothing.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
   const where = whereOf(body?.where);
+  if (body.free !== true) daysOf(body);
   const jobs = (await read()).jobs.filter((j) => !j.draft);
-  const ids = jobs.map((j) => j.id), free = body.free === true, listed = listedIn(body.listed), n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
+  const ids = jobs.map((j) => j.id), free = body.free === true, listed = listedIn(body.listed), n = free ? ruleOf(body, ids, apply) : scope(body.n, body.ids, ids);
   const spot = typeof body.spot === "string" ? body.spot : undefined;
   if (where === "spot" ? !spot || !free : body.spot !== undefined) throw new Error("디스크 확인 불가");
   const cards = onlyListed(where === "spot" ? await diskCards(jobs, spot!, body.listed as Listed[]) : where === "copies"

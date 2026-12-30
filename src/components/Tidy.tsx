@@ -2,7 +2,7 @@ import { deleteWait, useTransfers } from "./transfers";
 import { explain } from "./explain";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
-import { type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
+import { type Cleanup, dayTicket, scoped, tooOld, type Where, upgrade } from "@/lib/keep";
 import type { Listed, Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
@@ -14,21 +14,22 @@ import { idsOf } from "./Retention";
 import Bubble from "./Bubble";
 import styles from "./Tidy.module.css";
 
-// Deletes old backups on the PCs that are chosen above: what is older than some years, or all but the newest few at each store. Just as chosen, without exceptions.
+// Deletes old backups on the PCs that are chosen above: what is older than some days, or all but the newest few at each store. Just as chosen, without exceptions.
 // What is counted here is only shown. The server looks at everything anew, first when it is asked, and before every single one that it deletes.
 type Disk = { spot: string; listed: Listed[] };
 type Part = { disk?: Disk; pc: PcView; ids: string[]; preview?: Preview; problem?: string };
 type Sum = { files: number; size: number | null; skipped: number };
 const AGAIN = 4000, POLL = 700, ALL = 1_000_000; // ms until it is asked again while something is still being measured; ms between looks at how far it is; more than there can be
 const n = (many: number) => many.toLocaleString(language);
-const ruleOf = (by: "years" | "count", value: number): Rule => (by === "years" ? { before: yearsAgo(value) } : { n: value });
+const ruleOf = (by: "days" | "count", value: number): Cleanup => (by === "days" ? { days: value } : { n: value });
 
-async function look(list: PcView[], jobs: JobView[], rule: Rule, where: Where, disk?: Disk): Promise<Part[]> {
+async function look(list: PcView[], jobs: JobView[], rule: Cleanup, where: Where, disk?: Disk): Promise<Part[]> {
   return Promise.all(list.map(async (pc): Promise<Part> => {
     const part = { pc, disk, ids: idsOf(pc, jobs) };
     if (!pc.online) return { ...part, problem: "연결 끊김" };
     try {
       const preview = await ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ...rule, ids: part.ids, where, ...disk, free: true });
+      if ("days" in rule && !dayTicket(preview?.token, where, rule.days)) throw new Error(upgrade);
       // An older version goes by a rule of its own.
       if (!preview?.free || preview.where !== where || !scoped(preview.token, where) || (disk && (!preview.listed || preview.spot !== disk.spot))) throw new Error(tooOld);
       return { ...part, preview };
@@ -66,9 +67,9 @@ const sumOf = (parts: Part[], jobs: JobView[]): Sum => {
 
 type Props = { disk?: Disk; list: PcView[]; jobs: JobView[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onTotal?: (total: number | undefined) => void; onDone: () => void };
 type Prompt = { cancel: () => void };
-function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, onDone }: Props & { by: "years" | "count"; prompt?: RefObject<Prompt | null> }) {
-  const [value, setValue] = useState(disk && by === "years" ? "2" : "1");
-  const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule; jobs: JobView[] } | null>(null); // what goes, once it was asked for
+function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, onDone }: Props & { by: "days" | "count"; prompt?: RefObject<Prompt | null> }) {
+  const [value, setValue] = useState(by === "days" ? "365" : "1");
+  const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Cleanup; jobs: JobView[] } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
   const [said, setSaid] = useState("");
   const left = useRef(false);
@@ -77,7 +78,7 @@ function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, on
   const waiting = jobs.filter(j => !j.draft && list.some(pc => pc.id === (j.pc ?? "")) &&
     (disk ? disk.listed.some(item => item.job === j.id) : where === "main" || j.stores?.length))
     .map(j => deleteWait(j, transfers)).find(Boolean);
-  const chosen = Math.max(1, Number(value) || 1), lacks = !may("delete");
+  const chosen = by === "days" ? Number(value) : Math.max(1, Number(value) || 1), lacks = !may("delete");
   const close = () => {
     if (step === "goes") return;
     if (prompt) prompt.current = null;
@@ -114,6 +115,7 @@ function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, on
     const sum = sumOf(its, jobs);
     onTotal?.(totalOf(its, jobs));
     onProblem([...problems(its), ...skipped(sum)].join(", "));
+    if (by === "days" && its.some((p) => p.problem === upgrade)) { setStep(""); return; }
     if (sum.files) {
       if (prompt) prompt.current = { cancel: close };
       setAsks({ parts: its, sum, rule, jobs });
@@ -157,11 +159,11 @@ function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, on
     setSaid([`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join("\u2002"));
     onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(", "));
   };
-  const years = by === "years", name = years ? "보관할 햇수" : "보관할 개수";
-  const pattern = years ? "최근{0}년 이내 파일만 남기고 모두 삭제" : disk ? "최근 파일{0}개만 남기고 모두 삭제" : "저장소별 최근 파일{0}개만 남기고 모두 삭제";
+  const days = by === "days", name = days ? "보관할 일수" : "보관할 개수";
+  const pattern = days ? "최근{0}일 이내 파일만 남기고 모두 삭제" : disk ? "최근 파일{0}개만 남기고 모두 삭제" : "저장소별 최근 파일{0}개만 남기고 모두 삭제";
   const sentence = chosen === 1 ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
   return (
-    <CleanupAction inline={!!disk} waiting={waiting} rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
+    <CleanupAction inline={!!disk} waiting={waiting} rule={days ? "days" : "store"} sentence={sentence} name={name} value={value}
       busy={busy} step={step} said={said} sum={asks?.sum} change={change} press={press} apply={apply} close={close} />
   );
 }
@@ -184,7 +186,7 @@ export function ManageDisk({ frame, pc, jobs, disk, title, onDone, onClose }: {
   return (
     <Bubble frame={frame} followSize onClose={dismiss}>
       <div className={`${styles.group} ${styles.manage}`} ref={panel} role="dialog" aria-label={title}>
-        <Line by="years" where="spot" {...actions} />
+        <Line by="days" where="spot" {...actions} />
         <Line by="count" where="spot" {...actions} />
         {problem && <p role="alert">{problem}</p>}
       </div>
@@ -221,7 +223,7 @@ function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "o
   return (
     <section className={styles.group} aria-label={name.trim()}>
       <span className={styles.storeName} aria-live="polite">{name}<span>{current?.total !== undefined && n(current.total) + unit}</span></span>
-      <Line by="years" {...its} />
+      <Line by="days" {...its} />
       <Line by="count" {...its} />
       {issues && <p role="alert">{issues}</p>}
     </section>

@@ -2,7 +2,7 @@ import { deleteWait, useTransfers } from "./transfers";
 import { explain } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
-import { type Rule, scoped, yearsAgo } from "@/lib/keep";
+import { type Cleanup, dayTicket, upgrade } from "@/lib/keep";
 import type { Listed, Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
@@ -36,23 +36,23 @@ function StoreRows({ where, listed, ...props }: Props & { where: Where }) {
   const groups = [...Map.groupBy(its, ({ job, spot }) => JSON.stringify([spot.pc, job, spot.id])).values()];
   const scope = JSON.stringify([props.list.map((pc) => [pc.id, pc.online]), groups.map((group) => [group[0].spot.pc, group[0].job, group[0].spot.id, group.map(({ spot }) => spot.file.name)])]);
   const shared = { ...props, where, title, groups, scope };
-  return <>{[true, false].map((years) => (
-    <div key={years ? "years" : "count"}>
+  return <>{[true, false].map((days) => (
+    <div key={days ? "days" : "count"}>
       <h4>{title}</h4>
-      <Action {...shared} years={years} />
+      <Action {...shared} days={days} />
     </div>
   ))}</>;
 }
 
-type ActionProps = Omit<Props, "listed"> & { where: Where; title: string; groups: OneListed[][]; scope: string; years: boolean };
-function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, onBusy, again }: ActionProps) {
-  const [value, setValue] = useState(years ? "2" : "1");
-  const [asked, setAsked] = useState<{ key: string; rule: Rule; parts: Part[]; sum: Sum; button: HTMLButtonElement; problem: string } | null>(null); // what goes, once it was asked for
+type ActionProps = Omit<Props, "listed"> & { where: Where; title: string; groups: OneListed[][]; scope: string; days: boolean };
+function Action({ where, title, groups, scope, days, list, jobs, loaded, busy, onBusy, again }: ActionProps) {
+  const [value, setValue] = useState(days ? "365" : "1");
+  const [asked, setAsked] = useState<{ key: string; rule: Cleanup; parts: Part[]; sum: Sum; button: HTMLButtonElement; problem: string } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
-  const keep = Math.max(1, Number(value) || 1), lacks = !may("delete");
-  const hasOld = years ? groups.length > 0 : groups.some((group) => group.length > keep);
+  const keep = days ? Number(value) : Math.max(1, Number(value) || 1), lacks = !may("delete");
+  const hasOld = days ? groups.length > 0 : groups.some((group) => group.length > keep);
   const key = keep + ":" + scope;
   const now = useRef(key);
   useEffect(() => { now.current = key; });
@@ -65,7 +65,7 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
   const blocked = !loaded ? "확인 중" : waiting || (!hasOld ? "지울 파일 없음" : "");
   const press = async (button: HTMLButtonElement) => {
     if (lacks || blocked) return;
-    const rule: Rule = years ? { before: yearsAgo(keep) } : { n: keep };
+    const rule: Cleanup = days ? { days: keep } : { n: keep };
     setStep("looks");
     onBusy(true);
     const parts = await Promise.all(list.flatMap((pc) => {
@@ -73,8 +73,9 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
       if (!mine.length) return [];
       const part = { pc, ids: idsOf(pc, jobs), listed: mine.map((group): Listed => ({ job: group[0].job, place: group[0].spot.id, names: group.map(({ spot }) => spot.file.name) })) };
       return [ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ...rule, ids: part.ids, where, free: true, listed: part.listed }).then((preview): Part => {
+        if (days && !dayTicket(preview?.token, where, keep)) throw new Error(upgrade);
         // An older version would count what is not listed, too.
-        if (!preview?.listed || !preview.free || preview.where !== where || (years && !scoped(preview.token, where))) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
+        if (!preview?.listed || !preview.free || preview.where !== where) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
         return { ...part, preview };
       }).catch((e: Error): Part => ({ ...part, problem: e.message }))];
     }));
@@ -84,7 +85,7 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
     const cards = parts.flatMap(({ preview }) => preview?.cards ?? []), lost = cards.filter((card) => card.reason).length, sum = sizeOf(cards.flatMap((card) => card.remove));
     const problem = [...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(", ");
     if (now.current !== key) return;
-    if (sum.files) setAsked({ key, rule, parts, sum, button, problem });
+    if (sum.files && !(days && parts.some((p) => p.problem === upgrade))) setAsked({ key, rule, parts, sum, button, problem });
     else explain(button, problem || "지울 파일 없음");
   };
   const apply = async () => {
@@ -114,12 +115,12 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
     if (why.size) explain(button, [...why].join(", "));
   };
   const change = (next: string) => { setAsked(null); setValue(next); };
-  const sentence = years
-    ? (keep === 1 ? tr("최근 1년 이내 파일만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 이내 파일만 남기고 모두 삭제"))
+  const sentence = days
+    ? (keep === 1 ? tr("최근 1일 이내 파일만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}일 이내 파일만 남기고 모두 삭제"))
     : (keep === 1 ? tr("최근 파일 1개만 남기고 삭제").replace("1", "{0}") : tr("최근 파일{0}개만 남기고 삭제"));
   const close = () => { if (step !== "goes") setAsked(null); };
   return (
-    <CleanupAction waiting={waiting} rule={years ? "years" : "store"} sentence={sentence} name={years ? `${title} 보관할 햇수` : `${title} 보관할 개수`} value={value}
+    <CleanupAction waiting={waiting} rule={days ? "days" : "store"} sentence={sentence} name={days ? `${title} 보관할 일수` : `${title} 보관할 개수`} value={value}
       busy={busy} step={step} blocked={blocked} problem={asks?.problem} sum={asks?.sum}
       change={change} press={press} apply={apply} close={close} />
   );

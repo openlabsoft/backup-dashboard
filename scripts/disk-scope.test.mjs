@@ -31,6 +31,7 @@ test("disk cleanup binds confirmation to the disk and to the displayed files", a
     for (const name of [...files, extra]) await writeFile(join(dir, name), "fake");
     if (dir !== copy) await writeFile(join(dir, MARKER), JSON.stringify({ jobId: dir === second ? another.id : job.id, type: job.type, source: job.source, snapshots: files }));
   }
+  await mkdir(job.source);
   const now = Date.now();
   await update((d) => {
     d.jobs.push(job, another);
@@ -41,7 +42,18 @@ test("disk cleanup binds confirmation to the disk and to the displayed files", a
   const year = 365 * 86400000;
   t.mock.timers.enable({ apis: ["Date"], now: now + 4 * year });
   const listed = (place, name) => ({ job: job.id, place, names: [name] });
-  const body = { ids: [job.id, another.id], where: "spot", free: true, before: new Date(now + year).toISOString(), spot: first, listed: [listed("first", files[0])] };
+  const body = { ids: [job.id, another.id], where: "spot", free: true, days: 365, spot: first, listed: [listed("first", files[0])] };
+  for (const age of [364, 365, 366]) {
+    t.mock.timers.setTime(now + age * 86400000);
+    const p = await retention(body, false);
+    assert.deepEqual(p.cards.flatMap((card) => card.remove.map((file) => file.name)), age === 366 ? [files[0]] : []);
+  }
+  t.mock.timers.setTime(now + 4 * year);
+  for (const legacy of [{ years: 1 }, { before: "2001-01-01" }, { days: 0 }, { days: "" }]) {
+    await assert.rejects(retention({ ...body, ...legacy }, false));
+    await assert.rejects(retention({ ...body, ...legacy, confirmed: true, token: "spot:old" }, true));
+    assert.equal(await readFile(join(first, files[0]), "utf8"), "fake");
+  }
   for (const spot of [undefined, "", "unknown", other]) await assert.rejects(retention({ ...body, spot }, false), /디스크 확인 불가/);
   await assert.rejects(retention({ ...body, listed: [] }, false));
   await assert.rejects(retention({ ...body, listed: [listed("first", extra)] }, false));

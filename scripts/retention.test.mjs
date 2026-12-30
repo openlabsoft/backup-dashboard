@@ -1,6 +1,7 @@
 // Run after npm run build. Only synthetic inventories and the pure planner are used.
 import assert from "node:assert/strict";
 import test from "node:test";
+import keep from "../dist/lib/keep.js";
 import retention from "../dist/lib/retention.js";
 
 const { listedIn, narrow, onlyListed, ruleOf, scope, preview, confirmPlan, verifyRemaining } = retention;
@@ -48,14 +49,35 @@ test("a rule spares nothing: by the number, and by the age", () => {
   assert.deepEqual(goes({ before: "2025-01-01" }), []);
 });
 
+test("only a day-aware PC can confirm, using the preview instant", (t) => {
+  const now = Date.parse("2028-03-01T08:30:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const body = { days: 365, ids: ["a"], free: true };
+  const cutoff = now - 365 * 86400000;
+  const inventory = [{ ...cards[0], files: [-1, 0, 1].map((ms) => ({ name: String(ms), at: new Date(cutoff + ms).toISOString(), stamp: "v1" })) }];
+  const p = preview("pc", inventory, ruleOf(body, body.ids), "main");
+  assert.deepEqual(p.cards[0].remove.map((file) => file.name), ["-1"]);
+  for (const token of [undefined, "legacy", "main:count", "copies:days:365:old", "main:days:1:old"]) {
+    assert.equal(keep.dayTicket(token, "main", 365), false);
+  }
+  assert.equal(keep.dayTicket(p.token, "main", 365), true);
+  t.mock.timers.tick(2000);
+  const confirmed = ruleOf({ ...body, token: p.token }, body.ids, true);
+  assert.deepEqual(confirmPlan("pc", inventory, confirmed, p.token, true, "main"), [{ job: "a", name: "-1" }]);
+});
+
 test("a size that is known later does not make another plan", () => {
   const sized = (bytes) => [{ ...cards[0], files: files.map((f) => ({ ...f, bytes })) }], p = preview("p", sized(null), { n: 1 });
   assert.equal(confirmPlan("p", sized(5), { n: 1 }, p.token, true).length, 3);
 });
 
-test("reject a rule for another scope, or for less than a year", () => {
+test("reject another scope, an old unit or an invalid day count", () => {
   for (const body of [{ n: 0 }, { before: "x" }, { before: 5 }, { before: null }, { before: new Date().toISOString() }]) assert.throws(() => ruleOf({ ids: ["a"], ...body }, ["a"]));
   assert.throws(() => ruleOf({ ids: ["b"], before: "2000-01-01" }, ["a"]));
+  const current = { ids: ["a"], days: 365, free: true };
+  for (const days of [0, "", "1", 1.1, null, false, -1, 36501, NaN, Infinity]) assert.throws(() => ruleOf({ ...current, days }, ["a"]));
+  for (const other of [{ years: 1 }, { before: "2000-01-01" }, { n: 1 }, { free: false }]) assert.throws(() => ruleOf({ ...current, ...other }, ["a"]));
+  for (const days of [1, 36500]) assert.equal(ruleOf({ ...current, days }, ["a"]).days, days);
   assert.deepEqual(ruleOf({ ids: ["a"], n: 2 }, ["a"]), { n: 2 });
 });
 

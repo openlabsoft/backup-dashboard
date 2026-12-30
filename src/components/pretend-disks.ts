@@ -1,5 +1,5 @@
 import type { DisksView, Row, TaskView } from "@/lib/disks";
-import { goes, type Rule, whereOf } from "@/lib/keep";
+import { byDays, dayPrefix, daysOf, goes, type Rule, whereOf } from "@/lib/keep";
 import type { Card, Listed, Preview } from "@/lib/retention";
 import type { JobView } from "@/lib/types";
 import { FIRST_PLACE, STORE_PLACE } from "@/lib/places";
@@ -93,7 +93,7 @@ function preview(pc: Pc, rule: Rule, copies: boolean, free: boolean, listed?: Li
   const shown = listed && new Map(listed.map((one) => [`${one.job} ${one.place}`, new Set(one.names)]));
   if (shown) for (const card of cards) card.files = card.files.filter((f) => shown.get(`${card.id} ${f.place ?? FIRST_PLACE}`)?.has(f.name));
   const where = spot ? "spot" : copies ? "copies" : "main";
-  const plan: Preview = { token: `${where}:virtual-plan-${++made}`, where, spot, ...(free && { free }), ...(listed && { listed: true }), cards: cards.filter(({ files }) => !listed || files.length).map(({ files, ...card }) => ({ ...card, keep: files.filter((f, i) => !goes(f.at, i, rule)), remove: files.filter((f, i) => goes(f.at, i, rule)) })) };
+  const plan: Preview = { token: ("days" in rule ? dayPrefix(where, rule.days) : where + ":") + `virtual-plan-${++made}`, where, spot, ...(free && { free }), ...(listed && { listed: true }), cards: cards.filter(({ files }) => !listed || files.length).map(({ files, ...card }) => ({ ...card, keep: files.filter((f, i) => !goes(f.at, i, rule)), remove: files.filter((f, i) => goes(f.at, i, rule)) })) };
   if (plans.size >= 64) plans.delete(plans.keys().next().value!);
   plans.set(plan.token, { pc: pc.id, plan });
   return plan;
@@ -105,19 +105,21 @@ export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   const known = (id: string) => { const it = tasks.get(pc.id)?.task; if (!it || it.id !== id) throw new Error("없는 작업"); return it; };
   if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
   if (url === "/api/disks/retention/preview") {
-    const { n, before, where, free, listed, spot } = body as { n: number; before?: string; where?: string; free?: boolean; listed?: Listed[]; spot?: string };
+    const days = daysOf(body as Record<string, unknown>);
+    const { n, where, free, listed, spot } = body as { n: number; where?: string; free?: boolean; listed?: Listed[]; spot?: string };
     if (whereOf(where) === "spot") {
       if (!spot || !pc.disks.some((d) => d.id === spot) || !listed?.length || !free) throw new Error("디스크 확인 불가");
-      if (!before && (!Number.isSafeInteger(n) || n < 1)) throw new Error("1 이상의 정수 입력 필요");
-      return preview(pc, before ? { before } : { n }, spot === COPIES, true, listed, spot);
+      if (!days && (!Number.isSafeInteger(n) || n < 1)) throw new Error("1 이상의 정수 입력 필요");
+      return preview(pc, days ? byDays(days) : { n }, spot === COPIES, true, listed, spot);
     }
-    return preview(pc, before ? { before } : { n }, where === "copies", !!free, listed);
+    return preview(pc, days ? byDays(days) : { n }, where === "copies", !!free, listed);
   }
   if (url === "/api/disks/retention/apply") {
     const { token, where, spot, confirmed } = body as { spot?: string; token: string; where: unknown; confirmed: boolean };
+    const days = daysOf(body as Record<string, unknown>);
     const ticket = plans.get(token);
     plans.delete(token);
-    if (!ticket || ticket.pc !== pc.id || ticket.plan.where !== whereOf(where) || ticket.plan.spot !== spot || confirmed !== true) throw new Error("백업이나 선택 범위가 변경됨. 다시 확인 필요");
+    if (!ticket || (days ? !token.startsWith(dayPrefix(whereOf(where), days)) : token.includes(":days:")) || ticket.pc !== pc.id || ticket.plan.where !== whereOf(where) || ticket.plan.spot !== spot || confirmed !== true) throw new Error("백업이나 선택 범위가 변경됨. 다시 확인 필요");
     return begin(pc.id, ticket.plan.cards.flatMap(({ id: job, remove }) => remove.map(({ name, place }) => ({ job, name, ...(place && { place }), bytes: 0, state: "waits" as const }))), gone);
   }
   const id = /^\/api\/disks\/task\/([\w-]+)$/.exec(url)?.[1];
