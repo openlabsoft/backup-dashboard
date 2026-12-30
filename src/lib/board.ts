@@ -1,4 +1,4 @@
-import { alike, bitOf, type News, type Part, type Whole } from "./news";
+import { alike, bitOf, type News, type Shipment, type Part, type Whole } from "./news";
 import { bossesView, farView, hereView, stateOf, stirred, type Boss, type Known } from "./pcs";
 import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView, UpdateView } from "./types";
 
@@ -6,8 +6,9 @@ import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView, U
 // It is the same as `together` and `pcsView` in pcs.ts give, only step by step.
 type Piece = { view: PcView; jobs: JobView[]; trash: TrashView[]; depots: DepotView[] | null; ids: string[] }; // ids: of all it told, also of those that count for another PC
 type Own = { jobs: JobView[]; trash: TrashView[]; depots: DepotView[] };
-type Now = { own: Own; pcs?: Known; bosses?: Boss[]; acts: Act[]; notify: NotifyView; waiting: number; update: UpdateView };
+type Now = { ships?: Shipment[]; own: Own; pcs?: Known; bosses?: Boss[]; acts: Act[]; notify: NotifyView; waiting: number; update: UpdateView };
 
+let ships: Shipment[] | undefined;
 let at = 0;
 let order: string[] = [];
 let pieces = new Map<string, Piece>();
@@ -83,12 +84,13 @@ export function look({ own, pcs, bosses: all, ...rest }: Now, must = false): { p
   if (pcsBit || !sameBosses) part.pcs = { set: [], ...pcsBit, ...(!sameBosses && { bosses: nowBosses }) };
   if (!alike(acts, rest.acts)) part.acts = rest.acts;
   if (!alike(notify, rest.notify)) part.notify = rest.notify;
+  if (!alike(ships, rest.ships)) part.ships = rest.ships;
   if (!alike(update, rest.update)) part.update = rest.update;
   if (waiting !== rest.waiting) changed = true;
   pieces = next;
   order = nextOrder;
   bosses = nowBosses;
-  ({ acts, notify, waiting, update } = rest);
+  ({ acts, notify, waiting, update, ships } = rest);
   if (Object.keys(part).length > 1) changed = true;
   if (!changed) return { part: null, cards: 0 };
   at++;
@@ -102,6 +104,7 @@ export function everything(): Whole & News {
     at,
     pcs: { list: all.map((p) => p.view), bosses },
     acts,
+    ships,
     jobs: all.flatMap((p) => p.jobs),
     trash: all.flatMap((p) => p.trash),
     depots: Object.fromEntries([...pieces].flatMap(([id, { depots }]) => (depots ? [[id, depots]] : []))),

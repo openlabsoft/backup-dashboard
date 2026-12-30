@@ -1,0 +1,63 @@
+.toast {
+  position: fixed;
+  inset: 10px 0 auto;
+  width: min(660px, calc(100% - 16px));
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  color: var(--ink);
+  font: inherit;
+}
+.card {
+  background: var(--solid);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 30px rgb(12 42 37 / 21%);
+  border-radius: 16px;
+  padding: 4px 14px;
+  font-size: .88rem;
+  animation: arrive .22s ease-out;
+}
+@keyframes arrive { from { transform: translateY(calc(-100% - 100px)); opacity: 0; } }
+@keyframes leave { to { transform: translateY(calc(-100% - 100px)); opacity: 0; } }
+.card[data-away] { animation: leave .21s ease-in both; }
+.scroll { max-height: 55dvh; overflow: auto; overscroll-behavior: contain; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding-block: 9px; }
+.info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.info b, .info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info span { color: var(--soft); }
+.info small span { margin-inline-end: 10px; font-weight: 500; }
+.info strong { color: var(--accent-strong); overflow-wrap: anywhere; }
+.info small { font-size: inherit; font-variant-numeric: tabular-nums; font-weight: 700; margin-inline-start: auto; }
+.info small, .info strong:first-child { white-space: nowrap; flex: none; }
+.info strong:last-child { margin-inline-start: auto; max-width: 52%; }
+.line[data-failed] strong { color: var(--failed); }
+.track { grid-column: 1 / -1; background: var(--well); height: 5px; border-radius: 6px; overflow: hidden; }
+.track div { background: var(--accent); height: 100%; border-radius: inherit; transition: width .16s linear; }
+.toast .card button { border: 0; border-radius: 9px; padding: 5px 11px; font: inherit; font-weight: 650; color: var(--ink); background: var(--well); white-space: nowrap; cursor: pointer; }
+.toast .card button:hover { background: var(--tint); }
+.toast .card > button { width: 100%; margin-bottom: 6px; color: var(--accent-strong); }
+.more { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .22s ease; }
+.more[inert] { grid-template-rows: 0fr; }
+.more > div { min-height: 0; overflow: hidden; }
+@media (max-width: 580px) {
+  .card { padding-inline: 10px; font-size: .8rem; }
+  .line { column-gap: 6px; }
+  .info { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 7px; }
+  .info b, .info > span { white-space: normal; overflow-wrap: anywhere; }
+  .info > span { grid-column: 1 / -1; grid-row: 2; padding-inline-end: 92px; }
+  .info:has(small span) > span { padding: 0; }
+  .info:has(small span) small { grid-row: 3; }
+  .info small { grid-column: 1 / -1; grid-row: 2; }
+  .info strong:last-child { grid-column: 1 / -1; max-width: none; margin: 0; }
+  .info:has(strong:last-child) span { padding: 0; }
+  .info:has(strong:last-child) b { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .card[data-away] { animation: none; }
+  .card[data-away] { opacity: 0; }
+  .track div, .more { transition: none; }
+}

@@ -1,6 +1,7 @@
 import { TransferResult } from "@/lib/transfer-result";
 import { forPc } from "./me";
 import { tr } from "@/i18n";
+import { clearDrawnTransfers, drawTransfer } from "./transfers";
 import type { Rec } from "@/lib/records";
 import type { Spot } from "./files-of";
 import { FIRST_PLACE, STORE_PLACE } from "@/lib/places";
@@ -17,7 +18,7 @@ const idOf = (pc: string, which: string) => `${OURS}store-${pc.slice(OURS.length
 
 const copied = new Map<string, Record<string, LogEntry[]>>(); // by the card and the store: snapshots, the newest first
 let sequence = 0;
-export function forgetStores() { for (const { timer } of routes.values()) clearInterval(timer); machines.clear(); copied.clear(); routes.clear(); guests.clear(); targets.clear(); }
+export function forgetStores() { clearDrawnTransfers(); for (const { timer } of routes.values()) clearInterval(timer); machines.clear(); copied.clear(); routes.clear(); guests.clear(); targets.clear(); }
 
 // The links a new card gets: to the store it saves to, and to both copy stores.
 export const linksOf = (pc: string, name: string, drive?: Drive): Pick<JobView, "depot" | "stores"> => ({
@@ -158,6 +159,10 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
   const primary = from === FIRST_PLACE, home = job.pc ?? "";
   const destination = targets.get(key), targetName = destination && labelOf(destination);
   const sourceName = [!spot?.file.guest && machines.get(origin), spot?.name || (primary ? tr("백업 파일") : tr("복사본"))].filter(Boolean).join("  ");
+  const show = (copying: NonNullable<JobView["copying"]>) => {
+    change(id, { copying });
+    drawTransfer(job, { ...copying, to: targetName ?? title }, origin ? machines.get(origin) : undefined);
+  };
   const action = tr(move ? "이동" : "복사");
   const view = { kind: move ? "move" as const : "copy" as const, to: title, nth: 1, of: names.length, waiting: false };
   const note = (tone: "ok" | "off" | "failed", reason: string, size?: number) => {
@@ -220,7 +225,7 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     clearInterval(timer);
     routes.delete(id);
     const at = note(tone, text, size);
-    change(id, { copying: { ...view, share: tone === "ok" ? 1 : 0, ended: { good: tone === "ok", text, at } } });
+    show({ ...view, share: tone === "ok" ? 1 : 0, ended: { good: tone === "ok", text, at } });
   };
   const timer = setInterval(() => {
     if (routes.get(id)?.timer !== timer) return;
@@ -230,9 +235,9 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
       next++;
     }
     view.nth = Math.min(names.length, next + 1);
-    if (share < 1) return change(id, { copying: { ...view, share } });
+    if (share < 1) return show({ ...view, share });
     finish(result.failed ? "failed" : "ok", result.text(move), size);
   }, TICK);
   routes.set(id, { from: origin, to: pc, timer, stop: () => finish("off", "취소됨") });
-  change(id, { copying: { ...view, share: 0 } });
+  show({ ...view, share: 0 });
 }

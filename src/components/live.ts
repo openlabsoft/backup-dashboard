@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { type Model, PARTS, type Part, take, type Whole } from "@/lib/news";
 import type { Act, DepotView, JobView, NotifyView, PcsView, TrashView, UpdateView } from "@/lib/types";
+import { receiveTransfers } from "./transfers";
 import { learn } from "./me";
 import { attend } from "./pretend-mcp";
 
@@ -41,8 +42,11 @@ export function useLive() {
         const { news } = got;
         model = got.model;
         // Which PC each of them is on. From an older version all of it comes at once.
-        const all = model ? { pcs: model.pcs, jobs: [...model.jobs.values()].flat(), trash: [...model.trash.values()].flat(), depots: model.depots } : { ...news, pcs: news.pcs?.list };
-        if (all.pcs && (news.pcs || news.jobs || news.trash || news.depots)) learn(all.pcs, [...(all.jobs ?? []), ...(all.trash ?? []), ...Object.entries(all.depots ?? {}).flatMap(([pc, list]) => list.map(({ id }) => ({ id: `depot-${id}`, pc })))]);
+        if (news.pcs || news.jobs || news.trash || news.depots) {
+          const all = model ? { pcs: model.pcs, jobs: [...model.jobs.values()].flat(), trash: [...model.trash.values()].flat(), depots: model.depots } : { ...news, pcs: news.pcs?.list };
+          if (all.pcs) learn(all.pcs, [...(all.jobs ?? []), ...(all.trash ?? []), ...Object.entries(all.depots ?? {}).flatMap(([pc, list]) => list.map(({ id }) => ({ id: `depot-${id}`, pc })))]);
+        }
+        receiveTransfers(message);
         if (news.pcs) { setPcs({ ...news.pcs, bosses: news.pcs.bosses ?? [] }); } // none: the program is still the one before an update
         if (news.jobs) setJobs(news.jobs);
         if (news.depots) setDepots(news.depots);

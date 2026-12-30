@@ -6,6 +6,7 @@ import { log, mask } from "./log";
 import { type Accept, abort, accept, closeOut, finish, leave, LOST, type Name, namesOf, type Offer, offer, PAGE, readPiece, stepOf, takeNames, writePiece } from "./parcels";
 import { through } from "./pcs";
 import { addAct, read, shared, update } from "./store";
+import type { Shipment } from "./news";
 import type { Copying, Level } from "./types";
 
 // Copies or moves one backup file to a copy store that another PC has, or that is a cloud, whichever PC it lies on. It is done by the PC that was asked, which looks after both:
@@ -13,6 +14,9 @@ import type { Copying, Level } from "./types";
 // Backups come first: while one runs on either side it waits between two pieces. A line that breaks off is waited for, and it goes on with the piece it was at.
 export type Wish = { id: string; from: string; name: string; pc: string; to: string; depot: string }; // pc: where it lies; to: whose store. Empty: this one
 type Going = Copying & { job: string; stop: AbortController; final: boolean };
+// Only active deliveries and their last frame go to the dashboard, never the parcel or its credentials.
+const visible = new Map<string, Omit<Shipment, "copying">>();
+export const shipments = (): Shipment[] => Array.from(visible.values(), (item) => ({ ...item, copying: shipView(item.id)! }));
 const starting = new Set<string>();
 const all = new Map<string, Going>(); // by the backup
 let queue: Promise<unknown> = Promise.resolve();
@@ -88,6 +92,8 @@ async function start(wish: Wish, level: Level, move: boolean) {
   const title = [list.length ? named(to) : "", into.title].filter(Boolean).join("\u2002");
   const one: Going = { job: id, kind: move ? "move" : "copy", to: title, nth: 1, of: 1, share: 0, waiting: true, stop: new AbortController(), final: false };
   all.set(id, one);
+  const item = { id, name: what.job.name, type: what.job.type, pc };
+  visible.set(id, item);
   shared.changed?.();
   const job = jobs.find((j) => j.id === id) ?? { id, name: guests.find((g) => g.job.id === id)?.job.name ?? what.job.name };
   queue = queue.then(() => as(by, async () => {
@@ -104,6 +110,8 @@ async function start(wish: Wish, level: Level, move: boolean) {
     }
     if (good) one.share = 1;
     Object.assign(one, { waiting: false, away: undefined, ended: { good, text, at: new Date().toISOString() } });
+    // Keep even a very fast result long enough for a batched live update.
+    setTimeout(() => { if (visible.get(id) === item) visible.delete(id); }, 5000).unref();
     log(`${id}: ${name} to ${title}: ${text}`);
     const word = move ? "이동" : "복사";
     // Not in the words that a copy store of the backup itself is known by, see isCopied in places.ts.

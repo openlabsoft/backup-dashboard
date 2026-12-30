@@ -20,6 +20,7 @@ import { finds, isA, ONLY, type Only } from "./list-only";
 import ListBar from "./ListBar";
 import { nameOf } from "./kinds";
 import { useFull, useNews } from "./news";
+import TransferToast from "./TransferToast";
 import { useLive } from "./live";
 import { All, History } from "./Log";
 import Logs from "./Logs";
@@ -295,6 +296,7 @@ export default function Backups() {
 
   return (
     <StorePcs.Provider value={list}><Depots.Provider value={depots}>
+    <TransferToast />
     <main className={styles.main}>
       <header className={styles.header}>
         <div className={styles.top}>

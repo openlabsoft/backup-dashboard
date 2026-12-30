@@ -6,6 +6,7 @@ import { everything, look, number, reset } from "../lib/board";
 import { depotViews } from "../lib/depots";
 import { deleting } from "../lib/disks";
 import { updateBlock } from "../lib/version";
+import { shipments } from "../lib/ship";
 import { list } from "../lib/engine";
 import { member, waiting } from "../lib/login";
 import { type Part, PARTS, type Whole } from "../lib/news";
@@ -76,7 +77,7 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
       reserve: reserve ?? null, going: !!shared.versioning, by: shared.versioning?.by,
       blocked: updateBlock(), removing: removing.length ? removing : undefined, stopped: stopped.length ? stopped : undefined,
     };
-    return { own, pcs, bosses, acts, notify: notifyView(notify), waiting: waiting(), update };
+    return { own, pcs, bosses, acts, ships: shipments(), notify: notifyView(notify), waiting: waiting(), update };
   }
   // Only the administrator sees where notices go and who wants to join.
   private text(what: Whole | Part, all: boolean) {
