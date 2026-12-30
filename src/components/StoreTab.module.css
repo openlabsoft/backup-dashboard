@@ -23,9 +23,15 @@
 .empty { padding-top: 10px; color: var(--soft); line-height: 60px; text-align: center; }
 .name { display: flex; align-items: center; gap: 4px 9px; min-width: 0; }
 @media (max-width: 680px) { .name { flex-wrap: wrap; } }
+/* The name has the room it needs. What the line says while it is folded gives way first, to two rows that fit in the line. */
+@media (width > 680px) {
+  .row section[data-place] > header > h4 { flex: 0 1 auto; width: auto; }
+  .row section[data-place] > header > div { max-height: 36px; transition: opacity var(--slide), min-width var(--slide); }
+  .row section[data-place][data-shut] > header > div { min-width: 260px; }
+}
 .name > svg { flex: none; }
-.name.name > button { flex: 0 1 auto; width: auto; min-width: 0; max-width: min(100%, 420px); }
-.name.name.name.name > input { height: 28px; min-height: 0; margin: 0 -7px; width: auto; min-width: 0; max-width: 100%; field-sizing: content; }
+.name.name > button { flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; }
+.name.name.name.name > input { height: 28px; min-height: 0; margin: 0 -7px; width: auto; min-width: 0; max-width: 100%; padding-inline-end: 25px; field-sizing: content; } /* with the room of the pen, so that what comes after it stays */
 .pill { padding: 1px 10px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.76rem; font-weight: 700; line-height: 1.7; white-space: nowrap; }
 .pill[data-bad] { background: color-mix(in srgb, var(--failed) 14%, var(--solid)); color: var(--failed); }
 .pill[data-none] { visibility: hidden; }
