@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query } from "@nestjs/common";
-import { carry, drop, retention, taskView, view } from "../lib/disks";
+import { carry, drop, moveFiles, retention, taskView, view } from "../lib/disks";
 import { read } from "../lib/store";
 import { wordsOf } from "./words-of";
 
@@ -35,6 +35,14 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   @HttpCode(200)
   async move(@Body() body: Record<string, unknown> = {}) {
     await carry(String(body.id ?? ""), wordsOf(body), true);
+    return { ok: true };
+  }
+
+  @Post("move-many")
+  @HttpCode(200)
+  async moveMany(@Body() body: Record<string, unknown> = {}) {
+    if (!Array.isArray(body.names) || !body.names.every((name) => typeof name === "string" && name)) throw new Error("없는 백업 파일");
+    await moveFiles(String(body.id ?? ""), body.names, String(body.store ?? ""));
     return { ok: true };
   }
 

@@ -151,6 +151,13 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
     const [, pc, rest] = /^\/api\/pc\/(virtual-pc-\d+)(\/.*)$/.exec(url) ?? [];
     const [, id, what = ""] = /\/api\/jobs\/(virtual-\d+)(\/[^?]*)?/.exec(url) ?? [];
     if (id) return { answer: aboutJob(id, what, method, body) };
+    if ((rest ?? url) === "/api/disks/move-many" && String((body as { id?: string })?.id).startsWith(OURS)) {
+      const { id: card, names, store } = body as { id: string; names: string[]; store: string };
+      const job = now.jobs.find((j) => (j.pc ?? "") === (pc ?? "") && j.id === card);
+      if (!job) throw new Error("없는 백업");
+      bring(job, names, store, true);
+      return { answer: { ok: true } };
+    }
     if (pc) return { answer: aboutPc(pc, rest, method, body) };
     const { job, id: named, files } = (body ?? {}) as { job?: unknown; id?: unknown; files?: unknown };
     if (typeof job === "string" && job.startsWith(OURS)) return { answer: { message: "정상" } };

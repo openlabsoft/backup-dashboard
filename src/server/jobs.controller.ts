@@ -214,7 +214,7 @@ export class JobsController {
   // Where kept backups can be copied to, and copying them there.
   @Get(":id/copies")
   async copies(@Param("id") id: string) {
-    return { stores: await storesView(await find(id)) };
+    return { stores: await storesView(await find(id)), moveMany: true };
   }
 
   @Post(":id/copies")

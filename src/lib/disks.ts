@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { actor } from "./actor";
 import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
-import { begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
+import { again, check, commit } from "./cancel";
+import { type Under, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
 import { titled } from "./depot-place";
 import { type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
@@ -690,6 +691,63 @@ export async function pickUp(id: string, from: string, name: string, gone: boole
 // Deletes it there, once it has arrived.
 export const leave = (id: string, from: string, name: string) => (from.startsWith(STORE) ? dropCopy(id, from, name) : dropAt(id, from, name, false)).finally(() => seen.clear());
 
+async function deliver(job: Job, from: string, name: string, to: StoreView, one: Under, log: LogEntry[], move: boolean, place?: Place) {
+  if (place && move) await verify(job, place, name, log);
+  const { found, at } = await lies(job, from, name);
+  if (!found) throw new Error("백업 파일이 저장 위치에 없음");
+  const target = path.join(storeDir(job, to), name), there = (await fs.stat(target).catch(() => null)) !== null;
+  if (!there) await bring(at, found, target, one);
+  // An alias of the original is not an independent copy.
+  if (move && !at.drive && await fs.realpath(target) === await fs.realpath(path.join(at.dest, name))) throw new Error("이미 그 저장소에 있음");
+  if (move && !(await sameAs(found, target, one))) {
+    if (there) throw new Error("같은 이름의 다른 파일이 이미 있어 이동 안 함. 원본 유지");
+    await fs.rm(target, { recursive: true, force: true, maxRetries: 3 });
+    throw new Error("복사한 파일이 원본과 달라 이동 안 함. 원본 유지");
+  }
+  return there;
+}
+
+async function finishMove(id: string, from: string, name: string, place: boolean) {
+  commit();
+  await (place ? dropAt(id, from, name, false, true) : dropCopy(id, from, name, undefined, true)).catch((e: Error) => { throw new Error(`복사 완료. 원본은 삭제 안 함: ${e.message}`); }).finally(() => seen.clear());
+}
+
+// A checked name represents one backup, even if it is kept in several places.
+// Move one available original per choice, never the other replicas.
+export async function moveFiles(id: string, names: string[], store: string) {
+  const job = (await read()).jobs.find((j) => j.id === id);
+  if (!job) throw new Error("없는 백업");
+  if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
+  const to = storesOf(job.stores).find((s) => s.id === store);
+  if (!to) throw new Error("없는 복사 저장소");
+  if (!names.length) throw new Error("이동할 백업 파일 선택 필요");
+  const log = await readHistory(id);
+  const entries = [...new Set(names)].map((name) => {
+    const entry = log.find((e) => e.ok && !e.gone && fileOf(e.message) === name);
+    if (!entry) throw new Error("없는 백업 파일");
+    return entry;
+  });
+  start(id, "move", to.title, [["옮긴 곳", `${to.title} ${storeDir(job, to)}`]], async (one) => {
+    one.of = entries.length;
+    if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+    const places = placesOf(job), found = await afresh(job, log);
+    const kept = found.map((p) => new Set(p.kept.filter((f) => !f.sync).map((f) => f.name)));
+    for (const [i, entry] of entries.entries()) {
+      check();
+      one.nth = i + 1;
+      one.half = 0;
+      one.run.tell?.();
+      const place = places.find((p, j) => kept[j].has(nameAt(entry, p.id) ?? ""));
+      if (!place) throw new Error("백업 파일이 저장 위치에 없음");
+      const name = nameAt(entry, place.id)!;
+      await deliver(job, place.id, name, to, one, log, true, place);
+      await finishMove(id, place.id, name, true);
+      if (i + 1 < entries.length) again();
+    }
+    return "백업 파일 이동 완료";
+  }, "백업 파일 이동");
+}
+
 // Copies one backup file from where it is, a place of the backup or a copy store, to a copy store, or moves it there. It takes its turn with the backups, and the page follows it as any copying.
 // Moved means: copied, then compared with the original byte for byte, and only then the original is deleted, in the same way and under the same rules as by hand. Whatever goes wrong before, the original stays.
 // `depot`: a store for all that this backup did not use yet. It gets a folder of its own there, once something has arrived.
@@ -715,24 +773,14 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
   const facts: [string, string][] = [["파일", name], ["원래 위치", place ? place.drive ? `${cloudName(place.drive)} ${place.drive.folder}` : place.dest : source!.title], [move ? "옮긴 곳" : "복사한 곳", `${title} ${storeDir(job, to)}`]];
   start(id, "copy", title, facts, async (one) => {
     if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-    if (place && move) await verify(job, place, name, log);
-    const { found, at } = await lies(job, from, name);
-    if (!found) throw new Error("백업 파일이 저장 위치에 없음");
-    const target = path.join(storeDir(job, to), name), there = (await fs.stat(target).catch(() => null)) !== null;
-    if (!there) await bring(at, found, target, one);
-    if (move && !(await sameAs(found, target, one))) {
-      if (there) throw new Error("같은 이름의 다른 파일이 이미 있어 이동 안 함. 원본 유지");
-      await fs.rm(target, { recursive: true, force: true, maxRetries: 3 });
-      throw new Error("복사한 파일이 원본과 달라 이동 안 함. 원본 유지");
-    }
+    const there = await deliver(job, from, name, to, one, log, move, place);
     if (!known) await update((d) => {
       const mine = d.jobs.find((j) => j.id === id);
       if (!mine || !d.depots?.some((one) => one.id === shelf)) throw new Error("그 사이에 공용 저장소가 바뀜");
       if (!mine.stores?.some((s) => s.depot?.id === shelf)) mine.stores = [...(mine.stores ?? []), stores.find((s) => s.depot?.id === shelf)!];
     });
     if (!move) return there ? "이미 있음" : "백업 파일 복사 완료";
-    one.run.final = true; // from here on it is not cancelled any more
-    await (place ? dropAt(id, from, name, false, true) : dropCopy(id, from, name, undefined, true)).catch((e: Error) => { throw new Error(`복사 완료. 원본은 삭제 안 함: ${e.message}`); }).finally(() => seen.clear());
+    await finishMove(id, from, name, !!place);
     return "백업 파일 이동 완료";
   }, move ? "백업 파일 이동" : "백업 파일 복사");
 }

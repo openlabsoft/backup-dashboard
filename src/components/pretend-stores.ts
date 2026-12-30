@@ -1,3 +1,4 @@
+import { forPc } from "./me";
 import { tr } from "@/i18n";
 import type { Rec } from "@/lib/records";
 import type { Spot } from "./files-of";
@@ -54,19 +55,19 @@ export function depotsOf(pc: Pc, jobs: JobView[]): DepotView[] {
 // The checkboxes under the card and the single-file chooser use the same destinations.
 export function storesAnswer(job: JobView) {
   const own = copiesOf(job);
-  return { stores: [...targets].map(([key, target]): StoreView => {
+  return { moveMany: true, stores: [...targets].map(([key, target]): StoreView => {
     const link = target.pc === (job.pc ?? "") && own.find((s) => s.store.depot?.id === target.id);
     const title = labelOf(target);
     if (link) return { ...link.store, title, has: link.files.map((e) => fileOf(e.message)!) };
-    return { id: key, name: title, title, dest: "/virtual/copies", has: [...guests].filter((g) => g.id === job.id && g.pc === target.pc && g.depot === target.id).map((g) => g.name) };
+    return { id: key, name: title, title, dest: forPc("E:\\virtual\\copies", "/virtual/copies", job), has: [...guests].filter((g) => g.id === job.id && g.pc === target.pc && g.depot === target.id).map((g) => g.name) };
   }) };
 }
 
-export function bring(job: JobView, names: string[], store: string) {
+export function bring(job: JobView, names: string[], store: string, move = false) {
   const link = job.stores?.find((s) => s.id === store)?.depot;
   const target = targets.get(link ? keyOf(job.pc ?? "", link.id) : store);
   if (!target) throw new Error("없는 복사 저장소");
-  transfer(job.id, [...new Set(names)], FIRST_PLACE, job.pc ?? "", target.pc, target.id, false);
+  transfer(job.id, [...new Set(names)], FIRST_PLACE, job.pc ?? "", target.pc, target.id, move);
 }
 
 export function carry(job: JobView, { from, name, store, depot }: { from: string; name: string; store?: string; depot?: string }, move: boolean) {
@@ -91,7 +92,7 @@ type Guest = { id: string; pc: string; depot: string; place: string; disk: strin
 const guests = new Set<Guest>();
 const routes = new Map<string, { from: string; to: string; timer: ReturnType<typeof setInterval>; stop: () => void }>();
 const machines = new Map<string, string>();
-type Target = Pick<DepotView, "id" | "title" | "lacks" | "room"> & { pc: string; cloud?: Pick<Drive, "s3"> };
+type Target = Pick<DepotView, "id" | "title" | "lacks" | "room"> & { pc: string; system: PcView["system"]; cloud?: Pick<Drive, "s3"> };
 const labelOf = (one: Target) => [machines.get(one.pc), one.title].filter(Boolean).join("  ");
 let targets = new Map<string, Target>();
 const keyOf = (pc: string, depot: string) => JSON.stringify([pc, depot]);
@@ -103,7 +104,7 @@ export function copyTargets(list: PcView[], depots: Record<string, DepotView[]>)
     machines.set(pc.id, pc.name);
     for (const { id, copy, title, lacks, room, drive } of depots[pc.id] ?? []) {
       const cloud = drive && (drive.s3 ? { s3: { kind: drive.s3.kind } as Drive["s3"] } : {});
-      if (copy) targets.set(keyOf(pc.id, id), { pc: pc.id, id, title, lacks: pc.online ? lacks : "연결 끊김", room, cloud });
+      if (copy) targets.set(keyOf(pc.id, id), { pc: pc.id, system: pc.system, id, title, lacks: pc.online ? lacks : "연결 끊김", room, cloud });
     }
   }
 }
@@ -122,7 +123,7 @@ export function visitors(pc: string) {
     if (!job || !target || target.lacks) return [];
     const { id, name, bytes, place, at, depot } = item;
     const spot = { id: place, name: target.title, total: null, free: null, days: null };
-    const guest = { name: job.name, type: job.type, pc: "가상", title: labelOf(target), dir: "/virtual/copies", ...(target.cloud && { drive: { ...target.cloud, folder: "/virtual/copies" } }) };
+    const guest = { name: job.name, type: job.type, pc: "가상", title: labelOf(target), dir: target.system === "windows" && !target.cloud ? "E:\\virtual\\copies" : "/virtual/copies", ...(target.cloud && { drive: { ...target.cloud, folder: "/virtual/copies" } }) };
     return [{ pc, spot, file: { job: id, guest, spot: place, place, depot, name, bytes, at, last: false, others: 0, state: "ok" as const } }];
   });
 }
@@ -216,10 +217,9 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
         const all = copied.get(id) ?? {}, store = linked.store.id;
         copied.set(id, { ...all, [store]: [...names, ...(all[store] ?? [])] });
       } else for (const { name, bytes, at } of items) guests.add({ id, pc, depot, disk, place: `${STORE_PLACE}${OURS}${key}`, name, bytes, at });
-      if (move) {
-        const { guest, name } = items[0];
+      if (move) for (const [i, { guest, name }] of items.entries()) {
         if (guest) guests.delete(guest);
-        else if (primary) removeKept(live, name);
+        else if (primary) removeKept({ ...live, count: (live.count ?? items.length) - i }, name);
         else removeCopy(live, from, name);
       }
       finish("ok", move ? "백업 파일 이동 완료" : `백업 파일 ${names.length}개 복사 완료`, size);

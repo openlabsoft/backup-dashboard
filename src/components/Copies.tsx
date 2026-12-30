@@ -1,5 +1,6 @@
 import { block, explain, buttonState } from "./explain";
-import { useEffect, useState } from "react";
+import Bubble from "./Bubble";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CLOUDS, fileOf } from "@/lib/steps";
 import type { Job, JobView, LogEntry, Store, StoreView } from "@/lib/types";
@@ -14,7 +15,7 @@ import look from "./Copies.module.css";
 import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
-import { most } from "./me";
+import { at, may, most } from "./me";
 import Lies from "./Lies";
 import { EMPTY, inDepot } from "./folder-names";
 import { arrive, New } from "./New";
@@ -39,35 +40,96 @@ export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"
   );
 }
 
-// Copies the backups that are ticked to a copy store. `names`: those that are ticked.
+// The copy and move actions share a fixed-height row with their progress.
 export default function Copies({ job, names, all, onAll }: { job: JobView; names: string[]; all: boolean; onAll: (on: boolean) => void }) {
   const [stores, setStores] = useState<StoreView[] | null>(null);
   const [to, setTo] = useState("");
-  const [said, setSaid] = useState<{ text: string; good: boolean } | null>(null);
+  const [error, setError] = useState("");
+  const [moves, setMoves] = useState(false);
+  const [confirm, setConfirm] = useState<string[] | null>(null);
+  const [sent, setSent] = useState<{ move: boolean; previous: string; count: number } | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const copy = useRef<HTMLButtonElement>(null), move = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let left = false;
-    ask<{ stores: StoreView[] }>(`/api/jobs/${job.id}/copies`).then((v) => { if (!left) { setStores(v.stores); setTo(v.stores[0]?.id ?? ""); } }, (e: Error) => { if (!left) setSaid({ text: e.message, good: false }); });
+    ask<{ stores: StoreView[]; moveMany?: boolean }>(`/api/jobs/${job.id}/copies`).then((v) => {
+      if (left) return;
+      setStores(v.stores);
+      setMoves(!!v.moveMany);
+      setTo(v.stores[0]?.id ?? "");
+    }, (e: Error) => { if (!left) setError(e.message); });
     return () => { left = true; };
   }, [job.id]);
-  const under = !!job.copying && !job.copying.ended;
-  async function go() {
-    setSaid(null);
+  const running = job.copying && !job.copying.ended ? job.copying : null;
+  const ended = job.copying?.ended;
+  const under = !!running || !!sent;
+  const chosen = stores?.find((s) => s.id === to);
+  const selected = [...new Set(names)];
+  const why = (moving: boolean) => {
+    if (under) return activity(job);
+    if (!selected.length) return moving ? "이동할 백업 파일 선택 필요" : "복사할 백업 파일 선택 필요";
+    if (!chosen) return error || (stores ? "등록한 복사 저장소 없음" : "불러오는 중");
+    if (moving && !may("delete")) return "삭제 권한 없음";
+    return moving && !moves && "프로그램 버전업 필요";
+  };
+  function finish(moving: boolean, text: string, good: boolean) {
+    setSent(null);
+    setStopping(false);
+    if (moving && good) onAll(false);
+    const button = moving ? move.current : copy.current;
+    if (button) requestAnimationFrame(() => { if (button.isConnected) explain(button, text); });
+  }
+  const report = useEffectEvent(finish);
+  useEffect(() => {
+    if (!sent || !ended || ended.at === sent.previous) return;
+    const frame = requestAnimationFrame(() => report(sent.move, ended.text, ended.good));
+    return () => cancelAnimationFrame(frame);
+  }, [ended, sent]);
+  async function go(moving: boolean) {
+    if (under || !chosen) return;
+    setConfirm(null);
+    setStopping(false);
+    setSent({ move: moving, count: selected.length, previous: ended?.at ?? "" });
     try {
-      await ask(`/api/jobs/${job.id}/copies`, "POST", { names, store: to });
+      if (moving) await ask(at(job.pc, "/api/disks/move-many"), "POST", { id: job.id, names: selected, store: to });
+      else await ask(`/api/jobs/${job.id}/copies`, "POST", { names: selected, store: to });
     } catch (e) {
-      setSaid({ text: (e as Error).message, good: false });
+      finish(moving, (e as Error).message, false);
     }
   }
-  const chosen = stores?.find((s) => s.id === to);
+  async function stop(button: HTMLButtonElement) {
+    setStopping(true);
+    try { await ask(`/api/jobs/${job.id}/copies/stop`, "POST"); }
+    catch (e) { explain(button, (e as Error).message); }
+    finally { setStopping(false); }
+  }
+  const share = Math.floor((running?.share ?? 0) * 100);
+  const count = sent?.count ?? running?.of ?? 0;
   return (
     <section className={look.copies}>
-      <div>
-        <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
-        <select aria-label="복사 저장소" value={to} disabled={under} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
-        <button type="button" className={styles.primary} {...block(under ? activity(job) : !names.length ? "복사할 백업 파일 선택 필요" : !to && (stores ? "등록한 복사 저장소 없음" : "불러오는 중"), under || (!!names.length && !to && !stores))} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
+      <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
+      <div className={look.box}>
+        <h3>선택한 파일을 복사 저장소에 복사 또는 이동</h3>
+        <div className={look.switcher}>
+          <div className={look.actions} inert={under}>
+            <select aria-label="복사 저장소" value={to} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{error || (stores ? "등록한 복사 저장소 없음" : "불러오는 중")}</option>}</select>
+            <button type="button" ref={copy} className={styles.primary} {...block(why(false))} onClick={() => void go(false)}><Sign of="copy" />{`복사 (${selected.length})`}</button>
+            <button type="button" ref={move} className={styles.primary} aria-haspopup="dialog" aria-expanded={!!confirm} {...block(why(true))} onClick={() => setConfirm(selected)}><Sign of="open" />{`이동 (${selected.length})`}</button>
+          </div>
+          <div className={look.progress} inert={!under}>
+            <div role="status"><b>{running?.to || chosen?.title}</b><span>{running?.waiting ? "차례 기다림" : `${running?.nth ?? 1} / ${count}`}</span><strong>{share}%</strong></div>
+            <div className={look.track}><span style={{ width: `${share}%` }} /></div>
+            <button type="button" {...block(stopping || !running ? "진행 중" : "", true)} onClick={(e) => void stop(e.currentTarget)}>취소</button>
+          </div>
+        </div>
       </div>
-      <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : "\u00a0"}</p>
-      <Going job={job} kind="copy" said={said} />
+      {confirm && <Bubble frame={move} at="" confirm="복사 저장소로 이동" onClose={() => setConfirm(null)}>
+        <div className={look.confirm}>
+          <strong>{`${confirm.length}개 이동?`}</strong>
+          <button type="button" onClick={() => setConfirm(null)}>취소</button>
+          <button type="button" className={styles.primary} {...block(why(true) || (confirm.length !== selected.length || confirm.some((name, i) => selected[i] !== name)) && "백업 파일 확인 불가")} onClick={() => void go(true)}>확인</button>
+        </div>
+      </Bubble>}
     </section>
   );
 }
