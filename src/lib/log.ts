@@ -3,11 +3,15 @@ import path from "node:path";
 import { format, inspect } from "node:util";
 import { runName } from "./cancel";
 import { FIXED } from "./fixed";
+import { dayOf, LOG_NAME, type LogFile, older, YEARS } from "./logs-files";
 
 // What the dashboard did, in files: one for each day in data/logs. Started by itself with the PC it has no window, so whatever went wrong is only there.
 // Written at once and line by line, so that the last line before a crash is there too. A log that cannot be written never stops anything.
 // Everything goes through mask() first: no password, token, key, address of a hook or mail address gets into a file.
-const dir = path.join(process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "data"), "logs");
+const data = process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "data");
+const dir = path.join(data, "logs");
+const KEEP = path.join(data, "logs.json"); // for how many years the log is kept; without this file for good
+export const logDir = dir;
 const ALIVE = path.join(dir, "alive"); // touched every minute, gone after an orderly end: what is left of it tells that the program was cut off, and when
 const LONGEST = 8000; // letters of one entry
 
@@ -35,24 +39,50 @@ export function mask(text: string) {
     .replace(/(?=[\w+-]*\d)(?=[\w+-]*[a-z])[\w+-]{40,}={0,2}/gi, (one) => (/[\da-f]{8}-[\da-f]{4}-/i.test(one) ? one : "***"));
 }
 
+export const today = () => now().slice(0, 10);
 const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, -1).replace("T", " ");
 
 // A day with very much to say goes on in another file.
-let part = 1, today = "";
+let part = 1, current = "";
 function fileFor(day: string) {
-  if (day !== today) { today = day; part = 1; tidy(); }
+  if (day !== current) { current = day; part = 1; tidy(); }
   for (;; part++) {
     const file = path.join(dir, `${day}${part > 1 ? `.${part}` : ""}.log`);
-    try { if (statSync(file).size < FIXED.logFile) return file; } catch { if (part > 1) tidy(); return file; }
+    try { if (statSync(file).size < FIXED.logFile) return file; } catch { return file; }
   }
 }
 
-// The oldest go, by age and when all together are too big. Only what is a log here.
+// Nothing is deleted unless somebody chose to keep only the last years.
+export function keptYears(): number {
+  try {
+    const { years } = JSON.parse(readFileSync(KEEP, "utf8")) as { years?: unknown };
+    return Number.isInteger(years) && (years as number) > 0 && (years as number) <= YEARS ? years as number : 0;
+  } catch { return 0; }
+}
+export function keepYears(years: number) {
+  mkdirSync(data, { recursive: true });
+  writeFileSync(KEEP, JSON.stringify({ years }));
+  tidy();
+}
+
+// Who wants to know what was deleted by itself. What went before anybody asked is told then.
+let told: ((gone: LogFile[]) => void) | undefined;
+const untold: LogFile[] = [];
+export function onTidied(tell: (gone: LogFile[]) => void) {
+  told = tell;
+  if (untold.length) tell(untold.splice(0));
+}
+
+// Once a day, with its first line, and when the years were changed. Only what is a log here.
 function tidy() {
   try {
-    let all = 0;
-    const files = readdirSync(dir).filter((name) => /^\d{4}-\d\d-\d\d(\.\d+)?\.log$|^report\..*\.json$/.test(name)).map((name) => { const { size, mtimeMs } = statSync(path.join(dir, name)); return { name, size, mtimeMs }; });
-    for (const { name, size, mtimeMs } of files.sort((a, b) => b.mtimeMs - a.mtimeMs)) if ((all += size) > FIXED.logs || Date.now() - mtimeMs > FIXED.logDays) rmSync(path.join(dir, name), { force: true });
+    const years = keptYears();
+    if (!years) return;
+    const files = readdirSync(dir).filter((name) => LOG_NAME.test(name)).map((name) => ({ name, size: statSync(path.join(dir, name)).size }));
+    const gone = older(files, years, today()).filter(({ name }) => { try { rmSync(path.join(dir, name)); return true; } catch { return false; } }).sort((a, b) => (dayOf(a.name) < dayOf(b.name) ? -1 : 1));
+    if (!gone.length) return;
+    if (told) told(gone);
+    else untold.push(...gone);
   } catch { /* the next day */ }
 }
 
