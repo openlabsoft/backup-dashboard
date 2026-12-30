@@ -17,8 +17,14 @@
 .files .views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--apart); }
 .files .views.views button { display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 5px; white-space: normal; overflow-wrap: anywhere; }
 .views svg { flex: none; }
+/* A thin line in the middle of each gap, a little shorter than what it parts. Beside the chosen one its own colour is the edge. */
+.files .views.views button { position: relative; }
+.views > button + button::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -2.5px; width: 1px; background: color-mix(in srgb, var(--accent) 24%, var(--line)); transition: opacity 0.15s; pointer-events: none; }
+.views > button[aria-pressed="true"]::before, .views > button[aria-pressed="true"] + button::before { opacity: 0; }
+[data-theme="retro"] .views > button::before { display: none; } /* each has a frame there */
 @media (max-width: 660px) {
   .files .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .views > button:nth-child(odd)::before { display: none; }
 }
 /* By store: a frame for each, with what it is and how much is in it above its shelves. */
 .stores { min-width: 0; }
