@@ -1,3 +1,4 @@
+import { explain } from "./explain";
 import styles from "./CardPicker.module.css";
 
 type Choice = { id: string; name: string; pc?: string; pcName?: string; reason?: string };
@@ -11,7 +12,7 @@ export default function CardPicker({ cards, value, empty, className = "", onPick
   const title = pc ? `${name} [${pc}]` : name;
   const groups = Map.groupBy(cards, (card) => card.pcName ? card.pc ?? "" : "");
   const option = (card: Choice) => (
-    <option key={card.id} value={card.id} disabled={!!card.reason}>
+    <option key={card.id} value={card.id}>
       {card.reason ? `${card.name} · ${card.reason}` : card.name}
     </option>
   );
@@ -21,7 +22,7 @@ export default function CardPicker({ cards, value, empty, className = "", onPick
         <bdi>{name}</bdi>
         {pc && <span className={styles.pc}>[<bdi>{pc}</bdi>]</span>}
       </span>
-      <select aria-label="백업 카드" title={title} value={value} onChange={(e) => onPick(e.target.value)}>
+      <select aria-label="백업 카드" title={title} value={value} onChange={(e) => { const next = e.target.value, why = cards.find((c) => c.id === next)?.reason; if (why) explain(e.currentTarget, why); else onPick(next); }}>
         {empty !== undefined && <option value="">{empty}</option>}
         {[...groups].map(([id, list]) => list[0].pcName
           ? <optgroup key={id} label={list[0].pcName}>{list.map(option)}</optgroup>

@@ -1,3 +1,5 @@
+import Guard from "./Guard";
+import { block } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DepotView, Job, JobView, PcView } from "@/lib/types";
@@ -74,17 +76,17 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string;
   const word = !depot ? "" : depot.lacks === "연결 필요" ? "연결 필요" : depot.lacks ? "설정 필요" : depot.drive && depot.drive.connection ? "연결됨" : "사용 가능";
 
   return (
-    <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => { e.preventDefault(); void run(save); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
+    <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => { e.preventDefault(); if (admin && !busy && (!depot || state.dirty)) void run(save); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       <Part arrow data-place={id} open={open} onOpen={setOpen}
         title={<h4 className={look.name}><Mark drive={depot?.drive} size={20} /><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} /><span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined} title={depot?.lacks || undefined}>{word || NONE}</span></h4>}
         brief={<>{(!depot || state.dirty) && <em>저장 안 됨</em>}{depot && <span data-keep title={depot.drive ? undefined : depot.dest}>{depot.drive ? kindOf(depot) : depot.dest}</span>}{!!depot?.room?.total && <b>{`남은 용량 ${bytes(depot.room.free!)}`}</b>}</>}
-        tools={admin && <span ref={head}><button type="button" disabled={busy || uses.length > 0} aria-expanded={sure || undefined} title={uses.length ? "쓰는 백업이 있어 삭제 불가" : undefined} onClick={() => (depot ? setSure(!sure) : void run(gone))}><Sign of="remove" />삭제</button></span>}>
-        {sure && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
+        tools={admin && <span ref={head}><button type="button" disabled={busy} {...block(uses.length > 0 && "쓰는 백업이 있어 삭제 불가")} aria-expanded={sure || undefined} title={uses.length ? "쓰는 백업이 있어 삭제 불가" : undefined} onClick={() => (depot ? setSure(!sure) : void run(gone))}><Sign of="remove" />삭제</button></span>}>
+        {sure && !uses.length && admin && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
         <div className={look.facts}>
           <div><small>남은 용량</small><Meter room={depot?.room} /></div>
           <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <li key={`${u.job} ${u.copy}`} title={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>복사 저장소</i>}</li>)}</ul></div>
         </div>
-        <fieldset className={look.lock} disabled={!admin || busy}>
+        <Guard reason={!admin && "권한 없음"}><fieldset className={look.lock} disabled={busy}>
           <Keep value={save}><PlaceFields copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
           <div data-more hidden={!moves && !going.length} className={look.more}>
             <h5>{going.length ? "옮기는 백업" : `함께 바뀌는 백업 ${uses.length}개`}</h5>
@@ -96,8 +98,8 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string;
               ? <p className={styles.soft}>클라우드는 백업 파일 옮기기 불가</p>
               : <div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b></span></label>)}</div>)}
           </div>
-        </fieldset>
-        {admin && <footer className={look.foot}><p className={state.dirty && said?.good !== false ? styles.soft : said?.good ? styles.ok : styles.failed} role="status">{(said?.good === false && said.text) || (state.dirty ? "저장하지 않은 내용 있음" : said?.text) || NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} title={name} disabled={busy || (!!depot && !state.dirty)}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
+        </fieldset></Guard>
+        {admin && <footer className={look.foot}><p className={state.dirty && said?.good !== false ? styles.soft : said?.good ? styles.ok : styles.failed} role="status">{(said?.good === false && said.text) || (state.dirty ? "저장하지 않은 내용 있음" : said?.text) || NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} title={name} disabled={busy}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
       </Part>
     </form>
   );
@@ -138,7 +140,7 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
     <section ref={all} className={look.side} data-storage data-side={copy ? "copy" : "backup"}>
       <header className={look.top}>
         <h3><Sign of={copy ? "copy" : "disk"} />{copy ? "복사 저장소 설정" : "백업 저장소 설정"}</h3>
-        {may("admin") && <button type="button" disabled={old} onClick={add}><Sign of="add" />{`저장소 추가 (${stay.length}개)`}</button>}
+        {may("admin") && <button type="button" {...block(old && (pc.online ? "이 PC의 프로그램 버전업 필요" : "연결 끊김"))} onClick={add}><Sign of="add" />{`저장소 추가 (${stay.length}개)`}</button>}
       </header>
       {/* The room between the boxes is inside of what folds, so that it goes with them. */}
       <div className={look.rows}>
@@ -157,12 +159,12 @@ function Group({ pc, several, jobs }: { pc: PcView; several: boolean; jobs: JobV
   const here = () => visit(pc.id);
   return (
     <Pc.Provider value={{ pc: pc.id }}>
-      <div className={`${styles.settings} ${look.pc}`} inert={!pc.online} data-away={!pc.online || undefined} onPointerDownCapture={here} onFocusCapture={here}>
-        <section className={styles.form} aria-label={pc.name}>
+      <div className={`${styles.settings} ${look.pc}`} data-away={!pc.online || undefined} onPointerDownCapture={here} onFocusCapture={here}>
+        <Guard reason={!pc.online && "연결 끊김"}><section className={styles.form} aria-label={pc.name}>
           <header className={styles.cap}><Sign of={several ? "pc" : "folder"} /><h2>{several ? pc.name : "공용 저장소"}</h2>{several && <State online={pc.online} />}</header>
           <Side copy={false} {...its} />
           <Side copy {...its} />
-        </section>
+        </section></Guard>
       </div>
     </Pc.Provider>
   );

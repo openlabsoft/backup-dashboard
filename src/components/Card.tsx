@@ -1,3 +1,4 @@
+import { explain } from "./explain";
 import { language } from "@/i18n";
 import type { JobStatus, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -77,7 +78,7 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
 export function Switch({ job, off, onChange }: { job: JobView; off: boolean; onChange: (enabled: boolean) => void }) {
   return (
     <label className={styles.toggle}>
-      <input type="checkbox" role="switch" checked={job.enabled} disabled={off} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" checked={job.enabled} onChange={(e) => off ? explain(e.currentTarget, "권한 없음") : onChange(e.target.checked)} />
       <Steady of={["자동 백업 켜짐", "자동 백업 꺼짐"]} now={job.enabled ? "자동 백업 켜짐" : "자동 백업 꺼짐"} />
     </label>
   );

@@ -1,3 +1,4 @@
+import { block, missing } from "./explain";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
@@ -146,8 +147,10 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
     begun.current = true;
     void go(start).then((ok) => { if (!ok) void go(""); }); // what is typed is not there (yet)
   }, [go, start]);
+  const folder = useRef<HTMLInputElement>(null);
   async function create() {
     if (making) return;
+    if (!fresh?.trim()) return missing(folder.current);
     setMaking(true);
     try {
       await go((await ask<{ at: string }>("/api/check/new-folder", "POST", { at: here!.at, name: fresh })).at); // and into it, so that it only has to be chosen
@@ -162,7 +165,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
   return (
     <Popup title={title} sign="folder" onClose={onClose}><div className={form.stack}>
       <div className={styles.bar}>
-        <button type="button" aria-label="위로" title="위로" disabled={!here || here.up === null} onClick={() => go(here!.up!)}><Sign of="up" /></button>
+        <button type="button" aria-label="위로" title="위로" onClick={() => { if (here?.up != null) void go(here.up); }}><Sign of="up" /></button>
         <Address at={here?.at ?? ""} onGo={go} />
         <label className={styles.search}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder={`${name} 검색`} aria-label={`${name} 검색`} /><Sign of="search" /></label>
       </div>
@@ -170,7 +173,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
       {fresh !== null && (
         <div className={styles.fresh}>
           <Sign of="folder" />
-          <input autoFocus aria-label="새 폴더 이름" value={fresh} maxLength={120} spellCheck={false} autoComplete="off" onFocus={(e) => e.target.select()} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => {
+          <input ref={folder} autoFocus aria-label="새 폴더 이름" value={fresh} maxLength={120} spellCheck={false} autoComplete="off" onFocus={(e) => e.target.select()} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
             e.preventDefault(); // neither saves the settings nor closes the window
             e.stopPropagation();
@@ -178,7 +181,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
             setFresh(null);
             setSaid("");
           }} />
-          <button type="button" className={form.primary} disabled={making || !fresh.trim()} onClick={create}>만들기</button>
+          <button type="button" className={form.primary} disabled={making} onClick={create}>만들기</button>
           <button type="button" onClick={() => { setFresh(null); setSaid(""); }}>취소</button>
         </div>
       )}
@@ -192,7 +195,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
         {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
       </div>}
       {!files && <p className={styles.picked} title={here?.at || undefined}><b>경로</b><span data-keep>{here?.at || "\u00a0"}</span></p>}
-      {!files && <div className={form.actions}>{make && <button type="button" disabled={!here?.at || fresh !== null} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}<button type="button" className={`${form.primary} ${styles.last}`} disabled={!here?.at || fresh !== null} onClick={() => onPick(here!.at)}>폴더 선택</button></div>}
+      {!files && <div className={form.actions}>{make && <button type="button" {...block(!here?.at ? "만들 위치 선택 필요" : fresh !== null && "새 폴더 이름")} title={here && !here.at ? "만들 위치 선택 필요" : undefined} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}<button type="button" className={`${form.primary} ${styles.last}`} {...block(!here?.at ? "만들 위치 선택 필요" : fresh !== null && "새 폴더 이름")} onClick={() => onPick(here!.at)}>폴더 선택</button></div>}
     </div></Popup>
   );
 }

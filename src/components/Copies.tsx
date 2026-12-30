@@ -1,3 +1,4 @@
+import { block, explain } from "./explain";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { CLOUDS, fileOf } from "@/lib/steps";
@@ -29,7 +30,7 @@ export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"
     <div className={look.going}>
       <p className={under ? undefined : done?.good ? styles.ok : styles.failed} role="status">{under ? (now.waiting ? "앞의 백업이 끝나기를 기다리는 중" : `${now.nth} / ${now.of}  ${Math.floor(now.share * 100)}%`) : (sure || done?.text) ?? "\u00a0"}</p>
       <div className={styles.whole}><span style={{ width: `${under ? now.share * 100 : 0}%` }} /></div>
-      <button type="button" disabled={!under} onClick={() => { setSure(""); ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSure(e.message)); }}>취소</button>
+      <button type="button" onClick={(e) => { if (!under) return explain(e.currentTarget, "복사 중이 아님"); setSure(""); ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSure(e.message)); }}>취소</button>
     </div>
   );
 }
@@ -58,8 +59,8 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
     <section className={look.copies}>
       <div>
         <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
-        <select aria-label="복사 저장소" value={to} disabled={under || !stores?.length} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
-        <button type="button" className={styles.primary} disabled={under || !names.length || !to} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
+        <select aria-label="복사 저장소" value={to} disabled={under} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
+        <button type="button" className={styles.primary} disabled={under} {...block(!names.length ? "복사할 백업 파일 선택 필요" : !to && (stores ? "등록한 복사 저장소 없음" : "불러오는 중"))} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
       </div>
       <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : "\u00a0"}</p>
       <Going job={job} kind="copy" said={said} />
@@ -97,7 +98,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
       <div className={styles.stack}>
         <div className={look.to}>
           <p data-keep><b>{store.title}</b> <span>{storeFolder(job, store)}</span></p>
-          <label className={look.tick}><input type="checkbox" checked={files.length > 0 && names.length === files.length} disabled={under || !files.length} onChange={(e) => setNames(e.target.checked ? files.map((f) => f.name) : [])} />모두 선택</label>
+          <label className={look.tick}><input type="checkbox" checked={files.length > 0 && names.length === files.length} disabled={under} onChange={(e) => setNames(e.target.checked ? files.map((f) => f.name) : [])} />모두 선택</label>
         </div>
         <div className={look.files}>
           {files.map(({ name, at, size }) => (
@@ -108,7 +109,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
           ))}
         </div>
         <Going job={job} kind="copy" said={said} />
-        <div className={styles.actions}><button type="button" className={styles.primary} disabled={under || !names.length} onClick={() => void go()}>{`복사 (${names.length})`}</button></div>
+        <div className={styles.actions}><button type="button" className={styles.primary} disabled={under} {...block(!names.length && "복사할 백업 파일 선택 필요")} onClick={() => void go()}>{`복사 (${names.length})`}</button></div>
       </div>
     </Popup>
   );
@@ -130,7 +131,7 @@ function OneStore({ job, store, called, first, onRemove }: { job: Job; store: St
       <Either share={share}
         own={<>
           <label>복사 저장소 위치
-            <select defaultValue="folder"><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name} disabled>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
+            <select value="folder" onChange={(e) => explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가")}><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name}>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
           </label>
           <CheckField name="storeDest" text="복사 저장소 폴더" defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
           <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
@@ -155,7 +156,7 @@ export function CopyStores({ job, sync, begun }: { job: Job; sync: boolean; begu
   return (
     <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title="복사 저장소 설정"
       brief={() => (sync ? ["동기화 백업은 복사 저장소 사용 불가"] : stores.length ? [stores[0].name || `복사 저장소 ${1}`, ...(stores.length > 1 ? [`외 ${stores.length - 1}곳`] : [])] : [])}
-      tools={<button type="button" disabled={sync || stores.length >= most().places} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>}>
+      tools={<button type="button" {...block(sync ? "동기화 백업은 복사 저장소 사용 불가" : stores.length >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>}>
       {sync && <p className={styles.soft}>동기화 백업은 복사 저장소 사용 불가</p>}
       <Rows>
         {list.map(({ gone, ...store }, i) => (

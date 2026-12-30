@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { JobType, PcView } from "@/lib/types";
 import { ask } from "./ask";
@@ -36,7 +37,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
       {groups.map(({ name, types }) => (
         <section key={name} aria-label={name}>
           <h4>{name}</h4>
-          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} disabled={!on} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b>{on && there[on.id]?.includes(type) && <em>설치되어 있음</em>}</button>)}</div>
+          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} {...block(!on && (pc === null ? "백업할 PC" : "연결 끊김"))} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b>{on && there[on.id]?.includes(type) && <em>설치되어 있음</em>}</button>)}</div>
         </section>
       ))}
       {!groups.length && <p className={styles.soft}>검색 결과 없음</p>}
@@ -52,7 +53,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
             <div className={`${look.halves} ${look.uneven} ${look.full}`}>
               <section aria-label="백업할 PC">
                 <h3><i>1</i>백업할 PC</h3>
-                <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} disabled={!p.online} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
+                <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} {...block(!p.online && "연결 끊김")} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
               </section>
               <section aria-label="백업 종류" data-off={!on || undefined}>
                 <h3><i>2</i>백업 종류{search}</h3>

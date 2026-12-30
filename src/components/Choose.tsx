@@ -59,7 +59,7 @@ export function Region({ list, saved }: { list: [string, string][]; saved?: stri
   if (own) return <input name="s3Region" defaultValue={saved} autoComplete="off" spellCheck={false} autoFocus={!saved} />;
   return (
     <select name="s3Region" defaultValue={saved ?? ""} onChange={(e) => { if (e.target.value === "own") setOwn(true); }}>
-      <option value="" disabled>선택</option>
+      <option value="">선택</option>
       {list.map(([id, name]) => <option key={id} value={id}>{name} ({id})</option>)}
       <option value="own">직접 입력</option>
     </select>

@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useRef, useState } from "react";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
@@ -20,7 +21,7 @@ export default function Stop() {
     <div className={styles.group}>
       <div className={styles.heading} ref={frame}>
         <h3>대시보드 중지</h3>
-        <button type="button" disabled={!!state} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="stop" />중지</button>
+        <button type="button" disabled={state === "going"} {...block(state === "off" && "중지 완료")} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="stop" />중지</button>
         {asks && (
           <Bubble frame={frame} onClose={() => setAsks(false)}>
             <div className={styles.sure}>

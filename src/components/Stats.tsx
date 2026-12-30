@@ -187,7 +187,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
       <div className={styles.plot}>
         {behind}
         {spans.map((span, i) => (
-          <button key={span.from} type="button" className={styles.bar} data-over={over === i || undefined} aria-label={`${whole(unit, span)}: ${tells(i)}`} aria-expanded={open?.row === row && open.at === i} disabled={!span.runs.length}
+          <button key={span.from} type="button" className={styles.bar} data-over={over === i || undefined} aria-label={`${whole(unit, span)}: ${tells(i)}`} aria-expanded={open?.row === row && open.at === i}
             onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(i)} onBlur={() => setOver(null)}
             onClick={() => setOpen(open?.row === row && open.at === i ? null : { row, at: i })}>{drawn(i)}</button>
         ))}
@@ -207,9 +207,9 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
           {jobs.map((job) => <option key={job.id} value={job.id}>{[nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ")}</option>)}
         </select>
         <div className={styles.when}><div className={styles.move}>
-          <button type="button" aria-label="이전 기간" title="이전 기간" disabled={!(first < spans[0].from)} onClick={() => go(away + 1)}>‹</button>
-          <button type="button" disabled={!away} onClick={() => go(0)}>{latest}</button>
-          <button type="button" aria-label="다음 기간" title="다음 기간" disabled={!away} onClick={() => go(away - 1)}>›</button>
+          <button type="button" aria-label="이전 기간" title="이전 기간" onClick={() => first < spans[0].from && go(away + 1)}>‹</button>
+          <button type="button" onClick={() => go(0)}>{latest}</button>
+          <button type="button" aria-label="다음 기간" title="다음 기간" onClick={() => go(Math.max(0, away - 1))}>›</button>
         </div>
           <h2>{range}</h2>
           <p className={styles.part} role="status" data-none={!partial.length || undefined} aria-hidden={!part || undefined}>

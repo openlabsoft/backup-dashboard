@@ -1,3 +1,4 @@
+import { block, explain } from "./explain";
 import { useRef, useState } from "react";
 import { FIRST_PLACE } from "@/lib/places";
 import { flushSync } from "react-dom";
@@ -45,10 +46,10 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
   return (
     <>
       <label>{copy ? "복사 저장소 위치" : "백업 파일 저장 위치"}
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; if (copy && value !== "folder") return explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가"); resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
           <option value="folder">폴더</option>
-          <option value="drive" disabled={copy}>{copy ? "구글 드라이브 API · 복사 저장소로 사용 불가" : "구글 드라이브 API"}</option>
-          {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k} disabled={copy}>{copy ? `${CLOUDS[k]} · 복사 저장소로 사용 불가` : CLOUDS[k]}</option>)}
+          <option value="drive">{copy ? "구글 드라이브 API · 복사 저장소로 사용 불가" : "구글 드라이브 API"}</option>
+          {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{copy ? `${CLOUDS[k]} · 복사 저장소로 사용 불가` : CLOUDS[k]}</option>)}
         </select>
       </label>
       {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
@@ -127,7 +128,7 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
   return (
     <Numbered data-storage id={partOf(first.job, "storage")} first={begun} must={begun} title="백업 저장소 설정"
       brief={() => [...names.slice(0, 2), ...(names.length > 2 ? [`외 ${names.length - 2}곳`] : [])]}
-      tools={<button type="button" disabled={more.length + 1 >= most().places} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>}>
+      tools={<button type="button" {...block(more.length + 1 >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>}>
       {temp}
       <Rows>
         <Row gone={false} fresh={false}><OnePlace {...first} first={begun} called={names[0]} lender={own ?? first.lender} /></Row>

@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { VersionView } from "@/lib/types";
 import { ask } from "./ask";
@@ -107,13 +108,13 @@ export default function Virtual() {
           <div data-off={tab !== "by hand" || undefined} inert={tab !== "by hand"}>
             <p><b>가상 PC</b><output>{pcs.length}</output><button type="button" aria-label="가상 PC 추가" title="가상 PC 추가" onClick={() => addPcs(1)}>+1</button><button type="button" aria-label="가상 PC 10대 추가" title="가상 PC 10대 추가" onClick={() => addPcs(MANY)}>+10</button></p>
             <p><b>가상 백업 카드</b><output>{jobs.length}</output><button type="button" aria-label="가상 백업 카드 5개 추가" title="가상 백업 카드 5개 추가" onClick={addCards}>+5</button></p>
-            <label className={look.toggle}><b>가상 PC 모두 연결</b><input type="checkbox" role="switch" checked={pcs.length > 0 && pcs.every((p) => p.online)} disabled={!pcs.length} onChange={(e) => connect(e.target.checked)} /></label>
+            <label className={look.toggle}><b>가상 PC 모두 연결</b><input type="checkbox" role="switch" checked={pcs.length > 0 && pcs.every((p) => p.online)} onChange={(e) => connect(e.target.checked)} /></label>
             <div className={styles.lines} role="group" aria-label="PC마다 연결">{pcs.map((p) => <label key={p.id} className={look.toggle}><b>{p.name}</b><input type="checkbox" role="switch" checked={p.online} onChange={(e) => connect(e.target.checked, p.id)} /></label>)}</div>
           </div>
         </div>
         <Choice name="가상 백업 결과" of={ENDS} now={ends} onPick={setEnds} />
-        <button type="button" className={styles.start} disabled={!jobs.length} onClick={runAll}><Sign of="run" />가상 백업 시작</button>
-        <button type="button" className={styles.clear} disabled={!pcs.length && !jobs.length} onClick={clear}><Sign of="remove" />가상 모두 삭제</button>
+        <button type="button" className={styles.start} {...block(!jobs.length && "시작할 가상 백업 없음")} onClick={runAll}><Sign of="run" />가상 백업 시작</button>
+        <button type="button" className={styles.clear} onClick={clear}><Sign of="remove" />가상 모두 삭제</button>
       </div>}
     </section>
   );

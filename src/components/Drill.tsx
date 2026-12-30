@@ -1,3 +1,4 @@
+import Guard from "./Guard";
 import { useContext, useRef, useState } from "react";
 import { MOST, START } from "@/lib/limits";
 import type { Job, JobView } from "@/lib/types";
@@ -51,10 +52,10 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       {said && <p className={styles.failed} role="alert">{said}</p>}
       <p>예상 필요 용량 <b>{need || "\u00a0"}</b></p>
-      <div className={styles.across} inert={!on} data-dim={!on}>
+      <Guard reason={!on && "자동 복원 훈련 꺼짐"}><div className={styles.across} data-dim={!on}>
         <label>훈련 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} /></label>
       </div>
-      <div inert={!on} data-dim={!on}><CheckField name="drillDir" text="훈련 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div>
+      <div data-dim={!on}><CheckField name="drillDir" text="훈련 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div></Guard>
     </Numbered>
   );
 }

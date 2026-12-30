@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
@@ -133,7 +134,7 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
           : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
         {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
         {main && may("admin") && <button type="button" onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
-        {allowDelete && main && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
+        {allowDelete && main && may("delete") && <button type="button" className={styles.drop} {...block((!!job.cancel || job.status === "queued") && "백업 중. 끝난 뒤 가능")} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
         {more}
         {said && <span>{said}</span>}
       </footer>

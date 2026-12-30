@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
 import { goes, type Rule, yearsAgo } from "@/lib/keep";
@@ -61,6 +62,7 @@ function Line({ by, list, jobs, parts, copies, busy, onBusy, onProblem, onDone }
   const change = (next: string) => { setAsks(null); setSaid(""); onProblem(""); setValue(next); };
 
   const press = async () => {
+    if (lacks) return;
     setStep("looks");
     setSaid("");
     onBusy(true);
@@ -73,6 +75,7 @@ function Line({ by, list, jobs, parts, copies, busy, onBusy, onProblem, onDone }
     setStep("");
   };
   const apply = async () => {
+    if (lacks) return;
     const { parts: its, rule } = asks!;
     let gone = 0, failed = 0;
     const why = new Set<string>();
@@ -107,7 +110,7 @@ function Line({ by, list, jobs, parts, copies, busy, onBusy, onProblem, onDone }
     setSaid([`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · "));
     onProblem([...why, ...told(its), ...skipped(sumOf(its, jobs))].join(" · "));
   };
-  const name = by === "years" ? "보관할 햇수" : "보관할 개수", off = busy || lacks;
+  const name = by === "years" ? "보관할 햇수" : "보관할 개수", off = busy;
   const count = <Count value={value} name={name} disabled={off || !!step} onChange={change} />;
   return (
     <div>
@@ -115,8 +118,8 @@ function Line({ by, list, jobs, parts, copies, busy, onBusy, onProblem, onDone }
       <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b>{now.size !== null && ` · ${bytes(now.size)}`}</> : NONE}</p>
       <div className={styles.acts}>{asks ? <>
         <button type="button" disabled={step === "goes"} onClick={() => setAsks(null)}>취소</button>
-        <button type="button" className={base.primary} disabled={step === "goes" || busy} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-      </> : <button type="button" className={styles.drop} disabled={off || !!step} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
+        <button type="button" className={base.primary} disabled={step === "goes" || busy} {...block(lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={styles.drop} disabled={off || !!step} {...block(lacks && "삭제 권한 없음")} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import type { JobView } from "@/lib/types";
@@ -49,6 +50,8 @@ function Turned({ turn: { job, at, state }, pc, day }: { turn: Turn; pc?: string
 
 // The queue of all backups, of every PC whatever is shown below: a line of the coming days at the top, and in a popup what comes after.
 export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onAll?: () => void; ready: number }) {
+  const none = ready ? "" : !jobs.length ? "등록된 백업 없음" : jobs.every((j) => j.draft) ? "설정에 빈칸이 있음"
+    : jobs.every((j) => j.status === "running" || j.status === "queued") ? "이미 백업 중이거나 차례를 기다리는 중" : `백업 카드 ${ready}개를 차례로 백업`;
   const [asks, setAsks] = useState(false); // before all of them begin
   const every = useRef<HTMLSpanElement>(null);
   const [now, setNow] = useState(Date.now);
@@ -91,8 +94,8 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
         <h2 id="queue-title">백업 일정</h2>
         {next && <p>다음 백업 <b>{`${dayName(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}</p>}
         {onAll && <span ref={every} className={styles.all}>
-          <button type="button" className={styles.size} disabled={!ready} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="run" />전체 지금 백업</button>
-          {asks && <Bubble frame={every} onClose={() => setAsks(false)}>
+          <button type="button" className={styles.size} {...block(none)} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="run" />전체 지금 백업</button>
+          {asks && ready > 0 && <Bubble frame={every} onClose={() => setAsks(false)}>
             <div className={form.sure}>
               <b>{`백업 카드 ${ready}개`}</b>
               <div>

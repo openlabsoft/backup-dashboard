@@ -1,3 +1,4 @@
+import { explain } from "./explain";
 import { useState } from "react";
 import { asksUser, EXTRAS, FIRST_EXTRAS, type Held as Kind, type Via, viaOf, viasOf } from "@/lib/held";
 import { MOST } from "@/lib/limits";
@@ -63,9 +64,9 @@ export default function Held({ job, type, onSource }: { job: Job; type: Kind; on
         <div className={styles.along} role="group" aria-label="함께 백업할 것">
           <b>함께 백업할 것</b>
           <div className={styles.ways}>
-            {type === "jenkins" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>설정, 작업, 플러그인, 비밀 키</b></span></label>}
-            {type === "teamcity" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>설정, 프로젝트, 데이터베이스, 플러그인</b></span></label>}
-            {type === "docker" && <label data-can="false"><input type="checkbox" checked disabled readOnly /><span><b>볼륨과 폴더, 컨테이너 설정</b></span></label>}
+            {type === "jenkins" && <label data-can="false"><input type="checkbox" checked readOnly onClick={(e) => explain(e.currentTarget, "항상 포함")} /><span><b>설정, 작업, 플러그인, 비밀 키</b></span></label>}
+            {type === "teamcity" && <label data-can="false"><input type="checkbox" checked readOnly onClick={(e) => explain(e.currentTarget, "항상 포함")} /><span><b>설정, 프로젝트, 데이터베이스, 플러그인</b></span></label>}
+            {type === "docker" && <label data-can="false"><input type="checkbox" checked readOnly onClick={(e) => explain(e.currentTarget, "항상 포함")} /><span><b>볼륨과 폴더, 컨테이너 설정</b></span></label>}
             {extras.map(({ id, name, big }) => <label key={id}><input type="checkbox" name="extras" value={id} checked={picked.includes(id)} onChange={(e) => setPicked(e.target.checked ? [...picked, id] : picked.filter((one) => one !== id))} /><span><b>{name}{big && <small>용량 클 수 있음</small>}</b></span></label>)}
           </div>
         </div>

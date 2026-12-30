@@ -1,3 +1,4 @@
+import { block, explain, missing } from "./explain";
 import { useState } from "react";
 import { LANGUAGES } from "@/i18n/languages";
 import { DAILY_PARTS, type DailySettings } from "@/lib/daily";
@@ -56,6 +57,8 @@ function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
   const save = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
+    const empty = [...form.querySelectorAll<HTMLInputElement>("input[required]")].find((field) => !field.value.trim());
+    if (empty) return missing(empty);
     void run(async () => {
       await call("PUT", way, Object.fromEntries(new FormData(form)));
       setChanged(false);
@@ -81,7 +84,7 @@ function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
       <div className={styles.heading}>
         <h3>{title}</h3>
         <label className={styles.toggle}>
-          <input type="checkbox" role="switch" aria-label={title} checked={on} disabled={!saved || busy} onChange={(e) => flip(e.target.checked)} />
+          <input type="checkbox" role="switch" aria-label={title} checked={on} disabled={busy} onChange={(e) => saved ? flip(e.target.checked) : explain(e.currentTarget, "저장 후 사용 가능")} />
           {on ? "켜짐" : "꺼짐"}
         </label>
       </div>
@@ -89,7 +92,7 @@ function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
       <div className={styles.connect}>
         <button type="submit" className={styles.primary} disabled={busy}>저장</button>
         {more}
-        <button type="button" disabled={busy || !saved || changed} title={changed ? "저장 후 사용 가능" : undefined} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
+        <button type="button" disabled={busy} {...block((!saved || changed) && "저장 후 사용 가능")} title={changed ? "저장 후 사용 가능" : undefined} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
         {saved && (sure
           ? <><button type="button" className={styles.danger} disabled={busy} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
           : <button type="button" className={styles.quiet} disabled={busy} onClick={() => setSure(true)}>설정 지우기</button>)}
@@ -135,13 +138,13 @@ function Settings({ view }: { view: NotifyView }) {
         {(Object.keys(NAMES) as WayName[]).map((w) => <button key={w} type="button" aria-pressed={part === w} onClick={() => setPart(w)}>{NAMES[w]}{view[w].on && <span aria-label="켜짐"> ✓</span>}</button>)}
       </div>
       <Way way="mail" hidden={part !== "mail"} title="메일 알림" on={mail.on} saved={!!mail.user}>
-        <Field name="user" text="보내는 메일 주소" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
-        <Field name="password" data-secret="" text="앱 비밀번호" example={mail.hasPassword ? "저장되어 있음" : ""} placeholder={mail.hasPassword ? "•".repeat(16) : undefined} className={styles.secret}><Source url={GOOGLE_PASSWORDS} of="앱 비밀번호" /></Field>
+        <Field required name="user" text="보내는 메일 주소" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
+        <Field required={!mail.hasPassword} name="password" data-secret="" text="앱 비밀번호" example={mail.hasPassword ? "저장되어 있음" : ""} placeholder={mail.hasPassword ? "•".repeat(16) : undefined} className={styles.secret}><Source url={GOOGLE_PASSWORDS} of="앱 비밀번호" /></Field>
         <Field name="to" text="받는 메일 주소" defaultValue={mail.to} inputMode="email" />
         <div hidden={gmail}><Field name="host" text="메일 서버" defaultValue={mail.host} /></div>
       </Way>
-      <Way way="kakao" hidden={part !== "kakao"} title="카카오톡 알림" on={kakao.on} saved={!!kakao.restKey} more={<><button type="button" disabled={!kakao.restKey} onClick={connect}>카카오 연결</button><span className={`${styles.dot} ${STATE[kakao.connection].tone}`}>{STATE[kakao.connection].text}</span></>}>
-        <Field name="restKey" text="REST API 키" defaultValue={kakao.restKey}><Source url={KAKAO_APPS} of="REST API 키" /></Field>
+      <Way way="kakao" hidden={part !== "kakao"} title="카카오톡 알림" on={kakao.on} saved={!!kakao.restKey} more={<><button type="button" {...block(!kakao.restKey && "저장 후 사용 가능")} onClick={connect}>카카오 연결</button><span className={`${styles.dot} ${STATE[kakao.connection].tone}`}>{STATE[kakao.connection].text}</span></>}>
+        <Field required name="restKey" text="REST API 키" defaultValue={kakao.restKey}><Source url={KAKAO_APPS} of="REST API 키" /></Field>
         <Field name="clientSecret" data-secret="" text="클라이언트 시크릿" example={kakao.hasSecret ? "저장되어 있음" : ""} placeholder={kakao.hasSecret ? "•".repeat(32) : undefined} className={styles.secret}><Source url={KAKAO_APPS} of="클라이언트 시크릿" /></Field>
         <div className={styles.field}>
           <Caption text="리다이렉트 URI" />
@@ -150,12 +153,12 @@ function Settings({ view }: { view: NotifyView }) {
         {note.text && note.at === kakao.connection && <p className={styles.soft} role="status">{note.text}</p>}
       </Way>
       <Way way="telegram" hidden={part !== "telegram"} title="텔레그램 알림" on={telegram.on} saved={telegram.hasToken}>
-        <Field name="token" data-secret="" text="봇 토큰" example={telegram.hasToken ? "저장되어 있음" : ""} placeholder={telegram.hasToken ? "•".repeat(35) : undefined} className={styles.secret}><Source url="https://t.me/BotFather" of="봇 토큰" /></Field>
+        <Field required={!telegram.hasToken} name="token" data-secret="" text="봇 토큰" example={telegram.hasToken ? "저장되어 있음" : ""} placeholder={telegram.hasToken ? "•".repeat(35) : undefined} className={styles.secret}><Source url="https://t.me/BotFather" of="봇 토큰" /></Field>
         <Field key={telegram.chat} name="chat" text="대화방 번호" defaultValue={telegram.chat} />
       </Way>
       {(Object.keys(HOOKS) as HookName[]).map((w) => (
         <Way key={w} way={w} hidden={part !== w} title={`${MARK[w]} 알림`} on={view[w].on} saved={view[w].hasUrl}>
-          <Field name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음" : ""} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w] && <Source url={HOOKS[w]} of="웹훅 주소" />}</Field>
+          <Field required={!view[w].hasUrl} name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음" : ""} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w] && <Source url={HOOKS[w]} of="웹훅 주소" />}</Field>
         </Way>
       ))}
     </>
@@ -184,12 +187,12 @@ function DailyReport({ view }: { view: NotifyView }) {
       </div>
       <fieldset className={look.parts}>
         <legend>받을 곳</legend>
-        {(Object.keys(NAMES) as WayName[]).map((w) => <label key={w} data-off={!isSet(view, w) || undefined}><input type="checkbox" checked={ways.includes(w)} disabled={!isSet(view, w)} onChange={(e) => save({ ways: e.target.checked ? [...ways, w] : ways.filter((one) => one !== w) })} />{NAMES[w]}</label>)}
+        {(Object.keys(NAMES) as WayName[]).map((w) => <label key={w} data-off={!isSet(view, w) || undefined}><input type="checkbox" checked={ways.includes(w)} onChange={(e) => !isSet(view, w) ? explain(e.currentTarget, "설정 필요") : save({ ways: e.target.checked ? [...ways, w] : ways.filter((one) => one !== w) })} />{NAMES[w]}</label>)}
       </fieldset>
       <fieldset className={look.parts}>
         <legend>넣을 내용</legend>
-        <label><input type="checkbox" checked disabled />성공, 실패 개수</label>
-        <label><input type="checkbox" checked disabled />남은 용량</label>
+        <label><input type="checkbox" checked readOnly onClick={(e) => explain(e.currentTarget, "항상 포함")} />성공, 실패 개수</label>
+        <label><input type="checkbox" checked readOnly onClick={(e) => explain(e.currentTarget, "항상 포함")} />남은 용량</label>
         {DAILY_PARTS.map(([id, name]) => <label key={id}><input type="checkbox" checked={parts.includes(id)} onChange={(e) => save({ parts: e.target.checked ? [...parts, id] : parts.filter((p) => p !== id) })} />{name}</label>)}
       </fieldset>
       <p className={styles.failed} role="alert">{said || "\u00a0"}</p>

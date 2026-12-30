@@ -1,3 +1,4 @@
+import { missing } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import { type Place, titleOf } from "@/lib/places";
 import type { JobView } from "@/lib/types";
@@ -26,6 +27,9 @@ export default function Move({ job, place, onClose }: { job: JobView; place: Pla
   useEffect(() => { const before = visited(); visit(job.pc); return () => visit(before); }, [job.pc]);
   async function go(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || under) return;
+    const field = form.current!.querySelector<HTMLInputElement>("[name=newDest]");
+    if (!field?.value.trim()) return missing(field);
     setBusy(true);
     setSaid(null);
     try {

@@ -1,3 +1,4 @@
+import { explain, missing } from "./explain";
 import { useContext, useRef, useState } from "react";
 import { folderFor, storeSub } from "@/lib/places";
 import type { Job, JobView, RoomView, Store } from "@/lib/types";
@@ -45,9 +46,9 @@ export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job;
   return (
     <>
       <label>공용 저장소
-        <select name={name} value={depot ? id : ""} onChange={(e) => onPick(e.target.value)}>
+        <select name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
           <option value="">{depots.length ? "저장소 선택" : "등록된 공용 저장소 없음"}</option>
-          {depots.map((d) => <option key={d.id} value={d.id} disabled={!!why(d) && d.id !== id}>{[d.title, kindOf(d), whereIs(d), why(d)].filter(Boolean).join(" · ")}</option>)}
+          {depots.map((d) => <option key={d.id} value={d.id}>{[d.title, kindOf(d), whereIs(d), why(d)].filter(Boolean).join(" · ")}</option>)}
         </select>
       </label>
       <div className={look.goes}>
@@ -61,11 +62,14 @@ export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job;
 // Makes a store for all out of a place of this backup, in the list for places or in the one for copies. Nothing moves. `called`: what the place is called now, to start with; there: a store that was there for this folder already.
 export function Give({ job, called, what, onDone }: { job: Job; called: string; what: { place: string } | { store: string }; onDone: (id: string, there?: string) => void }) {
   const keep = useContext(Keep);
+  const input = useRef<HTMLInputElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [name, setName] = useState<string | null>(null); // while it is asked for
   const [said, setSaid] = useState(""), [busy, setBusy] = useState(false);
   if (!may("admin")) return null;
   async function go() {
+    if (busy) return;
+    if (!name?.trim()) return missing(input.current);
     setBusy(true);
     setSaid("");
     try {
@@ -84,9 +88,9 @@ export function Give({ job, called, what, onDone }: { job: Job; called: string; 
       <button type="button" disabled={busy} aria-expanded={name !== null} onClick={() => { setSaid(""); setName(name === null ? called : null); }}><Sign of="add" />{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</button>
       {name !== null && <Bubble frame={frame} onClose={() => { if (!busy) setName(null); }}><div className={`${styles.sure} ${look.naming}`}>
         <b>{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</b>
-        <label>저장소 이름<input autoFocus value={name} maxLength={40} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => { setSaid(""); setName(e.target.value); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; e.preventDefault(); if (name.trim()) void go(); }} /></label>
+        <label>저장소 이름<input ref={input} autoFocus value={name} maxLength={40} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => { setSaid(""); setName(e.target.value); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; e.preventDefault(); void go(); }} /></label>
         <p className={styles.failed} role="status">{said || "\u00a0"}</p>
-        <div><button type="button" disabled={busy} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} disabled={busy || !name.trim()} onClick={() => void go()}>등록</button></div>
+        <div><button type="button" disabled={busy} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} disabled={busy} onClick={() => void go()}>등록</button></div>
       </div></Bubble>}
     </div>
   );

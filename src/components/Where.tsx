@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useEffect, useState } from "react";
 import { type Place as Spot, placesOf, titleOf } from "@/lib/places";
 import { isAway } from "@/lib/held";
@@ -65,7 +66,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
           <dd><div className={styles.address}><span data-keep title={storeFolder(job, store)}>{storeFolder(job, store)}</span></div><Meter room={job.rooms?.[`store ${store.id}`]} /></dd>
           {may("edit") && (
             <div className={styles.set}>
-              <button type="button" aria-haspopup="dialog" disabled={!job.log.some((e) => e.ok)} onClick={() => setCopying(store.id)}><Sign of="copy" />파일 복사</button>
+              <button type="button" aria-haspopup="dialog" {...block(!job.log.some((e) => e.ok) && "성공한 백업 없음")} onClick={() => setCopying(store.id)}><Sign of="copy" />파일 복사</button>
               {opens(job) && <button type="button" onClick={() => onOpen("store", storeFolder(job, store))}><Sign of="folder" />열기</button>}
             </div>
           )}

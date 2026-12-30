@@ -61,7 +61,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   const title = running ? [tr(name ?? ""), pc && `[${tr(pc)}]`, tr(what)].filter(Boolean).join(" · ") : what;
   return (
     <div className={styles.recent} ref={box}>
-      <button type="button" className={styles.activity} data-running={running ? true : undefined} title={title} aria-expanded={open} disabled={!last} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
+      <button type="button" className={styles.activity} data-running={running ? true : undefined} title={title} aria-expanded={open} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
         {running ? <>
           <span className={styles.lit}>백업 중</span>
           <span className={styles.details}>
@@ -78,6 +78,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
       </button>
       {open && (
         <ul className={styles.acts} onScroll={low}>
+          {!all.length && <li>활동 없음</li>}
           {all.map((act) => (
             <li key={act.id}>
               <span className={`${styles.dot} ${styles[act.tone]}`} />

@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
 import { DAILY_PARTS, dailyWords, dayBegin as begin, figuresOf, type Need, type Space, verdictOf } from "@/lib/daily";
@@ -114,7 +115,7 @@ function Look({ day, ways, onClose }: { day: string; ways: string[]; onClose: ()
       <div className={styles.look} aria-busy={!words}>
         <section><h3>카카오톡</h3><pre data-keep>{words?.short ?? NONE}</pre></section>
         <section><h3>메일, 슬랙, 디스코드, 텔레그램, 팀즈, 웹훅</h3><pre data-keep>{words?.long ?? NONE}</pre></section>
-        <footer><p className={said?.good ? shared.ok : shared.failed} role="status">{said?.text ?? NONE}</p><span>{ways.length ? ways.join(", ") : NONE}</span><button type="button" className={shared.primary} disabled={!ways.length || !words || busy} title={ways.length ? undefined : "받을 곳 없음"} onClick={() => void send()}><Steady of={["지금 보내기", "보내는 중"]} now={busy ? "보내는 중" : "지금 보내기"} /></button></footer>
+        <footer><p className={said?.good ? shared.ok : shared.failed} role="status">{said?.text ?? NONE}</p><span>{ways.length ? ways.join(", ") : NONE}</span><button type="button" className={shared.primary} disabled={busy} {...block(!ways.length ? "받을 곳 없음" : !words && "불러오는 중")} title={ways.length ? undefined : "받을 곳 없음"} onClick={() => void send()}><Steady of={["지금 보내기", "보내는 중"]} now={busy ? "보내는 중" : "지금 보내기"} /></button></footer>
       </div>
     </Popup>
   );
@@ -176,9 +177,9 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
       <section className={styles.sheet} aria-labelledby="daily-title">
         <div className={styles.bar}>
           <div className={styles.days}>
-            <button type="button" aria-label="전날" title="전날" disabled={want <= first} onClick={() => go(begin(want, -1))}><i data-to="back"><Sign of="down" /></i></button>
+            <button type="button" aria-label="전날" title="전날" onClick={() => go(begin(want, -1))}><i data-to="back"><Sign of="down" /></i></button>
             <input type="date" aria-label="날짜" value={forInput(want)} min={forInput(first)} max={forInput(today)} onChange={(e) => { const [y, m, d] = e.target.value.split("-").map(Number); go(new Date(y, m - 1, d).getTime()); }} />
-            <button type="button" aria-label="다음 날" title="다음 날" disabled={want >= today} onClick={() => go(begin(want, 1))}><i data-to="on"><Sign of="down" /></i></button>
+            <button type="button" aria-label="다음 날" title="다음 날" onClick={() => go(begin(want, 1))}><i data-to="on"><Sign of="down" /></i></button>
           </div>
           <div className={styles.pick}>
             <button type="button" aria-pressed={want === yesterday} onClick={() => go(yesterday)}>어제</button>
@@ -186,9 +187,9 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
           </div>
           <div className={styles.act}>
             {settings && <button type="button" aria-haspopup="dialog" title={["알림 설정", settings.on ? "켜짐" : "꺼짐", ways.join(", "), settings.skip ? "아무 일 없는 날 건너뜀" : ""].filter(Boolean).join(" · ")} onClick={() => setOpen("notify")}><Sign of="bell" /><span>매일 받기</span><b data-on={settings.on || undefined}>{settings.on ? clock(settings.time) : "꺼짐"}</b></button>}
-            {settings && <button type="button" disabled={!ready} aria-haspopup="dialog" onClick={() => setOpen("look")}>미리 보기</button>}
-            <button type="button" disabled={!ready} onClick={() => void copy(words()).then((good) => setSaid(good ? "복사 완료" : "복사 실패"))}><Sign of="copy" /><Steady of={["글로 복사", "복사 완료", "복사 실패"]} now={said || "글로 복사"} /></button>
-            <button type="button" disabled={!ready} aria-label="인쇄, PDF" title="인쇄, PDF" onClick={() => window.print()}><Printer /></button>
+            {settings && <button type="button" {...block(!ready && "불러오는 중")} aria-haspopup="dialog" onClick={() => setOpen("look")}>미리 보기</button>}
+            <button type="button" {...block(!ready && "불러오는 중")} onClick={() => void copy(words()).then((good) => setSaid(good ? "복사 완료" : "복사 실패"))}><Sign of="copy" /><Steady of={["글로 복사", "복사 완료", "복사 실패"]} now={said || "글로 복사"} /></button>
+            <button type="button" {...block(!ready && "불러오는 중")} aria-label="인쇄, PDF" title="인쇄, PDF" onClick={() => window.print()}><Printer /></button>
           </div>
         </div>
         <div className={styles.head} data-tone={ready ? tone : "none"}>

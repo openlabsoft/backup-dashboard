@@ -1,3 +1,4 @@
+import { explain } from "./explain";
 import type { Job, JobType } from "@/lib/types";
 import styles from "./Backups.module.css";
 
@@ -40,7 +41,7 @@ export function formName({ type, method }: Pick<Job, "type" | "method">) {
 type CardProps = { group: string; value?: string; name: string; checked: boolean; can: boolean; best?: boolean; onPick: () => void };
 export const Card = ({ group, value, name, checked, can, best: suggested, onPick }: CardProps) => (
   <label data-can={can}>
-    <input type="radio" name={group} value={value} checked={checked} disabled={!can} onChange={onPick} />
+    <input type="radio" name={group} value={value} checked={checked} onChange={(e) => can ? onPick() : explain(e.currentTarget, "지원 안 함")} />
     <span><b>{name}{suggested && <em>권장</em>}{!can && <small>지원 안 함</small>}</b></span>
   </label>
 );

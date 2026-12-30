@@ -27,7 +27,7 @@ export default function Also({ saved, source, configFile }: { saved: string[]; s
     <div className={styles.ignored}>
       <label htmlFor="also-folder">{`추가할 폴더 (${all.length}개)`}</label>
       {/* One that is added already stays in its place, dimmed, so that nothing moves. */}
-      <p className={styles.often}><span>설정 파일에서 찾은 폴더</span>{found.map((one) => { const used = all.some((a) => same(a, one)); return <button key={one} type="button" className={used ? styles.dim : undefined} disabled={used} onClick={() => add(one)}><span data-keep>+ {one}</span></button>; })}</p>
+      <p className={styles.often}><span>설정 파일에서 찾은 폴더</span>{found.map((one) => { const used = all.some((a) => same(a, one)); return <button key={one} type="button" className={used ? styles.dim : undefined} onClick={() => { if (!used) add(one); }}><span data-keep>+ {one}</span></button>; })}</p>
       <span className={styles.plus}>
         <input id="also-folder" ref={box} value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
           if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -35,7 +35,7 @@ export default function Also({ saved, source, configFile }: { saved: string[]; s
           add(typed);
         }} />
         <button type="button" onClick={() => setPicking(true)}>찾아보기</button>
-        <button type="button" disabled={!typed.trim()} onClick={() => { add(typed); box.current?.focus(); }}>+ 추가</button>
+        <button type="button" onClick={() => { add(typed); box.current?.focus(); }}>+ 추가</button>
       </span>
       {!!all.length && <ul>{all.map((one) => <li key={one}><span data-keep>{one}</span><button type="button" aria-label={`${one} 빼기`} title="빼기" onClick={() => setAll(all.filter((o) => o !== one))}><Sign of="close" /></button></li>)}</ul>}
       {picking && <Browse title="추가할 폴더" start={typed.trim() || source} files={false} onClose={() => setPicking(false)} onPick={(at) => { add(at); setPicking(false); }} />}

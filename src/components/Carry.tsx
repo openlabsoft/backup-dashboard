@@ -1,3 +1,4 @@
+import { block, explain } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
@@ -57,21 +58,21 @@ export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: 
     }
   };
   const stop = () => { ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSaid(e.message)); };
-  const now = under && job.copying && !job.copying.ended ? job.copying : undefined, share = now?.share ?? 0, locked = under || !!over?.good;
+  const now = under && job.copying && !job.copying.ended ? job.copying : undefined, share = now?.share ?? 0;
   const text = said || (under ? (now?.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? (way ? no(way) : ""));
-  const button = (one: Way) => <button type="button" className={one === (way || "copy") ? base.primary : undefined} disabled={!store || !!no(one) || locked} title={no(one) || undefined} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
+  const button = (one: Way) => <button type="button" className={one === (way || "copy") ? base.primary : undefined} disabled={under} {...block(over?.good ? over.text || "완료" : no(one) || (!store && (free.length ? "저장소 선택" : "놓을 수 있는 저장소 없음")))} title={no(one) || undefined} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
   return (
     <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>
         <div className={styles.which}><Tiny of={egg.shapes[0]} /><b title={egg.name}>{egg.name}</b><small>{[nameOf(job), pc, egg.at && time(egg.at), typeof egg.size === "number" && bytes(egg.size)].filter(Boolean).join(" · ")}</small></div>
-        <fieldset disabled={locked}>
+        <fieldset disabled={under}>
           <legend>복사 저장소</legend>
           <div className={styles.list}>
-            {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" disabled={!!s.off} checked={store?.id === s.id} onChange={() => { setPicked(s.id); setSaid(""); }} /><Mark size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
+            {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" checked={store?.id === s.id} onChange={(e) => { if (s.off) return explain(e.currentTarget, s.off); setPicked(s.id); setSaid(""); }} /><Mark size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
             {!stores.length && <p>등록된 복사 저장소 없음</p>}
           </div>
         </fieldset>
-        {moves && able.length > 1 && <fieldset disabled={locked}>
+        {moves && able.length > 1 && <fieldset disabled={under}>
           <legend>옮길 원본</legend>
           <div className={styles.list}>
             {able.map((s) => <label key={s.id}><input type="radio" name="from" checked={from("move")?.id === s.id} onChange={() => setPlace(s.id)} /><Mark drive={s.drive} size={18} /><b>{s.name}</b><span>{s.copy ? "복사본" : "\u00a0"}</span></label>)}

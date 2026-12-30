@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
 import type { Listed, Preview } from "@/lib/retention";
@@ -31,10 +32,10 @@ export function Count({ value, name, disabled, onChange, validateOnSubmit = fals
   const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(max, next))));
   return (
     <span className={styles.count} data-off={disabled || undefined}>
-      <button type="button" aria-label="하나 적게" disabled={disabled || now <= 1} onClick={() => to(now - 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+      <button type="button" aria-label="하나 적게" disabled={disabled} onClick={() => to(now - 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>
       <input type="text" inputMode="numeric" maxLength={validateOnSubmit ? undefined : 3} aria-label={name} aria-invalid={error ? true : undefined} aria-describedby={error} value={value} disabled={disabled} onFocus={(e) => e.target.select()} onChange={(e) => onChange(validateOnSubmit ? e.target.value : e.target.value.replace(/\D/g, ""))} onBlur={validateOnSubmit ? undefined : () => to(now)}
         onKeyDown={(e) => { const step = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0; if (step) { e.preventDefault(); to(now + step); } }} />
-      <button type="button" aria-label="하나 많게" disabled={disabled || now >= max} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+      <button type="button" aria-label="하나 많게" disabled={disabled} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
     </span>
   );
 }
@@ -66,6 +67,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
   const nameOf = (pc: PcView, text: string) => (several ? `${pc.name || "이 PC"}: ${text}` : text);
 
   const press = async () => {
+    if (lacks) return;
     setStep("looks");
     setTold({ key: "", text: "" });
     onProblem("");
@@ -89,6 +91,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
     if (sum.files) setAsked({ key, parts, sum }); else setTold({ key, text: "지울 파일 없음" });
   };
   const apply = async () => {
+    if (lacks) return;
     const { parts } = asks!;
     let gone = 0, failed = 0;
     const why = new Set<string>();
@@ -122,7 +125,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
   };
   const change = (next: string) => { onProblem(""); setTold({ key: "", text: "" }); setValue(next); };
   const done = told.key === DONE && !asks ? told.text : "", copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
-  const count = <Count value={value} name={`${title} 보관할 개수`} disabled={busy || lacks || !!step} onChange={change} />;
+  const count = <Count value={value} name={`${title} 보관할 개수`} disabled={busy || !!step} onChange={change} />;
   return (
     <div>
       <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
@@ -130,8 +133,8 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
       <p className={look.sum} role="status">{done || said ? <b>{done || said}</b> : loaded ? <><b>{`${n(sum.files)}개`}</b>{sum.size !== null && ` · ${bytes(sum.size)}`}</> : NONE}</p>
       <div className={look.acts}>{asks ? <>
         <button type="button" disabled={step === "goes"} onClick={() => setAsked(null)}>취소</button>
-        <button type="button" className={base.primary} disabled={step === "goes" || busy} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-      </> : <button type="button" className={look.drop} disabled={busy || lacks || !!step} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
+        <button type="button" className={base.primary} disabled={step === "goes" || busy} {...block(lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={look.drop} disabled={busy || !!step} {...block(lacks && "삭제 권한 없음")} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { memo, useCallback, useEffect, useState } from "react";
 import type { CardView, DisksView, KeptView, PlaceView, SpotView } from "@/lib/disks";
 import type { JobView, PcView } from "@/lib/types";
@@ -68,7 +69,7 @@ function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
         <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">가장 최근</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
       </span>
       <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
-      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} title={file.no} disabled={!!file.no || file.state === "looks"} onClick={onDrop}><Sign of="remove" />삭제</button>}
+      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} title={file.no} {...block(file.no || (file.state === "looks" && "확인 중"))} onClick={onDrop}><Sign of="remove" />삭제</button>}
     </li>
   );
 }
@@ -100,7 +101,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
-      {uses.length > 0 && view.kept && <div className={styles.sum}><span>백업 파일<b>{`${count}개`}</b></span>{hidden && <em title={uses.find((u) => u.place.problem)!.place.problem}>목록 확인 불가</em>}<Arrow open={whole} off={!openable.length} name="백업 파일" onTurn={() => setOpen(whole ? open.filter((k) => !keys.includes(k)) : [...new Set([...open, ...openable])])} /></div>}
+      {uses.length > 0 && view.kept && <div className={styles.sum}><span>백업 파일<b>{`${count}개`}</b></span>{hidden && <em title={uses.find((u) => u.place.problem)!.place.problem}>목록 확인 불가</em>}<Arrow open={whole} off={!openable.length && (hidden ? "목록 확인 불가" : "백업 파일 없음")} name="백업 파일" onTurn={() => setOpen(whole ? open.filter((k) => !keys.includes(k)) : [...new Set([...open, ...openable])])} /></div>}
       {uses.length + others.length > 0 && (
         <ul>
           {uses.map(({ card, place }) => {

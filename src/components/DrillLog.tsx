@@ -1,3 +1,4 @@
+import { block, explain } from "./explain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
@@ -136,6 +137,7 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
   const go = (what: () => Promise<void>) => { setSure(false); setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
   const change = (what: () => void) => { begins.current = false; setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || known?.problem || (lacks ? "훈련 폴더의 빈 용량이 모자람" : "");
+  const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || known?.problem || (lacks ? "훈련 폴더의 빈 용량이 모자람" : !known && "확인 중"));
   const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
   const press = () => { if (live || waits) go(onStop); else if (done) change(() => {}); else setSure(!sure); };
   const facts: [string, string][] = done
@@ -154,7 +156,7 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
             cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j), reason: cannot(j) }))}
             onPick={(next) => change(() => { setFile(""); onPick(next); })} />
         </label>
-        <label><small>백업 파일</small><select value={file} disabled={!!live || waits || !ready?.files.length} onChange={(e) => change(() => setFile(e.target.value))}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join(" · ")}</option>)}</select></label>
+        <label><small>백업 파일</small><select value={file} onClick={(e) => { if (live || waits || !ready?.files.length) explain(e.currentTarget, live ? "훈련 중" : waits ? "대기 중" : why || ready?.problem || (ready ? "백업 파일 없음" : "확인 중")); }} onChange={(e) => { if (!live && !waits && ready?.files.length) change(() => setFile(e.target.value)); }}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join(" · ")}</option>)}</select></label>
         <div><small>저장 위치</small><p title={where}>{where || NONE}</p></div>
       </div>
       <div className={styles.body}>
@@ -166,13 +168,13 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
           <dl style={{ "--n": facts.length } as React.CSSProperties}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd title={value}>{value || NONE}</dd></div>)}</dl>
         </div>
         <div className={styles.press}>
-          <button type="button" className={live || waits ? undefined : styles.big} disabled={busy || !job || !may("edit") || (idle && (!known || !!why || !!known.problem || lacks))} aria-expanded={sure} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
-          <button type="button" className={styles.tell} data-off={!done || undefined} disabled={!done} onClick={() => done && onTell(done.id)}>기록 자세히</button>
+          <button type="button" className={live || waits ? undefined : styles.big} disabled={busy} {...block(reason)} aria-expanded={sure} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
+          <button type="button" className={styles.tell} {...block(!done && (live ? "훈련 중" : waits ? "대기 중" : "없음"))} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
       <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
       <p className={styles.said} role="status" data-bad={!!problem || (done && done.result !== "ok") || undefined}>{problem || (waits ? "대기 중" : done ? done.message || "확인 완료" : job && idle && !job.drill ? "자동 복원 훈련 꺼짐" : NONE)}</p>
-      {sure && known && <Bubble frame={frame} onClose={() => setSure(false)}>
+      {sure && known && !reason && <Bubble frame={frame} onClose={() => setSure(false)}>
         <div className={shared.sure}>
           <b>지금 훈련</b>
           {known.need !== undefined && <p>필요한 용량 <b>{known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`}</b></p>}
@@ -220,7 +222,7 @@ function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { 
       {may("edit") && <span className={styles.acts} onKeyDown={(e) => { if (e.key === "Escape") setSure(false); }}>
         {sure
           ? <><button key="no" type="button" autoFocus onClick={() => setSure(false)}>취소</button><button key="yes" type="button" className={styles.yes} onClick={(e) => { if (e.detail < 2) remove(); /* not the second half of a double click */ }}>확인</button></>
-          : <><button key="now" type="button" disabled={busy || !!why} title={why || undefined} onClick={onPick}>지금 훈련</button><button key="off" type="button" disabled={busy || !(job.drill || job.drilling || waits || left !== undefined)} aria-label={`${nameOf(job)} 복원 훈련 제거`} onClick={() => { setSaid(""); setSure(true); }}>제거</button></>}
+          : <><button key="now" type="button" disabled={busy} {...block(why)} title={why || undefined} onClick={onPick}>지금 훈련</button><button key="off" type="button" disabled={busy} {...block(!(job.drill || job.drilling || waits || left !== undefined) && "자동 복원 훈련 꺼짐")} aria-label={`${nameOf(job)} 복원 훈련 제거`} onClick={() => { setSaid(""); setSure(true); }}>제거</button></>}
       </span>}
     </li>
   );

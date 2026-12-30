@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { placesOf } from "@/lib/places";
@@ -22,7 +23,7 @@ export function Ends({ job, place, className }: { job: Pick<JobView, "id" | "des
   const [next] = all.filter(({ id, drive }) => (!place || id === place) && drive?.ends && drive.connection === "ok").sort((a, b) => Date.parse(a.drive!.ends!) - Date.parse(b.drive!.ends!));
   return (
     <>
-      {next && <button type="button" className={className} aria-haspopup="dialog" disabled={!may("edit")} onClick={() => setOpen(next.id)}>{`구글 드라이브 API 연결 ${daysLeft(next.drive!.ends!)}일 뒤 끊김`}{may("edit") && <b>해결하러 가기</b>}</button>}
+      {next && <button type="button" className={className} aria-haspopup="dialog" {...block(!may("edit") && "권한 없음")} onClick={() => setOpen(next.id)}>{`구글 드라이브 API 연결 ${daysLeft(next.drive!.ends!)}일 뒤 끊김`}{may("edit") && <b>해결하러 가기</b>}</button>}
       {open && createPortal(<Popup title="구글 드라이브 API 7일 끊김 해결" sign="help" kept onClose={() => setOpen(null)}><Renew job={job.id} place={open} drive={all.find(({ id }) => id === open)?.drive} onDone={() => setOpen(null)} /></Popup>, document.querySelector(`.${styles.main}`) ?? document.body)}
     </>
   );

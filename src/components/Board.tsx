@@ -1,4 +1,5 @@
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { block } from "./explain";
 import { language } from "@/i18n";
 import { FIXED } from "@/lib/fixed";
 import { placesOf } from "@/lib/places";
@@ -310,7 +311,7 @@ export default function Board({ list, jobs }: { list: PcView[]; jobs: JobView[] 
     const { key, pc, job, why } = it;
     return (
       <Line key={key} it={it} why={(job && it.again && said[job.id]) || why} pc={job && !several ? undefined : pcName(pc)}>
-        {it.again && job && may("edit") && <button type="button" className={look.again} disabled={isBusy(job)} onClick={() => again(job, it)}>{isBusy(job) ? state(job) : <><Sign of="run" />지금 백업</>}</button>}
+        {it.again && job && may("edit") && <button type="button" className={look.again} {...block(isBusy(job) && "이미 백업 중이거나 차례를 기다리는 중")} onClick={() => again(job, it)}>{isBusy(job) ? state(job) : <><Sign of="run" />지금 백업</>}</button>}
       </Line>
     );
   };

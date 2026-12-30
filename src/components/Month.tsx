@@ -141,7 +141,6 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
   const go = (to: number) => { setOpen(null); setAway(to); };
   const turn = (to: "month" | "year") => { setOpen(null); setMode(to); };
   const step = mode === "month" ? 1 : 12;
-  const isNow = mode === "month" ? !away : year === thisYear;
   const [back, on] = mode === "month" ? ["이전 달", "다음 달"] : ["이전 해", "다음 해"];
   const label = (one: One) => [hour(one.at), nameOf(one.job), pcOf?.(one.job), WORD[one.state]].filter(Boolean).join(" ");
   const chip = (one: One) => <><i aria-hidden="true"><Icon type={one.job.type} /></i><time>{hour(one.at)}</time><span>{nameOf(one.job)}</span><em aria-hidden="true">{MARK[one.state]}</em></>;
@@ -164,7 +163,7 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
           <div className={styles.modes} role="group" aria-label="달력 보기">{MODES.map(([id, name]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => turn(id)}>{name}</button>)}</div>
           <div className={styles.move}>
             <button type="button" aria-label={back} title={back} onClick={() => go(away - step)}>‹</button>
-            <button type="button" disabled={isNow} onClick={() => go(0)}>오늘</button>
+            <button type="button" onClick={() => go(0)}>오늘</button>
             <button type="button" aria-label={on} title={on} onClick={() => go(away + step)}>›</button>
           </div>
           <h2 id="month-title">{month.toLocaleDateString(language, mode === "month" ? { year: "numeric", month: "long" } : { year: "numeric" })}</h2>

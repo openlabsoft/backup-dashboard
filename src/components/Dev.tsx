@@ -1,3 +1,4 @@
+import { explain } from "./explain";
 import { useEffect, useState } from "react";
 import { FIXED as F } from "@/lib/fixed";
 import { ask } from "./ask";
@@ -17,7 +18,7 @@ export default function Dev() {
     <div className={styles.group}>
       <div className={styles.heading}>
         <h3>개발 모드</h3>
-        <label className={styles.toggle}><input type="checkbox" role="switch" checked={!!on} disabled={on === null} onChange={(e) => change(e.target.checked)} aria-label="개발 모드" />{on ? "켜짐" : "꺼짐"}</label>
+        <label className={styles.toggle}><input type="checkbox" role="switch" checked={!!on} onChange={(e) => on === null ? explain(e.currentTarget, wrong || "확인 중") : change(e.target.checked)} aria-label="개발 모드" />{on ? "켜짐" : "꺼짐"}</label>
       </div>
       <dl className={look.rows}>
         {([

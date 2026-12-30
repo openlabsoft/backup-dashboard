@@ -1,3 +1,4 @@
+import { explain } from "./explain";
 import { useEffect, useState } from "react";
 import type { ReachView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -33,7 +34,7 @@ function Others() {
       <div className={styles.heading}>
         <h3>다른 PC나 폰에서도 열기</h3>
         <label className={styles.toggle} aria-live="polite">
-          <input type="checkbox" role="switch" checked={!!view?.open} disabled={!view || busy || !me.here} onChange={(e) => void flip(e.target.checked)} />
+          <input type="checkbox" role="switch" checked={!!view?.open} disabled={busy} onChange={(e) => !me.here ? explain(e.currentTarget, "대시보드가 켜진 PC에서만 변경 가능") : !view ? explain(e.currentTarget, "확인 중") : void flip(e.target.checked)} />
           {view?.open ? "열려 있음" : "이 PC에서만"}
         </label>
       </div>
