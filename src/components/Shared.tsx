@@ -1,27 +1,40 @@
 import { useContext, useRef, useState } from "react";
 import { folderFor, storeSub } from "@/lib/places";
-import type { Job, JobView, Store } from "@/lib/types";
+import type { Job, JobView, RoomView, Store } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
 import { canTake, join, kindOf, useDepots, whereIs } from "./depots";
+import { bytes } from "./format";
 import { Sign } from "./Icon";
 import { Keep } from "./keep";
 import { at, may } from "./me";
 import Meter from "./Meter";
+import part from "./Part.module.css";
 import { resize } from "./resize";
 import look from "./StoreTab.module.css";
 
-const WAYS = [[true, "공용", "공용 저장소 설정 탭에 등록한 저장소에서 선택"], [false, "개별", "여기서 직접 입력. 이 백업만 사용"]] as const;
+const WAYS = [[false, "개별 저장소", "여기서 직접 입력. 이 백업만 사용"], [true, "공용 저장소", "공용 저장소 설정 탭에 등록한 저장소에서 선택"]] as const;
 
-// Whether a place is taken from the stores that all backups can use, or belongs to this backup alone.
+// Whether a place belongs to this backup alone or is taken from the stores that all backups can use. It stands in the title line of the place. What was typed or chosen for the other one stays.
 export function Whose({ share, name, onShare }: { share: boolean; name: string; onShare: (share: boolean) => void }) {
   return (
-    <div className={look.whose} role="radiogroup" aria-label="공용 또는 개별">
-      {WAYS.map(([is, word, about]) => <label key={word}><input type="radio" checked={share === is} onChange={(e) => resize(e.currentTarget, () => onShare(is))} /><span><b>{word}</b>{about}</span></label>)}
+    <div className={part.whose} role="radiogroup" aria-label="개별 또는 공용">
+      {WAYS.map(([is, word, about]) => <label key={word} title={about}><input type="radio" checked={share === is} onChange={(e) => swap(e.currentTarget, () => onShare(is))} />{word}</label>)}
       <input type="hidden" name={name} value={share ? "yes" : "no"} />
     </div>
   );
+}
+// Both halves are there all the time, and one of them is seen. The box grows or shrinks to what the other one needs.
+export const Either = ({ share, own, shared }: { share: boolean; own: React.ReactNode; shared: React.ReactNode }) => <><i hidden data-held /><div><div className={styles.fields} hidden={share}>{own}</div><div className={styles.fields} hidden={!share}>{shared}</div></div></>;
+export function swap(at: Element, change: () => void) {
+  const part = at.closest<HTMLElement>("section"), held = part?.querySelector<HTMLElement>("[data-held]");
+  if (held && !part!.hasAttribute("data-shut")) resize(held, change);
+  else change();
+}
+// What the title line of a place says while it is folded.
+export function Lies({ at, room }: { at?: string; room?: RoomView }) {
+  return <>{at && <span data-keep title={at}>{at}</span>}{!!room?.total && <b>{`남은 용량 ${bytes(room.free!)}`}</b>}</>;
 }
 
 // Which of them. `copy`: for copies made by hand, which go only to folders. `now`: the folder it has there already.
@@ -58,7 +71,7 @@ export function Give({ job, called, what, onDone }: { job: Job; called: string; 
     try {
       await keep();
       const { id, there } = await ask<{ id: string; there?: string }>(at((job as JobView).pc, "/api/depots"), "POST", { from: job.id, ...what, name: name!.trim() });
-      onDone(id, there);
+      swap(frame.current!, () => onDone(id, there));
       setName(null);
     } catch (e) {
       setSaid((e as Error).message);

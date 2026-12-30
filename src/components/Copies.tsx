@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { CLOUDS, fileOf } from "@/lib/steps";
 import type { Job, JobView, LogEntry, Store, StoreView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
+import { useComing } from "./coming";
+import { useDepots } from "./depots";
 import Dim from "./Dim";
+import { unfold, useFold } from "./folds";
 import look from "./Copies.module.css";
 import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
 import { forPc, most } from "./me";
+import Part, { Numbered, Row, Rows } from "./Part";
+import { partOf } from "./parts";
 import Popup from "./Popup";
-import { close, open } from "./resize";
-import { Choice, Give, Joined, storeFolder, Whose } from "./Shared";
+import { Choice, Either, Give, Joined, Lies, storeFolder, Whose } from "./Shared";
 import { travel } from "./travel";
 
 // How far the copying is, or how the last one went. Always as high.
@@ -110,57 +114,56 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
   );
 }
 
-// One copy store in the settings: from the stores that all backups can use, or a folder for this one alone, as with the places. Other names for the fields, so that they are not taken for those of a place.
+// One copy store in the settings: a folder for this backup alone, or one of the stores that all can use, as with the places. Other names for the fields, so that they are not taken for those of a place.
 export const COPIES = (job: JobView) => forPc("예: F:\\복사. 안에 백업 이름의 폴더 자동 생성", "예: /mnt/copy. 안에 백업 이름의 폴더 자동 생성", job);
-function OneStore({ job, store, called }: { job: Job; store: Store; called: string }) {
+function OneStore({ job, store, called, first, onRemove }: { job: Job; store: Store; called: string; first: boolean; onRemove: () => void }) {
+  const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
+  const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
   const [there, setThere] = useState("");
   const [share, setShare] = useState(!!store.depot);
   const [id, setId] = useState(store.depot?.id ?? "");
+  const [typed, setTyped] = useState(store.depot ? "" : store.dest);
+  const depot = depots.find((d) => d.id === id);
   return (
-    <>
-      <Whose share={share} name="storeShare" onShare={setShare} />
-      {share && <Choice copy job={job} id={id} name="storeDepot" now={store.depot?.id && store.depot.id === id ? storeFolder(job as JobView, store) : undefined} onPick={(one) => { setThere(""); setId(one); }} />}
-      {share && <Joined there={there} />}
-      <div className={styles.fields} hidden={share}>
-        <label>복사 저장소 위치
-          <select defaultValue="folder"><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name} disabled>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
-        </label>
-        <CheckField name="storeDest" text="복사 저장소 폴더" example={COPIES(job as JobView)} defaultValue={store.dest} use="save" />
-        <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
-      </div>
-    </>
+    <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4 data-keep={!!store.name || undefined}>{called}</h4>}
+      brief={share ? <Lies at={depot && `${depot.title} · ${depot.dest}`} room={depot?.room} /> : <Lies at={typed} room={!store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
+      tools={<><Whose share={share} name="storeShare" onShare={(next) => { setShare(next); if (!open) setOpen(true); }} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
+      <Either share={share}
+        own={<>
+          <label>복사 저장소 위치
+            <select defaultValue="folder"><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name} disabled>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
+          </label>
+          <CheckField name="storeDest" text="복사 저장소 폴더" example={COPIES(job as JobView)} defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
+          <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
+        </>}
+        shared={<>
+          <Choice copy job={job} id={id} name="storeDepot" now={store.depot?.id && store.depot.id === id ? storeFolder(job as JobView, store) : undefined} onPick={(one) => { setThere(""); setId(one); }} />
+          <Joined there={there} />
+        </>} />
+    </Part>
   );
 }
-// The copy stores of a backup, a part of the settings by itself. They are saved with the rest of the form. `sync`: has no backup files that could be copied.
-export function CopyStores({ job, sync }: { job: Job; sync: boolean }) {
-  const all = useRef<HTMLDivElement>(null);
+// The copy stores of a backup, a part of the settings by itself. They are saved with the rest of the form. `sync`: has no backup files that could be copied; begun: every part starts open.
+export function CopyStores({ job, sync, begun }: { job: Job; sync: boolean; begun: boolean }) {
   const [stores, setStores] = useState(job.stores ?? []);
-  function add() {
-    const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8);
+  const { list, isNew, drop } = useComing(stores, (id) => setStores((now) => now.filter((s) => s.id !== id)));
+  function add(e: React.MouseEvent<HTMLElement>) {
+    const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8), all = e.currentTarget.closest<HTMLElement>("[data-copies]")!;
+    unfold(all);
     flushSync(() => setStores([...stores, { id, name: "", dest: "" }]));
-    const box = all.current!.querySelector<HTMLElement>(`[data-store="${id}"]`)!;
-    open(box);
-    travel(box);
+    travel(all.querySelector<HTMLElement>(`[data-store="${id}"]`)!);
   }
   return (
-    <div className={styles.group} data-copies data-box ref={all}>
-      <div className={styles.heading}>
-        <h3>복사 저장소 설정</h3>
-        <button type="button" disabled={sync || stores.length >= most().places} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>
-      </div>
+    <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title="복사 저장소 설정"
+      brief={() => (sync ? ["동기화 백업은 복사 저장소 사용 불가"] : stores.length ? [stores[0].name || `복사 저장소 ${1}`, ...(stores.length > 1 ? [`외 ${stores.length - 1}곳`] : [])] : [])}
+      tools={<button type="button" disabled={sync || stores.length >= most().places} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>}>
       <p className={styles.soft}>{sync ? "동기화 백업은 복사 저장소 사용 불가" : "직접 체크한 백업 파일만 복사하는 곳. 자동 복사 없음"}</p>
-      {stores.map((store, i) => (
-        <Dim key={store.id} off={sync}>
-          <section className={styles.extra} data-store={store.id} data-box>
-            <header>
-              <h4 data-keep={!!store.name || undefined}>{store.name || `복사 저장소 ${i + 1}`}</h4>
-              <button type="button" title="복사한 파일은 유지" onClick={(e) => close(e.currentTarget.closest<HTMLElement>("[data-store]")!).then(() => setStores((now) => now.filter((s) => s.id !== store.id)))}><Sign of="remove" />삭제</button>
-            </header>
-            <OneStore job={job} store={store} called={store.name || `복사 저장소 ${i + 1}`} />
-          </section>
-        </Dim>
-      ))}
-    </div>
+      <Rows>
+        {list.map(({ gone, ...store }, i) => (
+          <Row key={store.id} gone={gone} fresh={isNew(store.id)}><Dim off={sync}><OneStore job={job} store={store} first={begun || isNew(store.id)} called={store.name || `복사 저장소 ${i + 1}`} onRemove={() => drop(store.id)} /></Dim></Row>
+        ))}
+      </Rows>
+    </Numbered>
   );
 }
 // What is filled in there.

@@ -8,19 +8,22 @@ import styles from "./Backups.module.css";
 import Bucket from "./Bucket";
 import CheckField from "./CheckField";
 import { COPIES } from "./Copies";
-import { useDepots } from "./depots";
+import { useComing } from "./coming";
+import { kindOf, useDepots } from "./depots";
 import Dim from "./Dim";
+import { unfold, useFold } from "./folds";
 import GoogleDrive, { Connect } from "./GoogleDrive";
 import { Sign } from "./Icon";
 import Locked from "./Locked";
 import { forPc, systemOf, most } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
-import { close, open, resize } from "./resize";
-import { Choice, Give, Joined, Whose } from "./Shared";
+import Part, { Numbered, Row, Rows } from "./Part";
+import { partOf } from "./parts";
+import { resize } from "./resize";
+import { Choice, Either, Give, Joined, Lies, Whose } from "./Shared";
 import SignAt from "./SignAt";
 import { storeOf } from "./stores";
 import { travel } from "./travel";
-import { boxOf } from "./values";
 import { HowTo } from "./WebLink";
 
 // What is asked of one place.
@@ -75,67 +78,68 @@ export function PlaceFields({ job, place, lender, method, connection: known, roo
   );
 }
 
-// One place of a backup: from the stores that all can use, or its own. What was typed for its own stays in the page, hidden.
-function OnePlace({ place = FIRST_PLACE, called, onStore, ...its }: One & { called: string }) {
-  const { job } = its, depots = useDepots((job as JobView).pc);
+// One place of a backup: its own, or one of the stores that all can use. What was typed for the other one stays in the page.
+function OnePlace({ place = FIRST_PLACE, called, first, onStore, onRemove, ...its }: One & { called: string; first: boolean; onRemove?: () => void }) {
+  const { job } = its, { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
+  const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${place}`, first, first);
   const [share, setShare] = useState(!!job.depot);
   const [id, setId] = useState(job.depot?.id ?? "");
   const [there, setThere] = useState("");
-  const own = useRef<string>(storeOf(job));
-  const kindAt = (one: string) => storeOf(depots.find((d) => d.id === one) ?? {});
-  const choose = (next: boolean, one = id) => { setShare(next); setId(one); onStore(next ? kindAt(one) : own.current); };
+  const [own, setOwn] = useState<string>(storeOf(job));
+  const [typed, setTyped] = useState(job.depot ? "" : job.dest); // the folder of its own, as typed now
+  const depot = depots.find((d) => d.id === id);
+  const choose = (next: boolean, one = id) => { setShare(next); setId(one); onStore(next ? storeOf(depots.find((d) => d.id === one) ?? {}) : own); };
+  const kept = !job.depot && !share && storeOf(job) === own && (own !== "folder" || typed === job.dest);
   return (
-    <>
-      <Whose share={share} name="share" onShare={choose} />
-      {share && <Choice job={job} id={id} name="depot" now={job.depot?.id && job.depot.id === id ? job.drive?.folder ?? job.dest : undefined} onPick={(one) => { setThere(""); choose(true, one); }} />}
-      {share && <Joined there={there} />}
-      <div className={styles.fields} hidden={share}>
-        <PlaceFields {...its} place={place} onStore={(store) => { own.current = store; onStore(store); }} />
-        <Give job={job} called={called} what={{ place }} onDone={(one, there = "") => { setThere(there); choose(true, one); }} />
-      </div>
-    </>
+    <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4 data-keep>{called}</h4>}
+      brief={share ? <Lies at={depot && `${depot.title} · ${depot.drive ? kindOf(depot) : depot.dest}`} room={depot?.room} /> : <Lies at={own === "folder" ? typed : own === "drive" ? "구글 드라이브 API" : CLOUDS[own as S3["kind"]]} room={kept ? rooms?.[place] : undefined} />}
+      tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove && <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button>}</>}>
+      <Either share={share}
+        own={<div className={styles.fields} onInput={(e) => { const at = e.target as HTMLInputElement; if (at.name === "dest") setTyped(at.value.trim()); }}>
+          <PlaceFields {...its} place={place} onStore={(store) => { setOwn(store); onStore(store); }} />
+          <Give job={job} called={called} what={{ place }} onDone={(one, there = "") => { setThere(there); choose(true, one); }} />
+        </div>}
+        shared={<>
+          <Choice job={job} id={id} name="depot" now={job.depot?.id && job.depot.id === id ? job.drive?.folder ?? job.dest : undefined} onPick={(one) => { setThere(""); choose(true, one); }} />
+          <Joined there={there} />
+        </>} />
+    </Part>
   );
 }
 
 export type Extra = { id: string; job: Job }; // one of the places after the first
 
-// `temp`: a field that all places share.
-type Props = One & { temp: React.ReactNode; more: Extra[]; connections: Record<string, Drive["connection"]>; onMore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; locked: boolean };
+// `temp`: a field that all places share; begun: every part starts open.
+type Props = One & { temp: React.ReactNode; more: Extra[]; connections: Record<string, Drive["connection"]>; onMore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; locked: boolean; begun: boolean };
 
 // All places the backup goes to. The button for one more stands above them, so that it stays where it is.
-export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, temp, ...first }: Props) {
-  const all = useRef<HTMLDivElement>(null);
+export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, temp, begun, ...first }: Props) {
   // Another place of this backup that has a client for Google already lends it, as another backup does.
   const own = [first.job, ...more.map((p) => p.job)].find(({ drive }) => drive?.hasSecret && !drive.s3)?.drive;
-  function add() {
+  const { list, isNew, drop } = useComing(more, onRemove);
+  const names = [first.job.called?.first || `저장 위치 ${1}`, ...more.map(({ id }, i) => first.job.called?.[id] || `저장 위치 ${i + 2}`)];
+  function add(e: React.MouseEvent<HTMLElement>) {
+    const all = e.currentTarget.closest<HTMLElement>("[data-storage]")!;
     let id = "";
+    unfold(all);
     flushSync(() => { id = onAdd(); });
-    const box = all.current?.querySelector<HTMLElement>(`[data-place="${id}"]`);
-    if (!box) return;
-    open(box);
-    travel(box);
+    const box = all.querySelector<HTMLElement>(`[data-place="${id}"]`);
+    if (box) travel(box);
   }
   return (
-    <div className={styles.group} data-storage data-box ref={all}>
-      <div className={styles.heading}>
-        <h3>백업 저장소 설정</h3>
-        <button type="button" disabled={more.length + 1 >= most().places} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>
-      </div>
+    <Numbered data-storage id={partOf(first.job, "storage")} first={begun} must={begun} title="백업 저장소 설정"
+      brief={() => [...names.slice(0, 2), ...(names.length > 2 ? [`외 ${names.length - 2}곳`] : [])]}
+      tools={<button type="button" disabled={more.length + 1 >= most().places} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>}>
       {temp}
-      <section className={styles.extra} data-box>
-        <header><h4>{first.job.called?.first || `저장 위치 ${1}`}</h4></header>
-        <OnePlace {...first} called={first.job.called?.first || `저장 위치 ${1}`} lender={own ?? first.lender} />
-      </section>
-      {more.map(({ id, job }, i) => (
-        <section key={id} className={styles.extra} data-place={id} data-box>
-          <header>
-            <h4>{first.job.called?.[id] || `저장 위치 ${i + 2}`}</h4>
-            <button type="button" onClick={(e) => close(boxOf(e.currentTarget)!).then(() => onRemove(id))}><Sign of="remove" />삭제</button>
-          </header>
-          <OnePlace job={job} place={id} called={first.job.called?.[id] || `저장 위치 ${i + 2}`} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} />
-        </section>
-      ))}
+      <Rows>
+        <Row gone={false} fresh={false}><OnePlace {...first} first={begun} called={names[0]} lender={own ?? first.lender} /></Row>
+        {list.map(({ id, job, gone }, i) => (
+          <Row key={id} gone={gone} fresh={isNew(id)}>
+            <OnePlace job={job} place={id} first={begun || isNew(id)} called={first.job.called?.[id] || `저장 위치 ${i + 2}`} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
+          </Row>
+        ))}
+      </Rows>
       {locked && <Locked />}
-    </div>
+    </Numbered>
   );
 }

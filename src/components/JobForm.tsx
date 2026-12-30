@@ -8,7 +8,8 @@ import Bubble from "./Bubble";
 import { Sign } from "./Icon";
 import Schedule from "./Schedule";
 import Page from "./Page";
-import Wrong from "./Wrong";
+import { inUse, unfold } from "./folds";
+import Wrong, { about } from "./Wrong";
 import { only, placesOf } from "@/lib/places";
 import { Keep } from "./keep";
 import { storeOf } from "./stores";
@@ -20,6 +21,7 @@ type Props = { job: Job; live?: Job; lender?: Drive; connections: Record<string,
 
 export default function JobForm({ job, live, lender, connections, locked, wrong, onClose, onSave, onKeep }: Props) {
   const { type } = job;
+  const begun = !!job.draft; // new, or with blanks: all its parts are open. The others start folded, or as they were left
   const untouched = job.draft && job.time === undefined; // never saved from this form
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
@@ -56,6 +58,8 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
       await onSave(values());
     } catch (problem) {
       setError((problem as Error).message);
+      const at = about(form.current!, (problem as Error).message);
+      if (at) unfold(at);
       setSaving(false);
     }
   }
@@ -73,7 +77,7 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
     for (const button of form.current!.querySelectorAll<HTMLButtonElement>("button[data-test]")) {
       const input = button.closest(`.${styles.field}`)!.querySelector("input")!;
       const blank = !input.value && !input.placeholder; // a saved secret shows only a placeholder
-      if (button.offsetParent && !button.closest("[inert]") && (blanks || !blank) && !(fresh && button.parentElement!.querySelector("[role=status]")?.textContent)) button.click();
+      if (inUse(button) && (blanks || !blank) && !(fresh && button.parentElement!.querySelector("[role=status]")?.textContent)) button.click();
     }
   }
   useEffect(() => testAll(false), []); // once, when the settings open
@@ -105,12 +109,12 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
         {wrong.length > 0 && <Wrong form={form} problems={wrong} />}
         <Keep value={keep}><fieldset className={styles.lock} disabled={locked}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
-        <Schedule job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={places.every((p) => p.store === "drive")} />
-        <Page job={job} lender={lender} method={method} untouched={!!untouched} connections={connections} places={places} onStore={(id, store) => setPlaces((all) => all.map((p) => (p.id === id ? { ...p, store } : p)))} onAdd={add} onRemove={(id) => setPlaces((all) => all.filter((p) => p.id !== id))} onAll={() => testAll(true)} onFilled={tested}>
+        <Schedule begun={begun} job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={places.every((p) => p.store === "drive")} />
+        <Page begun={begun} job={job} lender={lender} method={method} untouched={!!untouched} connections={connections} places={places} onStore={(id, store) => setPlaces((all) => all.map((p) => (p.id === id ? { ...p, store } : p)))} onAdd={add} onRemove={(id) => setPlaces((all) => all.filter((p) => p.id !== id))} onAll={() => testAll(true)} onFilled={tested}>
           <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); setTimeout(() => testAll(false, true)); }} />
           <input type="hidden" name="method" value={method ?? ""} />
         </Page>
-        {!sync && <Drill job={job} />}
+        {!sync && <Drill begun={begun} job={job} />}
         </fieldset></Keep>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>

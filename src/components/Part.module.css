@@ -2,15 +2,30 @@
 .part.part { gap: 0; padding-bottom: 0; background: var(--solid); }
 .part.part > header { justify-content: flex-start; min-height: 48px; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
 .part.part[data-shut] > header { border-bottom-color: transparent; border-radius: 10px; }
-.part > header:hover .turn.turn.turn { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-.part > header > .turn.turn.turn { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-inline-start: -4px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--solid); color: var(--accent-strong); }
-.part > header > .turn svg { width: 15px; height: 15px; transition: transform var(--slide); }
-.part[data-shut] > header > .turn svg { transform: rotate(-90deg); }
-[dir="rtl"] .part[data-shut] > header > .turn svg { transform: rotate(90deg); }
 .part > header > h4 { flex: none; min-width: 0; max-width: 60%; }
+/* The numbered parts of the settings. They stand out a little; the boxes in them have only a line. */
+.big.big.big { gap: 0; padding-block: 0; box-shadow: var(--rise); }
+.big.big > :first-child { flex-wrap: nowrap; justify-content: flex-start; min-height: 48px; margin-top: 0; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
+.big.big > :first-child:hover { background: color-mix(in srgb, var(--accent) 19%, var(--solid)); }
+.big.big[data-shut] > :first-child { border-bottom-color: transparent; border-radius: 11px; }
+.big > :first-child > h3 { flex: none; max-width: 100%; }
+.big > :first-child > .brief { gap: 0; }
+.big[data-shut] > :first-child > .brief { opacity: 1; }
+.big:not([data-shut]) > :first-child > .brief { pointer-events: none; }
+.big > :first-child > .brief > span { flex: 0 1 auto; }
+.big > :first-child > .brief > span:not(:first-child) { flex: none; }
+.big > :first-child > .brief > span:not(:last-child)::after { content: "·"; margin-inline: 7px; color: var(--soft); font-weight: 700; }
+.big .inside { padding-bottom: 23px; }
+.big .part .inside { padding-bottom: 18px; }
+.week i { font-style: normal; }
+.week i + i { margin-inline-start: 5px; }
+.rows { margin-top: -10px; }
+.row { padding-top: 10px; }
+
 .inside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 23px; padding: 23px 0 18px; }
 
 /* What it says while it is folded: always there, so that nothing in the line moves. */
+.part.part[data-named] > header { cursor: default; }
 .brief { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 6px 14px; min-width: 0; color: var(--ink); font-size: 0.86rem; font-weight: 500; opacity: 0; transition: opacity var(--slide); }
 .part[data-shut] > header > .brief { opacity: 1; }
 .part:not([data-shut]) > header > .brief { pointer-events: none; }
@@ -20,5 +35,22 @@
 @media (max-width: 680px) {
   .part.part > header { flex-wrap: wrap; }
   .part > header > h4 { flex: 1; max-width: none; }
+  .big.big > :first-child { flex-wrap: wrap; }
+  .big > :first-child > h3 { flex: 1 1 calc(100% - 60px); max-width: calc(100% - 50px); }
+  .big > :first-child > button[aria-expanded] { order: 1; }
+  .big > :first-child > :is(button:not([aria-expanded]), span) { order: 8; }
+  .part.part > header { gap: 6px 4px; }
+  .part:not([data-named]) > header > h4 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .big > :first-child > .brief { order: 9; flex: 1 0 100%; justify-content: flex-start; min-height: 22px; opacity: 1; }
   .part > header > .brief { order: 9; flex: 1 0 100%; justify-content: space-between; min-height: 22px; opacity: 1; }
 }
+
+/* One of two, in the title line of a place: like tabs, and unlike the button beside them. */
+.whose { flex: none; display: inline-flex; padding: 3px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--solid)); }
+.whose.whose.whose label { position: relative; display: grid; place-items: center; min-height: 26px; padding: 0 12px; border-radius: 6px; color: var(--soft); font-size: 0.82rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.whose.whose.whose label:hover { color: var(--accent-strong); }
+.whose.whose.whose label:has(:checked) { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.whose label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.whose.whose.whose.whose input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.whose + button { margin-inline-start: 4px; }
+@media (max-width: 680px) { .part > header > .whose { order: 8; flex: 1 0 100%; } .whose label { flex: 1; } }

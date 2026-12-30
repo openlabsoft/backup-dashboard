@@ -15,6 +15,9 @@ import Ignored from "./Ignored";
 import { TYPE_NAME } from "./kinds";
 import Latest from "./Latest";
 import { exe, forPc, systemOf } from "./me";
+import { formName } from "./Method";
+import { Numbered } from "./Part";
+import { partOf } from "./parts";
 import Remote from "./Remote";
 import ServiceField from "./ServiceField";
 import Storage from "./Storage";
@@ -26,10 +29,10 @@ const source = () => ({
   gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
 });
 
-type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; connections: Record<string, Drive["connection"]>; places: { id: string; job: Job; store: string }[]; onStore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
+type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; begun: boolean; connections: Record<string, Drive["connection"]>; places: { id: string; job: Job; store: string }[]; onStore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
 
 // What the backup files are like (the choice itself comes as `children`), what is backed up, and where it goes.
-export default function Page({ job, lender, method, untouched, connections, places, onStore, onAdd, onRemove, children, onAll, onFilled }: Props) {
+export default function Page({ job, lender, method, untouched, begun, connections, places, onStore, onAdd, onRemove, children, onAll, onFilled }: Props) {
   const { type } = job;
   const held = isHeld(type);
   const page = useRef<HTMLDivElement>(null);
@@ -72,13 +75,11 @@ export default function Page({ job, lender, method, untouched, connections, plac
 
   return (
     <div className={styles.page} data-page ref={page}>
-      <div className={`${styles.group} ${styles.lead}`}>
-        <h3>백업 파일 양식</h3>
+      <Numbered lead still id={partOf(job, "form")} first={begun} must={begun} title="백업 파일 양식" brief={(value) => [formName({ type, method: method as Job["method"] }) ?? "", named && value("prefix")]}>
         {children}
         <Dim off={!named}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜 추가. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></Dim>
-      </div>
-      <div className={styles.group} data-box>
-        <h3>{type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>}</h3>
+      </Numbered>
+      <Numbered id={partOf(job, "source")} first={begun} must={begun} title={type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>} brief={(value) => [value("source") || [value("host"), value("container"), value("remotePath")].filter(Boolean).join(" ")]}>
         {type === "perforce" || type === "gitea" || type === "svn" || (held && type !== "sqlite") ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
         {held && <Held job={job} type={type} onSource={setFrom} />}
         {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
@@ -104,9 +105,9 @@ export default function Page({ job, lender, method, untouched, connections, plac
             </div>
           </>
         )}
-      </div>
-      <Storage job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
-      <CopyStores job={job} sync={method === "sync"} />
+      </Numbered>
+      <Storage begun={begun} job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
+      <CopyStores begun={begun} job={job} sync={method === "sync"} />
     </div>
   );
 }

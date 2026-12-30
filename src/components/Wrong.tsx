@@ -1,11 +1,13 @@
 import { type RefObject, useEffect } from "react";
 import styles from "./Backups.module.css";
+import { inUse, unfold } from "./folds";
+import { TIME } from "./slide";
 
 const plain = (text: string) => text.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
 
 // The fields of the form that a problem is about: the one whose name is the longest in it.
-function about(form: HTMLFormElement, problem: string): HTMLElement | undefined {
-  const all = [...form.querySelectorAll<HTMLElement>("label, h3, h4")].filter((at) => at.offsetParent).map((at) => {
+export function about(form: HTMLFormElement, problem: string): HTMLElement | undefined {
+  const all = [...form.querySelectorAll<HTMLElement>("label, h3, h4")].filter(inUse).map((at) => {
     const first = document.createTreeWalker(at, NodeFilter.SHOW_TEXT).nextNode()?.textContent ?? "";
     return { at, name: plain(first) };
   });
@@ -19,7 +21,7 @@ export default function Wrong({ form, problems }: { form: RefObject<HTMLFormElem
   useEffect(() => {
     const at = form.current!;
     const marked = text.split("\n").flatMap((one) => { const found = about(at, one); return found ? [box(found)] : []; });
-    for (const one of marked) one.dataset.wrong = "yes";
+    for (const one of marked) { one.dataset.wrong = "yes"; unfold(one); }
     // What is changed is no longer marked.
     const changed = (e: Event) => { (e.target as HTMLElement).closest<HTMLElement>("[data-wrong]")?.removeAttribute("data-wrong"); };
     at.addEventListener("input", changed);
@@ -28,8 +30,10 @@ export default function Wrong({ form, problems }: { form: RefObject<HTMLFormElem
   const go = (one: string) => {
     const at = about(form.current!, one);
     if (!at) return;
-    box(at).scrollIntoView({ block: "center", behavior: "smooth" });
-    box(at).querySelector<HTMLElement>("input, select, textarea")?.focus({ preventScroll: true });
+    const show = () => { box(at).scrollIntoView({ block: "center", behavior: "smooth" }); box(at).querySelector<HTMLElement>("input, select, textarea")?.focus({ preventScroll: true }); };
+    if (at.offsetParent) return show();
+    unfold(at);
+    setTimeout(show, TIME * 1.5);
   };
   return (
     <div className={`${styles.faults} ${styles.inform}`} role="status">

@@ -6,6 +6,7 @@ import { fill } from "./Choose";
 import { Pc } from "./depots";
 import { Browse } from "./Finder";
 import { opens } from "./me";
+import { inUse, unfold } from "./folds";
 import styles from "./Backups.module.css";
 import Steady from "./Steady";
 import { boxOf, placeOf, valuesIn } from "./values";
@@ -43,6 +44,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
       if (box.current?.value !== typed) return;
       setSaid({ text, tone: good ? styles.ok : styles.failed, stamp });
       if (!open) setPassed(good);
+      if (!open && !good && box.current.offsetParent === null && inUse(box.current)) unfold(box.current); // what is not right is not left folded away
       if (!open && good) box.current?.closest("[data-wrong]")?.removeAttribute("data-wrong"); // right after all
     };
     setBusy(true);

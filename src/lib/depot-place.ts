@@ -10,7 +10,11 @@ export const DEPOT = "depot-"; // before the id of a store where the id of a bac
 export const asJob = ({ id, name, dest, drive }: Depot): Job => ({ id: DEPOT + id, type: "folder", name, source: "", address: "", program: "", dest, drive, days: 0, keep: 0, enabled: false, draft: true });
 export const depotOf = (depots: Depot[] | undefined, id: unknown) => (typeof id === "string" && id.startsWith(DEPOT) ? depots?.find((one) => DEPOT + one.id === id) : undefined);
 // The two kinds are counted each by itself.
-export const titled = (depots: Depot[], { id, name, copy }: Depot) => name || `저장소 ${depots.filter((one) => !one.copy === !copy).findIndex((one) => one.id === id) + 1}`;
+export const titled = (depots: Depot[], { id, name, copy }: Depot) => {
+  if (name) return name;
+  const nth = depots.filter((one) => !one.copy === !copy).findIndex((one) => one.id === id) + 1;
+  return copy ? `복사 저장소 ${nth}` : `백업 저장소 ${nth}`;
+};
 
 const slash = windows ? "\\" : "/";
 const key = (at: string) => `${windows ? at.toLowerCase().replace(/\\+$/, "") : fold(at).replace(/\/+$/, "")}${slash}`;

@@ -47,7 +47,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
       </div>
       {lines.map(({ of, key = of, label, at, cloud, left, web, went, room, place }) => (
         <div key={key}>
-          <dt>{place ? <Label name={label} own={job.called?.[place.id] ?? ""} about="저장 위치 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { place: place.id, called }) : undefined} /> : label}{place && (cloud || at) && <b>{cloud || "폴더"}</b>}{place?.depot?.id && <b>{`공용 백업 저장소 · ${place.depot.name ?? ""}`}</b>}</dt>
+          <dt>{place ? <Label name={label} own={job.called?.[place.id] ?? ""} about="저장 위치 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { place: place.id, called }) : undefined} /> : label}{place && (cloud || at) && <b>{cloud || "폴더"}</b>}{place?.depot?.id && <b>{/^백업 저장소 \d+$/.test(place.depot.name ?? "") ? `공용 · ${place.depot.name}` : `공용 백업 저장소 · ${place.depot.name ?? ""}`}</b>}</dt>
           <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}{went && <small className={went.ok ? styles.ok : styles.failed} title={went.message}>{went.ok ? "저장 완료" : "저장 실패"}</small>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
           {at && (
             <div className={styles.set}>
@@ -61,7 +61,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
       ))}
       {stores.map((store) => (
         <div key={store.id}>
-          <dt><Label name={store.title} own={store.name} about="복사 저장소 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { store: store.id, called }) : undefined} /><b>폴더</b>{store.depot && <b>{`공용 복사 저장소 · ${store.depot.name ?? ""}`}</b>}</dt>
+          <dt><Label name={store.title} own={store.name} about="복사 저장소 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { store: store.id, called }) : undefined} /><b>폴더</b>{store.depot && <b>{/^복사 저장소 \d+$/.test(store.depot.name ?? "") ? `공용 · ${store.depot.name}` : `공용 복사 저장소 · ${store.depot.name ?? ""}`}</b>}</dt>
           <dd><div className={styles.address}><span data-keep title={storeFolder(job, store)}>{storeFolder(job, store)}</span></div><Meter room={job.rooms?.[`store ${store.id}`]} /></dd>
           {may("edit") && (
             <div className={styles.set}>
