@@ -106,11 +106,11 @@ html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
 .boss svg, .group svg { flex: none; width: 18px; height: 18px; color: var(--accent-strong); }
 .group { display: flex; align-items: center; gap: 9px; margin: 26px 0 12px; color: var(--accent-strong); font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
 .away { opacity: 0.55; }
-.act { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: 9px; }
-.act button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: normal; word-break: keep-all; }
+.act { display: grid; grid-template-columns: minmax(0, 1fr); }
+.act button { justify-self: start; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: normal; word-break: keep-all; }
 .act svg { flex: none; width: 15px; height: 15px; }
-.act input { min-width: 0; }
-.reserved { visibility: hidden; }
+.manual { padding-top: 13px; }
+.management .manual input[readonly] { display: block; min-width: 0; min-height: 0; height: 29px; padding: 3px 9px; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 @media (max-width: 470px) {
   .management .act > button { padding-inline: 4px; font-size: 0.75rem; gap: 3px; }
 }

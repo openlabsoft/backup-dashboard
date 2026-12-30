@@ -176,9 +176,29 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
     setBusy(false);
   }
   const [text, setText] = useState(""); // shown too, to be copied by hand where the browser does not let the page do it
+  const [showText, setShowText] = useState(false);
+  const copyArea = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showText) return;
+    const outside = (e: Event) => { if (!copyArea.current?.contains(e.target as Node)) setShowText(false); };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (copyArea.current?.contains(document.activeElement)) copyButton.current?.focus();
+      setShowText(false);
+    };
+    document.addEventListener("click", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("click", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [showText]);
   const give = () => run("give", async () => {
     const made = (await ask<{ text: string }>("/api/pcs/invite", "POST")).text;
     setText(made);
+    setShowText(true);
     if (!(await copy(made))) throw new Error("자동 복사 실패");
     return COPIED;
   });
@@ -204,9 +224,13 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
       <div className={styles.group}>
         <h3>본부 (다른 PC 백업 대시보드 컨트롤)</h3>
         <Firewall />
-        <div className={look.act}>
+        <div className={look.act} ref={copyArea}>
           <button ref={copyButton} type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>
-          <input className={text ? undefined : look.reserved} readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />
+          <Fold open={showText} lazy>
+            <div className={look.manual}>
+              <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} onClick={(e) => e.currentTarget.select()} />
+            </div>
+          </Fold>
         </div>
         <Connections list={pcs.list} cut={(id) => cut(`/api/pcs/${id}`, "list")} />
         {said?.at === "list" && <p className={said.good ? styles.ok : styles.failed} role="status">{said.text}</p>}
