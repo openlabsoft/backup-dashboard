@@ -1,3 +1,4 @@
+import { interrupted, stops } from "./transfer-delete";
 import { explain } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
@@ -106,6 +107,7 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     else if (its.some((part) => part.preview)) explain(button, "삭제할 파일 없음");
     setStep("");
   };
+  const transfers = interrupted(asks?.parts ?? [], jobs);
   const apply = async () => {
     if (lacks) return;
     const { parts: its, rule } = asks!;
@@ -120,7 +122,7 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
       if (!wanted) return;
       let done = 0, bad = 0;
       try {
-        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, ...disk, free: true, token: preview.token, confirmed: true });
+        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, ...disk, free: true, token: preview.token, confirmed: true, transfers: stops(transfers, pc.id) });
         for (;;) {
           const rows = task.rows.filter((r) => r.state === "gone").length, wrong = task.rows.filter((r) => r.state === "failed");
           gone += rows - done; failed += wrong.length - bad;
@@ -146,7 +148,7 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
   const pattern = years ? "최근{0}년 이내 파일만 남기고 모두 삭제" : disk ? "최근 파일{0}개만 남기고 모두 삭제" : "저장소별 최근 파일{0}개만 남기고 모두 삭제";
   const sentence = chosen === 1 ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
   return (
-    <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
+    <CleanupAction transfers={transfers.map(t => t.one)} rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
       busy={busy} step={step} said={said} sum={asks?.sum} change={change} press={press} apply={apply} close={close} />
   );
 }

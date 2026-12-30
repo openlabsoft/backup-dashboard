@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -26,12 +26,12 @@ import { checkPlace } from "./validate";
 
 // Kept backups that are copied to a copy store, which is only somewhere else to have them, or that go along when a backup gets another place.
 // Both take their turn with the backups, and nothing can be changed at that backup meanwhile. What is not finished has another name until it is.
-export type Under = Copying & { run: Run; half: number; files: number; size: number }; // files, size: what was brought, for the records
+export type Under = Copying & { finished?: Promise<void>; cancelled?: boolean; dirty?: boolean; stopAfter?: boolean; run: Run; half: number; files: number; size: number }; // files, size: what was brought, for the records
 const going = new Map<string, Under>();
 export function copyView(id: string): Copying | null {
   const one = going.get(id);
   if (!one) return null;
-  const { run, half, kind, to, nth, of, share, waiting, ended } = one, view: Copying = { kind, to, nth, of, share, waiting, ended }, { done, total } = run.progress;
+  const { run, half, kind, to, nth, of, share, waiting, ended } = one, view: Copying = { transfer: one.transfer, kind, to, nth, of, share, waiting, ended }, { done, total } = run.progress;
   if (view.ended || view.waiting) return view;
   return { ...view, share: Math.min(1, (view.nth - 1 + half + (done && total ? Math.min(1, done / total) / 2 : 0)) / Math.max(1, view.of)) };
 }
@@ -48,21 +48,42 @@ export function stopCopy(id: string) {
   one.run.abort.abort();
 }
 
+// Only an explicitly confirmed file transfer can be stopped. A new transfer, a settings
+// migration or a backup must never inherit an earlier confirmation.
+export async function beforeDelete(id: string, transfer: unknown) {
+  const one = going.get(id);
+  if (transfer === undefined) return notCopying(id);
+  if (!one?.transfer || transfer !== one.transfer || !one.finished) throw new Error("진행 중인 작업이 바뀜");
+  if (!one.ended) {
+    if (one.run.final) one.stopAfter = true;
+    else one.run.abort.abort();
+  }
+  await one.finished;
+  if (one.dirty) throw new Error("임시 파일 정리 실패");
+  if (!one.ended?.good && !one.cancelled) throw new Error(one.ended?.text || "작업 종료 확인 불가");
+  if (one !== going.get(id)) throw new Error("진행 중인 작업이 바뀜");
+}
+
+export function transferring(id: string) {
+  const one = going.get(id);
+  return !!one?.transfer && !one.ended;
+}
+
 // `work` gives back what is said when it went well.
 // `facts` are kept with how it went.
 // `word`: what the activity calls it.
-export function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>, word = kind === "copy" ? "백업 파일 복사" : "저장 위치 변경") {
+export function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>, word = kind === "copy" ? "백업 파일 복사" : "저장 위치 변경", fileTransfer = false) {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중. 끝난 뒤 가능");
   shared.active.add(id);
   const run = newRun();
   run.tell = () => shared.changed?.();
-  const one: Under = { kind, to, nth: 1, of: 1, share: 0, waiting: true, run, half: 0, files: 0, size: 0 }, by = actor();
+  const one: Under = { transfer: fileTransfer ? randomUUID() : undefined, kind, to, nth: 1, of: 1, share: 0, waiting: true, run, half: 0, files: 0, size: 0 }, by = actor();
   let began = Date.now();
   going.set(id, one);
   shared.changed?.();
-  shared.queue = shared.queue.then(async () => {
+  shared.queue = one.finished = shared.queue.then(async () => {
     one.waiting = false;
     began = Date.now();
     let good = false, text = "취소됨";
@@ -71,7 +92,8 @@ export function begin(id: string, kind: Copying["kind"], to: string, facts: [str
       text = await within(run, async () => { check(); return work(one); });
       good = true;
     } catch (e) {
-      if (!isCancel(e) || run.late) {
+      one.cancelled = isCancel(e) && !run.late;
+      if (!one.cancelled) {
         text = run.late ?? ((e as NodeJS.ErrnoException).code === "ENOSPC" ? "빈 용량이 모자람" : (e as Error).message);
         console.error("backup files not copied", id, to, e);
       }
@@ -79,7 +101,7 @@ export function begin(id: string, kind: Copying["kind"], to: string, facts: [str
       unwatch();
       one.ended = { good, text, at: new Date().toISOString() };
       log(`${id}: ${kind} to ${to}: ${text}`);
-      const cancelled = !good && text === "취소됨";
+      const cancelled = one.cancelled;
       await update((d) => {
         const job = d.jobs.find((j) => j.id === id);
         if (job) addAct(d, job, `${word} ${good ? "완료" : cancelled ? "취소" : "실패"} ${to}${good || cancelled ? "" : ` (${text})`}`, good ? "ok" : cancelled ? "off" : "failed", by, { kind, facts: [...facts, ["백업 파일", `${one.files}개`], [good || cancelled ? "내용" : "이유", text]], size: one.size, ms: Date.now() - began });
@@ -111,7 +133,7 @@ export async function bring(job: Job, found: Located, target: string, one: Under
   const bits = found.files.flatMap(({ bit }) => bit ?? []), whole = bits.reduce((n, b) => n + b.size, 0);
   await fs.mkdir(path.dirname(target), { recursive: true });
   await enough(path.dirname(target), whole);
-  await wipe(); // from one that was cut short
+  await wipe().catch((error) => { one.dirty = true; throw error; }); // from one that was cut short
   one.half = 0;
   clean();
   try {
@@ -145,7 +167,7 @@ export async function bring(job: Job, found: Located, target: string, one: Under
     one.files++;
     one.size += whole;
   } catch (e) {
-    await wipe().catch(console.error);
+    await wipe().catch((error) => { one.dirty = true; console.error(error); });
     throw e;
   }
 }
@@ -231,6 +253,7 @@ export async function batch(one: Under, names: string[], work: (name: string) =>
   one.of = names.length;
   for (const [i, name] of names.entries()) {
     if (i) again();
+    if (one.stopAfter) one.run.abort.abort();
     check();
     one.nth = i + 1;
     one.half = 0;
@@ -281,7 +304,7 @@ export async function copyFiles(id: string, names: string[], store: string) {
       }
       throw new Error(reason);
     });
-  });
+  }, "백업 파일 복사", true);
 }
 
 // ---- Another place

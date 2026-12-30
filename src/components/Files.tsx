@@ -83,6 +83,7 @@ const whyFixed = (egg: Egg, job: JobView) => holds(egg, job) || (!may("delete") 
 
 // One detailed card per file in the file view.
 function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg: Egg; open: boolean; onTurn: (id: string) => void; live?: JobView; pc?: string; onCarry: (egg: Egg, way: Way) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+  const dropFrame = useRef<HTMLDivElement>(null);
   const [popup, setPopup] = useState(false);
   const { spots, main } = egg, size = sizeOf(egg), job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
@@ -125,7 +126,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
       <div className={styles.about}>
         <dl>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
-      <div className={styles.acts}>
+      <div ref={dropFrame} className={styles.acts}>
         <div className={styles.paths}>
           {spots.map((s) => {
             const open = web(s) || canOpen(s), title = s.copy ? s.name : titleOf(job, s.id);
@@ -138,10 +139,10 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
         <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 테스트</button>
-        <button type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, busy && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
+        <button type="button" aria-expanded={popup} aria-haspopup="dialog" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, busy && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
       </div>
       </div></Fold>
-      {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 || free[0].pc !== (job.pc ?? "") ? spots.map((s) => ({ file: s.file, pc: s.pc, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
+      {popup && free[0] && <DisksDrop copying={job.copying} frame={job.copying?.transfer && !job.copying.ended ? dropFrame : undefined} file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 || free[0].pc !== (job.pc ?? "") ? spots.map((s) => ({ file: s.file, pc: s.pc, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
     </section>
   );
 }

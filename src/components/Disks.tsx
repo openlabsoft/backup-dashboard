@@ -130,7 +130,7 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
                 <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
                 {its.length > 0 && <Arrow open={shown} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />}
-              </div><Fold open={shown && its.length > 0} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
+              </div><Fold open={shown && its.length > 0} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} copying={jobs.find(j => j.id === file.job && (j.pc ?? "") === on)?.copying} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
             );
           })}
           {others.map((o) => (

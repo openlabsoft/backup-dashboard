@@ -3,7 +3,7 @@ import type { Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
-import { changePlace, copyFiles, notCopying, stopCopy, storesOf, storesView } from "../lib/copies";
+import { beforeDelete, changePlace, copyFiles, notCopying, stopCopy, storesOf, storesView } from "../lib/copies";
 import { asJob, depotOf } from "../lib/depot-place";
 import { carry } from "../lib/disks";
 import { afresh } from "../lib/changed";
@@ -207,7 +207,10 @@ export class JobsController {
     const name = text(body.name);
     const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
     if (!entry) throw new Error("없는 백업 파일");
-    await removeFile(id, entry, name);
+    await beforeDelete(id, body.transfer);
+    const fresh = (await readHistory(id)).find((e) => e.ok && !e.gone && e.at === entry.at && fileOf(e.message) === name);
+    if (!fresh) throw new Error("없는 백업 파일");
+    await removeFile(id, fresh, name);
     return OK;
   }
 

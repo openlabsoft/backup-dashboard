@@ -74,7 +74,9 @@
 /* Before one is deleted. */
 .confirm { width: min(350px, calc(100vw - 68px)); max-height: calc(100dvh - 56px); overflow: auto; }
 .confirm[data-egg] { width: min(244px, calc(100vw - 68px)); }
-.confirm[data-egg]:has(fieldset) { width: min(350px, calc(100vw - 68px)); }
+.confirm[data-stop] footer { flex-wrap: wrap; justify-content: flex-end; }
+.confirm[data-stop] footer button { white-space: normal; overflow-wrap: anywhere; }
+.confirm[data-egg][data-stop], .confirm[data-egg]:has(fieldset) { width: min(350px, calc(100vw - 68px)); }
 .confirm[data-egg] footer { flex-wrap: wrap; justify-content: flex-end; }
 .confirm[data-egg] footer p:has(em) { flex-basis: 100%; overflow-wrap: anywhere; }
 .confirm[data-egg] footer p:not(:has(em)) { display: none; }

@@ -221,7 +221,7 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
         {allowDelete && main && <div ref={frame} className={styles.buttons}><button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button></div>}
       </footer>
     </div>
-    {sure && main === sure.main && <DisksDrop frame={frame} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
+    {sure && main === sure.main && <DisksDrop frame={frame} copying={job.copying} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
       at={sure.places} type={job.type} card={nameOf(job)} on={job.pc ?? ""}
       onClose={() => setSure(undefined)} onDone={(place) => { setSure(undefined); onDeleted(main, place); }} />}
   </>;
