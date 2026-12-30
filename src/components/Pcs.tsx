@@ -1,4 +1,4 @@
-import { explain, missing, buttonState } from "./explain";
+import { explain, buttonState } from "./explain";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
@@ -188,9 +188,16 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
   const connection = useRef<HTMLInputElement>(null);
   const joinButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (said?.at === "take" && joinButton.current) explain(joinButton.current, said.text);
+    if (said?.at === "take" && joinButton.current) explain(joinButton.current, said.text, 3000, 340);
   }, [said]);
-  const take = () => !typed.trim() ? missing(connection.current) : run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
+  const take = () => {
+    if (!typed.trim()) {
+      connection.current?.focus();
+      setSaid({ at: "take", text: "빈칸", good: false });
+      return;
+    }
+    return run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
+  };
   const drop = (url: string, at: "list" | "take") => void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; });
   const cut = (url: string, at: "list" | "take") => <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => drop(url, at)}>연결 끊기</button>;
   if (!may("admin")) return <Connections list={pcs.list} />;

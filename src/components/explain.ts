@@ -5,7 +5,7 @@ import { tr } from "@/i18n";
 let close: (() => void) | undefined;
 
 // A short message in the top layer, including inside a modal. It takes no space in the form.
-export function explain(at: HTMLElement, reason: string, duration = 2000) {
+export function explain(at: HTMLElement, reason: string, duration = 2000, maxWidth?: number) {
   close?.();
   const note = document.createElement("div");
   note.setAttribute("role", "alert");
@@ -13,6 +13,11 @@ export function explain(at: HTMLElement, reason: string, duration = 2000) {
   (at.closest("dialog") ?? document.body).append(note);
   note.textContent = reason.split("\n").map(tr).join("\n");
   if (reason.includes("\n")) note.style.whiteSpace = "pre-line";
+  if (maxWidth) {
+    const room = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right);
+    note.style.maxWidth = Math.min(maxWidth, room - 16) + "px";
+    note.style.textWrap = "balance";
+  }
   announce(note, at);
   const end = () => {
     clearTimeout(fade);
