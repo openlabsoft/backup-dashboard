@@ -156,7 +156,7 @@
 - **During a drill:** five steps (find, download, check of the room, unpack and check, delete the drill files) with percent and time left. It can be stopped. While a backup or another drill runs it waits, and can be cancelled
 - **No drill:** synced backups, backups with blanks in their settings, backups without a backup file
 - **Drill with several locations:** one location at a time, first the one that was not checked for the longest
-- **Regular drills:** for each backup the last 12 results, the date each location was last checked, the interval and the next drill. Switched on and off in the settings of the backup
+- **Regular drills:** for each backup the last 8 results, the date each location was last checked, the interval and the next drill. Switched on and off in the settings of the backup
 - **Drill records:** success rate from passed and failed drills, number of drills by result, and a list by day. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
 - **How long drill records are kept:** no time limit. They stay when the backup is deleted
 - **Drills of other PCs:** records and **Drill now** on the managing PC. Both PCs need a version with this function

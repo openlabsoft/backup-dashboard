@@ -3,8 +3,8 @@ import styles from "./Bubble.module.css";
 
 // Puts the speech bubble over what was pressed, or under it when there is no room. It is a popover, so that nothing cuts it off.
 const PRESSED = '[aria-expanded="true"]';
-function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = PRESSED, below = false) {
-  const box = frame?.querySelector(at)?.getBoundingClientRect();
+export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = "", below = false) {
+  const box = (at ? frame?.querySelector(at) : frame)?.getBoundingClientRect(); // without `at`: over the frame itself
   if (!bubble || !box) return;
   if (!bubble.matches(":popover-open")) bubble.showPopover();
   const { offsetWidth: width, offsetHeight: height } = bubble;
