@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { block, buttonState } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
@@ -192,7 +193,7 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
           </div>
         </div>
         <div className={styles.head} data-tone={ready ? tone : "none"}>
-          <span className={styles.mark}>{ready && (tone === "ok" ? <Sign of="check" /> : tone === "none" ? <Sign of="report" /> : <b>!</b>)}</span>
+          {ready ? <Tip className={styles.mark} head={text} sub={whole(day)} tone={tone}>{tone === "ok" ? <Sign of="check" /> : tone === "none" ? <Sign of="report" /> : <b>!</b>}</Tip> : <span className={styles.mark} />}
           <div><p>{whole(day)}</p><h2 id="daily-title">{ready ? text : NONE}</h2></div>
           <dl>
             <div><dt>성공</dt><dd>{ready ? n(figures.ok) : NONE}</dd></div>

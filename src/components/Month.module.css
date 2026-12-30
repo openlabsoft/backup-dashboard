@@ -87,7 +87,7 @@
 .sums [data-state] b { color: var(--ink); }
 .sums [data-state="failed"], .sums [data-state="failed"] b { color: var(--failed); }
 .dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px 4px; }
-.dots i { height: 25px; border: 1.5px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--wash) 13%, var(--solid)); }
+.dots > :is(i, [data-day-mark]) { height: 25px; border: 1.5px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--wash) 13%, var(--solid)); }
 :is(.dots, .key) :is(.ok, .few) { background: var(--accent); }
 :is(.dots, .key) .failed { border-radius: 50%; background: var(--failed); }
 :is(.dots, .key) .next { border-color: color-mix(in srgb, var(--accent) 60%, var(--solid)); background: var(--solid); }

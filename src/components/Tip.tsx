@@ -40,7 +40,7 @@ function useTip<T extends HTMLElement>({ head, at, sub = at ? time(at) : undefin
     ref: own,
     onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType !== "touch" && !expanded) setOpen(true); },
     onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType !== "touch" && !e.currentTarget.matches(":focus-visible")) setOpen(false); },
-    onFocus: (e: React.FocusEvent) => { if (!expanded && e.currentTarget.matches(":focus-visible")) setOpen(true); },
+    onFocus: (e: React.FocusEvent) => { if (!expanded && e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) setOpen(true); },
     onBlur: () => setOpen(false),
   };
   const message = open && home && createPortal(
@@ -53,10 +53,10 @@ function useTip<T extends HTMLElement>({ head, at, sub = at ? time(at) : undefin
 }
 
 // For a status picture on its own, or a small mark inside a larger control.
-export default function Tip({ head, sub, at, rows, tone, inside, className, children, ...rest }: Told & { inside?: boolean; className?: string; children?: React.ReactNode; style?: React.CSSProperties } & { [data: `data-${string}`]: string | true | undefined }) {
+export default function Tip({ head, sub, at, rows, tone, inside, className, children, tabIndex = 0, ...rest }: Told & { inside?: boolean; tabIndex?: number; className?: string; children?: React.ReactNode; style?: React.CSSProperties } & { [data: `data-${string}`]: string | true | undefined }) {
   const { trigger, text, message, setOpen } = useTip<HTMLSpanElement>({ head, sub, at, rows, tone });
   return <>
-    <span {...rest} {...trigger} className={`${styles.tip} ${className ?? ""}`} role={inside ? "img" : "button"} tabIndex={0} aria-label={text}
+    <span {...rest} {...trigger} title={inside ? "" : undefined} className={`${styles.tip} ${className ?? ""}`} role={inside ? "img" : "button"} tabIndex={tabIndex} aria-label={text}
       onClick={(e) => {
         if (!inside || (e.nativeEvent as PointerEvent).pointerType !== "mouse") e.stopPropagation();
         setOpen(true);

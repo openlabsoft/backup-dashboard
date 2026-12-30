@@ -168,9 +168,10 @@ function Partial({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => str
   return (
     <div ref={frame} onPointerLeave={() => setShow((was) => was === "hover" ? null : was)}>
       <button type="button" className={styles.dot} aria-label="전체 기록 조회 불가" aria-expanded={!!show}
+        onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setShow("hover"); }} onBlur={() => setShow(null)}
         onPointerEnter={(e) => { if (e.pointerType === "mouse") setShow((was) => was ?? "hover"); }}
         onClick={() => setShow(show === "pinned" ? null : "pinned")} />
-      {show && <Bubble frame={frame} below onClose={() => setShow(null)}>
+      {show && <Bubble frame={frame} onClose={() => setShow(null)}>
         <b>전체 기록 조회 불가 (최근 기록만 포함)</b>
         <ul className={styles.missing}>{jobs.map((job) => <li key={job.id}>{nameOf(job)}{pcOf && <small> [{pcOf(job)}]</small>}</li>)}</ul>
       </Bubble>}

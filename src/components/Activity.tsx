@@ -1,3 +1,4 @@
+import Tip, { TipButton } from "./Tip";
 import { useEffect, useRef, useState } from "react";
 import type { Act, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -61,7 +62,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   const title = running ? [tr(name ?? ""), pc && `[${tr(pc)}]`, tr(what)].filter(Boolean).join(" ") : what;
   return (
     <div className={styles.recent} ref={box}>
-      <button type="button" className={styles.activity} data-running={running ? true : undefined} title={title} aria-expanded={open} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
+      <TipButton type="button" className={styles.activity} data-running={running ? true : undefined} head={title} at={running ? running.progress?.began ? new Date(running.progress.began).toISOString() : undefined : last?.at} aria-expanded={open} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
         {running ? <>
           <span className={styles.lit}>백업 중</span>
           <span className={styles.details}>
@@ -75,13 +76,13 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
           <span key={last?.id} className={`${styles.what} ${styles.fresh}`}>{what}</span>
           {last && <span className={styles.when}>{ago(Date.parse(last.at))}</span>}
         </>}
-      </button>
+      </TipButton>
       {open && (
         <ul className={styles.acts} onScroll={low}>
           {!all.length && <li>활동 없음</li>}
           {all.map((act) => (
             <li key={act.id}>
-              <span className={`${styles.dot} ${styles[act.tone]}`} />
+              <Tip head={act.text || act.name} at={act.at} tone={act.tone} className={`${styles.dot} ${styles[act.tone]}`} />
               <p><b>{act.name}</b>{act.text}{act.by !== undefined && <small className={styles.by}>{act.by || "자동"}</small>}</p>
               <time dateTime={act.at}>{time(act.at)}</time>
             </li>

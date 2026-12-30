@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { explain } from "./explain";
 import { language } from "@/i18n";
 import type { JobStatus, JobView } from "@/lib/types";
@@ -62,11 +63,11 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
     <>
       <span className={styles.icon}>
         <Icon type={job.type} />
-        {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
+        {(wrong || job.draft) && <Tip head={wrong ? "설정 잘못됨" : "설정 필요"} tone={wrong ? "failed" : "skipped"} className={styles.warn}>!</Tip>}
       </span>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
         {beside ? <div className={styles.caption}><Name job={job} />{status}</div> : <Name job={job} />}
-        <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={look.pair}><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && <State online={online} />}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}</span>{job.drill && <Mark job={job} />}</div>
+        <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={look.pair}><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && (short ? <Tip inside head={online ? "연결됨" : "연결 끊김"}><State online={online} /></Tip> : <State online={online} />)}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}</span>{job.drill && <Mark job={job} />}</div>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
       {!beside && status}

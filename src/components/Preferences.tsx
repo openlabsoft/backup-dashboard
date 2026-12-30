@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { chose, forget } from "@/i18n";
 import type { NotifyView } from "@/lib/types";
@@ -26,17 +27,17 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
   useLayoutEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [part]);
   useEffect(forget, []);
   const silent = !!notify && unheard(notify);
-  const mark = <span className={styles.gap} title="카카오톡 연결 안 됨">!</span>;
+  const mark = <Tip inside head="카카오톡 연결 안 됨" tone="failed" className={styles.gap}>!</Tip>;
   return (
     <>
       <button type="button" data-tour="prefs" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => { if (waiting) setPart("members"); else if (silent) setPart("notify"); setOpen(true); }}>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
-        대시보드 설정{waiting > 0 ? <span className={styles.gap} title="가입 신청 있음">{waiting}</span> : silent && mark}
+        대시보드 설정{waiting > 0 ? <Tip inside head="가입 신청 있음" sub={String(waiting)} className={styles.gap}>{waiting}</Tip> : silent && mark}
       </button>
       {open && (
         <Popup wide title="대시보드 설정" sign="settings" onClose={() => setOpen(false)}>
             <div className={styles.tabs} role="group" aria-label="설정 종류">
-              {PARTS.filter(([, , level]) => may(level)).map(([id, name]) => <button key={id} type="button" aria-pressed={part === id} onClick={() => setPart(id)}>{name}{id === "notify" && silent && mark}{id === "members" && waiting > 0 && <span className={styles.gap}> {waiting}</span>}</button>)}
+              {PARTS.filter(([, , level]) => may(level)).map(([id, name]) => <button key={id} type="button" aria-pressed={part === id} onClick={() => setPart(id)}>{name}{id === "notify" && silent && mark}{id === "members" && waiting > 0 && <Tip inside head="가입 신청 있음" sub={String(waiting)} className={styles.gap}>{waiting}</Tip>}</button>)}
             </div>
             <div ref={panel} className={styles.part}>
               {/* Kept while another part is looked at, so that nothing typed is lost. */}

@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { language } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { FIXED } from "@/lib/fixed";
@@ -153,10 +154,14 @@ export function History({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView)
   }, []);
   // The backup cards that were backed up in the last month.
   const done = jobs.filter((job) => job.lastSuccess && now - Date.parse(job.lastSuccess) < FIXED.recent).length;
-  const fresh = jobs.some((job) => job.log.some((e) => !e.cancelled && dayOf(e.at) === dayOf(now)));
+  const latest = jobs.reduce<string | undefined>((best, job) => {
+    const at = job.log.find((e) => !e.cancelled)?.at;
+    return at && (!best || at > best) ? at : best;
+  }, undefined);
+  const fresh = latest && dayOf(latest) === dayOf(now) ? latest : undefined;
   return (
     <>
-      <button type="button" className={styles.past} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="log" /><span>{`최근 백업 (${done})`}</span>{fresh && <i title="오늘 백업 있음" aria-label="오늘 백업 있음">N</i>}</button>
+      <button type="button" className={styles.past} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="log" /><span>{`최근 백업 (${done})`}</span>{fresh && <Tip inside head="오늘 백업 있음" at={fresh} data-today="yes">N</Tip>}</button>
       {open && <Told jobs={jobs.filter((job) => !job.draft || job.log.length)} title="최근 백업" pcOf={pcOf} onClose={() => setOpen(false)} />}
     </>
   );

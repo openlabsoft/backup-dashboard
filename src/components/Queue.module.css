@@ -150,8 +150,8 @@ html:not(:lang(ko)) .day b + span { font-size: 0.71rem; }
 .brief .date span { flex: none; }
 @media (min-width: 761px) and (max-width: 1000px) { .queue .brief li button { padding-inline: 6px; } .queue .brief li button .date { font-size: 0.68rem; } :global([data-theme="retro"]) .queue .brief li button .date { font-size: 0.56rem; } }
 .queue .brief li button .icons { display: flex; align-items: center; gap: 4px; overflow: visible; }
-.queue .brief .icons i { --tone: var(--own, var(--accent)); display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 7px; background: var(--tone); color: var(--solid); }
-.icons i svg { width: 13px; height: 13px; }
+.queue .brief .icons > span { --tone: var(--own, var(--accent)); display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 7px; background: var(--tone); color: var(--solid); }
+.icons > span svg { width: 13px; height: 13px; }
 .queue .brief .icons .failed { --tone: var(--failed); }
 .icons .ok { opacity: 0.5; }
 .icons small { color: var(--soft); font-size: 0.75rem; font-weight: 700; }

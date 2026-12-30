@@ -1,6 +1,7 @@
+import Tip, { TipButton } from "./Tip";
 import { buttonState } from "./explain";
 import { useRef, useState } from "react";
-import { language } from "@/i18n";
+import { language, tr } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
@@ -17,7 +18,7 @@ const SOME = 60; // in the page at first, and as many more whenever the end of t
 const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 
 // One that was switched on today has the same N as the button of the recent backups.
-const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.drill.since).toDateString() === new Date().toDateString() ? <i className={styles.fresh} title="오늘 켬" aria-label="오늘 켬">N</i> : null);
+const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.drill.since).toDateString() === new Date().toDateString() ? <Tip inside className={styles.fresh} head="오늘 켬" at={job.drill.since}>N</Tip> : null);
 
 // When the next one is: it follows a backup, the first one after so many days.
 export function nextOf({ drill, drilled, enabled, draft }: JobView) {
@@ -80,8 +81,8 @@ export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: J
       <div className={styles.strip}>
         <div className={styles.group}>
           {all.slice(0, most).map((job) => {
-            const name = [nameOf(job), pcOf?.(job), job.drilling ? "훈련 중" : job.drilled ? WORD[job.drilled.result] : ""].filter(Boolean).join(", ");
-            return <button key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></button>;
+            const name = [tr(job.drilling ? "훈련 중" : job.drilled ? WORD[job.drilled.result] : "복원 훈련"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
+            return <TipButton key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} head={name} at={job.drilling ? job.drilling.at : job.drilled?.at} tone={job.drilling ? undefined : job.drilled?.result} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></TipButton>;
           })}
           {all.length > most && <More key={most} onMore={() => setMost(most + SOME)} />}
         </div>

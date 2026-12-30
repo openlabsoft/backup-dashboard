@@ -1,11 +1,12 @@
+import Tip, { TipButton } from "./Tip";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { language } from "@/i18n";
+import { language, tr } from "@/i18n";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { block } from "./explain";
 import period from "./Period.module.css";
-import { took } from "./format";
+import { date, took } from "./format";
 import { About, backupFacts } from "./Going";
 import look from "./Going.module.css";
 import Icon from "./Icon";
@@ -144,7 +145,11 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
   const turn = (to: "month" | "year") => { setOpen(null); setMode(to); };
   const step = mode === "month" ? 1 : 12;
   const [back, on] = mode === "month" ? ["이전 달", "다음 달"] : ["이전 해", "다음 해"];
-  const label = (one: One) => [hour(one.at), nameOf(one.job), pcOf?.(one.job), WORD[one.state]].filter(Boolean).join(" ");
+  const preview = (one: One) => ({
+    head: [tr(WORD[one.state]), nameOf(one.job), pcOf?.(one.job)].filter(Boolean).join(", "),
+    at: one.entry?.at ?? (one.state === "next" ? new Date(one.at).toISOString() : one.job.progress?.began ? new Date(one.job.progress.began).toISOString() : undefined),
+    tone: one.state,
+  });
   const chip = (one: One) => <><i aria-hidden="true"><Icon type={one.job.type} /></i><time>{hour(one.at)}</time><span>{nameOf(one.job)}</span><em aria-hidden="true">{MARK[one.state]}</em></>;
   const weekday = (day: Date) => <span key={day.getDay()} data-day={day.getDay()}>{day.toLocaleDateString(language, { weekday: "short" })}</span>;
 
@@ -180,9 +185,9 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
                 <div key={id} role="group" aria-label={day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })} className={styles.day} data-day={day.getDay()} data-other={day.getMonth() !== month.getMonth() || undefined} data-today={id === dayOf(now) || undefined}>
                   <p><b>{day.toLocaleDateString(language, { day: "numeric" })}</b></p>
                   {list.slice(0, cut).map((one) => (
-                    <button key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} title={label(one)} aria-label={label(one)} aria-expanded={!open?.day && open?.key === one.key} onClick={() => setOpen(!open?.day && open?.key === one.key ? null : { key: one.key })}>{chip(one)}</button>
+                    <TipButton key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} {...preview(one)} aria-expanded={!open?.day && open?.key === one.key} onClick={() => setOpen(!open?.day && open?.key === one.key ? null : { key: one.key })}>{chip(one)}</TipButton>
                   ))}
-                  {more.length > 0 && <button type="button" className={styles.rest} data-bad={bad > 0 || undefined} title={bad ? "실패한 백업 있음" : undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}><span>외 {more.length}개 더</span>{bad > 0 && <em>! {bad}</em>}</button>}
+                  {more.length > 0 && <button type="button" className={styles.rest} data-bad={bad > 0 || undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}><span>외 {more.length}개 더</span>{bad > 0 && <em><Tip inside head="실패한 백업 있음" sub={date(day)} tone="failed">! {bad}</Tip></em>}</button>}
                 </div>
               );
               if (n % 7 !== 6) return cell;
@@ -195,12 +200,24 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
           <div className={styles.year} style={{ "--fit": FIT } as CSSProperties}>
             {Array.from({ length: 12 }, (_, m) => {
               const first = new Date(year, m, 1), end = new Date(year, m + 1, 1), name = first.toLocaleDateString(language, { month: "long" });
+              const days = sheet(year, m), firstDay = days.find((d) => d.getMonth() === m && by.has(dayOf(d)));
               return (
                 <button key={m} type="button" data-now={(year === thisYear && m === today.getMonth()) || undefined} onClick={() => { go((year - thisYear) * 12 + m - today.getMonth()); setMode("month"); }}>
                   <span className={styles.head}><b>{name}</b><span>예상 <b>{say(sum(every, first.getTime(), end.getTime()).all)}</b></span></span>
-                  <span className={styles.dots} aria-hidden="true">{sheet(year, m).map((day) => {
+                  <span className={styles.dots} onKeyDown={(e) => {
+                    const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                    if (!step) return;
+                    e.preventDefault();
+                    const marks = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-day-mark]")];
+                    marks[marks.indexOf(e.target as HTMLElement) + step]?.focus();
+                  }}>{days.map((day) => {
                     const own = day.getMonth() === m, list = own ? by.get(dayOf(day)) : undefined;
-                    return <i key={day.getTime()} data-out={!own || undefined} data-today={(own && dayOf(day) === dayOf(now)) || undefined} className={list && styles[dayState(list)]} />;
+                    const today = (own && dayOf(day) === dayOf(now)) || undefined;
+                    if (!list) return <i key={day.getTime()} data-out={!own || undefined} data-today={today} />;
+                    const state = dayState(list);
+                    const head = state === "running" || state === "queued" ? WORD[state] : DAYS.find(([key]) => key === state)![1];
+                    return <Tip inside key={day.getTime()} head={head} sub={date(day, true)} tone={state} className={styles[state]}
+                      data-day-mark="yes" data-today={today} tabIndex={day === firstDay ? 0 : -1} />;
                   })}</span>
                   <span className={styles.sums}>{tally(first.getTime(), end.getTime()).map(({ state, word, n }) => <span key={state} data-state={n && known ? state : undefined}>{word} <b>{say(n)}</b></span>)}</span>
                 </button>
@@ -211,7 +228,7 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
         {listed && <Bubble key={open?.day} frame={frame} onClose={() => setOpen(null)}>
           <div className={styles.whole}>
             <h3>{new Date(listed[0].at).toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })}<small>{`${listed.length}개`}</small></h3>
-            <div>{listed.map((one) => <button key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} title={label(one)} onClick={() => setOpen({ ...open, key: one.key })}>{chip(one)}</button>)}</div>
+            <div>{listed.map((one) => <TipButton key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} {...preview(one)} aria-expanded={open?.key === one.key} onClick={() => setOpen({ ...open, key: one.key })}>{chip(one)}</TipButton>)}</div>
           </div>
         </Bubble>}
         {told && <Bubble key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}

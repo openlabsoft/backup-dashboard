@@ -1,6 +1,7 @@
+import { TipButton } from "./Tip";
 import { buttonState } from "./explain";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { language } from "@/i18n";
+import { language, tr } from "@/i18n";
 import { placesOf } from "@/lib/places";
 import { cloudName, outlook, steps } from "@/lib/steps";
 import { FIXED } from "@/lib/fixed";
@@ -82,8 +83,8 @@ export default function Going({ jobs, pcOf, onMore }: { jobs: JobView[]; pcOf?: 
       <div className={styles.group}>
       <span className={styles.count}>{runs && <Edge />}<span>진행 중</span>{busy.length > 0 && <b>{busy.length}</b>}</span>
       {shown.map((job) => {
-        const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
-        return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{`${percentOf(job, at)}%`}</em></button>;
+        const name = [tr(job.status === "queued" ? "차례 기다림" : "백업 중"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
+        return <TipButton key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} head={name} at={job.progress?.began ? new Date(job.progress.began).toISOString() : undefined} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{`${percentOf(job, at)}%`}</em></TipButton>;
       })}
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
       </div>
@@ -121,9 +122,9 @@ export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; 
     <div className={`${styles.going} ${styles.done}`} ref={frame}>
       <span>최근 완료</span>
       <div className={styles.strip} onPointerDown={drag}>
-      {days.map((day) => <div key={day} className={styles.day} role="group" aria-label={dayName(day)}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
-        const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(", ");
-        return <button key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} title={name} aria-label={name} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></button>;
+      {days.map((day) => <div key={day} className={styles.day} role="group" aria-label={dayName(day)}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key, entry }) => {
+        const name = [tr(ok ? "성공" : "실패"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
+        return <TipButton key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} head={name} at={entry.at} tone={ok ? "ok" : "failed"} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></TipButton>;
       })}</div>)}
       </div>
       {told && <Bubble key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.entry)}</Bubble>}
