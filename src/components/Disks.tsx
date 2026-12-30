@@ -8,6 +8,7 @@ import Arrow from "./Arrow";
 import DisksDrop from "./DisksDrop";
 import { bytes, time } from "./format";
 import Fold from "./Fold";
+import { useFold } from "./folds";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import Mark from "./Mark";
@@ -86,11 +87,10 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
   const rest = total !== null && free !== null && ours !== null ? Math.max(0, total - free - ours) : null;
   const part = (n: number | null) => ({ width: `${total && n ? Math.min(100, Math.max(0.6, (n / total) * 100)) : 0}%` });
   const files = view.kept?.filter((k) => k.spot === spot.id) ?? [];
-  const keys = uses.map(({ card, place }) => `${on} ${card.id} ${place.id}`);
-  // From the same numbers as the lines below. Of a place that cannot be reached there is only how many there were.
-  const count = uses.reduce((n, u) => n + u.place.count, 0), openable = keys.filter((_, i) => files.some((k) => k.job === uses[i].card.id && k.place === uses[i].place.id));
-  const whole = openable.length > 0 && openable.every((k) => open.includes(k));
-  const hidden = uses.some((u) => u.place.problem) && openable.length < keys.length;
+  const [expanded, setExpanded] = useFold(`disk cards ${on} ${spot.id}`, true);
+  const summary = uses.length > 0 && !!view.kept;
+  const count = uses.reduce((n, u) => n + u.place.count, 0);
+  const hidden = uses.find(({ card, place }) => place.problem && !files.some((k) => k.job === card.id && k.place === place.id));
   const facts: [string, string, number | null][] = [["ours", "백업", ours], ["rest", "백업이 아닌 것", rest], ["free", "남은 용량", free], ["", "전체", total]];
   const nameAt = (id: string) => { const job = jobs.find((j) => j.id === id) ?? view.cards.find((c) => c.id === id); return job ? nameOf(job) : NONE; };
   return (
@@ -103,9 +103,13 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
-      {uses.length > 0 && view.kept && <div className={styles.sum}><span>백업 파일<b>{`${count}개`}</b></span>{hidden && <em title={uses.find((u) => u.place.problem)!.place.problem}>목록 확인 불가</em>}<Arrow open={whole} off={!openable.length && (hidden ? "목록 확인 불가" : "백업 파일 없음")} name="백업 파일" onTurn={() => setOpen(whole ? open.filter((k) => !keys.includes(k)) : [...new Set([...open, ...openable])])} /></div>}
+      {summary && <div className={styles.sum}>
+        <span>백업 파일<b>{`${count}개`}</b></span>
+        {hidden && <em title={hidden.place.problem}>목록 확인 불가</em>}
+        <Arrow open={expanded} name="백업 파일" onTurn={() => setExpanded(!expanded)} />
+      </div>}
       {uses.length + others.length > 0 && (
-        <ul>
+        <Fold open={!summary || expanded} lazy><ul className={styles.cards}>
           {uses.map(({ card, place }) => {
             const key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
             const title = nameAt(card.id);
@@ -116,8 +120,8 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
                 <span className={styles.name}><b>{nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} (${place.at})`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} (${place.at})` : place.at}</small>}</span>
                 <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
-                <Arrow open={shown} off={!its.length} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />
-              </div><Fold open={shown} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
+                {its.length > 0 && <Arrow open={shown} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />}
+              </div><Fold open={shown && its.length > 0} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
             );
           })}
           {others.map((o) => (
@@ -128,7 +132,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
               <span className={styles.size}>{o.bytes === null ? NONE : bytes(o.bytes)}</span>
             </li>
           ))}
-        </ul>
+        </ul></Fold>
       )}
     </article>
   );

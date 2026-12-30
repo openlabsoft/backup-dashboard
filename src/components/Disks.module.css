@@ -40,7 +40,7 @@
 .spot[data-low="2"] [data-of="free"] dd { color: var(--failed); }
 .spot ul { margin: 0; padding: 0; border-top: 1px solid var(--line); background: var(--solid); list-style: none; }
 .spot .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 5.4em 38px; align-items: center; gap: 10px; min-height: 48px; padding: 6px 20px 6px 14px; font-size: 0.86rem; }
-.spot > ul > li + li { border-top: 1px solid var(--line); }
+.cards > li + li { border-top: 1px solid var(--line); }
 .icon { display: grid; place-items: center; width: 26px; height: 26px; color: var(--own, var(--accent-strong)); }
 .icon svg { width: 20px; height: 20px; }
 .name { display: grid; min-width: 0; }
