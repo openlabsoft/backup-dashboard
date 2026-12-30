@@ -3,7 +3,7 @@ import { restoreGuides } from "./RestoreLinks";
 import type { Sign } from "./Icon";
 
 type Icon = ComponentProps<typeof Sign>["of"];
-export type Picture = Icon | "egg-whole" | "egg-split" | "egg-folder" | "mixed" | "sample";
+export type Picture = Icon | "egg-whole" | "egg-split" | "egg-folder";
 const [downloads, repositories, databases, builds, docker] = restoreGuides;
 const restore = {
   notice: "이 프로그램은 복원을 직접 지원하지 않음",
@@ -18,17 +18,14 @@ type Topic = { intro?: string; icon: Icon; title: string; restore?: typeof resto
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
-  { icon: "egg", title: "알", items: [
+  { icon: "egg", title: "알", intro: "알 하나가 백업 파일 하나", items: [
     ["egg-whole", "통 zip"],
     ["egg-split", "분할 zip"],
     ["egg-folder", "폴더"],
-    ["mixed", "두 가지 색", "저장 위치마다 다른 파일 형식"],
-    ["sample", "알 하나", "백업 하나 (누르면 날짜와 저장 위치)"],
-    ["folder", "알 안의 그림과 글자", "저장 위치와 용량 (+숫자는 추가 위치 수)"],
-    ["queue", "오른쪽 아래 숫자", "최신순 (1이 가장 최근)"],
-    ["check", "왼쪽 아래 표시", "복원 테스트 ✓ 성공, × 실패"],
-    ["egg", "NEW", "알은 24시간 내 최신 백업, 탭은 새 소식"],
-    ["disk", "DISK FULL", "디스크 관리 탭의 공간 부족 경고"],
+    ["folder", "알 안의 그림과 글자", "저장한 곳과 용량"],
+    ["queue", "오른쪽 아래 숫자", "1이 가장 최근"],
+    ["check", "왼쪽 아래 표시", "복원 테스트 성공 또는 실패"],
+    ["egg", "NEW", "24시간 안에 만든 백업"],
   ] },
   { icon: "cards", title: "백업 카드와 설정", items: [
     ["cards", "백업 카드", "이름은 카드 제목에서 변경, 설정은 카드 오른쪽"],

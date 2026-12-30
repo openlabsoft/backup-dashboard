@@ -4,7 +4,6 @@ import type { Shape } from "@/lib/file-kind";
 import { Shell } from "./Egg";
 import { CLOUDS } from "@/lib/steps";
 import { ALSO, TYPE_NAME } from "./kinds";
-import FileEgg from "./FileEgg";
 import { HELP, type Picture } from "./help-data";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
@@ -14,16 +13,11 @@ import styles from "./Backups.module.css";
 import own from "./Guide.module.css";
 
 // Eggs that show what a colour means.
-const EGGS: Record<Extract<Picture, `egg-${string}` | "mixed">, Shape[]> = { "egg-whole": ["whole"], "egg-split": ["split"], "egg-folder": ["folder"], mixed: ["whole", "split"] };
+const EGGS: Record<Extract<Picture, `egg-${string}`>, Shape[]> = { "egg-whole": ["whole"], "egg-split": ["split"], "egg-folder": ["folder"] };
 const isEgg = (of: Picture): of is keyof typeof EGGS => of in EGGS;
 
 function SymbolFor({ of }: { of: Picture }) {
   if (isEgg(of)) return <svg width="22" height="28" viewBox="-15 -21.5 31 39.5"><Shell of={EGGS[of]} /></svg>;
-  if (of === "sample") return (
-    <svg width="42" height="50" viewBox="-19 -22 38 45">
-      <FileEgg shapes={["whole"]} places={[{ id: "local" }]} size={8 * 1024 ** 2} nth={1} fresh drill="ok" />
-    </svg>
-  );
   return <Sign of={of} />;
 }
 
@@ -98,7 +92,7 @@ function Help({ onStart }: { onStart: () => void }) {
             </div> : <ul className={items.length > 6 ? own.dense : undefined}>
               {items.map(([picture, name, meaning]) => (
                 <li key={name}>
-                  <span className={own.icon} data-art={isEgg(picture) || picture === "sample" || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
+                  <span className={own.icon} data-art={isEgg(picture) || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
                   <div><b>{name}</b>{meaning && <p>{meaning}</p>}</div>
                 </li>
               ))}
