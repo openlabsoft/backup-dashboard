@@ -380,6 +380,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .order.slab > .head { margin-bottom: 12px; }
 .slab > .head h3 { margin: 0; color: var(--accent-strong); font-weight: 700; }
 .log.slab { padding-bottom: 5px; }
+/* The boxes of a card touch, one line between two of them; their round corners stay, so that a notch is left at both sides. */
+.corner, .info, .where, .job .slab:not(.todo) { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.corner + .info, .info + [data-open] > div > .where, [data-open] + [data-open] > div > .order, [data-open] + [data-open] > div > .log { margin-top: -1px; }
 .slab > ol > li + li { border-top: 1px solid var(--line); }
 .log h3 { margin-inline-end: 6px; font-size: inherit; font-weight: 700; }
 .log ol { list-style: none; }
