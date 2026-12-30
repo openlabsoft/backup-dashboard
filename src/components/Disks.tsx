@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import type { CardView, DisksView, FileView, PlaceView, SpotView } from "@/lib/disks";
+import type { CardView, DisksView, FileView, KeptView, PlaceView, SpotView } from "@/lib/disks";
 import { FIXED } from "@/lib/fixed";
 import type { JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
 import Clean, { type Item, Rule } from "./DisksClean";
-import { bytes } from "./format";
+import DisksDrop from "./DisksDrop";
+import { bytes, time } from "./format";
+import Fold from "./Fold";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import { at, may } from "./me";
 import State from "./Online";
+import Steady from "./Steady";
 
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const NONE = "\u00a0";
@@ -19,26 +22,28 @@ type Low = 0 | 1 | 2;
 const LOW = ["", "용량 얼마 안 남음", "용량 부족"];
 
 // What each PC says of its disks. One that cannot be asked keeps what it said last.
-function useDisks(list: PcView[], jobs: JobView[]): [Record<string, Known>, () => void] {
+function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<string, Known>, () => void] {
   const [known, setKnown] = useState<Record<string, Known>>({});
   const [turn, setTurn] = useState(0);
   const pcs = list.filter((p) => p.online).map((p) => p.id).join();
   const newest = jobs.map((j) => `${j.id} ${j.log[0]?.at ?? ""} ${j.count} ${j.keep}`).join();
+  const wanted = list.filter((p) => open.some((k) => k.startsWith(`${p.id} `))).map((p) => p.id).join(); // whose files are looked at one by one
+  const some = open.length > 0;
   useEffect(() => {
     let left = false, timer: ReturnType<typeof setTimeout> | undefined;
     const look = async () => {
-      let open = false;
+      let soon = false;
       await Promise.all(pcs.split(",").map(async (id) => {
-        const next: Known = await ask<DisksView>(at(id, "/api/disks")).then((view) => ({ view }), (e: Error) => ({ problem: e.message }));
+        const next: Known = await ask<DisksView>(at(id, `/api/disks${some && wanted.split(",").includes(id) ? "?open=yes" : ""}`)).then((view) => ({ view }), (e: Error) => ({ problem: e.message }));
         if (left) return;
-        open ||= !!next.view?.cards.some((c) => c.places.some((p) => p.bytes === null && !p.problem));
+        soon ||= !!next.view?.kept?.some((k) => some && k.state === "looks" && wanted.split(",").includes(id)) || !!next.view?.cards.some((c) => c.places.some((p) => p.bytes === null && !p.problem));
         setKnown((all) => ({ ...all, [id]: next.view ? next : { ...all[id], ...next } }));
       }));
-      if (!left) timer = setTimeout(look, open ? SOON : AGAIN);
+      if (!left) timer = setTimeout(look, soon ? SOON : AGAIN);
     };
     void look();
     return () => { left = true; clearTimeout(timer); };
-  }, [pcs, newest, turn]);
+  }, [pcs, newest, turn, wanted, some]);
   return [known, useCallback(() => setTurn((n) => n + 1), [])];
 }
 
@@ -51,13 +56,33 @@ const usesOf = (view: DisksView, spot: SpotView): Use[] => view.cards.flatMap((c
 const othersOf = (view: DisksView, spot: SpotView) => view.others.filter((o) => o.spot === spot.id);
 const lowOf = (view: DisksView, spot: SpotView) => [...usesOf(view, spot).map((u) => u.place), ...othersOf(view, spot)].reduce((worst, { short, more }) => ({ low: Math.max(worst.low, short) as Low, more: Math.max(worst.more, short ? more : 0) }), { low: 0 as Low, more: 0 });
 
+const STATE: Record<NonNullable<KeptView["state"]>, string> = { looks: "확인 중", ok: "정상", other: "백업할 때와 내용이 다름", unknown: "확인 불가" };
+const DRILL: Record<NonNullable<KeptView["drill"]>, string> = { ok: "복원 훈련 성공", failed: "복원 훈련 실패", skipped: "복원 훈련 건너뜀" };
+
+// One kept backup in the box of its disk.
+function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
+  return (
+    <li className={styles.file}>
+      <span className={styles.name}><b title={file.name}>{file.name}</b>
+        <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">마지막 성공</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
+      </span>
+      <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
+      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} title={file.no} disabled={!!file.no || file.state === "looks"} onClick={onDrop}><Sign of="remove" />삭제</button>}
+    </li>
+  );
+}
+
 // One disk or account: how full it is and with what, and below it every backup that is there.
-function Spot({ view, spot, jobs, pc, onShow }: { view: DisksView; spot: SpotView; jobs: JobView[]; pc?: string; onShow: (job: JobView) => void }) {
+type Opened = [string[], (keys: string[]) => void]; // the backups of which every file is shown
+function Spot({ view, spot, jobs, on, pc, opened: [open, setOpen], onDone, onShow }: { view: DisksView; spot: SpotView; jobs: JobView[]; on: string; pc?: string; opened: Opened; onDone: () => void; onShow: (job: JobView) => void }) {
   const uses = usesOf(view, spot), others = othersOf(view, spot);
   const ours = sumOf([...uses.map((u) => u.place), ...others]);
   const { total, free } = spot, { low } = lowOf(view, spot);
   const rest = total !== null && free !== null && ours !== null ? Math.max(0, total - free - ours) : null;
   const part = (n: number | null) => ({ width: `${total && n ? Math.min(100, Math.max(0.6, (n / total) * 100)) : 0}%` });
+  const [drop, setDrop] = useState<KeptView | null>(null);
+  const files = view.kept?.filter((k) => k.spot === spot.id) ?? [];
+  const keys = uses.map(({ card, place }) => `${on} ${card.id} ${place.id}`), whole = keys.length > 0 && keys.every((k) => open.includes(k));
   const facts: [string, string, number | null][] = [["ours", "백업", ours], ["rest", "백업이 아닌 것", rest], ["free", "남은 용량", free], ["", "전체", total]];
   const nameAt = (id: string) => { const job = jobs.find((j) => j.id === id) ?? view.cards.find((c) => c.id === id); return job ? nameOf(job) : NONE; };
   return (
@@ -70,21 +95,23 @@ function Spot({ view, spot, jobs, pc, onShow }: { view: DisksView; spot: SpotVie
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
+      {uses.length > 0 && view.kept && <div className={styles.sum}><span>백업 파일<b>{`${files.length}개`}</b></span><button type="button" aria-expanded={whole} onClick={() => setOpen(whole ? open.filter((k) => !keys.includes(k)) : [...new Set([...open, ...keys])])}><Steady of={["모두 펼치기", "모두 접기"]} now={whole ? "모두 접기" : "모두 펼치기"} /><Sign of="down" /></button></div>}
       {uses.length + others.length > 0 && (
         <ul>
           {uses.map(({ card, place }) => {
-            const job = jobs.find((j) => j.id === card.id);
+            const job = jobs.find((j) => j.id === card.id), key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
+            const its = files.filter((k) => k.job === card.id && k.place === place.id);
             return (
-              <li key={`${card.id} ${place.id}`} data-kind={card.type}>
+              <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
                 <span className={styles.icon}><Icon type={card.type} /></span>
-                <span className={styles.name}>{job ? <button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}>{nameOf(card)}</button> : <b>{nameOf(card)}</b>}<small title={place.at}>{place.at}</small></span>
-                <span className={styles.count}>{card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
+                <span className={styles.name}>{job ? <button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}>{nameOf(card)}</button> : <b>{nameOf(card)}</b>}<small title={place.at}>{place.store ? `${place.store} · ${place.at}` : place.at}</small></span>
+                <button type="button" className={styles.unfold} aria-expanded={shown} disabled={!its.length} title={!its.length ? undefined : shown ? "접기" : "펼치기"} onClick={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])}>{place.store ? `${place.count}개` : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}<Sign of="down" /></button>
                 <span className={styles.size} title={place.problem}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
-              </li>
+              </div><Fold open={shown}><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} onDrop={() => setDrop(file)} />)}</ul></Fold></li>
             );
           })}
           {others.map((o) => (
-            <li key={`${o.what} ${o.job}`} data-other>
+            <li key={`${o.what} ${o.job}`} data-other className={styles.row}>
               <span className={styles.icon}><Sign of="folder" /></span>
               <span className={styles.name}><b>{o.what === "temp" ? "중간 저장 폴더" : "복원 훈련 폴더"}</b><small title={o.at}>{o.at}</small></span>
               <span className={styles.count} title={nameAt(o.job)}>{nameAt(o.job)}</span>
@@ -93,13 +120,15 @@ function Spot({ view, spot, jobs, pc, onShow }: { view: DisksView; spot: SpotVie
           ))}
         </ul>
       )}
+      {drop && <DisksDrop file={drop} spot={spot} type={view.cards.find((c) => c.id === drop.job)!.type} card={nameAt(drop.job)} on={on} onDone={onDone} onClose={() => setDrop(null)} />}
     </article>
   );
 }
 
 // How much room the backups take, on every PC and in every cloud. Only files that this program made are ever listed or deleted here.
 export default function Disks({ list, jobs, pcOf, onShow, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; label: string }) {
-  const [known, again] = useDisks(list, jobs);
+  const opened = useState<string[]>([]);
+  const [known, again] = useDisks(list, jobs, opened[0]);
   const [open, setOpen] = useState<"old" | "pick" | null>(null);
   const several = !!pcOf;
   const seen = list.flatMap((pc) => { const view = known[pc.id]?.view; return view ? [{ pc, view }] : []; });
@@ -130,17 +159,17 @@ export default function Disks({ list, jobs, pcOf, onShow, label }: { list: PcVie
           <section key={pc.id} className={styles.group} data-away={!pc.online || undefined}>
             <h2><Sign of="pc" /><span title={pc.name}>{pc.name}</span>{several && <State online={pc.online} />}<em>백업 전체<b>{typeof all === "number" ? bytes(all) : NONE}</b></em></h2>
             {problem && <p role="alert">{problem}</p>}
-            <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} onShow={onShow} />)}</div>
+            <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} onShow={onShow} />)}</div>
           </section>
         );
       })}
       {clouds.length > 0 && (
         <section className={styles.group}>
           <h2><Sign of="up" /><span>클라우드</span></h2>
-          <div className={styles.spots}>{clouds.map(({ pc, view, spot }) => <Spot key={`${pc.id} ${spot.id}`} view={view} spot={spot} jobs={jobs} pc={several ? pc.name : undefined} onShow={onShow} />)}</div>
+          <div className={styles.spots}>{clouds.map(({ pc, view, spot }) => <Spot key={`${pc.id} ${spot.id}`} view={view} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} pc={several ? pc.name : undefined} onShow={onShow} />)}</div>
         </section>
       )}
-      <p className={styles.note}>{`디스크는 ${FIXED.disk / 1000}초, 클라우드는 ${FIXED.cloud / 60_000}분마다 다시 확인`}<br />가득 차는 날은 최근 30일 동안 남은 용량이 줄어든 만큼으로 계산한 예상값. 하루 한 번 기록하고, 3일 치부터 표시</p>
+      <p className={styles.note}>{`디스크는 ${FIXED.disk / 1000}초, 클라우드는 ${FIXED.cloud / 60_000}분마다 다시 확인`}<br />{`파일 상태는 목록을 펼치면 확인하고, ${FIXED.original / 3_600_000}시간이 지나면 다시 확인`}<br />가득 차는 날은 최근 30일 동안 남은 용량이 줄어든 만큼으로 계산한 예상값. 하루 한 번 기록하고, 3일 치부터 표시</p>
       {open && <Clean start={open} items={items} jobs={jobs} onDone={again} onClose={() => setOpen(null)} onShow={(job) => { setOpen(null); onShow(job); }} />}
     </section>
   );

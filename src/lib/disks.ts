@@ -2,42 +2,47 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
+import { notCopying, storesOf } from "./copies";
 import { drillHome } from "./drill";
+import { readDrills } from "./drill-log";
 import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
 import { list } from "./engine";
 import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { machine } from "./machine";
 import { readDest } from "./marker";
-import { only, placesOf } from "./places";
+import { only, type Place, placesOf } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
 import { folderSize, MARKER } from "./status";
-import { cloudName, fileOf, needsTemp, signsIn } from "./steps";
-import { dataDir, read, readHistory, shared, tempHome } from "./store";
-import { MIRROR } from "./sync";
-import type { Job, JobType, LogEntry, RoomView, S3 } from "./types";
+import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
+import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
+import { GONE, MIRROR } from "./sync";
+import type { Act, Job, JobType, LogEntry, RoomView, S3 } from "./types";
 import { driveFolderId } from "./validate";
 
 // How much room the backups take, and the deleting of old ones. Only what this program made is looked at one by one: of everything else only the sum is told, never a name.
 // Nothing is deleted here itself. That is done by remove-file.ts, and only after another look at whether everything in it is as the backup left it.
-const GONE = "지운 파일"; // beside the folder that is kept equal, see sync.ts
 const LATER = 60 * 1000; // what was changed longer than this after the end of a backup was changed by somebody else
 const DAY = 24 * 60 * 60 * 1000;
 export const TREND = { days: 30, least: 3 }; // how far back the change of the free room is looked at, and how much of it there has to be
 
 export type SpotView = { id: string; name: string; cloud?: { s3?: Pick<S3, "kind"> }; about?: string; total: number | null; free: number | null; days: number | null }; // a disk, or an account in a cloud. days: until it is full
-export type PlaceView = { id: string; spot: string; at: string; bytes: number | null; count: number; short: 0 | 1 | 2; more: number; problem?: string }; // bytes: null until all of it was looked at
+export type PlaceView = { id: string; spot: string; at: string; bytes: number | null; count: number; short: 0 | 1 | 2; more: number; problem?: string; store?: string }; // store: the name of the copy store, for what was copied there; bytes: null until all of it was looked at
 export type CardView = { id: string; name: string; type: JobType; keep: number; sync: boolean; trashed: boolean; places: PlaceView[] };
 export type FileView = { job: string; name: string; at: string; places: { id: string; bytes: number | null }[]; last: boolean }; // last: the newest one at some place, which stays
 export type OtherView = { what: "temp" | "drill"; job: string; spot: string; at: string; bytes: number | null; short: 0 | 1 | 2; more: number };
-export type DisksView = { spots: SpotView[]; cards: CardView[]; files: FileView[]; others: OtherView[] };
+// One backup file or folder at one place. state: ok when it is as the log says; other: something in it is not as the backup left it; unknown: that cannot be told; looks: it is being looked at. None for a folder that is kept equal.
+// others: at how many other places the same backup is. no: why it cannot be deleted here.
+export type KeptView = { spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; drill?: "ok" | "failed" | "skipped"; no?: string };
+type State = "ok" | "other" | "unknown" | "looks";
+export type DisksView = { kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: FileView[]; others: OtherView[] };
 export type Row = { job: string; name: string; bytes: number; state: "waits" | "ok" | "not" | "gone" | "failed"; why?: string };
 export type TaskView = { id: string; kind: "check" | "clean"; over: boolean; rows: Row[] };
 
 // ---- What is there ----
 
-type Kept = { name: string; bytes: number | null; sync?: boolean };
+type Kept = { name: string; bytes: number | null; sync?: boolean; whole?: boolean; look?: () => Promise<unknown>; key?: string }; // whole: known at once; look: how to find out, once for each key
 type Seen = { kept: Kept[]; problem?: string };
 const seen = new Map<string, { key: string; at: number; busy: boolean; value?: Seen }>();
 const sizes = new Map<string, number | null>(); // of what was measured. null: it is being measured, or waits for it
@@ -69,8 +74,8 @@ async function onDisk(job: Job, place: string, one: boolean, log: LogEntry[], si
   for (const name of marker.snapshots) {
     const at = path.join(job.dest, name), stat = await fs.stat(at), entry = madeBy(log, place, name);
     const told = one ? entry?.size : undefined; // with several places the log knows only the size at one of them
-    if (stat.isDirectory()) kept.push({ name, bytes: told ?? measure(`${at}|${stat.birthtimeMs}`, () => folderSize(at)) });
-    else if (same(stat, entry, told)) kept.push({ name, bytes: stat.size });
+    if (stat.isDirectory()) kept.push({ name, bytes: told ?? measure(`${at}|${stat.birthtimeMs}`, () => folderSize(at)), ...(entry && { key: `${at}|${stat.birthtimeMs}`, look: () => untouched(at, endOf(entry), told) }) });
+    else kept.push({ name, bytes: stat.size, ...(entry && { whole: same(stat, endOf(entry), told) }) });
   }
   if (!marker.synced) return kept;
   const mirror = path.join(job.dest, MIRROR), gone = path.join(job.dest, GONE), last = log.find((e) => e.ok)?.at;
@@ -81,17 +86,40 @@ async function onDisk(job: Job, place: string, one: boolean, log: LogEntry[], si
 
 async function inCloud(job: Job, place: string, one: boolean, log: LogEntry[], size?: number): Promise<Kept[]> {
   const { drive } = job;
-  if (drive!.s3) return (await inBucket(job)).filter((b) => b.done).map((b) => ({ name: b.name, bytes: Object.values(b.files).reduce((n, [bytes]) => n + bytes, 0), ...(b.sync && { sync: true }) }));
+  if (drive!.s3) return (await inBucket(job)).filter((b) => b.done).map((b) => ({ name: b.name, bytes: sent(b), ...(b.sync ? { sync: true } : { key: `${job.id} ${b.set}`, look: () => sentOnly(job, b) }) }));
   const kept: Kept[] = [];
   for (const b of await inDrive(job, driveFolderId(drive!.folder))) {
     if (!b.done) continue;
     const [{ id, name: first }] = b.files, name = b.files.length > 1 ? first.replace(/\.\d{3}$/, "") : first;
     const told = one ? (b.sync ? size : madeBy(log, place, name)?.size) : undefined;
     const bytes = b.folder ? told ?? [...(await tree(job, b.set, id)).found.values()].reduce((n, i) => n + Number(i.size ?? 0), 0) : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0);
-    kept.push({ name, bytes, ...(b.sync && { sync: true }) });
+    kept.push({ name, bytes, ...(b.sync ? { sync: true } : b.folder && b.whole ? { key: `${job.id} ${b.set}`, look: () => onlyOurs(job, b.set, id) } : { whole: b.whole }) });
   }
   return kept;
 }
+
+const sent = (b: Backup) => Object.values(b.files).reduce((n, [bytes]) => n + bytes, 0);
+
+// Copies that were made by hand, in a folder that is called after the backup. There is no list of them there: only what has the name of a backup from the log is looked at, and only what was there when the copying ended is ours.
+export const STORE = "store ";
+async function inStore(job: Job, dest: string, names: string[], log: LogEntry[], ends: number[]): Promise<{ dir: string; kept: Kept[] }[]> {
+  if (!(await isFolder(diskOf(dest)))) throw new Error("저장할 위치를 열 수 없음");
+  const one = placesOf(job).length === 1, known = new Map(log.toReversed().flatMap((e) => (e.ok ? [fileOf(e.message), ...Object.values(e.names ?? {})].flatMap((name) => (name ? [[name, e] as const] : [])) : [])));
+  return Promise.all([...new Set(names.map((name) => name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || job.id))].map(async (folder) => {
+    const dir = path.join(dest, folder), kept: Kept[] = [];
+    for (const name of await fs.readdir(dir).catch(() => [])) {
+      const entry = known.get(name);
+      if (!entry) continue;
+      const at = path.join(dir, name), stat = await fs.lstat(at), told = one ? entry.size : undefined, key = `${at}|${stat.birthtimeMs}`;
+      const end = ends.findLast((t) => t >= stat.birthtimeMs - LATER); // the newest comes first
+      if (stat.isDirectory()) kept.push({ name, bytes: told ?? measure(key, () => folderSize(at)), ...(end && { key, look: () => untouched(at, end, told) }) });
+      else if (stat.isFile()) kept.push({ name, bytes: stat.size, ...(end && { whole: stat.ctimeMs <= end + LATER && (told === undefined || stat.size === told) }) });
+    }
+    return { dir, kept };
+  }));
+}
+// What the activity tells of a backup: what it was called, and when copying ended.
+const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => a.text.startsWith("백업 파일 복사 ")).map((a) => Date.parse(a.at)) }; };
 
 const ready = ({ drive }: Job) => !drive || (drive.s3 ? !!drive.s3.secretKey && !drive.s3.expired : connection(drive) === "ok");
 
@@ -108,6 +136,21 @@ async function keptAt(job: Job, place: string, one: boolean, log: LogEntry[], si
     await Promise.race([work, new Promise((done) => setTimeout(done, now.value ? 300 : 1500))]);
   }
   return now.value;
+}
+
+// Whether a backup is as it was left. Looked at one after the other in the background, and again after some hours; only while somebody has the files open, for it reads the name of every file in it.
+const states = new Map<string, { at: number; value: State }>();
+let looks: Promise<unknown> = Promise.resolve();
+function stateOf({ whole, look, key }: Kept, wanted: boolean): State {
+  if (whole !== undefined) return whole ? "ok" : "other";
+  if (!look || !key) return "unknown";
+  const now = states.get(key);
+  if (now && Date.now() - now.at < FIXED.original) return now.value;
+  if (!wanted) return now?.value ?? "looks";
+  states.set(key, { at: Date.now(), value: now?.value ?? "looks" });
+  const end = (value: State) => { states.set(key, { at: Date.now(), value }); };
+  looks = looks.then(look).then(() => end("ok"), (e) => { if (e instanceof Other) end("other"); else { end("unknown"); console.error("backup not looked at", (e as Error).message); } });
+  return now?.value ?? "looks";
 }
 
 // ---- The whole view ----
@@ -129,8 +172,9 @@ async function devOf(at: string): Promise<number | undefined> {
   }
 }
 
-export async function view(): Promise<DisksView> {
-  const { jobs, state, trash = [] } = await read();
+export async function view(open = false): Promise<DisksView> {
+  const { jobs, state, trash = [], stores } = await read();
+  const [drills, acts] = await Promise.all([readDrills().catch(() => []), stores?.length ? readActs().catch(() => []) : []]);
   if (!looked || Date.now() - looked.at > FIXED.disk) looked = { at: Date.now(), value: disksHere() };
   const here = await looked.value;
   const spots = new Map<string, SpotView>(here.map(({ name, total, free }) => [name, { id: name, name, total, free, days: null }]));
@@ -144,7 +188,7 @@ export async function view(): Promise<DisksView> {
     return id;
   };
   const views = new Map((await list()).map((j) => [j.id, j]));
-  const cards: CardView[] = [], files: FileView[] = [], others: OtherView[] = [];
+  const cards: CardView[] = [], files: FileView[] = [], others: OtherView[] = [], kept: KeptView[] = [];
   const all = [...jobs.map((job) => ({ job, trashed: false })), ...trash.map(({ job }) => ({ job, trashed: true }))].filter(({ job }) => !job.draft);
   await Promise.all(all.map(async ({ job, trashed }) => {
     const log = await readHistory(job.id).catch(() => []), places = placesOf(job), one = places.length === 1;
@@ -164,11 +208,31 @@ export async function view(): Promise<DisksView> {
       const whole = its?.kept.every((k) => k.bytes !== null);
       at.push({ id, spot, at: drive ? drive.folder : dest, bytes: whole ? its!.kept.reduce((n, k) => n + k.bytes!, 0) : null, count: its?.kept.filter((k) => k.name !== GONE).length ?? 0, short: room?.short ?? 0, more: room?.more ?? 0, ...(its?.problem && { problem: its.problem }) });
     }
+    const tell = (its: Kept[], place: string, spot: string) => {
+      for (const k of its) {
+        const entry = k.sync ? undefined : madeBy(log, place, k.name) ?? (place.startsWith(STORE) ? log.findLast((e) => e.ok && (fileOf(e.message) === k.name || Object.values(e.names ?? {}).includes(k.name))) : undefined);
+        const state = k.sync ? undefined : stateOf(k, open), elsewhere = place.startsWith(STORE) ? [] : besides(job, log, found, place, k.name), last = !place.startsWith(STORE) && isLast(job, log, found, place, k.name);
+        const drill = drills.find((d) => d.job === job.id && d.file === k.name && d.place === place && d.result !== "stopped")?.result;
+        const no = k.sync ? "동기화 백업은 삭제 불가" : trashed ? "휴지통에 있는 백업 카드의 파일은 삭제 불가" : state === "unknown" || !entry ? "백업 기록으로 확인할 수 없어 삭제 불가" : state === "other" ? "백업할 때와 내용이 달라 삭제 불가" : last && !elsewhere.length ? "마지막 성공 백업은 삭제 불가" : undefined;
+        kept.push({ spot, job: job.id, place, name: k.name, ...(entry && { at: entry.at }), bytes: k.bytes, state, last, others: elsewhere.length, ...(drill && drill !== "stopped" && { drill }), ...(no && { no }) });
+      }
+    };
+    places.forEach(({ id }, i) => tell(found[i]?.kept ?? [], id, at[i].spot));
+    const past = stores?.length ? pastOf(job, acts) : undefined;
+    for (const store of storesOf(stores)) {
+      const its = await inStore(job, store.dest, past!.names, log, past!.ends).catch(() => []); // a store that is not there now is only left out
+      for (const { dir, kept: mine } of its) {
+        if (!mine.length) continue;
+        const id = `${STORE}${store.id} ${path.basename(dir)}`, spot = await spotOf(store.dest);
+        at.push({ id, spot, at: dir, bytes: mine.every((k) => k.bytes !== null) ? mine.reduce((n, k) => n + k.bytes!, 0) : null, count: mine.length, short: 0, more: 0, store: store.title });
+        tell(mine, id, spot);
+      }
+    }
     cards.push({ id: job.id, name: job.name, type: job.type, keep: job.keep, sync: job.method === "sync", trashed, places: at });
     if (!trashed) files.push(...filesOf(job, log, found));
     if (trashed) return;
     // Only the folders this program makes for itself there. What else is in the folder that was chosen is not looked at.
-    const own: [OtherView["what"], string][] = [...(needsTemp(job) ? [["temp", path.join(job.tempDir || tempHome, `backup-dashboard-${job.id}`)] as [OtherView["what"], string]] : []), ...(job.drill ? [["drill", path.join(job.drill.dir || drillHome, `restore-drill-${job.id}`)] as [OtherView["what"], string]] : [])];
+    const own: [OtherView["what"], string][] = [...(needsTemp(job) ? [["temp", path.join(tempOf(job), `backup-dashboard-${job.id}`)] as [OtherView["what"], string]] : []), ...(job.drill ? [["drill", path.join(job.drill.dir || drillHome, `restore-drill-${job.id}`)] as [OtherView["what"], string]] : [])];
     for (const [what, dir] of own) others.push({ what, job: job.id, spot: await spotOf(path.dirname(dir), what === "temp" ? rooms.temp : undefined), at: path.dirname(dir), bytes: (await isFolder(dir)) ? await folderSize(dir).catch(() => null) : 0, short: what === "temp" ? rooms.temp?.short ?? 0 : 0, more: what === "temp" ? rooms.temp?.more ?? 0 : 0 });
   }));
   const order = new Map(all.map(({ job }, i) => [job.id, i]));
@@ -176,7 +240,24 @@ export async function view(): Promise<DisksView> {
   const every = [...spots.values()];
   const past = await remember(every);
   for (const spot of every) spot.days = untilFull(past[spot.id], spot.free);
-  return { spots: every, cards, files, others };
+  kept.sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1));
+  return { kept, spots: every, cards, files, others };
+}
+
+// At which other places the same backup is as well.
+function besides(job: Job, log: LogEntry[], found: ({ kept: Kept[] } | undefined)[], place: string, name: string): { id: string; name: string }[] {
+  const both = log.filter((e) => e.ok && !e.gone && nameAt(e, place) === name);
+  return placesOf(job).flatMap(({ id }, i) => {
+    if (id === place) return [];
+    const there = both.map((e) => nameAt(e, id)).find((called) => called && found[i]?.kept.some((k) => !k.sync && k.name === called));
+    return there ? [{ id, name: there }] : [];
+  });
+}
+// The newest backup of all that is still somewhere.
+function isLast(job: Job, log: LogEntry[], found: ({ kept: Kept[] } | undefined)[], place: string, name: string) {
+  const there = placesOf(job).map(({ id }, i) => ({ id, names: new Set(found[i]?.kept.filter((k) => !k.sync).map((k) => k.name)) }));
+  const newest = log.find((e) => e.ok && !e.gone && there.some(({ id, names }) => names.has(nameAt(e, id) ?? "")));
+  return !!newest && nameAt(newest, place) === name;
 }
 
 // What can be named one by one: what is in the log and still there.
@@ -235,15 +316,15 @@ function untilFull(past: Past[string] | undefined, free: number | null) {
 
 // ---- Deleting ----
 
-const same = (stat: { size: number; ctimeMs: number }, entry: LogEntry | undefined, told?: number) => (told !== undefined ? stat.size === told : !!entry && stat.ctimeMs <= endOf(entry) + LATER);
+const same = (stat: { size: number; ctimeMs: number }, end: number, told?: number) => (told !== undefined ? stat.size === told : stat.ctimeMs <= end + LATER);
 class Other extends Error { constructor() { super("백업할 때와 내용이 다름. 삭제 안 함"); } }
 
 // Everything in the folder of a backup is as the backup left it: nothing was put in, changed or moved there since.
-async function untouched(at: string, entry: LogEntry, told?: number) {
+async function untouched(at: string, end: number, told?: number) {
   const top = await fs.lstat(at);
-  if (!top.isDirectory()) { if (!top.isFile() || !same(top, entry, told)) throw new Other(); return top.size; }
+  if (!top.isDirectory()) { if (!top.isFile() || !same(top, end, told)) throw new Other(); return top.size; }
   let size = 0;
-  const latest = endOf(entry) + LATER, folders = [at];
+  const latest = end + LATER, folders = [at];
   while (folders.length) {
     const dir = folders.pop()!, names = await fs.readdir(dir);
     for (let i = 0; i < names.length; i += 32) for (const { p, s } of await Promise.all(names.slice(i, i + 32).map(async (name) => ({ p: path.join(dir, name), s: await fs.lstat(path.join(dir, name)) })))) {
@@ -279,33 +360,44 @@ async function sentOnly(job: Job, b: Backup) {
     if (!its || its[0] !== f.size || unlike(its[2], f.etag)) throw new Other();
     size += f.size;
   }
+  if (size !== sent(b)) throw new Other(); // one is missing
   return size;
 }
 
+// Not from what was seen before: which one is the newest can have changed.
+const afresh = (job: Job, log: LogEntry[]) => Promise.all(placesOf(job).map(async (place, _, all) => ({ kept: await (place.drive ? inCloud : onDisk)(only(job, place), place.id, all.length === 1, log) })));
+
+// What one backup takes at one place. Wrong when it is not as the backup left it.
+async function verify(job: Job, place: Place, called: string, log: LogEntry[]): Promise<number> {
+  const at = only(job, place), by = madeBy(log, place.id, called);
+  if (!by) throw new Error("없는 백업 파일");
+  if (!place.drive) return untouched(path.join(place.dest, called), endOf(by), placesOf(job).length === 1 ? by.size : undefined);
+  let bytes = 0;
+  if (place.drive.s3) for (const b of await inBucket(at)) { if (!b.sync && b.name === called) bytes += await sentOnly(at, b); }
+  else for (const b of await inDrive(at, driveFolderId(place.drive.folder))) {
+    if (b.sync || !b.files.every((f) => f.name === called || (f.name.startsWith(`${called}.`) && /^\d{3}$/.test(f.name.slice(called.length + 1))))) continue;
+    if (!b.whole) throw new Other();
+    bytes += b.folder ? await onlyOurs(at, b.set, b.files[0].id) : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0);
+  }
+  return bytes;
+}
+
+// `strict`: also not when it is the newest at only one of its places.
 // Looks at one backup at all of its places, anew each time: what it takes, or why it stays.
-async function look(id: string, name: string): Promise<{ entry: LogEntry; bytes: number }> {
+async function look(id: string, name: string, strict = true): Promise<{ entry: LogEntry; bytes: number }> {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   const log = await readHistory(id), entry = log.find((e) => e.ok && !e.gone && fileOf(e.message) === name);
   if (!entry || job.method === "sync") throw new Error("없는 백업 파일");
-  const places = placesOf(job), one = places.length === 1;
-  // Not from what was seen before: which one is the newest can have changed.
-  const found = await Promise.all(places.map(async (place) => ({ kept: await (place.drive ? inCloud : onDisk)(only(job, place), place.id, one, log) })));
+  const places = placesOf(job), found = await afresh(job, log);
   const file = filesOf(job, log, found).find((f) => f.name === name);
   if (!file) throw new Error("없는 백업 파일");
-  if (file.last) throw new Error("마지막 성공 백업은 삭제 불가");
+  if (strict && file.last) throw new Error("마지막 성공 백업은 삭제 불가");
   let bytes = 0;
   for (const place of places) {
-    const called = nameAt(entry, place.id), at = only(job, place);
-    if (!called || !file.places.some((p) => p.id === place.id)) continue;
-    const by = madeBy(log, place.id, called)!, told = one ? by.size : undefined;
-    if (!place.drive) bytes += await untouched(path.join(place.dest, called), by, told);
-    else if (place.drive.s3) for (const b of await inBucket(at)) { if (!b.sync && b.name === called) bytes += await sentOnly(at, b); }
-    else for (const b of await inDrive(at, driveFolderId(place.drive.folder))) {
-      if (b.sync || !b.files.every((f) => f.name === called || (f.name.startsWith(`${called}.`) && /^\d{3}$/.test(f.name.slice(called.length + 1))))) continue;
-      bytes += b.folder ? await onlyOurs(at, b.set, b.files[0].id) : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0);
-    }
+    const called = nameAt(entry, place.id);
+    if (called && file.places.some((p) => p.id === place.id)) bytes += await verify(job, place, called, log);
   }
   return { entry, bytes };
 }
@@ -350,4 +442,62 @@ export function clean(id: string) {
     row.bytes = bytes;
     row.state = "gone";
   });
+}
+
+// Deletes one backup at one place, or with `every` at all of its places. The newest one only goes where the same is somewhere else, and is all right there.
+export async function drop(id: string, place: string, name: string, every: boolean) {
+  if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
+  return begin("clean", [{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
+    row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, every));
+    row.state = "gone";
+  });
+}
+
+async function dropAt(id: string, at: string, name: string, every: boolean): Promise<number> {
+  const job = (await read()).jobs.find((j) => j.id === id), place = job && placesOf(job).find((p) => p.id === at);
+  if (!place || job.method === "sync") throw new Error("없는 백업 파일");
+  notCopying(id);
+  if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
+  const log = await readHistory(id), found = await afresh(job, log);
+  // As it is called in the log, where it goes by its name at the first place that got it.
+  const entry = log.find((e) => e.ok && !e.gone && nameAt(e, at) === name && fileOf(e.message)), main = entry && fileOf(entry.message)!;
+  if (!main || !found[placesOf(job).findIndex((p) => p.id === at)].kept.some((k) => !k.sync && k.name === name)) throw new Error("없는 백업 파일");
+  const others = besides(job, log, found, at, name);
+  if (every || !others.length) {
+    if (isLast(job, log, found, at, name)) throw new Error("마지막 성공 백업은 삭제 불가");
+    if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
+  }
+  const bytes = await verify(job, place, name, log);
+  if (isLast(job, log, found, at, name)) {
+    let good = false;
+    for (const other of others) good ||= await verify(job, placesOf(job).find((p) => p.id === other.id)!, other.name, log).then((n) => n > 0, () => false);
+    if (!good) throw new Error("다른 곳의 같은 백업을 확인하지 못함. 마지막 성공 백업은 삭제 불가");
+  }
+  // Only at this place: the entry in the log stays as long as the backup is somewhere.
+  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`);
+  else await removeFile(id, { ...entry, names: { [at]: name } }, name);
+  return bytes;
+}
+
+// What was copied to a copy store. remove-file.ts knows only the places of a backup.
+async function dropCopy(id: string, at: string, name: string): Promise<number> {
+  const { jobs, stores } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(stores).find((s) => at.startsWith(`${STORE}${s.id} `));
+  if (!job || !store) throw new Error("없는 백업 파일");
+  notCopying(id);
+  if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
+  shared.active.add(id); // nothing is copied there meanwhile
+  try {
+    const log = await readHistory(id), past = pastOf(job, await readActs());
+    const its = (await inStore(job, store.dest, past.names, log, past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
+    if (!one) throw new Error("없는 백업 파일");
+    if (one.whole === undefined && !one.look) throw new Error("백업 기록으로 확인할 수 없어 삭제 불가");
+    if (one.whole === false) throw new Other();
+    const bytes = one.look ? Number(await one.look()) : one.bytes ?? 0;
+    await fs.rm(path.join(its!.dir, name), { recursive: true, force: true, maxRetries: 3 });
+    await update((d) => addAct(d, job, `백업 파일 삭제 · ${name} · ${store.title}`));
+    return bytes;
+  } finally {
+    shared.active.delete(id);
+    shared.changed?.();
+  }
 }

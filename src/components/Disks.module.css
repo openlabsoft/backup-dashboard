@@ -50,8 +50,8 @@
 .spot dd { margin: 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .spot[data-low="2"] [data-of="free"] dd { color: var(--failed); }
 .spot ul { margin: 0; padding: 0; border-top: 1px solid var(--line); background: var(--solid); list-style: none; }
-.spot li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 6em; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; font-size: 0.86rem; }
-.spot li + li { border-top: 1px solid var(--line); }
+.spot .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 5.4em; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; font-size: 0.86rem; }
+.spot > ul > li + li { border-top: 1px solid var(--line); }
 .icon { display: grid; place-items: center; width: 26px; height: 26px; color: var(--own, var(--accent-strong)); }
 .icon svg { width: 20px; height: 20px; }
 .name { display: grid; min-width: 0; }
@@ -66,6 +66,48 @@
 .size em { color: var(--failed); font-style: normal; }
 .size small { color: var(--soft); font-weight: 500; }
 .note { margin: 0; color: var(--soft); font-size: 0.8rem; }
+
+/* Every file of a backup, below its line. */
+.sum { display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; border-top: 1px solid var(--line); font-size: 0.84rem; }
+.sum b { margin-inline-start: 8px; font-variant-numeric: tabular-nums; }
+.disks :is(.sum button, .unfold) { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; background: none; box-shadow: none; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.disks :is(.sum button, .unfold):hover:enabled { background: var(--tint); }
+.disks .unfold:disabled { opacity: 1; color: var(--soft); }
+.unfold:disabled svg { visibility: hidden; }
+:is(.sum button, .unfold) svg { width: 14px; height: 14px; transition: transform 0.2s; }
+:is(.sum button, .unfold)[aria-expanded="true"] svg { transform: rotate(180deg); }
+.spot .inside { border-top: 1px solid var(--line); background: var(--well); }
+.file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 54px; padding: 6px 14px 6px 24px; font-size: 0.84rem; }
+.file + .file { border-top: 1px solid var(--line); }
+.spot .name .states { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; overflow: visible; white-space: normal; }
+.states time { margin-inline-end: 3px; color: var(--soft); font-size: 0.77rem; }
+.states em { --tone: var(--ok); padding: 0 7px; border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); border-radius: 99px; color: var(--tone); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 1.55; white-space: nowrap; }
+.states [data-state="last"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.states [data-state="other"] { --tone: var(--failed); }
+.states :is([data-state="unknown"], [data-state="looks"]) { --tone: var(--soft); }
+.disks .drop { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--failed) 45%, transparent); background: none; color: var(--failed); font-size: 0.8rem; }
+.disks .drop:hover:enabled { background: color-mix(in srgb, var(--failed) 10%, transparent); }
+.drop svg { width: 14px; height: 14px; }
+
+/* Before one is deleted. */
+.ask { display: grid; gap: 13px; }
+.ask .rule { flex: none; }
+.which { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); }
+.which b { font-size: 0.95rem; }
+.ask .warn { display: grid; margin: 0; padding: 10px 14px; border: 1.5px solid var(--failed); border-radius: 11px; background: color-mix(in srgb, var(--failed) 9%, var(--solid)); }
+.warn b { color: var(--failed); }
+.ask fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ask legend { margin-bottom: 6px; font-weight: 700; }
+.ask fieldset label { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 11px; cursor: pointer; }
+.ask fieldset label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--solid)); }
+.ask input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.ask fieldset label[data-off] { opacity: 0.5; cursor: default; }
+.ask footer em { color: var(--failed); font-style: normal; font-weight: 600; }
+.ask label small { color: var(--soft); }
+.ask footer { display: flex; align-items: center; gap: 8px; }
+.ask footer p { flex: 1; margin: 0; }
+.ask footer button { min-width: 84px; min-height: 40px; }
+.ask footer .danger.danger, .ask footer .danger.danger:hover:enabled { background: var(--failed); color: var(--solid); }
 
 /* The window: the same height all the way, only the list scrolls. */
 .clean { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 11px; height: min(590px, calc(100dvh - 150px)); }
