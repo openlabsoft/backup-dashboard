@@ -57,10 +57,10 @@ function useTip<T extends HTMLElement>({ head, at, sub = at ? time(at) : undefin
 }
 
 // For a status picture on its own, or a small mark inside a larger control.
-export default function Tip({ head, sub, at, rows, tone, inside, pin, className, children, tabIndex = 0, ...rest }: Told & { inside?: boolean; pin?: boolean; tabIndex?: number; className?: string; children?: React.ReactNode; style?: React.CSSProperties } & { [data: `data-${string}`]: string | true | undefined }) {
+export default function Tip({ head, sub, at, rows, tone, inside, pin, activateOnly, className, children, tabIndex = 0, ...rest }: Told & { inside?: boolean; pin?: boolean; activateOnly?: boolean; tabIndex?: number; className?: string; children?: React.ReactNode; style?: React.CSSProperties } & { [data: `data-${string}`]: string | true | undefined }) {
   const { trigger, text, message, setOpen, held } = useTip<HTMLSpanElement>({ head, sub, at, rows, tone });
   return <>
-    <span {...rest} {...trigger} title={inside ? "" : undefined} className={`${styles.tip} ${className ?? ""}`} role={inside && !pin ? "img" : "button"} aria-pressed={pin ? held : undefined} tabIndex={tabIndex} aria-label={text}
+    <span {...rest} {...(activateOnly ? { ref: trigger.ref } : trigger)} title={inside ? "" : undefined} className={`${styles.tip} ${className ?? ""}`} role={inside && !pin ? "img" : "button"} aria-pressed={pin ? held : undefined} tabIndex={tabIndex} aria-label={text}
       onClick={(e) => {
         if (pin) e.preventDefault();
         if (pin || !inside || (e.nativeEvent as PointerEvent).pointerType !== "mouse") e.stopPropagation();

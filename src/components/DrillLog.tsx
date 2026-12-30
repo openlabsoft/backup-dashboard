@@ -60,7 +60,7 @@ function told(r: DrillRecord): Told {
 }
 
 // A drill as a picture: the how manyth of its backup it was, on the colour of how it ended, with the sign of that in the corner.
-const Drilled = ({ r, nth, inside }: { r: DrillRecord; nth: number; inside?: boolean }) => <Tip {...told(r)} pin inside={inside} className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
+const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
 
 type Source = { revision?: string; error?: string };
 
@@ -368,7 +368,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
     <li id={`drill-${r.id}`} className={styles.rec} data-kind={r.type} data-r={r.result} data-open={open || undefined}>
       <button type="button" aria-expanded={open} onClick={onOpen}>
         <time dateTime={r.at}>{timestamp(r.at)}</time>
-        <span className={styles.end}><Drilled r={r} nth={nth} inside /><em>{WORD[r.result]}</em></span>
+        <span className={styles.end}><Drilled r={r} nth={nth} /><em>{WORD[r.result]}</em></span>
         <Kind type={r.type} />
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span>{r.where || NONE}</span></small></span>
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} inside head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
