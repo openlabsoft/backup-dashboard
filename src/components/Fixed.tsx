@@ -74,6 +74,7 @@ export default function Fixed() {
     ]],
     ["그 밖", [
       ["새 버전 확인 주기", span(F.version)],
+      ["새 버전 확인 로그인 재시도 간격", span(F.versionAgain)],
       ["깃, SVN 폴더를 찾는 깊이", `${F.repoDeep}단계`],
       ["SVN 저장소를 찾는 깊이", `${F.svnDeep}단계`],
     ]],

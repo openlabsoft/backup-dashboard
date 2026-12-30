@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { limitsNow } from "./limits";
 import { windows } from "./platform";
 import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
@@ -21,10 +22,24 @@ async function git(...args: string[]) {
   return stdout.trim();
 }
 
+const REFUSED = /could not read (username|password)|authentication failed|access denied|40[13]/i;
+// What is new in the repository. It can refuse a login that it takes a moment later, so that is tried again.
+async function fetched() {
+  await read(); // the settings, for how often
+  for (let left = limitsNow().again; ; left--) {
+    try {
+      return await git("fetch", "--quiet");
+    } catch (e) {
+      if (left < 1 || !REFUSED.test((e as { stderr?: string }).stderr ?? "")) throw e;
+      await new Promise((done) => setTimeout(done, FIXED.versionAgain));
+    }
+  }
+}
+
 function reason(e: unknown) {
   const { code, stderr = "", message } = e as { code?: string | number; stderr?: string; message: string };
   if (code === "ENOENT") return "이 PC에 Git이 없음";
-  if (/could not read (username|password)|authentication failed|access denied|40[13]/i.test(stderr)) return "저장소에 로그인할 수 없음. 자동 시작된 상태에서는 저장된 로그인 사용 불가";
+  if (REFUSED.test(stderr)) return "저장소에 로그인할 수 없음. 자동 시작된 상태에서는 저장된 로그인 사용 불가";
   if (/could not read from remote|could not resolve|failed to connect|unable to access|timed out/i.test(stderr)) return "저장소에 연결할 수 없음";
   if (/not a git repository/i.test(stderr)) return "저장소에서 받은 폴더가 아니어서 버전업할 수 없음";
   if (/would be overwritten|not possible to fast-forward|diverging/i.test(stderr)) return "이 PC에서 고친 내용과 겹쳐서 받지 못함";
@@ -58,7 +73,7 @@ async function look(): Promise<Seen> {
   try {
     const { head, number, date } = await running ?? await find();
     Object.assign(seen, { number, date });
-    const offline = await git("fetch", "--quiet").then(() => null, (e) => e as unknown);
+    const offline = await fetched().then(() => null, (e) => e as unknown);
     const newer = ["HEAD", ...(offline ? [] : ["@{u}"]), `^${head}`];
     seen.behind = Number(await git("rev-list", "--count", ...newer));
     if (seen.behind) seen.commits = (await git("log", "--format=%s", "-5", ...newer)).split("\n");

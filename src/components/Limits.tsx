@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HIGHEST, type Limits as Values } from "@/lib/limits";
+import { HIGHEST, LOWEST, type Limits as Values } from "@/lib/limits";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 
@@ -8,7 +8,10 @@ const NAMES: Names = [["keep", "백업 파일 최대 보관 개수"], ["skip", "
 
 // How much can be entered in the settings of a backup, on this PC.
 export default function Limits() {
-  return <Form title="개수 제한" about="백업 설정에서 입력할 수 있는 가장 큰 개수. 이 PC의 백업에 적용" names={NAMES} />;
+  return <>
+    <Form title="개수 제한" about="백업 설정에서 입력할 수 있는 가장 큰 개수. 이 PC의 백업에 적용" names={NAMES} />
+    <Form title="새 버전 확인" about="저장소 로그인이 실패하면 다시 시도하는 횟수. 0이면 다시 시도 안 함" names={[["again", "재시도 횟수"]]} />
+  </>;
 }
 // How long any backup may take.
 export function Longest() {
@@ -43,7 +46,7 @@ function Form({ title, about, names }: { title: string; about: string; names: Na
       <p className={styles.soft}>{about}</p>
       <form onSubmit={save}>
         <div className={styles.across}>
-          {names.map(([id, name]) => <label key={id}>{`${name} (1~${HIGHEST[id]})`}<input key={now ? "known" : "asked"} name={id} type="number" min={1} max={HIGHEST[id]} required disabled={!now} defaultValue={now?.[id]} /></label>)}
+          {names.map(([id, name]) => <label key={id}>{`${name} (${LOWEST[id]}~${HIGHEST[id]})`}<input key={now ? "known" : "asked"} name={id} type="number" min={LOWEST[id]} max={HIGHEST[id]} required disabled={!now} defaultValue={now?.[id]} /></label>)}
         </div>
         <div className={styles.actions}><button disabled={busy || !now}>저장</button></div>
       </form>

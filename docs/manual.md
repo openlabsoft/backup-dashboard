@@ -131,7 +131,7 @@
 - **Levels:** view, change settings, delete. A member who can change settings can back up every folder of the PC and choose programs to run
 - **Stop:** **Dashboard settings > Start and stop**, or `stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). Not while a backup runs
 - **Back up all now:** a button in the backup schedule. All backup cards of all PCs, one after the other on each PC
-- **Recent backups:** a button at the top, with the number of backup cards backed up in the last 24 hours. All backup cards together, by day, with a choice of one card or one result
+- **Recent backups:** a button at the top, with the number of backup cards backed up in the last 24 hours. All backup cards together: the days at the side, the backups of the chosen day beside them, cancelled ones folded into one line. With a choice of one card
 - **Developer mode:** **Dashboard settings > Fixed limits**. Virtual PCs and virtual backup cards for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port

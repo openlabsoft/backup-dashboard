@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { HIGHEST, limitsNow, type Limits, MOST, START } from "./limits";
+import { HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
 import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
@@ -37,15 +37,15 @@ export function folder(value: unknown, label: string): string {
   return /^[a-z]:\\$/i.test(p) ? p : p.replace(/\\+$/, "");
 }
 
-function whole(value: unknown, label: string, max: number): number {
+function whole(value: unknown, label: string, max: number, min = 1): number {
   const n = typeof value === "number" ? value : Number(String(value ?? "").trim() || NaN);
-  if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`${after(label, "은", "는")} 1~${max} 사이의 숫자여야 함`);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${after(label, "은", "는")} ${min}~${max} 사이의 숫자여야 함`);
   return n;
 }
 
 export function parseLimits(b: Record<string, unknown>): Limits {
-  const now = limitsNow(), of = (id: keyof Limits, name: string) => (b[id] === undefined ? now[id] : whole(b[id], name, HIGHEST[id]));
-  return { keep: of("keep", "백업 파일 최대 보관 개수"), skip: of("skip", "제외할 폴더 개수"), places: of("places", "저장 위치 개수"), hours: of("hours", "백업 최대 시간") };
+  const now = limitsNow(), of = (id: keyof Limits, name: string) => (b[id] === undefined ? now[id] : whole(b[id], name, HIGHEST[id], LOWEST[id]));
+  return { keep: of("keep", "백업 파일 최대 보관 개수"), skip: of("skip", "제외할 폴더 개수"), places: of("places", "저장 위치 개수"), hours: of("hours", "백업 최대 시간"), again: of("again", "재시도 횟수") };
 }
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");

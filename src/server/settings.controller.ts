@@ -56,7 +56,7 @@ export class SettingsController {
 
   @Put("limits")
   async limit(@Body() body: Record<string, unknown> = {}) {
-    const limits = parseLimits(body), what = body.hours === undefined ? "개수 제한 변경" : "백업 최대 시간 변경";
+    const limits = parseLimits(body), what = body.hours !== undefined ? "백업 최대 시간 변경" : body.again !== undefined ? "새 버전 확인 재시도 횟수 변경" : "개수 제한 변경";
     await update((d) => { d.limits = limits; addAct(d, null, what); });
     return this.limits();
   }
