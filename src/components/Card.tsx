@@ -51,16 +51,16 @@ export function Info({ job }: { job: JobView }) {
   );
 }
 
-// `tick`: stands in the place of the picture while several are chosen. `wrong`: some of its settings are, which comes before how the last backup went.
-export function Heading({ job, pc, online, wrong, short, tick }: { job: JobView; pc: string; online?: boolean; wrong: boolean; short: boolean; tick?: React.ReactNode }) {
+// `wrong`: some of its settings are, which comes before how the last backup went.
+export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: string; online?: boolean; wrong: boolean; short: boolean }) {
   const now = shown(job);
   return (
     <>
-      {tick ?? <span className={styles.icon}>
+      <span className={styles.icon}>
         <Icon type={job.type} />
         {job.status === "running" && <span className={styles.ring} />}
         {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
-      </span>}
+      </span>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
         <Name job={job} />
         <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && <State online={online} />}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}{job.drill && <Mark job={job} />}</div>

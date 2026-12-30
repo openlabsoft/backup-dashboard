@@ -122,8 +122,6 @@
 - **At the same time:** backups that overlap are red, with their number, also when they are on different PCs. A press on the number lists them. Calculated from the time each took last time, or one minute when that is not known
 - **Old backup:** no success for longer than the interval that was set
 - **Backups:** the backup cards. Search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
-- **Order of the backups:** urgent first (default), name, next backup or size, remembered by the browser. Urgent first: failed, set up needed, backing up, all in order, automatic off. Cards keep their place while the page is open, until another order is chosen
-- **Choose several:** **Back up now**, **Automatic on** or **Automatic off** for all chosen backup cards, after the number was confirmed. Needs the right to change settings. Without the backups of PCs that are away
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year

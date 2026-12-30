@@ -1,19 +1,16 @@
 /* Over the backup cards. All of it is there from the start and keeps its size. */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 0; padding: 10px; border-radius: 13px; background: var(--solid); box-shadow: var(--lift); }
-.find { position: relative; display: block; flex: 1 1 190px; min-width: 0; margin: 0; }
+.find { position: relative; display: block; flex: 999 1 190px; min-width: 0; margin: 0; } /* all the room there is; on a line of its own the choice fills that one too */
 .find svg { position: absolute; top: 11px; inset-inline-start: 11px; color: var(--soft); pointer-events: none; }
 .bar .find input { width: 100%; height: 38px; margin: 0; padding: 0 10px 0 34px; border: 1px solid var(--field); border-radius: 9px; background: var(--solid); color: var(--ink); font: inherit; font-size: 0.88rem; }
 [dir="rtl"] .bar .find input { padding: 0 34px 0 10px; }
-.only { display: grid; flex: 0 1 auto; grid-template-columns: repeat(5, minmax(72px, auto)); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--well); }
+.only { display: grid; flex: 1 1 auto; grid-template-columns: repeat(5, minmax(72px, auto)); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--well); }
 .bar .only button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 32px; padding: 0 5px; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
 .only b { min-width: 1.2em; color: var(--ink); font-variant-numeric: tabular-nums; text-align: start; }
 .only [data-bad] b { color: var(--failed); }
 .bar .only button:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
 .bar .only [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .only [aria-pressed="true"] b { color: inherit; }
-.bar .order { flex: none; width: 172px; height: 38px; margin: 0; padding: 0 10px; border: 1px solid var(--field); border-radius: 9px; background-color: var(--solid); color: var(--ink); font-size: 0.85rem; font-weight: 600; }
-.bar .many { flex: none; min-width: 132px; height: 38px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-size: 0.85rem; font-weight: 600; }
-.bar .many[aria-pressed="true"], .bar .many[aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); }
 
 /* The title over the backups of one PC. */
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 26px 0 12px; padding-inline: 4px; color: var(--soft); font-size: 0.86rem; }
@@ -27,26 +24,13 @@
 .fold svg { width: 16px; height: 16px; transition: transform 0.2s; }
 .fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 
-/* In the place of the picture of a card, as big as that. */
-.tick.tick { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0; border: 1px solid var(--field); border-radius: 12px; background: var(--solid); cursor: pointer; }
-.tick.tick input { width: 21px; height: 21px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.tick:has(input:disabled) { opacity: 0.5; }
-
-.picked { position: fixed; z-index: 20; bottom: 20px; left: 50%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; box-sizing: border-box; width: min(960px, calc(100vw - 24px)); padding: 12px 16px; border: 2px solid var(--accent); border-radius: 14px; background: var(--solid); color: var(--ink); box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); font-size: 0.9rem; transform: translateX(-50%); }
-.picked > b { min-width: 110px; font-variant-numeric: tabular-nums; }
-.picked .gap { flex: 1; }
-.picked.picked > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 38px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
-.picked.picked > .go, .picked.picked > .go:hover { background: var(--accent); color: var(--on-accent); }
-.room { height: 84px; } /* so that the last card is not under it */
 @media (max-width: 700px) {
-  .only { flex: 1 1 100%; grid-template-columns: repeat(3, 1fr); }
-  .bar .order, .bar .many { flex: 1 1 130px; width: auto; }
+  .only { flex: 1 1 100%; grid-template-columns: repeat(6, 1fr); } /* three, and two below them */
+  .only button { grid-column: span 2; }
+  .only button:nth-child(n + 4) { grid-column: span 3; }
   .group h2 { flex: 1; }
   .group > span { order: 1; }
   .group .fold.fold { order: 0; }
   .group .next { flex: 1 1 100%; margin: 0; }
   .group::after { content: ""; flex: 0 0 100%; order: 0; margin-top: -6px; }
-  .picked .gap { flex: 1 1 100%; height: 0; }
-  .picked > button { flex: 1 1 auto; }
-  .room { height: 170px; }
 }
