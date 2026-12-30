@@ -14,7 +14,7 @@ const restore = {
   ],
 };
 
-type Topic = { cardPreview?: boolean; intro?: string; icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
+type Topic = { cardPreview?: [string, string]; intro?: string; icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
@@ -27,7 +27,10 @@ export const HELP: Topic[] = [
     ["check", "왼쪽 아래 표시", "복원 테스트 성공 또는 실패"],
     ["egg", "NEW", "24시간 안에 만든 백업"],
   ] },
-  { icon: "cards", title: "백업 카드", intro: "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.", cardPreview: true, items: [] },
+  { icon: "cards", title: "백업 카드", cardPreview: [
+    "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.",
+    "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).",
+  ], items: [] },
   { icon: "folder", title: "저장소", items: [
     ["report", "백업 파일 탭", "파일별 보기 → 간략히 보기는 알만, 자세히 보기는 내용과 버튼까지"],
     ["disk", "백업 저장소", "백업 파일 저장"],

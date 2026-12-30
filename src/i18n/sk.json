@@ -64,6 +64,7 @@
  "복원 테스트 성공 또는 실패": "Úspech alebo zlyhanie testu obnovy",
  "24시간 안에 만든 백업": "Záloha za posledných 24 hodín",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Každá karta spravuje zálohu jedného zdroja. Po nastavení toho, čo, kedy a kam zálohovať, beží zálohovanie automaticky.",
+ "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "Pri zložitom nastavovaní môže pomôcť AI agent (Claude, Codex). Pripojenie cez MCP v časti „Nastavenia prehľadu“.",
  "PC 연결 방법": "Ako prepojiť počítače",
  "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "V centre „Kopírovať text pripojenia“, na pracovnom počítači prilepiť do poľa „Údaje na pripojenie k centru“ a vybrať „Pripojiť“",
  "본부 연결 정보": "Údaje na pripojenie k centru",

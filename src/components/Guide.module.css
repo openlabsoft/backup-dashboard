@@ -22,9 +22,12 @@
 .page { grid-area: page; padding-inline-end: 6px; }
 .page h3 { margin: 0; padding-block: 6px 10px; color: var(--accent-strong); font-size: 1.06rem; font-weight: 750; }
 .intro { margin: 0 0 12px; font-weight: 400; }
-.example { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-.example > p { flex: 1 1 235px; margin: 0; line-height: 1.65; text-wrap: pretty; }
-.preview { flex: 1 1 290px; min-width: 0; max-width: 360px; zoom: .85; pointer-events: none; }
+.example { display: grid; gap: 8px; }
+.example > p { margin: 0; line-height: 1.65; text-wrap: pretty; }
+@media (min-width: 900px) {
+  .example:lang(ko) > p { font-size: .78rem; letter-spacing: -.02em; }
+}
+.preview { margin-top: 8px; min-width: 0; max-width: 360px; zoom: .85; pointer-events: none; }
 .preview > div:first-child { flex-wrap: nowrap; gap: 10px; padding: 12px; }
 .preview > div:first-child::after { content: none; }
 .preview > div:first-child > span { white-space: normal; }

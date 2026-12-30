@@ -62,7 +62,7 @@ function Help({ onStart }: { onStart: () => void }) {
     return {
       title,
       intro,
-      cardPreview: cardPreview && showAll,
+      cardPreview: cardPreview && matches(...cardPreview) ? cardPreview : undefined,
       items: showAll ? items : items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
       restore: restore && matches(restore.notice, restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
     };
@@ -89,7 +89,7 @@ function Help({ onStart }: { onStart: () => void }) {
         {results.map(({ title, items, restore, intro, cardPreview }) => (
           <section key={title}>
             {(!restore || term) && <h3>{title}</h3>}
-            {cardPreview ? <div className={own.example}><p>{intro}</p><CardPreview /></div> : intro && <p className={own.intro}>{intro}</p>}
+            {cardPreview ? <div className={own.example}>{cardPreview.map((line) => <p key={line}>{line}</p>)}<CardPreview /></div> : intro && <p className={own.intro}>{intro}</p>}
             {restore ? <div className={own.restore}>
               <div className={own.notice}><b>{restore.notice}</b><p>{restore.procedure}</p></div>
               {restore.steps.map(({ number, heading, groups }) => (

@@ -338,6 +338,7 @@
  "복원 테스트 성공 또는 실패": "Test di ripristino riuscito o fallito",
  "24시간 안에 만든 백업": "Backup creato nelle ultime 24 ore",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Ogni scheda gestisce una sola origine. Una volta definito cosa salvare, quando e dove, il backup è automatico.",
+ "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "Se le impostazioni sono molte e complesse, può aiutare un agente IA (Claude o Codex). Connessione tramite MCP in «Impostazioni del pannello».",
  "PC 연결 방법": "Come collegare i PC",
  "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Sull’hub, «Copia testo di connessione». Sul worker, incollare in «Dati di connessione dell’hub» e scegliere «Connetti»",
  "본부 연결 정보": "Dati di connessione dell’hub",

@@ -665,6 +665,7 @@
  "복원 테스트 성공 또는 실패": "Restore test passed or failed",
  "24시간 안에 만든 백업": "Backup created in the last 24 hours",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Each backup card handles one item. Once you set what to back up, when and where, backups run automatically.",
+ "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "If setup feels complicated, an AI agent (Claude or Codex) can help (connect via MCP in Dashboard settings).",
  "PC 연결 방법": "How to connect PCs",
  "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "On the hub, select “Copy connection text”. On the worker, paste into “Hub connection details” and select “Connect”",
  "이 프로그램은 복원을 직접 지원하지 않음": "This program does not support direct restoration",

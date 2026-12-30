@@ -338,6 +338,7 @@
  "복원 테스트 성공 또는 실패": "Kiểm tra khôi phục thành công hoặc thất bại",
  "24시간 안에 만든 백업": "Bản sao lưu tạo trong 24 giờ qua",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Mỗi thẻ phụ trách một nguồn. Sau khi chọn nội dung, thời gian và nơi lưu, quá trình sao lưu sẽ tự động diễn ra.",
+ "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "Nếu có quá nhiều tùy chọn phức tạp, trợ lý AI (Claude hoặc Codex) có thể giúp (kết nối qua MCP trong Cài đặt bảng).",
  "PC 연결 방법": "Cách kết nối PC",
  "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Trên máy trung tâm, chọn “Sao chép mã kết nối”. Trên máy trạm, dán vào ô “Thông tin kết nối trung tâm” rồi chọn “Kết nối”",
  "본부 연결 정보": "Thông tin kết nối trung tâm",
