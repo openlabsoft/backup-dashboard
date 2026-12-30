@@ -177,7 +177,7 @@ export type Probe = { missing?: string; // the folder to be backed up that canno
 // How much room there is. No total: without a limit.
 export type Room = { total: number | null; free: number | null };
 // need: about that much for the next backups, more: what is missing for it. short: 1 when it will not do for all that are to be kept, 2 when not even for the next one.
-export type RoomView = Room & { known: boolean; need: number | null; more: number; short: 0 | 1 | 2; size?: number }; // size: of the original, once it was measured
+export type RoomView = Room & { known: boolean; need: number | null; more: number; short: 0 | 1 | 2; size?: number; cards?: number; disk?: string }; // size: of the original, once it was measured. need and more are of all backups on that disk or in that account together: cards says of how many, disk is the same for all of them
 
 // How much a member may do: only look; also change settings and start backups; also delete. The administrator also has the dashboard itself and the members.
 export type Level = "view" | "edit" | "delete" | "admin";

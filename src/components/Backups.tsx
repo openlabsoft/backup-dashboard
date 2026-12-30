@@ -66,7 +66,7 @@ export default function Backups() {
   }
   const several = pcs.list.length > 1;
   const [chosen, setView] = useView();
-  const view = canView(chosen, several, dev) ? chosen : "all";
+  const view = canView(chosen, dev) ? chosen : "all";
   const [which, setWhich] = useWhich();
   const one = pcs.list.some((p) => p.id === which.one) ? which.one : null; // null: all of them
   const shown = (id = "") => !several || (one === null ? !which.off.includes(id) : id === one);

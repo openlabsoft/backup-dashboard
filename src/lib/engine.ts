@@ -13,7 +13,7 @@ import { tellCuts } from "./cuts";
 import { tell, tellRoom } from "./notify";
 import { keepKakao } from "./notify-kakao";
 import { checkPerforce } from "./perforce";
-import { lookAgain, roomsOf, shortOnes } from "./room";
+import { lookAgain, roomsOf, shortOnes, together } from "./room";
 import { rehearse } from "./rehearse";
 import { fetchLatest } from "./latest";
 import { REMOTE, startRemote } from "./remote";
@@ -268,24 +268,33 @@ async function tellRooms() {
   if (shared.active.size) return;
   roomsTold = Date.now();
   const jobs = (await list()).filter((j) => j.enabled && !j.draft).map((j) => ({ ...j, rooms: j.rooms ?? {} }));
+  const said = new Set<string>();
   for (const { id, short, fresh } of await shortOnes(jobs)) {
     await setState(id, { short });
     const job = jobs.find((j) => j.id === id)!;
-    if (fresh.length) tellRoom(job, fresh.map((at) => ({ name: placeName(job, at), ...job.rooms[at] })));
+    // Of a disk that several share is told once, with the first of them, unless it is worse for this one.
+    const news = fresh.filter((at) => { const { disk, short } = job.rooms[at], key = `${disk} ${short}`; if (!disk || !said.has(key)) { said.add(key); return true; } return short === 2; });
+    if (news.length) tellRoom(job, news.map((at) => ({ name: placeName(job, at), ...job.rooms[at] })));
   }
 }
 
 export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
   const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
-  return jobs.map((full) => {
+  const looked = jobs.map((full) => {
+    const s = state[full.id] as RunState | undefined;
+    const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));
+    const counts = placesOf(full).map(({ id, drive }, i) => (drive ? s?.saved?.[id]?.count ?? (i ? null : s?.count ?? null) : each[i]?.count ?? null));
+    return { each, counts, busy: shared.runs.has(full.id) || s?.status === "running" };
+  });
+  const allRooms = together(jobs.map((full, i) => ({ id: full.id, on: full.enabled && !full.draft, busy: looked[i].busy, rooms: roomsOf(full, state[full.id], looked[i].counts) })));
+  return jobs.map((full, nth) => {
+    const { each, counts, busy } = looked[nth];
     const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
-    const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));
     const [seen] = each;
-    const counts = placesOf(full).map(({ id, drive }, i) => (drive ? s?.saved?.[id]?.count ?? (i ? null : s?.count ?? null) : each[i]?.count ?? null));
-    const rooms = shared.runs.has(job.id) || s?.status === "running" ? calm(roomsOf(full, s, counts)) : roomsOf(full, s, counts);
+    const rooms = busy ? calm(allRooms[nth]) : allRooms[nth];
     const run = shared.runs.get(job.id);
     return {
       ...job,

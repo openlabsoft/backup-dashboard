@@ -70,6 +70,17 @@
 - **Several places:** up to 10 folders and clouds for one backup, more in **Dashboard settings > Limits**. A server is stopped once and the backup is made once, then saved to each. The number to keep counts for each place. When one place fails, the others still get theirs, and only that one is tried again
 - **Number of backups:** adjustable maximum. The oldest backup is replaced or deleted. Only backups made by this program are deleted
 
+## Storage folders and copies
+
+- **Temporary folder:** ZIP files and dumps are always made there, then copied to the storage location, compared, and removed from the temporary folder. Left empty: `data/temp` of the program
+- **Changing location:** another folder for a storage location that is a folder, from its line on the backup card
+  - **Move:** existing backup files are copied to the new location, compared, and deleted at the old one
+  - **Copy:** existing backup files are copied and stay at the old location too
+  - **Do not move:** only the location changes. Existing files stay where they are, the next backup goes to the new one
+- **Name of a location:** changed by a press on it. Left empty: the original name
+- **Copy stores:** folders for an extra copy of chosen backup files, registered in **Dashboard settings > Copy stores**. Files are ticked and copied from the button beside the backup files on the card, into a folder named after the backup. Files that are there already are skipped. No automatic copies, and copies are never deleted. Not for synced backups
+- **Required room:** the size of the last backup and 20%, for as many backups as are kept. Backups on the same disk or cloud account are added up, without those whose automatic backup is off
+
 ## Schedule
 
 - **Interval:** days of the week, or every few days
@@ -103,6 +114,16 @@
 - **Interrupted upload:** continued with the next backup
 - **Verification:** every file, before the oldest backup is deleted
 - **Backblaze B2:** deleted files stay hidden and are charged, except with the bucket setting **Lifecycle Settings > Keep only the last version of the file**
+
+## Tabs
+
+- **Board:** what needs attention at the top with its reason (failed backups, PCs that are away, low room, cloud connections about to end, old backups), with **Back up now** and a link to the card. A box for each PC with its state, disks, running backups, restore drills, version and the last 7 days. A press on a total shows only those
+- **Old backup:** no success for longer than the interval that was set
+- **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
+- **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days
+- **Clean up backups:** deletes the oldest ones, or chosen ones, after a list of files and sizes was confirmed. Cannot be undone. Never deleted: files that this program did not make, backups that were changed since, the newest backup at each location
+- **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted
+- **Themes:** 14, in **Dashboard settings > Theme**
 
 ## Notifications
 
@@ -160,14 +181,14 @@
 - **Location:** `data` folder on the PC, excluded from Git
 - **Passwords of members:** stored as hashes
 - **Cloud keys, tokens, mail passwords:** stored without encryption
-- **Log:** `data/logs`, one file per day, kept for 30 days and up to 200 MB. Starts and ends of the program, every step of a backup, errors, connections between PCs, sign-in failures. Passwords, keys, tokens and mail addresses are masked
+- **Log:** `data/logs`, one file per day, continued in another file after 10 MB. The program does not delete it by itself. Starts and ends of the program, every step of a backup, errors, connections between PCs, sign-in failures. Passwords, keys, tokens and mail addresses are masked
 - **Move to another PC:** `backups.json` and `history`
 
 ## Known limits
 
 - **Automatic start on Windows:** runs as the system account, possibly without access to shared folders and drives such as `G:`
 - **Files in use:** possible failure of a folder backup
-- **Languages:** English, Korean, Japanese and Chinese (Simplified and Traditional) complete, 59 others with the main texts only
+- **Languages:** 64 languages. Texts that are new and not translated so far are in English
 
 ## Development
 
@@ -181,8 +202,7 @@
 
 - **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Views:** board (with several PCs), backups, monthly plan. The list and the calendar are of all PCs or of one; of all, only the checked ones are shown
-- **Monthly plan:** a calendar of one month. Each day shows the backups that are done (filled), failed (red) and planned (outlined). A press tells more
+- **Tabs:** board, backups, monthly plan, disks, statistics. With several PCs all but the board are of all PCs or of one; of all, only the checked ones are shown
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back

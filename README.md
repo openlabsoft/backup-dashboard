@@ -7,6 +7,9 @@
 - **Backup dashboards of several PCs managed on one page:** status board, remote settings, remote start, connection with one copied text
 - **Automatic backup:** day and time schedule, automatic retry after failure
 - **Status:** backup schedule, backup progress, backup history, size and free space of each storage location
+- **Disk management:** size of the backups on each disk and cloud account, removal of chosen old backups
+- **Statistics:** charts of the backups made, success and failure, size, duration
+- **Copy stores:** folders for an extra copy of chosen backup files
 - **Server data backup:** official backup method of each server and database, automatic stop and restart of the server where needed
 - **Verification:** ZIP files and dumps are read to the end after they were made, uploads are compared with the original
 - **Several storage locations:** one backup to folders and clouds at the same time
@@ -115,7 +118,7 @@ http://localhost:3011
 - Korean
 - Japanese
 - Chinese (Simplified, Traditional)
-- 59 other languages (partial translation)
+- 59 other languages (texts that are new and not translated so far are in English)
 
 ## Claude and Codex connection (MCP)
 

@@ -17,7 +17,7 @@ const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
 const VIEWS = [["board", "상황판"], ["all", "백업 목록"], ["month", "월별 계획 보기"], ["disks", "디스크 관리"], ["stats", "통계"], ["logs", "기록 화면"]] as const;
 export type View = (typeof VIEWS)[number][0];
-const MAKING: View[] = ["disks", "stats", "logs"]; // not finished: only in developer mode
+const MAKING: View[] = ["logs"]; // not finished: only in developer mode
 
 // How several PCs are shown, as it was the last time in this browser.
 export function useView(): [View, (next: View) => void] {
@@ -32,14 +32,14 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
   return [which, (part) => { const next = { ...which, ...part }; setWhich(next); try { localStorage.setItem(WHICH, JSON.stringify(next)); } catch { /* only for now then */ } }];
 }
 
-// Which of them there are: the board with more than one PC, the log for who may do everything.
-export const canView = (id: View, several: boolean, dev: boolean) => (id !== "board" || several) && (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
+// Which of them there are: the log only for who may do everything.
+export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
 
 // Above the backups. A PC that is looked after says from where.
-export function Tabs({ pcs: { list, bosses }, view, dev, onView }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void }) {
+export function Tabs({ pcs: { bosses }, view, dev, onView }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void }) {
   return (
     <div className={look.top}>
-      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => canView(id, list.length > 1, dev)).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
+      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => canView(id, dev)).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );

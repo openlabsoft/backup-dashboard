@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -5,6 +6,7 @@ import { roomInBucket } from "./bucket";
 import { ask } from "./drive";
 import { connection, DRIVE } from "./google";
 import { placesOf, spread } from "./places";
+import { diskOf } from "./platform";
 import { alsoOf, needsTemp, packsTwice, signsIn } from "./steps";
 import { read, shared, tempOf } from "./store";
 import type { Job, Room, RoomView, RunState } from "./types";
@@ -16,10 +18,11 @@ const DISK = FIXED.disk, CLOUD = FIXED.cloud, SIZE = FIXED.original; // looked a
 const SPARE = 1 + FIXED.spare; // a backup can be bigger than the last one
 const LITTLE = FIXED.little; // of all there is, as long as no backup tells how much is needed
 
-const rooms = new Map<string, { at: number; busy: boolean; value?: Room | null }>(); // null: it cannot be known
+type Found = Room & { on?: string }; // on: which disk or account it is, the same for all that share it
+const rooms = new Map<string, { at: number; busy: boolean; value?: Found | null }>(); // null: it cannot be known
 
 // Answers at once with what was last seen and looks again in the background.
-function known(key: string, fresh: number, look: () => Promise<Room | null>): Room | null | undefined {
+function known(key: string, fresh: number, look: () => Promise<Found | null>): Found | null | undefined {
   const now = rooms.get(key) ?? { at: 0, busy: false };
   rooms.set(key, now);
   if (!now.busy && Date.now() - now.at > fresh) {
@@ -45,10 +48,11 @@ async function sizeOf(root: string, skip: string[]): Promise<Room> {
 }
 
 // The folder itself may only be made by the first backup.
-async function onDisk(dir: string): Promise<Room | null> {
+async function onDisk(dir: string): Promise<Found | null> {
   for (let at = dir; ; at = path.dirname(at)) {
     const s = await fs.statfs(at).catch(() => null);
-    if (s) return { total: s.blocks * s.bsize, free: s.bavail * s.bsize };
+    // By its number, so that a disk is the same one under every path. Some shared folders have none: then it is the start of the path.
+    if (s) { const total = s.blocks * s.bsize, dev = await fs.stat(at).then((f) => f.dev, () => 0); return { total, free: s.bavail * s.bsize, on: `${dev || diskOf(at)} ${total}` }; }
     if (path.dirname(at) === at) return null;
   }
 }
@@ -58,24 +62,54 @@ async function inDrive(job: Job): Promise<Room> {
   return limit ? { total: Number(limit), free: Math.max(0, Number(limit) - Number(usage)) } : { total: null, free: null };
 }
 
-function roomAt(job: Job): Room | null | undefined {
+// Never told as it is: it can hold a token.
+const secretly = (text: string) => createHash("sha256").update(text).digest("base64url").slice(0, 16);
+const account = (key: string, look: () => Promise<Room | null>) => known(key, CLOUD, async () => { const room = await look(); return room && { ...room, on: key }; });
+function roomAt(job: Job): Found | null | undefined {
   const { drive, dest } = job;
   if (!drive) return known(dest, DISK, () => onDisk(dest));
-  if (!drive.s3) return connection(drive) === "ok" ? known(`google ${drive.refreshToken}`, CLOUD, () => inDrive(job)) : undefined;
+  if (!drive.s3) return connection(drive) === "ok" ? account(`google ${drive.refreshToken}`, () => inDrive(job)) : undefined;
   if (!signsIn(drive.s3)) return null; // a bucket does not tell
-  return drive.s3.secretKey && !drive.s3.expired ? known(`${drive.s3.kind} ${drive.s3.secretKey}`, CLOUD, () => roomInBucket(drive.s3!)) : undefined;
+  return drive.s3.secretKey && !drive.s3.expired ? account(`${drive.s3.kind} ${drive.s3.secretKey}`, () => roomInBucket(drive.s3!)) : undefined;
 }
 
-// `next`: what the next backup needs, `all`: what is needed until as many are kept as are wanted.
-function view(room: Room | null, next: number | null, all: number | null): RoomView {
-  const { total, free } = room ?? { total: null, free: null };
-  const short = free === null ? 0 : next === null || all === null ? (free < total! * LITTLE ? 1 : 0) : free < next ? 2 : free < all ? 1 : 0;
-  return { known: !!room, total, free, need: all, more: free === null || all === null ? 0 : Math.max(0, all - free), short };
+// What a backup needs at one place. next: for the next one; stay: what is added until as many are kept as are wanted; pass: what is only there while it runs.
+type Need = { next: number; stay: number; pass: number };
+export type Rooms = Record<string, RoomView & { on?: string; its?: Need }>;
+
+// `need`: what is needed there until as many are kept as are wanted.
+function view(room: Found | null, its?: Need): Rooms[string] {
+  const { total, free, on } = room ?? { total: null, free: null };
+  const need = its ? its.stay + its.pass : null;
+  const short = free === null ? 0 : !its ? (free < total! * LITTLE ? 1 : 0) : free < its.next ? 2 : free < need! ? 1 : 0;
+  return { known: !!room, total, free, need, more: free === null || need === null ? 0 : Math.max(0, need - free), short, on, its };
+}
+
+// Backups on the same disk, or in the same account, need room together. What stays adds up. What is only there while one runs is needed once: they run one after the other.
+// A backup that is switched off counts for its own card only. One that will not fit by itself is told as before; that they do not fit together is told as getting short.
+export function together(list: { id: string; on: boolean; busy: boolean; rooms: Rooms }[]): Record<string, RoomView>[] {
+  const disks = new Map<string, { id: string; on: boolean; busy: boolean; stay: number; pass: number }[]>();
+  for (const { id, on: enabled, busy, rooms } of list) {
+    for (const { on, its } of Object.values(rooms)) {
+      if (!on || !its) continue;
+      if (!disks.has(on)) disks.set(on, []);
+      const all = disks.get(on)!, mine = all.find((one) => one.id === id);
+      if (mine) { mine.stay += its.stay; mine.pass += its.pass; } else all.push({ id, on: enabled, busy, stay: its.stay, pass: its.pass });
+    }
+  }
+  return list.map(({ id, rooms }) => Object.fromEntries(Object.entries(rooms).map(([at, { on, its, ...room }]) => {
+    if (!on || !its || room.free === null) return [at, room];
+    const all = disks.get(on)!.filter((one) => one.on || one.id === id);
+    const need = all.reduce((sum, one) => sum + one.stay, 0) + Math.max(...all.map((one) => one.pass));
+    // While one of them runs, its files are in the way for a moment.
+    const short = room.short || (room.free < need && !all.some((one) => one.busy) ? 1 : 0);
+    return [at, { ...room, need, more: Math.max(0, need - room.free), short, cards: all.length, disk: secretly(on) }];
+  })));
 }
 
 // `counts`: how many backups there are, for each place. Nothing for one that was not looked at yet.
-export function roomsOf(full: Job, state: RunState | undefined, counts: (number | null)[]): Record<string, RoomView> {
-  const all: Record<string, RoomView> = {};
+export function roomsOf(full: Job, state: RunState | undefined, counts: (number | null)[]): Rooms {
+  const all: Rooms = {};
   if (full.draft) return all;
   const size = state?.size ?? null;
   const each = spread(full);
@@ -84,23 +118,23 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
     const { skip = [] } = full;
     [full.source, ...alsoOf(full)].forEach((at, i) => {
       const disk = known(at, DISK, () => onDisk(at)), its = known(`size ${at}|${skip.join()}`, SIZE, () => sizeOf(at, skip));
-      if (disk !== undefined) all[i ? `also${i}` : "source"] = { ...view(disk, null, null), short: 0, ...(its && { size: its.total! }) };
+      if (disk !== undefined) all[i ? `also${i}` : "source"] = { ...view(disk), short: 0, ...(its && { size: its.total! }) };
     });
   }
-  const add = (id: string, room: Room | null | undefined, next: number, whole: number) => {
-    if (room !== undefined) all[id] = view(room, size && size * next, size && size * whole);
+  const add = (id: string, room: Found | null | undefined, next: number, stay: number, pass: number) => {
+    if (room !== undefined) all[id] = view(room, size ? { next: size * next, stay: size * stay, pass: size * pass } : undefined);
   };
   if (needsTemp(full)) {
     const dir = tempOf(full), times = (each.some(packsTwice) ? 2 : 1) * SPARE;
-    add("temp", known(dir, DISK, () => onDisk(dir)), times, times);
+    add("temp", known(dir, DISK, () => onDisk(dir)), times, 0, times);
   }
   placesOf(full).forEach(({ id }, i) => {
     const job = each[i], { method, keep } = job, count = counts[i] ?? 0;
     // One that goes on with an older backup needs room only for what is new. All others are there beside the old ones, before the oldest goes.
     const inside = method === "sync" || (!job.drive && !isAway(job) && method !== "zip" && method !== "dump" && (job.type !== "gitea" || method === "copy"));
     const left = Math.max(0, (method === "sync" ? 1 : keep) - count);
-    const next = inside && !left ? SPARE - 1 : SPARE;
-    add(id, roomAt(job), next, Math.max(next, (left + (inside ? 0 : 1)) * SPARE));
+    if (inside) add(id, roomAt(job), left ? SPARE : SPARE - 1, left ? left * SPARE : SPARE - 1, 0);
+    else add(id, roomAt(job), SPARE, left * SPARE, SPARE);
   });
   return all;
 }

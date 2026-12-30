@@ -291,8 +291,8 @@ export async function report({ jobs, trash }: State) {
   }
 }
 
-// What may be asked from there: what belongs to the backups. Not the members, the keys, where notices go or how the dashboard is reached.
-const MAY = /^\/api\/(jobs|check)(\/|$)/;
+// What may be asked from there: what belongs to the backups, and the room they take. Not the log, the members, the keys, where notices go or how the dashboard is reached.
+const MAY = /^\/api\/(jobs|check|disks)(\/|$)/;
 async function obey(line: Sealed, { do: did, method, url, level, by, body }: Order) {
   const answer = (status: number, body: unknown) => line.say({ did, status, body });
   try {
