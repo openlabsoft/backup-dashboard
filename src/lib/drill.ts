@@ -8,6 +8,7 @@ import { type Bit, locate } from "./download";
 import { FIXED } from "./fixed";
 import { limitsNow } from "./limits";
 import { log } from "./log";
+import { tellDrill } from "./notify";
 import { only, placesOf } from "./places";
 import { cloudName, fileOf } from "./steps";
 import { addAct, dataDir, read, readHistory, shared, update } from "./store";
@@ -137,6 +138,7 @@ async function drill(id: string) {
       d.state[id].drill = result;
       addAct(d, mine, result!.result === "ok" ? `복원 훈련 성공 · ${result!.file}` : result!.result === "skipped" ? `복원 훈련 건너뜀 · ${result!.message}` : `복원 훈련 실패 · ${result!.message}`, result!.result === "ok" ? "ok" : result!.result === "failed" ? "failed" : "off", "");
     }).catch(console.error);
+    if (result?.result === "failed") tellDrill(job, result.message, result.durationMs);
     now = undefined;
     over();
     shared.changed?.();

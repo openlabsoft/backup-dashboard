@@ -2233,5 +2233,7 @@
  "오늘": "Today",
  "다음 달": "Next month",
  "월별 계획 보기": "Monthly plan",
- "켜기": "Turn on"
+ "켜기": "Turn on",
+ "복원 훈련 실패": "Restore drill failed",
+ "복원 훈련은 실패만 전송": "Of the restore drills, only failed ones are sent"
 }

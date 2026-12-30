@@ -59,6 +59,16 @@ export async function composeCut(cloud: string, ends: string | undefined, names:
   return { name, ok: false, title, long: all(list), short: all(cut(list, Math.max(10, LONGEST - all("").length))) };
 }
 
+// That the newest backup could not be unpacked. The backups themselves go on.
+export async function composeDrill(name: string, why: string, durationMs: number, language = "ko"): Promise<Words> {
+  const tr = await speaker(language);
+  const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, Math.max(0, most - 1))}…` : s);
+  const title = `🔴 ${tr("복원 훈련 실패")}: ${name}`;
+  const all = (head: string, why: string) => [head, why, `${tr("걸린 시간")}: ${took(durationMs, language)}`, `${tr("다음 훈련")}: ${tr("다음 백업 뒤")}`].join("\n");
+  const head = cut(title, 60);
+  return { name, ok: false, title, long: all(title, tr(why)), short: all(head, cut(tr(why), LONGEST - all(head, "").length)) };
+}
+
 // That there is little room left for a backup, at one or more of its places.
 export type Short = RoomView & { name: string };
 export async function composeRoom(name: string, places: Short[], language = "ko"): Promise<Words> {

@@ -211,6 +211,7 @@ export default function Notify({ view }: { view: NotifyView }) {
   return (
     <>
       <p className={styles.soft}>백업 성공과 실패의 결과와 다음 백업 날짜 전송. 모든 백업에 적용. 직접 취소한 백업은 제외</p>
+      <p className={styles.soft}>복원 훈련은 실패만 전송</p>
       <Speech language={view.language} />
       <Settings view={view} />
     </>

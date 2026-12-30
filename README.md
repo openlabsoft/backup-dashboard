@@ -4,7 +4,7 @@
 
 ## Supported features
 
-- **Several PCs on one page:** status board, remote settings, remote start, connection with one copied text
+- **Backup dashboards of several PCs managed on one page:** status board, remote settings, remote start, connection with one copied text
 - **Automatic backup:** day and time schedule, automatic retry after failure
 - **Status:** backup schedule, backup progress, backup history, size and free space of each storage location
 - **Server data backup:** official backup method of each server and database, automatic stop and restart of the server where needed
@@ -15,7 +15,7 @@
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test, test run without saving, picture guides for cloud keys
 - **Members:** sign-in with four permission levels
-- **Notifications:** e-mail and messenger alerts for backup success and failure, low storage space, a disconnected PC, and a cloud connection that ends or was cut
+- **Notifications:** e-mail and messenger alerts for backup success and failure, a failed restore drill, low storage space, a disconnected PC, and a cloud connection that ends or was cut
 
 ## Required software (installed automatically at the first start when missing)
 
