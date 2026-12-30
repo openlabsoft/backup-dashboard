@@ -9,7 +9,6 @@
 .all .top button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 14px; background: var(--accent); color: var(--on-accent); font-size: 0.86rem; font-weight: 700; }
 .all .top button:hover:enabled { background: var(--accent-strong); }
 .top button svg { width: 15px; height: 15px; }
-.row section[data-place] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--rise); }
 .row section[data-place] > header { background: color-mix(in srgb, var(--accent) 24%, var(--solid)); }
 .all form { display: grid; grid-template-columns: minmax(0, 1fr); }
 .rows { margin-top: 2px; } /* a box brings the room above it */

@@ -17,13 +17,13 @@ import { Sign } from "./Icon";
 import Locked from "./Locked";
 import { most } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
+import { arrive, New } from "./New";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import { resize } from "./resize";
 import { Choice, Either, Give, Joined, Lies, Whose } from "./Shared";
 import SignAt from "./SignAt";
 import { storeOf } from "./stores";
-import { travel } from "./travel";
 import { HowTo } from "./WebLink";
 
 // What is asked of one place.
@@ -78,7 +78,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
 }
 
 // One place of a backup: its own, or one of the stores that all can use. What was typed for the other one stays in the page.
-function OnePlace({ place = FIRST_PLACE, called, first, onStore, onRemove, ...its }: One & { called: string; first: boolean; onRemove?: () => void }) {
+function OnePlace({ place = FIRST_PLACE, called, first, isNew, onStore, onRemove, ...its }: One & { called: string; first: boolean; isNew?: boolean; onRemove?: () => void }) {
   const { job } = its, { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${place}`, first, first);
   const [share, setShare] = useState(!!job.depot);
@@ -90,7 +90,7 @@ function OnePlace({ place = FIRST_PLACE, called, first, onStore, onRemove, ...it
   const choose = (next: boolean, one = id) => { setShare(next); setId(one); onStore(next ? storeOf(depots.find((d) => d.id === one) ?? {}) : own); };
   const kept = !job.depot && !share && storeOf(job) === own && (own !== "folder" || typed === job.dest);
   return (
-    <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4 data-keep>{called}</h4>}
+    <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4><span data-keep>{called}</span>{isNew && <New />}</h4>}
       brief={share ? <Lies at={depot && `${depot.title} · ${depot.drive ? kindOf(depot) : depot.dest}`} room={depot?.room} /> : <Lies at={own === "folder" ? typed : own === "drive" ? "구글 드라이브 API" : CLOUDS[own as S3["kind"]]} room={kept ? rooms?.[place] : undefined} />}
       tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove && <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button>}</>}>
       <Either share={share}
@@ -122,8 +122,7 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
     let id = "";
     unfold(all);
     flushSync(() => { id = onAdd(); });
-    const box = all.querySelector<HTMLElement>(`[data-place="${id}"]`);
-    if (box) travel(box);
+    arrive(all.querySelector<HTMLElement>(`[data-place="${id}"]`));
   }
   return (
     <Numbered data-storage id={partOf(first.job, "storage")} first={begun} must={begun} title="백업 저장소 설정"
@@ -134,7 +133,7 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
         <Row gone={false} fresh={false}><OnePlace {...first} first={begun} called={names[0]} lender={own ?? first.lender} /></Row>
         {list.map(({ id, job, gone }, i) => (
           <Row key={id} gone={gone} fresh={isNew(id)}>
-            <OnePlace job={job} place={id} first={begun || isNew(id)} called={first.job.called?.[id] || `저장 위치 ${i + 2}`} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
+            <OnePlace job={job} place={id} first={begun || isNew(id)} isNew={isNew(id)} called={first.job.called?.[id] || `저장 위치 ${i + 2}`} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
           </Row>
         ))}
       </Rows>

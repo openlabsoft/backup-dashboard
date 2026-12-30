@@ -15,11 +15,11 @@ import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
 import { most } from "./me";
+import { arrive, New } from "./New";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import Popup from "./Popup";
 import { Choice, Either, Give, Joined, Lies, storeFolder, Whose } from "./Shared";
-import { travel } from "./travel";
 
 const activity = (job: JobView) => job.copying?.waiting ? "차례 기다림" : job.copying?.kind === "move" ? "이동 중" : "복사 중";
 
@@ -118,7 +118,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
 }
 
 // One copy store in the settings: a folder for this backup alone, or one of the stores that all can use, as with the places. Other names for the fields, so that they are not taken for those of a place.
-function OneStore({ job, store, called, first, onRemove }: { job: Job; store: Store; called: string; first: boolean; onRemove: () => void }) {
+function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; store: Store; called: string; first: boolean; isNew: boolean; onRemove: () => void }) {
   const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
   const [there, setThere] = useState("");
@@ -127,7 +127,7 @@ function OneStore({ job, store, called, first, onRemove }: { job: Job; store: St
   const [typed, setTyped] = useState(store.depot ? "" : store.dest);
   const depot = depots.find((d) => d.id === id);
   return (
-    <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4 data-keep={!!store.name || undefined}>{called}</h4>}
+    <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4><span data-keep={!!store.name || undefined}>{called}</span>{isNew && <New />}</h4>}
       brief={share ? <Lies at={depot && `${depot.title} · ${depot.dest}`} room={depot?.room} /> : <Lies at={typed} room={!store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
       tools={<><Whose share={share} name="storeShare" onShare={(next) => { setShare(next); if (!open) setOpen(true); }} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
       <Either share={share}
@@ -153,7 +153,7 @@ export function CopyStores({ job, sync, begun }: { job: Job; sync: boolean; begu
     const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8), all = e.currentTarget.closest<HTMLElement>("[data-copies]")!;
     unfold(all);
     flushSync(() => setStores([...stores, { id, name: "", dest: "" }]));
-    travel(all.querySelector<HTMLElement>(`[data-store="${id}"]`)!);
+    arrive(all.querySelector<HTMLElement>(`[data-store="${id}"]`));
   }
   return (
     <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title="복사 저장소 설정"
@@ -162,7 +162,7 @@ export function CopyStores({ job, sync, begun }: { job: Job; sync: boolean; begu
       {sync && <p className={styles.soft}>동기화 백업은 복사 저장소 사용 불가</p>}
       <Rows>
         {list.map(({ gone, ...store }, i) => (
-          <Row key={store.id} gone={gone} fresh={isNew(store.id)}><Dim off={sync}><OneStore job={job} store={store} first={begun || isNew(store.id)} called={store.name || `복사 저장소 ${i + 1}`} onRemove={() => drop(store.id)} /></Dim></Row>
+          <Row key={store.id} gone={gone} fresh={isNew(store.id)}><Dim off={sync}><OneStore job={job} store={store} first={begun || isNew(store.id)} isNew={isNew(store.id)} called={store.name || `복사 저장소 ${i + 1}`} onRemove={() => drop(store.id)} /></Dim></Row>
         ))}
       </Rows>
     </Numbered>

@@ -16,13 +16,13 @@ import Label from "./Label";
 import Mark from "./Mark";
 import { at, belongs, may, visit, visited } from "./me";
 import Meter from "./Meter";
+import { arrive, New } from "./New";
 import State from "./Online";
 import Part from "./Part";
 import { resize } from "./resize";
 import { TIME } from "./slide";
 import { PlaceFields } from "./Storage";
 import look from "./StoreTab.module.css";
-import { travel } from "./travel";
 import { valuesIn } from "./values";
 
 const NONE = "\u00a0";
@@ -36,7 +36,7 @@ const PLACE = ["storage", "dest", "driveFolder", "s3Region", "s3Bucket", "s3Pref
 const spot = (values: Record<string, unknown>) => { const { storage } = values; return JSON.stringify(PLACE.filter((name) => (name === "dest" ? storage === "folder" : name === "driveFolder" ? storage === "drive" : name === "storage" || (storage !== "folder" && storage !== "drive"))).map((name) => String(values[name] ?? "").trim())); };
 
 // One store, with the same fields as a place of a backup. `depot`: none while it is only on the page; copy: for copies.
-function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string; pc: string; copy: boolean; depot?: DepotView; title: string; jobs: JobView[]; lender?: DepotView["drive"]; onGone: () => void }) {
+function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: string; pc: string; copy: boolean; isNew?: boolean; depot?: DepotView; title: string; jobs: JobView[]; lender?: DepotView["drive"]; onGone: () => void }) {
   const form = useRef<HTMLFormElement>(null), head = useRef<HTMLSpanElement>(null);
   // One that is new or still lacks something starts open, the others folded.
   const [open, setOpen] = useFold(`depot ${pc} ${id}`, !depot || !!depot.lacks);
@@ -78,7 +78,7 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string;
   return (
     <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => { e.preventDefault(); if (admin && !busy && (!depot || state.dirty)) void run(save); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       <Part arrow data-place={id} open={open} onOpen={setOpen}
-        title={<h4 className={look.name}><Mark drive={depot?.drive} size={20} /><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} /><span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined} title={depot?.lacks || undefined}>{word || NONE}</span></h4>}
+        title={<h4 className={look.name}><Mark drive={depot?.drive} size={20} /><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}<span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined} title={depot?.lacks || undefined}>{word || NONE}</span></h4>}
         brief={<>{(!depot || state.dirty) && <em>저장 안 됨</em>}{depot && <span data-keep title={depot.drive ? undefined : depot.dest}>{depot.drive ? kindOf(depot) : depot.dest}</span>}{!!depot?.room?.total && <b>{`남은 용량 ${bytes(depot.room.free!)}`}</b>}</>}
         tools={admin && <span ref={head}><button type="button" {...block(busy ? "저장하는 중" : uses.length > 0 && "쓰는 백업이 있어 삭제 불가", busy)} aria-expanded={sure || undefined} onClick={() => (depot ? setSure(!sure) : void run(gone))}><Sign of="remove" />삭제</button></span>}>
         {sure && !uses.length && admin && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
@@ -105,8 +105,8 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string;
   );
 }
 
-// What stands in the list. gone: it is folding away; enter: it came while the list was there, so it unfolds.
-type Row = { id: string; depot?: DepotView; gone?: true; enter?: true };
+// What stands in the list. gone: it is folding away; enter: it came while the list was there, so it unfolds; isNew: it was added here, and says so until another page is opened.
+type Row = { id: string; depot?: DepotView; gone?: true; enter?: true; isNew?: true };
 const merge = (rows: Row[], depots: DepotView[]): Row[] => [
   ...rows.map((row): Row => { const depot = depots.find((d) => d.id === row.id); return depot && !row.gone ? { ...row, depot } : row.depot ? { ...row, gone: true } : row; }),
   ...depots.filter((d) => !rows.some((row) => row.id === d.id)).map((depot): Row => ({ id: depot.id, depot, enter: true })),
@@ -132,9 +132,8 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
   function add() {
     const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8);
     belongs(`depot-${id}`, pc.id);
-    flushSync(() => setRows([...rows, { id, enter: true }]));
-    const box = all.current?.querySelector<HTMLElement>(`[data-place="${id}"]`);
-    if (box) travel(box);
+    flushSync(() => setRows([...rows, { id, enter: true, isNew: true }]));
+    arrive(all.current?.querySelector<HTMLElement>(`[data-place="${id}"]`));
   }
   return (
     <section ref={all} className={look.side} data-storage data-side={copy ? "copy" : "backup"}>
@@ -145,8 +144,8 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
       {/* The room between the boxes is inside of what folds, so that it goes with them. */}
       <div className={look.rows}>
         <Fold open={!stay.length}><p className={look.empty}>{!old ? "등록된 저장소 없음" : pc.online ? "이 PC의 프로그램 버전업 필요" : NONE}</p></Fold>
-        {rows.map(({ id, depot, gone, enter }) => (
-          <Fold key={id} open={!gone} enter={enter}><div className={look.row}><One id={id} pc={pc.id} copy={copy} depot={depot} title={depot?.title ?? called(stay.findIndex((row) => row.id === id) + 1 || rows.length)} jobs={jobs} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} /></div></Fold>
+        {rows.map(({ id, depot, gone, enter, isNew }) => (
+          <Fold key={id} open={!gone} enter={enter}><div className={look.row}><One id={id} pc={pc.id} copy={copy} isNew={isNew} depot={depot} title={depot?.title ?? called(stay.findIndex((row) => row.id === id) + 1 || rows.length)} jobs={jobs} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} /></div></Fold>
         ))}
       </div>
     </section>

@@ -2,8 +2,11 @@
 .part.part { gap: 0; padding-bottom: 0; background: var(--solid); }
 .part.part > header { justify-content: flex-start; min-height: 48px; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
 .part.part[data-shut] > header { border-bottom-color: transparent; border-radius: 10px; }
-.part > header > h4 { flex: none; min-width: 0; max-width: 60%; }
-/* The numbered parts of the settings. They stand out a little; the boxes in them have only a line. */
+.part > header > h4 { display: flex; flex: none; align-items: center; gap: 4px 8px; min-width: 0; max-width: 60%; }
+.part > header > h4 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A store or a place in a list stands out as one thing, folded and open; what is in it lies flat. */
+.part.part { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--rise); }
+/* The numbered parts of the settings stand out in the same way. */
 .big.big.big { gap: 0; padding-block: 0; box-shadow: var(--rise); }
 .big.big > :first-child { flex-wrap: nowrap; justify-content: flex-start; min-height: 48px; margin-top: 0; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
 .big.big > :first-child:hover { background: color-mix(in srgb, var(--accent) 19%, var(--solid)); }
