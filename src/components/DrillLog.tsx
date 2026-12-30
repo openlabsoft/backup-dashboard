@@ -204,7 +204,7 @@ function Regular({ job, pc, records, picked, onPick, onShow }: { job: JobView; p
       </span>
       <span className={styles.history}>
         <small>{recent}</small>
-        <span className={styles.dots}>{dots.length ? dots.map((r) => <ResultMark key={r.id} result={r.result} at={r.at} />) : <small>기록 없음</small>}</span>
+        <span className={styles.dots}>{dots.map((r) => <ResultMark key={r.id} result={r.result} at={r.at} />)}</span>
       </span>
       <span className={styles.storage}>
         <small>{locations}</small>
