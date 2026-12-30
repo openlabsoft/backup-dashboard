@@ -40,7 +40,7 @@
 .month .one.next { border-color: color-mix(in srgb, var(--tone) 55%, var(--solid)); background: var(--solid); color: var(--ink); }
 .month .one.next :is(i, time) { color: var(--tone); }
 .month .one.one.next:hover:enabled { background: color-mix(in srgb, var(--tone) 12%, var(--solid)); }
-.month .one:is(.running, .queued) { --tone: var(--accent); color: var(--on-accent); }
+.month .one:is(.running, .queued) { --tone: var(--live); color: var(--on-live); }
 .month .one.queued { opacity: 0.7; }
 /* As high as a backup, in the last place of the day. */
 .month .rest { display: flex; flex: none; align-items: center; justify-content: center; gap: 7px; width: 100%; min-width: 0; height: 41px; padding: 0 7px; border-radius: 8px; background: color-mix(in srgb, var(--wash) 15%, var(--solid)); color: var(--ink); font-size: 0.78rem; font-weight: 700; line-height: 1; box-shadow: none; }
@@ -98,7 +98,7 @@
 :is(.dots, .key) :is(.ok, .few) { background: var(--accent); }
 :is(.dots, .key) .failed { border-radius: 50%; background: var(--failed); }
 :is(.dots, .key) .next { border-color: color-mix(in srgb, var(--accent) 60%, var(--solid)); background: var(--solid); }
-.dots :is(.running, .queued) { background: var(--running); }
+.dots :is(.running, .queued) { background: var(--live); }
 .dots .failed { justify-self: center; width: min(25px, 100%); }
 :is(.dots, .key) .few { position: relative; }
 :is(.dots, .key) .few::after { content: ""; position: absolute; inset: auto -4px -4px auto; width: 13px; height: 13px; border: 2px solid var(--solid); border-radius: 50%; background: var(--failed); }

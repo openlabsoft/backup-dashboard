@@ -1,9 +1,11 @@
-/* Twice as wide as its box, with the same colours twice: after one half it looks as at the start, so there is no seam and no jump. */
-.fill { position: absolute; z-index: -1; inset: -1px; border-radius: 99px; overflow: hidden; pointer-events: none; animation: come 0.4s both; }
-.fill::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 200%; background: linear-gradient(90deg, var(--flow-1), var(--flow-2) 30%, var(--flow-3) 62%, var(--flow-1)) 0 0 / 50% 100%; animation: flow 7s linear infinite; will-change: transform; }
-.edge { position: absolute; inset: -1px; border: 2px solid var(--accent); border-radius: 99px; pointer-events: none; animation: come 0.4s both; }
+.edge { position: absolute; inset: -1px; border: 2px solid var(--live); border-radius: 99px; pointer-events: none; }
 .wide { inset: -5px -9px; border-radius: 16px; }
-.box { inset: 0; border-radius: inherit; }
-@keyframes flow { from { transform: translateX(-50%); } }
-@keyframes come { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .fill::before { animation: none; } }
+
+/* A single soft crest travels only over the completed portion of the bar. */
+.progress { border-radius: 99px; background: color-mix(in srgb, var(--live) 17%, transparent); overflow: hidden; }
+.progress > * { display: block; height: 100%; border-radius: inherit; background: var(--live); }
+@media (prefers-reduced-motion: no-preference) {
+  .progress > * { position: relative; overflow: hidden; transition: width var(--pace, 0.6s); }
+  .progress > *::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 22%), transparent 75%); animation: wave 3.6s ease-in-out infinite; }
+}
+@keyframes wave { from { transform: translateX(-100%); } to { transform: translateX(100%); } }

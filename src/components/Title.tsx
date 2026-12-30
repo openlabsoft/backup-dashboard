@@ -12,9 +12,9 @@ export default function Title({ busy, dev, onPress }: { busy?: boolean; dev?: bo
   const name = tr("백업 대시보드"), runs = big(tr("백업 중"));
   const text = busy ? runs : name;
   const title = useRef<HTMLHeadingElement>(null);
-  const it = () => (title.current ? [title.current] : []);
+  const it = () => (!busy && title.current ? [title.current] : []);
   useNowAndThen(it, "tune", () => ({ first: 3000, every: 11000, lasts: 1000 + text.length * 110 }), text);
-  useNowAndThen(() => (busy ? [] : it()), "tint", () => ({ first: 9000, every: 17000, lasts: 4100 + text.length * 130 }), text);
+  useNowAndThen(it, "tint", () => ({ first: 9000, every: 17000, lasts: 4100 + text.length * 130 }), text);
   return (
     <div className={styles.named}>
     <h1 ref={title} className={`${styles.tune} ${busy ? styles.runs : ""}`} aria-label={text} onClick={onPress} data-press={!!onPress || undefined}>

@@ -12,7 +12,6 @@ import Log from "./Log";
 import { may } from "./me";
 import Progress, { Brief, News } from "./Progress";
 import Remove from "./Remove";
-import { Flow } from "./Ring";
 import { useShow } from "./show";
 import Steady from "./Steady";
 import { trouble } from "./trouble";
@@ -56,7 +55,6 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
   return (
     <li id={job.id} data-kind={job.type} className={card} inert={leaving} hidden={hidden}>
-      {job.status === "running" && <span className={styles.round} aria-hidden="true" />}
       <div className={styles.badges}>
         {added && <span className={styles.new}>NEW</span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
@@ -66,8 +64,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
           : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
       </div>
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
-      <div className={`${styles.title} ${short ? styles.line : ""} ${job.status === "running" ? styles.lively : ""}`}>
-        {job.status === "running" && <Flow />}
+      <div className={`${styles.title} ${short ? styles.line : ""}`}>
         <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
         {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}

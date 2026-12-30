@@ -59,10 +59,7 @@
 .activity > span:first-of-type { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 10px; border-radius: 99px; background: color-mix(in srgb, currentColor 11%, transparent); font-size: 0.78rem; font-weight: 650; }
 .activity > span:first-of-type::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .activity b { flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
-/* While a backup runs the colours of the edge go through it. */
-.activity > span.lit:first-of-type { background: linear-gradient(90deg, #1f6fe5, #7c4fe8, #2f8df0, #1f6fe5) 0 0 / 200% 100%; color: #fff; animation: through 5s linear infinite; }
-@keyframes through { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .activity > span.lit:first-of-type { animation: none; } }
+.activity > span.lit:first-of-type { background: var(--live); color: var(--on-live); }
 .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .when { flex: none; padding-left: 10px; border-left: 1px solid var(--line); color: var(--soft); }
 .fresh { animation: fresh 0.45s ease-out; }
@@ -80,7 +77,7 @@
 .tune { display: inline-grid; cursor: default; }
 .tune[data-press] { cursor: pointer; }
 .tune > b, .tune > i[data-room] { grid-area: 1 / 1; font: inherit; white-space: nowrap; }
-.runs > b { justify-self: center; }
+.runs > b { justify-self: center; color: var(--live); text-shadow: none; }
 .tune > i[data-room]::before { content: attr(data-room); visibility: hidden; }
 /* Only while it is marked: see now-and-then.ts. */
 .tune span { display: inline-block; animation: none, none; animation-duration: 1s, 4.1s; animation-timing-function: ease-in-out; animation-delay: calc(var(--i) * 0.11s), calc(var(--i) * 0.13s); }
@@ -123,8 +120,6 @@
 .job { position: relative; box-shadow: var(--lift); }
 .job[hidden] { display: none; }
 .list[data-brief] { gap: var(--apart); }
-/* A line round the whole card while its backup runs: it is seen on a folded card too. */
-.round { position: absolute; inset: -3px; border: 3px solid var(--accent); border-radius: 17px; pointer-events: none; }
 /* A card that was just added: it pops up, then its mark does. */
 .badges { position: absolute; z-index: 2; top: -14px; left: -10px; display: flex; gap: 5px; }
 .new { padding: 3px 11px; border-radius: 99px; background: linear-gradient(120deg, #ff6b8b, #ff9a4d); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 3px 10px rgb(255 107 107 / 0.4); transform: rotate(-6deg); }
@@ -149,21 +144,15 @@
 @keyframes mark { from { transform: rotate(-30deg) scale(0); } }
 @media (prefers-reduced-motion: reduce) { .pop, .pop .new, .badges .tight { animation: none; } }
 
-/* While a backup runs: a line with a fading tail goes round the icon, and what is being done stands in a strip like the numbers below it, with a bar that keeps moving. */
 .icon { position: relative; }
-.icon:has(.ring) { isolation: isolate; background: none; }
-.icon:has(.ring)::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--tint); }
-.ring { position: absolute; z-index: -2; inset: -5px; border-radius: 17px; background: var(--live-pale); overflow: hidden; }
-.ring::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 25%, var(--live) 70%, var(--live-violet) 97%, transparent); animation: round 1.8s linear infinite; }
-.ring::after { content: ""; position: absolute; inset: 2px; border-radius: 15px; background: var(--panel); }
-.now { margin-top: 12px; padding: 9px 16px 12px; border-radius: 12px; background: var(--tint); animation: arrive 0.35s ease-out; }
-.now p { color: var(--accent-strong); font-weight: 600; overflow-wrap: anywhere; }
+.now { margin-top: 12px; padding: 9px 16px 12px; border-radius: 12px; background: color-mix(in srgb, var(--live) 9%, var(--solid)); }
+.now p { color: var(--live); font-weight: 600; overflow-wrap: anywhere; }
 .now b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-.whole { height: 8px; margin-top: 7px; border-radius: 99px; background: color-mix(in srgb, var(--wash) 17%, transparent); overflow: hidden; }
-.whole span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.6s; }
+.whole { composes: progress from "./Ring.module.css"; height: 8px; margin-top: 7px; }
 .now .times { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 5px 0 12px; color: var(--soft); font-size: 0.84rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .own { margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); font-size: 0.88rem; }
 .now .own p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
+.own .whole > span::after { content: none; }
 .own p b { font-size: inherit; }
 .own p span { color: var(--soft); }
 /* The parts of a card, each in a frame of its own: how it stands, the steps, the log. */
@@ -189,9 +178,7 @@
 [data-open="true"] > div > .more > .plan > :nth-child(n + 6) { animation-delay: 0.38s; }
 @keyframes line { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { [data-open="true"] > div > .more > .plan > div { animation: none; } }
-@keyframes round { to { transform: rotate(1turn); } }
 @keyframes arrive { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .now, .ring::before { animation: none; } .whole span { transition: none; } }
 .main button[aria-disabled="true"] { opacity: 0.5; }
 /* Blinks until the settings are open. */
 /* The colour lies over the button and only fades in and out: that is work for the graphics card, not for the page. */
@@ -253,9 +240,6 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .body { padding: 0 var(--px) var(--py); }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
 .job:not(.wrong, .unset) .title .icon { background: var(--own); color: var(--solid); }
-/* While its backup runs, its band is blue and violet: see Ring.tsx. */
-.lively { position: relative; isolation: isolate; --kind: var(--live); --ok: light-dark(#1550ad, #a9cdff); --own: var(--live); --accent: var(--live); --accent-strong: light-dark(#1550ad, #a9cdff); --on-accent: var(--on-live); --running: light-dark(#1550ad, #a9cdff); --tint: color-mix(in srgb, var(--solid) 72%, transparent); --wash: var(--live); }
-.job:not(.wrong, .unset) .lively .icon { background: none; color: var(--live); }
 /* A card in one line. */
 /* Red until it works again. */
 .trouble > .title { --own: var(--failed); --kind: var(--failed); --wash-kind: var(--failed); }
@@ -279,7 +263,7 @@ html:not(:lang(ko)) .brief dd { font-size: 0.79rem; }
 html:not(:lang(ko)) .brief > div { width: 110px; }
 html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .brief p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brief .going { color: var(--running); }
+.brief .going { color: var(--live); }
 .brief .whole { display: block; margin-top: 4px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
@@ -315,11 +299,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .failed { color: var(--failed); }
 .running { color: var(--running); }
 .off { color: var(--off); }
-.busy { color: var(--accent); }
-.pill.busy { background: var(--accent); color: var(--on-accent); }
-.busy::before { animation: breathe 1.4s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }
+.pill.busy { background: var(--live); color: var(--on-live); }
 
 .toggle { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 0.95rem; cursor: pointer; }
 .toggle input { flex: none; appearance: none; position: relative; width: 42px; height: 24px; border-radius: 12px; background: var(--field); cursor: pointer; transition: background-color 0.15s; }

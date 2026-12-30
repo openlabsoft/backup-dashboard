@@ -61,7 +61,6 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
     <>
       <span className={styles.icon}>
         <Icon type={job.type} />
-        {job.status === "running" && <span className={styles.ring} />}
         {(wrong || job.draft) && <span className={styles.warn} aria-hidden="true">!</span>}
       </span>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>

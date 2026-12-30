@@ -62,7 +62,7 @@
 [data-theme="neon"] main > header::before { border-bottom: 1.5px solid #19e6ff; box-shadow: 0 0 18px rgb(25 230 255 / 0.45); }
 [data-theme="neon"] h1 { text-shadow: 0 0 8px #ff2fa0, 0 0 26px #ff2fa0; }
 [data-theme="neon"] main ol > li > div, [data-theme="neon"] main button:not([role="switch"]) { border-radius: 4px; }
-[data-theme="neon"] main ol > li[aria-current] > div { box-shadow: 0 0 12px #ff4fb0, 0 0 34px rgb(255 47 160 / 0.7); }
+[data-theme="neon"] main ol > li[aria-current] > div { box-shadow: 0 0 12px color-mix(in srgb, var(--live) 40%, transparent); }
 
 /* The theme of an old game: square corners, thick edges, buttons that go down. */
 [data-theme="retro"] body { background: none; font-family: Galmuri, Pretendard, sans-serif; line-height: 1.6; }
@@ -74,11 +74,8 @@
 [data-theme="retro"] main > :where([data-open]) > :where(div) > ul { gap: 28px; margin-top: 12px; } /* its frames are 12px thick and lie outside of the cards */
 [data-theme="retro"] main > :where([data-open]) > :where(div) > ul > li { box-shadow: 0 0 0 4px #0b0726, 0 0 0 8px #ffffff, 0 0 0 12px #0b0726; }
 [data-theme="retro"] main ol > li > div { border-width: 3px; box-shadow: 4px 4px 0 #0b0726; }
-[data-theme="retro"] main ol > li[aria-current] > div { animation: retro-blink 0.9s steps(2, jump-none) infinite; }
-@keyframes retro-blink { to { filter: brightness(1.35) saturate(0.7); } }
 [data-theme="retro"] main button:enabled:not([role="switch"], [class*="quiet"]), [data-theme="retro"] main > :where([data-open]) > :where(div) > ul a[target="_blank"] { box-shadow: inset -3px -3px 0 rgb(0 0 0 / 0.35), inset 3px 3px 0 rgb(255 255 255 / 0.28), 0 0 0 2px #0b0726; }
 [data-theme="retro"] main button:active:enabled { transform: translate(2px, 2px); }
-@media (prefers-reduced-motion: reduce) { [data-theme="retro"] main ol > li[aria-current] > div { animation: none; } }
 
 @media (prefers-reduced-transparency: reduce) {
   [data-theme="glass"] main > :where([data-open]) > :where(div) > ul > li, :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li { background: #f6faff; backdrop-filter: none; }

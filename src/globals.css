@@ -172,10 +172,14 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; }
 
-/* What runs right now, in every theme: blue to violet. */
-:root {
-  --live: light-dark(#1f6fe5, #5ea6ff); --live-violet: light-dark(#7c4fe8, #b197ff); --live-pale: light-dark(#9cc7ff, #2c4c86); --on-live: light-dark(#ffffff, #071630);
-  --flow-1: light-dark(#d3e6ff, #1b3764); --flow-2: light-dark(#a9ccff, #274f92); --flow-3: light-dark(#d6cbff, #3d3380);
+/* Use the theme accent when green, otherwise its light or dark equivalent. */
+:root, [data-theme] {
+  --live: light-dark(#0c6b5e, #65d9bc);
+  --on-live: light-dark(#fff, #04231f);
+}
+:is([data-theme="base"], [data-theme="forest"], [data-theme="waves"]) {
+  --live: var(--accent);
+  --on-live: var(--on-accent);
 }
 
 /* Hanji, blueprint, sky and snow: what is behind the page. Written after the colours above, which it changes. */
@@ -183,14 +187,6 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
 [data-theme="hanji"] main > header::before { border-bottom: 2px solid #ab2b1f; }
 @media (min-width: 1240px) { [data-theme="hanji"] body::after { content: ""; position: fixed; z-index: -1; right: 26px; bottom: 24px; width: 76px; height: 76px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76'%3E%3Crect x='3' y='3' width='70' height='70' rx='7' fill='%23ab2b1f'/%3E%3Cg fill='none' stroke='%23f6eedc' stroke-width='3.6' stroke-linecap='square'%3E%3Crect x='9' y='9' width='58' height='58' rx='3' stroke-width='2'/%3E%3Cpath d='M20 15v12h13V15M20 21h13M43 14v14M53 14v14M43 21h10M24 32h29v5M44 46h9M53 41v11M24 53v10h29v-10M24 58h29'/%3E%3Ccircle cx='32' cy='46' r='5.5'/%3E%3C/g%3E%3C/svg%3E"); opacity: 0.88; transform: rotate(-3deg); } }
 :root[data-theme="blueprint"] :is(main > :where([data-open]) > :where(div) > ul > li, main ol > li > div, main button:not([role="switch"]), dialog) { border-radius: 3px; }
-/* No violet in the new ones, not even in what runs. */
-:root:is([data-theme="forest"], [data-theme="hanji"], [data-theme="blueprint"], [data-theme="sky"], [data-theme="snow"]) {
-  --live: light-dark(#1350b0, #7ab6ff); --live-violet: light-dark(#0b7f96, #6fe3e0);
-  --flow-1: light-dark(#dcebff, #17335c); --flow-2: light-dark(#c6ddff, #1c4274); --flow-3: light-dark(#cdeeee, #154954);
-}
-
-:root:is([data-theme="forest"], [data-theme="hanji"], [data-theme="blueprint"], [data-theme="sky"], [data-theme="snow"]) main button > span[class*="_lit_"]:first-of-type { background-image: linear-gradient(90deg, #1f6fe5, #0b7f96, #1f6fe5, #1f6fe5); }
-
 /* Clouds and snow are pictures that the graphics chip slides along: nothing is drawn again, and the browser stops them by itself while the page is out of sight. */
 :is([data-theme="sky"], [data-theme="snow"]) body { background: none; }
 :root:is([data-theme="sky"], [data-theme="snow"]) { background: var(--bg); }
