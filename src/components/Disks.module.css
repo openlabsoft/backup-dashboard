@@ -1,7 +1,7 @@
 /* Every line that is filled later has its place from the start, so that nothing moves. */
 .disks { display: grid; gap: var(--apart); margin-bottom: var(--apart); }
 
-.group { overflow: clip; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); }
+.group { min-width: 0; overflow: clip; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); }
 .group { content-visibility: auto; contain-intrinsic-size: auto 420px; } /* out of sight nothing of it is laid out */
 .group > h2 { display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 16px; background: color-mix(in srgb, var(--wash) 20%, var(--solid)); color: var(--accent-strong); font-size: 1rem; font-weight: 700; line-height: 1.5; }
 
@@ -66,8 +66,8 @@
 .states [data-state="last"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .states [data-state="other"] { --tone: var(--failed); }
 .states :is([data-state="unknown"], [data-state="looks"]) { --tone: var(--soft); }
-.disks .drop { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--failed) 45%, transparent); background: none; color: var(--failed); font-size: 0.8rem; }
-.disks .drop:hover:enabled { background: color-mix(in srgb, var(--failed) 10%, transparent); }
+.disks .drop { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: none; color: var(--accent-strong); font-size: 0.8rem; }
+.disks .drop:hover:enabled { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .drop svg { width: 14px; height: 14px; }
 
 /* Before one is deleted. */

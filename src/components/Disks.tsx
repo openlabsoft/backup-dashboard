@@ -12,6 +12,7 @@ import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import { at, may } from "./me";
 import State from "./Online";
+import Tidy from "./Tidy";
 
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const NONE = "\u00a0";
@@ -131,13 +132,15 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
 });
 
 // How much room the backups take, on every PC and in every cloud. Only files that this program made are ever listed or deleted here.
-export default function Disks({ list, jobs, pcOf, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
+export default function Disks({ management, list, jobs, pcOf, label }: { management: boolean; list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
   const opened = useState<string[]>([]);
   const [known, again] = useDisks(list, jobs, opened[0]);
   const several = !!pcOf;
   const seen = list.flatMap((pc) => { const view = known[pc.id]?.view; return view ? [{ pc, view }] : []; });
   const clouds = seen.flatMap(({ pc, view }) => view.spots.filter((s) => s.cloud).map((spot) => ({ pc, view, spot })));
   return (
+    <>
+    <Fold open={management} lazy><Tidy list={list} jobs={jobs} again={again} /></Fold>
     <section className={styles.disks} aria-label={label}>
       {list.map((pc) => {
         const { view, problem } = known[pc.id] ?? {};
@@ -158,5 +161,6 @@ export default function Disks({ list, jobs, pcOf, label }: { list: PcView[]; job
         </section>
       )}
     </section>
+    </>
   );
 }

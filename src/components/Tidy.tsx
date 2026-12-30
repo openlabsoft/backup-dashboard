@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TaskView } from "@/lib/disks";
+import { goes, type Rule, yearsAgo } from "@/lib/keep";
+import type { Preview } from "@/lib/retention";
+import type { JobView, PcView } from "@/lib/types";
+import { language } from "@/i18n";
+import { ask } from "./ask";
+import base from "./Backups.module.css";
+import { bytes } from "./format";
+import { at, may } from "./me";
+import { Count, idsOf } from "./Retention";
+import Steady from "./Steady";
+import styles from "./Tidy.module.css";
+
+// Deletes old backups on the PCs that are chosen above: what is older than some years, or all but the newest few at each store. Just as chosen, without exceptions.
+// What is counted here is only shown. The server looks at everything anew, first when it is asked, and before every single one that it deletes.
+type Where = "main" | "copies";
+type Part = { pc: PcView; where: Where; ids: string[]; preview?: Preview; problem?: string };
+type Sum = { files: number; size: number | null; skipped: number };
+const NONE = "\u00a0", AGAIN = 4000, POLL = 700, ALL = 1_000_000; // ms until it is asked again while something is still being measured; ms between looks at how far it is; more than there can be
+const n = (many: number) => many.toLocaleString(language);
+const ruleOf = (by: "years" | "count", value: number): Rule => (by === "years" ? { before: yearsAgo(value) } : { n: value });
+
+async function look(list: PcView[], jobs: JobView[], rule: Rule, copies: boolean): Promise<Part[]> {
+  const wheres: Where[] = copies ? ["main", "copies"] : ["main"];
+  return Promise.all(list.flatMap((pc) => wheres.map(async (where): Promise<Part> => {
+    const part = { pc, where, ids: idsOf(pc, jobs) };
+    if (!pc.online) return { ...part, problem: "연결 끊김" };
+    try {
+      const preview = await ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ...rule, ids: part.ids, where, free: true });
+      // An older version goes by a rule of its own.
+      if (!preview?.free || preview.where !== where) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
+      return { ...part, preview };
+    } catch (e) { return { ...part, problem: (e as Error).message }; }
+  })));
+}
+
+const sumOf = (parts: Part[], jobs: JobView[], rule?: Rule): Sum => {
+  const cards = parts.flatMap(({ pc, preview }) => (preview?.cards ?? []).map((card) => ({ card, pc })));
+  const files = cards.flatMap(({ card }) => (rule ? [...card.keep, ...card.remove].filter((f, i) => goes(f.at, i, rule)) : card.remove));
+  return {
+    files: files.length,
+    size: files.some((f) => typeof f.bytes !== "number") ? null : files.reduce((sum, f) => sum + f.bytes!, 0),
+    skipped: cards.filter(({ card, pc }) => card.reason && jobs.find((j) => j.id === card.id && (j.pc ?? "") === pc.id)?.method !== "sync").length,
+  };
+};
+
+type Props = { list: PcView[]; jobs: JobView[]; parts?: Part[]; copies: boolean; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onDone: () => void };
+function Line({ by, list, jobs, parts, copies, busy, onBusy, onProblem, onDone }: Props & { by: "years" | "count" }) {
+  const [value, setValue] = useState("1");
+  const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule } | null>(null); // what goes, once it was asked for
+  const [step, setStep] = useState<"" | "looks" | "goes">("");
+  const [said, setSaid] = useState("");
+  const left = useRef(false);
+  useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
+  const chosen = Math.max(1, Number(value) || 1), lacks = !may("delete");
+  const now = asks?.sum ?? (parts && sumOf(parts, jobs, ruleOf(by, chosen)));
+  const several = list.length > 1;
+  const told = (its: Part[]) => [...new Set(its.flatMap(({ pc, problem }) => (problem ? [several ? `${pc.name || "이 PC"}: ${problem}` : problem] : [])))];
+  const skipped = (sum: Sum) => (sum.skipped ? [`백업 카드 ${n(sum.skipped)}개 확인 불가`] : []);
+  const change = (next: string) => { setAsks(null); setSaid(""); onProblem(""); setValue(next); };
+
+  const press = async () => {
+    setStep("looks");
+    setSaid("");
+    onBusy(true);
+    const rule = ruleOf(by, chosen), its = await look(list, jobs, rule, copies);
+    onBusy(false);
+    if (left.current) return;
+    const sum = sumOf(its, jobs);
+    onProblem([...told(its), ...skipped(sum)].join(" · "));
+    if (sum.files) setAsks({ parts: its, sum, rule }); else setSaid("지울 파일 없음");
+    setStep("");
+  };
+  const apply = async () => {
+    const { parts: its, rule } = asks!;
+    let gone = 0, failed = 0;
+    const why = new Set<string>();
+    setStep("goes");
+    onBusy(true);
+    await Promise.all(list.map(async (pc) => {
+      // Each PC deletes at one place after the other.
+      for (const { where, ids, preview } of its.filter((part) => part.pc.id === pc.id)) {
+        const wanted = preview?.cards.reduce((sum, card) => sum + card.remove.length, 0);
+        if (!wanted) continue;
+        let done = 0, bad = 0;
+        try {
+          let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, free: true, token: preview!.token, confirmed: true });
+          for (;;) {
+            const rows = task.rows.filter((r) => r.state === "gone").length, wrong = task.rows.filter((r) => r.state === "failed");
+            gone += rows - done; failed += wrong.length - bad;
+            done = rows; bad = wrong.length;
+            for (const r of wrong) if (r.why) why.add(r.why);
+            if (!left.current) setSaid(`${n(gone)}개 삭제됨`);
+            if (task.over) break;
+            await new Promise((resolve) => setTimeout(resolve, POLL));
+            task = await ask<TaskView>(at(pc.id, `/api/disks/task/${task.id}`));
+          }
+        } catch (e) { failed += wanted - done - bad; why.add((e as Error).message); }
+      }
+    }));
+    onBusy(false);
+    onDone();
+    if (left.current) return;
+    setAsks(null);
+    setStep("");
+    setSaid([`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · "));
+    onProblem([...why, ...told(its), ...skipped(sumOf(its, jobs))].join(" · "));
+  };
+  const name = by === "years" ? "보관할 햇수" : "보관할 개수", off = busy || lacks;
+  const count = <Count value={value} name={name} disabled={off || !!step} onChange={change} />;
+  return (
+    <div>
+      <p className={styles.what}>{by === "years" ? <>최근{count}년 것만 남기기</> : <>저장소별 최근{count}개만 남기기</>}</p>
+      <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b>{now.size !== null && ` · ${bytes(now.size)}`}</> : NONE}</p>
+      <div className={styles.acts}>{asks ? <>
+        <button type="button" disabled={step === "goes"} onClick={() => setAsks(null)}>취소</button>
+        <button type="button" className={base.primary} disabled={step === "goes" || busy} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={styles.drop} disabled={off || !!step} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
+    </div>
+  );
+}
+
+export default function Tidy({ list, jobs, again }: { list: PcView[]; jobs: JobView[]; again: () => void }) {
+  const [copies, setCopies] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  const [parts, setParts] = useState<Part[]>();
+  const [turn, setTurn] = useState(0);
+  const now = useRef({ list, jobs });
+  useEffect(() => { now.current = { list, jobs }; });
+  const key = JSON.stringify([copies, list.map((p) => [p.id, p.online]), jobs.map((j) => [j.pc, j.id, j.draft, j.log[0]?.at, j.count])]);
+  useEffect(() => {
+    let left = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const go = async () => {
+      const its = await look(now.current.list, now.current.jobs, { n: ALL }, copies);
+      if (left) return;
+      setParts(its);
+      if (its.some((part) => part.preview?.cards.some((card) => card.keep.some((f) => f.bytes === null)))) timer = setTimeout(go, AGAIN);
+    };
+    void go();
+    return () => { left = true; clearTimeout(timer); };
+  }, [key, copies, turn]);
+  const onDone = useCallback(() => { setTurn((one) => one + 1); again(); }, [again]);
+  const its = { list, jobs, parts, copies, busy, onBusy: setBusy, onProblem: setProblem, onDone };
+  const chosen = `${copies} ${list.map((p) => p.id).join()}`; // another choice is asked anew
+  return (
+    <section className={styles.pane} aria-label="디스크 관리">
+      <Line key={`years ${chosen}`} by="years" {...its} />
+      <Line key={`count ${chosen}`} by="count" {...its} />
+      <footer><p role="alert">{problem}</p><label><input type="checkbox" checked={copies} disabled={busy} onChange={(e) => { setProblem(""); setCopies(e.target.checked); }} />복사 저장소도 포함</label></footer>
+    </section>
+  );
+}

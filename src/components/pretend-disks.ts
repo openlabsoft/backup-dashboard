@@ -1,4 +1,5 @@
 import type { DisksView, Row, TaskView } from "@/lib/disks";
+import { goes, type Rule } from "@/lib/keep";
 import type { Card, Preview } from "@/lib/retention";
 import { FIRST_PLACE, STORE_PLACE } from "@/lib/places";
 import { cloudName, fileOf, needsTemp } from "@/lib/steps";
@@ -68,15 +69,15 @@ function begin(pc: string, rows: Row[], work: (row: Row) => void) {
   return structuredClone(task);
 }
 
-// Keeps the newest of each card, as in retention.ts: at the place of the backups, or in each of the copy stores.
+// What goes of each card, as in retention.ts: at the place of the backups, or in each of the copy stores.
 const plans = new Map<string, Preview>();
-function preview(pc: Pc, n: number, copies: boolean): Preview {
-  const cards = now.jobs.filter((j) => j.pc === pc.id).flatMap((job): (Pick<Card, "id" | "name" | "store" | "reason"> & { files: { name: string; at: string; place?: string }[] })[] => {
+function preview(pc: Pc, rule: Rule, copies: boolean, free: boolean): Preview {
+  const cards = now.jobs.filter((j) => j.pc === pc.id).flatMap((job): (Pick<Card, "id" | "name" | "store" | "reason"> & { files: { name: string; at: string; place?: string; bytes: number }[] })[] => {
     const its = { id: job.id, name: job.name };
-    if (copies) return copiesOf(job).filter(({ files }) => files.length).map(({ store, place, files }) => ({ ...its, store: store.title, files: files.map((e) => ({ name: fileOf(e.message)!, at: e.at, place })) }));
-    return [{ ...its, ...(isLost(job) ? { reason: "저장 위치나 백업 파일 확인 불가. 정리 제외", files: [] } : { files: keptOf(job).map((e) => ({ name: fileOf(e.message)!, at: e.at })) }) }];
+    if (copies) return copiesOf(job).filter(({ files }) => files.length).map(({ store, place, files }) => ({ ...its, store: store.title, files: files.map((e) => ({ name: fileOf(e.message)!, at: e.at, place, bytes: e.size ?? 0 })) }));
+    return [{ ...its, ...(isLost(job) ? { reason: "저장 위치나 백업 파일 확인 불가. 정리 제외", files: [] } : { files: keptOf(job).map((e) => ({ name: fileOf(e.message)!, at: e.at, bytes: e.size ?? 0 })) }) }];
   });
-  const plan: Preview = { token: `virtual-plan-${++made}`, where: copies ? "copies" : "main", cards: cards.map(({ files, ...card }) => ({ ...card, keep: files.slice(0, n), remove: files.slice(n) })) };
+  const plan: Preview = { token: `virtual-plan-${++made}`, where: copies ? "copies" : "main", ...(free && { free }), cards: cards.map(({ files, ...card }) => ({ ...card, keep: files.filter((f, i) => !goes(f.at, i, rule)), remove: files.filter((f, i) => goes(f.at, i, rule)) })) };
   plans.set(pc.id, plan);
   return plan;
 }
@@ -86,7 +87,7 @@ export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   if (/^\/api\/disks(\?|$)/.test(url)) return disksView(pc);
   const known = (id: string) => { const it = tasks.get(pc.id)?.task; if (!it || it.id !== id) throw new Error("없는 작업"); return it; };
   if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
-  if (url === "/api/disks/retention/preview") { const { n, where } = body as { n: number; where?: string }; return preview(pc, n, where === "copies"); }
+  if (url === "/api/disks/retention/preview") { const { n, before, where, free } = body as { n: number; before?: string; where?: string; free?: boolean }; return preview(pc, before ? { before } : { n }, where === "copies", !!free); }
   if (url === "/api/disks/retention/apply") {
     const plan = plans.get(pc.id);
     plans.delete(pc.id);

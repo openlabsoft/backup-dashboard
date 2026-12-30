@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import retention from "../dist/lib/retention.js";
 
-const { scope, preview, confirmPlan, verifyRemaining } = retention;
+const { ruleOf, scope, preview, confirmPlan, verifyRemaining } = retention;
 const files = [2, 1, 4, 3].map((day) => ({ name: String(day), at: "2026-01-0" + day, last: day === 1 || day === 4, stamp: "v1" }));
 const cards = ["a", "b"].map((id) => ({ id, name: "same", config: "one", files }));
 
@@ -38,4 +38,23 @@ test("reject invalid counts, virtual or stale scope and unconfirmed plans", () =
   assert.throws(() => verifyRemaining(card, card, 1, "1"));
   assert.throws(() => verifyRemaining(card, { ...card, config: "two" }, 1, "2"));
   assert.throws(() => verifyRemaining(card, { ...card, files: files.slice(1) }, 1, "3"));
+});
+
+test("a rule spares nothing: by the number, and by the age", () => {
+  const goes = (rule) => { const p = preview("p", cards.slice(0, 1), rule); return confirmPlan("p", cards.slice(0, 1), rule, p.token, true).map((t) => t.name); };
+  assert.deepEqual(goes({ n: 1 }), ["3", "2", "1"]); // the last good one, too
+  assert.deepEqual(goes({ before: "2026-01-03" }), ["2", "1"]);
+  assert.deepEqual(goes({ before: "2027-01-01" }), ["4", "3", "2", "1"]);
+  assert.deepEqual(goes({ before: "2025-01-01" }), []);
+});
+
+test("a size that is known later does not make another plan", () => {
+  const sized = (bytes) => [{ ...cards[0], files: files.map((f) => ({ ...f, bytes })) }], p = preview("p", sized(null), { n: 1 });
+  assert.equal(confirmPlan("p", sized(5), { n: 1 }, p.token, true).length, 3);
+});
+
+test("reject a rule for another scope, or for less than a year", () => {
+  for (const body of [{ n: 0 }, { before: "x" }, { before: 5 }, { before: null }, { before: new Date().toISOString() }]) assert.throws(() => ruleOf({ ids: ["a"], ...body }, ["a"]));
+  assert.throws(() => ruleOf({ ids: ["b"], before: "2000-01-01" }, ["a"]));
+  assert.deepEqual(ruleOf({ ids: ["a"], n: 2 }, ["a"]), { n: 2 });
 });

@@ -14,10 +14,10 @@ import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { machine } from "./machine";
 import { readDest } from "./marker";
-import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub } from "./places";
+import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
-import { type Card, confirmPlan, digest, plan, preview, scope, verifyRemaining } from "./retention";
+import { type Card, confirmPlan, digest, plan, preview, ruleOf, scope, verifyRemaining } from "./retention";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
@@ -443,9 +443,10 @@ function begin(rows: Row[], work: (row: Row) => Promise<void>) {
 
 // A retention preview never uses the display cache. The copy stores have one of their own, see below. Account for every stored
 // snapshot exactly once before trusting the order, including names specific to a destination.
-async function inventory(job: Job, locked = false): Promise<Card> {
+// `apart`: each of several places of a backup is a card of its own, so that each is counted by itself, and none is spared for being the last.
+async function inventory(job: Job, locked = false, apart = false): Promise<Card[]> {
   const card = { id: job.id, name: job.name, config: digest([job.type, job.source, job.method, placesOf(job)]) };
-  if (job.method === "sync") return { ...card, files: [], reason: "동기화는 정리 대상에서 제외" };
+  if (job.method === "sync") return [{ ...card, files: [], reason: "동기화는 정리 대상에서 제외" }];
   const incomplete = "저장 위치나 백업 파일 확인 불가. 정리 제외";
   try {
     notCopying(job.id);
@@ -458,31 +459,34 @@ async function inventory(job: Job, locked = false): Promise<Card> {
       if (kept.some((k) => k.sync || k.whole === false) || new Set(kept.map((k) => k.name)).size !== kept.length) throw new Error(incomplete);
       return { kept };
     }));
-    const remaining = found.map(({ kept }) => new Map(kept.map((k) => [k.name, k.stamp])));
-    const files = filesOf(job, log, found).map(({ name, last, places: saved }) => {
+    const remaining = found.map(({ kept }) => new Map(kept.map((k) => [k.name, k])));
+    const files = filesOf(job, log, found).map(({ name, last }) => {
       const entries = log.filter((e) => e.ok && !e.gone && fileOf(e.message) === name);
       const at = entries.at(-1)!.at;
       const stamps = places.map(({ id }, i) => {
         const called = nameAt(entries[0], id);
         if (entries.some((e) => nameAt(e, id) !== called)) throw new Error(incomplete);
-        if (!saved.some((s) => s.id === id)) return null; // taken away there, or never brought: the list of the place is whole, so it is known
-        const stamp = called && remaining[i].get(called);
-        if (!stamp || !called || !remaining[i].delete(called)) throw new Error(incomplete);
-        return [id, called, stamp];
+        const one = called && remaining[i].get(called);
+        if (!called || !one) return null; // taken away there, or never brought: the list of the place is whole, so it is known
+        if (!one.stamp) throw new Error(incomplete);
+        remaining[i].delete(called);
+        return { name: called, stamp: one.stamp, place: id, bytes: one.bytes };
       });
-      return { name, last, at, stamp: digest(stamps) };
+      return { name, last, at, stamps };
     });
     if (remaining.some((m) => m.size)) throw new Error(incomplete);
-    const result = { ...card, files };
-    plan(result, 1); // reject ambiguous creation times
+    const result: Card[] = apart && places.length > 1
+      ? places.map((p, i) => ({ ...card, store: titleOf(job, p.id), config: digest([card.config, p.id]), files: files.flatMap(({ at, stamps }) => (stamps[i] ? [{ ...stamps[i], at, last: false }] : [])) }))
+      : [{ ...card, files: files.map(({ name, last, at, stamps }) => ({ name, last: last && !apart, at, stamp: digest(stamps.map((s) => s && [s.place, s.name, s.stamp])), bytes: stamps.some((s) => s?.bytes === null) ? null : stamps.reduce((n, s) => n + (s?.bytes ?? 0), 0) })) }];
+    for (const one of result) plan(one, 1); // reject ambiguous creation times
     return result;
   } catch {
-    return { ...card, files: [], reason: incomplete };
+    return [{ ...card, files: [], reason: incomplete }];
   }
 }
 
 // The same of one copy store of a card: only what lies there, and nothing of it is counted for the places of the backup.
-async function copied(job: Job, store: StoreView, locked = false): Promise<Card> {
+async function copied(job: Job, store: StoreView, locked = false, apart = false): Promise<Card> {
   const depot = (await read()).depots?.find((d) => d.id === store.depot?.id); // called as it is called everywhere, when it has a name
   const card = { id: job.id, name: job.name, store: depot?.name || store.title, config: digest([store.id, store.dest, storeSub(job, store)]) };
   try {
@@ -494,9 +498,9 @@ async function copied(job: Job, store: StoreView, locked = false): Promise<Card>
     const files = found.flatMap(({ dir, kept }) => kept.map((k) => {
       if (!k.stamp || k.whole === false || (k.whole === undefined && !k.look)) throw new Error("not as it was copied");
       const at = log.findLast((e) => e.ok && [fileOf(e.message), ...Object.values(e.names ?? {})].includes(k.name))!.at;
-      return { name: k.name, at, last: false, stamp: k.stamp, place: `${STORE}${store.id} ${path.basename(dir)}` };
+      return { name: k.name, at, last: false, stamp: k.stamp, bytes: k.bytes, place: `${STORE}${store.id} ${path.basename(dir)}` };
     })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    const result = { ...card, files: files.map((f, i) => ({ ...f, last: !i })) }; // the newest one there always stays
+    const result = { ...card, files: files.map((f, i) => ({ ...f, last: !i && !apart })) }; // the newest one there stays
     plan(result, 1); // reject ambiguous creation times
     return result;
   } catch {
@@ -504,31 +508,39 @@ async function copied(job: Job, store: StoreView, locked = false): Promise<Card>
   }
 }
 
-// `where`: "copies" for the copy stores alone, else the places of the backups alone.
+// `where`: "copies" for the copy stores alone, else the places of the backups alone. `free`: by a rule of the page for the disks, which spares nothing.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
   const jobs = (await read()).jobs.filter((j) => !j.draft);
-  const n = scope(body.n, body.ids, jobs.map((j) => j.id));
+  const ids = jobs.map((j) => j.id), free = body.free === true, n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
   const cards = body.where === "copies"
-    ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store))))).filter((c) => c.files.length || c.reason)
-    : await Promise.all(jobs.map((job) => inventory(job)));
-  if (!apply) return { ...preview(actor(), cards, n), where: body.where === "copies" ? "copies" : "main" };
+    ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store, false, free))))).filter((c) => c.files.length || c.reason)
+    : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat();
+  if (!apply) return { ...preview(actor(), cards, n), where: body.where === "copies" ? "copies" : "main", ...(free && { free }) };
   const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed);
+  if (free) targets.reverse(); // the oldest first
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
   const stopped = new Set<Card>();
   return begin(targets.map((t): Row => ({ ...t, bytes: 0, state: "waits" })), async (row) => {
     const { place } = row, card = cards.find((c) => c.id === row.job && c.files.some((f) => f.name === row.name && f.place === place))!;
     if (stopped.has(card)) throw new Error("앞선 삭제 실패로 정리 중단");
     try {
-      if (place) {
-        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => verifyRemaining(card, await copied(job, store, true), n, row.name));
+      if (place?.startsWith(STORE)) {
+        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => verifyRemaining(card, await copied(job, store, true, free), n, row.name));
         card.files = card.files.filter((f) => f.name !== row.name);
         row.state = "gone";
         return;
       }
-      const { entry, bytes } = await look(row.job, row.name);
-      await removeFile(row.job, entry, row.name, async (job) => {
-        verifyRemaining(card, await inventory(job, true), n, row.name);
-      });
+      const before = async (job: Job) => {
+        const now = (await inventory(job, true, free)).find((one) => one.config === card.config);
+        verifyRemaining(card, now ?? { ...card, files: [] }, n, row.name);
+      };
+      let bytes: number;
+      if (place) bytes = await dropAt(row.job, place, row.name, false, false, before);
+      else {
+        const it = await look(row.job, row.name, !free);
+        await removeFile(row.job, it.entry, row.name, before);
+        bytes = it.bytes;
+      }
       card.files = card.files.filter((f) => f.name !== row.name);
       row.bytes = bytes;
       row.state = "gone";
@@ -549,7 +561,7 @@ export async function drop(id: string, place: string, name: string, every: boole
 }
 
 // `held`: by a move, which has the backup for itself already.
-async function dropAt(id: string, at: string, name: string, every: boolean, held = false): Promise<number> {
+async function dropAt(id: string, at: string, name: string, every: boolean, held = false, before?: (job: Job) => Promise<void>): Promise<number> {
   const job = (await read()).jobs.find((j) => j.id === id), place = job && placesOf(job).find((p) => p.id === at);
   if (!place || job.method === "sync") throw new Error("없는 백업 파일");
   if (!held) notCopying(id);
@@ -562,8 +574,8 @@ async function dropAt(id: string, at: string, name: string, every: boolean, held
   if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
   const bytes = await verify(job, place, name, log);
   // Only at this place: the entry in the log stays as long as the backup is somewhere.
-  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`, undefined, held);
-  else await removeFile(id, { ...entry, names: { [at]: name } }, name, undefined, held);
+  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`, before, held);
+  else await removeFile(id, { ...entry, names: { [at]: name } }, name, before, held);
   return bytes;
 }
 

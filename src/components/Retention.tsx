@@ -18,6 +18,8 @@ import Steady from "./Steady";
 // Keeps the newest files of every card and deletes the rest: of the places of the backups and of the copy stores, each by itself.
 type Where = "main" | "copies";
 type Card = Preview["cards"][number];
+// What is only drawn on a real PC is unknown there.
+export const idsOf = (pc: PcView, jobs: JobView[]) => jobs.filter((j) => (j.pc ?? "") === pc.id && !j.draft && (pc.id.startsWith(OURS) || !j.id.startsWith(OURS))).map((j) => j.id);
 type Review = { pc: PcView; ids: string[]; preview?: Preview; error?: string; task?: TaskView };
 const NONE = "\u00a0", MOST = 999;
 const count = (r: Review) => r.preview?.cards.reduce((sum, card) => sum + card.remove.length, 0) ?? 0;
@@ -25,7 +27,7 @@ const label = (pc: PcView) => pc.name || "이 PC";
 const n = (many: number) => many.toLocaleString(language);
 const keyOf = (pc: PcView, card: Card) => JSON.stringify([pc.id, card.id, card.store]);
 
-function Count({ value, name, disabled, onChange }: { value: string; name: string; disabled: boolean; onChange: (value: string) => void }) {
+export function Count({ value, name, disabled, onChange }: { value: string; name: string; disabled: boolean; onChange: (value: string) => void }) {
   const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(MOST, next))));
   return (
     <span className={styles.count} data-off={disabled || undefined}>
@@ -69,8 +71,7 @@ function Side({ where, list, jobs, again }: { where: Where; list: PcView[]; jobs
     setReviews([]);
     setOpen([]);
     const next = await Promise.all(list.map(async (pc): Promise<Review> => {
-      // What is only drawn on a real PC is unknown there.
-      const ids = jobs.filter((j) => (j.pc ?? "") === pc.id && !j.draft && (pc.id.startsWith(OURS) || !j.id.startsWith(OURS))).map((j) => j.id);
+      const ids = idsOf(pc, jobs);
       if (!pc.online) return { pc, ids, error: "연결 끊김" };
       try {
         const preview = await ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ids, n: keep, where });
