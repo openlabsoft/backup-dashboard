@@ -152,7 +152,6 @@
  "복사 완료: {0} PC입니다": "Copied from PC {0}",
  "주소를 복사하지 못함": "The address could not be copied",
  "내려받기 준비 중": "Preparing the download",
- "내려받기 시작. 진행은 브라우저에 표시": "Download started. The browser shows how far it is",
  "동기화": "Sync",
  "가장 최근 백업": "Newest backup",
  "{0}번째 백업": "Backup {0}",

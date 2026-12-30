@@ -70,11 +70,6 @@
 .eggs .told .buttons :is(a, button):hover { border-color: var(--accent-strong); color: var(--ink); }
 .buttons :is(a, button):not(:focus-visible) { outline: none; }
 .buttons svg { flex: none; }
-.buttons button[aria-expanded]:not([aria-haspopup]) svg { transition: transform var(--slide); }
-.buttons button[aria-expanded="true"]:not([aria-haspopup]) svg { transform: rotate(180deg); }
-.progress { margin-top: -8px; }
-.progress [role="status"] { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 10px 4px 2px; overflow-wrap: anywhere; }
-.progress span { min-width: 0; flex: 1 1 10em; color: var(--soft); }
 /* What kind of file, with its egg. */
 .kind { display: flex; align-items: center; gap: 7px; }
 .kind small { color: var(--soft); font-weight: 500; }

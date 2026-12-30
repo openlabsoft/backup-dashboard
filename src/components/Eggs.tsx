@@ -9,7 +9,6 @@ import { type Form, formAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
-import Fold from "./Fold";
 import { check } from "./check";
 import { copy } from "./copy";
 import { brief, bytes, time, took } from "./format";
@@ -114,10 +113,10 @@ export async function openPath(button: HTMLButtonElement, value: string, job: Jo
   report(button, result.text);
 }
 
-export async function download(button: HTMLButtonElement, job: JobView, name: string, status = (text: string) => report(button, text)) {
-  if (button.ariaBusy === "true") return status("내려받는 중");
+export async function download(button: HTMLButtonElement, job: JobView, name: string, showProgress = true) {
+  if (button.ariaBusy === "true") return report(button, "내려받는 중");
   button.ariaBusy = "true";
-  status("내려받기 준비 중");
+  if (showProgress) report(button, "내려받기 준비 중");
   // Keep native streaming for large backups. An error response must not replace the dashboard.
   const frame = document.createElement("iframe");
   frame.hidden = true;
@@ -129,18 +128,21 @@ export async function download(button: HTMLButtonElement, job: JobView, name: st
     let refused = false;
     frame.onload = () => { refused = true; }; // Attachments do not load a document.
     document.body.append(frame);
-    status("내려받기 시작");
+    if (showProgress) report(button, "내려받기 시작");
     const until = Date.now() + 30_000;
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       // The dashboard streams both local and remote downloads to the browser.
       const { state } = await ask<{ state: string }>(url + "/status");
-      if (state === "done") return status("내려받기 완료");
+      if (state === "done") {
+        if (showProgress) report(button, "내려받기 완료");
+        return;
+      }
       if (state === "sending" || (state === "waiting" && !refused && Date.now() < until)) continue;
       throw new Error("내려받기 실패");
     }
   } catch (e) {
-    status((e as Error).message || "내려받기 실패");
+    report(button, (e as Error).message || "내려받기 실패");
   } finally {
     frame.remove();
     button.removeAttribute("aria-busy");
@@ -195,7 +197,6 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
     </button>;
   }).filter((item) => item !== null);
   if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, spots[0])}><Sign of="copy" />주소 복사</button>);
-  const [expanded, setExpanded] = useState(false), [status, setStatus] = useState("");
   return <>
     <div className={styles.told}>
       <header data-shape={lies[0]?.form.shape}>{lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}<b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째 백업`}</b></header>
@@ -209,14 +210,8 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
       <footer>
         <div className={styles.buttons}>
           {main ? paths[0] : paths}
-          {main && <button type="button" aria-expanded={expanded} {...buttonState(noFetch, "unavailable")} onClick={(e) => {
-            setExpanded(!expanded);
-            if (!expanded && e.currentTarget.ariaBusy !== "true") void download(e.currentTarget, job, main, setStatus);
-          }}><Sign of="down" />내려받기</button>}
+          {main && <button type="button" {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main, false)}><Sign of="down" />내려받기</button>}
         </div>
-        {main && <Fold open={expanded} lazy className={styles.progress}>
-          <div role="status"><span>{main}</span><b>{status}</b></div>
-        </Fold>}
         {main && paths.length > 1 && <div className={styles.buttons}>{paths.slice(1)}</div>}
         <div className={styles.buttons}>{transfers}</div>
         {allowDelete && main && <div ref={frame} className={styles.buttons}><button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button></div>}
