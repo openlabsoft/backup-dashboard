@@ -13,7 +13,7 @@ import { checkDrillRemoval, stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
-import { type Held, HELD } from "../lib/held";
+import { cardName, TYPE_NAME } from "../lib/names";
 import { FIRST, fileOf } from "../lib/steps";
 import { beginLogin, finishLogin } from "../lib/google";
 import { beginSignIn, finishSignIn } from "../lib/signin";
@@ -25,9 +25,6 @@ import { learnWays } from "../lib/ways";
 import { wordsOf } from "./words-of";
 import { drillOf, checkPrefix, clash, parseJob, text } from "../lib/validate";
 
-// A backup is added first and filled in later. The name each kind starts with.
-const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab", ...HELD };
-const NUMBERED: Record<JobType, (n: string) => string> = { folder: (n) => `일반 폴더 ${n}`, perforce: (n) => `퍼포스 ${n}`, svn: (n) => `SVN ${n}`, gitea: (n) => `Gitea ${n}`, forgejo: (n) => `Forgejo ${n}`, gitlab: (n) => `GitLab ${n}`, ...(Object.fromEntries(Object.entries(HELD).map(([type, name]) => [type, (n: string) => `${name} ${n}`])) as Record<Held, (n: string) => string>) };
 const OK = { ok: true };
 
 // What was changed in the settings, in words.
@@ -71,11 +68,11 @@ export class JobsController {
   @HttpCode(200)
   async add(@Body() body: Record<string, unknown> = {}) {
     const type = body.type as JobType;
-    if (!Object.hasOwn(DRAFTS, type)) throw new Error("백업 종류 필요");
+    if (!Object.hasOwn(TYPE_NAME, type)) throw new Error("백업 종류 필요");
     const id = randomUUID();
     await update((d) => {
       const all = [...d.jobs, ...(d.trash ?? []).map((t) => t.job)]; // out of the trash it wants its name back
-      const name = free(DRAFTS[type], all.map((j) => j.name), NUMBERED[type]);
+      const name = cardName(type, all);
       addAct(d, { id, name }, "새로 추가");
       d.jobs.push({ type, name, prefix: free(FIRST[type], [...starts(all).values()]), source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, id, enabled: true });
     });

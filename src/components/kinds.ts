@@ -1,8 +1,9 @@
-import { DATABASES, HELD } from "@/lib/held";
+import { TYPE_NAME } from "@/lib/names";
+import { DATABASES } from "@/lib/held";
 import type { Job, JobType } from "@/lib/types";
 
 // What can be backed up, in groups, in the order of the window to add one.
-export const TYPE_NAME: Record<JobType, string> = { folder: "일반 폴더", gitea: "Gitea", perforce: "퍼포스", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN", ...HELD };
+export { TYPE_NAME };
 export const GROUPS: { name: string; types: JobType[] }[] = [
   { name: "폴더", types: ["folder"] },
   { name: "레포지토리", types: ["gitea", "perforce", "forgejo", "gitlab", "svn"] },

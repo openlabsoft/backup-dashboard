@@ -1,17 +1,9 @@
+import { free } from "./names";
 import path from "node:path";
 import { FIRST } from "./steps";
 import type { Job } from "./types";
 
-const same = (s: string) => s.normalize("NFC").toLowerCase();
-
-// The wanted one, or else with the first number that is free: perforce, perforce-02, perforce-03.
-export function free(wanted: string, taken: string[], numbered = (n: string) => `${wanted}-${n}`) {
-  const all = new Set(taken.map(same));
-  for (let n = 1; ; n++) {
-    const one = n === 1 ? wanted : numbered(String(n).padStart(2, "0"));
-    if (!all.has(same(one))) return one;
-  }
-}
+export { free };
 
 // Backups from before every kind had a start of its own go on with what they had until they are saved again.
 const inCloud = (job: Job) => job.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").trim() || job.type;

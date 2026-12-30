@@ -1,7 +1,7 @@
 import { HELD } from "@/lib/held";
 import { cloudName, stepEntry, steps } from "@/lib/steps";
 import type { Drive, JobType, JobView, LogEntry, StepId } from "@/lib/types";
-import { TYPE_NAME } from "./kinds";
+import { cardName } from "@/lib/names";
 import { pastDrills } from "./pretend-drills";
 import { COPIES, copiesOf, fill, linksOf } from "./pretend-stores";
 import { between, type Disk, diskOf, type Ends, isLost, keepLog, keptOf, logs, lostText, MAKES, now, one, OURS, type Pc, SAVES, set, sumOf } from "./pretend-state";
@@ -48,10 +48,12 @@ export function failure(job: JobView): { step: StepId; message: string } {
 }
 
 // A single card added from the dashboard starts without settings or history.
+const virtualName = (type: JobType, pc: string) => cardName(type, now.jobs.filter((job) => (job.pc ?? "") === pc), true);
+
 export function blankCard(type: JobType, pc: string): JobView {
   const n = ++made;
   return {
-    id: OURS + n, pc, type, name: "가상 " + TYPE_NAME[type] + " " + n, prefix: "virtual-" + type + "-" + n,
+    id: OURS + n, pc, type, name: virtualName(type, pc), prefix: "virtual-" + type + "-" + n,
     source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, enabled: true,
     status: "draft", detail: "", calm: null, next: null, lastSuccess: null, count: 0, size: null, durationMs: null,
     progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, rooms: {}, log: [],
@@ -60,10 +62,11 @@ export function blankCard(type: JobType, pc: string): JobView {
 
 type Past = { runs: number; keep: number; ends: Ends; size: [number, number]; drive?: Drive };
 export function card(type: JobType, pc: string, { runs, keep, ends, size: [least, most], drive }: Past = { runs: 6, keep: 3, ends: "mixed", size: [2e7, 9e10] }): JobView {
+  const name = virtualName(type, pc);
   const n = ++made, time = `${no2((n * 7) % 24)}:${n % 2 ? "30" : "00"}`, whole = Math.round(between(least, most));
   const held = Object.hasOwn(HELD, type) || type === "forgejo" || type === "gitlab";
   const job: JobView = {
-    id: `${OURS}${n}`, pc: pc || undefined, type, name: `가상 ${TYPE_NAME[type]} ${n}`, ...(pc && linksOf(pc, `가상 ${TYPE_NAME[type]} ${n}`, drive)), source: held ? "" : "/virtual", address: "", program: "", dest: drive ? "" : pc ? `${SAVES}\\virtual\\backup` : "/virtual/backup", tempDir: pc ? `${MAKES}\\virtual\\temp` : "/virtual/temp", ...(drive && { drive }), ...(held && { via: "docker", container: "virtual" }),
+    id: `${OURS}${n}`, pc: pc || undefined, type, name, ...(pc && linksOf(pc, name, drive)), source: held ? "" : "/virtual", address: "", program: "", dest: drive ? "" : pc ? `${SAVES}\\virtual\\backup` : "/virtual/backup", tempDir: pc ? `${MAKES}\\virtual\\temp` : "/virtual/temp", ...(drive && { drive }), ...(held && { via: "docker", container: "virtual" }),
     prefix: `virtual-${type}`, time, days: 1, keep, retryMinutes: 30, enabled: true,
     status: "ok", detail: "", calm: null, next: next(time), lastSuccess: null, count: 0, size: whole, durationMs: null,
     progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, drilled: null, drilling: null, rooms: {}, log: [],
