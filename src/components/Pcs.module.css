@@ -163,7 +163,6 @@ html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
 .sum dd { font-size: 1.7rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .wall { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 11px; min-height: 34px; }
 .wall b { min-width: 4.6em; }
-.wall > [role="status"] { flex: 1 0 100%; }
 .management { --failed: var(--soft); grid-template-columns: minmax(0, 1fr); margin-bottom: var(--apart); }
 /* The hubs this PC is connected to. */
 .linked { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

@@ -1,4 +1,4 @@
-import { block, missing, buttonState } from "./explain";
+import { missing, buttonState } from "./explain";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
@@ -12,7 +12,7 @@ import TabMark, { useWaves } from "./TabMark";
 import { time } from "./format";
 import { Sign } from "./Icon";
 import list from "./ListBar.module.css";
-import { may, me } from "./me";
+import { may } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
 import Connections from "./Connections";
@@ -139,35 +139,20 @@ export const Group = ({ pc, open, onFold }: { pc: PcView; open: boolean; onFold:
 );
 const Named = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Machine pc={pc.id} name={pc.name} className={look.rest}><Sign of="pc" />{pc.name}<State online={pc.online} /></Machine></h2>;
 
-// The other PCs come in through one port of this one. Whether Windows lets them, and a button that sees to it, on this PC itself.
+// Show the port and its current firewall status.
 function Firewall() {
   const [is, setIs] = useState<{ open: boolean | null; port: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [wrong, setWrong] = useState("");
   useEffect(() => {
     let left = false;
     ask<{ open: boolean | null; port: number }>("/api/pcs/firewall").then((a) => { if (!left) setIs(a); }, () => { /* then only what is needed is said */ });
     return () => { left = true; };
   }, []);
-  async function open() {
-    setBusy(true);
-    setWrong("");
-    try {
-      await ask("/api/pcs/firewall", "POST");
-      setIs({ ...is!, open: true });
-    } catch (e) {
-      setWrong((e as Error).message);
-    }
-    setBusy(false);
-  }
   const port = is?.port ?? (Number(location.port) || 80);
   const known = is && is.open !== null;
   return (
     <div className={look.wall}>
       <p>{`방화벽 포트 ${port}`}</p>
       <b className={known ? (is.open ? styles.ok : styles.failed) : undefined}>{known ? (is.open ? "열려 있음" : "닫혀 있음") : "\u00a0"}</b>
-      {me.system === "windows" && <button type="button" {...block(busy ? "진행 중" : !me.here ? "대시보드가 켜진 PC의 화면에서만 가능" : !known ? "확인 불가" : !!is.open && "열려 있음", busy)} onClick={open}>포트 열기</button>}
-      {(busy || wrong) && <p className={busy ? styles.soft : styles.failed} role="status">{busy ? "윈도우 허용 창에서 \"예\" 대기 중" : wrong}</p>}
     </div>
   );
 }
@@ -208,8 +193,6 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
   if (!may("admin")) return <Connections list={pcs.list} />;
   return (
     <div className={`${styles.stack} ${styles.form} ${look.management}`}>
-      <Connections list={pcs.list} cut={(id) => cut(`/api/pcs/${id}`, "list")} />
-      {said?.at === "list" && note("list")}
       <div className={styles.group}>
         <h3>본부 (다른 PC 관리)</h3>
         <Firewall />
@@ -221,6 +204,8 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
           </p>
         </div>
         <input className={text ? undefined : look.reserved} readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />
+        <Connections list={pcs.list} cut={(id) => cut(`/api/pcs/${id}`, "list")} />
+        {said?.at === "list" && note("list")}
       </div>
       <div className={styles.group}>
         <h3>일꾼 (본부 연결)</h3>
