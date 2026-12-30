@@ -469,7 +469,6 @@ function Clear({ of, removal, refreshing, onClose }: {
           {line("all")}
         </div>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
-        <small>되돌릴 수 없음 · 백업 파일은 그대로</small>
       </div>
     </Popup>
   );

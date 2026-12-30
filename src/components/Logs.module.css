@@ -36,10 +36,8 @@
 .logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
 .clear[data-removal] { gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .clear[data-removal] .whose { font-size: .82rem; color: var(--soft); }
-.clear[data-removal] > small { color: var(--soft); font-size: .82rem; }
 .rules { display: grid; gap: 7px; }
 .rules > div { display: grid; grid-template-columns: minmax(0, 1fr) 126px 124px; align-items: center; gap: 8px; min-height: 62px; padding: 9px 12px; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; }
-.rules > div:last-child { margin-top: 9px; }
 .rules > [data-asking] { border-color: color-mix(in srgb, var(--failed) 55%, var(--line)); background: color-mix(in srgb, var(--failed) 5%, var(--solid)); }
 .ruleName { display: flex; align-items: center; gap: 5px; font-weight: 650; word-break: keep-all; }
 .logs .ruleName > span { grid-template-columns: 32px 54px 32px; flex: none; }
@@ -59,7 +57,6 @@
   .rules b { text-align: start; }
 }
 @media (max-width: 400px) {
-  .clear[data-removal] > small { font-size: .76rem; }
   .rules > div { grid-template-columns: minmax(0, 1fr) 110px; grid-template-rows: auto 36px; padding: 8px; }
   .logs .rowActions button { min-width: 51px; padding: 0 6px; font-size: .8rem; }
   .rules b { font-size: .85rem; }
