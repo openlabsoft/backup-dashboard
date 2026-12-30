@@ -13,7 +13,7 @@ import styles from "./Month.module.css";
 import { counts, sum } from "./month-count";
 import { turns } from "./turns";
 
-const FIT = 4; // backups in a day, always room for them
+const FIT = 3; // backups in a day, always room for them
 const WEEKS = 6; // always, so that the page keeps its height from month to month
 
 type State = "ok" | "failed" | "running" | "queued" | "next";
@@ -71,7 +71,16 @@ function Told({ one: { job, at, state, entry }, pc, onShow }: { one: One; pc?: s
 }
 
 const MODES = [["month", "월별"], ["year", "연도별"]] as const;
-const RANK: State[] = ["failed", "running", "queued", "ok", "next"]; // what a day of the year is shown as, when there are several
+const RANK: State[] = ["running", "queued", "ok", "next"]; // what a day of the year is shown as, when there are several and none failed
+const DAYS = [["ok", "모두 성공"], ["few", "일부 실패 (다시 시도해서 성공한 백업 포함)"], ["failed", "백업 절반 이상 실패"], ["next", "예정"]] as const;
+
+// A day of the year. One failure among many backups does not make the whole day a bad one: what counts is how each of them ended that day.
+function dayState(list: One[]) {
+  if (!list.some((one) => one.state === "failed")) return RANK.find((state) => list.some((one) => one.state === state))!;
+  const ended = new Map(list.filter((one) => one.entry).map((one) => [one.job.id, one.state])); // in the order of time: the last one stays
+  const bad = [...ended.values()].filter((state) => state === "failed").length;
+  return bad * 2 >= ended.size ? "failed" : "few";
+}
 const LEGEND = [["ok", "완료"], ["failed", "실패"], ["next", "예정"]] as const;
 
 // The 42 days that a month is shown with.
@@ -167,14 +176,16 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
           <div className={styles.names} aria-hidden="true">{days.slice(0, 7).map(weekday)}<span>주 예상</span></div>
           <div ref={frame} className={styles.days} style={{ "--fit": FIT } as CSSProperties}>
             {days.map((day, n) => {
-              const id = dayOf(day), list = by.get(id) ?? [], cut = list.length > FIT ? FIT - 1 : FIT;
+              const id = dayOf(day), list = by.get(id) ?? [], more = list.slice(FIT);
               const cell = (
                 <div key={id} role="group" aria-label={day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })} className={styles.day} data-day={day.getDay()} data-other={day.getMonth() !== month.getMonth() || undefined} data-today={id === dayOf(now) || undefined}>
-                  <p><b>{day.getDate()}</b></p>
-                  {list.slice(0, cut).map((one) => (
+                  <p>
+                    <b>{day.getDate()}</b>
+                    {more.length > 0 && <button type="button" className={styles.rest} data-bad={more.some((one) => one.state === "failed") || undefined} title={more.some((one) => one.state === "failed") ? "실패한 백업 있음" : undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}>외 {more.length}개</button>}
+                  </p>
+                  {list.slice(0, FIT).map((one) => (
                     <button key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} title={label(one)} aria-label={label(one)} aria-expanded={!open?.day && open?.key === one.key} onClick={() => setOpen(!open?.day && open?.key === one.key ? null : { key: one.key })}>{chip(one)}</button>
                   ))}
-                  {list.length > cut && <button type="button" className={styles.rest} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}>외 {list.length - cut}개</button>}
                 </div>
               );
               if (n % 7 !== 6) return cell;
@@ -182,7 +193,8 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
               return [cell, <div key={`week ${id}`} className={styles.week} data-now={from === week.from || undefined} title={`끝난 것 ${of.done}, 남은 것 ${of.left}`}><b>{say(of.all)}</b></div>];
             })}
           </div>
-        </> : (
+        </> : <>
+          <ul className={styles.key}>{DAYS.map(([state, word]) => <li key={state}><i className={styles[state]} />{word}</li>)}</ul>
           <div className={styles.year} style={{ "--fit": FIT } as CSSProperties}>
             {Array.from({ length: 12 }, (_, m) => {
               const first = new Date(year, m, 1), end = new Date(year, m + 1, 1), name = first.toLocaleDateString(language, { month: "long" });
@@ -191,14 +203,14 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
                   <span className={styles.head}><b>{name}</b><span>예상 <b>{say(sum(every, first.getTime(), end.getTime()).all)}</b></span></span>
                   <span className={styles.dots} aria-hidden="true">{sheet(year, m).map((day) => {
                     const own = day.getMonth() === m, list = own ? by.get(dayOf(day)) : undefined;
-                    return <i key={day.getTime()} data-out={!own || undefined} data-today={(own && dayOf(day) === dayOf(now)) || undefined} className={list && styles[RANK.find((state) => list.some((one) => one.state === state))!]} />;
+                    return <i key={day.getTime()} data-out={!own || undefined} data-today={(own && dayOf(day) === dayOf(now)) || undefined} className={list && styles[dayState(list)]} />;
                   })}</span>
                   <span className={styles.sums}>{tally(first.getTime(), end.getTime()).map(({ state, word, n }) => <span key={state} data-state={n && known ? state : undefined}>{word} <b>{say(n)}</b></span>)}</span>
                 </button>
               );
             })}
           </div>
-        )}
+        </>}
         <p className={styles.rule}>예상: 지난 날은 실제 기록, 남은 날은 예정으로 계산. 다시 시도한 백업과 직접 누른 백업은 제외. 백업 설정을 저장하기 전의 기록은 하루에 한 번만 셈<br />완료, 실패, 예정: 다시 시도한 백업과 직접 누른 백업도 포함. 취소한 백업은 제외</p>
         {listed && <Bubble key={open?.day} frame={frame} onClose={() => setOpen(null)}>
           <div className={styles.whole}>
