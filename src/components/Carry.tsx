@@ -15,6 +15,8 @@ import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import { at, may } from "./me";
 import Popup from "./Popup";
+import { OURS, useVirtual } from "./pretend-state";
+import { simulate, stopBringing } from "./pretend-stores";
 import { storeFolder } from "./Shared";
 import Steady from "./Steady";
 
@@ -32,14 +34,16 @@ export const holds = (egg: Egg, job: JobView) => (!may("edit") ? "권한 없음"
 export default function Carry({ egg, live, pc, way, to: put, there = "", anchor, onDone, onClose }: { anchor?: HTMLElement; egg: Egg; live?: JobView; pc?: string; way: Way | ""; to?: string; there?: string; onDone: () => void; onClose: () => void }) {
   const frame = useRef(anchor ?? null);
   const list = useContext(StorePcs);
+  const virtual = egg.job.id.startsWith(OURS);
+  const drawn = useVirtual().jobs.find((j) => j.id === egg.job.id);
   const cannot = (pc: PcView, from: string, cloud: boolean) => {
     if (!pc.online) return "연결 끊김";
-    if (pc.id === from && !cloud) return "";
+    if (virtual || (pc.id === from && !cloud)) return "";
     if ([pc.id, from].some((id) => id.startsWith("virtual-"))) return "가상 PC에서는 안 됨";
     return pc.ships && list.find((item) => item.id === from)?.ships ? "" : "프로그램 버전업 필요";
   };
-  const job = live ?? egg.job, all = useContext(Depots), home = job.pc ?? "", several = list.length > 1;
-  const [goes, setGoes] = useState<Way>("copy"), [said, setSaid] = useState(""), [began, setBegan] = useState<string | null>(null); // the end of the one before it, while this one goes
+  const job = drawn ?? live ?? egg.job, all = useContext(Depots), home = job.pc ?? "", several = list.length > 1;
+  const [goes, setGoes] = useState<Way>("copy"), [said, setSaid] = useState(""), [began, setBegan] = useState<string | null>(drawn?.copying && !drawn.copying.ended ? "" : null); // the end of the one before it, while this one goes
   const [picked, setPicked] = useState(put ? `${there} ${put}` : ""), [place, setPlace] = useState("");
   const [sent, setSent] = useState<{ starting?: boolean; now?: Copying } | null>(null); // it goes to another PC or into a cloud: which PC does that, and how far it is
   const here = new Set(egg.spots.map((s) => `${s.pc} ${s.file.depot}`)), moves = way === "move";
@@ -76,11 +80,12 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   const going = sent ? sent.now : job.copying, ended = going?.ended, over = sent ? ended : began !== null && ended && ended.at !== began ? ended : undefined, under = (!!sent || began !== null) && !over;
   // Closed and opened again: one that is still on its way is shown.
   useEffect(() => {
+    if (virtual) return;
     let left = false;
     ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => { if (!left && copying && !copying.ended) setSent((was) => was ?? { now: copying }); }, () => { /* nothing is */ });
     return () => { left = true; };
-  }, [job.id]);
-  const runs = !!sent && !sent.starting && !sent.now?.ended;
+  }, [job.id, virtual]);
+  const runs = !virtual && !!sent && !sent.starting && !sent.now?.ended;
   useEffect(() => {
     if (!runs) return;
     let left = false;
@@ -98,8 +103,9 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     setGoes(one);
     const ship = !!store.drive || spot.pc !== store.pc || !!spot.file.guest;
     setSent(null);
-    setBegan(ship ? null : job.copying?.ended?.at ?? "");
+    setBegan(ship && !virtual ? null : job.copying?.ended?.at ?? "");
     try {
+      if (virtual) return simulate(job.id, spot, store.pc, store.depot, one === "move");
       if (ship) {
         setSent({ starting: true });
         await ask(`/api/ship/${one}`, "POST", { id: job.id, from: spot.id, name: spot.file.name, pc: spot.pc, to: store.pc, depot: store.depot });
@@ -114,11 +120,13 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
       explain(button, (e as Error).message);
     }
   };
-  const stop = () => { (sent ? ask("/api/ship/stop", "POST", { id: job.id }) : ask(`/api/jobs/${job.id}/copies/stop`, "POST")).catch((e: Error) => setSaid(e.message)); };
+  const stop = () => { (virtual ? Promise.resolve().then(() => stopBringing(job.id)) : sent ? ask("/api/ship/stop", "POST", { id: job.id }) : ask(`/api/jobs/${job.id}/copies/stop`, "POST")).catch((e: Error) => setSaid(e.message)); };
   const now = under && going && !going.ended ? going : undefined, share = now?.share ?? 0;
   const text = said || (under ? (now?.away ? "다시 연결 대기 중" : !now || now.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? "");
   const progress = <p role="status" data-good={(!said && (under || over?.good)) || undefined}>{text || "\u00a0"}<i data-on={under || undefined}><u style={{ width: `${share * 100}%` }} /></i></p>;
   const cancel = <button type="button" {...buttonState(sent?.starting && "진행 중", "busy")} onClick={under ? stop : onClose}><Steady of={["취소", "닫기"]} now={over ? "닫기" : "취소"} /></button>;
+  useEffect(() => { if (virtual && !drawn) onClose(); }, [virtual, drawn, onClose]);
+  if (virtual && !drawn) return null;
   if (anchor) {
     const action = (one: Way) => {
       const reason = no(one);

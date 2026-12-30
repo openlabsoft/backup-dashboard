@@ -6,6 +6,9 @@ import { cloudName, fileOf } from "@/lib/steps";
 import type { Drive, JobType, JobView, LogEntry, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import { at } from "./me";
+import { virtualView } from "./pretend-disks";
+import { OURS } from "./pretend-state";
+import { visitors } from "./pretend-stores";
 
 // The backup files of every card, put together from what is really there (see lib/disks.ts) with the log used only to describe files found in storage.
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
@@ -16,7 +19,7 @@ export type Egg = { id: string; job: JobView; nth: number; at?: string; duration
 export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
 
-const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${job.status === "running"}`;
+const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${job.status === "running"}` + (job.id.startsWith(OURS) ? job.copying?.ended?.at ?? "" : "");
 
 export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>; checked: Map<string, Set<string>>; shelves: Shelf[]; loaded: boolean; problems: string[]; again: () => void } {
   const [known, setKnown] = useState<Known>({ views: {}, logs: {}, problems: {} });
@@ -75,6 +78,7 @@ export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>;
       if (!view?.kept) continue;
       checked.set(pc.id, new Set(view.checkedDepots));
       if (view.ships) ships.add(pc.id);
+      for (const one of visitors(pc.id)) guests.set(one.file.job, [...(guests.get(one.file.job) ?? []), one]);
       for (const file of view.kept) if (file.guest) guests.set(file.job, [...(guests.get(file.job) ?? []), { file, pc: pc.id, spot: view.spots.find((s) => s.id === file.spot)! }]);
       // Failed scans may include a previous inventory. Ignore only those locations.
       const failed = new Map(view.cards.map((card) => [card.id, card.places.filter((place) => place.problem)]));
@@ -85,9 +89,12 @@ export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>;
       }
     }
     for (const job of jobs) {
-      const pc = job.pc ?? "", kept = available.get(pc)?.get(job.id) ?? [], more = guests.get(job.id) ?? [];
+      const pc = job.pc ?? "", more = guests.get(job.id) ?? [];
+      const alone = !pc && job.id.startsWith(OURS);
+      const view = alone ? virtualView(job) : known.views[pc];
+      const kept = alone ? view.kept ?? [] : available.get(pc)?.get(job.id) ?? [];
       guests.delete(job.id);
-      if (!job.draft && (kept.length || more.length)) shelves.push(shelfAgain(job, known.views[pc], kept, known.logs[job.id] ?? job.log, more));
+      if (!job.draft && (kept.length || more.length)) shelves.push(shelfAgain(job, view, kept, known.logs[job.id] ?? job.log, more));
     }
     // Of a backup that this page does not know: it is on a PC that is looked after from elsewhere, or was deleted.
     for (const [id, more] of guests) { const [{ file, pc }] = more, job = stranger(id, file.guest!, pc); shelves.push(shelfAgain(job, undefined, [], job.log, more)); }
@@ -117,7 +124,7 @@ function shelfAgain(job: JobView, view: DisksView | undefined, kept: KeptView[],
 
 // Only the selected card needs an inventory. Use the same verified files and move restrictions as the file tab.
 export async function cardFile(job: JobView, entry: LogEntry) {
-  const view = await ask<DisksView>(at(job.pc, "/api/disks"));
+  const view = job.id.startsWith(OURS) ? virtualView(job) : await ask<DisksView>(at(job.pc, "/api/disks"));
   if (!view.kept) throw new Error("이 PC의 대시보드 버전이 낮아 백업 파일을 볼 수 없음");
   const failed = view.cards.find((card) => card.id === job.id)?.places.filter((place) => place.problem) ?? [];
   const files = view.kept.filter((file) => !file.guest && file.job === job.id && !failed.some((place) => place.id === file.place));

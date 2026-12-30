@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import type { Rec } from "@/lib/records";
 import { cloudName, fileOf, stepEntry, steps, stepText } from "@/lib/steps";
 import type { DepotView, JobType, JobView, LogEntry, PcView, StepId } from "@/lib/types";
 import { disksAnswer, removeFile, stopTasks } from "./pretend-disks";
 import { drillsAnswer, drillsOn, drillTick, forgetDrill, forgetDrills, HOME, stopDrill } from "./pretend-drills";
 import { build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
-import { bring, carry, depotsOf, forgetStores, stopBringing, storesAnswer } from "./pretend-stores";
+import { bring, carry, copyTargets, depotsOf, forgetStores, forgetTransfers, stopBringing, storesAnswer } from "./pretend-stores";
 import { between, change, type Ends, isBusy, keepLog, logs, now, OURS, set, useVirtual, withRooms } from "./pretend-state";
 
 // Developer mode: PCs, backup cards, disks and drills that are only drawn, and what becomes of them while the page is open. See pretend-state.ts for where they live.
@@ -95,7 +95,7 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
   else if (what === "/copies/one") carry(job, body as Parameters<typeof carry>[1], false);
   else if (what === "/copies/stop") stopBringing(id);
   else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name);
-  else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
+  else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); forgetTransfers(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
   else if (!what && method === "PUT") {
     const { enabled, rename, drill } = body as { enabled?: boolean; rename?: string; drill?: boolean };
     if (enabled !== undefined) change(id, { enabled, next: enabled ? next(job.time ?? "02:00") : null });
@@ -143,7 +143,8 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
   try {
     const removed = method === "DELETE" && /^\/api\/pcs\/(virtual-pc-\d+)$/.exec(url)?.[1];
     if (removed) {
-      for (const { id, pc } of now.jobs) if (pc === removed) { plan.delete(id); logs.delete(id); forgetDrill(id); }
+      forgetTransfers(undefined, removed);
+      for (const { id, pc } of now.jobs) if (pc === removed) { forgetTransfers(id); plan.delete(id); logs.delete(id); forgetDrill(id); }
       set({ pcs: now.pcs.filter((p) => p.id !== removed), jobs: now.jobs.filter((j) => j.pc !== removed) });
       return { answer: { ok: true } };
     }
@@ -163,7 +164,7 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
 type Told = Record<string, DepotView[]>; // the stores of each PC
 export function useWith(pcs: PcView[], jobs: JobView[] | null, depots: Told): { list: PcView[]; jobs: JobView[] | null; depots: Told } {
   const more = useVirtual();
-  return useMemo(() => {
+  const result = useMemo(() => {
     if (!jobs || (!more.jobs.length && !more.pcs.length)) return { list: pcs, jobs, depots };
     const on = more.pcs.map((pc) => ({ pc, own: withRooms(pc, more.jobs.filter((j) => j.pc === pc.id)) }));
     return {
@@ -175,4 +176,6 @@ export function useWith(pcs: PcView[], jobs: JobView[] | null, depots: Told): { 
       })],
     };
   }, [pcs, jobs, depots, more]);
+  useLayoutEffect(() => { copyTargets(result.list, result.depots); }, [result]);
+  return result;
 }

@@ -371,14 +371,16 @@ export default function Files({ management, tools, summary, filtering, filterPan
   // To every copy store, also one of another PC or in a cloud.
   const ghost = useRef<HTMLDivElement>(null);
   const eggOf = (id: string) => [...visible, ...below].flatMap((row) => row.eggs).find((egg) => egg.id === id);
-  // An older version neither sends nor takes. Those that are only drawn have nothing to send.
+  // Only real transfers need shipping support at both ends.
   const cannot = (pc: PcView, from: string, cloud: boolean) => (!pc.online ? "연결 끊김" : pc.id === from && !cloud ? "" : [pc.id, from].some((id) => id.startsWith("virtual-")) ? "가상 PC에서는 안 됨" : ships.has(pc.id) && ships.has(from) ? "" : "프로그램 버전업 필요");
   const refuses = (egg: Egg, id: string) => {
     if (id === CHOOSE_STORE) return "";
     const to = registered.find((one) => one.id === id);
     if (!to || !isCopy(to.store)) return "복사 저장소에만 놓을 수 있음";
     if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
-    return egg.spots.map((s) => cannot(to.pc, s.pc, !!to.store.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || to.store.lacks || (to.group ? "" : "조회 불가");
+    if (!to.pc.online) return "연결 끊김";
+    const reason = egg.job.id.startsWith("virtual-") ? "" : egg.spots.map((s) => cannot(to.pc, s.pc, !!to.store.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0];
+    return reason || to.store.lacks || (to.group ? "" : "조회 불가");
   };
   const takersFor = (egg: Egg) => {
     const found = [];

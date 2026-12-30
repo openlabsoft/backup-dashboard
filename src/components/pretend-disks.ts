@@ -1,6 +1,7 @@
 import type { DisksView, Row, TaskView } from "@/lib/disks";
 import { goes, type Rule, whereOf } from "@/lib/keep";
 import type { Card, Listed, Preview } from "@/lib/retention";
+import type { JobView } from "@/lib/types";
 import { FIRST_PLACE, STORE_PLACE } from "@/lib/places";
 import { cloudName, fileOf, needsTemp } from "@/lib/steps";
 import { COPIES, copiesOf, depotsOf, removeCopy, removeKept } from "./pretend-stores";
@@ -9,6 +10,17 @@ import { diskOf, freeOf, isBusy, isLost, keptOf, MAKES, now, type Pc, sumOf, wit
 // The disks and backup files that are only drawn: looked at and deleted as on the page for the real ones, see disks.ts. A file here is a line in the log of a card. There is no other one.
 const TURN = [60, 350]; // ms for a file: at least, at most
 const WHOLE = 4000; // ms for all of them, when there are many
+
+// Standalone virtual cards have no PC inventory. Their files exist only in the drawn log.
+export function virtualView(job: JobView): DisksView {
+  const pc = now.pcs.find((p) => p.id === job.pc);
+  if (pc) return disksView(pc);
+  const spot = diskOf(job);
+  return {
+    kept: keptOf(job).map((e, i) => ({ job: job.id, place: FIRST_PLACE, spot, name: fileOf(e.message)!, at: e.at, bytes: e.size ?? 0, state: "ok", last: !i, others: 0 })),
+    spots: [{ id: spot, name: "가상", total: null, free: null, days: null }], cards: [], files: [], others: [],
+  };
+}
 
 export function disksView(pc: Pc): DisksView {
   const jobs = withRooms(pc, now.jobs.filter((j) => j.pc === pc.id));
