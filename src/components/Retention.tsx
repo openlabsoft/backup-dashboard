@@ -113,7 +113,7 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
   const change = (next: string) => { setAsked(null); setValue(next); };
   const sentence = years
     ? (keep === 1 ? tr("최근 1년 이내 파일만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 이내 파일만 남기고 모두 삭제"))
-    : (keep === 1 ? tr("최근 1개만 남기고 삭제").replace("1", "{0}") : tr("최근{0}개만 남기고 삭제"));
+    : (keep === 1 ? tr("최근 파일 1개만 남기고 삭제").replace("1", "{0}") : tr("최근 파일{0}개만 남기고 삭제"));
   const close = () => { if (step !== "goes") setAsked(null); };
   return (
     <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={years ? `${title} 보관할 햇수` : `${title} 보관할 개수`} value={value}
