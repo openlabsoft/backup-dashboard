@@ -184,7 +184,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
       </header>
       <div className={styles.picks}>
         <label><small>백업 카드</small>
-          <CardPicker className={styles.target} value={id ?? ""} empty={job ? undefined : NONE}
+          <CardPicker quiet className={styles.target} value={id ?? ""} empty={job ? undefined : NONE}
             cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j), reason: cannot(j) }))}
             onPick={(next) => change(() => { setFile(""); onPick(next); })} />
         </label>

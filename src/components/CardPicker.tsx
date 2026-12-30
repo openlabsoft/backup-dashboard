@@ -2,10 +2,10 @@ import { explain } from "./explain";
 import styles from "./CardPicker.module.css";
 
 type Choice = { id: string; name: string; pc?: string; pcName?: string; reason?: string };
-type Props = { cards: Choice[]; value: string; empty?: string; className?: string; onPick: (id: string) => void };
+type Props = { quiet?: boolean; cards: Choice[]; value: string; empty?: string; className?: string; onPick: (id: string) => void };
 
 // Keep the native menu and keyboard controls. The closed field also shows the group.
-export default function CardPicker({ cards, value, empty, className = "", onPick }: Props) {
+export default function CardPicker({ quiet, cards, value, empty, className = "", onPick }: Props) {
   const current = cards.find((card) => card.id === value);
   const name = current?.name ?? empty ?? "";
   const pc = current?.pcName;
@@ -22,7 +22,11 @@ export default function CardPicker({ cards, value, empty, className = "", onPick
         <bdi>{name}</bdi>
         {pc && <span className={styles.pc}><bdi>{`[${pc}]`}</bdi></span>}
       </span>
-      <select aria-label="백업 카드" title={title} value={value} onChange={(e) => { const next = e.target.value, why = cards.find((c) => c.id === next)?.reason; if (why) explain(e.currentTarget, why); else onPick(next); }}>
+      <select aria-label="백업 카드" title={quiet ? undefined : title} value={value} onChange={(e) => {
+        const next = e.target.value, why = cards.find((c) => c.id === next)?.reason;
+        if (!why) onPick(next);
+        else if (!quiet) explain(e.currentTarget, why);
+      }}>
         {empty !== undefined && <option value="">{empty}</option>}
         {[...groups].map(([id, list]) => list[0].pcName
           ? <optgroup key={id} label={list[0].pcName}><legend>{list[0].pcName}</legend>{list.map(option)}</optgroup>
