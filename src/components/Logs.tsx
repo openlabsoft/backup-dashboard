@@ -417,7 +417,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   const [pending, setPending] = useState<Rule | null>(null);
   const [notice, setNotice] = useState<Rule | null>(null);
   const [attempted, setAttempted] = useState(false);
-  const [deleted, setDeleted] = useState<{ rule: Rule; count: number } | null>(null);
+  const [deleted, setDeleted] = useState<{ rule: Rule; count: number; offline?: string } | null>(null);
   const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
   const failure = wrong || (attempted && !complete ? "삭제 대상 확인 불가" : "");
   const hint = useId();
@@ -491,7 +491,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         plans = await checkSelection(pcs, rows, kept);
         return current.current === source;
       });
-      if (success) setDeleted({ rule, count: removed });
+      if (success) setDeleted({ rule, count: removed, offline: of.out.map((p) => p.name).join(", ") });
       setNow(Date.now());
     };
     return (
@@ -511,10 +511,13 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
       </div>
     );
   };
-  const summary = complete ? `${many(rows.length)} 남음` : "기록 조회 불가";
+  const offline = !busy && deleted?.offline;
   return (
     <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
       <div className={styles.clear} data-removal aria-busy={busy}>
+        <div className={styles.remaining} role="status" aria-atomic="true">
+          남은 기록 <b>{complete ? many(rows.length) : "—"}</b>
+        </div>
         <div className={styles.rules}>
           {line("year")}
           {line("last")}
@@ -522,7 +525,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         </div>
         <div className={styles.finish}>
           <span role="status" aria-atomic="true" className={failure ? styles.bad : undefined}>
-            {failure || summary}
+            {failure || (offline && <><b data-keep title={offline}>{offline}</b>연결 끊김</>)}
           </span>
           <button type="button" onClick={onClose}>닫기</button>
         </div>
