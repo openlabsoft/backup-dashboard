@@ -30,9 +30,9 @@ function Help({ onStart }: { onStart: () => void }) {
             <FileEgg shapes={["whole"]} places={[{ id: "local" }]} size={8 * 1024 ** 2} nth={1} fresh drill="ok" />
           </svg>
           <dl>
-            <dt><span className={own.rank}>1</span></dt><dd>최근 순서</dd>
+            <dt><span className={own.rank}>1</span></dt><dd>최신순</dd>
             <dt><span className={own.tick}>✓</span></dt><dd>복원 훈련 성공</dd>
-            <dt>NEW</dt><dd>24시간 이내의 최신 백업</dd>
+            <dt>NEW</dt><dd>24시간 내 최신 백업</dd>
             <dt>DISK FULL</dt><dd>디스크 공간 부족</dd>
           </dl>
         </div>
@@ -40,8 +40,8 @@ function Help({ onStart }: { onStart: () => void }) {
       <section>
         <h3>저장소</h3>
         <dl>
-          <dt><Sign of="folder" />백업 저장소</dt><dd>백업이 저장되는 곳</dd>
-          <dt><Sign of="copy" />복사 저장소</dt><dd>백업 파일을 한 번 더 두는 곳</dd>
+          <dt><Sign of="folder" />백업 저장소</dt><dd>백업 파일 저장</dd>
+          <dt><Sign of="copy" />복사 저장소</dt><dd>복사본 추가 보관</dd>
         </dl>
       </section>
       <section>
