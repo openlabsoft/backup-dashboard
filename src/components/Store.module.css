@@ -5,11 +5,12 @@
 .store:not([data-open]) > header { border-bottom-color: transparent; border-radius: 15px; }
 .store > header > svg { flex: none; }
 .store > header > div { flex: 1; min-width: 0; }
-.slot { composes: turn from "./Arrow.module.css"; }
-.store > header > :is(button, .slot) { margin-inline-start: -4px; }
+.store > header > button { margin-inline-start: -4px; }
 .store h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; margin: 0; font-size: 1.02rem; font-weight: 750; overflow-wrap: anywhere; }
 .store h4 i { display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 99px; background: var(--solid); color: var(--accent-strong); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; }
 .store h4 i svg { width: 13px; height: 13px; }
+/* As high as one shelf. */
+.blank { height: 100px; }
 /* Where it is, and the way there. */
 .store > header p { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; color: var(--soft); font-size: 0.8rem; line-height: 1.5; }
 .store > header p > span:first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
