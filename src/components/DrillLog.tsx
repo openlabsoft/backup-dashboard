@@ -194,7 +194,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
               explain(e.currentTarget, fileReason);
             }
           }}
-          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join(" · ")}</option>)}</select></label>
+          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join("\u2002")}</option>)}</select></label>
         <div><small>저장 위치</small><p>{where || NONE}</p></div>
       </div>
       <div className={styles.body}>
@@ -207,7 +207,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
         </div>
         <div className={styles.press}>
           <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
-          <button type="button" className={styles.tell} {...block(!done && (active || "훈련 기록 · 없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
+          <button type="button" className={styles.tell} {...block(!done && (active || "훈련 기록 없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
       <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
@@ -217,7 +217,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
 }
 
 const Recent = () => <><span>{`최근 훈련 ${DOTS}번`}</span><span>{`최근 훈련 ${FEW}번`}</span></>; // the page shows the one that fits
-const locations = "저장 위치 · 최종 훈련일";
+const locations = "저장 위치, 최종 훈련일";
 
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
 function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void> }) {

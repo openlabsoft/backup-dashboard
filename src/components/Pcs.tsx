@@ -208,7 +208,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
         <Popup wide title="여러 PC 관리" sign="pc" onClose={() => { setOpen(false); setSaid(null); setText(""); }}>
           <div className={styles.stack}>
           <div className={styles.group}>
-            <h3>본부 · 다른 PC 관리</h3>
+            <h3>본부 (다른 PC 관리)</h3>
             <Firewall />
             <div className={look.act}><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
             {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
@@ -219,7 +219,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
             {said?.at === "list" && note("list")}
           </div>
           <div className={styles.group}>
-            <h3>일꾼 · 본부 연결</h3>
+            <h3>일꾼 (본부 연결)</h3>
             <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
             {note("take")}
             <section className={look.linked} aria-label="연결된 본부">

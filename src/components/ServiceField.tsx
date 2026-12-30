@@ -22,7 +22,7 @@ export default function ServiceField({ value, of, job, type }: { value?: string;
                 <li>시작 메뉴 → 서비스</li>
                 <li>{of} → 속성</li>
                 <li>서비스 이름</li>
-              </ol> : systemOf() === "mac" ? <p>ls /Library/LaunchDaemons ~/Library/LaunchAgents · .plist 제외</p> : <p>systemctl list-units --type=service · .service 제외</p>}
+              </ol> : systemOf() === "mac" ? <p>ls /Library/LaunchDaemons ~/Library/LaunchAgents (.plist 제외)</p> : <p>systemctl list-units --type=service (.service 제외)</p>}
             </div>
         </Popup>
       )}

@@ -11,7 +11,7 @@ export const leave = () => void ask("/api/login", "DELETE").finally(() => locati
 type State = "look" | "in" | "out" | "first" | "join" | "wait";
 const TELL: Partial<Record<State, string>> = {
   first: "관리자 아이디와 비밀번호 등록",
-  wait: "가입 신청 완료 · 승인 대기 중",
+  wait: "가입 신청 완료 (승인 대기 중)",
 };
 
 // The dashboard, or for who is not let in the way to that.

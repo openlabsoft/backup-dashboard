@@ -20,7 +20,7 @@ export default function Gone({ job, drive }: { job: Job; drive: boolean }) {
     <>
       <label>원본에서 지운 파일은
         <select name="gone" value={way} onChange={(e) => { const to = e.target.value as Way; resize(e.currentTarget, () => setWay(to)); }}>
-          {(Object.keys(WAYS) as Way[]).filter((w) => !server || w !== "keep").map((w) => <option key={w} value={w}>{w === "trash" && drive ? "드라이브 휴지통 · 30일" : WAYS[w]}</option>)}
+          {(Object.keys(WAYS) as Way[]).filter((w) => !server || w !== "keep").map((w) => <option key={w} value={w}>{w === "trash" && drive ? "드라이브 휴지통 (30일)" : WAYS[w]}</option>)}
         </select>
       </label>
       <label hidden={way !== "trash" || drive}>지운 파일 보관 기간(일)<input name="goneDays" type="number" min={1} max={MOST.goneDays} defaultValue={job.goneDays ?? START.goneDays} /></label>

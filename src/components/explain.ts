@@ -2,7 +2,6 @@ import type { FormEvent, MouseEvent } from "react";
 import { announce } from "./Bubble";
 import { tr } from "@/i18n";
 
-const describe = (reason: string) => reason.split(" · ").map(tr).join(" · ");
 let close: (() => void) | undefined;
 
 // A short message in the top layer, including inside a modal. It takes no space in the form.
@@ -12,7 +11,7 @@ export function explain(at: HTMLElement, reason: string) {
   note.setAttribute("role", "alert");
   note.popover = "manual";
   (at.closest("dialog") ?? document.body).append(note);
-  note.textContent = describe(reason);
+  note.textContent = tr(reason);
   announce(note, at);
   const end = () => {
     clearTimeout(fade);
@@ -39,14 +38,14 @@ export type ButtonState = "busy" | "unavailable";
 // Empty collections and already satisfied actions need feedback but no warning.
 // Keep exact message keys: a missing permission or prerequisite is still a restriction.
 const nothingToDo = new Set([
-  "비어 있음", "제거할 훈련 없음", "훈련 기록 · 없음", "등록된 백업 없음", "백업 파일 없음", "훈련할 백업 파일 없음",
+  "비어 있음", "제거할 훈련 없음", "훈련 기록 없음", "등록된 백업 없음", "백업 파일 없음", "훈련할 백업 파일 없음",
   "지울 파일 없음", "지울 기록 없음", "접을 항목 없음", "펼칠 항목 없음", "성공한 백업 없음", "시작할 가상 백업 없음",
   "이전 기간 기록 없음", "최신 기간 표시 중", "오늘 표시 중", "복사 중이 아님", "이미 있음", "열려 있음", "중지 완료", "완료",
 ]);
 
 export function statusProps(reason: Reason, state: ButtonState) {
   if (!reason || (state === "unavailable" && nothingToDo.has(reason))) return {};
-  return { "data-button-state": state, "aria-description": describe(reason) };
+  return { "data-button-state": state, "aria-description": tr(reason) };
 }
 
 // Spread on a button. Only allow an action to continue when the status is informational.
