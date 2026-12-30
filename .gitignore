@@ -36,3 +36,8 @@ yarn-error.log*
 
 # settings and logs of this PC
 /data/
+
+# Logs hold names of PCs, folders and people: never in a repository, wherever they are.
+logs/
+*.log
+report.*.json

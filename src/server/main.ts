@@ -1,19 +1,34 @@
+import { ConsoleLogger, type LogLevel } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { WsAdapter } from "@nestjs/platform-ws";
 import type { NextFunction, Request, Response } from "express";
 import type { Server } from "node:http";
+import os from "node:os";
 import path from "node:path";
 import "reflect-metadata";
 import { as } from "../lib/actor";
 import { atLeast, isHere, isOpen, isOwn, loadLogin, member, needs } from "../lib/login";
+import { keepLog, log, warn } from "../lib/log";
 import { shared } from "../lib/store";
+import { running } from "../lib/version";
 import { AppModule } from "./app.module";
 import { ErrorFilter } from "./error.filter";
 import { googleReturn } from "./google";
 
+// What Nest itself has to say goes into the log too.
+class Told extends ConsoleLogger {
+  protected printMessages(messages: unknown[], ...rest: [string?, LogLevel?, ("stdout" | "stderr")?, unknown?]) {
+    warn("nest", ...messages, ...(rest[3] ? [rest[3]] : []));
+    super.printMessages(messages, ...rest);
+  }
+}
+
 async function main() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ["error", "warn"] });
+  keepLog();
+  log(`starts: node ${process.versions.node}, ${os.type()} ${os.release()} ${os.arch()}, port ${process.env.PORT}, pid ${process.pid}, account ${os.userInfo().username}, folder ${process.cwd()}, PC on for ${Math.round(os.uptime() / 60)} min`);
+  void running.then((v) => log(`version ${v?.number ?? "not known"} (${v?.head.slice(0, 7) ?? "no repository"})`));
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: new Told({ logLevels: ["error", "warn"] }) });
   app.useWebSocketAdapter(new WsAdapter(app));
   app.disable("x-powered-by");
   app.use((req: Request, res: Response, next: NextFunction) => {

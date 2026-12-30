@@ -1,15 +1,17 @@
+import { log } from "./log";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { addAct, dataDir, read, shared, update } from "./store";
 
 // Switches the dashboard off, from its page or with stop.bat and stop.sh. start.mjs does not start it again after this.
-export async function stop() {
+export async function stop(from = "the page") {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   shared.updating = true; // no backup begins from here on
   try {
     // A service that a backup switched off would stay off.
     if (shared.active.size || Object.values((await read()).state).some((s) => s.stoppedService)) throw new Error("백업 중에는 중지 불가. 끝난 뒤 가능");
     await update((d) => addAct(d, null, "대시보드 중지", "off"));
+    log(`stop asked for, from ${from}`);
     setTimeout(() => process.exit(0), 500); // after the answer has reached the page
   } catch (e) {
     shared.updating = false;
@@ -22,5 +24,5 @@ const ASKED = path.join(dataDir, "stop");
 const asked = () => fs.rm(ASKED).then(() => true, () => false);
 export async function watchStop() {
   await asked(); // from before the start
-  setInterval(async () => { if (await asked()) await stop().catch((e: Error) => console.log(e.message)); }, 1000).unref();
+  setInterval(async () => { if (await asked()) await stop("stop file").catch((e: Error) => console.log(e.message)); }, 1000).unref();
 }

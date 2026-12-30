@@ -1,3 +1,4 @@
+import { log } from "./log";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { always, count, isCancel, remark, stopped } from "./cancel";
@@ -32,7 +33,9 @@ async function turnedOff({ name, look, stop, start, answer }: Power, phase: Phas
   await look();
   await mark(name);
   try {
+    log(`switching off "${name}"`);
     await stop();
+    log(`"${name}" is off`);
     await work();
   } catch (e) {
     stopped();
@@ -41,6 +44,7 @@ async function turnedOff({ name, look, stop, start, answer }: Power, phase: Phas
     await always(async () => {
       await phase("on").catch(console.error);
       await start();
+      log(`"${name}" is on again`);
       await mark(undefined).catch(console.error);
     }).catch((e) => {
       stopped("on");

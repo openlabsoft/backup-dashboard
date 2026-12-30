@@ -1,3 +1,4 @@
+import { fail, log, warn } from "./log";
 import { FIXED } from "./fixed";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -31,6 +32,7 @@ async function fetched() {
       return await git("fetch", "--quiet");
     } catch (e) {
       if (left < 1 || !REFUSED.test((e as { stderr?: string }).stderr ?? "")) throw e;
+      warn(`the repository refused the login, ${left} more tries`);
       await new Promise((done) => setTimeout(done, FIXED.versionAgain));
     }
   }
@@ -66,8 +68,9 @@ async function find(): Promise<Own> {
   const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s", head));
   return { head, number: Number(named?.[1] ?? await git("rev-list", "--count", head)), date: await git("log", "-1", "--format=%cI", head) };
 }
-const running = find().catch(() => null); // looked up at once, before anybody can change the folder
+export const running = find().catch(() => null); // looked up at once, before anybody can change the folder
 
+let said = ""; // the last problem: it is logged once, not every few seconds
 async function look(): Promise<Seen> {
   const seen: Seen = { number: null, date: null, behind: 0, commits: [] };
   try {
@@ -81,7 +84,10 @@ async function look(): Promise<Seen> {
     if (seen.behind) await announce(head).catch((e) => console.error("new version not announced", e));
   } catch (e) {
     seen.error = reason(e);
+    if (said !== seen.error) warn("looking for a new version failed:", (e as { stderr?: string }).stderr?.trim() || (e as Error).message);
   }
+  if (said && !seen.error) log("looking for a new version works again");
+  said = seen.error ?? "";
   return seen;
 }
 
@@ -118,9 +124,11 @@ export async function update() {
       await (before === null ? fs.rm(file, { force: true }) : fs.writeFile(file, before));
       throw new Error(reason(e));
     }
+    log(`update: ${from.slice(0, 7)} → ${(await git("rev-parse", "HEAD")).slice(0, 7)}, starting again`);
     setTimeout(() => process.exit(AGAIN), 500); // after the answer has reached the page
   } catch (e) {
     shared.updating = false;
+    fail("update failed", e);
     throw e;
   }
 }

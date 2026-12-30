@@ -159,6 +159,7 @@
 - **Location:** `data` folder on the PC, excluded from Git
 - **Passwords of members:** stored as hashes
 - **Cloud keys, tokens, mail passwords:** stored without encryption
+- **Log:** `data/logs`, one file per day, kept for 30 days and up to 200 MB. Starts and ends of the program, every step of a backup, errors, connections between PCs, sign-in failures. Passwords, keys, tokens and mail addresses are masked
 - **Move to another PC:** `backups.json` and `history`
 
 ## Known limits

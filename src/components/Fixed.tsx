@@ -3,6 +3,7 @@ import { FIXED as F } from "@/lib/fixed";
 import { HIGHEST, MOST, START } from "@/lib/limits";
 import { Longest } from "./Limits";
 import styles from "./Backups.module.css";
+import { bytes } from "./format";
 import look from "./Fixed.module.css";
 
 const UNITS = [["day", 86_400_000], ["hour", 3_600_000], ["minute", 60_000], ["second", 1000]] as const;
@@ -62,6 +63,9 @@ export default function Fixed() {
     ["보관", [
       ["휴지통", `${F.trash}개`],
       ["최근 활동", span(F.activity)],
+      ["로그 파일 (data/logs)", span(F.logDays)],
+      ["로그 파일 전체 용량", bytes(F.logs)],
+      ["로그 파일 하나의 용량", bytes(F.logFile)],
     ]],
     ["입력 최대값", [
       ["백업 파일 보관 개수", String(HIGHEST.keep)],

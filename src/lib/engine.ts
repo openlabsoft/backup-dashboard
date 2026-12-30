@@ -1,3 +1,5 @@
+import { actor } from "./actor";
+import { log, warn } from "./log";
 import { limitsNow } from "./limits";
 import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
@@ -91,6 +93,7 @@ export async function cancel(id: string) {
   if (!current) throw new Error("백업 중이 아님");
   if (current.final) throw new Error("백업이 이미 저장되어 취소할 수 없음");
   if (current.abort.signal.aborted) return;
+  log(`${id}: cancel asked for by ${actor() || "nobody signed in"}, at step ${current.progress.step}`);
   current.progress.stopped ??= current.progress.step;
   current.abort.abort();
   if (current.trial) {
@@ -144,6 +147,8 @@ export async function start(id: string, auto = false): Promise<boolean> {
     try {
       const job = (await read()).jobs.find((j) => j.id === id);
       if (!job) return;
+      current.name = job.name || id;
+      log(`${current.name}: backup begins (${job.type}, ${job.method ?? "copy"}, ${id}), ${auto ? "its time had come" : `asked for by ${actor() || "the program"}`}${began - Date.parse(startedAt) > 5000 ? `, waited ${Math.round((began - Date.parse(startedAt)) / 1000)} s` : ""}`);
       list = steps(job);
       current.progress.began = current.progress.since = began;
       current.tell = () => shared.changed?.();
@@ -153,11 +158,13 @@ export async function start(id: string, auto = false): Promise<boolean> {
       const durationMs = Date.now() - began;
       const last = current.progress.step;
       enter(current, last); // so that the last one is timed too
+      log(`${current.name}: backup succeeded after ${Math.round(durationMs / 1000)} s${size !== undefined ? `, ${size} bytes` : ""}. ${message}`);
       const laps = last === list.at(-1)?.id && { laps: current.laps }; // not when it ended early because nothing changed
       await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names }));
     } catch (e) {
+      if (isCancel(e) && !current.late) log(`${current.name}: backup cancelled after ${Math.round((Date.now() - began) / 1000)} s`);
       if (isCancel(e) && !current.late) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step).catch(console.error));
-      console.error("backup failed", id, e);
+      console.error("backup failed", current.name ?? id, `at step ${current.progress.stopped ?? current.progress.step} after ${Math.round((Date.now() - began) / 1000)} s`, e);
       const message = current.late ?? (e as Error).message;
       const step = current.progress.stopped ?? current.progress.step;
       await setState(id, { status: "failed", phase: undefined, step, message, noSpace: ranOut(e), finishedAt: new Date().toISOString() }, (ended = { ok: false, at: new Date(began).toISOString(), message, ...stepEntry(list, step), durationMs: Date.now() - began })).catch(console.error);
@@ -203,6 +210,8 @@ export function tryOut(id: string): boolean {
       job = jobs.find((j) => j.id === id);
       if (!job) return;
       const mine = job;
+      current.name = `${job.name || id} (test)`;
+      log(`${current.name}: test begins, asked for by ${actor() || "the program"}`);
       const message = await within(current, async () => {
         let full = false;
         const place = async () => {
@@ -219,7 +228,7 @@ export function tryOut(id: string): boolean {
       await end({ ok: true, at: new Date().toISOString(), message }, `백업 테스트 통과 · ${message}`, "ok");
     } catch (e) {
       if (isCancel(e)) return void (await end(null, "백업 테스트를 취소함", "off"));
-      console.error("trial failed", id, e);
+      console.error("trial failed", current.name ?? id, e);
       const { step, skipped } = current.progress;
       const { message } = e as Error;
       await end({ ok: false, at: new Date().toISOString(), message, step, skipped }, `백업 테스트 실패 · ${job && stepText(stepEntry(steps(job), step))}에서 멈춤 · ${message}`, "failed");
@@ -303,6 +312,7 @@ async function switchOnAgain() {
   for (const [id, s] of Object.entries(state)) {
     const service = s.stoppedService;
     if (!service) continue;
+    warn(`the program ended while "${service}" was off for a backup: switching it on again`);
     shared.queue = shared.queue.then(async () => {
       try {
         const job = jobs.find((j) => j.id === id);
@@ -310,6 +320,7 @@ async function switchOnAgain() {
         if (kind !== REMOTE) await startService(service);
         else if (job) await (names.length ? startContainers(job, names) : startRemote(job));
         await setState(id, { stoppedService: undefined });
+        log(`"${service}" is on again`);
       } catch (e) {
         console.error("service did not start", service, e);
         const { message } = e as Error;
@@ -320,10 +331,24 @@ async function switchOnAgain() {
   }
 }
 
+// When a backup is due next, each time that changes: after a failure it is the time of the next try.
+const plans = new Map<string, number | null>();
+function planned(job: Job, state: RunState | undefined, next: number | null) {
+  const before = plans.get(job.id);
+  if (before === next || shared.active.has(job.id)) return;
+  plans.set(job.id, next);
+  if (before === undefined && next === null) return;
+  const late = next !== null && Date.now() - next > FIXED.late;
+  log(`${job.name || job.id}: next backup ${next === null ? "none (switched off or not set up)" : next ? new Date(next).toLocaleString("sv-SE") : "at once"}${late ? ", late" : ""}${state ? ` (last: ${state.status})` : ""}`);
+}
+
 export async function startScheduler() {
   if (shared.timer) return;
   const tick = async () => {
-    if (Date.now() - ticked > TICK + 3 * 60 * 1000) wokeUp(); // the clock stood still: the PC slept
+    if (Date.now() - ticked > TICK + 3 * 60 * 1000) { // the clock stood still: the PC slept
+      warn(`the PC slept, or the program stood still, for ${Math.round((Date.now() - ticked) / 60000)} min`);
+      wokeUp();
+    }
     ticked = Date.now();
     if (shared.updating) return;
     try {
@@ -333,6 +358,7 @@ export async function startScheduler() {
       const { jobs, state } = await read();
       for (const job of jobs) {
         const next = nextTime(job, state[job.id]);
+        planned(job, state[job.id], next);
         if (next !== null && next <= Date.now()) await start(job.id, true);
       }
       await tellCuts();

@@ -1,3 +1,4 @@
+import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
@@ -62,6 +63,7 @@ export async function patiently<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
     } catch (e) {
+      warn("google drive", (e as Error).message, e instanceof Later && Date.now() <= until ? `trying again in ${wait / 1000} s` : "given up");
       if (!(e instanceof Later) || Date.now() > until) throw e;
       await sleep(wait);
     }
@@ -108,6 +110,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
         problem = e;
         unsure = true; // the piece may have arrived in part, or completely
       }
+      warn("google drive", problem.message, `sent ${at} of ${size} bytes, trying again in ${wait / 1000} s`);
       if (Date.now() - moved > PATIENCE) throw problem;
       await sleep(wait);
       wait = Math.min(wait * 2, 60000);

@@ -1,8 +1,9 @@
+import { log } from "./log";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Progress, StepId } from "./types";
 
 // The backup that is running, known to everything it calls.
-export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; late?: string; tell?: () => void };
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; late?: string; tell?: () => void; name?: string }; // name: of the backup, for the log
 
 const current = new AsyncLocalStorage<Run | undefined>();
 
@@ -29,6 +30,7 @@ export const within = <T>(run: Run, work: () => Promise<T>) => current.run(run, 
 // For what has to be done even after a cancel: switching a service on again, tidying up.
 export const always = <T>(work: () => Promise<T>) => current.run(undefined, work);
 
+export const runName = () => current.getStore()?.name;
 export const signal = () => current.getStore()?.abort.signal;
 
 export function check() {
@@ -66,6 +68,7 @@ const PACE = 1000; // ms: progress is told no more often
 export function enter(run: Run, step: StepId) {
   const now = Date.now();
   const { step: before, began, since, stopped, skipped } = run.progress;
+  log(`${run.name ?? ""}: step ${before === step ? step : `${before} → ${step}`} (${before} took ${((now - since) / 1000).toFixed(1)} s)`);
   run.laps[before] = (run.laps[before] ?? 0) + now - since;
   run.progress = { step, began, since: now, laps: run.laps, stopped, skipped };
   run.told = now;

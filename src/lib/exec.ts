@@ -1,10 +1,16 @@
+import { warn } from "./log";
 import { type ChildProcessByStdio, execFile, spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import type { Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { Cancelled, check, count, signal } from "./cancel";
+import { Cancelled, check, count, runName, signal } from "./cancel";
 
 export type Result = { code: number; output: string };
+
+// Only during a backup: looking whether something is there fails all the time. Up to 7 robocopy is content.
+function told(file: string, code: number, output: string) {
+  if (code && runName() && !(/robocopy/i.test(file) && code > 0 && code < 8)) warn(`${file} ended with ${code}: ${output.slice(-1000)}`);
+}
 
 export const exec = (file: string, args: string[], options: { cwd?: string; timeout?: number; uid?: number; gid?: number; env?: NodeJS.ProcessEnv; input?: string; windowsVerbatimArguments?: boolean } = {}) =>
   new Promise<Result>((done, no) => {
@@ -16,7 +22,9 @@ export const exec = (file: string, args: string[], options: { cwd?: string; time
       stop?.removeEventListener("abort", kill);
       if (stop?.aborted) return no(new Cancelled()); // only now has the program really ended
       const code = error ? (typeof error.code === "number" ? error.code : -1) : 0;
-      done({ code, output: `${out}${err}`.trim() || (code === -1 ? String(error?.message) : "") });
+      const output = `${out}${err}`.trim() || (code === -1 ? String(error?.message) : "");
+      told(file, code, output);
+      done({ code, output });
     });
     stop?.addEventListener("abort", kill, { once: true });
     if (input !== undefined) child.stdin?.on("error", () => {}).end(input); // it may have ended without reading it
@@ -44,7 +52,9 @@ export async function stream(file: string, args: string[], target: string, chang
   } finally {
     clearInterval(watch);
   }
-  return { code: await ended, output };
+  const code = await ended;
+  told(file, code, output);
+  return { code, output };
 }
 
 export class NoSpace extends Error {}

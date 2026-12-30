@@ -1,3 +1,4 @@
+import { warn } from "./log";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -32,6 +33,7 @@ async function patiently<T>(work: () => Promise<T>, patience = PATIENCE): Promis
     try {
       return await work();
     } catch (e) {
+      warn("cloud", (e as Error).message, e instanceof Later && Date.now() + wait <= until ? `trying again in ${wait / 1000} s` : "given up");
       if (!(e instanceof Later) || Date.now() + wait > until) throw e;
       await sleep(wait);
     }

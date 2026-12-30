@@ -1,3 +1,4 @@
+import { log } from "./log";
 import { FIXED } from "./fixed";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -209,7 +210,9 @@ export async function giteaOff(job: Job, phase: Phase, mark: (service?: string) 
   await serviceState(service);
   await mark(service);
   try {
+    log(`switching off "${service}"`);
     await stopService(service);
+    log(`"${service}" is off`);
     await work();
   } catch (e) {
     stopped();
@@ -218,6 +221,7 @@ export async function giteaOff(job: Job, phase: Phase, mark: (service?: string) 
     await always(async () => {
       await phase("on").catch(console.error);
       await startService(service);
+      log(`"${service}" is on again`);
       await mark(undefined).catch(console.error);
     }).catch((e) => {
       stopped("on");

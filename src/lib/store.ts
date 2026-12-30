@@ -1,3 +1,4 @@
+import { learn, log, warn } from "./log";
 import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { type Limits, setLimits } from "./limits";
@@ -69,6 +70,7 @@ export function tidyActs() {
 // The name is kept with it: the backup can be renamed or removed later.
 export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did", by = actor()) {
   const act: Act = { id: randomUUID(), job: job?.id ?? "", name: job?.name || "프로그램", text, tone, by, at: new Date().toISOString() };
+  (tone === "failed" ? warn : log)(`activity: ${act.name} · ${text}${by ? ` · by ${by}` : ""}`);
   data.acts = [act, ...(data.acts ?? [])].slice(0, ACTS_KEEP);
 }
 
@@ -137,6 +139,7 @@ export async function read(): Promise<Data> {
   try {
     const { boss, ...data } = JSON.parse(text.replace(/^\uFEFF/, "")) as Data & { boss?: Boss }; // before version 172 there was only one
     setLimits(data.limits);
+    learn([data.jobs, data.trash, data.notify, data.login, data.pcs, data.bosses]);
     return boss ? { ...data, bosses: [boss] } : data;
   } catch {
     throw new Error(`설정 파일을 읽을 수 없음: ${file}`);

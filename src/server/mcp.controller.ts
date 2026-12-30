@@ -1,3 +1,4 @@
+import { warn } from "../lib/log";
 import { All, Controller, Req, Res } from "@nestjs/common";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { Request, Response } from "express";
@@ -49,6 +50,7 @@ function build(level: "view" | "edit") {
       try {
         return { content: [{ type: "text" as const, text: JSON.stringify(await work(input, say), null, 1) }] };
       } catch (e) {
+        warn(`mcp ${name}:`, (e as Error).message);
         return { isError: true, content: [{ type: "text" as const, text: say((e as Error).message) }] };
       }
     }) as never);

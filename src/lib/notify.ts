@@ -1,3 +1,4 @@
+import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { dictionary, compose, composeCut, composePcs, composeRoom, type Ended, type Short, speaker, type Words } from "./notify-words";
 import { Final, NAME, need, type Way, WAYS } from "./notify-base";
@@ -100,6 +101,7 @@ async function persist(way: Way, words: Words, job: Pick<Job, "id" | "name">) {
       return await send(way, words);
     } catch (e) {
       if (!(e instanceof Final) && i < WAITS.length) {
+        warn("notice by", way, "not sent, trying again:", (e as Error).message);
         await new Promise((done) => setTimeout(done, WAITS[i]));
         continue;
       }
