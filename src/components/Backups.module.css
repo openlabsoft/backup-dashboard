@@ -5,12 +5,9 @@
 .top, .tools { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .tools { justify-content: space-between; }
 .must { border: 1px solid var(--line); border-radius: 11px; background: var(--well); font-size: 0.86rem; }
-.main .must .unfolds { display: flex; white-space: normal; align-items: center; gap: 8px; width: 100%; padding: 11px 15px; border-radius: 10px; background: none; color: var(--ink); font-size: 0.88rem; font-weight: 700; text-align: start; }
+.main .must .unfolds { display: flex; white-space: normal; align-items: center; gap: 8px; width: 100%; padding: 6px 20px 6px 15px; border-radius: 10px; background: none; color: var(--ink); font-size: 0.88rem; font-weight: 700; text-align: start; }
 .main .must .unfolds:hover:enabled { background: var(--tint); }
 .unfolds span { flex: 1; min-width: 0; }
-.unfolds small { flex: none; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
-.unfolds svg { flex: none; width: 17px; height: 17px; transition: transform var(--slide); }
-.unfolds[aria-expanded="true"] svg { transform: rotate(180deg); }
 .told { display: grid; gap: 12px; padding: 4px 15px 15px; line-height: 1.6; }
 .told section { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--solid); }
 .told h4 { display: flex; align-items: center; gap: 7px; padding: 7px 13px; background: color-mix(in srgb, var(--soft) 12%, var(--solid)); font-size: 0.9rem; }
@@ -291,11 +288,18 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .brief .going { color: var(--running); }
 .brief .whole { display: block; margin-top: 4px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
-.main .title button.spread svg { width: 18px; height: 18px; transition: transform var(--slide); }
-.title button.spread[aria-expanded="true"] svg { transform: rotate(180deg); }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
 .main .title button[data-settings]:hover:enabled { background: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
-.main .title .toggle + button[data-settings], .main .title button[data-settings] + .spread { margin-inline-start: 0; }
+.main .title .toggle + button[data-settings] { margin-inline-start: 0; }
+/* Where the buttons need a line of their own, the arrow stays at the end of the first one, beside the name. */
+@media (max-width: 520px) {
+  .title:not(.line) > .name { flex: 1 1 0; }
+  .title:not(.line) > [data-arrow] { order: 1; margin-inline-start: auto; }
+  .title:not(.line)::after { content: ""; flex: 0 0 100%; order: 1; margin-top: -10px; }
+  .title:not(.line) > :is(.pill, .toggle, [data-settings]) { order: 2; }
+  .main .title:not(.line) > .toggle { margin-inline-start: 0; }
+  .main .title:not(.line) > button[data-settings] { margin-inline-start: auto; }
+}
 /* In the corner at the very bottom, far from everything else, so that nobody presses it by mistake. */
 .away { display: flex; justify-content: flex-end; margin: 10px 0 -6px; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); color: var(--accent); flex: none; }
@@ -605,8 +609,14 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .where > div { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; }
   .where dd { grid-row: 2; grid-column: 1 / -1; }
   .toggle { margin-left: 0; width: 100%; }
+  .title { padding-inline-end: 20px; }
   .title.line { flex-wrap: wrap; }
-  .main .brief { flex: 1 1 100%; order: 1; justify-content: flex-start; }
+  .title.line > .name { flex: 1 1 0; }
+  .title.line > [data-arrow] { order: 1; margin-inline-start: auto; }
+  .title.line::after { content: ""; flex: 0 0 100%; order: 1; margin-top: -10px; }
+  .title.line > :is(.pill, .once) { order: 2; }
+  .title.line > .once { margin-inline-start: auto; }
+  .main .brief { flex: 1 1 100%; order: 3; justify-content: flex-start; }
   .log li { grid-template-columns: auto 1fr auto; }
   .log li p { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
 }

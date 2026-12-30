@@ -1,0 +1,8 @@
+/* The arrow that folds something away, see Arrow.tsx. The same size, sign and turn everywhere, whatever the buttons around it look like. */
+.turn { border-radius: 9px; }
+.turn.turn.turn.turn { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 38px; height: 32px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--arrow, var(--soft)); transition: background-color 0.15s, color 0.15s; }
+.turn.turn.turn.turn svg { width: 18px; height: 18px; color: inherit; transition: transform var(--slide); }
+.turn.turn.turn.turn[data-open] svg { transform: rotate(180deg); }
+.turn.turn.turn.turn:hover:enabled, :is(button, [role="button"]):hover > .turn.turn.turn.turn { background: color-mix(in srgb, currentColor 11%, transparent); color: var(--arrow, var(--ink)); }
+.turn.turn.turn.turn:disabled { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .turn.turn.turn.turn svg { transition: none; } }

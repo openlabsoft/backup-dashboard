@@ -1,5 +1,6 @@
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
+import Arrow from "./Arrow";
 import { Heading, Info, Switch } from "./Card";
 import { type Checked, Checkup, Faults, Todo } from "./Checkup";
 import Eggs from "./Eggs";
@@ -72,7 +73,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
         {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
-        <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={onFold}><Sign of="down" /></button>
+        <Arrow open={!short} onTurn={onFold} />
       </div>
       {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
       <Fold open={!short} lazy={!form}><div className={styles.body}>

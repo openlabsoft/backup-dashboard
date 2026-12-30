@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CLOUDS } from "@/lib/steps";
 import styles from "./Backups.module.css";
+import Arrow from "./Arrow";
 import Fold from "./Fold";
 import { Sign } from "./Icon";
 import { systemOf } from "./me";
@@ -40,7 +41,7 @@ export default function Locked() {
   return (
     <div className={styles.must} role="note">
       <button type="button" className={styles.unfolds} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>잠금 화면에서 지원 현황 (로그인한 상태에서는 해당 사항 아님)</span><small>{open ? "접기" : "펴기"}</small><Sign of="down" />
+        <span>잠금 화면에서 지원 현황 (로그인한 상태에서는 해당 사항 아님)</span><Arrow open={open} />
       </button>
       <Fold open={open}>
         <div className={styles.told}>

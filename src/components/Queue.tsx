@@ -4,6 +4,7 @@ import type { JobView } from "@/lib/types";
 import styles from "./Queue.module.css";
 import form from "./Backups.module.css";
 import { date, time, took } from "./format";
+import Arrow from "./Arrow";
 import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
@@ -15,7 +16,6 @@ import { nameOf } from "./kinds";
 import Popup from "./Popup";
 import { type State, type Turn, turns } from "./turns";
 import { useShuffle } from "./shuffle";
-import Steady from "./Steady";
 
 const LINE = 7; // days in the line at the top, only those with a backup
 const LIST = 30; // days in the popup
@@ -99,8 +99,8 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
             </div>
           </Bubble>}
         </span>}
-        <button type="button" className={styles.size} aria-pressed={brief} onClick={() => { setWhole(null); pick(null); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Steady of={["간략히 보기", "모두 펼치기"]} now={brief ? "모두 펼치기" : "간략히 보기"} /></button>
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
+        <Arrow open={!brief} onTurn={() => { setWhole(null); pick(null); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }} />
       </header>
       <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
       <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, e) => <Told job={job} pc={pcOf?.(job)} onShow={() => onShow(job)} facts={[["결과", e.ok ? "성공" : "실패"], ["시작 시각", time(e.at)], ["걸린 시간", took(e.durationMs)], ...(e.ok ? [] : [["이유", e.message] as [string, string]])]} />} />

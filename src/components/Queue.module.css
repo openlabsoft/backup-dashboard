@@ -1,6 +1,6 @@
 /* The queue: a band like that of a card, and below it a box for each coming day that has a backup, over the whole width. */
 .queue { margin-bottom: var(--apart); border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); box-shadow: var(--lift); overflow: hidden; }
-.band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 20px 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
 .sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--solid); }
 .sign svg { width: 17px; height: 17px; }
 .band h2 { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
@@ -11,9 +11,14 @@
 .all { margin-inline-start: auto; }
 .queue .band .all .size { display: inline-flex; align-items: center; gap: 6px; }
 .all .size svg { width: 13px; height: 13px; }
-.queue .band .all + .size { margin-inline-start: 0; }
-.queue .band .size + .more { margin-inline-start: 0; }
+.queue .band .all + .more { margin-inline-start: 0; }
 .queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+/* Where the buttons need a line of their own, the arrow stays at the end of the first one. */
+@media (max-width: 520px) {
+  .band > [data-arrow] { order: 1; margin-inline-start: auto; }
+  .band::after { content: ""; flex: 0 0 100%; order: 1; margin-top: -6px; }
+  .band > :is(.all, .more) { order: 2; }
+}
 
 /* The next one comes first, what comes later goes on from there, the way one reads. Every day has the size it has in a full line, and room for all its places, so nothing moves when days or backups come and go. */
 .days { --side: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 13px 16px 15px; list-style: none; }

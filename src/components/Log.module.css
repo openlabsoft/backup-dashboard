@@ -28,9 +28,7 @@
 .facts small { color: var(--soft); }
 .end { font-weight: 700; text-align: end; }
 .off { margin-top: 10px; border-radius: 11px; background: var(--well); color: var(--soft); }
-.off .turn { display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 14px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; }
-.off .turn svg { width: 14px; height: 14px; transition: transform var(--slide); }
-.off [aria-expanded="true"] svg { transform: rotate(180deg); }
+.off .turn { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 4px 20px 4px 14px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; }
 .off ul { padding: 0 14px 10px; }
 .off li { display: flex; gap: 12px; padding: 3px 0; }
 .off time { font-weight: 500; }

@@ -5,6 +5,7 @@ import { cloudName } from "@/lib/steps";
 import type { DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import shared from "./Backups.module.css";
+import Arrow from "./Arrow";
 import Bubble from "./Bubble";
 import styles from "./DrillLog.module.css";
 import { granted, wished } from "./drill-wish";
@@ -252,7 +253,7 @@ function Row({ r, name, pc, open, onOpen }: { r: Rec; name: string; pc?: string;
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <i key={s.id} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} title={STEPS.find(([id]) => id === s.id)![1]} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small title={r.message || r.file}>{r.message || r.file || NONE}</small></span>
         <span className={styles.much}><b>{r.most ?? r.size ? bytes((r.most ?? r.size)!) : NONE}</b><small>쓴 용량</small></span>
         <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small>{clock(r.at)}</small></span>
-        <Sign of="down" />
+        <Arrow open={open} />
       </button>
       <Fold open={open} lazy><Detail r={r} pc={pc} /></Fold>
     </li>

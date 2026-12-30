@@ -3,6 +3,8 @@ import { Sign } from "./Icon";
 import styles from "./Sift.module.css";
 import Steady from "./Steady";
 
+// What the list of the PCs needs beside it, so that nothing in its title line is cut off. In a narrow window that list has a line of its own, see Pcs.module.css.
+const LIST = 340, NARROW = "(max-width: 780px)";
 // How much room it takes among the tabs: with its names; only its pictures; or those, and the tabs closer together.
 const FITS = ["full", "small", "tight"] as const;
 type Toggle = { on: boolean; onChange: (on: boolean) => void };
@@ -30,7 +32,9 @@ export default function Sift({ on, brief, tabs, away, onChange, onBrief, summary
       it.dataset.fit = "full";
       const full = it.offsetWidth;
       it.dataset.fit = was;
-      setFit(full + parseFloat(getComputedStyle(row).columnGap) + row.children[0].clientWidth <= row.clientWidth ? "full" : "small");
+      const gap = parseFloat(getComputedStyle(row).columnGap), checks = ([...row.children] as HTMLElement[]).slice(1).filter((one) => one !== it);
+      const beside = matchMedia(NARROW).matches || !checks.length ? 0 : row.dataset.long ? LIST + gap : Math.min(LIST + gap, checks.reduce((sum, one) => sum + one.offsetWidth + gap, 0));
+      setFit(full + gap + row.children[0].clientWidth + beside <= row.clientWidth ? "full" : "small");
     };
     look();
     const seen = new ResizeObserver(look);

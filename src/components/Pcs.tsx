@@ -3,6 +3,7 @@ import type { PcsView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
+import Arrow from "./Arrow";
 import Fold from "./Fold";
 import Machine from "./Machine";
 import TabMark, { useWaves } from "./TabMark";
@@ -87,7 +88,7 @@ function Picks({ list, one, off, onOne, onOff, sift, children }: Picking) {
       </select>
       {one === null && (long ? (
         <div className={look.list}>
-          <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><Sign of="down" /></button></div>
+          <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><Arrow open={!folded} /></button></div>
           <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
         </div>
       ) : checks)}
@@ -106,7 +107,7 @@ export const Group = ({ pc, open, onFold }: { pc: PcView; open: boolean; onFold:
     <span className={pc.bad ? list.bad : undefined}>실패 <b>{pc.bad}</b></span>
     <span>백업 중 <b>{pc.busy}</b></span>
     <span className={list.next}>다음 백업 <b>{pc.next ? time(pc.next) : "\u00a0"}</b></span>
-    <button type="button" className={list.fold} aria-expanded={open} aria-label={open ? "접기" : "펼치기"} title={open ? "접기" : "펼치기"} onClick={onFold}><Sign of="down" /></button>
+    <Arrow open={open} onTurn={onFold} />
   </div>
 );
 const Named = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Machine pc={pc.id} name={pc.name} className={look.rest}><Sign of="pc" />{pc.name}<State online={pc.online} /></Machine></h2>;

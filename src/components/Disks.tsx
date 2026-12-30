@@ -4,6 +4,7 @@ import { FIXED } from "@/lib/fixed";
 import type { JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
+import Arrow from "./Arrow";
 import Clean, { type Item, Rule } from "./DisksClean";
 import DisksDrop from "./DisksDrop";
 import { bytes, time } from "./format";
@@ -13,7 +14,6 @@ import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import { at, may } from "./me";
 import State from "./Online";
-import Steady from "./Steady";
 
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const NONE = "\u00a0";
@@ -102,7 +102,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
-      {uses.length > 0 && view.kept && <div className={styles.sum}><span>백업 파일<b>{`${count}개`}</b></span>{hidden && <em title={uses.find((u) => u.place.problem)!.place.problem}>목록 확인 불가</em>}<button type="button" disabled={!openable.length} aria-expanded={whole} onClick={() => setOpen(whole ? open.filter((k) => !keys.includes(k)) : [...new Set([...open, ...openable])])}><Steady of={["모두 펼치기", "모두 접기"]} now={whole ? "모두 접기" : "모두 펼치기"} /><Sign of="down" /></button></div>}
+      {uses.length > 0 && view.kept && <div className={styles.sum}><span>백업 파일<b>{`${count}개`}</b></span>{hidden && <em title={uses.find((u) => u.place.problem)!.place.problem}>목록 확인 불가</em>}<Arrow open={whole} off={!openable.length} name="백업 파일" onTurn={() => setOpen(whole ? open.filter((k) => !keys.includes(k)) : [...new Set([...open, ...openable])])} /></div>}
       {uses.length + others.length > 0 && (
         <ul>
           {uses.map(({ card, place }) => {
@@ -112,8 +112,9 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
                 <span className={styles.icon}><Icon type={card.type} /></span>
                 <span className={styles.name}>{job ? <button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}>{nameOf(card)}</button> : <b>{nameOf(card)}</b>}{place.problem ? <small className={styles.problem} title={`${place.problem} · ${place.at}`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} · ${place.at}` : place.at}</small>}</span>
-                <button type="button" className={styles.unfold} aria-expanded={shown} disabled={!its.length} title={!its.length ? undefined : shown ? "접기" : "펼치기"} onClick={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}<Sign of="down" /></button>
+                <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
+                <Arrow open={shown} off={!its.length} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />
               </div><Fold open={shown} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} onDrop={() => setDrop(file)} />)}</ul></Fold></li>
             );
           })}

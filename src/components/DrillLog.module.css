@@ -131,11 +131,9 @@
 .rec { box-shadow: inset 4px 0 0 var(--c); }
 .rec + .rec { border-top: 1px solid var(--line); }
 .rec[data-open] { background: color-mix(in srgb, var(--c) 5%, var(--solid)); }
-.drills.drills .rec > button { display: grid; grid-template-columns: 94px 32px minmax(0, 180px) minmax(0, 1fr) 76px 108px 18px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 9px 20px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 400; text-align: start; }
+.drills.drills .rec > button { display: grid; grid-template-columns: 94px 32px minmax(0, 180px) minmax(0, 1fr) 76px 108px 38px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 9px 20px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 400; text-align: start; }
 .drills.drills .rec > button:hover { background: color-mix(in srgb, var(--c) 7%, transparent); }
 .drills.drills .rec > button:focus-visible { outline-offset: -3px; }
-.rec > button > svg { width: 18px; height: 18px; color: var(--soft); transition: transform var(--slide); }
-.rec[data-open] > button > svg { transform: rotate(180deg); }
 .who, .how, .much { display: block; min-width: 0; line-height: 1.4; }
 .rec > button b { display: block; overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
 .rec > button small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -188,7 +186,7 @@
   .sums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
   .head > span { margin: 0; }
   .head select { width: 100%; }
-  .drills.drills .rec > button { grid-template-columns: 92px 32px minmax(0, 1fr) 18px; padding: 9px 14px; }
+  .drills.drills .rec > button { grid-template-columns: 92px 32px minmax(0, 1fr) 38px; padding: 9px 20px 9px 14px; }
   .how { grid-row: 2; grid-column: 1 / -1; }
   .rec .much { display: none; }
   .detail { grid-template-columns: minmax(0, 1fr); padding: 3px 10px 12px; }

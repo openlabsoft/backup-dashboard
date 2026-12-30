@@ -13,16 +13,13 @@
 .only [aria-pressed="true"] b { color: inherit; }
 
 /* The title over the backups of one PC. */
-.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: calc(var(--apart) * 1.6) 0 var(--apart); padding-inline: 4px; color: var(--soft); font-size: 0.86rem; }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: calc(var(--apart) * 1.6) 0 var(--apart); padding-inline: 4px 20px; color: var(--soft); font-size: 0.86rem; }
 .group h2 { margin: 0; }
 /* Readable over a moving picture. */
-:global(:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"], [data-theme="retro"], [data-theme="sky"], [data-theme="snow"])) .group { padding: 7px 10px; border-radius: 12px; background: color-mix(in srgb, var(--solid) 82%, transparent); }
+:global(:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"], [data-theme="retro"], [data-theme="sky"], [data-theme="snow"])) .group { padding: 7px 20px 7px 10px; border-radius: 12px; background: color-mix(in srgb, var(--solid) 82%, transparent); }
 .group b { display: inline-block; min-width: 1.1em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .group .bad, .group .bad b { color: var(--failed); }
 .group .next { margin-inline-start: auto; }
-.group .fold.fold { display: grid; place-items: center; flex: none; width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); color: var(--soft); }
-.fold svg { width: 16px; height: 16px; transition: transform var(--slide); }
-.fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 @media (max-width: 700px) {
   .only { flex: 1 1 100%; grid-template-columns: repeat(6, 1fr); } /* three, and two below them */
@@ -30,7 +27,6 @@
   .only button:nth-child(n + 4) { grid-column: span 3; }
   .group h2 { flex: 1; }
   .group > span { order: 1; }
-  .group .fold.fold { order: 0; }
   .group .next { flex: 1 1 100%; margin: 0; }
   .group::after { content: ""; flex: 0 0 100%; order: 0; margin-top: -6px; }
 }

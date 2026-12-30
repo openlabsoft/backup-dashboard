@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { VersionView } from "@/lib/types";
 import { ask } from "./ask";
+import Arrow from "./Arrow";
 import { Sign } from "./Icon";
 import { may } from "./me";
 import { slide } from "./slide";
@@ -90,7 +91,7 @@ export default function Virtual() {
 
   return (
     <section ref={box} className={styles.bar} aria-label="개발 모드">
-      <header onPointerDown={grab}><b>개발 모드</b><button type="button" aria-expanded={!folded} aria-label={folded ? "펼치기" : "접기"} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); setInside(true); keep({ folded: !folded }); }}><Sign of="down" /></button></header>
+      <header onPointerDown={grab}><b>개발 모드</b><Arrow open={!folded} onTurn={() => { setFolded(!folded); setInside(true); keep({ folded: !folded }); }} /></header>
       {inside && <div ref={inner} inert={folded}>
         <div className={styles.tabs} role="group" aria-label="방법">{TABS.map(([id, name]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
         {/* Both lie in the same place, so that nothing below them moves when the other one is chosen. */}
