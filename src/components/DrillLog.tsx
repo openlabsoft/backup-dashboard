@@ -19,6 +19,7 @@ import { nameOf } from "./kinds";
 import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
 import Bubble from "./Bubble";
+import type { OwnTest } from "./own-test";
 import { hideVirtualTests } from "./pretend-drills";
 import { OURS } from "./pretend-state";
 import { how, slide, still } from "./slide";
@@ -128,7 +129,7 @@ const readyOf = (pc: string | undefined, id: string, file = "") => ask<DrillRead
 const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(problem ?? "") || (exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
-function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
+function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onNow, onStop }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void> }) {
   const [file, setFile] = useState(first);
   const [loaded, setReady] = useState<DrillReady | null>(null);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState("");
@@ -215,7 +216,6 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
         </div>
         <div className={styles.press}>
           <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["테스트 시작", "테스트 중단", "대기 취소", "다시 테스트"]} now={word} /></button>
-          <button type="button" className={styles.tell} {...block(!done && (active || "테스트 기록 없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
       <p className={styles.where}><small>테스트 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
@@ -359,7 +359,7 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
 function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: string; pc?: string; open: boolean; onOpen: () => void }) {
   const whole = r.steps.reduce((sum, s) => sum + s.ms, 0) || 1;
   return (
-    <li id={`drill-${r.id}`} className={styles.rec} data-kind={r.type} data-r={r.result} data-open={open || undefined}>
+    <li className={styles.rec} data-kind={r.type} data-r={r.result} data-open={open || undefined}>
       <button type="button" aria-expanded={open} onClick={onOpen}>
         <time dateTime={r.at}>{timestamp(r.at)}</time>
         <span className={styles.end}><Drilled r={r} nth={nth} /><em>{WORD[r.result]}</em></span>
@@ -517,8 +517,9 @@ function Summary({ records, loaded }: { records: Rec[]; loaded: boolean }) {
 }
 
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
-export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: string; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
+export default function DrillLog({ list, jobs, pcOf, label, file, own }: { file?: string; own?: OwnTest; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
   const { records, waits, left, loaded, again, current, sources, discard } = useRecords(list, jobs);
+  useEffect(() => own?.look(records), [own, records]);
   const history = useRef<HTMLOListElement>(null);
   const [result, setResult] = useState<Result | "">("");
   const [of, setOf] = useState("");
@@ -563,7 +564,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const nextTest = nextOf(...(chosen ? jobs.filter((j) => jobKey(j) === chosen) : jobs));
   const found = result ? summary.filter((r) => r.result === result) : summary;
   const top = useRef<HTMLDivElement>(null);
-  const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
+  const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await (own ? own[what](body) : ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body)); again(); };
   const remove = async (job: JobView) => { try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
   // Starts one in the list and shows it at the top. When it cannot be, only the button says why.
   const choose = async (job: JobView, button: HTMLElement) => {
@@ -580,18 +581,11 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
     } catch (e) { return explain(button, bubbleReason((e as Error).message)); } finally { starting.current.delete(job.id); }
     top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
-  const tell = (id: string) => { setResult(""); setOf(""); setRows((most) => Math.max(most, records.findIndex((r) => r.id === id) + 1)); setOpen((ids) => (ids.includes(id) ? ids : [...ids, id])); setTimeout(() => document.getElementById(`drill-${id}`)?.scrollIntoView({ block: "center" }), 60); };
   const pick = (change: () => void) => { change(); setRows(ROWS); };
 
-  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begun={begun.id === stage?.id ? begun.last : undefined} first={file} pcOf={pcOf} records={(stage && byJob.get(jobKey(stage))) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} />;
-  // A file selected in the backup files tab keeps its drill and its result in that window.
-  if (file !== undefined) {
-    const result = records.find((r) => r.job === stage?.id && open.includes(r.id));
-    return <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
-      {panel}
-      {result && <div id={`drill-${result.id}`}><Detail r={result} pc={pcOf?.(result)} /></div>}
-    </section>;
-  }
+  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begun={begun.id === stage?.id ? begun.last : undefined} first={file} pcOf={pcOf} records={(stage && byJob.get(jobKey(stage))) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} />;
+  // A file selected in the backup files tab keeps its drill in that window.
+  if (file !== undefined) return <section className={styles.drills} aria-label={label} aria-busy={!loaded}>{panel}</section>;
 
   return (
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>

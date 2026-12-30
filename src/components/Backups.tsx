@@ -11,6 +11,7 @@ import { type Checked, Checks } from "./Checkup";
 import { Depots, StorePcs } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
+import DrillWindow from "./DrillWindow";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Telling } from "./JobCard";
@@ -390,9 +391,7 @@ export default function Backups() {
         {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
         <div className={styles.actions}><button type="button" onClick={() => setNotice(null)}>닫기</button></div>
       </Popup>}
-      {notice?.file !== undefined && target && <Popup wide title="복원 테스트" sign="restore" onClose={() => setNotice(null)}>
-        <DrillLog list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} jobs={[target]} pcOf={several ? pcName : undefined} file={notice.file} label="복원 테스트" />
-      </Popup>}
+      {notice?.file !== undefined && target && <DrillWindow job={target} list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} pcOf={several ? pcName : undefined} file={notice.file} onWrong={wrong} onClose={() => setNotice(null)} />}
       {told && telling.what === "log" && <All job={told} onClose={close} />}
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
