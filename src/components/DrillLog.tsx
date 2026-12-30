@@ -11,7 +11,7 @@ import Arrow from "./Arrow";
 import styles from "./DrillLog.module.css";
 import { nextOf } from "./Drills";
 import Fold from "./Fold";
-import { bytes, time, took } from "./format";
+import { bytes, time, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { filledOf, pathOf, wholeOf } from "./folder-names";
@@ -38,8 +38,6 @@ const Mark = ({ of }: { of: Result }) => <svg viewBox="0 0 24 24" fill="none" st
 const Kind = ({ type }: { type: JobView["type"] }) => <span className={styles.kind}><Icon type={type} /></span>;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(language, { month: language === "ko" ? "long" : "short", day: "numeric" });
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString(language, { ...(new Date(iso).getFullYear() !== new Date().getFullYear() && { year: "numeric" }), month: "long", day: "numeric", weekday: "short" });
-const clock = (iso: string) => new Date(iso).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" });
 const exact = (iso: string) => new Date(iso).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit", second: "2-digit" });
 const n = (many: number) => many.toLocaleString(language);
 const NAMELESS = { name: "" };
@@ -363,7 +361,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span>{r.where || NONE}</span></small></span>
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} inside head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
         <span className={styles.much}><b>{spent(r) || NONE}</b><small>테스트에 쓴 공간</small></span>
-        <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small>{clock(r.at)}</small></span>
+        <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small><time dateTime={r.at}>{timestamp(r.at)}</time></small></span>
         <Arrow open={open} />
       </button>
       <Fold open={open} lazy><Detail r={r} pc={pc} /></Fold>
@@ -417,7 +415,6 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   ]).values()];
   const chosen = choices.some(({ id }) => id === of) ? of : "";
   const found = records.filter((r) => (!result || r.result === result) && (!chosen || r.job === chosen));
-  const days = [...Map.groupBy(found.slice(0, rows), (r) => new Date(r.at).toDateString())];
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
   const remove = async (job: JobView) => { try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
@@ -478,7 +475,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt><i aria-hidden="true" />{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
       {found.length > 0 && <div className={styles.list}>
-        {days.map(([key, its]) => <section key={key}><h3>{dayOf(its[0].at)}</h3><ol>{its.map((r) => <Row key={r.id} r={r} nth={nth.get(r.id) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol></section>)}
+        <ol>{found.slice(0, rows).map((r) => <Row key={r.id} r={r} nth={nth.get(r.id) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
       </div>}
     </section>

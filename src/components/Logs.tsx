@@ -8,7 +8,7 @@ import type { DrillRecord, PcView } from "@/lib/types";
 import Arrow from "./Arrow";
 import { ask } from "./ask";
 import form from "./Backups.module.css";
-import { bytes, date, took } from "./format";
+import { bytes, date, dayKey, hour, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Popup from "./Popup";
@@ -23,16 +23,8 @@ const CHECKED = "backup-records-kinds";
 const NAMES = Object.fromEntries(KINDS) as Record<Kind, string>;
 const SIGNS: Partial<Record<Kind, React.ComponentProps<typeof Sign>["of"]>> = { pc: "pc", job: "cards", trash: "remove", settings: "settings", version: "restore" };
 const END = { ok: "성공", failed: "실패", off: "취소됨", skipped: "건너뜀", stopped: "중단" };
-const no2 = (n: number) => String(n).padStart(2, "0");
-const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())}`; };
-const hour = (iso: string) => { const d = new Date(iso); return `${no2(d.getHours())}:${no2(d.getMinutes())}`; };
 // The year only where it is not this one.
 const dayOf = (iso: string) => date(Date.parse(iso), new Date(iso).getFullYear() !== new Date().getFullYear());
-const rowDate = new Intl.DateTimeFormat(language, { year: "numeric", month: "2-digit", day: "2-digit" });
-const timestamp = (iso: string) => {
-  const date = language === "ko" ? dayKey(iso).replaceAll("-", ".") : rowDate.format(Date.parse(iso));
-  return `${date} ${hour(iso)}`;
-};
 const clock = (iso: string) => `${dayOf(iso)} ${hour(iso)}`;
 const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
 const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 ${text}` : text);

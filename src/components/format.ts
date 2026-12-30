@@ -10,6 +10,14 @@ export const date = (at: number | Date, year = false) => new Date(at).toLocaleDa
 // Made once: a card has many of them.
 const times = new Intl.DateTimeFormat(language, { month: language === "ko" ? "long" : "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 export const time = (iso: string) => { const at = new Date(iso); return isNaN(at.getTime()) ? String(at) : times.format(at); };
+const no2 = (n: number) => String(n).padStart(2, "0");
+export const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())}`; };
+export const hour = (iso: string) => { const d = new Date(iso); return `${no2(d.getHours())}:${no2(d.getMinutes())}`; };
+const rowDate = new Intl.DateTimeFormat(language, { year: "numeric", month: "2-digit", day: "2-digit" });
+export const timestamp = (iso: string) => {
+  const date = language === "ko" ? dayKey(iso).replaceAll("-", ".") : rowDate.format(Date.parse(iso));
+  return `${date} ${hour(iso)}`;
+};
 const numbers = [0, 1].map((digits) => new Intl.NumberFormat(language, { maximumFractionDigits: digits }));
 
 export function bytes(n: number) {
