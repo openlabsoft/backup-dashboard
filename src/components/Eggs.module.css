@@ -52,7 +52,7 @@
 
 /* In the speech bubble: a band with the mark, when it was made, the facts, and the buttons below a line. */
 .told { max-height: calc(100dvh - 36px); overflow: auto; overscroll-behavior: contain; border-radius: 12px; min-width: min(405px, calc(100vw - 72px)); margin: -12px -16px; }
-.told header { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--wash) 12%, var(--solid)); }
+.told header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 9px 16px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--wash) 12%, var(--solid)); }
 .told header svg { flex: none; }
 .eggs .told p { margin: 0; padding: 12px 16px 10px; color: var(--ink); font-size: 0.95rem; font-weight: 700; }
 .eggs .told dl { gap: 6px 18px; padding: 0 16px 14px; font-size: 0.84rem; }
@@ -73,11 +73,10 @@
 /* What kind of file, with its egg. */
 .kind { display: flex; align-items: center; gap: 7px; }
 .kind small { color: var(--soft); font-weight: 500; }
-.kind[data-big] { gap: 9px; color: var(--ink); font-size: 1.12rem; font-weight: 800; line-height: 1.3; }
-.kind[data-big] svg { width: 21px; height: 27px; }
+.kind[data-big] { align-items: baseline; gap: 9px; color: var(--ink); font-size: 1.12rem; font-weight: 800; line-height: 1.3; }
+.kind[data-big] svg { align-self: center; width: 21px; height: 27px; }
 .kind[data-big] small { font-size: 0.78rem; }
 .told header strong { display: grid; gap: 4px; min-width: 0; }
-.told header { flex-wrap: wrap; justify-content: space-between; }
 .told header b { color: var(--soft); font-size: 0.82rem; font-weight: 600; }
 .eggs .told dd.at { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .told dd.at svg { flex: none; }
