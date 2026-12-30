@@ -5,6 +5,7 @@ import styles from "./Backups.module.css";
 import { ago, time } from "./format";
 import { nameOf } from "./kinds";
 import { percentOf, useClock } from "./Going";
+import { useVirtual } from "./pretend-state";
 
 function Progress({ job }: { job: JobView }) {
   const percent = percentOf(job, useClock(true));
@@ -19,13 +20,16 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   const [older, setOlder] = useState<Act[]>([]); // read from the program as the list is scrolled down
   const [end, setEnd] = useState(false);
   const reading = useRef(false);
-  const all = [...acts, ...older.filter((one) => !acts.some((act) => act.id === one.id))];
+  const { transfers } = useVirtual();
+  const history = [...acts, ...older.filter((one) => !acts.some((act) => act.id === one.id))];
+  // The server cursor must always identify a real activity.
+  const all = transfers.length ? [...transfers.map((t) => t.act), ...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : history;
 
   async function readOn() {
     if (reading.current || end) return;
     reading.current = true;
     try {
-      const r = await fetch(`/api/activity?after=${encodeURIComponent(all.at(-1)?.id ?? "")}`);
+      const r = await fetch(`/api/activity?after=${encodeURIComponent(history.at(-1)?.id ?? "")}`);
       if (!r.ok) return;
       const next = await r.json() as { acts: Act[]; more: boolean };
       setOlder((had) => [...had, ...next.acts.filter((one) => !had.some((h) => h.id === one.id))]);
@@ -54,7 +58,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   }, [open]);
 
   const running = jobs.find((j) => j.status === "running");
-  const last = acts[0];
+  const last = transfers.length ? all[0] : acts[0];
   const name = running ? nameOf(running) : last?.name;
   const what = running ? running.detail : last?.text ?? "활동 없음";
   const pc = running && pcName(running);

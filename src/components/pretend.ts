@@ -25,7 +25,7 @@ export const setEnds = (ends: Ends) => set({ ends });
 export const connect = (online: boolean, id?: string) => set({ pcs: now.pcs.map((p) => (id === undefined || p.id === id ? { ...p, online } : p)) }); // without an id: all of them
 const isOff = (pc?: string) => now.pcs.some((p) => p.id === pc && !p.online);
 export const runAll = () => { for (const j of now.jobs) if (!isOff(j.pc)) run(j.id, false); };
-export const clear = () => { clearInterval(timer); timer = undefined; plan.clear(); logs.clear(); forgetStores(); stopTasks(); forgetDrills(); startOver(); if (now.jobs.length || now.pcs.length) set({ pcs: [], jobs: [] }); };
+export const clear = () => { clearInterval(timer); timer = undefined; plan.clear(); logs.clear(); forgetStores(); stopTasks(); forgetDrills(); startOver(); if (now.jobs.length || now.pcs.length || now.transfers.length) set({ pcs: [], jobs: [], transfers: [] }); };
 export const make = (scene: Scene) => { clear(); build(scene); };
 
 function run(id: string, trial: boolean) {

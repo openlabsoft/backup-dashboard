@@ -1,3 +1,5 @@
+import { copyMarks } from "./pretend-stores";
+import { logs, OURS } from "./pretend-state";
 import { buttonState, explain } from "./explain";
 import { type CSSProperties, Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
@@ -51,6 +53,7 @@ function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEn
     ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).then((body) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
     return () => { left = true; };
   }, [whole, job.id, newest, job.count]);
+  if (job.id.startsWith(OURS)) return [logs.get(job.id) ?? job.log, setLog];
   return [log[0]?.at === newest ? log : [...job.log, ...log], setLog];
 }
 
@@ -247,7 +250,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const sync = job.method === "sync";
   const eggs = Math.min(mostOf(job), count);
   if (!eggs) return carry;
-  const ones = made(job, log);
+  const ones = made(job, log), copiesByName = copyMarks(job);
   const fresh = ones[0] && now - Date.parse(ones[0].at) - ones[0].durationMs < DAY; // the newest one is marked for a day
   const kept = places.map(({ id }) => keptAt(job, log, id));
   const total = sumText({ sum: kept.reduce((n, one) => n + one.sum, 0), exact: kept.every((one) => one.exact) });
@@ -282,14 +285,14 @@ export default function Eggs({ job }: { job: JobView }) {
   };
 
   // `at`: under that place, so only its mark is in it.
-  const egg = (i: number, at = "") => (
+  const egg = (i: number, at = "", extra = copiesByName.get(fileOf(ones[i]?.message ?? "") ?? "") ?? []) => (
     <svg key={i} viewBox="0 0 36 40" width="45" height="50">
-      <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={isPicked(i, at)} aria-label={`백업 알 ${i + 1}`}
+      <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={isPicked(i, at)} aria-label={`백업 알 ${i + 1}`} aria-description={extra.map((s) => s.title).join(", ") || undefined}
         onClick={() => press(i, at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i, at); } }}>
         {/* A new key for a new backup: it is laid again. */}
         <g key={ones[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
           <Shell of={ones[i] ? shapesOf(ones[i], at) : undefined} />
-          <Marks places={at ? places.filter(({ id }) => id === at) : having(ones[i])} />
+          <Marks places={at ? places.filter(({ id }) => id === at) : [...having(ones[i]), ...extra]} />
           {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
         </g>
         <circle className={styles.dot} cx="13" cy="14" r={4 + String(i + 1).length * 1.5} /><text className={styles.number} x="13" y="17">{i + 1}</text>

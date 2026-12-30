@@ -13,6 +13,7 @@ import { at } from "./me";
 import Popup from "./Popup";
 import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
+import { OURS, useVirtual } from "./pretend-state";
 
 type Head = { head: string; rec: Rec; many: number; bad: number }; // before the lines of a day
 type Row = { rec: Rec; pc: string; on: string; day: string; what: string; text: string }; // on: the id of that PC; day: on the clock of this browser; what: said in the line; text: all that is looked through
@@ -104,10 +105,12 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
-  const allRows = useMemo(() => [...names].flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...visibleDrills(all[`${id} drills`] ?? [], keeps[id])].map((rec): Row => {
+  const { transfers } = useVirtual();
+  const results = useMemo(() => Map.groupBy(transfers, (t) => t.pc), [transfers]);
+  const allRows = useMemo(() => [...names].flatMap(([id, name]) => [...(results.get(id) ?? []).map((t) => t.rec), ...(all[`${id} records`] ?? []), ...visibleDrills(all[`${id} drills`] ?? [], keeps[id])].map((rec): Row => {
     const day = dayKey(rec.at), what = lineOf(rec);
     return { rec, pc: name, on: id, day, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
-  })).sort((a, b) => newest(a.rec, b.rec, a.on, b.on)), [names, all, keeps]);
+  })).sort((a, b) => newest(a.rec, b.rec, a.on, b.on)), [names, all, keeps, results]);
   const rows = useMemo(() => place === "all" ? allRows : allRows.filter((r) => r.on === place), [allRows, place]);
   const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
   const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
@@ -124,12 +127,15 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   // Retention settings follow the PC selector. One-time deletion always spans all connected PCs.
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
-  const mine: Reach = { rows: rows.filter((r) => reach.some((p) => p.id === r.on)), pcs: reach, out, several };
-  const connected = list.filter((p) => p.online), ids = new Set(connected.map((p) => p.id));
+  // A virtual card may share the local PC's id. Its events never enter a server plan.
+  const simulated = new Set(transfers.map((t) => t.rec));
+  const stored = (row: Row) => !simulated.has(row.rec) && !row.on.startsWith(OURS);
+  const mine: Reach = { rows: rows.filter((r) => stored(r) && reach.some((p) => p.id === r.on)), pcs: reach.filter((p) => !p.id.startsWith(OURS)), out: out.filter((p) => !p.id.startsWith(OURS)), several };
+  const connected = list.filter((p) => p.online && !p.id.startsWith(OURS)), ids = new Set(connected.map((p) => p.id));
   const complete = connected.every(({ id }) => verified.has(`${id} records`) && verified.has(`${id} drills`));
-  const scope: Reach = { rows: clearing ? allRows.filter((r) => ids.has(r.on)) : [], pcs: connected, out: list.filter((p) => !p.online), several };
+  const scope: Reach = { rows: clearing ? allRows.filter((r) => stored(r) && ids.has(r.on)) : [], pcs: connected, out: list.filter((p) => !p.online && !p.id.startsWith(OURS)), several };
   const removal = useEach(scope, again);
-  const kept = [...new Set(reach.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
+  const kept = [...new Set(mine.pcs.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
   return (
     <section className={styles.logs} aria-label="기록" aria-busy={!done}>
@@ -154,8 +160,8 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
         <span>보관<b>{offline ? "—" : !done ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
         <div>
-          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length && "연결 끊김", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
-          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
+          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
+          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
       <Lines key={JSON.stringify([off, place, card, day, bad, word])} items={items} several={several} />

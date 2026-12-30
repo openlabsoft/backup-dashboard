@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { FIRST_PLACE } from "@/lib/places";
 import { cloudName, fileOf, gb, needsTemp, placeName } from "@/lib/steps";
-import type { JobView, LogEntry, RoomView, S3 } from "@/lib/types";
+import type { Rec } from "@/lib/records";
+import type { Act, JobView, LogEntry, RoomView, S3 } from "@/lib/types";
 
 // Developer mode: what is only drawn, and nothing else. It lives in this page until it is closed or read again: the program, the disk, the clouds and the real backups never hear of it.
 export const OURS = "virtual-";
@@ -9,9 +10,9 @@ export type Ends = "ok" | "failed" | "mixed"; // how their backups end
 // A disk, or an account in a cloud. rest: what is on it that is no backup; used: how much was copied there by hand.
 export type Disk = { id: string; name: string; cloud?: { s3?: Pick<S3, "kind"> }; total: number; rest: number; used?: (jobs: JobView[]) => number };
 export type Pc = { id: string; name: string; online: boolean; behind: number; disks: Disk[] }; // behind: by how many versions it is older
-type State = { pcs: Pc[]; jobs: JobView[]; ends: Ends; version: number | null }; // version: of this PC, which the others are told to have too
+type State = { transfers: { pc: string; act: Act; rec: Rec }[]; pcs: Pc[]; jobs: JobView[]; ends: Ends; version: number | null }; // version: of this PC, which the others are told to have too
 
-export let now: State = { pcs: [], jobs: [], ends: "mixed", version: null };
+export let now: State = { transfers: [], pcs: [], jobs: [], ends: "mixed", version: null };
 export const logs = new Map<string, LogEntry[]>(); // all there is of each, the newest first: the cards only have the latest
 const RECENT = 3; // the same as LOG_KEEP in store.ts
 const listeners = new Set<() => void>();

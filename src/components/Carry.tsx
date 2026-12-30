@@ -37,8 +37,9 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   const virtual = egg.job.id.startsWith(OURS);
   const drawn = useVirtual().jobs.find((j) => j.id === egg.job.id);
   const cannot = (pc: PcView, from: string, cloud: boolean) => {
+    if (virtual) return "";
     if (!pc.online) return "연결 끊김";
-    if (virtual || (pc.id === from && !cloud)) return "";
+    if (pc.id === from && !cloud) return "";
     if ([pc.id, from].some((id) => id.startsWith("virtual-"))) return "가상 PC에서는 안 됨";
     return pc.ships && list.find((item) => item.id === from)?.ships ? "" : "프로그램 버전업 필요";
   };
@@ -50,7 +51,7 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   // The stores for all, then those of this backup alone.
   const stores = [
     ...[...list].sort((a, b) => Number(b.id === home) - Number(a.id === home)).flatMap((p) => (all[p.id] ?? []).filter(isCopy).map((d) => ({ id: `${p.id} ${d.id}`, pc: p.id, depot: d.id, drive: d.drive, title: d.title, where: [several && p.name, d.drive ? "" : whereIs(d)].filter(Boolean).join("\u2002"), body: { depot: d.id },
-      off: here.has(`${p.id} ${d.id}`) ? "이미 있음" : egg.spots.map((s) => cannot(p, s.pc, !!d.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || d.lacks, fresh: p.id === home && egg.spots.some((s) => s.pc === home && !s.file.guest) && !d.drive && !job.stores?.some((s) => s.depot?.id === d.id) }))),
+      off: virtual ? "" : here.has(`${p.id} ${d.id}`) ? "이미 있음" : egg.spots.map((s) => cannot(p, s.pc, !!d.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || d.lacks, fresh: !virtual && p.id === home && egg.spots.some((s) => s.pc === home && !s.file.guest) && !d.drive && !job.stores?.some((s) => s.depot?.id === d.id) }))),
     ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, pc: home, depot: "", drive: undefined, title: s.name || `복사 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: egg.spots.some((one) => one.id.startsWith(`store ${s.id} `)) ? "이미 있음" : "", fresh: false }])),
   ];
   // A dropped file must never fall back to another store if its destination changes.
@@ -69,7 +70,7 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
       if (!store || !anchor.isConnected) return "조회 불가";
       if (store.off) return store.off;
       const freeBytes = all[there]?.find((d) => d.id === put)?.room?.free;
-      if (freeBytes != null && spot.file.bytes !== null && spot.file.bytes > freeBytes) return "용량 부족";
+      if (!virtual && freeBytes != null && spot.file.bytes !== null && spot.file.bytes > freeBytes) return "용량 부족";
     }
     if (target && store) {
       if (!store.depot && (spot.pc !== store.pc || spot.file.guest)) return "공용 저장소 선택";
