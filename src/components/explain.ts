@@ -11,7 +11,7 @@ export function explain(at: HTMLElement, reason: string) {
   note.setAttribute("role", "alert");
   note.popover = "manual";
   (at.closest("dialog") ?? document.body).append(note);
-  note.textContent = tr(reason);
+  note.textContent = reason.split(" · ").map(tr).join(" · ");
   announce(note, at);
   const end = () => {
     clearTimeout(fade);
@@ -32,14 +32,27 @@ export function explain(at: HTMLElement, reason: string) {
   document.addEventListener("scroll", end, true);
 }
 
-// Stop both the action and the default submit, for keyboard activation too.
-export function block(reason: string | false | undefined | null) {
+type Reason = string | false | undefined | null;
+export type ButtonState = "busy" | "unavailable";
+
+// Spread on a button. Only allow an action to continue when the status is informational.
+export function buttonState(reason: Reason, state: ButtonState, allowAction = false) {
   if (!reason) return {};
+  return { "data-button-state": state, ...feedback(reason, allowAction) };
+}
+
+function feedback(reason: string, allowAction: boolean) {
   return { onClickCapture: (e: MouseEvent<HTMLElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
+    if (!allowAction) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     explain(e.currentTarget, reason);
   } };
+}
+
+export function block(reason: Reason) {
+  return reason ? feedback(reason, false) : {};
 }
 
 export function missing(field: HTMLInputElement | null) {

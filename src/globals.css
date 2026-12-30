@@ -182,6 +182,34 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
   --on-live: var(--on-accent);
 }
 
+/* The inset stroke also works on borderless buttons without changing their size. */
+:root, [data-theme] {
+  --busy-fill: light-dark(#daf6e2, #194632);
+  --busy-edge: light-dark(#358153, #79ce96);
+  --busy-ink: light-dark(#103e24, #e0ffea);
+  --unavailable-fill: light-dark(#fff2b8, #4b3e13);
+  --unavailable-edge: light-dark(#947300, #e8c75c);
+  --unavailable-ink: light-dark(#463500, #fff5be);
+}
+button[data-button-state="busy"] {
+  --state-fill: var(--busy-fill);
+  --state-edge: var(--busy-edge);
+  --state-ink: var(--busy-ink);
+}
+button[data-button-state="unavailable"] {
+  --state-fill: var(--unavailable-fill);
+  --state-edge: var(--unavailable-edge);
+  --state-ink: var(--unavailable-ink);
+}
+button[data-button-state] {
+  background: var(--state-fill) !important;
+  color: var(--state-ink) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--state-edge) !important;
+  opacity: 1 !important;
+  cursor: pointer;
+}
+
 /* Hanji, blueprint, sky and snow: what is behind the page. Written after the colours above, which it changes. */
 :is([data-theme="hanji"], [data-theme="blueprint"]) body { background: var(--sky), var(--bg); }
 [data-theme="hanji"] main > header::before { border-bottom: 2px solid #ab2b1f; }
