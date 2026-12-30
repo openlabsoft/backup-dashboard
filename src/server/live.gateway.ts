@@ -4,6 +4,8 @@ import type { IncomingMessage } from "node:http";
 import { type Server, WebSocket } from "ws";
 import { everything, look, number, reset } from "../lib/board";
 import { depotViews } from "../lib/depots";
+import { deleting } from "../lib/disks";
+import { updateBlock } from "../lib/version";
 import { list } from "../lib/engine";
 import { member, waiting } from "../lib/login";
 import { type Part, PARTS, type Whole } from "../lib/news";
@@ -64,8 +66,17 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
     const data = await read();
     const { acts = [], trash, notify, pcs, bosses, reserve } = data;
     // As it is now: some of it goes on changing while a backup runs.
-    const own = JSON.parse(JSON.stringify({ jobs: await list(data), trash: trashView(trash), depots: depotViews(data) }));
-    return { own, pcs, bosses, acts, notify: notifyView(notify), waiting: waiting(), update: { reserve: reserve ?? null, going: !!shared.versioning } satisfies UpdateView };
+    const jobs = await list(data);
+    const own = JSON.parse(JSON.stringify({ jobs, trash: trashView(trash), depots: depotViews(data) }));
+    // Running backups, drills and copies already travel with the cards. Add only the missing reasons.
+    const removing = jobs.filter((j) => shared.active.has(j.id) && !shared.runs.has(j.id) && (!j.copying || j.copying.ended)).map((j) => j.id);
+    if (!removing.length && deleting()) removing.push("");
+    const stopped = Object.keys(data.state).filter((id) => data.state[id].stoppedService && !shared.runs.get(id)?.begun);
+    const update: UpdateView = {
+      reserve: reserve ?? null, going: !!shared.versioning, by: shared.versioning?.by,
+      blocked: updateBlock(), removing: removing.length ? removing : undefined, stopped: stopped.length ? stopped : undefined,
+    };
+    return { own, pcs, bosses, acts, notify: notifyView(notify), waiting: waiting(), update };
   }
   // Only the administrator sees where notices go and who wants to join.
   private text(what: Whole | Part, all: boolean) {

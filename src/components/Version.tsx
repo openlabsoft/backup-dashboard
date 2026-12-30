@@ -6,7 +6,7 @@ import Bubble from "./Bubble";
 import { buttonState, statusProps } from "./explain";
 import { percentOf, useClock } from "./Going";
 import { nameOf } from "./kinds";
-import { may } from "./me";
+import { may, me } from "./me";
 import look from "./Version.module.css";
 
 // Developer mode asks often only for a while after the page was opened, which an update does too, or after the mode was switched on.
@@ -24,7 +24,7 @@ async function ask(now = false): Promise<VersionView | null> {
 }
 
 // What an update waits for on this PC. What only waits for its turn goes on after the update.
-type Wait = { id: string; what: string; name: string; share: number };
+type Wait = { id: string; what: string; name: string; share?: number };
 const waitsOf = (jobs: JobView[], at: number) => jobs.flatMap((job): Wait[] => {
   const { drilling, copying } = job, name = nameOf(job), one = (what: string, share: number) => ({ id: `${what} ${job.id}`, what, name, share });
   return [
@@ -37,15 +37,24 @@ const waitsOf = (jobs: JobView[], at: number) => jobs.flatMap((job): Wait[] => {
 // The version, and in its place a button when the repository has a newer one. Nothing is taken without the button.
 // While something runs on this PC the button has a dot, and a press books the update; another one calls that off.
 export default function Version({ jobs, pc, update: told, updating, onUpdating }: { jobs: JobView[]; pc: string; update: UpdateView; updating: boolean; onUpdating: (on: boolean) => void }) {
-  const { reserve, going } = told, booked = !!reserve && !going;
-  const [open, setOpen] = useState(false); // what is said over the button
+  // A response can reach this page before the live announcement, or after it.
+  const [receipt, setReceipt] = useState<{ before: UpdateView; reserved: boolean }>();
+  const { reserve, going } = told;
+  const booked = !going && (receipt?.before === told ? receipt.reserved : !!reserve);
+  const [open, setOpen] = useState(0); // what is said over the button
   const frame = useRef<HTMLDivElement>(null), started = useRef(0);
-  const waits = waitsOf(jobs, useClock(open));
+  const waits = waitsOf(jobs, useClock(!!open));
+  for (const [what, ids] of [["백업 파일 삭제 중", told.removing], ["서비스 중지 상태", told.stopped]] as const) {
+    for (const id of ids ?? []) {
+      const job = jobs.find((j) => j.id === id);
+      waits.push({ id: what + id, what, name: job ? nameOf(job) : "" });
+    }
+  }
   const [seen, setSeen] = useState<VersionView | null>(null);
   const [note, setNote] = useState("");
 
   useEffect(() => {
-    if (updating) return;
+    if (updating && started.current) return;
     let turn = 0, every: number = FIXED.version;
     let timer: ReturnType<typeof setTimeout>;
     // Looks, and then again after a while. Only the newest round goes on.
@@ -90,15 +99,36 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
     return () => clearTimeout(timer);
   }, [note, updating]);
 
-  const send = (method: string) => fetch("/api/version", { method, headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+  const active = going || updating;
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState("");
+  const other = going && told.by && told.by !== me.name;
+  const blocked = active ? other ? "다른 회원이 버전업 중" : "버전업 중"
+    : told.offline ? "PC 연결 끊김" : !may("admin") ? "권한 없음" : booked ? "" : told.blocked || "";
+  const reason = failure || blocked;
+  const show = () => setOpen((n) => n + 1);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => setOpen(0), 2300);
+    return () => clearTimeout(timer);
+  }, [open]);
+
   async function press() {
-    setNote("");
-    if (!booked && !waits.length) onUpdating(true);
-    const r = await send(booked ? "DELETE" : "POST"), said = r?.ok ? await r.json().catch(() => null) as { reserved?: boolean } | null : null;
-    setOpen(!!said?.reserved);
-    if (r?.ok) return booked || said?.reserved ? onUpdating(false) : onUpdating(true);
-    onUpdating(false);
-    setNote((await r?.json().catch(() => null))?.error ?? "프로그램에 연결할 수 없음");
+    setFailure("");
+    if (blocked || pending) return show();
+    setPending(true);
+    if (!booked && waits.length) show();
+    const r = await fetch("/api/version", { method: booked ? "DELETE" : "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+    const reply = await r?.json().catch(() => null);
+    setPending(false);
+    if (!r?.ok || !reply?.ok) {
+      setFailure(reply?.error || reply?.message || "프로그램에 연결할 수 없음");
+      return show();
+    }
+    setReceipt({ before: told, reserved: !!reply.reserved });
+    if (reply.reserved) return show();
+    setOpen(0);
+    if (!booked) onUpdating(true);
   }
 
   async function checkNow() {
@@ -108,24 +138,32 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
     setNote(!v ? "프로그램에 연결할 수 없음" : v.error || (v.behind ? "" : "방금 확인함"));
   }
 
-  if (!seen) return null;
-  const said = note || (booked ? "" : seen.failed); // why the repository could not be asked is told when the version is pressed
+  if (!seen && !active && !booked && !told.offline) return null;
+  const rows: Wait[] = reason || !waits.length ? [{ id: "status", what: reason || (booked ? "버전업 예약됨" : "확인 중"), name: "" }] : waits;
+  const state = blocked || (booked ? "버전업 예약됨" : waits[0]?.what || (pending && "확인 중"));
+  const said = note || (booked ? "" : seen?.failed); // why the repository could not be asked is told when the version is pressed
   return (
     <div ref={frame} className={styles.version}>
       {/* While it is updated the button stays as it is, only with a wheel on it, so that nothing around it moves. */}
-      {updating || ((seen.behind > 0 || booked) && may("admin"))
-          ? <button className={updating ? styles.turning : booked ? look.booked : styles.newer} {...(updating ? buttonState("버전업 중", "busy") : statusProps(booked ? "버전업 예약됨" : waits[0]?.what, "busy"))} aria-label={updating ? "버전업 중" : undefined} aria-expanded={open} title={updating ? undefined : booked ? "예약 취소" : seen.commits.join("\n")} onClick={press}>
+      {active || booked || told.offline || !seen || seen.behind > 0
+          ? <button className={active ? styles.turning : booked ? look.booked : styles.newer}
+            {...statusProps(state, other || (!active && (blocked || (!booked && waits.length))) ? "unavailable" : "busy")}
+            aria-label={active ? "버전업 중" : undefined} aria-expanded={!!open}
+            title={active ? undefined : booked ? "예약 취소" : seen?.commits.join("\n")} onClick={press}>
             <span className={look.both}>
-              <span data-now={!booked}>버전업 ({seen.behind})</span>
+              <span data-now={!booked}>버전업 ({seen?.behind ?? "?"})</span>
               <span data-now={booked}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" /></svg>버전업 예약됨</span>
             </span>
           </button>
           : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전 확인" {...buttonState(note === "확인 중" && note, "busy")} onClick={checkNow}><span>버전 {seen.number ?? "모름"}</span><span className={seen.error ? styles.off : styles.ok}>{seen.error ? "오류" : "최신"}</span></button>}
-      {open && booked && <Bubble frame={frame} below onClose={() => setOpen(false)}>
+      {!!open && <Bubble key={open} frame={frame} onClose={() => setOpen(0)}>
         <div className={look.says}>
-          <b>버전업 예약됨</b>
-          <p>{waits.length && waits.every(({ id }) => id.startsWith("백업 중")) ? "백업이 끝나면 시작" : "모두 끝나면 시작"}</p>
-          {waits.length > 0 && <ul>{waits.map(({ id, what, name, share }) => <li key={id}><span>{what}</span><b>{name}</b>{pc && <span>[<bdi>{pc}</bdi>]</span>}<em>{share}%</em></li>)}</ul>}
+          <b>지금 버전업 못 함</b>
+          <ul>{rows.slice(0, 2).map(({ id, what, name, share }) => <li key={id}>
+            <span>{what}</span>{name && <b>{name}</b>}{pc && <bdi>[{pc}]</bdi>}{share !== undefined && <em>{share}%</em>}
+          </li>)}</ul>
+          {rows.length > 2 && <p>{`외 ${rows.length - 2}개`}</p>}
+          {booked && !active && waits.length > 0 && <p><span>버전업 예약됨</span> (<span>모두 끝나면 시작</span>)</p>}
         </div>
       </Bubble>}
       {(updating ? note : said) && <p className={styles.note} role="status">{updating ? note : said}</p>}

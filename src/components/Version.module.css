@@ -6,11 +6,13 @@
 button.booked.booked.booked { position: relative; background: color-mix(in srgb, var(--running) 16%, var(--panel)); box-shadow: inset 0 0 0 1.5px var(--running); color: var(--running); }
 button.booked.booked.booked:hover { background: color-mix(in srgb, var(--running) 26%, var(--panel)); }
 
-.says { display: grid; gap: 4px; min-width: 200px; }
+.says { display: grid; gap: 4px; min-width: min(200px, 70vw); max-height: calc(100dvh - 48px); overflow: auto; }
 .says > p { margin: 0; color: var(--soft); font-size: 0.84rem; }
-.says ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; }
-.says li { display: flex; align-items: baseline; gap: 6px; font-size: 0.84rem; }
-.says li b { min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
-.says li span { flex: none; color: var(--soft); }
-.says li span:first-child { color: var(--running); font-weight: 600; }
-.says li em { flex: none; min-width: 3ch; margin-inline-start: auto; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+.says ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.says li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 0.84rem; overflow-wrap: anywhere; }
+.says li b { color: var(--ink); }
+.says li em { margin-inline-start: auto; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  :global([popover]):has(> .says) { animation: away 0.3s 2s forwards; }
+  @keyframes away { to { opacity: 0; } }
+}

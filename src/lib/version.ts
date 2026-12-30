@@ -119,15 +119,21 @@ export async function version(now = false): Promise<VersionView> {
   return { every: pace, ...(await shared.version.value), started: shared.started, failed: last?.ok === false ? last.message ?? "" : null };
 }
 
+export function updateBlock() {
+  if (process.env.BACKUP_RESTART !== "yes") return `${windows ? "start.bat" : "start.sh"}로 켠 프로그램에서만 버전업 가능`;
+  if (shared.updating) return shared.versioning ? "이미 버전업 중" : "대시보드 중지 중";
+}
+
 export function canUpdate() {
-  if (process.env.BACKUP_RESTART !== "yes") throw new Error(`${windows ? "start.bat" : "start.sh"}로 켠 프로그램에서만 버전업 가능`);
-  if (shared.updating) throw new Error("이미 버전업 중");
+  const reason = updateBlock();
+  if (reason) throw new Error(reason);
 }
 
 // Takes the new code, then ends the program; run.mjs builds it and starts again. `busy`: something runs that must not be cut off. `last`: what is written down before the end. `booked`: nobody is there to be told why it failed.
 export async function update(busy: () => Promise<boolean>, last: () => Promise<unknown>, booked = false) {
   canUpdate();
-  shared.updating = shared.versioning = true; // nothing begins from here on
+  shared.versioning = { by: actor() };
+  shared.updating = true; // nothing begins from here on
   const own: Update = { from: "", at: new Date().toISOString(), by: actor(), was: (await running)?.number };
   try {
     if (await busy()) throw new Error("백업 중에는 버전업 불가. 끝난 뒤 가능");
@@ -150,7 +156,8 @@ export async function update(busy: () => Promise<boolean>, last: () => Promise<u
     log(`update: ${from.slice(0, 7)} → ${(await git("rev-parse", "HEAD")).slice(0, 7)}, starting again`);
     setTimeout(() => process.exit(AGAIN), 500); // after the answer has reached the page
   } catch (e) {
-    shared.updating = shared.versioning = false;
+    shared.versioning = undefined;
+    shared.updating = false;
     fail("update failed", e);
     const { message } = e as Error;
     if (own.from || booked) await save((d) => kept(d, own, message)).catch(console.error);
