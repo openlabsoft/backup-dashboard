@@ -289,7 +289,7 @@ export default function Backups() {
         <div className={styles.top}>
           <Title dev={dev} busy={!!jobs?.some((j) => j.status === "running")} onPress={() => location.reload()} />
           <div className={look.home}><Machine name={pcName({})} className={look.here}><Sign of="pc" /><span data-keep>{pcName({}) || "\u00a0"}</span></Machine></div>
-          {jobs && <Activity jobs={jobs} acts={acts} />}
+          {jobs && <Activity jobs={jobs} acts={acts} pcName={pcName} />}
         </div>
         <Together notify={notify}>
           <Version busy={!!jobs?.some((j) => !j.pc && running(j.status))} updating={updating} onUpdating={setUpdating} />

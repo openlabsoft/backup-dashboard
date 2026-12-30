@@ -17,12 +17,12 @@ const PAST = FIXED.done; // of those that are done
 const MOST = FIXED.going; // of those that run or wait, before the rest are only three dots
 
 // How far one is, in percent. A trial goes by its steps alone.
-function percentOf(job: JobView, at: number) {
+export function percentOf(job: JobView, at: number) {
   if (job.status !== "running" || !job.progress) return 0;
   const list = steps(job), seen = outlook(list, job.progress, job.laps ?? null, at);
   return job.trying ? Math.floor((Math.max(0, seen.here) / list.length) * 100) : seen.percent;
 }
-function useClock(runs: boolean) {
+export function useClock(runs: boolean) {
   const [at, setAt] = useState(Date.now);
   useEffect(() => {
     if (!runs) return;

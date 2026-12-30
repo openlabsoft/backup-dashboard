@@ -51,7 +51,7 @@
 .chip span { padding: 1px 9px; }
 .chip span + span { padding-right: 10px; background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 650; }
 .note { pointer-events: none; position: absolute; z-index: 5; top: calc(100% + 4px); inset-inline-end: 0; width: max-content; max-width: 300px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--soft); font-size: 0.8rem; box-shadow: 0 6px 18px rgb(8 40 34 / 0.1); }
-.recent { position: relative; flex: 1 1 0; min-width: 0; }
+.recent { container: activity / inline-size; position: relative; flex: 1 1 0; min-width: 0; }
 .activity { display: flex; width: 100%; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 0.85rem; }
 .main button.activity { position: relative; isolation: isolate; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); color: var(--ink); font-weight: 400; text-align: left; }
 .main button.activity:disabled { opacity: 1; }
@@ -60,6 +60,31 @@
 .activity > span:first-of-type::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .activity b { flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
 .activity > span.lit:first-of-type { background: var(--live); color: var(--on-live); }
+.main button.activity[data-running] { border-color: color-mix(in srgb, var(--live) 58%, var(--line)); }
+.details, .identity, .reading { display: flex; align-items: center; min-width: 0; }
+.details { flex: 1; gap: 10px; }
+.identity { gap: 5px; max-width: 62%; }
+.activity .identity b { flex: 0 1 auto; max-width: none; }
+.identity > span { display: flex; min-width: 0; color: var(--soft); font-size: 0.94em; }
+.identity bdi { overflow: hidden; text-overflow: ellipsis; }
+.reading { flex: none; gap: 8px; color: var(--live); font-variant-numeric: tabular-nums; }
+.reading strong { min-width: 4.5ch; text-align: end; }
+.mini { composes: progress from "./Ring.module.css"; width: clamp(48px, 16cqi, 116px); height: 5px; }
+/* Keep the badge in charge of the line height, even with two lines of detail. */
+@container activity (width < 510px) {
+  .main button.activity[data-running] { gap: 7px; padding-inline-end: 10px; }
+  .details, .reading { height: 1.5em; flex-direction: column; justify-content: center; gap: 1px; font-size: 0.75rem; line-height: 1.16; }
+  .details { align-items: stretch; }
+  .details .what, .details .identity, .reading > * { flex: none; }
+  .identity { max-width: none; }
+  .reading { flex-direction: column-reverse; gap: 3px; }
+  .reading strong { text-align: center; }
+  .reading .mini { width: clamp(40px, 14cqi, 64px); height: 4px; }
+}
+@container activity (width < 320px) {
+  .activity > span.lit:first-of-type { padding-inline: 6px; gap: 3px; }
+  .details { font-size: 0.7rem; }
+}
 .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .when { flex: none; padding-left: 10px; border-left: 1px solid var(--line); color: var(--soft); }
 .fresh { animation: fresh 0.45s ease-out; }
