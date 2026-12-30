@@ -1,5 +1,15 @@
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.top > :first-child { flex: 1; }
+.top > :first-child { flex: 1 1 auto; } /* what does not fit beside the tabs goes below them */
+/* The tabs. Those that belong together stand close, with a line before the next ones; it is cut off where a line of tabs begins. */
+.top .views { gap: 4px 17px; overflow: hidden; }
+.views > span { position: relative; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.views > span::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -9px; width: 1px; background: var(--line); }
+.top .views button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; }
+.views button svg { flex: none; }
+[data-theme="retro"] .top .views { column-gap: 9px; }
+[data-theme="retro"] .views > span { gap: 0; }
+[data-theme="retro"] .views > span::before { inset-inline-start: -6px; }
+[data-theme="retro"] .top .views button { gap: 4px; padding-inline: 6px; }
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin-bottom: 20px; }
 .all .pc { display: grid; gap: 5px; min-width: 0; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 0.82rem; font-weight: 500; text-align: start; }
 .all .pc:hover { border-color: var(--field); }

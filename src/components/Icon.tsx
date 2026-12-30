@@ -57,6 +57,11 @@ const SIGNS = {
   queue: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2V12l3.2 2" /></>,
   tell: <><path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-7l-4.5 3.8V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z" /><path d="M12 7.8v3.6M12 14v.1" /></>,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />,
+  board: <><path d="M5.6 18.5a9 9 0 1 1 12.8 0" /><path d="m12 13 3.8-4.3M12 13v.1" /></>,
+  month: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14.5h3" /></>,
+  disk: <><path d="M3 14l2.9-8a2 2 0 0 1 1.9-1.3h8.4A2 2 0 0 1 18.1 6L21 14" /><rect x="3" y="13" width="18" height="6.5" rx="1.8" /><path d="M16.5 16.3h.1M7 16.3h4" /></>,
+  report: <><path d="M8.5 5H6.5A1.5 1.5 0 0 0 5 6.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V6.5A1.5 1.5 0 0 0 17.5 5h-2" /><path d="M8.5 3.5h7V7h-7zM8.5 13.5l2.5 2.5 4.5-4.8" /></>,
+  stats: <path d="M3.5 20.5h17M6.5 16.5v-4M12 16.5V5M17.5 16.5v-8" />,
 };
 
 // The small picture in front of the word on a button.

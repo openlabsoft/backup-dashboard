@@ -3,13 +3,13 @@ import styles from "./Sift.module.css";
 
 // How much room it takes among the tabs: with its name; only its picture; or that, and the tabs closer together.
 type Fit = "full" | "small" | "tight";
-const GAP = 4, SMALL = 42, NARROW = 8; // px; NARROW: beside the name of a tab when they are closer together. The same as in the styles
+const SMALL = 42, NARROW = 8; // px; NARROW: beside the name of a tab when they are closer together. The same as in the styles
 
 // How many lines boxes of these widths need, one after the other.
-function linesOf(widths: number[], room: number) {
+function linesOf(widths: number[], room: number, gap: number) {
   let lines = 1, at = 0;
   for (const width of widths) {
-    if (at && at + GAP + width > room) { lines++; at = width; } else at += (at ? GAP : 0) + width;
+    if (at && at + gap + width > room) { lines++; at = width; } else at += (at ? gap : 0) + width;
   }
   return lines;
 }
@@ -24,17 +24,17 @@ export default function Sift({ on, tabs, away, onChange }: { on: boolean; tabs?:
     if (!tabs) return;
     const row = frame.current!.parentElement!;
     const look = () => {
-      const all = [...row.querySelectorAll<HTMLElement>(":scope > button")], tight = frame.current!.dataset.fit === "tight";
+      const all = [...row.querySelectorAll<HTMLElement>(":scope > span")], tight = frame.current!.dataset.fit === "tight";
       if (!all.length) return;
-      if (!tight) spare.current = Math.max(0, 2 * (parseFloat(getComputedStyle(all[0]).paddingInlineStart) - NARROW));
-      const pad = getComputedStyle(row), room = row.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
-      const wide = all.map((one) => one.getBoundingClientRect().width + (tight ? spare.current : 0)), least = linesOf(wide, room);
+      if (!tight) spare.current = Math.max(0, 2 * (parseFloat(getComputedStyle(all[0].firstElementChild!).paddingInlineStart) - NARROW));
+      const pad = getComputedStyle(row), gap = parseFloat(pad.columnGap), room = row.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+      const saved = all.map((one) => one.childElementCount * spare.current), wide = all.map((one, i) => one.getBoundingClientRect().width + (tight ? saved[i] : 0)), least = linesOf(wide, room, gap);
       const full = Math.ceil(word.current!.getBoundingClientRect().width) + 74; // the box, the picture and what is around them
-      setFit(linesOf([...wide, full], room) <= least ? "full" : linesOf([...wide, SMALL], room) <= least ? "small" : linesOf([...wide.map((w) => w - spare.current), SMALL], room) <= least ? "tight" : "small");
+      setFit(linesOf([...wide, full], room, gap) <= least ? "full" : linesOf([...wide, SMALL], room, gap) <= least ? "small" : linesOf([...wide.map((w, i) => w - saved[i]), SMALL], room, gap) <= least ? "tight" : "small");
     };
     look();
     const seen = new ResizeObserver(look);
-    for (const one of [row, word.current!, ...row.querySelectorAll(":scope > button")]) seen.observe(one);
+    for (const one of [row, word.current!, ...row.querySelectorAll(":scope > span")]) seen.observe(one);
     return () => seen.disconnect();
   }, [tabs]);
   return (

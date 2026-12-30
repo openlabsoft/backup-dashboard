@@ -16,4 +16,4 @@
 .sift.sift[data-tabs]:not([data-fit="full"]) svg { width: 18px; height: 18px; }
 .sift.sift.sift[data-tabs]:not([data-fit="full"]):has(:checked) { background: var(--accent); }
 .sift.sift[data-tabs]:not([data-fit="full"]):has(:checked) svg { color: var(--on-accent); fill: currentColor; }
-:has(> .sift.sift.sift[data-fit="tight"]) > button { padding-inline: 8px; }
+:has(> .sift.sift.sift[data-fit="tight"]) > span > button { padding-inline: 8px; }

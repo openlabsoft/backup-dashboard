@@ -17,7 +17,14 @@ import Steady from "./Steady";
 const VIEW = "backup-pc-view";
 const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
-const VIEWS = [["board", "상황판"], ["daily", "일일 보고서"], ["all", "백업 목록"], ["month", "월별 계획 보기"], ["drills", "복원 훈련"], ["disks", "디스크 관리"], ["stats", "통계"], ["logs", "기록"]] as const;
+// In the order they are shown, each with its picture. Those that belong together stand in one part.
+const PARTS = [
+  [["all", "백업 목록", "cards"], ["board", "상황판", "board"]],
+  [["month", "월별 계획", "month"], ["drills", "복원 훈련", "restore"]],
+  [["disks", "디스크 관리", "disk"]],
+  [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
+] as const;
+const VIEWS = PARTS.flat();
 export type View = (typeof VIEWS)[number][0];
 const MAKING: View[] = []; // not finished: only in developer mode
 
@@ -41,7 +48,7 @@ export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin"
 export function Tabs({ pcs: { bosses }, view, dev, onView, sift }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; sift?: React.ReactNode }) {
   return (
     <div className={look.top}>
-      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => canView(id, dev)).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}{sift}</div>
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}><Sign of={sign} />{name}</button>)}</span>)}{sift}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );
