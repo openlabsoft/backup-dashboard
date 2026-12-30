@@ -39,11 +39,6 @@
 .ghost { position: fixed; z-index: 60; top: 0; left: 0; pointer-events: none; translate: -300px 0; }
 .ghost svg { margin: -34px 0 0 -26px; filter: drop-shadow(0 8px 10px color-mix(in srgb, var(--ink) 35%, transparent)); rotate: -8deg; }
 .ghost span { position: absolute; top: 28px; left: 0; padding: 4px 11px; border-radius: 99px; background: var(--ink); color: var(--solid); font-size: 0.8rem; font-weight: 700; white-space: nowrap; translate: -50% 0; }
-.dock { position: fixed; z-index: 55; bottom: 16px; left: 50%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; max-width: min(1000px, calc(100vw - 24px)); padding: 12px 16px; border: 1.5px solid var(--accent); border-radius: 18px; background: var(--solid); box-shadow: 0 12px 34px color-mix(in srgb, var(--ink) 32%, transparent); color: var(--ink); font-size: 0.9rem; translate: -50% 0; }
-.dock b { color: var(--accent-strong); font-size: 0.86rem; }
-.dock small { color: var(--soft); font-weight: 600; }
-.dock span { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 18px; border: 2px dashed color-mix(in srgb, var(--accent) 60%, var(--line)); border-radius: 13px; font-weight: 700; }
-.dock span[data-drop="over"] { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, var(--solid)); }
 
 .stack { display: grid; gap: var(--apart); grid-template-columns: minmax(0, 1fr); }
 .group + .group { margin-top: var(--apart); }

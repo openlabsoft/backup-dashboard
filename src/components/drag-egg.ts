@@ -28,7 +28,7 @@ export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<H
       };
       const follow = () => {
         const { innerHeight: height } = window, by = at.y < EDGE ? at.y - EDGE : at.y > height - EDGE ? at.y - height + EDGE : 0;
-        if (by && !document.elementFromPoint(at.x, at.y)?.closest("[data-dock]")) window.scrollBy(0, Math.max(-1, Math.min(1, by / EDGE)) * FAST);
+        if (by) window.scrollBy(0, Math.max(-1, Math.min(1, by / EDGE)) * FAST);
         look();
         picture = requestAnimationFrame(follow);
       };
@@ -58,7 +58,7 @@ export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<H
         }
         const target = held && look(), store = over;
         stop();
-        if (target && store) now.current.onDrop(id, store, target);
+        if (target && store && box.contains(target)) now.current.onDrop(id, store, target);
       };
       const key = (e: KeyboardEvent) => { if (e.key === "Escape" && held) { e.preventDefault(); e.stopPropagation(); stop(); } };
       const all = [["pointermove", move], ["pointerup", up], ["pointercancel", stop], ["blur", (e: Event) => { if (e.target === window) stop(); }], ["keydown", key]] as const;
