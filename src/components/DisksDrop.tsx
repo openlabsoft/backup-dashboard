@@ -15,9 +15,9 @@ const POLL = 500;
 
 // Asks once more before one kept backup is deleted, and where.
 // `at`: all the places it is at, to choose from; without them it is only asked whether it goes from the others too.
-type At = { file: KeptView; name: string };
+type At = { file: KeptView; name: string; pc?: string }; // pc: where it is, when that is not `on`
 export default function DisksDrop({ file: first, spot, at: spots, type, card, on, onDone, onClose }: { file: KeptView; spot?: SpotView; at?: At[]; type: JobType; card: string; on: string; onDone: () => void; onClose: () => void }) {
-  const [file, setFile] = useState(first);
+  const [file, setFile] = useState(first), pcOf = (one: KeptView) => (spots?.find((s) => s.file === one)?.pc ?? on);
   const [every, setEvery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,10 +27,10 @@ export default function DisksDrop({ file: first, spot, at: spots, type, card, on
     setError("");
     setBusy(true);
     try {
-      let task = await ask<TaskView>(at(on, "/api/disks/drop"), "POST", { id: file.job, place: file.place, name: file.name, every });
+      let task = await ask<TaskView>(at(pcOf(file), "/api/disks/drop"), "POST", { id: file.job, place: file.place, name: file.name, every });
       while (!task.over) {
         await new Promise((done) => setTimeout(done, POLL));
-        task = await ask<TaskView>(at(on, `/api/disks/task/${task.id}`));
+        task = await ask<TaskView>(at(pcOf(file), `/api/disks/task/${task.id}`));
       }
       onDone();
       const [row] = task.rows;

@@ -15,7 +15,7 @@ import { Depots, isCopy } from "./depots";
 import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
-import { buttonState } from "./explain";
+import { buttonState, explain } from "./explain";
 import { EggDetails } from "./Eggs";
 import { calledIn, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
@@ -49,7 +49,7 @@ const DRILL = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 
 const sumOf = (eggs: Egg[]) => eggs.reduce((all, egg) => all + egg.spots.reduce((sum, s) => sum + (s.file.bytes ?? 0), 0), 0);
 const sizeOf = (egg: Egg) => egg.size ?? undefined;
-const whole = (s: Spot, job: JobView) => (s.drive ? [s.dir, s.file.name].filter(Boolean).join("/") : `${s.dir.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${s.file.name}`);
+const whole = (s: Spot) => (s.drive ? [s.dir, s.file.name].filter(Boolean).join("/") : `${s.dir.replace(/[\\/]$/, "")}${systemOf({ pc: s.pc || undefined }) === "windows" ? "\\" : "/"}${s.file.name}`);
 // One of each for all eggs: to make them takes far longer than to use them.
 const made = new Map<string, Intl.DateTimeFormat>();
 const formOf = (name: string, how: Intl.DateTimeFormatOptions) => { let form = made.get(name); if (!form) made.set(name, form = new Intl.DateTimeFormat(language, how)); return form; };
@@ -88,11 +88,11 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const [popup, setPopup] = useState(false);
   const { spots, main } = egg, size = sizeOf(egg), job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
-  const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
+  const canOpen = (s: Spot) => !s.drive && s.pc === (job.pc ?? "") && opens(job) && may("edit");
   const show = async (s: Spot) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return setSaid((await copy(whole(s, job))) ? "주소 복사 완료" : "주소를 복사하지 못함");
-    setSaid((await check({ value: whole(s, job), use: s.file.name.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
+    if (!canOpen(s)) return setSaid((await copy(whole(s))) ? "주소 복사 완료" : "주소를 복사하지 못함");
+    setSaid((await check({ value: whole(s), use: s.file.name.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   };
   const fetchIt = async () => {
     setSaid("내려받기 준비 중");
@@ -121,7 +121,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
     ["백업 날짜", egg.at && time(egg.at)],
     ["용량", size === undefined ? "" : bytes(size)],
     ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
-    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} (${web(s) || canOpen(s) ? "열기" : "주소 복사"})`} onClick={() => void show(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
+    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s)} (${web(s) || canOpen(s) ? "열기" : "주소 복사"})`} onClick={() => void show(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
     ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
   return (
@@ -147,7 +147,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         <p role="status">{said || NONE}</p>
       </div>
       </div></Fold>
-      {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
+      {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 || free[0].pc !== (job.pc ?? "") ? spots.map((s) => ({ file: s.file, pc: s.pc, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
     </section>
   );
 }
@@ -158,7 +158,7 @@ function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg;
   const spots = egg.spots.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
     return { id: s.id, form: s.form, drive: s.drive, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
-      web, dest: s.drive ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s, job)) };
+      web, dest: s.drive || s.pc !== (job.pc ?? "") ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s)) };
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   return (
@@ -264,9 +264,9 @@ function byStore(rows: TimelineRow[], selected: (spot: Spot, job: JobView) => bo
 }
 
 export default function Files({ management, tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
-  const { shelves, loaded, problems, again, checked } = useFiles(list, jobs);
+  const { shelves, loaded, problems, again, checked, ships } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
-  const [carried, setCarried] = useState<{ egg: Egg; way: Way | ""; to?: string } | null>(null); // is being copied or moved
+  const [carried, setCarried] = useState<{ egg: Egg; way: Way | ""; to?: string; there?: string } | null>(null); // is being copied or moved
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
   useEffect(() => {
     if (filtering) return;
@@ -280,8 +280,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
-  const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${job.pc ?? ""} ${s.spot.id}`);
-  const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join("\u2002") : [s.spot.name, pcOf?.(job)].filter(Boolean).join("\u2002")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
+  const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${s.pc} ${s.spot.id}`);
+  const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join("\u2002") : [s.spot.name, pcOf?.({ pc: s.pc })].filter(Boolean).join("\u2002")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
   const place = several && placed.some(([id]) => id === where) ? where : "", within = PERIODS.find(([id]) => several && id === period) ?? PERIODS[0];
   const showCount = typed === looked && words.length > 0;
   const looks = words.length > 0 || !!place || !!within[0];
@@ -331,7 +331,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
-  const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
+  const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const live = new Map(jobs.map((job) => [job.id, job]));
   const detail = (one: Egg) => {
     const open = closed.all === closed.but.has(one.id);
@@ -347,19 +347,30 @@ export default function Files({ management, tools, summary, filtering, filterPan
         picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(id)} onOpen={turn} onPick={pick} onGone={again} onCarry={carry} />
     ))}</ul>
   );
-  // Only to a copy store, on the same PC.
+  // To every copy store, also one of another PC or in a cloud.
   const ghost = useRef<HTMLDivElement>(null);
   const eggOf = (id: string) => [...visible, ...below].flatMap((row) => row.eggs).find((egg) => egg.id === id);
+  // An older version neither sends nor takes. Those that are only drawn have nothing to send.
+  const cannot = (pc: PcView, from: string, cloud: boolean) => (!pc.online ? "연결 끊김" : pc.id === from && !cloud ? "" : [pc.id, from].some((id) => id.startsWith("virtual-")) ? "가상 PC에서는 안 됨" : ships.has(pc.id) && ships.has(from) ? "" : "프로그램 버전업 필요");
   const refuses = (egg: Egg, id: string) => {
     const to = registered.find((one) => one.id === id);
     if (!to || !isCopy(to.store)) return "복사 저장소에만 놓을 수 있음";
     if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
-    return to.pc.id !== egg.spots[0].pc ? "같은 PC의 복사 저장소에만 놓을 수 있음" : to.group ? "" : "조회 불가";
+    return egg.spots.map((s) => cannot(to.pc, s.pc, !!to.store.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || to.store.lacks || (to.group ? "" : "조회 불가");
   };
   const drags = may("edit") && registered.some(({ store }) => isCopy(store));
   const drag = useDrag(frame, ghost, drags, (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store) => {
     const egg = eggOf(id);
-    if (egg && !refuses(egg, store)) { setPicked(""); setCarried({ egg, way: "", to: registered.find((one) => one.id === store)!.store.id }); }
+    if (!egg) return;
+    const reason = refuses(egg, store);
+    if (reason) {
+      const target = frame.current?.querySelector<HTMLElement>(`[data-store="${CSS.escape(store)}"]`);
+      if (target) explain(target, reason);
+      return;
+    }
+    const target = registered.find((one) => one.id === store)!;
+    setPicked("");
+    setCarried({ egg, way: "", to: target.store.id, there: target.pc.id });
   });
   const dragged = drag ? eggOf(drag.id) : undefined, takers = dragged ? registered.filter(({ id }) => !refuses(dragged, id)) : [];
   const dropOf = (id: string) => (!dragged || !drag ? undefined : refuses(dragged, id) ? "no" : drag.over === id ? "over" : "yes");
@@ -437,7 +448,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
       </>}
       {dragged && drag && createPortal(<>
         <div ref={ghost} className={styles.ghost}><OneEgg egg={dragged} wide={52} big />{drag.over && refuses(dragged, drag.over) && <span>{refuses(dragged, drag.over)}</span>}</div>
-        <div className={styles.dock} data-dock="yes"><b>복사 저장소</b>{takers.length ? takers.map(({ id, store }) => <span key={id} data-store={id} data-drop={drag.over === id ? "over" : "yes"}><Mark drive={store.drive} size={18} />{store.title}</span>) : <small>놓을 수 있는 저장소 없음</small>}</div>
+        <div className={styles.dock} data-dock="yes"><b>복사 저장소</b>{takers.length ? takers.map(({ id, store, pc }) => <span key={id} data-store={id} data-drop={drag.over === id ? "over" : "yes"}><Mark drive={store.drive} size={18} />{store.title}{several && <small>{pc.name}</small>}</span>) : <small>놓을 수 있는 저장소 없음</small>}</div>
       </>, document.body)}
       {carried && <Carry {...carried} live={live.get(carried.egg.job.id)} pc={pcOf?.(carried.egg.job)} onDone={again} onClose={() => setCarried(null)} />}
     </section>

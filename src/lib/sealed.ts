@@ -25,13 +25,16 @@ export function seal(socket: WebSocket, side: "asks" | "answers", key: string): 
       line.on("error", () => socket.terminate());
       const waiting: Record<string, unknown>[] = []; // until somebody listens
       let heard = (news: Record<string, unknown>): void => { waiting.push(news); };
-      let rest = "";
+      let rest: string[] = [], long = 0; // what has come of a message so far. A long one comes in hundreds of parts: put together once, not with every part
       line.setEncoding("utf8");
       // One message on each line: JSON has no line breaks of its own.
       line.on("data", (part: string) => {
-        const all = (rest + part).split("\n");
-        rest = all.pop()!;
-        if (rest.length > LONGEST) return socket.terminate();
+        long += part.length;
+        if (!part.includes("\n")) { rest.push(part); return long > LONGEST ? void socket.terminate() : undefined; }
+        const all = (rest.join("") + part).split("\n"), last = all.pop()!;
+        rest = [last];
+        long = last.length;
+        if (long > LONGEST) return void socket.terminate();
         for (const one of all) {
           try { heard(JSON.parse(one) as Record<string, unknown>); } catch (e) { console.error("message between PCs", e); }
         }

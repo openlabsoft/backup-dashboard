@@ -2,13 +2,12 @@ import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
-import { Readable } from "node:stream";
 import { always, Cancelled, check, commit, count, signal, sleep } from "./cancel";
 import { NoSpace } from "./exec";
 import { accessToken, connection, DRIVE, forget, Refused, testDriveFolder } from "./google";
 import { hash } from "./gitea";
 import type { Job, StepId } from "./types";
-import { LONG } from "./s3";
+import { LONG, onward } from "./s3";
 import { driveFolderId } from "./validate";
 
 export const FILES = `${DRIVE}/files`;
@@ -121,7 +120,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
 }
 
 // Past the trash. Only called for files that carry this backup's tag.
-export const openFile = async (job: Job, id: string) => Readable.fromWeb((await patiently(() => ask(job, `${FILES}/${id}?alt=media&supportsAllDrives=true`, {}, LONG))).body as never);
+export const openFile = async (job: Job, id: string, from = 0) => onward(await patiently(() => ask(job, `${FILES}/${id}?alt=media&supportsAllDrives=true`, from ? { headers: { range: `bytes=${from}-` } } : {}, LONG)), from);
 export const remove = (job: Job, id: string) =>
   patiently(() => ask(job, `${FILES}/${id}?supportsAllDrives=true`, { method: "DELETE" })).catch((e) => {
     if (!(e instanceof Denied && e.status === 404)) throw e;

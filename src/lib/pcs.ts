@@ -20,9 +20,9 @@ import { version } from "./version";
 // The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for. It also makes the connection private: see sealed.ts.
 export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string; disconnectedAt?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
-type State = { jobs?: JobView[]; trash?: TrashView[]; limits?: Limits; depots?: DepotView[] };
+type State = { ships?: boolean; jobs?: JobView[]; trash?: TrashView[]; limits?: Limits; depots?: DepotView[] };
 type Hello = { v: number; id: string; secret: string; name: string; system: System };
-type Order = { do: number; method: string; url: string; level: Level; by?: string; body?: unknown };
+type Order = { parcel?: boolean; do: number; method: string; url: string; level: Level; by?: string; body?: unknown };
 
 const WAY = 2; // how the two talk; another number does not understand this one
 const HEAD = "backup-dashboard-pc:";
@@ -225,10 +225,10 @@ export function together(known: Known | undefined, own: { jobs: JobView[]; trash
 }
 
 // Does something on another PC in the name of a member here, who may do as much there as here.
-export function through(id: string, level: Level, method: string, url: string, body: unknown): Promise<{ status: number; body: unknown }> {
+export function through(id: string, level: Level, method: string, url: string, body: unknown, parcel = false): Promise<{ status: number; body: unknown }> {
   const line = lines.get(id);
   if (!line) return Promise.reject(new Error("PC와 연결이 끊김"));
-  const order: Order = { do: ++orders, method, url, level, by: actor(), ...(body !== undefined && { body }) };
+  const order: Order = { parcel, do: ++orders, method, url, level, by: actor(), ...(body !== undefined && { body }) };
   return new Promise<{ status: number; body: unknown }>((done, no) => {
     const timer = setTimeout(() => { line.waits.delete(order.do); no(new Error("PC가 응답하지 않음")); }, PATIENCE);
     line.waits.set(order.do, { done: (answer) => { clearTimeout(timer); done(answer); }, no: (e) => { clearTimeout(timer); no(e); } });
@@ -304,10 +304,10 @@ function sum(jobs: JobView[] = []) {
 }
 
 // How all of them stand, this one first.
-export const hereView = (own: JobView[] | undefined): PcView => ({ id: "", name: os.hostname(), system, online: true, version: null, limits: { ...limitsNow() }, ...sum(own) });
+export const hereView = (own: JobView[] | undefined): PcView => ({ id: "", name: os.hostname(), system, ships: true, online: true, version: null, limits: { ...limitsNow() }, ...sum(own) });
 export function farView({ id, name, system: kind, disconnectedAt }: Pick<Known["list"][number], "id" | "name" | "system" | "disconnectedAt">): PcView {
   const online = lines.has(id), at = pending.has(id) ? pending.get(id) : disconnectedAt;
-  return { id, name, system: kind, online, ...(!online && at && { disconnectedAt: at }), version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) };
+  return { id, name, system: kind, online, ...(!online && at && { disconnectedAt: at }), ships: states.get(id)?.ships, version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) };
 }
 export const bossesView = (bosses: Boss[] = []): PcsView["bosses"] => bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line }));
 export const pcsView = (known: Known | undefined, bosses: Boss[] | undefined, own: JobView[] | undefined): PcsView => ({ list: [hereView(own), ...(known?.list ?? []).map(farView)], bosses: bossesView(bosses) });
@@ -334,7 +334,7 @@ export const wanted = () => [...links.values()].some(due);
 export async function report({ jobs, trash, depots }: State) {
   if (!jobs) return;
   const number = await version(false).then((v) => v.number, () => null);
-  const news = { state: { jobs, trash, depots, limits: limitsNow() }, version: number, page: { port: Number(process.env.PORT), open: isOpen() } satisfies Page };
+  const news = { state: { ships: true, jobs, trash, depots, limits: limitsNow() }, version: number, page: { port: Number(process.env.PORT), open: isOpen() } satisfies Page };
   const text = JSON.stringify(news);
   // As it is now, once and for all: some of it goes on changing while a backup runs.
   const kept = JSON.parse(text) as typeof news & { state: { jobs: JobView[] } };
@@ -361,14 +361,16 @@ export async function report({ jobs, trash, depots }: State) {
 }
 
 // What may be asked from there: what belongs to the backups, the room they take their restore drills and the records of what was done. Not the log, the members, the keys, where notices go or how the dashboard is reached.
-const MAY = /^\/api\/(jobs|check|disks|drills|logs|depots)(\/|$)/;
-async function obey(line: Sealed, { do: did, method, url, level, by, body }: Order) {
+const MAY = /^\/api\/(jobs|check|disks|drills|logs|depots|ship)(\/|$)/;
+async function obey(line: Sealed, { do: did, method, url, level, by, body, parcel }: Order) {
   const answer = (status: number, body: unknown) => line.say({ did, status, body });
   try {
     const base = `http://127.0.0.1:${process.env.PORT}`;
     const to = new URL(url, base); // as it will really be asked for
     const path = decodeURIComponent(to.pathname).toLowerCase().replace(/\/+$/, "");
     if (to.origin !== base || !MAY.test(path) || path.includes("..") || path.includes("//")) return answer(403, { error: "다른 PC에서는 사용 불가" });
+    // Only the hub's transfer loop may exchange pieces. A forwarded browser request cannot start a second hop.
+    if (path.startsWith("/api/ship") && (!parcel || method !== "POST" || !/^\/api\/ship\/(offer|names|read|close|leave|accept|list|write|finish|step|abort)$/.test(path))) return answer(403, { error: "권한 없음" });
     const look = method === "GET" || method === "HEAD";
     // Through the same door as everybody else: the level is looked at there.
     const r = await fetch(to, { method, headers: { ...INSIDE, "x-backup-level": level, "x-backup-by": encodeURIComponent(String(by ?? "")), "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });

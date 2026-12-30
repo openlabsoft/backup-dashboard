@@ -47,6 +47,10 @@ export default function Fixed() {
       ["다른 PC 연결 끊김 알림", span(F.pcGone)],
       ["구글 연결 끊김 예고", `${span(F.cutSoon)} 전`],
     ]],
+    ["백업 파일 보내기", [
+      ["연결 끊긴 뒤 대기", span(F.ship)],
+      ["받다 만 파일 삭제", span(F.shipLeft)],
+    ]],
     ["용량", [
       ["필요한 용량에 더하는 여유", share(F.spare)],
       ["같은 디스크나 계정에 저장하는 백업", "필요한 용량을 합쳐서 계산. 자동 백업이 꺼진 것은 제외"],

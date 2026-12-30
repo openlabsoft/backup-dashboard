@@ -1,3 +1,4 @@
+import { shipping } from "./ship";
 import { actor, as } from "./actor";
 import { deleting } from "./disks";
 import { drilling, drillsLeft } from "./drill";
@@ -10,7 +11,7 @@ import { canUpdate, update, version } from "./version";
 const LOOK = 1000; // ms between two looks at whether everything has ended
 
 // A backup, a trial, a restore drill, copying or deleting. Not a backup that only waits.
-const runs = () => [...shared.active].some((id) => shared.runs.get(id)?.begun !== false) || drilling() || deleting();
+const runs = () => [...shared.active].some((id) => shared.runs.get(id)?.begun !== false) || drilling() || deleting() || shipping();
 // A service that a backup switched off would stay off.
 const busy = async () => runs() || Object.values((await read()).state).some((s) => s.stoppedService) || runs();
 

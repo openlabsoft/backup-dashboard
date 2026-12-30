@@ -46,6 +46,7 @@ async function main() {
       const who = member(req);
       if (!who) return void res.status(401).json({ error: "로그인 필요" });
       if (!atLeast(who, needs(req.method, api))) return void res.status(403).json({ error: "권한 없음" });
+      if (api.startsWith("/api/ship/") && who.id && !/^\/api\/ship\/(copy|move|stop|state\/[\w-]+)$/.test(api)) return void res.status(403).json({ error: "권한 없음" });
       by = who.name;
     }
     if (!here) {

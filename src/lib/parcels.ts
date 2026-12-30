@@ -1,0 +1,420 @@
+import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Readable } from "node:stream";
+import os from "node:os";
+import { dropUnfinished as unsent, list, place, saveZipToBucket } from "./bucket";
+import { saveFolderToBucket } from "./bucket-folder";
+import { always, check, newRun, type Run, within } from "./cancel";
+import { titled } from "./depot-place";
+import { leave as leaveHere, pickUp } from "./disks";
+import { locate, type Bit } from "./download";
+import { dropUnfinished as unsentDrive, saveToDrive } from "./drive";
+import { roomIn, saveFolderToDrive } from "./drive-folder";
+import { FIXED } from "./fixed";
+import { addGuest, cloudJob, dropGuest, freeIn, GUEST, locateGuest, pathOf, removeUpload, rootOf } from "./guests";
+import { log, mask } from "./log";
+import { folderFor } from "./places";
+import { fold, windows } from "./platform";
+import { lookAgain } from "./room";
+import { cloudName, gb } from "./steps";
+import { dataDir, read, shared, tempHome } from "./store";
+import type { Guest, JobType } from "./types";
+import { driveFolderId, lacking } from "./validate";
+
+// One backup file on its way out of this PC, or into a copy store of it. Who asks for the pieces and hands them over is ship.ts, on this PC or on the one that looks after it: nothing is sent from here by itself.
+// All files of a backup are taken as one long row of bytes, in the order of their list. A piece is a stretch of it, and one that is lost on the way is simply asked for again.
+export const PIECE = 2 * 1024 * 1024; // as text it still goes into one message between two PCs
+export const PAGE = 256; // names in one message
+export type Name = [at: string, size: number]; // size: -1 for a folder that is empty
+export type Offer = { pass: string; name: string; folder: boolean; count: number; bytes: number; made?: string; job: { id: string; name: string; type: JobType; pc: string } };
+export type Accept = Omit<Offer, "pass"> & { depot: string };
+// Backups come first: no piece is read or written while one runs or waits here.
+export const busy = () => [...shared.runs.values()].some((run) => run.begun || !shared.reserved);
+const WAIT = { wait: true as const };
+
+// ---- Out of here
+
+type Out = Offer & { moving: boolean; from: string; files: (Name & { length: 2 })[]; starts: number[]; bits: (Bit | undefined)[]; used: number; line: Promise<unknown>; stream?: { of: number; pos: number; it: AsyncIterator<Buffer>; from: Readable; rest: Buffer }; last?: { at: number; data: Buffer }; handle?: { of: number; file: fs.FileHandle } };
+const outs = new Map<string, Out>();
+const shut = async (one: Out) => { one.stream?.from.destroy(); one.stream = undefined; const { handle } = one; one.handle = undefined; await handle?.file.close().catch(() => {}); };
+const outOf = (pass: string) => { const one = outs.get(pass); if (!one) throw new Error(LOST); one.used = Date.now(); return one; };
+export const LOST = "보내던 백업 파일을 찾을 수 없음"; // this PC was started again: it can be offered once more
+
+export async function offer({ job: id, from, name }: { job: string; from: string; name: string }, gone: boolean): Promise<Offer> {
+  if (shared.active.has(id)) throw new Error("백업 중. 끝난 뒤 가능");
+  const its = from.startsWith(GUEST) ? await locateGuest(from).then(({ one, found }) => ({ job: one.job, made: one.made, found })) : await pickUp(id, from, name, gone);
+  const { found, made } = its;
+  if (its.job.id !== id || !found || found.name !== name) throw new Error("백업 파일이 저장 위치에 없음");
+  // One file, maybe in parts: they become one again.
+  const all = found.folder ? found.files.filter(({ name }) => name && name !== "/").sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : [];
+  const files = found.folder ? all.map(({ name: at, bit }): Name => [at.replace(/\\/g, "/").replace(/\/$/, ""), bit ? bit.size : -1]) : found.files.flatMap(({ bit }) => (bit ? [["", bit.size] as Name] : []));
+  const bits = found.folder ? all.map(({ bit }) => bit) : found.files.flatMap(({ bit }) => bit ?? []);
+  let bytes = 0;
+  const starts = files.map(([, size]) => { const at = bytes; bytes += Math.max(0, size); return at; });
+  const pass = randomUUID();
+  const out: Out = { moving: gone, pass, name, folder: found.folder, count: files.length, bytes, made, job: { id: its.job.id, name: its.job.name, type: its.job.type, pc: "pc" in its.job && from.startsWith(GUEST) ? String(its.job.pc) : os.hostname() }, from, files, starts, bits, used: Date.now(), line: Promise.resolve() };
+  outs.set(pass, out);
+  return told(out);
+}
+const told = ({ pass, name, folder, count, bytes, made, job }: Out): Offer => ({ pass, name, folder, count, bytes, made, job });
+export const namesOf = (pass: string, from: number) => ({ files: outOf(pass).files.slice(from, from + PAGE) });
+
+// Which file a byte is in.
+function fileAt(starts: number[], files: Name[], at: number) {
+  let low = 0, high = starts.length - 1;
+  while (low < high) { const mid = (low + high + 1) >> 1; if (starts[mid] <= at) low = mid; else high = mid - 1; }
+  while (low < files.length && starts[low] + Math.max(0, files[low][1]) <= at) low++;
+  return low;
+}
+
+async function some(one: Out, of: number, from: number, most: number): Promise<Buffer> {
+  const bit = one.bits[of]!;
+  if (bit.at) {
+    if (one.handle?.of !== of) { await shut(one); one.handle = { of, file: await fs.open(bit.at, "r") }; }
+    const data = Buffer.allocUnsafe(most), { bytesRead } = await one.handle.file.read(data, 0, most, from);
+    return data.subarray(0, bytesRead);
+  }
+  // From a cloud it comes one byte after the other: the same answer goes on as long as nothing is asked for twice.
+  if (!one.stream || one.stream.of !== of || one.stream.pos !== from) {
+    await shut(one);
+    const stream = await bit.open(from);
+    one.stream = { of, pos: from, from: stream, it: (stream as AsyncIterable<Buffer>)[Symbol.asyncIterator](), rest: Buffer.alloc(0) };
+    stream.on("error", () => {});
+  }
+  const its = one.stream;
+  if (!its.rest.length) { const { value, done } = await its.it.next(); its.rest = done ? Buffer.alloc(0) : value; }
+  const data = its.rest.subarray(0, most);
+  its.rest = its.rest.subarray(data.length);
+  its.pos += data.length;
+  return data;
+}
+
+export function readPiece(pass: string, at: number): Promise<{ data: Buffer } | typeof WAIT> {
+  const one = outs.get(pass), next = one ? one.line.then(() => take(pass, at)) : take(pass, at); // one that was asked again waits for the first
+  if (one) one.line = next.catch(() => {});
+  return next;
+}
+async function take(pass: string, at: number): Promise<{ data: Buffer } | typeof WAIT> {
+  const one = outOf(pass);
+  if (!Number.isInteger(at) || at < 0 || at > one.bytes) throw new Error("잘못된 위치");
+  if (one.last?.at === at) return { data: one.last.data }; // the answer was lost
+  if (busy()) { await shut(one); return WAIT; }
+  const parts: Buffer[] = [], end = Math.min(one.bytes, at + PIECE);
+  try {
+    for (let now = at; now < end; ) {
+      const of = fileAt(one.starts, one.files, now), from = now - one.starts[of], left = Math.min(end - now, one.files[of][1] - from);
+      let data = await some(one, of, from, left).catch(async (e) => { if (one.bits[of]!.at) throw e; await shut(one); return some(one, of, from, left); }); // a line to a cloud that broke off is taken up again
+      if (!data.length && !one.bits[of]!.at) { await shut(one); data = await some(one, of, from, left); }
+      if (!data.length) throw new Error("백업 파일을 끝까지 읽지 못함");
+      parts.push(data);
+      now += data.length;
+    }
+  } catch (e) {
+    await shut(one);
+    throw e;
+  }
+  const data = Buffer.concat(parts);
+  one.last = { at, data };
+  return { data };
+}
+
+// The original goes, once the other side has compared all of it. By then a backup may have begun: then it is asked again.
+export async function leave({ pass, job, from, name }: { pass: string; job: string; from: string; name: string }): Promise<{ bytes: number } | typeof WAIT> {
+  if (busy() || shared.active.has(job)) return WAIT;
+  const one = outOf(pass);
+  if (!one.moving || one.job.id !== job || one.from !== from || one.name !== name) throw new Error("없는 백업 파일");
+  await closeOut(pass);
+  return { bytes: await (from.startsWith(GUEST) ? dropGuest(from) : leaveHere(job, from, name)) };
+}
+export async function closeOut(pass: string) { const one = outs.get(pass); outs.delete(pass); if (one) await shut(one); }
+
+// ---- Into here
+
+type Step = { step: "takes" | "checks" | "sends" | "done" | "failed"; share: number; why?: string };
+// What has to outlast a start of this program lies beside the settings, so that it can go on.
+type Slip = Accept & { pass: string; root: string; sub: string; address?: string; work: string; files: Name[]; quiet?: true };
+type In = Slip & { starts: number[]; used: number; now: Step; run?: Run; line: Promise<unknown>; handle?: { of: number; file: fs.FileHandle }; dirs: Set<string> };
+const ins = new Map<string, In>();
+const slips = path.join(dataDir, "parcels");
+const slipOf = (pass: string) => path.join(slips, `${pass}.json`);
+const PASS = /^[\da-f-]{36}$/;
+
+const startsOf = (files: Name[]) => { let sum = 0; return files.map(([, size]) => { const at = sum; sum += Math.max(0, size); return at; }); };
+const wake = (slip: Slip): In => ({ ...slip, starts: startsOf(slip.files), used: Date.now(), now: { step: "takes", share: 0 }, line: Promise.resolve(), dirs: new Set() });
+async function into(pass: string): Promise<In> {
+  if (!PASS.test(pass)) throw new Error("없는 전송");
+  const known = ins.get(pass);
+  if (known) { known.used = Date.now(); return known; }
+  const slip = await fs.readFile(slipOf(pass), "utf8").then((text) => JSON.parse(text) as Slip, () => null);
+  if (!slip) throw new Error("없는 전송");
+  const one = ins.get(pass) ?? wake(slip);
+  ins.set(pass, one);
+  return one;
+}
+const save = async ({ pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files }: In) => {
+  await fs.mkdir(slips, { recursive: true });
+  await fs.writeFile(`${slipOf(pass)}.tmp`, JSON.stringify({ pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files } satisfies Slip));
+  await fs.rename(`${slipOf(pass)}.tmp`, slipOf(pass));
+};
+
+const BAD = windows ? /[<>:"|?*\\\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i : /[\x00\\]/;
+// Never anywhere but below the folder it is for.
+function proper(at: string) {
+  const parts = at.split("/");
+  if (!at || at.length > 4000 || parts.some((p) => !p || p === "." || p === "..")) throw new Error(`올바르지 않은 파일 이름: ${at}`);
+  if (parts.some((p) => BAD.test(p))) throw new Error(`이 PC에서 쓸 수 없는 파일 이름: ${at}`);
+  return at;
+}
+const isText = (what: unknown, most = 300): what is string => typeof what === "string" && what.length > 0 && what.length <= most;
+
+// `quiet`: asked by ship.ts here, which tells of it itself.
+export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Promise<{ pass: string; cloud: boolean; title: string }> {
+  const { depot: id, name, folder, count, bytes, made, job } = body, { depots = [], guests = [] } = await read();
+  const depot = depots.find((d) => d.id === id && d.copy);
+  if (!depot) throw new Error("없는 복사 저장소");
+  if (lacking(depot)) throw new Error(`"${titled(depots, depot)}" 사용 불가. ${lacking(depot)}`);
+  if (!isText(name) || proper(name).includes("/") || !isText(job?.id, 60) || !/^[\w-]+$/.test(job.id) || !isText(job.name) || !isText(job.type, 30) || typeof job.pc !== "string" || !Number.isInteger(count) || count < 0 || !Number.isSafeInteger(bytes) || bytes < 0 || (made !== undefined && Number.isNaN(Date.parse(made)))) throw new Error("백업 파일 정보가 올바르지 않음");
+  const root = rootOf(depot), mine = guests.filter((g) => g.root === root), pass = randomUUID();
+  if (mine.some((g) => g.job.id === job.id && g.name === name)) throw new Error("이미 그 저장소에 있음");
+  if ([...ins.values()].some((o) => o.root === root && o.job.id === job.id && o.name === name && !["failed", "done"].includes(o.now.step))) throw new Error("이미 그 저장소로 보내는 중");
+  // A folder of its own, with the name of its PC, so that it is never mixed up with a backup of this one.
+  let sub = mine.find((g) => g.job.id === job.id)?.sub, address = mine.find((g) => g.job.id === job.id)?.address;
+  if (!sub) {
+    const base = proper(folderFor({ id: job.id, name: job.pc ? `${job.name} (${job.pc})` : job.name })), taken = new Set(mine.map((g) => fold(g.sub).toLowerCase()));
+    for (let n = 1; !sub; n++) {
+      const next = n === 1 ? base : `${base} ${n}`;
+      if (!taken.has(fold(next).toLowerCase()) && (depot.drive || !(await fs.stat(path.join(depot.dest, next)).catch(() => null)))) sub = next;
+    }
+  }
+  const pending = [...ins.values()].filter((o) => o.now.step === "takes").reduce((n, o) => n + o.bytes, 0);
+  const enough = (free: number | null, need: number) => { if (free !== null && free < need) throw new Error(`빈 용량이 모자람. 약 ${gb(need)} 필요, 남은 용량 ${gb(free)}`); };
+  const freeAt = async (dir: string) => { const { bavail, bsize } = await fs.statfs(dir); return bavail * bsize; };
+  let work: string;
+  if (!depot.drive) {
+    if (!(await fs.stat(depot.dest).catch(() => null))?.isDirectory()) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+    enough(await freeAt(depot.dest), bytes + pending);
+    const target = pathOf(depot, { sub, name });
+    if (await fs.stat(target).catch(() => null)) throw new Error("같은 이름의 파일이 이미 있음");
+    work = path.join(path.dirname(target), `.receiving-${pass}`);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    // Not out of it through a link that somebody put there.
+    const [real, top] = await Promise.all([fs.realpath(path.dirname(target)), fs.realpath(depot.dest)]);
+    if (path.dirname(real) !== path.resolve(top)) throw new Error("복사 저장소 밖의 폴더");
+
+  } else {
+    const destination = cloudJob(depot, { id: pass, sub, folder });
+    enough(await freeIn(destination), bytes);
+    if (destination.drive?.s3) {
+      const prefix = place(destination, { name, folder });
+      const existing = await list(destination.drive.s3, prefix);
+      if (existing.some(({ key }) => folder || /^(\.\d{3})?$/.test(key.slice(prefix.length)))) throw new Error("같은 이름의 파일이 이미 있음");
+    }
+    work = path.join(tempHome, `ship-${pass}`, name);
+    await fs.mkdir(tempHome, { recursive: true });
+    enough(await freeAt(tempHome), bytes + pending);
+    await fs.mkdir(path.dirname(work));
+    if (!depot.drive.s3) address ??= await roomIn(cloudJob(depot, { id: "ship", sub: "", folder }), driveFolderId(depot.drive.folder), job.id, sub);
+  }
+  const one = wake({ pass, depot: id, name, folder, count, bytes, made, job: { id: job.id, name: job.name, type: job.type, pc: job.pc }, root, sub, address, work, files: [], ...(quiet && { quiet }) });
+  ins.set(pass, one);
+  await save(one);
+  return { pass, cloud: !!depot.drive, title: titled(depots, depot) };
+}
+
+// The list of its files, a page at a time. `at`: how many came before, so that a page that is sent twice counts once.
+export async function takeNames(pass: string, at: number, files: Name[]) {
+  const one = await into(pass);
+  if (one.now.step !== "takes" || !Number.isSafeInteger(at) || at < 0 || at > one.files.length || !Array.isArray(files) || files.length > PAGE) throw new Error("파일 목록이 어긋남");
+  for (const [name, size] of files) if (!Number.isInteger(size) || size < -1 || (one.folder ? !proper(String(name)) : name !== "")) throw new Error("파일 목록이 올바르지 않음");
+  one.files = [...one.files.slice(0, at), ...files.map(([name, size]): Name => [name, size])];
+  if (one.files.length > one.count) throw new Error("파일 목록이 어긋남");
+  if (one.files.length === one.count) {
+    one.starts = startsOf(one.files);
+    if (one.files.reduce((n, [, size]) => n + Math.max(0, size), 0) !== one.bytes) throw new Error("파일 목록이 어긋남");
+    if (one.folder && new Set(one.files.map(([name]) => fold(name))).size !== one.count) throw new Error("이 PC에서 구분할 수 없는 같은 이름의 파일이 있음");
+  }
+  await save(one);
+  return {};
+}
+
+const fileIn = (one: In, of: number) => (one.folder ? path.join(one.work, one.files[of][0]) : one.work);
+const closeIn = async (one: In) => { const { handle } = one; one.handle = undefined; await handle?.file.close().catch(() => {}); };
+async function openIn(one: In, of: number) {
+  if (one.handle?.of === of) return one.handle.file;
+  await closeIn(one);
+  const at = fileIn(one, of), dir = path.dirname(at);
+  if (!one.dirs.has(dir)) { await fs.mkdir(dir, { recursive: true }); one.dirs.add(dir); }
+  const file = await fs.open(at, "r+").catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; return fs.open(at, "w+"); });
+  one.handle = { of, file };
+  return file;
+}
+// One file in parts is written as one: all of its parts lie one behind the other.
+export function writePiece(pass: string, at: number, data: Buffer): Promise<{ has: number } | typeof WAIT> {
+  const work = async () => {
+    const one = await into(pass);
+    if (one.now.step !== "takes") throw new Error("이미 끝난 전송");
+    if (one.files.length !== one.count || !Number.isInteger(at) || at < 0 || at + data.length > one.bytes) throw new Error("잘못된 위치");
+    if (busy()) { await closeIn(one); return WAIT; }
+    for (let done = 0; done < data.length; ) {
+      const now = at + done, of = one.folder ? fileAt(one.starts, one.files, now) : 0, from = one.folder ? now - one.starts[of] : now, most = one.folder ? one.files[of][1] - from : data.length;
+      const { bytesWritten } = await (await openIn(one, of)).write(data, done, Math.min(most, data.length - done), from);
+      if (!bytesWritten) throw new Error("빈 용량이 모자람");
+      done += bytesWritten;
+    }
+    one.used = Date.now();
+    return { has: at + data.length };
+  };
+  const known = ins.get(pass);
+  if (!known) return into(pass).then(() => writePiece(pass, at, data));
+  const next = known.line.then(work);
+  known.line = next.catch(() => {});
+  return next;
+}
+
+// All of it has come: it is read again from the disk and compared with what was sent, and only then it gets its name, or goes into the cloud.
+export async function finish(pass: string, sum: string) {
+  const one = await into(pass);
+  if (one.now.step !== "takes") return {}; // asked twice
+  if (!/^[\da-f]{64}$/.test(sum)) throw new Error("검사 값이 올바르지 않음");
+  if (one.files.length !== one.count) throw new Error("파일 목록이 어긋남");
+  one.now = { step: "checks", share: 0 };
+  const run = newRun();
+  one.run = run;
+  void one.line.then(() => within(run, () => complete(one, sum, run))).then(async () => { one.now = { step: "done", share: 1 }; await fs.rm(slipOf(pass), { force: true }).catch(console.error); }, async (e: Error) => {
+    console.error("backup file not taken", one.name, mask(e.message));
+    await tidy(one).catch(console.error);
+    one.now = { step: "failed", share: 0, why: (e as NodeJS.ErrnoException).code === "ENOSPC" ? "빈 용량이 모자람" : mask(e.message) };
+  }).finally(() => { one.used = Date.now(); lookAgain(); shared.changed?.(); });
+  return {};
+}
+async function complete(one: In, sum: string, run: Run) {
+  const depot = (await read()).depots?.find((d) => d.id === one.depot && d.copy && rootOf(d) === one.root);
+  if (!depot) throw new Error("그 사이에 복사 저장소가 바뀜");
+  await closeIn(one);
+  {
+    if (one.folder) await fs.mkdir(one.work, { recursive: true });
+    const hash = createHash("sha256"), buffer = Buffer.allocUnsafe(1024 * 1024);
+    for (const entry of one.files) hash.update(JSON.stringify(entry));
+    let done = 0;
+    for (const of of one.folder ? one.files.keys() : [0]) {
+      check();
+      const size = one.folder ? one.files[of][1] : one.bytes, at = fileIn(one, of);
+      if (size < 0) { await fs.mkdir(at, { recursive: true }); continue; }
+      if (!size) { await fs.mkdir(path.dirname(at), { recursive: true }); await fs.writeFile(at, ""); continue; }
+      const file = await fs.open(at, "r+");
+      try {
+        await file.sync();
+        if ((await file.stat()).size !== size) throw new Error("받은 파일이 원본과 다름");
+        for (let from = 0; from < size; ) {
+          check();
+          const { bytesRead } = await file.read(buffer, 0, buffer.length, from);
+          if (!bytesRead) throw new Error("받은 파일이 원본과 다름");
+          hash.update(buffer.subarray(0, bytesRead));
+          from += bytesRead;
+          done += bytesRead;
+          one.now.share = done / Math.max(1, one.bytes);
+          one.used = Date.now();
+        }
+      } finally { await file.close(); }
+    }
+    if (hash.digest("hex") !== sum) throw new Error("받은 파일이 원본과 다름");
+  }
+  check();
+  const own: Guest = { id: one.pass, root: one.root, sub: one.sub, ...(one.address && { address: one.address }), job: one.job, name: one.name, folder: one.folder, bytes: one.bytes, ...(one.made && { made: one.made }), came: "" };
+  if (!depot.drive) {
+    const target = pathOf(depot, one);
+    if (await fs.stat(target).catch(() => null)) throw new Error("같은 이름의 파일이 이미 있음");
+    run.final = true;
+    await fs.rename(one.work, target);
+  } else {
+    one.now = { step: "sends", share: 0 };
+    // Sent by what sends the backups. It tells how far it is in the run, compares every file as it arrives, and takes back what it could not finish.
+    const job = cloudJob(depot, own), from = one.work, { s3 } = job.drive!, phase = async () => { check(); };
+    run.tell = () => { const { share, done = 0, total } = run.progress; one.now.share = 0.8 * Math.min(1, share ?? done / (total || 1)); one.used = Date.now(); shared.changed?.(); };
+    log(`${one.job.id}: ${one.name} goes to ${cloudName(depot.drive)}`);
+    if (one.folder) own.set = (await (s3 ? saveFolderToBucket : saveFolderToDrive)(job, from, one.name, phase)).set;
+    else { const { set, parts } = await (s3 ? saveZipToBucket : saveToDrive)(job, from, one.name, phase); own.set = set; if (parts > 1) own.parts = parts; }
+
+    run.final = false;
+    try {
+      // Read back the actual objects, including all parts of a split zip, before acknowledging delivery.
+      const received = await locate(job, one.name);
+      const mismatch = () => new Error("받은 파일이 원본과 다름");
+      if (!received || received.folder !== one.folder) throw mismatch();
+      const hash = createHash("sha256");
+      for (const entry of one.files) hash.update(JSON.stringify(entry));
+      const files = new Map(received.files.map((f) => [f.name.replace(/\/$/, ""), f.bit]));
+      const parents = new Set<string>();
+      for (const name of files.keys()) for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1)) parents.add(name.slice(0, i));
+      const ordered = one.folder ? one.files.flatMap(([name, size]) => {
+        if (size < 0) {
+          if (!files.has(name) && !parents.has(name)) throw mismatch();
+          return [];
+        }
+        const bit = files.get(name);
+        if (!bit || bit.size !== size) throw mismatch();
+        return [bit];
+      }) : received.files.flatMap(({ bit }) => bit ?? []);
+      if (ordered.length !== received.files.filter((f) => f.bit).length) throw mismatch();
+      let checked = 0;
+      for (const bit of ordered) {
+        check();
+        for await (const chunk of await bit.open()) {
+          check();
+          hash.update(chunk);
+          checked += chunk.length;
+          one.used = Date.now();
+          one.now.share = 0.8 + 0.2 * checked / Math.max(1, one.bytes);
+        }
+      }
+      if (checked !== one.bytes || hash.digest("hex") !== sum) throw mismatch();
+      check();
+      run.final = true;
+    } catch (e) {
+      await always(() => removeUpload(depot, own)).catch(() => {});
+      throw e;
+    }
+  }
+  await addGuest({ ...own, came: new Date().toISOString() }, one.quiet);
+  await clearTemp(one);
+}
+const clearTemp = (one: Slip) => (path.dirname(one.work) === path.join(tempHome, `ship-${one.pass}`) ? fs.rm(path.dirname(one.work), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) : undefined);
+// Nothing of it stays.
+async function tidy(one: In) {
+  await closeIn(one);
+  await fs.rm(one.work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await clearTemp(one);
+  if (!path.resolve(one.work).startsWith(path.resolve(tempHome) + path.sep)) await fs.rmdir(path.dirname(one.work)).catch(() => {}); // the folder made for it, while it is empty
+  await fs.rm(slipOf(one.pass), { force: true });
+}
+export async function stepOf(pass: string): Promise<Step> {
+  return { ...(await into(pass)).now };
+}
+export async function abort(pass: string) {
+  const one = await into(pass).catch(() => null);
+  if (!one || one.now.step === "done" || one.now.step === "failed") return {};
+  if (one.run?.final) throw new Error("거의 끝나서 취소할 수 없음");
+  if (one.run) { one.run.abort.abort(); return {}; } // what runs clears up behind itself
+  one.now = { step: "failed", share: 0, why: "취소됨" };
+  await one.line;
+  await tidy(one);
+  return {};
+}
+
+// What nobody asks about any more: the other PC was switched off in the middle.
+export async function clearParcels() {
+  for (const [pass, one] of outs) if (Date.now() - one.used > FIXED.shipLeft) await closeOut(pass);
+  for (const file of await fs.readdir(slips).catch(() => [])) {
+    const pass = file.replace(/\.json$/, ""), at = path.join(slips, file);
+    if (!PASS.test(pass)) { await fs.rm(at, { force: true }); continue; }
+    const known = ins.get(pass);
+    if (Date.now() - (known?.used ?? (await fs.stat(at)).mtimeMs) < FIXED.shipLeft) continue; // the other one may still come back for it
+    const one = known ?? (await into(pass).catch(() => null));
+    if (one?.now.step !== "takes") continue;
+    const depot = known ? undefined : (await read()).depots?.find((d) => rootOf(d) === one.root && d.copy);
+    if (depot?.drive) { const job = cloudJob(depot, { ...one, id: pass }); await (depot.drive.s3 ? unsent : unsentDrive)(job).catch(console.error); }
+    await abort(pass).catch(console.error);
+  }
+  for (const [pass, one] of ins) if (["done", "failed"].includes(one.now.step) && Date.now() - one.used > FIXED.shipLeft) ins.delete(pass);
+}

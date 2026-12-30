@@ -1,0 +1,51 @@
+import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Req } from "@nestjs/common";
+import type { Request } from "express";
+import { member } from "../lib/login";
+import { abort, type Accept, accept, clearParcels, closeOut, finish, leave, type Name, namesOf, offer, readPiece, stepOf, takeNames, writePiece } from "../lib/parcels";
+import { ship, shipView, stopShip } from "../lib/ship";
+import type { Level } from "../lib/types";
+import { wordsOf } from "./words-of";
+
+const OK = { ok: true }, HOUR = 60 * 60 * 1000;
+type Sent = Record<string, unknown>;
+const words = (body: Sent) => { const { id = "", from = "", name = "", pc = "", to = "", depot = "" } = wordsOf(body); return { id, from, name, pc, to, depot }; };
+const pass = (body: Sent) => String(body.pass ?? "");
+
+// Backup files to a copy store of another PC or in a cloud, see ship.ts. The first four are for the page. All others are what one PC asks of another, and the pieces themselves are only for the program: see needs() in login.ts.
+@Controller("api/ship")
+export class ShipController implements OnApplicationBootstrap, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  onApplicationBootstrap() {
+    const look = () => void clearParcels().catch((e) => console.error("parcels not looked at", e));
+    this.timer = setInterval(look, HOUR);
+    this.timer.unref();
+    look();
+  }
+  onModuleDestroy() { clearInterval(this.timer); }
+
+  private go(req: Request, body: Sent, move: boolean) { return ship(words(body), member(req)!.level as Level, move).then(() => OK); }
+  @Post("copy") @HttpCode(200) copy(@Req() req: Request, @Body() body: Sent = {}) { return this.go(req, body, false); }
+  @Post("move") @HttpCode(200) move(@Req() req: Request, @Body() body: Sent = {}) { return this.go(req, body, true); }
+  @Post("stop") @HttpCode(200) stop(@Body() body: Sent = {}) { stopShip(words(body).id); return OK; }
+  @Get("state/:id") state(@Param("id") id: string) { return { copying: shipView(id) }; }
+
+  @Post("offer") @HttpCode(200)
+  async offer(@Body() body: Sent = {}) {
+    return offer({ job: String(body.job ?? ""), from: String(body.from ?? ""), name: String(body.name ?? "") }, body.gone === true);
+  }
+  @Post("names") @HttpCode(200) names(@Body() body: Sent = {}) { return namesOf(pass(body), Number(body.from)); }
+  @Post("read") @HttpCode(200)
+  async read(@Body() body: Sent = {}) {
+    const piece = await readPiece(pass(body), Number(body.at));
+    return "data" in piece ? { data: piece.data.toString("base64") } : piece;
+  }
+  @Post("close") @HttpCode(200) async close(@Body() body: Sent = {}) { await closeOut(pass(body)); return OK; }
+  @Post("leave") @HttpCode(200) leave(@Body() body: Sent = {}) { return leave({ pass: pass(body), job: String(body.job ?? ""), from: String(body.from ?? ""), name: String(body.name ?? "") }); }
+
+  @Post("accept") @HttpCode(200) accept(@Body() body: Sent = {}) { return accept(body as Accept); }
+  @Post("list") @HttpCode(200) list(@Body() body: Sent = {}) { return takeNames(pass(body), Number(body.at), body.files as Name[]); }
+  @Post("write") @HttpCode(200) write(@Body() body: Sent = {}) { return writePiece(pass(body), Number(body.at), Buffer.from(String(body.data ?? ""), "base64")); }
+  @Post("finish") @HttpCode(200) finish(@Body() body: Sent = {}) { return finish(pass(body), String(body.sum ?? "")); }
+  @Post("step") @HttpCode(200) step(@Body() body: Sent = {}) { return stepOf(pass(body)); }
+  @Post("abort") @HttpCode(200) abort(@Body() body: Sent = {}) { return abort(pass(body)); }
+}

@@ -9,7 +9,7 @@ import CardList from "./CardList";
 import { check } from "./check";
 import { type Checked, Checks } from "./Checkup";
 import Daily from "./Daily";
-import { Depots } from "./depots";
+import { Depots, StorePcs } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
 import Guide from "./Guide";
@@ -295,7 +295,7 @@ export default function Backups() {
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
 
   return (
-    <Depots.Provider value={depots}>
+    <StorePcs.Provider value={list}><Depots.Provider value={depots}>
     <main className={styles.main}>
       <header className={styles.header}>
         <div className={styles.top}>
@@ -387,6 +387,6 @@ export default function Backups() {
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
     </main>
     {tour.length > 0 && <Tour key={tour.join()} names={tour} onClose={() => setTour([])} />}
-    </Depots.Provider>
+    </Depots.Provider></StorePcs.Provider>
   );
 }

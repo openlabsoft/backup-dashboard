@@ -13,7 +13,7 @@
 .list.list label { display: grid; grid-template-columns: 17px 18px minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0; padding: 11px 14px; font-size: 0.88rem; font-weight: 500; cursor: pointer; }
 .list label + label { border-top: 1px solid var(--line); }
 .list label:has(:checked) { background: color-mix(in srgb, var(--accent) 11%, var(--solid)); }
-.list [data-off] { opacity: 0.55; cursor: default; }
+.list [data-off] { cursor: help; }
 .list b { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .list span { overflow: hidden; color: var(--soft); font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
 .list em { color: var(--accent-strong); font-size: 0.78rem; font-style: normal; font-weight: 600; text-align: end; }
@@ -24,7 +24,7 @@
 .carry footer p[data-good] { color: var(--accent-strong); }
 .carry footer i { position: absolute; inset: auto 0 -9px; height: 5px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--accent) 18%, var(--solid)); visibility: hidden; }
 .carry footer i[data-on] { visibility: visible; }
-.carry footer u { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.carry footer u { display: block; height: 100%; transition: width 180ms ease-out; border-radius: inherit; background: var(--accent); }
 .carry footer button { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 @media (max-width: 560px) {
   .carry footer[data-both] { flex-wrap: wrap; justify-content: flex-end; }

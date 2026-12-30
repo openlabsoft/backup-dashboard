@@ -400,7 +400,7 @@ export function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "d
     if (one.share !== "yes") return { id, name, dest: folder(one.dest, "복사 저장소 폴더") };
     const depot = depots.find((d) => d.id === text(one.depot) && d.copy);
     if (!depot) throw new Error("없는 공용 저장소");
-    const lack = depot.drive ? "클라우드는 복사 저장소로 사용 불가" : lacking(depot); // a folder cannot get lost later
+    const lack = depot.drive ? "클라우드는 백업 파일에서 선택" : lacking(depot); // a folder cannot get lost later
     if (lack) throw new Error(`공용 복사 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`);
     return { id, name, dest: depot.dest, depot: { id: depot.id, sub: known?.depot?.id === depot.id ? known.depot.sub : freeSub(depot, self, [...others, ...gone], of(job)) } };
   });
@@ -499,7 +499,6 @@ export function lacking(depot: Depot): string {
 export function parseDepot(b: Record<string, unknown>, id: string, jobs: Job[], depots: Depot[], old?: Depot): { depot: Depot; wrong: string[] } {
   const gaps = new Gaps(true), others = [...jobs, ...depots.filter((d) => d.id !== id).map(asJob)];
   const copy = old ? old.copy : b.copy === true || undefined;
-  if (copy && b.storage !== "folder") throw new Error("클라우드는 복사 저장소로 사용 불가");
   const { dest, drive } = placeFields(b, gaps, others, old?.drive, false);
   const twin = depots.find((d) => d.id !== id && !d.copy === !copy && (dest ? !!d.dest && key(d.dest) === key(dest) : !!drive?.folder && d.drive?.folder === drive.folder && d.drive.s3?.kind === drive.s3?.kind && d.drive.s3?.accessKey === drive.s3?.accessKey && d.drive.s3?.region === drive.s3?.region));
   if (twin) throw new Error(`이미 등록한 공용 저장소: "${titled(depots, twin)}"`);

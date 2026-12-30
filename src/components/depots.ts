@@ -1,9 +1,10 @@
 import { createContext, useContext } from "react";
 import { cloudName } from "@/lib/steps";
-import type { DepotView } from "@/lib/types";
+import type { DepotView, PcView } from "@/lib/types";
 import { systemOf } from "./me";
 
 // The stores that all backups of a PC can use, by the id of the PC. None for one with an older version.
+export const StorePcs = createContext<PcView[]>([]);
 export const Depots = createContext<Record<string, DepotView[] | undefined>>({});
 export const useDepots = (pc = "") => useContext(Depots)[pc] ?? [];
 // Those for copies are a list of their own. An older version has one list for both.

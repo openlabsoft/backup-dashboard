@@ -14,10 +14,11 @@ import { NotifyController } from "./notify.controller";
 import { LinkGateway, PcsController } from "./pcs.controller";
 import { SchedulerService } from "./scheduler.service";
 import { SettingsController } from "./settings.controller";
+import { ShipController } from "./ship.controller";
 import { VersionController } from "./version.controller";
 
 @Module({
-  controllers: [ActivityController, JobsController, CheckController, DailyController, DepotsController, DisksController, DrillsController, LoginController, LogsController, McpController, NotifyController, PcsController, SettingsController, VersionController],
+  controllers: [ActivityController, JobsController, CheckController, DailyController, DepotsController, DisksController, DrillsController, LoginController, LogsController, McpController, NotifyController, PcsController, SettingsController, ShipController, VersionController],
   providers: [SchedulerService, LiveGateway, LinkGateway],
 })
 export class AppModule {}

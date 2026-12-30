@@ -88,6 +88,9 @@ export function needs(method: string, url: string): Level {
   if (/^\/api\/drills(\/|$)/.test(url)) return look ? "view" : "edit";
   if (/^\/api\/disks(\/|$)/.test(url)) return look ? "view" : "delete";
   if (/^\/api\/check(\/|$)/.test(url) || /^\/api\/depots\/[^/]+\/open$/.test(url)) return "edit";
+  if (/^\/api\/ship\/(copy|stop|offer|accept|names|read|close|list|write|finish|step|abort)$/.test(url)) return "edit"; // backup files between PCs, see ship.ts
+  if (/^\/api\/ship\/(move|leave)$/.test(url)) return "delete";
+  if (look && /^\/api\/ship\/state\/[\w-]+$/.test(url)) return "view";
   if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";
   if (look && url === "/api/settings/pc") return "view";
   if (look && /^\/api\/pcs\/[^/]+\/page$/.test(url)) return "view";

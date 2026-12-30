@@ -18,13 +18,13 @@ const at = (key: string) => (clean(key) ? `/${clean(key)}` : "");
 const plain = (value: object | null) => JSON.stringify(value).replace(/[\x7f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 // With a body the question goes in a header, without in the body.
-async function ask(s3: S3, what: string, args: object | null, { body, content = !!body, timeout = 60000 }: { body?: Buffer; content?: boolean; timeout?: number } = {}, again = true): Promise<Response> {
+async function ask(s3: S3, what: string, args: object | null, { body, content = !!body, timeout = 60000, from }: { body?: Buffer; content?: boolean; timeout?: number; from?: number } = {}, again = true): Promise<Response> {
   check();
   const stop = signal();
   const limit = AbortSignal.timeout(timeout);
   const r = await fetch(`${content ? CONTENT : API}/${what}`, {
     method: "POST", cache: "no-store", signal: stop ? AbortSignal.any([limit, stop]) : limit, body: (content ? body : JSON.stringify(args)) as BodyInit | undefined,
-    headers: { authorization: `Bearer ${await passOf(s3)}`, ...(content ? { "dropbox-api-arg": plain(args), ...(body && { "content-type": "application/octet-stream" }) } : { "content-type": "application/json" }) },
+    headers: { authorization: `Bearer ${await passOf(s3)}`, ...(content ? { "dropbox-api-arg": plain(args), ...(body && { "content-type": "application/octet-stream" }), ...(from && { range: `bytes=${from}-` }) } : { "content-type": "application/json" }) },
   }).catch(() => {
     if (stop?.aborted) throw new Cancelled();
     throw new Later(`${NAME}에 연결할 수 없음. 인터넷 문제`);
@@ -35,7 +35,7 @@ async function ask(s3: S3, what: string, args: object | null, { body, content = 
   if (r.status === 401 && /missing_scope/.test(code)) throw new Denied(401, code, "드롭박스 앱 권한 부족. 앱의 Permissions에서 files.metadata.read, files.content.read, files.content.write를 켠 뒤 다시 연결 필요");
   if (r.status === 401 && again) {
     forgetPass(s3); // it ended early
-    return ask(s3, what, args, { body, content, timeout }, false);
+    return ask(s3, what, args, { body, content, timeout, from }, false);
   }
   if (r.status === 429 || r.status >= 500 || /too_many_(write_operations|requests)/.test(code)) {
     await sleep(Math.min(Number(r.headers.get("retry-after")) || 0, 300) * 1000);
@@ -90,7 +90,7 @@ export function talkDropbox(s3: S3): Talk {
       }
       return { found, next: "" };
     },
-    open: (key) => ask(s3, "files/download", { path: at(key) }, { content: true, timeout: LONG }),
+    open: (key, from) => ask(s3, "files/download", { path: at(key) }, { content: true, timeout: LONG, from }),
     get: async (key) => (await ask(s3, "files/download", { path: at(key) }, { content: true })).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }),
     head: async (key) => ({ etag: (await infoOf(key)).content_hash ?? "" }),
     async put(key, body) {

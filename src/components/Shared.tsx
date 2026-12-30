@@ -38,8 +38,8 @@ export function swap(at: Element, change: () => void) {
 
 // Which of them. `copy`: for copies made by hand, which go only to folders. `now`: where it lies there already.
 export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: { dest: string; drive?: Drive }; onPick: (id: string) => void }) {
-  const { pc } = job as JobView, depots = useDepots(pc).filter((d) => canTake(d, copy)), depot = depots.find((d) => d.id === id);
-  const why = (d: (typeof depots)[number]) => (copy && d.drive ? "복사 저장소로 사용 불가" : d.lacks);
+  const { pc } = job as JobView, depots = useDepots(pc).filter((d) => canTake(d, copy) && !(copy && d.drive)), depot = depots.find((d) => d.id === id);
+  const why = (d: (typeof depots)[number]) => d.lacks;
   // By the names of the folders, where only an address is known otherwise.
   const google = !!depot?.drive && !depot.drive.s3;
   const way = depot && (now?.drive?.way ?? wayIn(depot, job));

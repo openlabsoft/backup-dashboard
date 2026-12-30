@@ -1,4 +1,4 @@
-import { block, explain } from "./explain";
+import { block } from "./explain";
 import { useRef, useState } from "react";
 import { FIRST_PLACE } from "@/lib/places";
 import { flushSync } from "react-dom";
@@ -30,7 +30,7 @@ import { storeOf } from "./stores";
 import { HowTo } from "./WebLink";
 
 // What is asked of one place.
-type One = { job: Job; place?: string; lender?: Drive; method: string; connection?: Drive["connection"]; copy?: boolean; onStore: (store: string) => void }; // root: of a store that each backup gets a folder in; copy: for copies, which go only to folders
+type One = { job: Job; place?: string; lender?: Drive; method: string; connection?: Drive["connection"]; copy?: boolean; onStore: (store: string) => void }; // root: of a store that each backup gets a folder in; copy: for copies
 
 // Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here.
 export function PlaceFields({ job, place, lender, method, connection: known, copy, onStore }: One) {
@@ -49,10 +49,10 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
   return (
     <>
       <label>{copy ? "복사 저장소 위치" : "백업 파일 저장 위치"}
-        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; if (copy && value !== "folder") return explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가"); resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
+        <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
           <option value="folder">폴더</option>
-          <option value="drive">{copy ? "구글 드라이브 API (복사 저장소로 사용 불가)" : "구글 드라이브 API"}</option>
-          {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{copy ? `${CLOUDS[k]} (복사 저장소로 사용 불가)` : CLOUDS[k]}</option>)}
+          <option value="drive">구글 드라이브 API</option>
+          {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{CLOUDS[k]}</option>)}
         </select>
       </label>
       {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}

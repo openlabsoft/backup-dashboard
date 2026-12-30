@@ -1,13 +1,12 @@
 import { warn } from "./log";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
-import { Readable } from "node:stream";
 import { bucketsAzure, talkAzure } from "./azure";
 import { always, commit, count, each, sleep } from "./cancel";
 import { talkDropbox } from "./dropbox";
 import { hash } from "./gitea";
 import { talkOneDrive } from "./onedrive";
-import { bucketsS3, Denied, Later, PATIENCE, talkS3, type Found, type Talk } from "./s3";
+import { bucketsS3, Denied, Later, onward, PATIENCE, talkS3, type Found, type Talk } from "./s3";
 import { cloudName } from "./steps";
 import type { Job, Room, S3, StepId } from "./types";
 
@@ -53,7 +52,7 @@ export async function list(s3: S3, prefix: string): Promise<Found[]> {
 // Undefined when it is not there.
 const missing = (e: unknown) => { if (e instanceof Denied && e.status === 404 && !/Bucket|Container/.test(e.code)) return undefined; throw e; };
 export const remove = (s3: S3, key: string) => patiently(() => talk(s3).remove(key)).catch(missing);
-export const open = async (s3: S3, key: string) => Readable.fromWeb((await patiently(() => talk(s3).open(key))).body as never);
+export const open = async (s3: S3, key: string, from = 0) => onward(await patiently(() => talk(s3).open(key, from)), from);
 const readText = (s3: S3, key: string) => patiently(() => talk(s3).get(key)).catch(missing);
 export const putText = (s3: S3, key: string, text: string) => patiently(() => talk(s3).put(key, Buffer.from(text)));
 export const sumOf = async (s3: S3, key: string) => (await patiently(() => talk(s3).head(key)).catch(missing))?.sum;

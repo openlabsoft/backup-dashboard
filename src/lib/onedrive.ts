@@ -114,7 +114,7 @@ export function talkOneDrive(s3: S3): Talk {
       }
       return { found, next: "" };
     },
-    open: (key) => ask(s3, at(key, "content"), { timeout: LONG }),
+    open: (key, from) => ask(s3, at(key, "content"), { timeout: LONG, ...(from && { headers: { range: `bytes=${from}-` } }) }),
     get: async (key) => (await ask(s3, at(key, "content"))).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }),
     head: async (key) => ({ etag: etagOf(await infoOf(key)) }),
     async put(key, body) {

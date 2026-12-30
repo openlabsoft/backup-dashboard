@@ -14,8 +14,8 @@ import { driveFolderId } from "./validate";
 import { walk } from "./zip";
 
 // A kept backup, handed to the browser as one file, from wherever it was saved: the zip as it is, one in parts put together again, and a folder as a zip that is made on the way.
-export type Bit = { size: number; open: () => Promise<Readable>; at?: string }; // at: the file itself, when it is on a disk
-export type Located = { name: string; folder: boolean; files: { name: string; bit?: Bit }[] }; // no folder: one file, maybe in several parts
+export type Bit = { size: number; open: (from?: number) => Promise<Readable>; at?: string }; // from: the byte to begin with; at: the file itself, when it is on a disk
+export type Located = { at?: string; name: string; folder: boolean; files: { name: string; bit?: Bit }[] }; // at: the folder itself, when it is on a disk; no folder: one file, maybe in several parts
 type Ready = { name: string; size?: number; open: () => Readable };
 const SOON = 10 * 60 * 1000; // between asking for it and fetching it
 const IDLE = 5 * 60 * 1000; // between two pieces for another PC
@@ -44,11 +44,11 @@ const asZip = (name: string, files: { name: string; bit?: Bit }[]): Ready => ({ 
 // Only what this program made for this very backup is ever found here. Undefined when it is not there.
 // One that lies in a folder of this PC.
 export async function onDisk(at: string, name: string): Promise<Located> {
-  const own = async (file: string): Promise<Bit> => ({ size: (await fs.stat(file)).size, open: async () => createReadStream(file), at: file });
+  const own = async (file: string): Promise<Bit> => ({ size: (await fs.stat(file)).size, open: async (from = 0) => createReadStream(file, { start: from }), at: file });
   if (!(await fs.stat(at)).isDirectory()) return { name, folder: false, files: [{ name, bit: await own(at) }] };
   const files: { name: string; bit?: Bit }[] = [];
   for await (const e of walk(at, [])) files.push({ name: e.name, bit: e.folder ? undefined : await own(path.join(at, e.name)) });
-  return { name, folder: true, files };
+  return { at, name, folder: true, files };
 }
 export async function locate(job: Job, name: string): Promise<Located | undefined> {
   const { drive } = job;
@@ -60,13 +60,13 @@ export async function locate(job: Job, name: string): Promise<Located | undefine
     const { s3 } = drive;
     const b = (await inBucket(job)).find((one) => one.done && !one.sync && one.name === name);
     if (!b) return;
-    const bits = Object.entries(b.files).sort(([a], [c]) => (a < c ? -1 : 1)).map(([end, [size]]) => ({ name: end, bit: end.endsWith("/") ? undefined : { size, open: () => openInBucket(s3, placeIn(job, b) + end) } }));
+    const bits = Object.entries(b.files).sort(([a], [c]) => (a < c ? -1 : 1)).map(([end, [size]]) => ({ name: end, bit: end.endsWith("/") ? undefined : { size, open: (from?: number) => openInBucket(s3, placeIn(job, b) + end, from) } }));
     return { name, folder: b.folder, files: bits };
   }
   const part = (file: string) => file === name || (file.startsWith(`${name}.`) && /^\d{3}$/.test(file.slice(name.length + 1)));
   const b = (await inDrive(job, driveFolderId(drive.folder))).find((one) => one.done && !one.sync && one.files.every((f) => part(f.name)));
   if (!b) return;
-  const bit = (f: { id: string; size?: string | number }): Bit => ({ size: Number(f.size ?? 0), open: () => openFile(job, f.id) });
+  const bit = (f: { id: string; size?: string | number }): Bit => ({ size: Number(f.size ?? 0), open: (from) => openFile(job, f.id, from) });
   if (!b.folder) return { name, folder: false, files: b.files.toSorted((x, y) => (x.name < y.name ? -1 : 1)).map((f) => ({ name: f.name, bit: bit(f) })) };
   return { name, folder: true, files: [...(await tree(job, b.set, b.files[0].id)).found].map(([at, item]) => ({ name: at, bit: at.endsWith("/") ? undefined : bit(item) })) };
 }

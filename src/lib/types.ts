@@ -160,8 +160,11 @@ export type DrillRecord = {
 // Before a drill right now: the kept backups there are, and the room one of them would take. exact: measured; else reckoned from the last one or from its size.
 export type DrillReady = { files: { at: string; name: string; size?: number; places: string[] }[]; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
 
-// Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends.
-export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; ended?: { good: boolean; text: string; at: string } };
+// Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends. away: it waits for a PC that is not connected.
+export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; away?: boolean; ended?: { good: boolean; text: string; at: string } };
+// A backup file in a copy store that came from another PC, or lies in a cloud. The backup it belongs to can be on another PC, so all that is known of it is kept with it.
+// root: which store, by what it is and not by its id; sub: the folder in it; address: of that folder in Google Drive; set: what the backup is marked with in a cloud; came: when it was complete there; made: when the backup was made.
+export type Guest = { id: string; root: string; sub: string; address?: string; set?: string; job: { id: string; name: string; type: JobType; pc: string }; name: string; folder: boolean; parts?: number; bytes: number; made?: string; came: string };
 // Somewhere to copy kept backups to by hand. title: its name, or its number.
 export type Store = { id: string; name: string; dest: string; depot?: In };
 export type StoreView = Store & { title: string; has?: string[] }; // has: which of the kept backups are there already, by their names
@@ -228,7 +231,7 @@ export type KeyView = { id: string; name: string; level: "view" | "edit"; at: st
 export type ReachView = { open: boolean; addresses: string[] };
 
 // Several PCs looked after from one page. id: empty for the one that is asked.
-export type PcView = { id: string; name: string; system: System; online: boolean; disconnectedAt?: string; version: number | null; count: number; ok: number; bad: number; busy: number; next: string | null; limits?: Limits }; // limits: none from an older version
+export type PcView = { ships?: boolean; id: string; name: string; system: System; online: boolean; disconnectedAt?: string; version: number | null; count: number; ok: number; bad: number; busy: number; next: string | null; limits?: Limits }; // limits: none from an older version
 export type PcsView = { list: PcView[]; bosses: { id: string; name: string; online: boolean }[] }; // bosses: this one is looked after from there
 
 export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";

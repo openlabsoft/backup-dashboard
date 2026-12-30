@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { FIXED } from "./fixed";
 import { createHash, createHmac } from "node:crypto";
 import { check, Cancelled, signal } from "./cancel";
@@ -5,12 +6,19 @@ import { NoSpace } from "./exec";
 import { cloudName } from "./steps";
 import type { Room, S3 } from "./types";
 
+// What comes from there on, also from a place that sends all of it anyway.
+export function onward(r: Response, from: number): Readable {
+  const all = Readable.fromWeb(r.body as never);
+  if (!from || r.status === 206) return all;
+  return Readable.from((async function* () { let left = from; for await (const chunk of all as AsyncIterable<Buffer>) { if (left < chunk.length) yield chunk.subarray(left); left = Math.max(0, left - chunk.length); } })(), { objectMode: false });
+}
+
 // What every place that keeps files in a bucket can do. The rest of the program knows only this.
 export type Found = { key: string; size: number; etag: string };
 export type Talk = {
   page: (prefix: string, marker: string, most: number) => Promise<{ found: Found[]; next: string }>;
   get: (key: string) => Promise<string>;
-  open: (key: string) => Promise<Response>; // a big one, read as it comes
+  open: (key: string, from?: number) => Promise<Response>; // a big one, read as it comes; from: where to begin
   head: (key: string) => Promise<{ sum?: string; etag: string }>; // sum: the sha256 that was sent along with it
   put: (key: string, body: Buffer, sum?: string) => Promise<string>; // gives back the etag, as all of these do that make a file
   remove: (key: string) => Promise<void>;
@@ -120,7 +128,7 @@ export const talkS3 = (s3: S3): Talk => ({
     return { found, next: /<IsTruncated>true<\/IsTruncated>/i.test(xml) ? found.at(-1)?.key ?? "" : "" };
   },
   get: async (key) => (await ask(s3, { key })).text().catch(() => { throw new Later(`${cloudName({ s3 })}의 응답이 중간에 끊김`); }),
-  open: (key) => ask(s3, { key, timeout: LONG }),
+  open: (key, from) => ask(s3, { key, timeout: LONG, ...(from && { headers: { range: `bytes=${from}-` } }) }),
   head: async (key) => { const { headers } = await ask(s3, { method: "HEAD", key }); return { sum: headers.get("x-amz-meta-sha256") ?? undefined, etag: bare(headers.get("etag")) }; },
   put: async (key, body, sum) => bare((await ask(s3, { method: "PUT", key, body, headers: { ...(sum && { "x-amz-meta-sha256": sum }) }, timeout: PATIENCE })).headers.get("etag")),
   remove: async (key) => void (await ask(s3, { method: "DELETE", key })),

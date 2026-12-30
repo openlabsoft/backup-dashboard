@@ -67,7 +67,7 @@ export const talkAzure = (s3: S3): Talk => ({
     return { found, next: tag(xml, "NextMarker") ?? "" };
   },
   get: async (key) => text(await ask(s3, { key })),
-  open: (key) => ask(s3, { key, timeout: LONG }),
+  open: (key, from) => ask(s3, { key, timeout: LONG, ...(from && { headers: { "x-ms-range": `bytes=${from}-` } }) }),
   head: async (key) => { const r = await ask(s3, { method: "HEAD", key }); return { sum: r.headers.get("x-ms-meta-sha256") ?? undefined, etag: etagOf(r) }; },
   put: async (key, body, sum) => etagOf(await ask(s3, { method: "PUT", key, body, headers: { "x-ms-blob-type": "BlockBlob", ...(sum && { "x-ms-meta-sha256": sum }) }, timeout: PATIENCE })),
   remove: async (key) => void (await ask(s3, { method: "DELETE", key })),

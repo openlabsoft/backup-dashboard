@@ -13,6 +13,7 @@ import { list } from "./engine";
 import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { whereOf } from "./keep";
+import { GUEST, dropGuest, guestsNow, guestAt } from "./guests";
 import { machine } from "./machine";
 import { readDest } from "./marker";
 import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
@@ -24,7 +25,7 @@ import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
 import { GONE, MIRROR } from "./sync";
 import type { More } from "./records";
-import type { Act, Job, JobType, LogEntry, RoomView, S3, StoreView } from "./types";
+import type { Act, Drive, Job, JobType, LogEntry, RoomView, S3, StoreView } from "./types";
 import { driveFolderId, storeFields } from "./validate";
 
 // How much room the backups take, and the deleting of old ones. Only what this program made is looked at one by one: of everything else only the sum is told, never a name.
@@ -40,9 +41,10 @@ type FileView = { job: string; name: string; at: string; places: { id: string; b
 export type OtherView = { what: "temp" | "drill"; job: string; spot: string; at: string; bytes: number | null; short: 0 | 1 | 2; more: number };
 // One backup file or folder at one place. state: ok when it is as the log says; other: something in it is not as the backup left it; unknown: that cannot be told; looks: it is being looked at. None for a folder that is kept equal.
 // last: the newest one of its card. parts: in how many files it lies there, when it is more than one. others: at how many other places the same backup is. no: why it cannot be deleted here.
-export type KeptView = { depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; parts?: number; drill?: "ok" | "failed" | "skipped"; no?: string };
+// guest: it came from another PC or lies in a cloud, see guests.ts: whose it is and where, for the PC of its backup can be another one.
+export type KeptView = { guest?: { name: string; type: JobType; pc: string; title: string; dir: string; drive?: Pick<Drive, "folder"> & { s3?: Pick<S3, "kind"> } }; depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; parts?: number; drill?: "ok" | "failed" | "skipped"; no?: string };
 type State = "ok" | "other" | "unknown" | "looks";
-export type DisksView = { checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: never[]; others: OtherView[] }; // files: nothing any more, but a page of an older version on another PC still goes through it
+export type DisksView = { ships?: true; checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: never[]; others: OtherView[] }; // files: nothing any more, but a page of an older version on another PC still goes through it
 export type Row = { job: string; name: string; place?: string; bytes: number; state: "waits" | "gone" | "failed"; why?: string };
 export type TaskView = { id: string; over: boolean; rows: Row[] };
 
@@ -259,13 +261,24 @@ export async function view(open = false): Promise<DisksView> {
     const own: [OtherView["what"], string][] = [...(needsTemp(job) ? [["temp", path.join(tempOf(job), `backup-dashboard-${job.id}`)] as [OtherView["what"], string]] : []), ...(job.drill ? [["drill", path.join(job.drill.dir || drillHome, `restore-drill-${job.id}`)] as [OtherView["what"], string]] : [])];
     for (const [what, dir] of own) others.push({ what, job: job.id, spot: await spotOf(path.dirname(dir), what === "temp" ? rooms.temp : undefined), at: path.dirname(dir), bytes: (await isFolder(dir)) ? await folderSize(dir).catch(() => null) : 0, short: what === "temp" ? rooms.temp?.short ?? 0 : 0, more: what === "temp" ? rooms.temp?.more ?? 0 : 0 });
   }));
+  for (const { one, depot, title, ...how } of await guestsNow().catch((e) => { console.error("guests not looked at", e); return []; })) {
+    let spot: string;
+    if (!depot.drive) spot = await spotOf(depot.dest);
+    else {
+      const { s3 } = depot.drive;
+      spot = `cloud ${accountOf(depot.drive)}`;
+      if (!spots.has(spot)) spots.set(spot, { id: spot, name: cloudName(depot.drive), cloud: s3 ? { s3: { kind: s3.kind } } : {}, ...(s3 && !signsIn(s3) && { about: s3.bucket }), total: null, free: null, days: null });
+    }
+    const state = stateOf({ name: one.name, bytes: one.bytes, ...how }, open);
+    kept.push({ guest: { name: one.job.name, type: one.job.type, pc: one.job.pc, title, dir: guestAt(depot, one), ...(depot.drive && { drive: { folder: guestAt(depot, one), ...(depot.drive.s3 && { s3: { kind: depot.drive.s3.kind } }) } }) }, depot: depot.id, spot, job: one.job.id, place: how.key, name: one.name, ...(one.made && { at: one.made }), bytes: one.bytes, state, last: false, others: 0, ...(one.parts && { parts: one.parts }), ...(state === "other" && { no: "백업할 때와 내용이 달라 삭제 불가" }) });
+  }
   const order = new Map(all.map(({ job }, i) => [job.id, i]));
   cards.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
   const every = [...spots.values()];
   const past = await remember(every);
   for (const spot of every) spot.days = untilFull(past[spot.id], spot.free);
   kept.sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1));
-  return { checkedDepots: [...checked], kept, spots: every, cards, files: [], others };
+  return { ships: true, checkedDepots: [...checked], kept, spots: every, cards, files: [], others };
 }
 
 // At which other places the same backup is as well.
@@ -344,7 +357,7 @@ const same = (stat: { size: number; ctimeMs: number }, end: number, told?: numbe
 class Other extends Error { constructor() { super("백업할 때와 내용이 다름. 삭제 안 함"); } }
 
 // Everything in the folder of a backup is as the backup left it: nothing was put in, changed or moved there since.
-async function untouched(at: string, end: number, told?: number) {
+export async function untouched(at: string, end: number, told?: number) {
   const top = await fs.lstat(at);
   if (!top.isDirectory()) { if (!top.isFile() || !same(top, end, told)) throw new Other(); return top.size; }
   let size = 0;
@@ -361,7 +374,7 @@ async function untouched(at: string, end: number, told?: number) {
 }
 
 // A folder in Google Drive goes with all that is in it, so there must be nothing but what was sent.
-async function onlyOurs(job: Job, set: string, root: string) {
+export async function onlyOurs(job: Job, set: string, root: string) {
   const { found, extra } = await tree(job, set, root);
   const items = [...found].map(([name, i]) => ({ id: i.id, folder: name.endsWith("/"), size: Number(i.size ?? 0) }));
   const known = new Set([...items, ...extra].map((i) => i.id)), folders = [root, ...items.filter((i) => i.folder).map((i) => i.id)];
@@ -374,7 +387,7 @@ async function onlyOurs(job: Job, set: string, root: string) {
   return items.reduce((n, i) => n + i.size, 0);
 }
 
-async function sentOnly(job: Job, b: Backup) {
+export async function sentOnly(job: Job, b: Backup) {
   const root = placeIn(job, b);
   let size = 0;
   for (const f of await filesInBucket(job.drive!.s3!, root)) {
@@ -557,6 +570,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
 
 // Deletes one backup at one place, or with `every` at all of its places. Also the newest one: what stays is for the user to say.
 export async function drop(id: string, place: string, name: string, every: boolean) {
+  if (place.startsWith(GUEST)) return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => { row.bytes = await dropGuest(place); row.state = "gone"; });
   if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
   return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
     row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, every));
@@ -612,6 +626,29 @@ async function dropCopy(id: string, at: string, name: string, before?: (job: Job
   }
 }
 
+// Where one lies at a place of the backup or in a copy store.
+async function lies(job: Job, from: string, name: string): Promise<{ found: Located | undefined; at: Job }> {
+  const place = placesOf(job).find((p) => p.id === from);
+  if (place) { const at = only(job, place); return { found: await locate(at, name), at }; }
+  const store = storesOf(job.stores).find((s) => from.startsWith(`${STORE}${s.id} `));
+  if (!store) throw new Error("없는 백업 파일");
+  const { file } = await copyThere(job, store, from, name);
+  return { found: await located(file, name), at: { ...job, dest: path.dirname(file), drive: undefined } };
+}
+// The same for ship.ts, which brings it to another PC or into a cloud. gone: the original is to go afterwards.
+export async function pickUp(id: string, from: string, name: string, gone: boolean) {
+  const job = (await read()).jobs.find((j) => j.id === id);
+  if (!job) throw new Error("없는 백업");
+  if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
+  const log = await readHistory(id), place = placesOf(job).find((p) => p.id === from);
+  const entry = place ? log.find((e) => e.ok && !e.gone && nameAt(e, from) === name && fileOf(e.message)) : log.findLast((e) => e.ok && [fileOf(e.message), ...Object.values(e.names ?? {})].includes(name));
+  if (place && !entry) throw new Error("없는 백업 파일");
+  if (place && (gone || !place.drive)) await verify(job, place, name, log);
+  return { job, made: entry?.at, found: (await lies(job, from, name)).found };
+}
+// Deletes it there, once it has arrived.
+export const leave = (id: string, from: string, name: string) => (from.startsWith(STORE) ? dropCopy(id, from, name) : dropAt(id, from, name, false)).finally(() => seen.clear());
+
 // Copies one backup file from where it is, a place of the backup or a copy store, to a copy store, or moves it there. It takes its turn with the backups, and the page follows it as any copying.
 // Moved means: copied, then compared with the original byte for byte, and only then the original is deleted, in the same way and under the same rules as by hand. Whatever goes wrong before, the original stays.
 // `depot`: a store for all that this backup did not use yet. It gets a folder of its own there, once something has arrived.
@@ -637,16 +674,8 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
   const facts: [string, string][] = [["파일", name], ["원래 위치", place ? place.drive ? `${cloudName(place.drive)} ${place.drive.folder}` : place.dest : source!.title], [move ? "옮긴 곳" : "복사한 곳", `${title} ${storeDir(job, to)}`]];
   start(id, "copy", title, facts, async (one) => {
     if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-    let found: Located | undefined, at: Job;
-    if (place) {
-      if (move) await verify(job, place, name, log);
-      at = only(job, place);
-      found = await locate(at, name);
-    } else {
-      const { file } = await copyThere(job, source!, from, name);
-      at = { ...job, dest: path.dirname(file), drive: undefined };
-      found = await located(file, name);
-    }
+    if (place && move) await verify(job, place, name, log);
+    const { found, at } = await lies(job, from, name);
     if (!found) throw new Error("백업 파일이 저장 위치에 없음");
     const target = path.join(storeDir(job, to), name), there = (await fs.stat(target).catch(() => null)) !== null;
     if (!there) await bring(at, found, target, one);
