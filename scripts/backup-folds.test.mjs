@@ -83,6 +83,7 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
     });
     for (const view of views) {
       await click(view);
+      if (views.includes("파일별 보기")) assert.equal(await page.getByRole("button", { name: "간략히 보기", exact: true }).count(), view === "파일별 보기" ? 1 : 0);
       await expectBar(name);
     }
     assert.deepEqual(await page.evaluate(() => window.finishSwitch()), []);
@@ -103,7 +104,25 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await check(arrow("백업 저장소"), false);
   await click("파일별 보기");
   await expectBar("전체 펴기");
+  const detail = arrow("alpha0.zip");
+  await check(detail, false);
+  const selected = async (name) => assert.equal(await page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"), "true");
+  const position = await bar.boundingBox();
+  await click("간략히 보기");
   await eggs.waitFor();
+  assert.deepEqual(await bar.boundingBox(), position);
+  await expectBar("전체 펴기");
+  await bar.click();
+  await selected("간략히 보기");
+  await eggs.waitFor();
+  await bar.click();
+  await page.reload();
+  await click("파일별 보기");
+  await selected("간략히 보기");
+  await eggs.waitFor();
+  await expectBar("전체 펴기");
+  await click("자세히 보기");
+  await check(detail, false);
   await click("PC별 보기");
   await check(arrow("Home"), false);
   late = true;
@@ -144,7 +163,7 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await check(arrow("Remote"), true);
   await click("파일별 보기");
   await expectBar("전체 접기");
-  const detail = arrow("alpha0.zip");
+  await selected("자세히 보기");
   await check(detail, true);
   await detail.click();
   await page.reload();
@@ -152,8 +171,13 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await check(detail, false);
   await switchViews("전체 접기", ["백업 카드별 보기", "저장소별 보기", "파일별 보기"]);
   await check(detail, false);
-  await bar.click();
+  await click("간략히 보기");
   await eggs.waitFor();
+  await click("자세히 보기");
+  await check(detail, false);
+  await bar.click();
+  await selected("자세히 보기");
+  await check(detail, false);
   await expectBar("전체 펴기");
   await bar.click();
   await check(detail, true);

@@ -24,9 +24,8 @@ function choice(key: string, files: boolean): Choice {
       return { open: stored.open, exceptions: new Set<string>(stored.exceptions) };
     }
     if (!files) return { open: localStorage.getItem("backup-brief") !== "yes", exceptions: new Set() };
-    const open = localStorage.getItem("backup-files-look") !== "brief";
-    const old = Object.entries(read()).filter(([id, value]) => /^(files |store )/.test(id) && value !== open);
-    return { open, exceptions: new Set(old.map(([id]) => id)) };
+    const old = Object.entries(read()).filter(([id, value]) => /^(files |store )/.test(id) && !value);
+    return { open: true, exceptions: new Set(old.map(([id]) => id)) };
   } catch { return { open: true, exceptions: new Set() }; }
 }
 

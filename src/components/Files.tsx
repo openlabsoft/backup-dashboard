@@ -37,6 +37,10 @@ import { TIME } from "./slide";
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
 type View = (typeof VIEWS)[number][0];
+const LOOKS = [["brief", "간략히 보기", "egg"], ["full", "자세히 보기", "report"]] as const;
+type Look = (typeof LOOKS)[number][0];
+const LOOK = "backup-files-look";
+const readLook = (): Look => { try { return localStorage.getItem(LOOK) === "brief" ? "brief" : "full"; } catch { return "full"; } };
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
@@ -299,6 +303,12 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const { defaultOpen, isOpen, setOne, setAll } = useFolds("files");
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
+  const [look, setLook] = useState(readLook);
+  const chooseLook = (next: Look) => {
+    setPicked("");
+    setLook(next);
+    try { localStorage.setItem(LOOK, next); } catch { /* until the page closes */ }
+  };
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
   const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${s.pc} ${s.spot.id}`);
   const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join("\u2002") : [s.spot.name, pcOf?.({ pc: s.pc })].filter(Boolean).join("\u2002")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
@@ -452,6 +462,9 @@ export default function Files({ management, bar, summary, filtering, filterPane,
       <Fold open={management} lazy>
         <Retention list={list} jobs={jobs} listed={management ? listed : []} loaded={loaded} again={again} />
       </Fold>
+      {view === "files" && <div className={styles.controls} role="group" aria-label="보기">
+        {LOOKS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => chooseLook(id)}><Sign of={sign} />{title}</button>)}
+      </div>}
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {view !== "stores" && loaded && looks && !results.length && <p className={base.empty} role="status">검색 결과 없음</p>}
       {view === "stores" ? <div className={styles.stack}>
@@ -459,7 +472,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>
-        {view === "files" ? defaultOpen ? <div className={styles.stack}>{sorted.map(detail)}</div>
+        {view === "files" ? look === "full" ? <div className={styles.stack}>{sorted.map(detail)}</div>
           : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
           : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
