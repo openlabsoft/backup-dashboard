@@ -56,7 +56,7 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
   return (
     <div className={styles.recent} ref={box}>
       <button type="button" className={styles.activity} title={what} aria-expanded={open} disabled={!last} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
-        {running && <Ring />}
+        {running && <Ring edge />}
         <span className={tone}>{running ? "백업 중" : "최근 활동"}</span>
         {name && <b>{name}</b>}
         <span key={running?.id ?? last?.id} className={`${styles.what} ${styles.fresh}`}>{what}</span>

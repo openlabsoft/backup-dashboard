@@ -30,7 +30,13 @@ function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string })
 }
 
 const clockOf = (iso: string) => new Date(iso).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+const dayOf = (iso: string | number) => new Date(iso).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+// Today, yesterday, or the day of the week.
+function called(iso: string) {
+  const now = new Date(), back = [0, 1].find((n) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n).getTime()) === dayOf(iso));
+  return back === undefined ? new Date(iso).toLocaleDateString(language, { weekday: "long" }) : new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(-back, "day");
+}
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString(language, { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "long", day: "numeric" });
 type End = "ok" | "failed" | "off";
 const endOf = (e: LogEntry): End => (e.ok ? "ok" : e.cancelled ? "off" : "failed");
 const WORD: Record<End, string> = { ok: "성공", failed: "실패", off: "취소됨" };
@@ -38,11 +44,11 @@ const WORD: Record<End, string> = { ok: "성공", failed: "실패", off: "취소
 const FIRST = FIXED.lines; // lines, before more are asked for
 type Line = LogEntry & { job: JobView };
 
-// All of them, in a popup: of one backup card, or with a choice of them. Read again when a backup ends while this is open.
+// All of them, in a popup: of one backup card, or with a choice of them. The days are at the side, and only the one that is chosen is told. Read again when a backup ends while this is open.
 function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; pcOf?: (job: JobView) => string; onClose: () => void }) {
   const [log, setLog] = useState<(LogEntry & { of: string })[] | null>(null);
   const [error, setError] = useState("");
-  const [only, setOnly] = useState<End | "all">("all");
+  const [day, setDay] = useState("");
   const [of, setOf] = useState("");
   const [most, setMost] = useState(FIRST);
   const newest = jobs.map((job) => `${job.id} ${job.log[0]?.at ?? ""}`).join();
@@ -59,45 +65,50 @@ function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; 
     return () => { left = true; };
   }, [newest]);
   const lines: Line[] = (log ?? []).flatMap((e) => { const job = jobs.find((j) => j.id === e.of); return job && (!of || of === e.of) ? [{ ...e, job }] : []; });
-  const ends = (Object.keys(WORD) as End[]).filter((end) => lines.some((e) => endOf(e) === end));
-  const all = lines.filter((e) => only === "all" || endOf(e) === only), seen = all.slice(0, most);
-  const days = [...new Set(seen.map((e) => dayOf(e.at)))];
+  const days = [...Map.groupBy(lines, (e) => dayOf(e.at))].map(([key, its]) => ({ key, at: its[0].at, bad: its.filter((e) => endOf(e) === "failed").length, ok: its.filter((e) => e.ok).length, its: its.filter((e) => endOf(e) !== "off"), off: its.filter((e) => endOf(e) === "off") }));
+  const chosen = days.find((one) => one.key === day) ?? days[0];
   const many = !!pcOf || jobs.length > 1;
+  const name = (e: Line) => <span className={look.who}><strong>{nameOf(e.job)}</strong>{pcOf && <small>{pcOf(e.job)}</small>}</span>;
   return (
-    <Popup title={title} sign="log" onClose={onClose}>
+    <Popup broad title={title} sign="log" onClose={onClose}>
       {error && <p className={styles.alert} role="alert">{error}</p>}
       {!log && !error && <p className={styles.nothing}>불러오는 중</p>}
       {log?.length === 0 && <p className={styles.nothing}>백업 기록 없음</p>}
       {many && !!log?.length && <label className={look.of}>백업 카드
-        <select value={of} onChange={(e) => { setOf(e.target.value); setOnly("all"); setMost(FIRST); }}>
+        <select value={of} onChange={(e) => { setOf(e.target.value); setMost(FIRST); }}>
           <option value="">전체</option>
           {jobs.map((job) => <option key={job.id} value={job.id}>{[nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ")}</option>)}
         </select>
       </label>}
-      {log && ends.length > 0 && (
-        <div className={look.sums} role="group" aria-label="골라 보기">
-          <button type="button" className={look.all} aria-pressed={only === "all"} onClick={() => setOnly("all")}>전체 <b>{lines.length}</b></button>
-          {ends.map((end) => <button key={end} type="button" className={look[end]} aria-pressed={only === end} onClick={() => setOnly(only === end ? "all" : end)}>{WORD[end]} <b>{lines.filter((e) => endOf(e) === end).length}</b></button>)}
+      {!!log?.length && <div className={look.two}>
+        <div className={look.days} role="group" aria-label="날짜">
+          {days.map((one) => (
+            <button key={one.key} type="button" aria-pressed={one === chosen} onClick={() => { setDay(one.key); setMost(FIRST); }}>
+              <b>{called(one.at)}</b><small>{dateOf(one.at)}</small>
+              <i className={one.bad ? look.failed : look.ok}>{one.bad ? `실패 ${one.bad}` : one.ok || ""}</i>
+            </button>
+          ))}
         </div>
-      )}
-      <ol className={look.days}>
-        {days.map((day) => (
-          <li key={day}>
-            <h3>{day}</h3>
-            <ol>
-              {seen.filter((e) => dayOf(e.at) === day).map((e) => (
-                <li key={`${e.job.id} ${e.at}`} className={look[endOf(e)]}>
-                  <time dateTime={e.at}>{clockOf(e.at)}</time>
-                  <span className={look.state}>{WORD[endOf(e)]}</span>
-                  <p>{many && <span className={look.who} data-kind={e.job.type}><Icon type={e.job.type} /><strong>{nameOf(e.job)}</strong>{pcOf && <small>{pcOf(e.job)}</small>}</span>}{e.step && <b>{stepText(e)}에서 멈춤 · </b>}{e.message}</p>
-                  <div className={look.facts}>{e.size !== undefined && <span>{bytes(e.size)}</span>}{e.durationMs > 0 && <span>{`백업 시간 (${took(e.durationMs)})`}</span>}</div>
-                </li>
-              ))}
-            </ol>
-          </li>
-        ))}
-      </ol>
-      {all.length > most && <p className={look.more}><button type="button" onClick={() => setMost(most + FIRST)}>{`더보기 (${most}/${all.length})`}</button></p>}
+        <div key={chosen?.key} className={look.day}>
+          {chosen && <h3>{chosen.key}</h3>}
+          <ol>
+            {chosen?.its.slice(0, most).map((e) => (
+              <li key={`${e.job.id} ${e.at}`}>
+                <time dateTime={e.at}>{clockOf(e.at)}</time>
+                <span className={look.icon} data-kind={e.job.type}><Icon type={e.job.type} /></span>
+                <div className={look.what}>{many && name(e)}<p className={e.ok ? undefined : look.failed} title={e.message}>{e.step && <b>{stepText(e)}에서 멈춤 · </b>}{e.message}</p></div>
+                <span className={look.facts}>{e.size !== undefined && <b>{bytes(e.size)}</b>}{e.durationMs > 0 && <small>{took(e.durationMs)}</small>}</span>
+                <span className={`${look.end} ${look[endOf(e)]}`}>{WORD[endOf(e)]}</span>
+              </li>
+            ))}
+          </ol>
+          {chosen && chosen.its.length > most && <p className={look.more}><button type="button" onClick={() => setMost(most + FIRST)}>{`더보기 (${most}/${chosen.its.length})`}</button></p>}
+          {!!chosen?.off.length && <details className={look.off}>
+            <summary>{`취소 ${chosen.off.length}번`}</summary>
+            <ul>{chosen.off.map((e) => <li key={`${e.job.id} ${e.at}`}><time dateTime={e.at}>{clockOf(e.at)}</time>{many ? name(e) : <span>{e.message}</span>}</li>)}</ul>
+          </details>}
+        </div>
+      </div>}
     </Popup>
   );
 }

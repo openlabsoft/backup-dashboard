@@ -6,8 +6,9 @@ import form from "./Backups.module.css";
 
 // Every popup looks like this: a coloured band with a picture, the title and the button to close, and below it what it says.
 // Only that part scrolls. Closes with Esc or a click beside it too; not beside a wide or `kept` one, where something may be typed.
+// `broad`: as wide, and closes with a click beside it.
 // `sized`: its edges can be pulled like those of a window, and the size is remembered under this name.
-export default function Popup({ title, sign, wide, kept, sized, danger, onClose, children }: { title: React.ReactNode; sign: React.ComponentProps<typeof Sign>["of"]; wide?: boolean; kept?: boolean; sized?: string; danger?: boolean; onClose: () => void; children: React.ReactNode }) {
+export default function Popup({ title, sign, wide, broad, kept, sized, danger, onClose, children }: { title: React.ReactNode; sign: React.ComponentProps<typeof Sign>["of"]; wide?: boolean; broad?: boolean; kept?: boolean; sized?: string; danger?: boolean; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -18,7 +19,7 @@ export default function Popup({ title, sign, wide, kept, sized, danger, onClose,
     if (document.activeElement?.closest("header")) dialog.focus();
   }, [sized]);
   return (
-    <dialog ref={ref} tabIndex={-1} className={`${styles.popup} ${wide ? styles.wide : ""} ${sized ? styles.sized : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && !kept && e.target === ref.current) ref.current?.close(); }}>
+    <dialog ref={ref} tabIndex={-1} className={`${styles.popup} ${wide || broad ? styles.wide : ""} ${sized ? styles.sized : ""} ${danger ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && !kept && e.target === ref.current) ref.current?.close(); }}>
       <header className={styles.band}>
         <span className={styles.sign}><Sign of={sign} /></span>
         <h2 id="popup-title">{title}</h2>
