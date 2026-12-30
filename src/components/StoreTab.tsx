@@ -2,7 +2,7 @@ import Tip from "./Tip";
 import Guard from "./Guard";
 import { tr } from "@/i18n";
 import { nameOf } from "./kinds";
-import { block, buttonState, explainText } from "./explain";
+import { block, buttonState, explain, explainText } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DepotView, Job, JobView, PcView } from "@/lib/types";
@@ -49,7 +49,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   const [filled, setFilled] = useState<ReturnType<typeof filledIn>>();
   const [how, setHow] = useState<Way>("move");
   const [going, setGoing] = useState<Along[]>([]); // the backups that are on their way to the new folder
-  const [said, setSaid] = useState<{ text: string; good: boolean } | null>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const [called, setCalled] = useState(""); // of one that is not saved yet; the program has the others
   const name = depot ? title : called || title;
   const [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
@@ -59,7 +59,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   const values = () => valuesIn(form.current!, form.current!.querySelector("[data-place]"));
   const rest = () => { const now = values(); before.current = { all: JSON.stringify(now), spot: spot(now) }; setState({ dirty: false, moved: false, dest: "" }); };
   useEffect(() => { const now = valuesIn(form.current!, form.current!.querySelector("[data-place]")); before.current = { all: JSON.stringify(now), spot: spot(now) }; }, []);
-  const look_ = () => { if (!form.current) return; setFilled(filledIn(form.current)); setSaid((was) => (was && !was.good ? null : was)); const now = values(), next = { dirty: JSON.stringify(now) !== before.current.all, moved: spot(now) !== before.current.spot, dest: now.storage === "folder" ? String(now.dest ?? "").trim() : "" }; if (JSON.stringify(next) !== JSON.stringify(state)) { if (next.moved !== state.moved && uses.length) resize(form.current!.querySelector<HTMLElement>("[data-more]")!, () => setState(next)); else setState(next); } };
+  const look_ = () => { if (!form.current) return; setFilled(filledIn(form.current)); const now = values(), next = { dirty: JSON.stringify(now) !== before.current.all, moved: spot(now) !== before.current.spot, dest: now.storage === "folder" ? String(now.dest ?? "").trim() : "" }; if (JSON.stringify(next) !== JSON.stringify(state)) { if (next.moved !== state.moved && uses.length) resize(form.current!.querySelector<HTMLElement>("[data-more]")!, () => setState(next)); else setState(next); } };
   const lies = filled ?? (depot ? filledOf(depot) : EMPTY), way = useWay(job.id, lies.address, depot?.drive); // what is filled in now, or what is saved
   const cloud = !!depot?.drive, moves = state.moved && uses.length > 0;
   const along: Along[] = uses.map((u) => ({ ...u, to: state.dest ? join(state.dest, u.at.split(/[\\/]/).pop()!, pc) : "" }));
@@ -71,12 +71,15 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
     rest();
     setFilled(undefined);
     if (how !== "leave") setGoing(list);
-    setSaid(wrong ? { text: wrong.join(". "), good: false } : failed ? { text: failed.join(". "), good: false } : { text: lacks ? `저장 완료. ${lacks}` : "저장 완료", good: true });
+    const reason = wrong?.join(". ") || failed?.join(". ") || lacks;
+    if (saveButton.current) explain(saveButton.current, reason || "저장됨", reason ? 3500 : 2000, 420);
   }
   async function run(what: () => Promise<unknown>) {
     setBusy(true);
-    setSaid(null);
-    await what().catch((e: Error) => setSaid({ text: e.message, good: false }));
+    await what().catch((e: Error) => {
+      const button = what === save ? saveButton.current : head.current?.querySelector("button");
+      if (button) explain(button, e.message, 3500, 420);
+    });
     setBusy(false);
   }
   const gone = async () => { setSure(false); if (depot) await ask(at(pc, `/api/depots/${id}`), "DELETE"); else onGone(); }; // a saved one goes when the program says so
@@ -113,7 +116,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
               : <div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b></span></label>)}</div>)}
           </div>
         </fieldset></Guard>
-        {admin && <footer className={look.foot}><p className={state.dirty && said?.good !== false ? styles.soft : said?.good ? styles.ok : styles.failed} role="status">{(said?.good === false && said.text) || (state.dirty ? "저장하지 않은 내용 있음" : said?.text) || NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} title={name} {...buttonState(busy && "저장하는 중", "busy")}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
+        {admin && <footer className={look.foot}><p className={styles.soft} role="status">{state.dirty ? "저장하지 않은 내용 있음" : NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button ref={saveButton} className={styles.primary} title={name} {...buttonState(busy && "저장하는 중", "busy")}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
       </Part>
       {sure && !inUse && admin && <Bubble frame={head} onClose={() => setSure(false)}>
         <div className={styles.sure}>
