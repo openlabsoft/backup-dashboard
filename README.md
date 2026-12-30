@@ -2,6 +2,8 @@
 
 ## Backup automation and management software
 
+**Designed to manage backups for a single PC or hundreds of PCs.**
+
 ## Supported features
 
 - **Backup dashboards of several PCs managed on one page:** status board, remote settings, remote start, connection with one copied text
