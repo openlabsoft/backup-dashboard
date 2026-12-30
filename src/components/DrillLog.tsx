@@ -302,7 +302,7 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
           const rows: Told["rows"] = [];
           if (full && full !== name) rows.push(["경로", full]);
           if (last) rows.push(["테스트 결과", WORD[last.result]]);
-          return <Tip key={p.id} pin head={name} sub={last && time(last.at)} rows={rows} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
+          return <Tip key={p.id} pin activateOnly head={name} sub={last && time(last.at)} rows={rows} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
         })}</span>
       </span>
       <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
@@ -354,7 +354,7 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
       </section>
       <section>
         <h4>테스트에 쓴 공간</h4>
-        <div className={styles.room}>{room.map(([name, size, id, rows]) => <div key={id}><span>{name}</span><Tip head={name} sub={size === undefined ? undefined : rows ? bytes(size) : onDrive(r, size)} rows={rows} className={styles.track}><i data-of={id} style={{ width: `${((size ?? 0) / top) * 100}%` }} /></Tip><b>{size === undefined ? NONE : bytes(size)}</b></div>)}</div>
+        <div className={styles.room}>{room.map(([name, size, id, rows]) => <div key={id}><span>{name}</span><Tip pin activateOnly head={name} sub={size === undefined ? undefined : rows ? bytes(size) : onDrive(r, size)} rows={rows} className={styles.track}><i data-of={id} style={{ width: `${((size ?? 0) / top) * 100}%` }} /></Tip><b>{size === undefined ? NONE : bytes(size)}</b></div>)}</div>
         <h4>테스트 정보</h4>
         <dl>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
       </section>
@@ -371,7 +371,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
         <span className={styles.end}><Drilled r={r} nth={nth} /><em>{WORD[r.result]}</em></span>
         <Kind type={r.type} />
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span>{r.where || NONE}</span></small></span>
-        <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} inside head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
+        <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} pin activateOnly head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
         <span className={styles.much}><b>{spent(r) || NONE}</b><small>테스트에 쓴 공간</small></span>
         <span className={styles.duration}><b>{r.durationMs ? took(r.durationMs) : NONE}</b></span>
         <Arrow open={open} />
