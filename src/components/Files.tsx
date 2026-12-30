@@ -148,7 +148,7 @@ function TimelineDetails({ egg, count, onDeleted, stored }: { egg: Egg; stored: 
   });
   const sync = egg.kinds.includes("sync");
   return (
-    <EggDetails allowDelete={!stored || !egg.spots.some((s) => s.file.last || s.file.no)} job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+    <EggDetails allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );
