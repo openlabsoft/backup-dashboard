@@ -1,11 +1,10 @@
-import Tip, { TipButton } from "./Tip";
+import Tip from "./Tip";
 import { useEffect, useRef, useState } from "react";
 import type { Act, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { ago, time } from "./format";
 import { nameOf } from "./kinds";
 import { percentOf, useClock } from "./Going";
-import { tr } from "@/i18n";
 
 function Progress({ job }: { job: JobView }) {
   const percent = percentOf(job, useClock(true));
@@ -59,10 +58,9 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   const name = running ? nameOf(running) : last?.name;
   const what = running ? running.detail : last?.text ?? "활동 없음";
   const pc = running && pcName(running);
-  const title = running ? [tr(name ?? ""), pc && `[${tr(pc)}]`, tr(what)].filter(Boolean).join(" ") : what;
   return (
     <div className={styles.recent} ref={box}>
-      <TipButton type="button" className={styles.activity} data-running={running ? true : undefined} head={title} at={running ? running.progress?.began ? new Date(running.progress.began).toISOString() : undefined : last?.at} aria-expanded={open} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
+      <button type="button" className={styles.activity} data-running={running ? true : undefined} aria-expanded={open} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>
         {running ? <>
           <span className={styles.lit}>백업 중</span>
           <span className={styles.details}>
@@ -76,7 +74,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
           <span key={last?.id} className={`${styles.what} ${styles.fresh}`}>{what}</span>
           {last && <span className={styles.when}>{ago(Date.parse(last.at))}</span>}
         </>}
-      </TipButton>
+      </button>
       {open && (
         <ul className={styles.acts} onScroll={low}>
           {!all.length && <li>활동 없음</li>}
