@@ -5,7 +5,8 @@
 .store:not([data-open]) > header { border-bottom-color: transparent; border-radius: 15px; }
 .store > header > svg { flex: none; }
 .store > header > div { flex: 1; min-width: 0; }
-.store > header > button { margin-inline-start: -4px; }
+.slot { composes: turn from "./Arrow.module.css"; }
+.store > header > :is(button, .slot) { margin-inline-start: -4px; }
 .store h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; margin: 0; font-size: 1.02rem; font-weight: 750; overflow-wrap: anywhere; }
 .store h4 i { display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 99px; background: var(--solid); color: var(--accent-strong); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; }
 .store h4 i svg { width: 13px; height: 13px; }

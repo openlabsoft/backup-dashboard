@@ -379,15 +379,17 @@ export default function Files({ management, tools, summary, filtering, filterPan
     const group = registered.filter(({ store }) => isCopy(store) === copy), title = copy ? "복사 저장소" : "백업 저장소";
     if (copy && !group.length) return null;
     const sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
-    const filled = group.filter(({ group: cards }) => cards?.length).map(({ id }) => `store ${id}`), open = filled.some((id) => isOpen(id));
+    const groupId = copy ? "store group copies" : "store group backups", open = isOpen(groupId);
     return <section className={styles.stores} aria-label={title}>
-      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳\u2002백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} off={!filled.length} onTurn={() => fold(filled, !open)} />}</h3>
+      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳\u2002백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} onTurn={() => fold([groupId], !open)} />}</h3>
       {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
-      {group.map(({ id, pc, store, group: cards }) => {
-        const eggs = cards?.flatMap((row) => row.eggs) ?? [];
-        return <Store key={id} id={id} pc={pc} store={store} several={several} files={cards && eggs.length} size={sumOf(eggs)} drop={dropOf(id)}
-          open={eggs.length > 0 && isOpen(`store ${id}`)} onTurn={() => fold([`store ${id}`], !isOpen(`store ${id}`))}>{timeline(cards ?? [], "", storeLine)}</Store>;
-      })}
+      <Fold open={open} lazy>
+        {group.map(({ id, pc, store, group: cards }) => {
+          const eggs = cards?.flatMap((row) => row.eggs) ?? [];
+          return <Store key={id} id={id} pc={pc} store={store} several={several} files={cards && eggs.length} size={sumOf(eggs)} drop={dropOf(id)}
+            open={eggs.length > 0 && isOpen(`store ${id}`)} onTurn={() => fold([`store ${id}`], !isOpen(`store ${id}`))}>{timeline(cards ?? [], "", storeLine)}</Store>;
+        })}
+      </Fold>
     </section>;
   };
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);

@@ -64,7 +64,7 @@ export default function Store({ id, pc, store, several, files, size, drop, open,
           <div><dt>용량</dt><dd>{known ? bytes(size) : NONE}</dd></div>
           <div><dt>남은 용량</dt><dd>{room?.total ? bytes(room.free!) : NONE}</dd></div>
         </dl>
-        <Arrow open={open} name={title} off={known ? !files : "조회 불가"} onTurn={onTurn} />
+        {files ? <Arrow open={open} name={title} onTurn={onTurn} /> : <span className={styles.slot} aria-hidden="true" />}
       </header>
       <Fold open={open} lazy>{children}</Fold>
     </section>
