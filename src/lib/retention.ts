@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { goes, type Rule, yearsAgo } from "./keep";
+import { goes, type Rule, type Where, yearsAgo } from "./keep";
 
 // place, store: only of what is counted by itself: the folder in a copy store or one of several places of a backup, and what it is called.
 // bytes: null while it is being measured. It is only shown, and does not make another plan.
@@ -65,19 +65,19 @@ export function plan(card: Card, rule: number | Rule) {
 
 // Only the PC that read the inventory can redeem this one-use preview. No paths or credentials go to the browser.
 const tickets = new Map<string, { expires: number; key: string }>();
-export function preview(actor: string, cards: Card[], n: number | Rule): Preview {
-  const token = randomUUID();
+export function preview(actor: string, cards: Card[], n: number | Rule, where?: Where): Preview {
+  const token = (where ? where + ":" : "") + randomUUID();
   const result = { token, cards: cards.map((card) => plan(card, n)) };
   if (tickets.size >= 64) tickets.delete(tickets.keys().next().value!);
-  tickets.set(token, { expires: Date.now() + 300000, key: sure([actor, cards, n]) });
+  tickets.set(token, { expires: Date.now() + 300000, key: sure([actor, where, cards, n]) });
   return result;
 }
 
-export function confirmPlan(actor: string, cards: Card[], n: number | Rule, token: unknown, confirmed: unknown) {
+export function confirmPlan(actor: string, cards: Card[], n: number | Rule, token: unknown, confirmed: unknown, where?: Where) {
   if (confirmed !== true || typeof token !== "string") throw new Error("삭제 확인 필요");
   const ticket = tickets.get(token);
   tickets.delete(token);
-  if (!ticket || ticket.expires <= Date.now() || ticket.key !== sure([actor, cards, n])) throw new Error(changed);
+  if (!ticket || ticket.expires <= Date.now() || ticket.key !== sure([actor, where, cards, n])) throw new Error(changed);
   return cards.flatMap((card) => plan(card, n).remove.map(({ name, place }) => ({ job: card.id, name, ...(place && { place }) })));
 }
 

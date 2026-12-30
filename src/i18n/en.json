@@ -1112,7 +1112,7 @@
  "보관할 개수": "Number to keep",
  "최근{0}년 것만 남기기": "Keep only the last{0}years",
  "저장소별 최근{0}개만 남기기": "Keep only the newest{0}at each store",
- "복사 저장소도 포함": "Include copy stores",
+ "저장소 선택 필요": "Select a store",
  "가장 최근": "Newest",
  "다른 백업 파일 삭제 중. 끝난 뒤 가능": "Other backup files are being deleted. Possible when it is done",
  "목록 확인 불가": "List not available",

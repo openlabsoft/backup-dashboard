@@ -12,6 +12,7 @@ import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
 import { list } from "./engine";
 import { FIXED } from "./fixed";
 import { connection } from "./google";
+import { whereOf } from "./keep";
 import { machine } from "./machine";
 import { readDest } from "./marker";
 import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
@@ -508,15 +509,17 @@ async function copied(job: Job, store: StoreView, locked = false, apart = false)
   }
 }
 
-// `where`: "copies" for the copy stores alone, else the places of the backups alone. `free`: by a rule of the page for the disks, which spares nothing.
+// `where` is mandatory, even for a preview. `free`: by a rule of the page for the disks, which spares nothing.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
+  const where = whereOf(body?.where);
   const jobs = (await read()).jobs.filter((j) => !j.draft);
   const ids = jobs.map((j) => j.id), free = body.free === true, listed = listedIn(body.listed), n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
-  const cards = onlyListed(body.where === "copies"
+  const cards = onlyListed(where === "copies"
     ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store, false, free))))).filter((c) => c.files.length || c.reason)
     : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat(), listed);
-  if (!apply) return { ...preview(actor(), cards, n), where: body.where === "copies" ? "copies" : "main", ...(free && { free }), ...(listed && { listed: true }) };
-  const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed);
+  if (!apply) return { ...preview(actor(), cards, n, where), where, ...(free && { free }), ...(listed && { listed: true }) };
+  const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed, where);
+  if (targets.some(({ place }) => !!place?.startsWith(STORE) !== (where === "copies"))) throw new Error("저장소 선택 필요");
   if (free) targets.reverse(); // the oldest first
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
   const stopped = new Set<Card>();

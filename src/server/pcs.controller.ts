@@ -5,6 +5,7 @@ import { once } from "node:events";
 import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
 import { firewall, openFirewall } from "../lib/firewall";
+import { scoped, tooOld, whereOf } from "../lib/keep";
 import { isHere, member } from "../lib/login";
 import type { Level } from "../lib/types";
 import { asDownload } from "./as-download";
@@ -97,6 +98,12 @@ export class PcsController {
   async there(@Req() req: Request, @Res() res: Response, @Param("id") id: string) {
     const url = req.originalUrl.replace(/^\/api\/pc\/[^/]+/i, "");
     const { level } = member(req)!;
+    const retention = /^\/api\/disks\/retention\/(preview|apply)\/?$/i.exec(url.split("?")[0]);
+    if (retention) {
+      const where = whereOf(req.body?.where);
+      // File management supplies its own explicit list. Disk cleanup requires a store-specific ticket.
+      if (retention[1].toLowerCase() === "apply" && !Array.isArray(req.body.listed) && !scoped(req.body.token, where)) throw new Error(tooOld);
+    }
     const taken = req.method === "GET" && /^\/api\/jobs\/download\/([\w-]+)$/.exec(url)?.[1];
     if (taken) return this.pass(res, id, level, taken);
     // Google comes back to the PC in front of the person, which is this one.
