@@ -124,7 +124,6 @@
 ## Tabs
 
 - **NEW:** on a tab with something new since it was last looked at. Gone once the tab is opened. Kept for each browser, and never for what you did yourself
-  - **Board:** a new failure, a PC away for over a minute, a place newly short of space. A failure that keeps its reason: once a day
   - **Backups:** a backup added by somebody else or on another PC
   - **Restore drill:** a drill that just ended
   - **Daily report:** a new report of yesterday
@@ -146,10 +145,6 @@
 - Only the top tab bar changes tabs. Adding a backup from another tab shows the new card name in place.
 - Select **Restore drill** on a backup file to run a drill in a window on the same tab.
 - **Backup schedule:** Select an entry to see details in a bubble. Upcoming backups show the destination, time of the last successful backup and its size.
-- **Board:** what needs attention at the top with its reason (failed backups, PCs that are away, low room, cloud connections about to end, old backups), with **Back up now** for backups that can run again. A box for each PC with its state, disks, running backups, restore drills, version and the last 7 days. A press on a total shows only those
-- **Next 24 hours:** on the board, a line for each PC with the planned backups and their times. The length of a bar is the time the backup took last time. A press on a backup shows its time, how long it took last time and any overlapping backups in a bubble
-- **At the same time:** backups that overlap are red, with their number, also when they are on different PCs. A press on the number lists them. Calculated from the time each took last time, or one minute when that is not known
-- **Old backup:** no success for longer than the interval that was set
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
 - **Restore drill:** **Drill now** for any backup and a chosen backup file, also when its regular drills are off. Their settings and next date stay as they are. Needs the right to change settings
 - **Before a drill:** size of the backup file, room needed, free room and drill folder. The room needed is the unpacked size and 20%. No start without enough free room in the drill folder. For a ZIP file in a cloud it is only estimated: the drill starts, and is skipped when the room runs short
@@ -268,7 +263,7 @@
 
 - **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Tabs:** backups, board, monthly plan, restore drill, disks, daily report, statistics, history (administrators only). With several PCs all but the board are of all PCs or of one; of all, only the checked ones are shown. The history has its own choice of PC
+- **Tabs:** backups, monthly plan, restore drill, disks, daily report, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back

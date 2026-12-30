@@ -37,14 +37,14 @@ function rowOf(job: JobView, log: LogEntry[], from: number, to: number): DailyRo
   return { job, runs, last, bad: runs.filter((e) => !e.ok).length, size: runs.reduce((sum, e) => sum + added(job, e, beforeOf(e)), 0), by, less: by !== null && last.size! < before!.size! * LESS };
 }
 
-// How a card stands now, and as what it is counted: once only, as in Board.tsx. failed: it was tried and did not work, whatever the reason. The others cannot back up now though nothing failed. space: no room; cut: the original, the place or the cloud cannot be reached; late: its time has passed.
+// How a card stands now, and as what it is counted: once only. failed: it was tried and did not work, whatever the reason. The others cannot back up now though nothing failed. space: no room; cut: the original, the place or the cloud cannot be reached; late: its time has passed.
 export type Stand = "failed" | "space" | "cut" | "late";
 const STAND: Partial<Record<JobStatus, Stand>> = { failed: "failed", retry: "failed", space: "space", disconnected: "cut", late: "late" };
 const standOf = (job: JobView): Stand | undefined => (job.draft || !STAND[job.status] ? undefined : job.log.find((e) => !e.cancelled)?.ok === false ? "failed" : STAND[job.status]);
 const STAND_WORD: Record<Stand, string> = { failed: "실패", space: "공간 부족", cut: "연결 안 됨", late: "밀림" };
 
 const DAY = 86_400_000;
-// The most days there are between two backups as they are set, and for how many days none worked once that is longer. 0: all is as it should be. The same as in Board.tsx.
+// The most days there are between two backups as they are set, and for how many days none worked once that is longer. 0: all is as it should be.
 function pause({ weekdays, days }: JobView) {
   if (!weekdays?.length) return Math.max(1, days);
   const all = [...weekdays].sort((a, b) => a - b);
@@ -106,7 +106,7 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, unread, nameOf, 
     ...ends.values(),
     ...old.map((job): Need => ({ ...card(job, "old", "오래된 백업", job.lastSuccess ? `마지막 성공 ${when(job.lastSuccess)}` : "성공한 백업 없음"), soon: true })),
   ];
-  const rank = ({ of, key, soon }: Need) => (soon ? 2 : of === "failed" && !key.startsWith("stuck ") ? 0 : 1); // as on the board
+  const rank = ({ of, key, soon }: Need) => (soon ? 2 : of === "failed" && !key.startsWith("stuck ") ? 0 : 1);
   const figures: DailyFigures = {
     day, today: day === today, needs: needs.sort((a, b) => rank(a) - rank(b)), spaces,
     ok: rows.filter((r) => r.last.ok).length, bad: failed.length + still.length,

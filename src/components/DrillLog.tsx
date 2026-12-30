@@ -348,7 +348,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const lines = jobs.filter((job) => job.method !== "sync" || has(job)).toSorted((a, b) => Number(has(b)) - Number(has(a)) || lastAt(a) - lastAt(b));
   const count = (which: Result) => records.filter((r) => r.result === which).length;
   const sums = { ok: count("ok"), failed: count("failed"), skipped: count("skipped"), stopped: count("stopped") };
-  // All of them in one ring, like that of the board: a slice for each way they ended.
+  // All of them in one ring: a slice for each way they ended.
   const slices = RESULTS.filter((which) => sums[which]).map((which, i, those) => { const from = those.slice(0, i).reduce((n, one) => n + sums[one], 0); return `var(--${which}-tone) ${(from / records.length) * 100}% ${((from + sums[which]) / records.length) * 100}%`; });
   const lastOf = (which: Result) => { const last = records.find((r) => r.result === which); return last ? `마지막: ${day(last.at)}` : NONE; };
   // Backups that are gone can be chosen too: their drills are still there.

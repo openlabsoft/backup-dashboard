@@ -6,7 +6,7 @@
 
 ## Supported features
 
-- **Backup dashboards of several PCs managed on one page:** status board, remote settings, remote start, connection with one copied text
+- **Backup dashboards of several PCs managed on one page:** remote settings, remote start, connection with one copied text
 - **Automatic backup:** day and time schedule, automatic retry after failure
 - **Status:** backup schedule, backup progress, backup history, size and free space of each storage location
 - **Disk management:** size of the backups on each disk and cloud account, removal of chosen old backups

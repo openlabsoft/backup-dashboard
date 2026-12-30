@@ -2,16 +2,16 @@
 .top > :first-child { flex: 1 1 auto; } /* what does not fit beside the tabs goes below them */
 /* Keep the groups together and leave room above the buttons for TabMark. */
 .top .views { flex-wrap: nowrap; min-width: 0; gap: 11px; margin: 0; padding-top: 11px; overflow-x: auto; scrollbar-width: thin; }
-.views > span { position: relative; display: flex; flex: none; gap: 2px; }
+.views > span { position: relative; display: flex; flex: 1 0 auto; gap: 2px; }
 .views > span + span::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -6px; width: 1px; background: var(--line); }
-.top .views button { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px; font-size: 0.9375rem; }
+.top .views button { position: relative; display: inline-flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 4px; padding: 6px; font-size: 0.9375rem; }
 .views button svg { flex: none; }
 html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; padding-inline: 4px; gap: 3px; }
 [data-theme="retro"] .top .views { column-gap: 9px; }
 [data-theme="retro"] .views > span { gap: 0; }
 [data-theme="retro"] .views > span::before { inset-inline-start: -6px; }
 [data-theme="retro"] .top .views button { gap: 4px; padding-inline: 5px; }
-/* Keep all ten names on desktop. On phones the buttons keep their accessible names. */
+/* Keep all tab names on desktop. On phones the buttons keep their accessible names. */
 @media (min-width: 641px) {
   @container navigation (width < 950px) {
     .top .views.views { gap: 7px; }

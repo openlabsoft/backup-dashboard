@@ -6,7 +6,6 @@ import type { DrillRecord, JobView, LogEntry, NotifyView, PcView } from "@/lib/t
 import Arrow from "./Arrow";
 import { ask } from "./ask";
 import shared from "./Backups.module.css";
-import look from "./Board.module.css";
 import { copy } from "./copy";
 import Fold from "./Fold";
 import { useFold } from "./folds";
@@ -20,7 +19,7 @@ import styles from "./Daily.module.css";
 import Steady from "./Steady";
 import { turns } from "./turns";
 
-// One day at one glance: how it went in a line, and what there is to see to. Under that the results, and at the end what comes next. What there is nothing of is not there at all. It looks like the board and has its lines from there.
+// One day at one glance: how it went in a line, and what there is to see to. Under that the results, and at the end what comes next. What there is nothing of is not there at all.
 const NONE = "\u00a0";
 const SAID = 2500; // ms
 const FEW = 5; // lines of a list that are shown at once, the others are folded away
@@ -77,7 +76,7 @@ function useDrills(list: PcView[], jobs: JobView[], from: number) {
 
 const Cloud = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 18.500a4.300 4.300 0 0 1-.5-8.600 5.800 5.800 0 0 1 11.200 1.400 3.700 3.700 0 0 1-.4 7.200z" /></svg>;
 const Printer = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z" /></svg>;
-const PcName = ({ name }: { name: string }) => <span className={look.on}><Sign of="pc" /><span title={name}>{name}</span></span>;
+const PcName = ({ name }: { name: string }) => <span className={styles.on}><Sign of="pc" /><span title={name}>{name}</span></span>;
 
 // How full a place is that is short of room: large, for it is only told then.
 const Full = ({ space: { free, total } }: { space: Space }) => (free === null ? null : <span className={styles.full}>{total ? <i><i style={{ width: `${Math.max(0, 100 - (free / total) * 100)}%` }} /></i> : null}<b>{total ? `${bytes(free)} / ${bytes(total)}` : bytes(free)}</b></span>);
@@ -154,9 +153,9 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
 
   const need = ({ key, of, on, type, name, pc, word, why, days, space }: Need) => (
     <li key={key} data-kind={on === "job" ? type : undefined} data-tone={of === "failed" && !key.startsWith("stuck ") ? "bad" : "warn"}>
-      <span className={look.picture}>{on === "pc" ? <Sign of="pc" /> : on === "disk" ? <Sign of="disk" /> : on === "cloud" ? <Cloud /> : type && <Icon type={type} />}</span>
-      <span className={look.who}><b title={name}>{name}</b>{pc && <PcName name={pc} />}</span>
-      <span className={styles.what}><span className={look.why} title={why}><strong>{word}</strong>{!space?.total && <span>{why}</span>}{days ? <em>{`${days}일째 성공 없음`}</em> : null}</span>{space && <Full space={space} />}</span>
+      <span className={styles.picture}>{on === "pc" ? <Sign of="pc" /> : on === "disk" ? <Sign of="disk" /> : on === "cloud" ? <Cloud /> : type && <Icon type={type} />}</span>
+      <span className={styles.who}><b title={name}>{name}</b>{pc && <PcName name={pc} />}</span>
+      <span className={styles.what}><span className={styles.why} title={why}><strong>{word}</strong>{!space?.total && <span>{why}</span>}{days ? <em>{`${days}일째 성공 없음`}</em> : null}</span>{space && <Full space={space} />}</span>
     </li>
   );
   // A backup or a drill of that day in one line.
@@ -164,7 +163,7 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
   const did = ({ key, at, type, name, pc, tone, word, more, size, by, less, ms }: Did) => (
     <li key={key} data-kind={type}>
       <time>{hour(at)}</time><span className={styles.kind}><Icon type={type} /></span>
-      <span className={look.who}><b title={name}>{name}</b>{pc && <PcName name={pc} />}</span>
+      <span className={styles.who}><b title={name}>{name}</b>{pc && <PcName name={pc} />}</span>
       <span className={styles.how} data-tone={tone}><b>{word}</b>{more && <small>{more}</small>}</span>
       <span className={styles.size}>{size && <b>{size}</b>}{by && <small title="지난번과 차이" data-less={less || undefined}>{by}</small>}</span>
       <span className={styles.ms} title="걸린 시간">{took(ms)}</span>
@@ -173,7 +172,7 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
   const several = !!pcOf;
 
   return (
-    <section className={`${look.board} ${styles.daily}`} aria-label={label} aria-busy={!ready || day !== want}>
+    <section className={styles.daily} aria-label={label} aria-busy={!ready || day !== want}>
       <section className={styles.sheet} aria-labelledby="daily-title">
         <div className={styles.bar}>
           <div className={styles.days}>
@@ -201,7 +200,7 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
             <div><dt>백업한 용량</dt><dd>{ready ? (figures.size ? bytes(figures.size) : 0) : NONE}</dd></div>
           </dl>
         </div>
-        {ready && needs.length > 0 && <Lines id="todo" className={`${look.todo} ${styles.todo}`} title={null} lines={needs.map(need)} />}
+        {ready && needs.length > 0 && <Lines id="todo" className={styles.todo} title={null} lines={needs.map(need)} />}
       </section>
 
       {ready && rows.length > 0 && <section className={styles.box}><Lines id="rows" title={<h3>백업 결과</h3>} side={<small><b>{`${n(figures.times)}번`}</b>{"\u2002"}<b>{took(figures.ms)}</b></small>}
