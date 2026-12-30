@@ -62,7 +62,7 @@ export function look({ own, pcs, bosses: all, ...rest }: Now, must = false): { p
   }) : [...list]);
   for (const id of nextOrder) {
     const old = pieces.get(id), now = raw.get(id), entry = entries.get(id);
-    const view = !id ? hereView(own.jobs) : now || stir.has(id) || !old || old.view.name !== entry!.name || old.view.system !== entry!.system ? farView(entry!) : old.view;
+    const view = !id ? hereView(own.jobs) : now || stir.has(id) || !old || old.view.name !== entry!.name || old.view.system !== entry!.system || (!old.view.online && old.view.disconnectedAt !== entry!.disconnectedAt) ? farView(entry!) : old.view;
     const piece: Piece = { view, jobs: old?.jobs ?? [], trash: old?.trash ?? [], depots: old?.depots ?? null, ids: now?.ids ?? old?.ids ?? [] };
     if (now) {
       const jobs = fresh(now.jobs, id), bit = bitOf(piece.jobs, jobs);

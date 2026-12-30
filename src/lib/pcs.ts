@@ -18,7 +18,7 @@ import { version } from "./version";
 // Several PCs on one page. One PC gives out a text; a dashboard where that text is put in connects to it and stays connected, and is looked after from there.
 // A PC can do both at once: only its own backups are told on. It can be looked after from several. Each goes on by itself: a PC that has lost the other one makes its backups as before.
 // The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for. It also makes the connection private: see sealed.ts.
-export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
+export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string; disconnectedAt?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
 type State = { jobs?: JobView[]; trash?: TrashView[]; limits?: Limits; depots?: DepotView[] };
 type Hello = { v: number; id: string; secret: string; name: string; system: System };
@@ -49,6 +49,29 @@ const versions = new Map<string, number | null>();
 const pages = new Map<string, Page>();
 let watched = false;
 let orders = 0;
+
+// Only an observed socket close has a time. The delayed notification (away) has its own clock.
+// Keep changes visible during a write, and batch bursts of disconnects under the settings lock.
+const pending = new Map<string, string | null>();
+let writing: Promise<void> | undefined;
+function remember(id: string, at: string | null) {
+  pending.set(id, at);
+  writing ??= saveTimes().catch((e) => console.error("PC connection times not saved", e)).finally(() => { writing = undefined; });
+}
+async function saveTimes() {
+  while (pending.size) {
+    const saved = await update((d) => {
+      const batch = new Map(pending);
+      for (const pc of d.pcs?.list ?? []) {
+        const at = batch.get(pc.id);
+        if (at === null) delete pc.disconnectedAt;
+        else if (at) pc.disconnectedAt = at;
+      }
+      return batch;
+    });
+    for (const [id, at] of saved) if (pending.get(id) === at) pending.delete(id);
+  }
+}
 
 // A dashboard knocks. Only one that has the text gets through, and never a web page: that says where it comes from.
 export async function admit(socket: WebSocket, req: IncomingMessage) {
@@ -92,6 +115,7 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello, from: strin
   lines.get(id)?.socket.terminate(); // the same one, come back before the old line was seen to be dead
   const line: Line = { from, socket, way, alive: true, waits: new Map() };
   lines.set(id, line);
+  if (old?.disconnectedAt || pending.has(id)) remember(id, null);
   socket.on("pong", () => { line.alive = true; });
   const connected = Date.now();
   let silent = "";
@@ -103,7 +127,10 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello, from: strin
   socket.on("close", (code) => {
     log(`the PC "${name}" is no longer connected (${silent || `code ${code}`}), after ${Math.round((Date.now() - connected) / 60000)} min`);
     clearInterval(beat);
-    if (lines.get(id) === line) lines.delete(id);
+    if (lines.get(id) === line) {
+      lines.delete(id);
+      remember(id, new Date().toISOString());
+    }
     for (const { no } of line.waits.values()) no(new Error("PC와 연결이 끊김"));
     stir(id);
   });
@@ -260,6 +287,8 @@ export async function forget(id: string, tell = true) {
     addAct(d, null, `${found.name} PC 연결 끊음`, "off");
   });
   const line = lines.get(id);
+  lines.delete(id);
+  pending.delete(id);
   line?.way.end(tell ? { no: "본부 PC에서 연결을 끊음", gone: true } : undefined);
   states.delete(id);
   versions.delete(id);
@@ -276,7 +305,10 @@ function sum(jobs: JobView[] = []) {
 
 // How all of them stand, this one first.
 export const hereView = (own: JobView[] | undefined): PcView => ({ id: "", name: os.hostname(), system, online: true, version: null, limits: { ...limitsNow() }, ...sum(own) });
-export const farView = ({ id, name, system: kind }: Pick<Known["list"][number], "id" | "name" | "system">): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) });
+export function farView({ id, name, system: kind, disconnectedAt }: Pick<Known["list"][number], "id" | "name" | "system" | "disconnectedAt">): PcView {
+  const online = lines.has(id), at = pending.has(id) ? pending.get(id) : disconnectedAt;
+  return { id, name, system: kind, online, ...(!online && at && { disconnectedAt: at }), version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) };
+}
 export const bossesView = (bosses: Boss[] = []): PcsView["bosses"] => bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line }));
 export const pcsView = (known: Known | undefined, bosses: Boss[] | undefined, own: JobView[] | undefined): PcsView => ({ list: [hereView(own), ...(known?.list ?? []).map(farView)], bosses: bossesView(bosses) });
 
@@ -446,7 +478,10 @@ export function stopPcs() {
   clearInterval(glances);
   for (const link of links.values()) end(link);
   links.clear();
-  for (const { socket } of lines.values()) socket.terminate();
+  const closing = [...lines.values()];
+  lines.clear(); // stopping this dashboard is not an observed loss of a remote PC
+  for (const { socket } of closing) socket.terminate();
+  return writing;
 }
 
 function parse(text: unknown): Pick<Boss, "addresses" | "key"> {

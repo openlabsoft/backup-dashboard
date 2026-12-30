@@ -6,6 +6,7 @@ import { ask, Unreachable } from "./ask";
 import { placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
 import CardList from "./CardList";
+import Connections from "./Connections";
 import { check } from "./check";
 import { type Checked, Checks } from "./Checkup";
 import Daily from "./Daily";
@@ -82,7 +83,10 @@ export default function Backups() {
   }
   const several = pcs.list.length > 1;
   const [chosen, setView] = useView();
-  const view = canView(chosen, dev) ? chosen : "all";
+  const view = canView(chosen, dev, several) ? chosen : "all";
+  useEffect(() => {
+    if (chosen === "connections" && list.length === 1) setView("all");
+  }, [chosen, list.length, setView]);
   const [which, setWhich] = useWhich();
   const byId = useMemo(() => new Map(list.map((p) => [p.id, p])), [list]);
   const one = which.one !== null && byId.has(which.one) ? which.one : null; // null: all of them
@@ -324,8 +328,9 @@ export default function Backups() {
       {may("admin") && <Stay />}
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} />
-      <Pick list={pcs.list} fixed={view === "logs"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={siftBox} />
-      {view !== "logs" && view !== "files" && filterPane(siftBar)}
+      <Pick list={pcs.list} fixed={view === "logs" || view === "connections"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={siftBox} />
+      {view !== "logs" && view !== "files" && view !== "connections" && filterPane(siftBar)}
+      {view === "connections" && <Connections list={list} />}
 
       {jobs && view === "daily" && <Daily notify={notify} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}

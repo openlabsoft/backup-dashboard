@@ -23,7 +23,7 @@ const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
 // In the order they are shown, each with its picture. Those that belong together stand in one part.
 const PARTS = [
-  [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"]],
+  [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["connections", "PC 연결", "pc"]],
   [["month", "월별 계획", "month"], ["drills", "복원 훈련", "restore"]],
   [["files", "백업 파일", "egg"], ["disks", "디스크 관리", "disk"]],
   [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
@@ -47,16 +47,16 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
 }
 
 // Which of them there are: the log only for who may do everything.
-export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
+export const canView = (id: View, dev: boolean, several: boolean) => (id !== "connections" || several) && (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
 
 // Above the backups. A PC that is looked after says from where.
 // news: the tabs with something new; full: the disks and clouds without enough room, one line for each.
-export function Tabs({ pcs: { bosses }, view, dev, onView, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
+export function Tabs({ pcs: { bosses, list }, view, dev, onView, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
   useWaves(news, full.length > 0);
-  const short = language === "de" ? SHORT : undefined;
+  const short: Partial<Record<View, string>> | undefined = language === "de" ? SHORT : language === "en" ? { connections: "PCs" } : undefined;
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={(id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev, list.length > 1))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );

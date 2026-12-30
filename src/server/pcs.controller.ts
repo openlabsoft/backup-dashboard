@@ -19,7 +19,7 @@ const known = new Map<string, Pass & { at: number }>(); // of other PCs, asked f
 @WebSocketGateway({ path: "/api/link", maxPayload: 16 * 1024 * 1024 })
 export class LinkGateway implements OnGatewayConnection, OnApplicationBootstrap, OnModuleDestroy {
   onApplicationBootstrap() { startPcs(); }
-  onModuleDestroy() { stopPcs(); }
+  onModuleDestroy() { return stopPcs(); }
   handleConnection(socket: WebSocket, req: IncomingMessage) { void admit(socket, req).catch((e) => { console.error(e); socket.close(1011); }); }
 }
 

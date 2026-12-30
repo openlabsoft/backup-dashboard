@@ -1,0 +1,21 @@
+.connections { margin-bottom: var(--apart); padding-inline: 18px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.connections h2 { margin: 0; padding-block: 14px 11px; font-size: 1.05rem; font-weight: 750; }
+.connections ul { margin: 0; padding: 0; list-style: none; }
+.connections li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 20%) minmax(0, 39%); align-items: center; gap: 12px; min-height: 40px; padding-block: 6px; border-top: 1px solid var(--line); font-size: .9rem; line-height: 1.35; }
+.connections b { display: flex; gap: .35em; min-width: 0; font-weight: 650; }
+.connections b span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.connections b span + span { flex: none; color: var(--soft); font-weight: 500; }
+.state { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; font-weight: 600; }
+.state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: light-dark(#aa700d, #efbe65); }
+.state[data-online="true"]::before { background: var(--accent-strong); }
+.when { color: var(--soft); font-size: .84rem; text-align: end; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .connections { padding-inline: 10px; }
+  .connections li { grid-template-columns: minmax(0, 1fr) 5.8rem minmax(0, 26%); gap: 5px; font-size: .77rem; }
+  .connections:lang(ko) li { grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 39%); }
+  .connections:lang(de) li { grid-template-columns: minmax(0, 1fr) 4.6rem minmax(0, 27%); }
+  .connections b span + span { font-size: .7rem; }
+  .state, .when { font-size: .72rem; }
+  .state { gap: 4px; }
+  .state::before { width: 6px; height: 6px; }
+}
