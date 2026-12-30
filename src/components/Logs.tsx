@@ -505,7 +505,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
           </b>
           <div className={styles.rowActions}>
             <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
-            {asking && <button type="button" disabled={busy} className={form.danger} onClick={() => void confirm()}>확인</button>}
+            {asking && <button type="button" disabled={busy} className={form.primary} onClick={() => void confirm()}>확인</button>}
           </div>
         </div>
       </div>
@@ -513,7 +513,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   };
   const offline = !busy && deleted?.offline;
   return (
-    <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
+    <Popup title="기록 지우기" sign="remove" kept onClose={onClose}>
       <div className={styles.clear} data-removal aria-busy={busy}>
         <div className={styles.remaining} role="status" aria-atomic="true">
           남은 기록 <b>{complete ? many(rows.length) : "—"}</b>
