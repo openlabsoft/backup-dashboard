@@ -38,7 +38,7 @@ import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
 import { showCard } from "./show-card";
-import { TRAVEL, travel } from "./travel";
+import { TRAVEL } from "./travel";
 import Version from "./Version";
 import Virtual, { useDev } from "./Virtual";
 import { useWith } from "./pretend";
@@ -141,9 +141,10 @@ export default function Backups() {
   async function add(type: JobType, onto: string) {
     show(null);
     setError("");
-    if (!shown(onto)) setWhich({ off: which.off.filter((id) => id !== onto) });
     try {
       const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
+      setView("all"); // from whatever tab, and with its PC among those that are shown
+      if (!shown(onto)) setWhich({ one: null, off: which.off.filter((one) => one !== onto) });
       setAdded((ids) => [...ids, id]);
       setPopping(id);
       setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
@@ -189,8 +190,7 @@ export default function Backups() {
 
   const there = !!jobs?.some((j) => j.id === popping);
   useEffect(() => {
-    const card = there && document.getElementById(popping);
-    if (card) travel(card);
+    if (there) showCard(popping);
   }, [there, popping]);
 
   const running = (status?: JobStatus) => status === "running" || status === "queued";
