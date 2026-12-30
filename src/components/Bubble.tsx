@@ -40,10 +40,13 @@ export default function Bubble({ frame, at = PRESSED, below, confirm, onClose, c
   useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, at, below); });
   useEffect(() => {
     const follow = () => settle(bubble.current, frame.current, at, below);
-    // A nested confirmation owns outside clicks and Escape until it closes.
-    const nested = () => bubble.current?.querySelector("dialog[data-confirm][open]");
-    const away = (e: PointerEvent) => { const to = e.target as Element; if (!confirm && !nested() && !bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
-    const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !confirm && !nested()) { e.preventDefault(); close.current(); } };
+    // A modal above this bubble owns its clicks and Escape, even when it is a sibling.
+    const covered = (e: Event) => {
+      const modal = e.target instanceof Element && e.target.closest("dialog:modal");
+      return modal && !modal.contains(bubble.current);
+    };
+    const away = (e: PointerEvent) => { const to = e.target as Element; if (!confirm && !covered(e) && !bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !confirm && !covered(e)) { e.preventDefault(); close.current(); } };
     window.addEventListener("resize", follow);
     document.addEventListener("scroll", follow, true);
     document.addEventListener("pointerdown", away);

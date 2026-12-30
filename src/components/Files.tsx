@@ -147,7 +147,13 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
 // Use the exact files on this shelf, even when the log has gaps or the search hides newer backups.
 function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored: boolean; onDeleted: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const { job } = egg;
-  const spots = egg.spots.map((s) => {
+  // Keep the open details on the same sources. A new copy appears on the next press.
+  const [shown] = useState(egg.spots);
+  const visible = egg.spots.filter((s) => !s.copy || shown.some((old) => old.pc === s.pc && old.id === s.id && old.file.name === s.file.name));
+  const gone = !visible.length || (shown.some((s) => !s.copy) && visible.every((s) => s.copy));
+  useEffect(() => { if (gone) onDeleted(); }, [gone, onDeleted]);
+  if (gone) return null;
+  const spots = visible.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
     return { id: s.id, pc: s.pc, called: s.copy ? undefined : s.file.name, no: s.file.no, form: s.form, drive: s.drive, actionName: s.copy ? s.name : undefined, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
       web, dest: s.drive || s.pc !== (job.pc ?? "") ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s)) };
@@ -312,8 +318,11 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const files = shelves.flatMap((shelf) => shelf.eggs);
   const results = rows.flatMap((row) => row.eggs);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
-  const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
-  const carry = useCallback((egg: Egg, way: Way | "") => { setPicked(""); setCarried({ egg, way }); }, []);
+  const pick = useCallback((one: Egg | null) => setPicked(one?.id ?? ""), []);
+  const carry = useCallback((egg: Egg, way: Way | "") => {
+    if (!way) setPicked("");
+    setCarried({ egg, way });
+  }, []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const turnFile = useCallback((id: string) => setClosed(({ all, but }) => { const next = new Set(but); if (!next.delete(id)) next.add(id); return { all, but: next }; }), []);
   const depots = useContext(Depots);

@@ -50,7 +50,7 @@ function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEn
     let left = false;
     ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).then((body) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
     return () => { left = true; };
-  }, [whole, job.id, newest]);
+  }, [whole, job.id, newest, job.count]);
   return [log[0]?.at === newest ? log : [...job.log, ...log], setLog];
 }
 
@@ -76,7 +76,7 @@ export function Kept({ job, id }: { job: JobView; id: string }) {
 }
 
 // Never infer a source or a deletion permission from the card's count.
-function Transfers({ job, entry, frame, onCarry }: { frame: React.RefObject<HTMLElement | null>; job: JobView; entry: LogEntry; onCarry: (egg: Egg, way: Way) => void }) {
+function Transfers({ job, entry, frame, onCarry, revision }: { revision: number; frame: React.RefObject<HTMLElement | null>; job: JobView; entry: LogEntry; onCarry: (egg: Egg, way: Way) => void }) {
   const [found, setFound] = useState<{ egg?: Egg; error?: string }>();
   // The parent keys this lookup by the file. Live progress still updates the guards below.
   const [source] = useState(() => ({ job, entry }));
@@ -84,7 +84,7 @@ function Transfers({ job, entry, frame, onCarry }: { frame: React.RefObject<HTML
     let left = false;
     cardFile(source.job, source.entry).then((egg) => { if (!left) setFound({ egg }); }, (e: Error) => { if (!left) setFound({ error: e.message }); });
     return () => { left = true; };
-  }, [source]);
+  }, [source, revision, job.count]);
   const first = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const bubble = first.current?.closest<HTMLElement>("[popover]");
@@ -214,7 +214,8 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, many, 
 // The backups that are kept, as eggs, the newest first: one for each, wherever it was saved. Its marks say where; a press tells the rest.
 export default function Eggs({ job }: { job: JobView }) {
   const [carried, setCarried] = useState<{ egg: Egg; way: Way } | null>(null);
-  const [picked, pick] = useState<{ i: number; at: string } | null>(null); // at: the place it is shown under in the popup; empty on the card
+  const [revision, refresh] = useState(0);
+  const [picked, pick] = useState<{ i: number; at: string; stamp?: string } | null>(null); // at: the place it is shown under in the popup; empty on the card
   const [all, setAll] = useState(false); // every one of them, in a popup
   const [asked, setAsked] = useState(""); // the place whose line it was opened from
   const [ticked, setTicked] = useState<string[]>([]); // to be copied, by their names
@@ -239,6 +240,7 @@ export default function Eggs({ job }: { job: JobView }) {
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.egg), "stir", (i) => ({ first: 3000 + i * 3600, every: 18000, lasts: 720 }), laid);
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.fresh), "blink", () => ({ first: 1400, every: 9000, lasts: 3600 }), laid);
   const carry = carried && <Carry {...carried} live={job} onClose={() => setCarried(null)} onDone={() => {
+    refresh((n) => n + 1);
     if (carried.way === "move") void ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`).then(({ log }) => { if (log) setLog(() => log); }).catch(() => { /* The next press asks again. */ });
   }} />;
   if (count === null || job.draft) return carry;
@@ -251,8 +253,10 @@ export default function Eggs({ job }: { job: JobView }) {
   const total = sumText({ sum: kept.reduce((n, one) => n + one.sum, 0), exact: kept.every((one) => one.exact) });
   const having = (e?: LogEntry, at = "") => (many && !sync && (e || at) ? places.filter(({ id }) => (e ? calledAt(e, id) : id === at)) : places);
   const shapesOf = (e: LogEntry, at = "") => (at ? places.filter(({ id }) => id === at) : having(e)).map((place) => formAt(job, e, place).shape);
-  const isPicked = (i: number, at: string) => picked?.i === i && picked.at === at;
-  const press = (i: number, at: string) => { pick(isPicked(i, at) ? null : { i, at }); };
+  // A move can put another backup into the same numbered slot.
+  const selected = picked?.stamp ? ones.findIndex((entry) => entry.at === picked.stamp) : picked?.i;
+  const isPicked = (i: number, at: string) => selected === i && picked?.at === at;
+  const press = (i: number, at: string) => pick({ i, at, stamp: ones[i]?.at });
   const wordOf = ({ dest, drive }: Place) => (drive ? cloudName(drive) : dest);
   const tell = (i: number, at: string) => {
     const one = ones[i];
@@ -268,7 +272,7 @@ export default function Eggs({ job }: { job: JobView }) {
         drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive}
         name={name} main={sync ? undefined : name} size={one?.size} at={one?.at} durationMs={one?.durationMs}
         transfers={!sync && one && name && <Transfers frame={frame} key={`${job.pc} ${job.id} ${one.at} ${name}`} job={job} entry={one}
-          onCarry={(egg, way) => { pick(null); setCarried({ egg, way }); }} />}
+          revision={revision} onCarry={(egg, way) => setCarried({ egg, way })} />}
         onDeleted={(removed, place) => {
           if (place) void ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`).then(({ log }) => { if (log) setLog(() => log); }).catch(() => { /* the next press asks again */ });
           else setLog((all) => all.map((e) => (fileOf(e.message) === removed ? { ...e, gone: true } : e)));
@@ -306,7 +310,9 @@ export default function Eggs({ job }: { job: JobView }) {
     return copies && name && <input type="checkbox" aria-label={`복사할 백업 ${i + 1}`} checked={ticked.includes(name)} onChange={(e) => setTicked(e.target.checked ? [...ticked, name] : ticked.filter((one) => one !== name))} />;
   };
   const copies = !sync && may("edit");
-  const bubble = picked && (all || picked.i < eggs) && <Bubble key={`${picked.at} ${picked.i}`} frame={frame} onClose={() => pick(null)}>{tell(picked.i, picked.at)}</Bubble>;
+  const bubble = picked && selected !== undefined && selected >= 0 && (all
+    ? groups.some(({ place, list }) => place.id === picked.at && list.includes(selected))
+    : selected < Math.min(MOST, eggs)) && <Bubble key={`${picked.at} ${selected}`} frame={frame} onClose={() => pick(null)}>{tell(selected, picked.at)}</Bubble>;
 
   return (
     <div className={styles.eggs} ref={all ? undefined : frame}>
