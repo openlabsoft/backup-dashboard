@@ -118,6 +118,7 @@ const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drillin
 const titled = (job: JobView, id?: string) => { const p = placesOf(job).find((one) => one.id === id); return p ? job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest) : ""; };
 const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 복원 테스트 없음" : job.draft ? "설정에 빈칸이 있음" : !job.lastSuccess ? "백업 파일 없음" : "");
 
+const bubbleReason = (text: string) => text === "PC와 연결이 끊김" ? "지금 연결되지 않음" : restoreText(text);
 const readyOf = (pc: string | undefined, id: string, file = "") => ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${new URLSearchParams({ at: file })}`));
 // Why it cannot begin. One whose room is only reckoned may: it is looked at again on the way.
 const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(problem ?? "") || (exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
@@ -152,14 +153,14 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(restoreText(e.message))).finally(() => setBusy(false)); };
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
-  const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && hinders(known)));
+  const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && bubbleReason(hinders(known))));
   const active = live ? "테스트 중" : waits ? "차례 기다림" : "";
-  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (restoreText(ready.problem ?? "") || "테스트할 백업 파일 없음")));
+  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (bubbleReason(ready.problem ?? "") || "테스트할 백업 파일 없음")));
   const word = live ? "테스트 중단" : waits ? "대기 취소" : done ? "다시 테스트" : "테스트 시작";
   // At once. Only when it cannot be, the button says why.
   const start = async () => {
     const last = records[0]?.id ?? "", hinder = hinders(known ?? await readyOf(pc, id!, file));
-    if (hinder) { if (button.current) explain(button.current, hinder); return; }
+    if (hinder) { if (button.current) explain(button.current, bubbleReason(hinder)); return; }
     await onNow({ at: file || undefined });
     setBefore(last);
   };
@@ -264,7 +265,7 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
   const remove = async (button: HTMLButtonElement) => {
     setBusy(true);
     try { await onRemove(); }
-    catch (e) { explain(button, restoreText((e as Error).message)); }
+    catch (e) { explain(button, bubbleReason((e as Error).message)); }
     finally { setBusy(false); }
   };
   const active = job.drilling ? "테스트 중" : waits ? "차례 기다림" : "";
@@ -419,12 +420,12 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
     try {
       if (!job.drilling && !waits.includes(job.id)) {
         const last = byJob.get(job.id)?.[0]?.id ?? "", hinder = hinders(await readyOf(job.pc, job.id));
-        if (hinder) return explain(button, hinder);
+        if (hinder) return explain(button, bubbleReason(hinder));
         await post(job, "now", {});
         setBegun(({ n }) => ({ id: job.id, n: n + 1, last }));
       }
       setPicked(job.id);
-    } catch (e) { return explain(button, restoreText((e as Error).message)); } finally { starting.current.delete(job.id); }
+    } catch (e) { return explain(button, bubbleReason((e as Error).message)); } finally { starting.current.delete(job.id); }
     top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   const tell = (id: string) => { setResult(""); setOf(""); setRows((most) => Math.max(most, records.findIndex((r) => r.id === id) + 1)); setOpen((ids) => (ids.includes(id) ? ids : [...ids, id])); setTimeout(() => document.getElementById(`drill-${id}`)?.scrollIntoView({ block: "center" }), 60); };

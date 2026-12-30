@@ -179,6 +179,7 @@
  "보관할 날수": "Megőrzés napokban",
  "백업 파일 최대 보관 개수": "Mentések legnagyobb száma",
  "다시 할 간격": "Újrapróbálás ennyi idő után",
+ "지금 연결되지 않음": "Jelenleg nincs kapcsolat",
  "PC와 연결이 끊김": "A gép nincs csatlakozva",
  "잘못된 설정 {0}개": "Hibás beállítások: {0}",
  "잘못된 설정: {0}": "Hibás beállítások: {0}",
