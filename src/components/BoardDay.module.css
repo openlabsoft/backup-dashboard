@@ -1,60 +1,45 @@
-/* The coming day. A line grows with what is in it: nothing lies over anything else. */
-.day { --side: 148px; margin-bottom: var(--apart); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
-.day > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 7px 16px; background: color-mix(in srgb, var(--wash) 14%, var(--solid)); color: var(--accent-strong); }
-.day > header svg { flex: none; width: 19px; height: 19px; }
-.day h2 { font-size: 1.02rem; font-weight: 700; }
-.when { color: var(--soft); font-size: 0.84rem; }
-.sums { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; }
-.sums b { color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
-.key { display: inline-flex; align-items: center; gap: 6px; }
-.key i { width: 22px; height: 6px; border-radius: 3px; background: var(--accent); }
-.sums [data-some], .sums [data-some] b { color: var(--failed); font-weight: 700; }
-.scroll { max-height: 620px; overflow: auto; }
-.grid { position: relative; min-width: calc(var(--side) + var(--least)); }
-.head, .row { position: relative; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
-.row { border-top: 1px solid var(--line); }
-.side { position: sticky; z-index: 2; inset-inline-start: 0; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 5px 10px 5px 16px; border-inline-end: 1px solid var(--line); background: var(--solid); font-size: 0.84rem; line-height: 1.3; }
-.side b { overflow-wrap: anywhere; }
-.side small { color: var(--failed); font-size: 0.74rem; font-weight: 700; }
-.row[data-away] .line, .row[data-away] .side b { opacity: 0.55; }
+.axis { position: relative; display: block; height: 18px; }
+.axis small { position: absolute; color: var(--soft); font-size: 0.76rem; font-weight: 500; line-height: 18px; white-space: nowrap; transform: translateX(-50%); }
+.axis small[data-now] { inset-inline-start: 0; transform: none; }
+:global([dir="rtl"]) .axis small:not([data-now]) { transform: translateX(50%); }
+@media (max-width: 860px) { .axis small[data-near] { display: none; } }
 
-/* The hours stay in sight while the PCs are scrolled. */
-.head { position: sticky; z-index: 3; top: 0; background: var(--solid); }
-.head .side { justify-content: flex-end; padding-bottom: 8px; color: var(--soft); font-weight: 700; }
-.axis, .line { position: relative; margin-inline-end: 12px; }
-.axis > b { position: absolute; top: 4px; padding-inline-start: 6px; font-size: 0.82rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
-.axis > time { position: absolute; top: 25px; width: 44px; color: var(--soft); font-size: 0.76rem; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
-.day .axis > button { position: absolute; width: 46px; height: 22px; padding: 0; overflow: hidden; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.74rem; font-weight: 700; line-height: 1; }
-.day .axis > button:hover:enabled { background: color-mix(in srgb, var(--failed) 84%, var(--ink)); }
+.lane { position: relative; display: block; height: 44px; }
+.lane::before { content: ""; position: absolute; inset-inline: 0; top: 25px; height: 2px; border-radius: 2px; background: var(--quiet); }
+.lane u { position: absolute; top: 21px; width: 1px; height: 10px; background: var(--quiet); }
+.lane u[data-night] { top: 16px; width: 2px; height: 20px; }
+/* Bigger to press than it looks. */
+.lane .point.point.point.point, .days .date.date.date.date { display: grid; place-items: center; padding: 0; border: 0; border-image: none; background: none; box-shadow: none; }
+.lane .point.point.point.point { position: absolute; top: 12px; width: 22px; height: 28px; margin-inline-start: -11px; }
+.point i { display: grid; place-items: center; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--solid); border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 1; transition: scale 0.12s; }
+.point[data-many] i { width: 22px; height: 22px; }
+.point[data-runs] i { background: var(--running); color: var(--solid); }
+.point time { position: absolute; bottom: 100%; margin-bottom: -4px; color: var(--accent-strong); font-size: 0.74rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; pointer-events: none; }
+.point[data-runs] time { color: var(--running); }
+.point[data-many] time { margin-bottom: 0; }
+:is(.point, .date):is(:hover, [aria-expanded="true"]) i { scale: 1.3; }
 
-.back { position: absolute; inset-block: 0; inset-inline: var(--side) 12px; }
-.back i { position: absolute; inset-block: 0; border-inline-start: 1px dashed var(--line); }
-.back i[data-night] { border-inline-start: 2px solid var(--field); }
-.back b { position: absolute; inset-block: 0; inset-inline-end: -12px; border-inline-start: 2px solid var(--field); background: color-mix(in srgb, var(--soft) 9%, transparent); } /* after the 24 hours */
-.back em { position: absolute; inset-block: 0; background: color-mix(in srgb, var(--failed) 20%, transparent); }
+.days { display: inline-flex; margin-inline: -3px; }
+.days .date.date.date.date { width: 16px; height: 28px; }
+.date i { box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; background: var(--quiet); transition: scale 0.12s; }
+.date i[data-how="ok"] { background: var(--ok-tone); }
+.date i[data-how="bad"] { border: 2px solid var(--soft); background: var(--solid); }
 
-.day .line > button { position: absolute; display: block; height: 30px; padding: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, var(--solid)); color: var(--ink); font-size: 0.78rem; line-height: 1.3; text-align: start; }
-.day .line > button:hover:enabled { background: color-mix(in srgb, var(--accent) 22%, var(--solid)); }
-.line i { display: block; height: 6px; border-radius: 3px; background: var(--accent); }
-.line span { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 6px; }
-.line svg { flex: none; width: 14px; height: 14px; color: var(--own, var(--accent-strong)); }
-.line time { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
-.line em { min-width: 0; overflow: hidden; font-style: normal; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.day .line > [data-meets] { background: color-mix(in srgb, var(--failed) 12%, var(--solid)); }
-.day .line > [data-meets]:hover:enabled { background: color-mix(in srgb, var(--failed) 24%, var(--solid)); }
-.line [data-meets] i { background: var(--failed); }
-.line [data-meets] time { color: var(--failed); }
-
-.day header b.whole.whole.whole { white-space: normal; overflow-wrap: anywhere; }
-.on { margin-top: 6px; color: var(--soft); font-size: 0.84rem; overflow-wrap: anywhere; }
-.group { width: min(340px, calc(100vw - 60px)); }
-.group h3 { display: flex; justify-content: space-between; margin-bottom: 9px; font-size: 0.95rem; }
-.group h3 small { color: var(--soft); }
-.group > div { display: grid; gap: 5px; max-height: 320px; overflow-y: auto; }
-.day .group button { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 9px; padding: 7px 10px; background: var(--well); color: var(--ink); font-size: 0.86rem; font-weight: 500; text-align: start; white-space: normal; }
-.day .group button:hover:enabled { background: var(--tint); }
-.group svg { width: 18px; height: 18px; color: var(--own, var(--accent-strong)); }
-.group button time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.group button span { display: grid; line-height: 1.35; overflow-wrap: anywhere; }
-.group button small { color: var(--soft); }
-@media (max-width: 640px) { .day { --side: 104px; } .sums { margin-inline-start: 0; } .side { padding-inline: 10px 6px; font-size: 0.78rem; } }
+.told { width: min(300px, calc(100vw - 60px)); font-size: 0.86rem; }
+.told h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 0.95rem; }
+.told h4 small { color: var(--soft); font-size: 0.78rem; font-weight: 500; }
+.told ul { margin: 0; padding: 0; list-style: none; }
+.told li, .told.told.told li button { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 0 9px; min-height: 30px; }
+.told li:has(button) { display: block; }
+.told.told.told li button { width: calc(100% + 12px); margin-inline: -6px; padding: 0 6px; border: 0; border-image: none; border-radius: 7px; background: none; box-shadow: none; color: inherit; font-size: inherit; text-align: start; }
+.told.told.told li button:hover { background: var(--tint); }
+.told svg { width: 18px; height: 18px; color: var(--own, var(--accent-strong)); }
+.told li b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.told time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.told li span { color: var(--soft); font-size: 0.8rem; }
+.told li span[data-how] { color: var(--ok); font-weight: 700; }
+.told li span[data-how="bad"] { color: var(--failed); }
+.told p { display: grid; gap: 3px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8rem; }
+.told p b { color: var(--ink); }
+.told p small { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; font-size: inherit; }
+.told p svg { width: 13px; height: 13px; color: var(--soft); }

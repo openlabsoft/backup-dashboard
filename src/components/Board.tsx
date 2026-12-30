@@ -1,24 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIXED } from "@/lib/fixed";
 import { placesOf } from "@/lib/places";
 import { cloudName, outlook, steps } from "@/lib/steps";
 import type { JobView, LogEntry, PcView, VersionView } from "@/lib/types";
+import Arrow from "./Arrow";
 import { ask } from "./ask";
-import styles from "./Backups.module.css";
 import look from "./Board.module.css";
-import BoardDay from "./BoardDay";
+import { Axis, day, type Day, hour, Lane, type Planned, planOf, Week } from "./BoardDay";
+import Fold from "./Fold";
+import { useFold } from "./folds";
 import { bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
-import State from "./Online";
 import { showCard } from "./show-card";
 import { trouble } from "./trouble";
 
 const DAY = 86_400_000;
 const WEEK = 7; // small boxes for the last days
-const DISKS = 2; // bars in the box of a PC, always room for them: the fullest ones
+const FEW = 5; // things to see to that are shown at once, the others are folded away
 const BLANK = "\u00a0";
 
 const dayOf = (at: number | string) => new Date(at).setHours(12, 0, 0, 0);
@@ -118,7 +119,8 @@ function todos(list: PcView[], jobs: JobView[], now: number, held: Held): Todo[]
       all.push({ key: `${pc} disk ${name}`, pc, job, word: short === 2 ? "용량 부족" : "용량 얼마 안 남음", urgent: short === 2, why: [name, `${bytes(free!)} 남음`, ...(more ? [`약 ${bytes(more)} 더 필요`] : [])].join(" · ") });
     }
   }
-  return all.sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  const rank = ({ word, urgent }: Todo) => (word === KIND.bad ? 0 : urgent ? 1 : 2); // what failed is never among those folded away while another one is not
+  return all.sort((a, b) => rank(a) - rank(b));
 }
 
 // The list of backups that comes by itself has only the newest few entries of each. When those do not reach back over the days shown, all of them are asked for, and again when a backup ends.
@@ -137,18 +139,17 @@ function useLogs(jobs: JobView[], since: number) {
   return logs;
 }
 
-type Day = { at: number; ok: number; bad: number };
 // How each day ended: of a backup that ran several times on a day, the last one counts.
 function weekOf(jobs: JobView[], logs: Record<string, LogEntry[]>, now: number): Day[] {
   const today = new Date(now);
-  const days = Array.from({ length: WEEK }, (_, n): Day => ({ at: new Date(today.getFullYear(), today.getMonth(), today.getDate() - WEEK + 1 + n, 12).getTime(), ok: 0, bad: 0 }));
+  const days = Array.from({ length: WEEK }, (_, n): Day => ({ at: new Date(today.getFullYear(), today.getMonth(), today.getDate() - WEEK + 1 + n, 12).getTime(), all: [] }));
   for (const job of jobs) {
     const seen = new Set<number>();
     for (const e of [...job.log, ...(logs[job.id] ?? [])].filter((e) => !e.cancelled).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
       const day = days.find(({ at }) => at === dayOf(e.at));
       if (!day || seen.has(day.at)) continue;
       seen.add(day.at);
-      day[e.ok ? "ok" : "bad"]++;
+      day.all.push({ job, ok: e.ok });
     }
   }
   return days;
@@ -174,57 +175,84 @@ function drillOf(jobs: JobView[]) {
   return { on: on.length, bad: !runs && last?.result === "failed", text: runs ? `훈련 중 ${Math.floor(runs.share * 100)}%` : last ? WORD[last.result] : BLANK, at: !runs && last ? new Date(last.at).toLocaleDateString(language, { month: "short", day: "numeric" }) : "" };
 }
 
-const Bar = ({ share, bad }: { share: number | null; bad?: boolean }) => <span className={look.bar} data-bad={bad || undefined} data-none={share === null || undefined}><i style={{ width: `${Math.round((share ?? 0) * 100)}%` }} /></span>;
+type Disky = { disk: Disk };
+const DiskLine = ({ disk: { name, total, free, short } }: Disky) => (
+  <span className={look.disk} data-short={short || undefined} title={[name, short === 2 ? "용량 부족" : short ? "용량 얼마 안 남음" : "", total ? `남은 용량 ${bytes(free!)} / 전체 ${bytes(total)}` : "용량 한도 없음"].filter(Boolean).join(" · ")}>
+    <b>{name}</b><i data-none={!total || undefined}><i style={{ width: `${total ? Math.round((1 - free! / total) * 100) : 0}%` }} /></i><span>{total ? `${bytes(free!)} 남음` : "한도 없음"}</span>
+  </span>
+);
 
-type Boxed = { pc: PcView; jobs: JobView[]; sums: Sums; week: Day[]; version: number | null; old: boolean; now: number; onPick: (id: string) => void };
-function Box({ pc, jobs, sums, week, version, old, now, onPick }: Boxed) {
-  const runs = pc.online ? jobs.find((job) => job.status === "running") : undefined;
-  const percent = runs && percentOf(runs, now), waits = jobs.filter((job) => job.status === "queued").length;
-  const disks = disksOf(jobs), drill = drillOf(jobs), names = jobs.filter(trouble).map(nameOf).join(", ");
-  return (
-    <button type="button" className={look.pc} data-away={!pc.online || undefined} data-bad={!pc.online || sums.bad + stuckIn(sums) > 0 || undefined} onClick={() => onPick(pc.id)}>
-      <span className={look.name}><Sign of="pc" /><b title={pc.name}>{pc.name}</b><State online={pc.online} /></span>
-      <span className={look.sums}><span className={sums.ok ? styles.ok : undefined}>{`성공 ${sums.ok}`}</span><span className={sums.bad ? styles.failed : undefined}>{`실패 ${sums.bad}`}</span><span className={sums.busy ? styles.running : undefined}>{`백업 중 ${sums.busy}`}</span></span>
-      <span className={`${look.sums} ${look.stuck}`}>{STUCK.map((kind) => <span key={kind} data-some={sums[kind] > 0 || undefined}><span>{KIND[kind]}</span> {sums[kind]}</span>)}</span>
-      <span className={look.trouble} title={names}>{names || BLANK}</span>
-      <span className={look.now} data-runs={!!runs || undefined}>
-        {runs ? <span title={`${nameOf(runs)} · ${runs.detail}`}><b>{`${percent}%`}</b><em>{nameOf(runs)}</em>{waits > 0 && <small>{`대기 ${waits}개`}</small>}</span> : <span><small>다음 백업</small><em>{pc.next ? time(pc.next) : BLANK}</em></span>}
-        <Bar share={runs ? percent! / 100 : null} />
-      </span>
-      <span className={look.disks}>
-        {Array.from({ length: DISKS }, (_, i) => disks[i]).map((disk, i) => (
-          <span key={i} className={look.disk} data-bad={!!disk?.short || undefined} title={disk && [disk.name, disk.short === 2 ? "용량 부족" : disk.short ? "용량 얼마 안 남음" : "", disk.total ? `남은 용량 ${bytes(disk.free!)} / 전체 ${bytes(disk.total)}` : "용량 한도 없음"].filter(Boolean).join(" · ")}>
-            {disk ? <><b>{disk.name}</b><Bar share={disk.total ? 1 - disk.free! / disk.total : null} bad={disk.short > 0} /><small>{disk.total ? `${bytes(disk.free!)} 남음` : "한도 없음"}</small></> : BLANK}
-          </span>
-        ))}
-      </span>
-      <span className={look.fact}><small>복원 훈련</small><b>{drill.on ? `${drill.on}개 켜짐` : BLANK}</b><em className={drill.bad ? styles.failed : undefined}>{drill.on ? drill.text : BLANK}</em><em>{drill.on ? drill.at : BLANK}</em></span>
-      <span className={look.fact}><small>버전</small><b>{version ?? BLANK}</b>{old && <em className={look.old}>옛날 버전</em>}</span>
-      <span className={look.fact}><small>최근 7일</small><span className={look.week}>{week.map(({ at, ok, bad }) => (
-        <i key={at} data-how={bad ? "bad" : ok ? "ok" : undefined} title={[new Date(at).toLocaleDateString(language, { month: "short", day: "numeric", weekday: "short" }), ok && `성공 ${ok}`, bad && `실패 ${bad}`].filter(Boolean).join(" · ")}>{bad ? "!" : ok ? "✓" : ""}</i>
-      ))}</span></span>
-    </button>
-  );
-}
+// The PC is always told with its sign, a backup with the picture of its kind in a box: so one is not taken for the other.
+const PcName = ({ name }: { name: string }) => <span className={look.on}><Sign of="pc" /><span title={name}>{name}</span></span>;
 
-type Lined = { job?: JobView; word: string; tone: "bad" | "soon" | "ok" | "runs"; why: string; days?: number; pc?: string; children: React.ReactNode };
-// One backup in one line: how it stands, its name, why, and what can be done.
-const Line = ({ job, word, tone, why, days, pc, children }: Lined) => (
-  <li data-kind={job?.type}>
-    <span className={look.word} data-tone={tone} title={word}>{word}</span>
-    <span className={look.who}>{job ? <Icon type={job.type} /> : <Sign of="pc" />}<b title={job ? nameOf(job) : pc}>{job ? nameOf(job) : pc}</b>{job && pc && <small title={pc}>{pc}</small>}</span>
-    <span className={look.why} title={why}>{why || BLANK}</span>
-    <span className={look.days}>{days ? `${days}일째 성공 없음` : ""}</span>
+type Lined = { it: Todo; why: string; pc?: string; children: React.ReactNode };
+// One thing to see to: what it is, why, and what can be done.
+const Line = ({ it: { job, word, days }, why, pc, children }: Lined) => (
+  <li data-kind={job?.type} data-tone={word === KIND.bad ? "bad" : "warn"}>
+    <span className={look.picture}>{job ? <Icon type={job.type} /> : <Sign of="pc" />}</span>
+    <span className={look.who}><b title={job ? nameOf(job) : pc}>{job ? nameOf(job) : pc}</b>{job && pc && <PcName name={pc} />}</span>
+    <span className={look.why} title={why}><strong>{word}</strong><span>{why}</span>{days ? <em>{`${days}일째 성공 없음`}</em> : null}</span>
     <span className={look.act}>{children}</span>
   </li>
 );
 
-type Which = "pc" | "away" | Kind;
+type Rowed = { pc: PcView; jobs: JobView[]; sums: Sums; week: Day[]; plan: Planned[]; all: Planned[]; version: number | null; old: boolean; now: number; pcName: (id: string) => string; onPick: (id: string) => void; onShow: (job: JobView) => void };
+// One PC in one line: how it stands, its next day, its last seven and the fullest place. Pressed it tells the rest.
+function Row({ pc, jobs, sums, week, plan, all, version, old, now, pcName, onPick, onShow }: Rowed) {
+  const [open, setOpen] = useFold(`board-pc-${pc.id}`, false);
+  const disks = disksOf(jobs), drill = drillOf(jobs), runs = pc.online ? jobs.find((job) => job.status === "running") : undefined, stuck = stuckIn(sums);
+  // How its backups stand is always one line, what is wrong with the PC itself the one under it: a backup that is begun moves nothing.
+  const first: [string, string?][] = [], second: string[] = [];
+  if (!pc.online) first.push(["연결 끊김", "warn"]);
+  else {
+    if (sums.bad) first.push([`실패 ${sums.bad}`, "bad"]);
+    if (stuck) first.push([`확인 필요 ${stuck}`, "warn"]);
+    if (!first.length) first.push([jobs.length && sums.ok === jobs.length ? `${jobs.length}개 모두 정상` : `백업 ${jobs.length}개`]);
+    if (drill.bad) second.push("훈련 실패");
+    if (old) second.push("옛날 버전");
+  }
+  const turn = () => setOpen(!open);
+  return (
+    <li data-away={!pc.online || undefined}>
+      <div className={look.row} onClick={(e) => { if (!(e.target as Element).closest("button, [popover]")) turn(); }}>
+        <button type="button" className={look.pc} aria-expanded={open} title={pc.name} onClick={turn}>
+          <Sign of="pc" /><b>{pc.name}</b><span>{first.map(([text, tone]) => <em key={text} data-tone={tone}>{text}</em>)}</span>{second.length > 0 && <span>{second.map((text) => <em key={text} data-tone="warn">{text}</em>)}</span>}
+        </button>
+        <span className={look.day}><Lane plan={plan} all={all} now={now} runs={runs && percentOf(runs, now)} pcName={pcName} onShow={onShow} /></span>
+        <span className={look.week}><small>최근 7일</small><Week days={week} /></span>
+        <span className={look.fullest}><small>가장 적게 남은 곳</small>{disks[0] && <DiskLine disk={disks[0]} />}</span>
+        <Arrow open={open} name={pc.name} onTurn={turn} />
+      </div>
+      <Fold open={open} lazy>
+        <div className={look.more}>
+          <div><h4>저장 공간</h4>{disks.map((disk) => <DiskLine key={disk.name} disk={disk} />)}</div>
+          <dl><dt>복원 훈련</dt><dd>{drill.on ? <><b>{`${drill.on}개 켜짐`}</b><span data-bad={drill.bad || undefined}>{drill.text}</span><span>{drill.at}</span></> : BLANK}</dd><dt>대시보드 버전</dt><dd><b>{version ?? BLANK}</b>{old && <span data-bad>옛날 버전</span>}</dd></dl>
+          <button type="button" onClick={() => onPick(pc.id)}><Sign of="lines" />백업 목록 보기</button>
+        </div>
+      </Fold>
+    </li>
+  );
+}
 
-// How all of them stand, at one glance: first what wants to be seen to and why, then the sums, and under them every PC. A sum that is pressed shows only what it counts.
+type Part = [id: "ok" | "bad" | "warn" | "busy" | "rest", name: string, n: number];
+// All backups in one ring. What there is none of is not told.
+function Ring({ sums, all }: { sums: Sums; all: number }) {
+  const stuck = stuckIn(sums), rest = all - sums.ok - sums.bad - stuck - sums.busy;
+  const parts = ([["ok", "정상", sums.ok], ["bad", "실패", sums.bad], ["warn", "확인 필요", stuck], ["busy", "백업 중", sums.busy], ["rest", "대기, 꺼짐", rest]] as Part[]).filter(([, , n]) => n > 0);
+  let at = 0;
+  const slices = parts.map(([id, , n]) => { const from = at; at += (n / all) * 100; return `var(--${id}-tone) ${from}% ${at}%`; });
+  return (
+    <div className={look.whole}>
+      <div className={look.ring} style={{ "--slices": slices.length ? slices.join(", ") : "var(--quiet) 0 100%" } as CSSProperties}><p><b>{sums.ok}<small>/{all}</small></b><span>정상</span></p></div>
+      <ul>{parts.map(([id, name, n]) => <li key={id} data-part={id}><i aria-hidden="true" /><span>{name}</span><b>{n}</b></li>)}</ul>
+    </div>
+  );
+}
+
+// How all of them stand, at one glance: a ring of all backups with what wants to be seen to beside it, and under that a line for every PC.
 export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[]; onPick: (id: string) => void }) {
   const [now, setNow] = useState(Date.now);
-  const [which, setWhich] = useState<Which>("pc");
+  const [more, setMore] = useFold("board-todo", false);
   const [said, setSaid] = useState<Record<string, string>>({}); // why one could not be begun
   const [pressed, setPressed] = useState<Held>({});
   const runs = jobs.some((job) => job.status === "running");
@@ -249,47 +277,43 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
     setPressed((all) => ({ ...all, [job.id]: { todo: it, at: job.log[0]?.at } }));
     ask(`/api/jobs/${job.id}/run`, "POST").catch((e: Error) => setSaid((all) => ({ ...all, [job.id]: e.message })));
   }
-  const toCard = (job: JobView) => <button type="button" onClick={() => show(job)}><Sign of="open" />백업 카드로 이동</button>;
   const state = (job: JobView) => (job.status === "queued" ? "차례 기다림" : `${percentOf(job, now)}%`);
 
   const ofPc = new Map(list.map((p) => { const own = jobs.filter((job) => pcOf(job) === p.id); return [p.id, { own, sums: sumsOf(own) }] as const; }));
-  const known = jobs.filter((job) => ofPc.has(pcOf(job))), whole = sumsOf(known);
-  const TONE: Partial<Record<Which, string>> = { ok: styles.ok, busy: styles.running };
-  const groups: [string, [Which, string, number][]][] = [
-    ["PC", [["pc", "전체", list.length], ["away", "연결 끊김", list.filter((p) => !p.online).length]]],
-    ["백업", (["ok", "bad", ...STUCK, "busy"] as const).map((kind) => [kind, KIND[kind], whole[kind]])],
-  ];
-  const rank = (p: PcView) => { const { sums } = ofPc.get(p.id)!; return sums.bad ? 0 : stuckIn(sums) ? 1 : p.online ? 3 : 2; };
-  const boxes = which === "pc" || which === "away" ? [...list].filter((p) => which === "pc" || !p.online).sort((a, b) => rank(a) - rank(b)) : [];
-  const picked = known.filter((job) => kindOf(job) === which);
+  const known = jobs.filter((job) => ofPc.has(pcOf(job))), whole = sumsOf(known), plan = planOf(known, now);
+  const next = plan.find(({ state }) => state === "next");
+  const line = (it: Todo) => {
+    const { key, pc, job, why } = it;
+    return (
+      <Line key={key} it={it} why={(job && it.again && said[job.id]) || why} pc={job && !several ? undefined : pcName(pc)}>
+        {it.again && job && may("edit") && <button type="button" className={look.again} disabled={isBusy(job)} onClick={() => again(job, it)}>{isBusy(job) ? state(job) : <><Sign of="run" />지금 백업</>}</button>}
+        {job ? <button type="button" className={look.go} title="백업 카드로 이동" aria-label="백업 카드로 이동" onClick={() => show(job)}><Sign of="open" /></button> : <button type="button" className={look.go} title="백업 목록 보기" aria-label="백업 목록 보기" onClick={() => onPick(pc)}><Sign of="lines" /></button>}
+      </Line>
+    );
+  };
   return (
-    <section aria-label="상황판">
-      <section className={look.todo} aria-labelledby="todo-title" data-calm={!todo.length || undefined}>
-        <header><Sign of={todo.length ? "bell" : "check"} /><h2 id="todo-title">지금 처리할 일</h2><b>{todo.length}</b></header>
-        <ul>{todo.map((it) => {
-          const { key, pc, job, word, urgent, why, days } = it;
-          return (
-            <Line key={key} job={job} word={word} tone={urgent ? "bad" : "soon"} why={(job && it.again && said[job.id]) || why} days={days} pc={job && !several ? undefined : pcName(pc)}>
-              {it.again && job && may("edit") && <button type="button" className={look.again} disabled={isBusy(job)} onClick={() => again(job, it)}>{isBusy(job) ? state(job) : <><Sign of="run" />지금 백업</>}</button>}
-              {job ? toCard(job) : <button type="button" onClick={() => onPick(pc)}><Sign of="lines" />백업 목록 보기</button>}
-            </Line>
-          );
-        })}</ul>
-      </section>
-      <BoardDay list={list} jobs={jobs} now={now} onShow={show} />
-      <div className={look.sum}>{groups.map(([title, all]) => (
-        <div key={title} role="group" aria-label={title} style={{ flexGrow: all.length }}>
-          <h3>{title}</h3>
-          <div>{all.map(([id, name, n]) => <button key={id} type="button" title={name} aria-pressed={which === id} data-bad={(id === "bad" && n > 0) || undefined} onClick={() => setWhich(which === id ? "pc" : id)}><span>{name}</span><b className={n && id !== "pc" ? TONE[id] ?? styles.failed : undefined}>{n}</b></button>)}</div>
+    <section aria-label="상황판" className={look.board}>
+      <section className={look.top} aria-labelledby="board-title">
+        <Ring sums={whole} all={known.length} />
+        <div className={look.todo}>
+          <header>
+            <h2 id="board-title">{todo.length ? <>확인할 것 <b>{`${todo.length}개`}</b></> : !known.length ? "등록된 백업 없음" : whole.ok === known.length ? "모든 백업 정상" : "확인할 것 없음"}</h2>
+            {todo.length > FEW && <><span>{more ? "" : `나머지 ${todo.length - FEW}개`}</span><Arrow open={more} name="확인할 것" onTurn={() => setMore(!more)} /></>}
+          </header>
+          {todo.length > 0 && <ul>{todo.slice(0, FEW).map(line)}</ul>}
+          {todo.length > FEW && <Fold open={more} lazy><ul>{todo.slice(FEW).map(line)}</ul></Fold>}
+          {!todo.length && next && <p>다음 백업 <b>{`${day(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}{several && <PcName name={pcName(pcOf(next.job))} />}</p>}
         </div>
-      ))}</div>
-      {picked.length > 0 && <ul className={look.picked}>{picked.map((job) => (
-        <Line key={job.id} job={job} pc={several ? pcName(pcOf(job)) : undefined} tone={which === "ok" ? "ok" : which === "busy" ? "runs" : which === "bad" ? "bad" : "soon"} word={which === "busy" ? state(job) : KIND[kindOf(job)!]}
-          why={which === "ok" ? (job.lastSuccess ? `마지막 성공 ${time(job.lastSuccess)}` : "") : which === "busy" ? job.detail : whyOf(job)}>{toCard(job)}</Line>
-      ))}</ul>}
-      <div className={look.all}>
-        {boxes.map((pc) => { const { own: mine, sums } = ofPc.get(pc.id)!, version = versionOf(pc); return <Box key={pc.id} pc={pc} jobs={mine} sums={sums} week={weekOf(mine, logs, now)} version={version} old={version !== null && version < latest} now={now} onPick={onPick} />; })}
-      </div>
+      </section>
+      <section className={look.pcs} aria-label="PC">
+        <header>
+          <span className={look.count}><b>PC</b>{`${list.length}대`}</span>
+          <span className={look.day}><span><b>앞으로 24시간</b><span className={look.key}><i data-how="next" />예정된 백업</span><span className={look.key}><i data-how="many">2</i>한 시간 안에 여러 개</span></span><Axis now={now} /></span>
+          <span className={look.week}><b>최근 7일</b><span><span className={look.key}><i data-how="ok" />성공</span><span className={look.key}><i data-how="bad" />실패</span></span></span>
+          <span className={look.fullest}><b>가장 적게 남은 곳</b><span className={look.key}><i data-how="used" />쓴 용량</span></span>
+        </header>
+        <ul>{list.map((pc) => { const { own: mine, sums } = ofPc.get(pc.id)!, version = versionOf(pc); return <Row key={pc.id} pc={pc} jobs={mine} sums={sums} week={weekOf(mine, logs, now)} plan={plan.filter(({ job }) => pcOf(job) === pc.id)} all={plan} version={version} old={version !== null && version < latest} now={now} pcName={pcName} onPick={onPick} onShow={show} />; })}</ul>
+      </section>
     </section>
   );
 }
