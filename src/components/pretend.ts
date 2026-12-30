@@ -1,71 +1,57 @@
-import { useMemo, useSyncExternalStore } from "react";
-import { HELD } from "@/lib/held";
-import { stepEntry, steps } from "@/lib/steps";
-import type { JobType, JobView, LogEntry, PcView } from "@/lib/types";
-import { TYPE_NAME } from "./kinds";
+import { useMemo } from "react";
+import type { Rec } from "@/lib/records";
+import { cloudName, fileOf, stepEntry, steps, stepText } from "@/lib/steps";
+import type { JobType, JobView, LogEntry, PcView, StepId } from "@/lib/types";
+import { disksAnswer, removeFile, stopTasks } from "./pretend-disks";
+import { drillsAnswer, drillsOn, drillTick, forgetDrill, forgetDrills, HOME, stopDrill } from "./pretend-drills";
+import { build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
+import { between, change, type Ends, isBusy, keepLog, logs, now, OURS, set, useVirtual, withRooms } from "./pretend-state";
 
-// Developer mode: PCs and backup cards that are only drawn. They live in this page until it is closed or read again: the program, the disk and the real backups never hear of them.
-const OURS = "virtual-";
-export type Ends = "ok" | "failed" | "mixed"; // how their backups end
-const CARDS = 5, TICK = 400, STEP = [1200, 4200]; // ms for a step: at least, at most
-const TYPES: JobType[] = ["gitea", "postgres", "docker", "folder", "jenkins", "mysql", "perforce", "mongodb", "gitlab", "redis", "teamcity", "oracle", "svn", "mariadb", "mssql"];
+// Developer mode: PCs, backup cards, disks and drills that are only drawn, and what becomes of them while the page is open. See pretend-state.ts for where they live.
+export { useVirtual } from "./pretend-state";
+export { CARDS, type Scene, type Trouble, TROUBLES } from "./pretend-scene";
+export type { Ends } from "./pretend-state";
+const TICK = 400, STEP = [1200, 4200]; // ms for a step: at least, at most
+let timer: ReturnType<typeof setInterval> | undefined;
+const plan = new Map<string, { until: number; fails: number; why: string; trial: boolean }>(); // of what runs: when its step ends, and at which step it goes wrong
+const go = () => { timer ??= setInterval(tick, TICK); };
 
-type Pc = { id: string; name: string; online: boolean };
-type State = { pcs: Pc[]; jobs: JobView[]; ends: Ends };
-let now: State = { pcs: [], jobs: [], ends: "mixed" };
-let made = 0, madePcs = 0, timer: ReturnType<typeof setInterval> | undefined;
-const plan = new Map<string, { until: number; fails: number; trial: boolean }>(); // of what runs: when its step ends, and at which step it goes wrong
-const listeners = new Set<() => void>();
-const set = (next: Partial<State>) => { now = { ...now, ...next }; for (const tell of listeners) tell(); };
-const change = (id: string, next: Partial<JobView>) => set({ jobs: now.jobs.map((j) => (j.id === id ? { ...j, ...next } : j)) });
-export const useVirtual = () => useSyncExternalStore((tell) => { listeners.add(tell); return () => listeners.delete(tell); }, () => now);
-
-const between = (from: number, to: number) => from + Math.random() * (to - from);
-const no2 = (n: number) => String(n).padStart(2, "0");
-const nameAt = (type: string, at: Date) => `${type}-${at.getFullYear()}${no2(at.getMonth() + 1)}${no2(at.getDate())}-${no2(at.getHours())}${no2(at.getMinutes())}${no2(at.getSeconds())}`;
-const GOOD = (type: string, at: Date) => `${nameAt(type, at)} 폴더에 저장 완료`, BAD = "가상 실패";
-const next = (time: string) => { const at = new Date(); at.setHours(Number(time.slice(0, 2)), Number(time.slice(3)), 0, 0); if (at.getTime() < Date.now()) at.setDate(at.getDate() + 1); return at.toISOString(); };
-
-function card(type: JobType, pc: string): JobView {
-  const n = ++made, time = `${no2(Math.floor(between(0, 24)))}:${n % 2 ? "30" : "00"}`, size = Math.round(between(2e7, 9e10));
-  const log: LogEntry[] = Array.from({ length: 6 }, (_, i) => {
-    const at = new Date(Date.now() - (i + Math.random()) * 86_400_000), ok = (n + i) % 5 !== 0;
-    return { ok, at: at.toISOString(), message: ok ? GOOD(type, at) : BAD, durationMs: Math.round(between(4e3, 9e5)), ...(ok && { size: Math.round(size * (1 - i * 0.01)) }) };
-  });
-  const last = log.find((e) => e.ok)!;
-  const held = Object.hasOwn(HELD, type) || type === "forgejo" || type === "gitlab";
-  return {
-    id: `${OURS}${n}`, pc: pc || undefined, type, name: `가상 ${TYPE_NAME[type]} ${n}`, source: held ? "" : "/virtual", address: "", program: "", dest: "/virtual/backup", tempDir: "/virtual/temp", ...(held && { via: "docker", container: "virtual" }),
-    prefix: type, time, days: 1, keep: 3, retryMinutes: 30, enabled: true,
-    status: log[0].ok ? "ok" : "failed", detail: log[0].message, calm: null, next: next(time), lastSuccess: last.at, count: 3, size, durationMs: last.durationMs,
-    progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, rooms: {}, log,
-  };
-}
-
-export const addPc = () => set({ pcs: [...now.pcs, { id: `${OURS}pc-${++madePcs}`, name: `가상 PC ${madePcs}`, online: true }] });
+export const addPcs = (n: number) => set({ pcs: [...now.pcs, ...Array.from({ length: n }, newPc)] });
 // One after the other onto the PCs that are only drawn, or without any onto this one.
-export const addCards = () => { const at = now.jobs.length; set({ jobs: [...now.jobs, ...Array.from({ length: CARDS }, (_, i) => card(TYPES[(at + i) % TYPES.length], now.pcs.length ? now.pcs[(at + i) % now.pcs.length].id : ""))] }); };
+export const addCards = () => { const at = now.jobs.length; set({ jobs: [...now.jobs, ...Array.from({ length: CARDS }, (_, i) => card(typeAt(at + i), now.pcs.length ? now.pcs[(at + i) % now.pcs.length].id : ""))] }); };
+export const learnVersion = (version: number | null) => set({ version });
 export const setEnds = (ends: Ends) => set({ ends });
-export const connect = (online: boolean) => set({ pcs: now.pcs.map((p) => ({ ...p, online })) });
-export const runAll = () => { for (const j of now.jobs) run(j.id, false); };
-export const clear = () => { clearInterval(timer); timer = undefined; plan.clear(); made = madePcs = 0; if (now.jobs.length || now.pcs.length) set({ pcs: [], jobs: [] }); };
+export const connect = (online: boolean, id?: string) => set({ pcs: now.pcs.map((p) => (id === undefined || p.id === id ? { ...p, online } : p)) }); // without an id: all of them
+const isOff = (pc?: string) => now.pcs.some((p) => p.id === pc && !p.online);
+export const runAll = () => { for (const j of now.jobs) if (!isOff(j.pc)) run(j.id, false); };
+export const clear = () => { clearInterval(timer); timer = undefined; plan.clear(); logs.clear(); stopTasks(); forgetDrills(); startOver(); if (now.jobs.length || now.pcs.length) set({ pcs: [], jobs: [] }); };
+export const make = (scene: Scene) => { clear(); build(scene); };
 
 function run(id: string, trial: boolean) {
   const job = now.jobs.find((j) => j.id === id);
-  if (!job || job.status === "running" || job.status === "queued") return;
+  if (!job || isBusy(job)) return;
+  if (!trial) stopDrill(id, "같은 백업이 시작되어 양보");
   change(id, { status: "queued", detail: "", trying: trial, cancel: "can", stopped: null });
-  timer ??= setInterval(tick, TICK);
+  go();
 }
 
 function end(job: JobView, how: "ok" | "failed" | "cancelled") {
-  const { progress } = job, at = new Date(), list = steps(job), trial = plan.get(job.id)?.trial;
+  const { progress } = job, at = new Date(), list = steps(job), { trial, why = "" } = plan.get(job.id) ?? {};
   plan.delete(job.id);
   const over = { progress: null, trying: false, cancel: null };
-  const [before] = job.log;
-  if (trial) return change(job.id, { ...over, status: before.ok ? "ok" : "failed", detail: before.message, trial: how === "cancelled" ? null : { ok: how === "ok", at: at.toISOString(), message: how === "ok" ? "백업 준비 완료. 저장한 것은 없음" : BAD } });
-  const began = new Date(progress?.began ?? at.getTime()), message = how === "ok" ? GOOD(job.type, began) : how === "failed" ? BAD : "취소함";
-  const entry: LogEntry = { ok: how === "ok", ...(how === "cancelled" && { cancelled: true }), at: began.toISOString(), message, durationMs: at.getTime() - began.getTime(), ...(how === "ok" ? { size: job.size ?? 1e9 } : how === "failed" ? stepEntry(list, progress?.step) : {}) };
-  change(job.id, { ...over, status: how, detail: message, log: [entry, ...job.log], stopped: how === "ok" ? null : progress?.step ?? null, next: next(job.time ?? "02:00"), ...(how === "ok" && { lastSuccess: began.toISOString(), durationMs: entry.durationMs }) });
+  const log = logs.get(job.id) ?? [], [before] = log;
+  if (trial) return change(job.id, { ...over, status: before?.ok === false ? "failed" : "ok", detail: before?.message ?? "", trial: how === "cancelled" ? null : { ok: how === "ok", at: at.toISOString(), message: how === "ok" ? "백업 준비 완료. 저장한 것은 없음" : why } });
+  const began = new Date(progress?.began ?? at.getTime()), message = how === "ok" ? good(job, began) : how === "failed" ? why : "취소함", size = Math.round((job.size ?? 1e9) * between(1, 1.01));
+  const entry: LogEntry = { ok: how === "ok", ...(how === "cancelled" && { cancelled: true }), at: began.toISOString(), message, durationMs: at.getTime() - began.getTime(), ...(how === "ok" ? { size } : how === "failed" ? stepEntry(list, progress?.step) : {}) };
+  change(job.id, { ...over, status: how, detail: message, log: keepLog(job.id, [entry, ...log]), stopped: how === "ok" ? null : progress?.step ?? null, next: next(job.time ?? "02:00"), ...(how === "ok" && { lastSuccess: began.toISOString(), durationMs: entry.durationMs, size, count: Math.min(job.keep, (job.count ?? 0) + 1) }) });
+}
+
+// Whether it goes wrong this time, and where: always without room or connection, else as was chosen.
+function fate(job: JobView): { step: StepId; message: string } | undefined {
+  const pc = now.pcs.find((p) => p.id === job.pc), list = steps(job);
+  const [seen] = pc ? withRooms(pc, now.jobs.filter((j) => j.pc === job.pc).map((j) => ({ ...j, status: "ok" as const }))).filter((j) => j.id === job.id) : [];
+  if (seen?.status === "space") return { step: list[list.length - 1].id, message: seen.rooms?.temp?.short === 2 ? "중간 저장 폴더의 용량이 모자람" : "저장할 위치의 용량이 모자람" };
+  if (seen?.status === "disconnected" || now.ends === "failed" || (now.ends === "mixed" && Math.random() < 0.3)) return failure(job);
 }
 
 // On every PC one at a time, as for real.
@@ -76,52 +62,86 @@ function tick() {
     if (!job) continue;
     const list = steps(job), p = plan.get(job.id);
     if (job.cancel === "going") { end(job, "cancelled"); continue; }
-    const go = (i: number, began: number) => {
+    const step = (i: number, began: number) => {
       plan.get(job.id)!.until = at + between(STEP[0], STEP[1]);
       change(job.id, { status: "running", detail: list[i].name, progress: { step: list[i].id, began, since: at, done: 0, total: 100, share: 0 } });
     };
     if (!p || !job.progress) {
-      const fails = now.ends === "failed" || (now.ends === "mixed" && Math.random() < 0.3) ? Math.floor(between(1, list.length)) : -1;
-      plan.set(job.id, { until: 0, fails, trial: job.trying });
-      go(0, at);
+      const wrong = fate(job);
+      plan.set(job.id, { until: 0, fails: wrong ? Math.max(0, list.findIndex((s) => s.id === wrong.step)) : -1, why: wrong?.message ?? "", trial: job.trying });
+      step(0, at);
       continue;
     }
     const here = list.findIndex((s) => s.id === job.progress!.step);
     if (at < p.until) change(job.id, { progress: { ...job.progress, share: (at - job.progress.since) / (p.until - job.progress.since) } });
     else if (here === p.fails) end(job, "failed");
-    else if (here + 1 < list.length) go(here + 1, job.progress.began);
+    else if (here + 1 < list.length) step(here + 1, job.progress.began);
     else end(job, "ok");
   }
-  if (!now.jobs.some((j) => j.status === "running" || j.status === "queued")) { clearInterval(timer); timer = undefined; }
+  drillTick();
+  if (!now.jobs.some(isBusy) && !drillsOn()) { clearInterval(timer); timer = undefined; }
 }
 
-// What the page asks about them is answered here. Undefined: it is about something real.
+function aboutJob(id: string, what: string, method: string, body?: unknown): unknown {
+  const job = now.jobs.find((j) => j.id === id);
+  if (!job) throw new Error("백업을 찾을 수 없음");
+  if (isOff(job.pc)) throw new Error("PC와 연결이 끊김");
+  if (what === "/log") return { log: logs.get(id) ?? [] };
+  if (what === "/run" || what === "/try") run(id, what === "/try");
+  else if (what === "/cancel") change(id, job.status === "queued" ? { status: logs.get(id)?.[0]?.ok === false ? "failed" : "ok", cancel: null, trying: false } : { cancel: "going" });
+  else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name);
+  else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
+  else if (!what && method === "PUT") {
+    const { enabled, rename, drill } = body as { enabled?: boolean; rename?: string; drill?: boolean };
+    if (enabled !== undefined) change(id, { enabled, next: enabled ? next(job.time ?? "02:00") : null });
+    else if (rename !== undefined) change(id, { name: rename });
+    else if (drill !== undefined && Object.keys(body as object).every((key) => key.startsWith("drill")) && (!drill || job.pc)) {
+      if (!drill) stopDrill(id, "훈련이 꺼졌거나 백업이 삭제되어 중단");
+      change(id, { drill: drill ? { days: Number((body as { drillDays?: string }).drillDays) || 30, dir: "", since: new Date().toISOString() } : undefined, drillHome: HOME });
+    } else throw new Error("가상 백업 카드는 설정 저장 안 됨");
+  } else throw new Error("가상 백업 카드에서는 안 됨");
+  return { ok: true };
+}
+
+// What one did, for the page that lists it. As in records-read.ts.
+const recordsOf = (job: JobView): Rec[] => (logs.get(job.id) ?? []).map((e) => {
+  const file = e.gone ? "삭제됨" : e.ok ? fileOf(e.message) : undefined, facts: [string, string][] = file ? [["백업 파일", file], ...(e.gone ? [] : [["저장 위치", job.drive ? cloudName(job.drive) : job.dest] as [string, string]])] : [];
+  return { id: `${job.id} ${e.at}`, kinds: ["backup"], at: e.at, end: e.ok ? "ok" : e.cancelled ? "off" : "failed", name: job.name, type: job.type, text: e.message, size: e.size, ms: e.durationMs || undefined, step: e.step && stepText(e), facts };
+});
+
+function aboutPc(id: string, url: string, method: string, body?: unknown): unknown {
+  const pc = now.pcs.find((p) => p.id === id);
+  if (!pc) throw new Error("없는 PC");
+  if (!pc.online) throw new Error("PC와 연결이 끊김");
+  if (url === "/api/settings/pc") {
+    const { spots } = disksAnswer(pc, "/api/disks") as { spots: { name: string; cloud?: unknown; total: number; free: number }[] };
+    return { system: "가상", cpu: "가상 CPU", cores: 8, memory: { total: 32e9, free: 12e9 }, disks: spots.filter((s) => !s.cloud).map(({ name, total, free }) => ({ name, total, free })), addresses: [], since: new Date().toISOString(), folder: "/virtual", node: "" };
+  }
+  if (url === "/api/jobs" && method === "POST") {
+    const made = card((body as { type: JobType }).type, id);
+    set({ jobs: [...now.jobs, made] });
+    return { id: made.id };
+  }
+  if (url === "/api/logs/records") return { records: now.jobs.filter((j) => j.pc === id).flatMap(recordsOf).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) };
+  const said = disksAnswer(pc, url, body) ?? drillsAnswer(pc, url);
+  if (!said) throw new Error("가상 PC에서는 안 됨");
+  go();
+  return said;
+}
+
+// What the page asks about them is answered here. Undefined: it is about something real. Whatever names one of them never leaves the page, also when it is gone or nothing here knows what to say.
 export function answer(url: string, method: string, body?: unknown): { answer: unknown } | { error: string } | undefined {
-  const [, id, what = ""] = /\/api\/jobs\/(virtual-\d+)(\/[^?]*)?/.exec(url) ?? [];
-  if (id) {
-    const job = now.jobs.find((j) => j.id === id);
-    if (!job) return { error: "백업을 찾을 수 없음" };
-    if (what === "/log") return { answer: { log: job.log } };
-    if (what === "/run" || what === "/try") run(id, what === "/try");
-    else if (what === "/cancel") change(id, job.status === "queued" ? { status: job.log[0].ok ? "ok" : "failed", cancel: null, trying: false } : { cancel: "going" });
-    else if (!what && method === "DELETE") { plan.delete(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
-    else if (!what && method === "PUT") {
-      const { enabled, rename } = body as { enabled?: boolean; rename?: string };
-      if (enabled !== undefined) change(id, { enabled, next: enabled ? next(job.time ?? "02:00") : null });
-      else if (rename !== undefined) change(id, { name: rename });
-      else return { error: "가상 백업 카드는 설정 저장 안 됨" };
-    } else return { error: "가상 백업 카드에서는 안 됨" };
-    return { answer: { ok: true } };
+  try {
+    const [, pc, rest] = /^\/api\/pc\/(virtual-pc-\d+)(\/.*)$/.exec(url) ?? [];
+    const [, id, what = ""] = /\/api\/jobs\/(virtual-\d+)(\/[^?]*)?/.exec(url) ?? [];
+    if (id) return { answer: aboutJob(id, what, method, body) };
+    if (pc) return { answer: aboutPc(pc, rest, method, body) };
+    const { job, id: named, files } = (body ?? {}) as { job?: unknown; id?: unknown; files?: unknown };
+    if (typeof job === "string" && job.startsWith(OURS)) return { answer: { message: "정상" } };
+    if (url.includes(`/${OURS}`) || (typeof named === "string" && named.startsWith(OURS)) || (Array.isArray(files) && files.some((f: { job?: unknown } | null) => typeof f?.job === "string" && f.job.startsWith(OURS)))) return { error: "가상 백업 카드에서는 안 됨" };
+  } catch (e) {
+    return { error: (e as Error).message };
   }
-  const [, pc, rest] = /^\/api\/pc\/(virtual-pc-\d+)(\/.*)$/.exec(url) ?? [];
-  if (pc) {
-    if (rest === "/api/settings/pc") return { answer: { system: "가상", cpu: "가상 CPU", cores: 8, memory: { total: 32e9, free: 12e9 }, disks: [{ name: "C:", total: 1e12, free: 4e11 }, { name: "D:", total: 4e12, free: 2e11 }], addresses: [], since: new Date().toISOString(), folder: "/virtual", node: "" } };
-    if (rest !== "/api/jobs" || method !== "POST") return { error: "가상 PC에서는 안 됨" };
-    const one = card((body as { type: JobType }).type, pc);
-    set({ jobs: [...now.jobs, one] });
-    return { answer: { id: one.id } };
-  }
-  if ((body as { job?: string } | undefined)?.job?.startsWith(OURS)) return { answer: { message: "정상" } };
 }
 
 // The PCs and cards of the page with those that are only drawn behind them.
@@ -129,11 +149,12 @@ export function useWith(pcs: PcView[], jobs: JobView[] | null): { list: PcView[]
   const more = useVirtual();
   return useMemo(() => {
     if (!jobs || (!more.jobs.length && !more.pcs.length)) return { list: pcs, jobs };
+    const on = more.pcs.map((pc) => ({ pc, own: withRooms(pc, more.jobs.filter((j) => j.pc === pc.id)) }));
     return {
-      jobs: [...jobs, ...more.jobs],
-      list: [...pcs, ...more.pcs.map((p): PcView => {
-        const own = more.jobs.filter((j) => j.pc === p.id), bad = own.filter((j) => j.status === "failed").length;
-        return { ...p, system: "linux", version: pcs[0]?.version ?? null, count: own.length, ok: own.length - bad, bad, busy: own.filter((j) => j.status === "running" || j.status === "queued").length, next: own.map((j) => j.next).filter((n) => n !== null).sort()[0] ?? null };
+      jobs: [...jobs, ...more.jobs.filter((j) => !j.pc), ...on.flatMap(({ own }) => own)],
+      list: [...pcs, ...on.map(({ pc: { id, name, online, behind }, own }): PcView => {
+        const bad = own.filter((j) => ["failed", "disconnected", "space"].includes(j.status)).length, { version } = more;;
+        return { id, name, online, system: "windows", version: version && Math.max(1, version - behind), count: own.length, ok: own.length - bad, bad, busy: own.filter(isBusy).length, next: own.map((j) => j.next).filter((n) => n !== null).sort()[0] ?? null };
       })],
     };
   }, [pcs, jobs, more]);
