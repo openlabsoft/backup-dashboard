@@ -339,6 +339,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
       saved: isMany(job) ? s?.saved ?? {} : null,
+      drillSkipTested: job.drill?.skipTested !== false,
       drillNext: nextDrill(job, s),
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),

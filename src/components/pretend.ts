@@ -89,16 +89,17 @@ function tick() {
 // Only manually added virtual cards take settings. Never keep passwords or send this form to a PC.
 function testSettings(job: JobView, values: Record<string, unknown>) {
   if (values.drill === undefined) return {};
-  if (!values.drill || values.drill === "no") return { drill: undefined, drillNext: null };
+  if (!values.drill || values.drill === "no") return { drill: undefined, drillSkipTested: true, drillNext: null };
   const since = job.drill?.since ?? new Date().toISOString();
   const weekdays = values.drillRepeat === "weekdays" ? (values.drillWeekdays as string[]).map(Number) : undefined;
   if (!weekdays?.length && weekdays) throw new Error("요일 필요");
   const drill = {
+    skipTested: values.drillSkipTested !== "no" && values.drillSkipTested !== false,
     since, dir: String(values.drillDir ?? ""), days: Number(values.drillDays) || START.drillDays,
     time: values.drillTime as string | undefined, weekdays, from: new Date().toISOString(),
   };
   const drillNext = nextDrill({ ...job, drill }, { drill: job.drilled ?? undefined });
-  return { drill, drillNext, drillRemoved: undefined };
+  return { drill, drillSkipTested: drill.skipTested, drillNext, drillRemoved: undefined };
 }
 
 function savedCard(job: JobView, values: Record<string, unknown>): JobView {

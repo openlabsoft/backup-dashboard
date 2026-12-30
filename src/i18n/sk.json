@@ -1,4 +1,5 @@
 {
+ "이미 테스트한 파일이면 건너뛰기": "Preskočiť už otestované súbory",
  "이미 테스트한 파일": "Súbor už bol otestovaný",
  "테스트 시작 시각": "Čas začiatku testu",
  "테스트 시작 시각이 올바르지 않음": "Čas začiatku testu (00:00–23:59)",

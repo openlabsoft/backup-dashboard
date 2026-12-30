@@ -121,7 +121,7 @@ async function inTurn(job: Job, records?: DrillRecord[]) {
 
 // Scheduled tests use the newest remaining backup. A manual selection must never be substituted.
 async function newest(job: Job, pick: Pick) {
-  const records = now!.asked ? undefined : await readDrills();
+  const records = now!.asked || job.drill?.skipTested === false ? undefined : await readDrills();
   const places = await inTurn(job, records);
   for (const entry of await readHistory(job.id)) {
     if (pick.at && entry.at !== pick.at) continue;

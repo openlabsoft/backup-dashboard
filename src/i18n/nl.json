@@ -1,4 +1,5 @@
 {
+ "이미 테스트한 파일이면 건너뛰기": "Al geteste bestanden overslaan",
  "이미 테스트한 파일": "Bestand al getest",
  "테스트 시작 시각": "Starttijd van test",
  "테스트 시작 시각이 올바르지 않음": "Starttijd van test (00:00–23:59)",

@@ -106,6 +106,7 @@ export function settingsOf(d: Settings): Known {
     put(job.id, "drillTime", "테스트 시작 시각", job.drill?.time);
     put(job.id, "drillWeekdays", "요일", job.drill?.weekdays?.map((n) => WEEKDAYS[n]));
     if (!job.drill?.weekdays) put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
+    if (job.drill) put(job.id, "drillSkipTested", "이미 테스트한 파일이면 건너뛰기", YES(job.drill.skipTested !== false));
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir);
     (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `복사 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `복사 저장소 ${i + 1} 위치`, dest); });
     placesOf(job).forEach(({ id, dest, drive }, i) => {

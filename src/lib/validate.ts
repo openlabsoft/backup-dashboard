@@ -208,6 +208,9 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   const dir = gaps.ask(() => folder(wanted, "테스트 폴더"), wanted);
   if ([...sources, ...dests].filter(Boolean).some((p) => key(dir).startsWith(key(p)) || key(p).startsWith(key(dir)))) gaps.bad("테스트 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   const previous = old?.drill;
+  const skip = b.drillSkipTested;
+  if (skip !== undefined && skip !== "yes" && skip !== "no" && typeof skip !== "boolean") throw new Error("잘못된 설정");
+  const skipTested = skip === undefined ? previous?.skipTested !== false : skip === true || skip === "yes";
   if (b.drillRepeat !== undefined || b.drillTime !== undefined || b.drillWeekdays !== undefined) {
     const time = text(b.drillTime);
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("테스트 시작 시각이 올바르지 않음");
@@ -220,12 +223,12 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
     const days = weekdays ? previous?.days || START.drillDays : whole(text(b.drillDays), "복원 테스트 주기", MOST.drillDays);
     const same = previous?.time === time && previous.days === days && String(previous.weekdays) === String(weekdays);
     const from = (same && previous?.from) || new Date().toISOString();
-    return { drill: { days, dir, time, weekdays, from } };
+    return { drill: { days, dir, time, weekdays, from, skipTested } };
   }
   // An older client editing another setting cannot erase the clock or weekdays.
-  if (previous?.time) return { drill: { ...previous, dir } };
+  if (previous?.time) return { drill: { ...previous, dir, skipTested } };
   const days = whole(text(b.drillDays ?? START.drillDays), "복원 테스트 주기", MOST.drillDays);
-  return { drill: { days, dir, time: drillTime(text(b.time) || old?.time), from: new Date().toISOString() } };
+  return { drill: { days, dir, skipTested, time: drillTime(text(b.time) || old?.time), from: new Date().toISOString() } };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.

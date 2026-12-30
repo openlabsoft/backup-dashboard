@@ -18,8 +18,10 @@ const MORE = 5; // times the size of the backup: only told, generous for what is
 
 // The part of the form about the restore drill. It can need a lot of room, so that is said before it is switched on.
 export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
-  const { drillHome, size, pc, drillNext } = job as Partial<JobView>;
+  const { drillHome, size, pc, drillNext, drillSkipTested } = job as Partial<JobView>;
   const legacy = !!pc && drillNext === undefined;
+  const canSkip = !pc || drillSkipTested !== undefined;
+  const [skip, setSkip] = useState(drillSkipTested ?? job.drill?.skipTested !== false);
   const period = usePeriod(!!job.drill?.weekdays, job.drill?.weekdays ?? START.weekdays);
   const days = job.drill?.days || START.drillDays;
   const need = size ? `약 ${bytes(size * MORE)}` : "";
@@ -35,7 +37,7 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
     const typed = (name: string) => frame.current!.closest("[data-drill]")!.querySelector<HTMLInputElement>(`[name=${name}]`)?.value;
     setWish(next);
     setSaid("");
-    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir"), ...(!legacy && { drillTime: typed("drillTime"), drillRepeat: period.repeat, drillWeekdays: period.picked }) } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(restoreText(e.message)); });
+    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir"), ...(!legacy && { drillTime: typed("drillTime"), drillRepeat: period.repeat, drillWeekdays: period.picked, ...(canSkip && { drillSkipTested: skip }) }) } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(restoreText(e.message)); });
   }
   const [asks, setAsks] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
@@ -67,6 +69,10 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
         <label>테스트 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={days} /></label>
         <span>그 PC의 프로그램 버전업 필요</span>
       </div> : <Period test {...period} days={days} time={job.drill?.time || drillTime(job.time)} />}
+      {canSkip ? <div className={styles.weekdays}>
+        <label><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />이미 테스트한 파일이면 건너뛰기</label>
+        <input type="hidden" name="drillSkipTested" value={skip ? "yes" : "no"} />
+      </div> : !legacy && <span>그 PC의 프로그램 버전업 필요</span>}
       <div><CheckField name="drillDir" text="테스트 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div></Guard>
     </Numbered>
   );

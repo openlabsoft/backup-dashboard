@@ -53,7 +53,7 @@ const virtualName = (type: JobType, pc: string) => cardName(type, now.jobs.filte
 export function blankCard(type: JobType, pc: string): JobView {
   const n = ++made;
   return {
-    id: OURS + n, pc, drillNext: null, type, name: virtualName(type, pc), prefix: "virtual-" + type + "-" + n,
+    id: OURS + n, pc, drillSkipTested: true, drillNext: null, type, name: virtualName(type, pc), prefix: "virtual-" + type + "-" + n,
     source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, enabled: true,
     status: "draft", detail: "", calm: null, next: null, lastSuccess: null, count: 0, size: null, durationMs: null,
     progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, rooms: {}, log: [],
@@ -69,7 +69,7 @@ export function card(type: JobType, pc: string, { runs, keep, ends, size: [least
     id: `${OURS}${n}`, pc: pc || undefined, type, name, ...(pc && linksOf(pc, name, drive)), source: held ? "" : "/virtual", address: "", program: "", dest: drive ? "" : pc ? `${SAVES}\\virtual\\backup` : "/virtual/backup", tempDir: pc ? `${MAKES}\\virtual\\temp` : "/virtual/temp", ...(drive && { drive }), ...(held && { via: "docker", container: "virtual" }),
     prefix: `virtual-${type}`, time, days: 1, keep, retryMinutes: 30, enabled: true,
     status: "ok", detail: "", calm: null, next: next(time), lastSuccess: null, count: 0, size: whole, durationMs: null,
-    progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, drillNext: null, drilled: null, drilling: null, rooms: {}, log: [],
+    progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, drillSkipTested: true, drillNext: null, drilled: null, drilling: null, rooms: {}, log: [],
   };
   const last = new Date(next(time)), list = steps(job);
   const log: LogEntry[] = Array.from({ length: runs }, (_, i) => {

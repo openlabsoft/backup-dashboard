@@ -70,6 +70,17 @@ test("invalid times, weekdays and intervals are rejected, unchanged schedules ke
   for (const drillWeekdays of [[], [7], [null], [""]]) assert.throws(() => drillOf({ ...form, drillRepeat: "weekdays", drillWeekdays }, job));
 });
 
+test("skip defaults on per card and a change preserves the calendar", () => {
+  const form = { drillTime: plan.time, drillDays: "7", drillRepeat: "days" };
+  assert.equal(drillOf(form, job).skipTested, true);
+  const changed = { ...job, drill: drillOf({ ...form, drillSkipTested: "no" }, job) };
+  assert.equal(changed.drill.from, plan.from);
+  assert.equal(drillOf(form, changed).skipTested, false);
+  assert.equal(drillOf({ ...form, drillSkipTested: true }, changed).skipTested, true);
+  assert.equal(drillOf(form, job).skipTested, true);
+  assert.throws(() => drillOf({ ...form, drillSkipTested: "invalid" }, job));
+});
+
 test("a busy backup delays one queued test which reads the latest file after release", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: at(19) });
   const { saveMarker, readDest } = require("../dist/lib/marker.js");
@@ -124,7 +135,16 @@ test("a busy backup delays one queued test which reads the latest file after rel
   assert.equal((await finish()).result, "ok");
   assert.equal(nextDrill(job, (await read()).state.mock), at(40));
   assert.equal((await run(40)).result, "skipped");
-  for (const [day, outcome] of [[47, "failed"], [54, "stopped"]]) {
+  const setSkip = (skip) => update((d) => {
+    const card = d.jobs.find((j) => j.id === job.id);
+    card.drill = drillOf({ drillDays: "7", drillTime: plan.time, drillRepeat: "days", drillDir: plan.dir, drillSkipTested: skip }, card);
+  });
+  await setSkip("no");
+  assert.equal((await run(47)).result, "ok");
+  assert.equal((await run(54)).result, "ok");
+  await setSkip("yes");
+  assert.equal((await run(61)).message, "이미 테스트한 파일");
+  for (const [day, outcome] of [[68, "failed"], [75, "stopped"]]) {
     await addDrill({ ...(await records())[0], id: "mock-" + outcome, at: iso(day - 1), result: outcome, message: outcome });
     const retry = await run(day);
     assert.equal(retry.result, "ok");
@@ -132,13 +152,13 @@ test("a busy backup delays one queued test which reads the latest file after rel
   }
   shared.changed = () => { if (drilling()) void stopDrill(job.id, "직접 중단"); };
   try {
-    assert.equal((await run(61)).result, "stopped");
+    assert.equal((await run(82)).result, "stopped");
   } finally {
     shared.changed = undefined;
   }
   const data = await read();
   const saved = data.jobs.find((j) => j.id === job.id);
-  assert.equal(nextDrill(saved, data.state.mock), at(68));
+  assert.equal(nextDrill(saved, data.state.mock), at(89));
 });
 
 test("no backup file consumes the slot without creating a backup state", async (t) => {

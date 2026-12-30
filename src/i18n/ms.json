@@ -1,4 +1,5 @@
 {
+ "이미 테스트한 파일이면 건너뛰기": "Langkau fail yang sudah diuji",
  "이미 테스트한 파일": "Fail sudah diuji",
  "테스트 시작 시각": "Masa mula ujian",
  "테스트 시작 시각이 올바르지 않음": "Masa mula ujian (00:00–23:59)",

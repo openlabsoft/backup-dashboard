@@ -41,6 +41,7 @@ export const SETTINGS = z.object({
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
   everyDays: z.number().int().min(1).max(MOST.days).optional(),
   restoreTest: z.object({
+    skipTested: z.boolean().optional().describe("Skip files that already passed a restore test. Defaults to true."),
     enabled: z.boolean().optional(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     everyDays: z.number().int().min(1).max(MOST.drillDays).optional(),
@@ -123,7 +124,7 @@ async function merge(job: Job, w: Wanted) {
     if (test.weekdays && test.everyDays) throw new Error("복원 테스트 주기 필요");
     const weekdays = test.everyDays ? undefined : test.weekdays ?? job.drill?.weekdays;
     Object.assign(form, {
-      drill: "yes", drillDir: test.dir ?? job.drill?.dir, drillDays: test.everyDays ?? job.drill?.days ?? START.drillDays,
+      drill: "yes", drillSkipTested: test.skipTested, drillDir: test.dir ?? job.drill?.dir, drillDays: test.everyDays ?? job.drill?.days ?? START.drillDays,
       drillTime: test.time ?? job.drill?.time ?? drillTime(String(form.time)), drillRepeat: weekdays ? "weekdays" : "days", drillWeekdays: weekdays,
     });
   }
@@ -145,7 +146,7 @@ async function merge(job: Job, w: Wanted) {
 
 // How it stands after saving: what is still empty, and whether what is there is right.
 export function restoreTest({ drill }: Job, next?: number | null) {
-  return drill ? { enabled: true, dir: drill.dir, time: drill.time ?? null, ...(drill.weekdays ? { weekdays: drill.weekdays } : { everyDays: drill.days }), next: next ? new Date(next).toISOString() : null } : { enabled: false };
+  return drill ? { enabled: true, skipTested: drill.skipTested !== false, dir: drill.dir, time: drill.time ?? null, ...(drill.weekdays ? { weekdays: drill.weekdays } : { everyDays: drill.days }), next: next ? new Date(next).toISOString() : null } : { enabled: false };
 }
 
 async function report(id: string) {

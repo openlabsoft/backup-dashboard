@@ -1,4 +1,5 @@
 {
+ "이미 테스트한 파일이면 건너뛰기": "Pular arquivos já testados",
  "이미 테스트한 파일": "Arquivo já testado",
  "테스트 시작 시각": "Hora de início do teste",
  "테스트 시작 시각이 올바르지 않음": "Hora de início do teste (00:00–23:59)",

@@ -1,4 +1,5 @@
 {
+ "이미 테스트한 파일이면 건너뛰기": "Omet els fitxers ja provats",
  "이미 테스트한 파일": "Fitxer ja provat",
  "테스트 시작 시각": "Hora d'inici de la prova",
  "테스트 시작 시각이 올바르지 않음": "Hora d'inici de la prova (00:00–23:59)",

@@ -91,7 +91,7 @@ export type JobInput = {
   keep: number;
   called?: Record<string, string>; // the names that places were given, by their ids
   stores?: Store[]; // folders that kept backups can be copied to by hand
-  drill?: { days: number; dir: string; since?: string; time?: string; weekdays?: number[]; from?: string }; // the restore drill is on: how often, and where; see drill.ts
+  drill?: { days: number; skipTested?: boolean; dir: string; since?: string; time?: string; weekdays?: number[]; from?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
 export type Job = JobInput & { id: string; drillRemoved?: boolean; enabled: boolean; scheduledFrom?: string; draft?: boolean; wrong?: string[] }; // wrong: what was wrong in the settings when they were saved; // draft: some settings are still empty, so it cannot run
@@ -262,6 +262,7 @@ export type JobView = Job & {
   drilled?: Drilled | null; // none from a PC with an older version
   drilling?: ({ share: number } & Partial<Pick<DrillRecord, "at" | "where" | "dir" | "steps" | "packed"> & { done: number; total: number }>) | null; // while a restore drill runs
   copying?: Copying | null; // none from a PC with an older version
+  drillSkipTested?: boolean; // effective default, absent on PCs without this option
   drillNext?: number | null; // missing on PCs without timed restore tests
   drillHome?: string; // where one is held when no other folder was chosen
   rooms?: Record<string, RoomView>; // by the id of the place, and "temp"; none from a PC with an older version
