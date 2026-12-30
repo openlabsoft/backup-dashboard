@@ -14,4 +14,4 @@
 .told dl > div { display: contents; }
 .told dt { white-space: nowrap; }
 .told dd i { font-style: normal; }
-.told dd i + i::before { content: " · "; color: var(--soft); }
+.told dd i + i { margin-inline-start: 0.7em; }

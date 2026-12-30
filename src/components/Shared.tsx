@@ -48,7 +48,7 @@ export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job;
       <label>공용 저장소
         <select name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
           <option value="">{depots.length ? "저장소 선택" : "등록된 공용 저장소 없음"}</option>
-          {depots.map((d) => <option key={d.id} value={d.id}>{[d.title, kindOf(d), whereIs(d), why(d)].filter(Boolean).join(" · ")}</option>)}
+          {depots.map((d) => <option key={d.id} value={d.id}>{[d.title, kindOf(d), whereIs(d), why(d)].filter(Boolean).join("\u2002")}</option>)}
         </select>
       </label>
       <div className={look.goes}>

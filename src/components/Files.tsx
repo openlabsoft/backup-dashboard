@@ -63,7 +63,7 @@ const allOf = ({ job, at, name, spots }: Egg, pc: string) => {
 };
 
 function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; big?: boolean; picked?: boolean; onPick?: () => void }) {
-  const text = [nameOf(egg.job), egg.name, egg.at && long(egg.at)].filter(Boolean).join(" · ");
+  const text = [nameOf(egg.job), egg.name, egg.at && long(egg.at)].filter(Boolean).join(", ");
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
@@ -121,11 +121,11 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
     ["백업 날짜", egg.at && time(egg.at)],
     ["용량", size === undefined ? "" : bytes(size)],
     ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
-    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} · ${web(s) || canOpen(s) ? "열기" : "주소 복사"}`} onClick={() => void show(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
+    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} (${web(s) || canOpen(s) ? "열기" : "주소 복사"})`} onClick={() => void show(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
     ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
   return (
-    <section className={styles.stage} data-open={open || undefined} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(" · ")}>
+    <section className={styles.stage} data-open={open || undefined} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(", ")}>
       <header>
         <div className={styles.mini} data-lies={open ? undefined : egg.id} aria-hidden="true"><OneEgg egg={egg} wide={38} big /></div>
         <div className={styles.title}><Who job={job} />{pc && <small>{pc}</small>}{open && <strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong>}</div>
@@ -147,7 +147,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         <p role="status">{said || NONE}</p>
       </div>
       </div></Fold>
-      {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} · 복사본` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
+      {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
     </section>
   );
 }
@@ -281,7 +281,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
   const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${job.pc ?? ""} ${s.spot.id}`);
-  const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join(" · ") : [s.spot.name, pcOf?.(job)].filter(Boolean).join(" · ")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
+  const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join("\u2002") : [s.spot.name, pcOf?.(job)].filter(Boolean).join("\u2002")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
   const place = several && placed.some(([id]) => id === where) ? where : "", within = PERIODS.find(([id]) => several && id === period) ?? PERIODS[0];
   const showCount = typed === looked && words.length > 0;
   const looks = words.length > 0 || !!place || !!within[0];
@@ -370,7 +370,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
     const sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
     const filled = group.filter(({ group: cards }) => cards?.length).map(({ id }) => `store ${id}`), open = filled.some((id) => isOpen(id));
     return <section className={styles.stores} aria-label={title}>
-      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳 · 백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} off={!filled.length} onTurn={() => fold(filled, !open)} />}</h3>
+      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳\u2002백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} off={!filled.length} onTurn={() => fold(filled, !open)} />}</h3>
       {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
       {group.map(({ id, pc, store, group: cards }) => {
         const eggs = cards?.flatMap((row) => row.eggs) ?? [];
@@ -397,7 +397,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
           <svg viewBox="-22 -20 44 34" width="92" height="71" aria-hidden="true">{[[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]].map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.72)`}><Shell of={[(["split", "folder", "whole"] as const)[i]]} /></g>)}</svg>
           <div>
             <h3 id="files-summary">전체 요약</h3>
-            <p><small>백업 파일 총</small><b>{loaded ? `${n(files.length)}개` : NONE}</b>{loaded && <span>· {measuring ? "용량 재는 중" : bytes(sumOf(files))}</span>}</p>
+            <p><small>백업 파일 총</small><b>{loaded ? `${n(files.length)}개` : NONE}</b>{loaded && <span>{measuring ? "용량 재는 중" : bytes(sumOf(files))}</span>}</p>
           </div>
           <dl>
             <div><dt>총 백업 카드</dt><dd>{`${n(shelves.length)}개`}</dd></div>
@@ -420,7 +420,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {view !== "stores" && loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
       {view === "stores" ? <div className={styles.stack}>
-        {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} · 조회 불가</p>)}
+        {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} (조회 불가)</p>)}
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>

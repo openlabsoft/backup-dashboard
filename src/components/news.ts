@@ -119,7 +119,7 @@ export function useFull(list: PcView[], jobs: JobView[]): string[] {
       if (!room?.short || !online.has(pc)) continue;
       const name = drive ? cloudName(drive) : dest ? letter(dest) : room.disk ?? "", key = `${pc} ${drive ? room.disk ?? name : name}`;
       if ((all.get(key)?.short ?? 0) >= room.short) continue;
-      all.set(key, { short: room.short, text: [list.length > 1 && online.get(pc), dest || drive ? tr(name) : tr("중간 저장 폴더"), room.free !== null && tr(`남은 용량 ${bytes(room.free)}`)].filter(Boolean).join(" · ") });
+      all.set(key, { short: room.short, text: [list.length > 1 && online.get(pc), dest || drive ? tr(name) : tr("중간 저장 폴더"), room.free !== null && tr(`남은 용량 ${bytes(room.free)}`)].filter(Boolean).join("\u2002") });
     }
     return [...all.values()].sort((a, b) => b.short - a.short).map(({ text }) => text);
   }, [list, jobs]);

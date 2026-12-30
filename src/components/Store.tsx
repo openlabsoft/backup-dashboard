@@ -52,7 +52,7 @@ function Links({ pc, store }: { pc: PcView; store: DepotView }) {
 export default function Store({ id, pc, store, several, files, size, drop, open, onTurn, children }: { id: string; pc: PcView; store: DepotView; several: boolean; files?: number; size: number; drop?: string; open: boolean; onTurn: () => void; children: React.ReactNode }) {
   const { room, drive, title } = store, address = drive ? kindOf(store) : whereIs(store), known = files !== undefined;
   return (
-    <section className={styles.store} data-store={id} data-drop={drop} data-open={open || undefined} aria-label={[title, several && pc.name].filter(Boolean).join(" · ")}>
+    <section className={styles.store} data-store={id} data-drop={drop} data-open={open || undefined} aria-label={[title, several && pc.name].filter(Boolean).join(", ")}>
       <header>
         <Mark drive={drive} size={24} />
         <div>

@@ -45,7 +45,7 @@ export default function DisksDrop({ file: first, spot, at: spots, type, card, on
   return (
     <Popup kept title="백업 파일 삭제 확인" sign="remove" onClose={onClose}>
       <div className={styles.ask}>
-        <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join(" · ")}</small></span></div>
+        <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join("\u2002")}</small></span></div>
         {spots && spots.length > 1 && <fieldset disabled={busy}><legend>삭제할 곳</legend>
           {spots.map((one) => <label key={one.file.place} data-off={!!one.file.no || undefined} title={one.file.no}><input type="radio" name="where" checked={!every && one.file === file} onChange={(e) => { if (one.file.no) return explain(e.currentTarget, one.file.no); setEvery(false); setFile(one.file); }} /><b>{one.name}</b><small>{one.file.no ?? (one.file.bytes === null ? "\u00a0" : bytes(one.file.bytes))}</small></label>)}
           {first.others > 0 && <label><input type="radio" name="where" checked={every} onChange={() => { setEvery(true); setFile(first); }} /><b>모든 곳에서</b><small>{`저장 위치 ${first.others + 1}곳`}</small></label>}

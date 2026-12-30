@@ -69,7 +69,7 @@ export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: 
   return (
     <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>
-        <div className={styles.which}><Tiny of={egg.shapes[0]} /><b title={egg.name}>{egg.name}</b><small>{[nameOf(job), pc, egg.at && time(egg.at), typeof egg.size === "number" && bytes(egg.size)].filter(Boolean).join(" · ")}</small></div>
+        <div className={styles.which}><Tiny of={egg.shapes[0]} /><b title={egg.name}>{egg.name}</b><small>{[nameOf(job), pc, egg.at && time(egg.at), typeof egg.size === "number" && bytes(egg.size)].filter(Boolean).join("\u2002")}</small></div>
         <fieldset disabled={under}>
           <legend>복사 저장소</legend>
           <div className={styles.list}>

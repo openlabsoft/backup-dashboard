@@ -110,7 +110,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
             return (
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
                 <span className={styles.icon}><Icon type={card.type} /></span>
-                <span className={styles.name}><b>{nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} · ${place.at}`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} · ${place.at}` : place.at}</small>}</span>
+                <span className={styles.name}><b>{nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} (${place.at})`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} (${place.at})` : place.at}</small>}</span>
                 <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
                 <Arrow open={shown} off={!its.length} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />

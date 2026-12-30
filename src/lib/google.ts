@@ -108,7 +108,7 @@ export async function finishLogin(query: URLSearchParams) {
     for (const other of drivesIn(d)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, joined, ends: endOf(tokens) });
     Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, joined, ends: endOf(tokens) });
     const depot = depotOf(d.depots, login.jobId);
-    addAct(d, depot ? { id: "", name: `공용 백업 저장소 · ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
+    addAct(d, depot ? { id: "", name: `공용 백업 저장소 ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
   });
   remember(refreshToken, tokens);
 }

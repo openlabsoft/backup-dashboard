@@ -17,7 +17,7 @@
 .big:not([data-shut]) > :first-child > .brief { pointer-events: none; }
 .big > :first-child > .brief > span { flex: 0 1 auto; }
 .big > :first-child > .brief > span:not(:first-child) { flex: none; }
-.big > :first-child > .brief > span:not(:last-child)::after { content: "·"; margin-inline: 7px; color: var(--soft); font-weight: 700; }
+.big > :first-child > .brief > span:not(:last-child) { margin-inline-end: 14px; }
 .big .inside { padding-bottom: 23px; }
 .big .part .inside { padding-bottom: 18px; }
 .week i { font-style: normal; }

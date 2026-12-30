@@ -88,7 +88,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
     if (left.current) return;
     setStep("");
     const cards = parts.flatMap(({ preview }) => preview?.cards ?? []), lost = cards.filter((card) => card.reason).length, sum = sizeOf(cards.flatMap((card) => card.remove));
-    onProblem([...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(" · "));
+    onProblem([...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(", "));
     if (now.current !== key) return;
     if (sum.files) setAsked({ key, parts, sum }); else setTold({ key, text: "지울 파일 없음" });
   };
@@ -122,8 +122,8 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
     if (left.current) return;
     setAsked(null);
     setStep("");
-    setTold({ key: DONE, text: [`${n(gone)}개 삭제됨`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · ") });
-    onProblem([...why].join(" · "));
+    setTold({ key: DONE, text: [`${n(gone)}개 삭제됨`, failed && `${n(failed)}개 실패`].filter(Boolean).join("\u2002") });
+    onProblem([...why].join(", "));
   };
   const change = (next: string) => { onProblem(""); setTold({ key: "", text: "" }); setValue(next); };
   const done = told.key === DONE && !asks ? told.text : "", copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
@@ -132,7 +132,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
     <div>
       <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
       <p className={look.what}>카드마다 최신{count}개만 남기기</p>
-      <p className={look.sum} role="status">{done || said ? <b>{done || said}</b> : loaded ? <><b>{`${n(sum.files)}개`}</b>{sum.size !== null && ` · ${bytes(sum.size)}`}</> : NONE}</p>
+      <p className={look.sum} role="status">{done || said ? <b>{done || said}</b> : loaded ? <><b>{`${n(sum.files)}개`}</b>{sum.size !== null && `\u2002${bytes(sum.size)}`}</> : NONE}</p>
       <div className={look.acts}>{asks ? <>
         <button type="button" className={step === "goes" ? shell.unavailable : undefined} {...buttonState(step === "goes" && "진행 중", "busy")} onClick={() => setAsked(null)}>취소</button>
         <button type="button" className={busy || step === "goes" || lacks ? shell.unavailable : base.primary} {...buttonState(step === "goes" || busy ? "진행 중" : lacks && "삭제 권한 없음", busy || step === "goes" ? "busy" : "unavailable")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>

@@ -13,7 +13,7 @@ export default function CardPicker({ cards, value, empty, className = "", onPick
   const groups = Map.groupBy(cards, (card) => card.pcName ? card.pc ?? "" : "");
   const option = (card: Choice) => (
     <option key={card.id} value={card.id}>
-      {card.reason ? `${card.name} · ${card.reason}` : card.name}
+      {card.reason ? `${card.name} (${card.reason})` : card.name}
     </option>
   );
   return (

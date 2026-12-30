@@ -128,12 +128,12 @@ function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; st
   const depot = depots.find((d) => d.id === id);
   return (
     <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4><span data-keep={!!store.name || undefined}>{called}</span>{isNew && <New />}</h4>}
-      brief={share ? <Lies at={depot && `${depot.title} · ${depot.dest}`} room={depot?.room} /> : <Lies at={typed} room={!store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
+      brief={share ? <Lies at={depot && `${depot.title}\u2002${depot.dest}`} room={depot?.room} /> : <Lies at={typed} room={!store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
       tools={<><Whose share={share} name="storeShare" onShare={(next) => { setShare(next); if (!open) setOpen(true); }} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
       <Either share={share}
         own={<>
           <label>복사 저장소 위치
-            <select value="folder" onChange={(e) => explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가")}><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name}>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
+            <select value="folder" onChange={(e) => explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가")}><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name}>{`${name} (복사 저장소로 사용 불가)`}</option>)}</select>
           </label>
           <CheckField name="storeDest" text="복사 저장소 폴더" defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
           <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />

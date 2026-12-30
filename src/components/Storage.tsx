@@ -48,8 +48,8 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
       <label>{copy ? "복사 저장소 위치" : "백업 파일 저장 위치"}
         <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; if (copy && value !== "folder") return explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가"); resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
           <option value="folder">폴더</option>
-          <option value="drive">{copy ? "구글 드라이브 API · 복사 저장소로 사용 불가" : "구글 드라이브 API"}</option>
-          {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{copy ? `${CLOUDS[k]} · 복사 저장소로 사용 불가` : CLOUDS[k]}</option>)}
+          <option value="drive">{copy ? "구글 드라이브 API (복사 저장소로 사용 불가)" : "구글 드라이브 API"}</option>
+          {(Object.keys(BUCKETS) as S3["kind"][]).map((k) => <option key={k} value={k}>{copy ? `${CLOUDS[k]} (복사 저장소로 사용 불가)` : CLOUDS[k]}</option>)}
         </select>
       </label>
       {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
@@ -91,7 +91,7 @@ function OnePlace({ place = FIRST_PLACE, called, first, isNew, onStore, onRemove
   const kept = !job.depot && !share && storeOf(job) === own && (own !== "folder" || typed === job.dest);
   return (
     <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4><span data-keep>{called}</span>{isNew && <New />}</h4>}
-      brief={share ? <Lies at={depot && `${depot.title} · ${depot.drive ? kindOf(depot) : depot.dest}`} room={depot?.room} /> : <Lies at={own === "folder" ? typed : own === "drive" ? "구글 드라이브 API" : CLOUDS[own as S3["kind"]]} room={kept ? rooms?.[place] : undefined} />}
+      brief={share ? <Lies at={depot && `${depot.title}\u2002${depot.drive ? kindOf(depot) : depot.dest}`} room={depot?.room} /> : <Lies at={own === "folder" ? typed : own === "drive" ? "구글 드라이브 API" : CLOUDS[own as S3["kind"]]} room={kept ? rooms?.[place] : undefined} />}
       tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove && <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button>}</>}>
       <Either share={share}
         own={<div className={styles.fields} onInput={(e) => { const at = e.target as HTMLInputElement; if (at.name === "dest") setTyped(at.value.trim()); }}>

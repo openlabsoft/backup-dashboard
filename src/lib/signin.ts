@@ -82,7 +82,7 @@ export async function finishSignIn(job: Job, code: string): Promise<{ done: bool
     // Others that used the same connection, or have the same app and none yet, use this one too.
     const before = own.secretKey;
     for (const drive of drivesIn(d)) if (drive.s3?.kind === kind && drive.s3.accessKey === app && (!drive.s3.secretKey || drive.s3.expired || drive.s3.secretKey === before)) Object.assign(drive.s3, { secretKey: pass, expired: undefined });
-    addAct(d, depot ? { id: "", name: `공용 백업 저장소 · ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === job.id)!, `${cloudName({ s3: { kind } })} 연결 완료`);
+    addAct(d, depot ? { id: "", name: `공용 백업 저장소 ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === job.id)!, `${cloudName({ s3: { kind } })} 연결 완료`);
   });
   remember(pass, tokens);
   return { done: true };

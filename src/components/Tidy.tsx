@@ -69,7 +69,7 @@ function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }:
     onBusy(false);
     if (left.current) return;
     const sum = sumOf(its, jobs);
-    onProblem([...problems(its), ...skipped(sum)].join(" · "));
+    onProblem([...problems(its), ...skipped(sum)].join(", "));
     if (sum.files) setAsks({ parts: its, sum, rule }); else if (its.some((part) => part.preview)) setSaid("지울 파일 없음");
     setStep("");
   };
@@ -104,8 +104,8 @@ function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }:
     if (left.current) return;
     setAsks(null);
     setStep("");
-    setSaid([`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · "));
-    onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(" · "));
+    setSaid([`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join("\u2002"));
+    onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(", "));
   };
   const name = by === "years" ? "보관할 햇수" : "보관할 개수", off = busy;
   return (
@@ -140,7 +140,7 @@ function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "p
   }, [key, where, turn]);
   const its = { list, jobs, parts, where, busy, onBusy, onProblem: setProblem, onDone };
   const name = where === "copies" ? "복사 저장소" : "백업 저장소";
-  const issues = problem || problems(parts ?? []).join(" · ");
+  const issues = problem || problems(parts ?? []).join(", ");
   return (
     <section className={styles.group} aria-label={name}>
       <span className={styles.storeName}>{name}</span>
