@@ -52,7 +52,8 @@ function runsOf(job: JobView, log: LogEntry[]): Run[] {
   return [...log].reverse().flatMap((e): Run[] => {
     if (e.cancelled) return [];
     let size = e.ok ? e.size ?? 0 : 0;
-    if (size && isSync(job, e)) [size, before] = [Math.max(0, size - before), size];
+    // A measured zero resets the baseline. Failed and unmeasured runs do not.
+    if (e.ok && e.size !== undefined && isSync(job, e)) [size, before] = [Math.max(0, size - before), size];
     const places = e.names ? Object.keys(e.names).length || placesOf(job).length : 1;
     return [{ job, at: Date.parse(e.at), ok: e.ok, size: size * places, ms: e.durationMs, step: stepText(e), message: e.message }];
   });
@@ -166,7 +167,9 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
   const range = unit === "year" ? `${new Date(spans[0].from).getFullYear()} – ${new Date(spans[many - 1].from).getFullYear()}` : between(spans[0].from, spans[many - 1].to, unit === "month" ? { year: "numeric", month: "short" } : { year: "numeric", month: "short", day: "numeric" });
   const since = (u: Unit) => add(all.filter((r) => r.at >= begin(u, now)));
   const room = seen.map((job) => taken(job, logOf(job))).reduce((a, b) => ({ size: a.size + b.size, sure: a.sure && b.sure }), { size: 0, sure: true });
-  const part = seen.filter((job) => logs?.[job.id]?.part).length;
+  // Reserve the warning's height when switching between cards with and without full history.
+  const partial = jobs.filter((job) => logs?.[job.id]?.part);
+  const part = one ? partial.filter((job) => job === one).length : partial.length;
   const why = reasons(here);
   const cards = seen.map((job) => ({ job, sum: add(here.filter((r) => r.job === job)), room: taken(job, logOf(job)) })).sort((a, b) => b.sum.bad / (b.sum.n || 1) - a.sum.bad / (a.sum.n || 1) || b.sum.bad - a.sum.bad || b.sum.n - a.sum.n);
 
@@ -209,7 +212,11 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
           <button type="button" disabled={!away} onClick={() => go(0)}>{latest}</button>
           <button type="button" aria-label="다음 기간" title="다음 기간" disabled={!away} onClick={() => go(away - 1)}>›</button>
         </div>
-        <h2>{range}</h2><p className={styles.part} role="status" data-none={!part || undefined}>{part ? `연결 끊긴 PC의 백업 카드 ${no(part)}개는 최근 기록만 포함` : NONE}</p></div>
+          <h2>{range}</h2>
+          <p className={styles.part} role="status" data-none={!partial.length || undefined} aria-hidden={!part || undefined}>
+            {partial.length ? `기록 조회가 안 된 백업 카드 ${no(part || partial.length)}개는 최근 기록만 포함` : NONE}
+          </p>
+        </div>
       </header>
       <dl className={styles.tiles}>
         {tile("이번 주", since("week"))}

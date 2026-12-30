@@ -126,6 +126,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
 
   // What can be taken away: only from the PCs that answer.
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
+  const offline = !reach.length && out.length > 0;
   const mine: Reach = { rows: rows.filter((r) => reach.some((p) => p.id === r.on)), pcs: reach, out, several };
   const kept = [...new Set(reach.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
@@ -164,8 +165,8 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         {KINDS.map(([id, name]) => <label key={id} className={styles.check}><input type="checkbox" checked={!off.includes(id)} onChange={(e) => setOff(e.target.checked ? off.filter((one) => one !== id) : [...off, id])} />{name}</label>)}
       </div>
       <div className={`${styles.band} ${styles.room}`}>
-        <span>기록<b>{done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
-        <span>보관<b>{!done || !reach.length ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
+        <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
+        <span>보관<b>{offline ? "—" : !done ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
         <div>
           <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
           <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setClearing(true)}><Sign of="remove" />기록 지우기</button>
@@ -186,7 +187,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
                   <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
                   {several && <span className={styles.pc} title={r.pc} data-keep>{r.pc}</span>}
                   <span className={styles.what} title={r.what}>{r.what}</span>
-                  {rec.size === undefined && !rec.ms && rec.by !== undefined ? <span className={`${styles.size} ${styles.by}`} title="한 사람">{rec.by || "자동"}</span> : <>
+                  {rec.size === undefined && !rec.ms && rec.by !== undefined ? <span className={`${styles.size} ${styles.by}`} title="작업자">{rec.by || "자동"}</span> : <>
                     <span className={styles.size}>{rec.size === undefined ? "" : bytes(rec.size)}</span>
                     <span className={styles.size}>{rec.ms ? took(rec.ms) : ""}</span>
                   </>}
@@ -225,7 +226,7 @@ function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) 
     ...(began === null ? [["시각", clock(at)] as [string, string]] : [["시작 시각", clock(new Date(began).toISOString())], ["끝난 시각", ms ? clock(new Date(began + ms).toISOString()) : undefined]] as [string, string | undefined][]),
     ["걸린 시간", ms ? took(ms) : undefined],
     [kinds[0] === "drill" ? "푼 용량" : "용량", size === undefined ? undefined : bytes(size)],
-    ["한 사람", by === undefined || kinds[0] === "backup" ? undefined : by || "자동"],
+    ["작업자", by === undefined || kinds[0] === "backup" ? undefined : by || "자동"],
     ["멈춘 단계", step],
     ...facts,
     [end === "failed" ? "이유" : "내용", facts.some(([name]) => name === "이유" || name === "내용") ? undefined : text],

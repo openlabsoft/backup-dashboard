@@ -16,6 +16,7 @@
 
 .room { gap: 6px 22px; padding-block: 5px; border-bottom: 1px solid var(--line); background: var(--solid); font-size: 0.84rem; }
 .room span b { margin-inline-start: 8px; font-variant-numeric: tabular-nums; }
+.room b[data-offline] { color: var(--failed); }
 .logs .room button { display: inline-flex; align-items: center; gap: 6px; height: 29px; padding: 0 11px; }
 .room div { display: flex; gap: 8px; margin-inline-start: auto; }
 .room svg { width: 15px; height: 15px; }
@@ -91,4 +92,17 @@
 @media (max-width: 760px) {
   .logs .lines button, .logs .lines [data-pcs] button { grid-template-columns: var(--when) minmax(0, 1fr) var(--end) minmax(0, 1.2fr); --end: 38px; gap: 6px; font-size: 0.8rem; }
   .lines :is(.what, .size, .pc) { display: none; }
+}
+
+@media (max-width: 560px) {
+  .room { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; }
+  .room div { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .day { gap: 5px; padding-inline: 10px; }
+  .day b { font-size: .9rem; }
+  .day i, .day small[data-bad] { padding-inline: 6px; }
+}
+@media (max-width: 360px) {
+  .day > span { font-size: .75rem; }
 }

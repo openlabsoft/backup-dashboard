@@ -55,6 +55,7 @@
 .ruler i { display: block; height: 0; font-style: normal; white-space: nowrap; }
 .names i { font-style: normal; line-height: 20px; white-space: nowrap; }
 .note { grid-column: 1 / -1; min-height: 1.6em; margin-top: 7px; padding: 7px 16px 0; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8rem; }
+.part[aria-hidden] { visibility: hidden; }
 .part { min-width: 0; margin-inline-start: auto; color: var(--failed); font-size: 0.82rem; font-weight: 600; text-align: end; }
 .rest { margin-inline-start: auto; color: var(--soft); font-size: 0.8rem; }
 
@@ -107,4 +108,9 @@
   .title { flex-wrap: wrap; gap: 0 10px; padding-inline: 12px; }
   .plot, .names { margin-inline-end: 12px; }
   .chart { grid-template-columns: 54px minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .tiles > div { padding: 10px 12px; }
+  .tiles > div:nth-child(-n+3) small { flex-direction: column; gap: 0; line-height: 1.4; min-height: 2.8em; font-variant-numeric: tabular-nums; }
 }
