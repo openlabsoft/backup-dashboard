@@ -275,7 +275,7 @@ function Dock({ targets, over, several }: { targets: () => { id: string; store: 
             <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
           </span>
         )) : <small>놓을 수 있는 저장소 없음</small>}
-        {items.length > 2 && <span data-store={CHOOSE_STORE} data-drop={over === CHOOSE_STORE ? "over" : "yes"}>선택</span>}
+        {items.length > 2 && <span data-store={CHOOSE_STORE} data-drop={over === CHOOSE_STORE ? "over" : "yes"}>복사 저장소 선택</span>}
       </div>
     </div>
   );

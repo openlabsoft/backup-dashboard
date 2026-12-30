@@ -267,6 +267,7 @@
  "앞의 백업이 끝나기를 기다리는 중": "Waiting for the backup before it to finish",
  "모두 선택": "Select all",
  "복사 저장소": "Copy stores",
+ "복사 저장소 선택": "Choose a copy store",
  "마우스 드래그하여 복사 저장소에 복사 또는 이동": "Drag with the mouse to copy or move to a copy store",
  "등록한 복사 저장소 없음": "No copy store added",
  "복사 ({0})": "Copy ({0})",
