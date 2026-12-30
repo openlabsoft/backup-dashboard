@@ -29,8 +29,8 @@
 .facts > div + div { border-inline-start: 1px solid var(--line); }
 .facts small { color: var(--soft); font-size: 0.8rem; font-weight: 600; }
 .facts ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.all .facts li button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--solid); color: var(--ink); font-size: 0.83rem; }
-.all .facts li button:hover:enabled { background: var(--tint); }
+.facts li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--solid); color: var(--ink); font-size: 0.83rem; }
+.facts li span { overflow-wrap: anywhere; }
 .facts li svg { flex: none; width: 16px; height: 16px; color: var(--accent-strong); }
 .facts li i { padding-inline-start: 6px; border-inline-start: 1px solid var(--line); color: var(--soft); font-size: 0.76rem; font-style: normal; font-weight: 500; }
 

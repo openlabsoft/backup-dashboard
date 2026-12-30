@@ -34,7 +34,7 @@ const PLACE = ["storage", "dest", "driveFolder", "s3Region", "s3Bucket", "s3Pref
 const spot = (values: Record<string, unknown>) => { const { storage } = values; return JSON.stringify(PLACE.filter((name) => (name === "dest" ? storage === "folder" : name === "driveFolder" ? storage === "drive" : name === "storage" || (storage !== "folder" && storage !== "drive"))).map((name) => String(values[name] ?? "").trim())); };
 
 // One store, with the same fields as a place of a backup. `depot`: none while it is only on the page; copy: for copies.
-function One({ id, pc, copy, depot, title, jobs, lender, onGone, onShow }: { id: string; pc: string; copy: boolean; depot?: DepotView; title: string; jobs: JobView[]; lender?: DepotView["drive"]; onGone: () => void; onShow: (job: JobView) => void }) {
+function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string; pc: string; copy: boolean; depot?: DepotView; title: string; jobs: JobView[]; lender?: DepotView["drive"]; onGone: () => void }) {
   const form = useRef<HTMLFormElement>(null), head = useRef<HTMLSpanElement>(null);
   // One that is new or still lacks something starts open, the others folded.
   const [open, setOpen] = useFold(`depot ${pc} ${id}`, !depot || !!depot.lacks);
@@ -82,7 +82,7 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone, onShow }: { id:
         {sure && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><p>목록에서만 삭제. 폴더와 클라우드의 파일은 유지</p><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
         <div className={look.facts}>
           <div><small>남은 용량</small><Meter room={depot?.room} /></div>
-          <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => { const its = jobs.find((j) => j.id === u.job); return <li key={`${u.job} ${u.copy}`}><button type="button" title={u.at} disabled={!its} onClick={() => its && onShow(its)}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>복사 저장소</i>}</button></li>; })}</ul></div>
+          <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <li key={`${u.job} ${u.copy}`} title={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>복사 저장소</i>}</li>)}</ul></div>
         </div>
         <fieldset className={look.lock} disabled={!admin || busy}>
           <Keep value={save}><PlaceFields root copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
@@ -111,7 +111,7 @@ const merge = (rows: Row[], depots: DepotView[]): Row[] => [
 ];
 
 // One of the two lists of a PC: the stores for places, or those for copies. They never mix.
-function Side({ pc, copy, told, jobs, onShow }: { pc: PcView; copy: boolean; told?: DepotView[]; jobs: JobView[]; onShow: (job: JobView) => void }) {
+function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: DepotView[]; jobs: JobView[] }) {
   const mine = (all: DepotView[] = []) => all.filter((one) => isCopy(one) === copy);
   const [rows, setRows] = useState<Row[]>(() => mine(told).map((depot) => ({ id: depot.id, depot })));
   const [last, setLast] = useState(told);
@@ -144,7 +144,7 @@ function Side({ pc, copy, told, jobs, onShow }: { pc: PcView; copy: boolean; tol
       <div className={look.rows}>
         <Fold open={!stay.length}><p className={look.empty}>{!old ? "등록된 저장소 없음" : pc.online ? "이 PC의 프로그램 버전업 필요" : NONE}</p></Fold>
         {rows.map(({ id, depot, gone, enter }) => (
-          <Fold key={id} open={!gone} enter={enter}><div className={look.row}><One id={id} pc={pc.id} copy={copy} depot={depot} title={depot?.title ?? called(stay.findIndex((row) => row.id === id) + 1 || rows.length)} jobs={jobs} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} onShow={onShow} /></div></Fold>
+          <Fold key={id} open={!gone} enter={enter}><div className={look.row}><One id={id} pc={pc.id} copy={copy} depot={depot} title={depot?.title ?? called(stay.findIndex((row) => row.id === id) + 1 || rows.length)} jobs={jobs} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} /></div></Fold>
         ))}
       </div>
     </section>
@@ -152,8 +152,8 @@ function Side({ pc, copy, told, jobs, onShow }: { pc: PcView; copy: boolean; tol
 }
 
 // The stores of one PC, in the frame that the settings of a card have.
-function Group({ pc, several, jobs, onShow }: { pc: PcView; several: boolean; jobs: JobView[]; onShow: (job: JobView) => void }) {
-  const its = { pc, told: useContext(Depots)[pc.id], jobs: jobs.filter((j) => (j.pc ?? "") === pc.id), onShow };
+function Group({ pc, several, jobs }: { pc: PcView; several: boolean; jobs: JobView[] }) {
+  const its = { pc, told: useContext(Depots)[pc.id], jobs: jobs.filter((j) => (j.pc ?? "") === pc.id) };
   const here = () => visit(pc.id);
   return (
     <Pc.Provider value={{ pc: pc.id }}>
@@ -169,7 +169,7 @@ function Group({ pc, several, jobs, onShow }: { pc: PcView; several: boolean; jo
 }
 
 // The page "공용 저장소 설정": folders and clouds that are set up once, for all backups of a PC.
-export default function Stores({ list, ...its }: { list: PcView[]; several: boolean; jobs: JobView[]; onShow: (job: JobView) => void }) {
+export default function Stores({ list, ...its }: { list: PcView[]; several: boolean; jobs: JobView[] }) {
   useEffect(() => { const before = visited(); return () => visit(before); }, []);
   return <div className={look.all} aria-label="공용 저장소 설정">{list.map((pc) => <Group key={pc.id} pc={pc} {...its} />)}</div>;
 }

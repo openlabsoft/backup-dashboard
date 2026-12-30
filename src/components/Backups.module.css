@@ -71,9 +71,7 @@
 .acts { position: absolute; z-index: 10; top: calc(100% + 8px); left: 0; right: 0; min-width: 300px; max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; list-style: none; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 6px rgb(8 40 34 / 0.08), 0 14px 36px rgb(8 40 34 / 0.18); }
 .acts .year { padding: 9px 10px; color: var(--soft); font-size: 0.8rem; text-align: center; }
 .acts li + li { border-top: 1px solid var(--line); }
-.main .acts button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; width: 100%; padding: 9px 10px; background: none; color: var(--ink); font-size: 0.86rem; font-weight: 400; text-align: left; white-space: normal; }
-.main .acts button:disabled { opacity: 1; }
-.main .acts button:hover:enabled { background: var(--well); }
+.acts li:not(.year) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; width: 100%; padding: 9px 10px; background: none; color: var(--ink); font-size: 0.86rem; font-weight: 400; text-align: left; white-space: normal; }
 .acts b { margin-right: 8px; font-weight: 650; }
 .acts .by { margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.74rem; font-weight: 650; white-space: nowrap; }
 .acts p { overflow-wrap: anywhere; }

@@ -14,7 +14,6 @@ import { bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
-import { showCard } from "./show-card";
 import { trouble } from "./trouble";
 
 const DAY = 86_400_000;
@@ -196,9 +195,9 @@ const Line = ({ it: { job, word, days }, why, pc, children }: Lined) => (
   </li>
 );
 
-type Rowed = { pc: PcView; jobs: JobView[]; sums: Sums; week: Day[]; plan: Planned[]; all: Planned[]; version: number | null; old: boolean; now: number; pcName: (id: string) => string; onPick: (id: string) => void; onShow: (job: JobView) => void };
+type Rowed = { pc: PcView; jobs: JobView[]; sums: Sums; week: Day[]; plan: Planned[]; all: Planned[]; version: number | null; old: boolean; now: number; pcName: (id: string) => string };
 // One PC in one line: how it stands, its next day, its last seven and the fullest place. Pressed it tells the rest.
-function Row({ pc, jobs, sums, week, plan, all, version, old, now, pcName, onPick, onShow }: Rowed) {
+function Row({ pc, jobs, sums, week, plan, all, version, old, now, pcName }: Rowed) {
   const [open, setOpen] = useFold(`board-pc-${pc.id}`, false);
   const disks = disksOf(jobs), drill = drillOf(jobs), runs = pc.online ? jobs.find((job) => job.status === "running") : undefined, stuck = stuckIn(sums);
   // How its backups stand is always one line, what is wrong with the PC itself the one under it: a backup that is begun moves nothing.
@@ -218,7 +217,7 @@ function Row({ pc, jobs, sums, week, plan, all, version, old, now, pcName, onPic
         <button type="button" className={look.pc} aria-expanded={open} title={pc.name} onClick={turn}>
           <Sign of="pc" /><b>{pc.name}</b><span>{first.map(([text, tone]) => <em key={text} data-tone={tone}>{text}</em>)}</span>{second.length > 0 && <span>{second.map((text) => <em key={text} data-tone="warn">{text}</em>)}</span>}
         </button>
-        <span className={look.day}><Lane plan={plan} all={all} now={now} runs={runs && percentOf(runs, now)} pcName={pcName} onShow={onShow} /></span>
+        <span className={look.day}><Lane plan={plan} all={all} now={now} runs={runs && percentOf(runs, now)} pcName={pcName} /></span>
         <span className={look.week}><small>최근 7일</small><Week days={week} /></span>
         <span className={look.fullest}><small>가장 적게 남은 곳</small>{disks[0] && <DiskLine disk={disks[0]} />}</span>
         <Arrow open={open} name={pc.name} onTurn={turn} />
@@ -227,7 +226,6 @@ function Row({ pc, jobs, sums, week, plan, all, version, old, now, pcName, onPic
         <div className={look.more}>
           <div><h4>저장 공간</h4>{disks.map((disk) => <DiskLine key={disk.name} disk={disk} />)}</div>
           <dl><dt>복원 훈련</dt><dd>{drill.on ? <><b>{`${drill.on}개 켜짐`}</b><span data-bad={drill.bad || undefined}>{drill.text}</span><span>{drill.at}</span></> : BLANK}</dd><dt>대시보드 버전</dt><dd><b>{version ?? BLANK}</b>{old && <span data-bad>옛날 버전</span>}</dd></dl>
-          <button type="button" onClick={() => onPick(pc.id)}><Sign of="lines" />백업 목록 보기</button>
         </div>
       </Fold>
     </li>
@@ -250,7 +248,7 @@ function Ring({ sums, all }: { sums: Sums; all: number }) {
 }
 
 // How all of them stand, at one glance: a ring of all backups with what wants to be seen to beside it, and under that a line for every PC.
-export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[]; onPick: (id: string) => void }) {
+export default function Board({ list, jobs }: { list: PcView[]; jobs: JobView[] }) {
   const [now, setNow] = useState(Date.now);
   const [more, setMore] = useFold("board-todo", false);
   const [said, setSaid] = useState<Record<string, string>>({}); // why one could not be begun
@@ -270,8 +268,6 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
   const several = list.length > 1;
   const pcName = (id: string) => list.find((p) => p.id === id)?.name ?? "";
 
-  // The page shows the card by itself, and leaves the PCs that are looked at as they are.
-  const show = (job: JobView) => showCard(job.id);
   function again(job: JobView, it: Todo) {
     setSaid((all) => ({ ...all, [job.id]: "" }));
     setPressed((all) => ({ ...all, [job.id]: { todo: it, at: job.log[0]?.at } }));
@@ -287,7 +283,6 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
     return (
       <Line key={key} it={it} why={(job && it.again && said[job.id]) || why} pc={job && !several ? undefined : pcName(pc)}>
         {it.again && job && may("edit") && <button type="button" className={look.again} disabled={isBusy(job)} onClick={() => again(job, it)}>{isBusy(job) ? state(job) : <><Sign of="run" />지금 백업</>}</button>}
-        {job ? <button type="button" className={look.go} title="백업 카드로 이동" aria-label="백업 카드로 이동" onClick={() => show(job)}><Sign of="open" /></button> : <button type="button" className={look.go} title="백업 목록 보기" aria-label="백업 목록 보기" onClick={() => onPick(pc)}><Sign of="lines" /></button>}
       </Line>
     );
   };
@@ -312,7 +307,7 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
           <span className={look.week}><b>최근 7일</b><span><span className={look.key}><i data-how="ok" />성공</span><span className={look.key}><i data-how="bad" />실패</span></span></span>
           <span className={look.fullest}><b>가장 적게 남은 곳</b></span>
         </header>
-        <ul>{list.map((pc) => { const { own: mine, sums } = ofPc.get(pc.id)!, version = versionOf(pc); return <Row key={pc.id} pc={pc} jobs={mine} sums={sums} week={weekOf(mine, logs, now)} plan={plan.filter(({ job }) => pcOf(job) === pc.id)} all={plan} version={version} old={version !== null && version < latest} now={now} pcName={pcName} onPick={onPick} onShow={show} />; })}</ul>
+        <ul>{list.map((pc) => { const { own: mine, sums } = ofPc.get(pc.id)!, version = versionOf(pc); return <Row key={pc.id} pc={pc} jobs={mine} sums={sums} week={weekOf(mine, logs, now)} plan={plan.filter(({ job }) => pcOf(job) === pc.id)} all={plan} version={version} old={version !== null && version < latest} now={now} pcName={pcName} />; })}</ul>
       </section>
     </section>
   );

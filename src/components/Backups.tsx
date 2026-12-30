@@ -328,10 +328,10 @@ export default function Backups() {
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
       {view !== "board" && view !== "logs" && view !== "files" && filterPane(siftBar)}
-      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
+      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} />}
 
       {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
-      {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} onShow={toCard} />}
+      {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 훈련" />}
       {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}

@@ -4,7 +4,6 @@ import styles from "./Backups.module.css";
 import { ago, time } from "./format";
 import { nameOf } from "./kinds";
 import { Edge } from "./Ring";
-import { showCard } from "./show-card";
 
 // One line at the top: the backup that is running, or the last thing that happened. Opens the list of what happened before.
 export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] }) {
@@ -66,11 +65,9 @@ export default function Activity({ jobs, acts }: { jobs: JobView[]; acts: Act[] 
         <ul className={styles.acts} onScroll={low}>
           {all.map((act) => (
             <li key={act.id}>
-              <button type="button" disabled={!jobs.some((j) => j.id === act.job)} onClick={() => { setOpen(false); showCard(act.job); }}>
-                <span className={`${styles.dot} ${styles[act.tone]}`} />
-                <p><b>{act.name}</b>{act.text}{act.by !== undefined && <small className={styles.by}>{act.by || "자동"}</small>}</p>
-                <time dateTime={act.at}>{time(act.at)}</time>
-              </button>
+              <span className={`${styles.dot} ${styles[act.tone]}`} />
+              <p><b>{act.name}</b>{act.text}{act.by !== undefined && <small className={styles.by}>{act.by || "자동"}</small>}</p>
+              <time dateTime={act.at}>{time(act.at)}</time>
             </li>
           ))}
           <li className={styles.year}>최근 1년까지 보관됨</li>

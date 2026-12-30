@@ -29,10 +29,7 @@
 .told h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 0.95rem; }
 .told h4 small { color: var(--soft); font-size: 0.78rem; font-weight: 500; }
 .told ul { margin: 0; padding: 0; list-style: none; }
-.told li, .told.told.told li button { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 0 9px; min-height: 30px; }
-.told li:has(button) { display: block; }
-.told.told.told li button { width: calc(100% + 12px); margin-inline: -6px; padding: 0 6px; border: 0; border-image: none; border-radius: 7px; background: none; box-shadow: none; color: inherit; font-size: inherit; text-align: start; }
-.told.told.told li button:hover { background: var(--tint); }
+.told li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 0 9px; min-height: 30px; }
 .told svg { width: 18px; height: 18px; color: var(--own, var(--accent-strong)); }
 .told li b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .told time { font-weight: 700; font-variant-numeric: tabular-nums; }

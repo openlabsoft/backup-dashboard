@@ -54,6 +54,8 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
   const every = useRef<HTMLSpanElement>(null);
   const [now, setNow] = useState(Date.now);
   const [open, setOpen] = useState(false);
+  const schedule = useRef<HTMLOListElement>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [brief, setBrief] = useState(() => { try { return localStorage.getItem(BRIEF) === "yes"; } catch { return false; } }); // each day in one small box
   const [whole, setWhole] = useState<string | null>(null); // the day of which all are told
   const [picked, pick] = useState<string | null>(null); // the backup of a day that is told of
@@ -68,7 +70,10 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
   const full = days.map((day, n) => ({ day, n, list: on(day) })).filter(({ list }) => list.length);
   const line = full.slice(0, LINE);
   const day = line.find((one) => one.day.toDateString() === whole);
-  const one = (brief ? [] : line).flatMap(({ list }) => list.filter((t) => placeOf(t, list) === picked))[0];
+  const one = picked && (day ? [day] : line).flatMap(({ list }) => list.filter((t) => placeOf(t, list) === picked))[0];
+  const selected = detail && full.flatMap(({ list }) => list.filter((t) => placeOf(t, list) === detail))[0];
+  const closeDay = () => { setWhole(null); pick(null); };
+  const closeSchedule = () => { setOpen(false); setDetail(null); };
   const next = all.find((t) => t.state === "next");
   const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : date(at); };
   // Everybody in the line at the top can speak.
@@ -100,7 +105,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
           </Bubble>}
         </span>}
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
-        <Arrow open={!brief} onTurn={() => { setWhole(null); pick(null); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }} />
+        <Arrow open={!brief} onTurn={() => { closeDay(); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }} />
       </header>
       <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
       <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, e) => <Told job={job} pc={pcOf?.(job)} onShow={() => onShow(job)} facts={[["결과", e.ok ? "성공" : "실패"], ["시작 시각", time(e.at)], ["걸린 시간", took(e.durationMs)], ...(e.ok ? [] : [["이유", e.message] as [string, string]])]} />} />
@@ -109,7 +114,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
       {line.length > 0 && <Fold open={brief} lazy><ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (
           <li key={day.toDateString()}>
-            <button type="button" className={i === 0 ? styles.near : undefined} aria-expanded={whole === day.toDateString()} onClick={() => setWhole(whole === day.toDateString() ? null : day.toDateString())}>
+            <button type="button" className={i === 0 ? styles.near : undefined} aria-expanded={whole === day.toDateString()} onClick={() => { pick(null); setWhole(whole === day.toDateString() ? null : day.toDateString()); }}>
               <span className={styles.date}>{label(day, n)}</span>
               <span className={styles.icons}>{sorted(list).slice(0, list.length > FEW ? FEW - 1 : FEW).map((t) => <i key={placeOf(t, list)} data-kind={t.job.type} className={styles[t.state]}><Icon type={t.job.type} /></i>)}{list.length > FEW && <small>+{list.length - FEW + 1}</small>}</span>
             </button>
@@ -123,7 +128,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
             <li key={day.toDateString()} data-day={day.toDateString()} className={i === 0 ? styles.first : undefined} style={{ "--nth": i } as CSSProperties}>
               <p className={styles.day}>{label(day, n)}</p>
               {list.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t, i) => (
-                <button type="button" key={placeOf(t, unsorted)} data-item={placeOf(t, unsorted)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={[hour(t.at), nameOf(t.job), pcOf?.(t.job), WORD[t.state]].filter(Boolean).join(" ")} aria-expanded={picked === placeOf(t, unsorted)} onClick={() => { setWhole(null); pick(picked === placeOf(t, unsorted) ? null : placeOf(t, unsorted)); }}>
+                <button type="button" key={placeOf(t, unsorted)} data-item={placeOf(t, unsorted)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} title={[hour(t.at), nameOf(t.job), pcOf?.(t.job), WORD[t.state]].filter(Boolean).join(" ")} aria-expanded={!whole && picked === placeOf(t, unsorted)} onClick={() => { setWhole(null); pick(!whole && picked === placeOf(t, unsorted) ? null : placeOf(t, unsorted)); }}>
                   <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time>{pcOf && <small>{pcOf(t.job)}</small>}</span>
                 </button>
               ))}
@@ -132,27 +137,27 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
           );
         })}
       </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div></Fold>}
-      {day && <Bubble key={whole} frame={brief ? small : row} onClose={() => setWhole(null)}>
+      {day && !one && <Bubble key={whole} frame={brief ? small : row} onClose={closeDay}>
         <div className={styles.whole}>
           <h3>{label(day.day, day.n)}<strong>{day.list.length}개</strong></h3>
           <ul className={styles.list}><li>{sorted(day.list).map((t) => (
-            <button type="button" key={placeOf(t, day.list)} data-kind={t.job.type} className={styles[t.state]} onClick={() => { setWhole(null); onShow(t.job); }}>
+            <button type="button" key={placeOf(t, day.list)} data-kind={t.job.type} className={styles[t.state]} onClick={() => pick(placeOf(t, day.list))}>
               <time>{t.state === "running" ? "지금" : hour(t.at)}</time><Icon type={t.job.type} /><span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span><small>{WORD[t.state]}</small>
             </button>
           ))}</li></ul>
         </div>
       </Bubble>}
-      {one && <Bubble key={picked} frame={row} onClose={() => pick(null)}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} onShow={() => { pick(null); onShow(one.job); }} /></Bubble>}
+      {one && <Bubble key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} onShow={() => { closeDay(); onShow(one.job); }} /></Bubble>}
       {said && !day && !one && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
-        <Popup title={`백업 일정 (앞으로 ${LIST}일)`} sign="queue" onClose={() => setOpen(false)}>
+        <Popup title={`백업 일정 (앞으로 ${LIST}일)`} sign="queue" onClose={closeSchedule}>
             {!all.length && <p className={form.nothing}>예정된 백업 없음</p>}
-            <ol className={styles.list}>
+            <ol ref={schedule} className={styles.list}>
               {full.map(({ day, n, list }) => (
                 <li key={day.toDateString()} className={n === 0 ? styles.today : undefined}>
                   <h3>{label(day, n)}</h3>
                   {list.map((t) => (
-                    <button type="button" key={`${t.job.id} ${t.at}`} data-kind={t.job.type} className={styles[t.state]} onClick={() => { setOpen(false); onShow(t.job); }}>
+                    <button type="button" key={placeOf(t, list)} data-kind={t.job.type} className={styles[t.state]} aria-expanded={detail === placeOf(t, list)} onClick={() => setDetail(detail === placeOf(t, list) ? null : placeOf(t, list))}>
                       <time>{t.state === "running" ? "지금" : hour(t.at)}</time>
                       <Icon type={t.job.type} />
                       <span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span>
@@ -162,6 +167,9 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
                 </li>
               ))}
             </ol>
+            {selected && <Bubble key={detail} frame={schedule} onClose={() => setDetail(null)}>
+              <Turned turn={selected} pc={pcOf?.(selected.job)} day={dayName(selected.at)} onShow={() => { closeSchedule(); onShow(selected.job); }} />
+            </Bubble>}
         </Popup>
       )}
     </section>
