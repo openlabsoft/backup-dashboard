@@ -182,6 +182,11 @@ button.small.small { padding: 4px 7px; }
 /* The kinds of backups, in groups. The window keeps its height, whatever is searched for. */
 .uneven { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
 .single { grid-template-columns: minmax(0, 1fr); }
+dialog:has(.choosePc) { width: min(420px, calc(100vw - 32px)); }
+.halves.choosePc section > div { height: auto; max-height: min(420px, 60dvh); }
+@media (max-width: 400px) {
+  .halves.choosePc section .half { gap: 6px; padding-inline: 8px; }
+}
 .full { height: 100%; }
 .full > section { display: flex; flex-direction: column; min-height: 0; }
 .full > section > h3 { flex: none; }
