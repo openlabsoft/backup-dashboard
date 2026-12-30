@@ -1,4 +1,4 @@
-import { block, buttonState, explain } from "./explain";
+import { explain } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
 import { type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
@@ -6,14 +6,11 @@ import type { Listed, Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
 import { ask } from "./ask";
-import Bubble from "./Bubble";
+import CleanupAction from "./CleanupAction";
 import base from "./Backups.module.css";
-import { bytes } from "./format";
 import { at, may } from "./me";
-import InlineCount from "./InlineCount";
 import { idsOf } from "./Retention";
 import Popup from "./Popup";
-import Steady from "./Steady";
 import styles from "./Tidy.module.css";
 
 // Deletes old backups on the PCs that are chosen above: what is older than some years, or all but the newest few at each store. Just as chosen, without exceptions.
@@ -75,7 +72,6 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
   const chosen = Math.max(1, Number(value) || 1), lacks = !may("delete");
-  const frame = useRef<HTMLDivElement>(null);
   const close = () => { if (step !== "goes") setAsks(null); };
   // Sizes may arrive after the preview. Never replace the plan being confirmed.
   useEffect(() => {
@@ -150,25 +146,9 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
   const sentence = years
     ? (chosen === 1 ? tr("최근 1년 것만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 것만 남기고 모두 삭제"))
     : (chosen === 1 ? tr("저장소별 최근 1개만 남기고 모두 삭제").replace("1", "{0}") : tr("저장소별 최근{0}개만 남기고 모두 삭제"));
-  const title = sentence.replace(language === "ko" ? / *\{0\}/ : "{0}", (language === "ko" ? " " : "") + chosen);
   return (
-    <div className={styles.line} ref={frame}>
-      <div className={styles.action}>
-        <InlineCount rule={years ? "years" : "store"} sentence={sentence} value={value} name={name} limit={999} disabled={busy || !!step} onChange={change} />
-        <button type="button" aria-label={title} aria-haspopup="dialog" aria-expanded={!!asks}
-          {...block(busy || step ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={(e) => void press(e.currentTarget)} />
-      </div>
-      <span role="status">{said}</span>
-      {asks && <Bubble frame={frame} confirm={title} onClose={close}>
-        <div className={styles.confirm}>
-          <p role="status"><b>{`${n(asks.sum.files)}개`}</b>{asks.sum.size === null ? tr("확인 중") : bytes(asks.sum.size)}</p>
-          <div className={styles.acts}>
-            <button type="button" {...buttonState(step === "goes" && "삭제 중", "busy")} onClick={close}>취소</button>
-            <button type="button" className={base.primary} {...block(step === "goes" ? "삭제 중" : busy ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-          </div>
-        </div>
-      </Bubble>}
-    </div>
+    <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
+      busy={busy} step={step} said={said} sum={asks?.sum} change={change} press={press} apply={apply} close={close} />
   );
 }
 

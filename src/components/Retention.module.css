@@ -1,17 +1,13 @@
 /* Keeping only the newest files: a line for the backup stores and one for the copy stores, with the look of the lines on the page for the disks. */
-.pane.pane > div { grid-template-columns: 150px minmax(0, 1fr) minmax(0, auto) 150px; }
-.pane h4 { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
+.pane { display: grid; grid-template-columns: fit-content(44%) minmax(0, 1fr); column-gap: 16px; }
+.pane.pane > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pane h4 { display: flex; align-items: center; gap: 9px; min-width: 0; overflow-wrap: anywhere; hyphens: auto; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
 .pane h4 svg { flex: none; }
-@media (max-width: 760px) {
-  .pane.pane > div { grid-template-columns: minmax(0, 1fr) 150px; }
-  .pane.pane > div > :is(h4, p:first-of-type) { grid-column: 1 / -1; }
-  .pane.pane > div > p:last-of-type { text-align: start; }
+.pane.pane > div:last-of-type { border-bottom: none; }
+.pane footer { grid-column: 1 / -1; }
+.pane footer:has(p:empty) { display: none; }
+.pane.pane footer p { color: var(--ink); }
+@media (max-width: 640px) {
+  .pane { column-gap: 8px; }
+  .pane h4 { gap: 5px; font-size: .86rem; }
 }
-
-/* How many: a pill with the number between two buttons. */
-.count { display: inline-grid; grid-template-columns: 34px 44px 34px; align-items: center; height: 38px; padding: 3px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 9%, var(--solid)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, var(--solid)); transition: box-shadow 0.15s; }
-.count:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
-.count.count button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--solid); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 22%, transparent); color: var(--accent-strong); }
-.count.count button:hover:enabled { background: var(--accent); color: var(--solid); }
-.count.count button:last-child { justify-self: end; }
-.count.count input { width: 100%; height: 32px; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--accent-strong); font-size: 1.12rem; font-weight: 750; font-variant-numeric: tabular-nums; text-align: center; }
