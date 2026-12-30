@@ -13,9 +13,10 @@ import { heldFields } from "./validate";
 
 // Looks for the servers that are installed on this PC, so that their settings need not be typed. Only looks; whatever is not sure is left out.
 type Service = { name: string; line: string; dir?: string; env: Record<string, string> };
+// Redis is not the "Redist" of a program that comes with others, such as GameInputRedistService.
 const WANTED: Partial<Record<JobType, RegExp>> = { perforce: /p4d|p4s|perforce/i, gitea: /gitea/i, svn: /svnserve|visualsvn/i,
   jenkins: /jenkins/i, teamcity: /^teamcity(?!.*agent)/i, oracle: /^OracleService|oracle.*(db|rdbms)|^oracle/i, postgres: /postgres/i, mssql: /^MSSQL(\$|SERVER)|sqlservr|mssql-server/i, mongodb: /mongod(b|\b)/i, mysql: /mysql/i, mariadb: /maria/i,
-  redis: /redis|memurai|valkey/i, elasticsearch: /elasticsearch/i, cassandra: /cassandra/i };
+  redis: /redis(?!t([rs]|[^a-z]|$))|memurai|valkey/i, elasticsearch: /elasticsearch/i, cassandra: /cassandra/i };
 // The same for the image of a container.
 const IMAGES: Partial<Record<JobType, RegExp>> = { gitea: /(^|\/)gitea(\/gitea)?(:|@|$)/i, forgejo: /forgejo(?!.*runner)/i, gitlab: /gitlab\/gitlab-|gitlab-(ce|ee)/i, teamcity: /teamcity-server/i, jenkins: /jenkins\/jenkins|(^|\/)jenkins(:|@|$)/i,
   oracle: /oracle.*(free|xe|database|enterprise)/i, postgres: /postg(res|is)|timescale|pgvector/i, mssql: /mssql|azure-sql-edge/i, mongodb: /(^|\/)mongo(db)?(-.*)?(:|@|$)/i, mysql: /(^|\/)(mysql|percona)(-server)?(:|@|$)/i, mariadb: /mariadb/i,
