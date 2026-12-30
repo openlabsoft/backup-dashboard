@@ -2,10 +2,11 @@ import { useState } from "react";
 import { TOURS, type TourName } from "./Tour";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
+import Steady from "./Steady";
 import styles from "./Backups.module.css";
 import own from "./Guide.module.css";
 
-// How to use the dashboard, in a popup. What it says is also what the tour shows.
+// Dashboard help. What it says is also what the tour shows.
 const PARTS: [title: string, lines: string[]][] = [
   ["백업 카드의 설정 채우는 법", [
     "백업 파일 최대 보관 개수: 다 차면 오래된 것부터 정리. 1은 최신 것 하나만 보관",
@@ -53,9 +54,10 @@ export default function Guide({ onTour }: { onTour: (names: TourName[]) => void 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" data-tour="guide" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="help" />사용법</button>
+      {/* The previous translation only reserves space, so the toolbar stays put. */}
+      <button type="button" data-tour="guide" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="help" /><Steady of={["사용법", "도움말"]} now="도움말" /></button>
       {open && (
-        <Popup title="사용법" sign="help" onClose={() => setOpen(false)}>
+        <Popup title="도움말" sign="help" onClose={() => setOpen(false)}>
           <div className={own.top}>
             <p>화면을 보면서 안내</p>
             <button type="button" className={styles.primary} onClick={() => { setOpen(false); onTour(["start", "card"]); }}>튜토리얼 보기</button>

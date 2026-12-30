@@ -1,4 +1,4 @@
-# Backup Dashboard manual
+# Backup Dashboard Help
 
 [Back](../README.md)
 

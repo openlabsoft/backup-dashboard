@@ -642,8 +642,8 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .along > b { font-size: 0.9rem; }
 .main .form .ends { border: 1.5px solid light-dark(#a34a00, #f0ad5e); background: transparent; color: light-dark(#a34a00, #f0ad5e); }
 .main .form .ends b { margin-inline-start: 8px; padding: 2px 9px; border-radius: 99px; background: light-dark(#a34a00, #f0ad5e); color: var(--solid); font-size: 0.8rem; }
-.guide:has(span) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
-.guide:has(span) a { margin-top: 0; }
+.guide:has(> span) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.guide:has(> span) a { margin-top: 0; }
 .main .badges .tight b { margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: #fff; color: #a34a00; }
 .log li[role="button"] { cursor: pointer; }
 .log li[role="button"]:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--wash) 11%, transparent); box-shadow: -16px 0 0 color-mix(in srgb, var(--wash) 11%, transparent), 16px 0 0 color-mix(in srgb, var(--wash) 11%, transparent); }

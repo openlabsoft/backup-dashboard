@@ -8,7 +8,7 @@ type Stop = { at?: string; no?: number; title: string; text: string; press?: str
 export const TOURS = {
   // The only one that comes by itself, once in each browser.
   hello: [
-    { at: "guide", title: "사용법", text: "처음 하는 순서와 설정 방법", press: "사용법 보기" },
+    { at: "guide", title: "도움말", text: "처음 하는 순서와 설정 방법", press: "도움말 보기" },
     { at: "add", title: "백업 추가", text: "폴더나 서버를 선택하면 백업 카드 생성. 설정을 채우면 백업 준비 완료", press: "백업 추가하기" },
   ],
   // The other two are asked for in the popup of the guide.
@@ -16,7 +16,7 @@ export const TOURS = {
     { title: "백업 대시보드 안내", text: "주요 기능 안내. 약 1분" },
     { at: "add", title: "백업 추가 버튼", text: "백업할 대상 선택. 퍼포스, Gitea, SVN 같은 서버와 일반 폴더 지원" },
     { at: "prefs", title: "대시보드 설정", text: "PC를 켤 때 자동 시작, 백업 실패 알림 설정" },
-    { at: "guide", title: "사용법과 안내", text: "사용법 보기, 이 안내 다시 보기" },
+    { at: "guide", title: "도움말과 안내", text: "도움말 보기, 이 안내 다시 보기" },
   ],
   card: [
     { at: "settings", no: 1, title: "설정 입력", text: "백업할 대상과 저장할 위치. 칸 옆의 테스트로 값 확인" },
