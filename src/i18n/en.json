@@ -2566,7 +2566,6 @@
  "MCP API 키가 맞지 않음. 대시보드 설정의 MCP에서 새로 만들기 가능": "The MCP key is wrong. A new one can be made in Dashboard settings > MCP",
  "없는 알림": "There is no such notice",
  "켜기 또는 끄기 값 필요": "On or off is needed",
- "개발 모드를 {0}.": "Developer mode: {0}.",
  "백업 최대 시간 변경": "Longest time for a backup changed",
  "새 버전 확인 재시도 횟수 변경": "Changed the retries when checking for new versions",
  "개수 제한 변경": "Limits changed",

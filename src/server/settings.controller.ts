@@ -37,7 +37,7 @@ export class SettingsController {
   async setDev(@Body() body: { on?: unknown } = {}) {
     if (typeof body.on !== "boolean") throw new Error("켜기 또는 끄기 값 필요");
     const on = body.on;
-    await update((d) => { d.dev = on; addAct(d, null, `개발 모드를 ${on ? "켜짐" : "꺼짐"}.`); });
+    await update((d) => { d.dev = on; addAct(d, null, `개발 모드 ${on ? "켜짐" : "꺼짐"}`); });
     return { on };
   }
 

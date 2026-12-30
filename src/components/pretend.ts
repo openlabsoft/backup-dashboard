@@ -154,7 +154,7 @@ export function useWith(pcs: PcView[], jobs: JobView[] | null): { list: PcView[]
       jobs: [...jobs, ...more.jobs.filter((j) => !j.pc), ...on.flatMap(({ own }) => own)],
       list: [...pcs, ...on.map(({ pc: { id, name, online, behind }, own }): PcView => {
         const bad = own.filter((j) => ["failed", "disconnected", "space"].includes(j.status)).length, { version } = more;;
-        return { id, name, online, system: "windows", version: version && Math.max(1, version - behind), count: own.length, ok: own.length - bad, bad, busy: own.filter(isBusy).length, next: own.map((j) => j.next).filter((n) => n !== null).sort()[0] ?? null };
+        return { id, name, online, system: "windows", version: version && Math.max(1, version - behind), count: own.length, ok: own.filter((j) => j.status === "ok").length, bad, busy: own.filter(isBusy).length, next: own.map((j) => j.next).filter((n) => n !== null).sort()[0] ?? null };
       })],
     };
   }, [pcs, jobs, more]);
