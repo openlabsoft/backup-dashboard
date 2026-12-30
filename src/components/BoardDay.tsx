@@ -28,6 +28,14 @@ export function planOf(jobs: JobView[], exact: number): Planned[] {
   })).sort((a, b) => a.at - b.at || a.end - b.end);
 }
 
+// The first one that is to begin. Of the many only those that can be it are looked at closely.
+export function nextOf(jobs: JobView[], exact: number): Planned | undefined {
+  const now = Math.floor(exact / MINUTE) * MINUTE, begins = (job: JobView) => (job.enabled && !job.draft && job.next ? Math.max(Date.parse(job.next), now) : Infinity);
+  const isBusy = ({ status }: JobView) => status === "running" || status === "queued";
+  const soonest = jobs.reduce((least, job) => (isBusy(job) ? least : Math.min(least, begins(job))), Infinity);
+  return planOf(jobs.filter((job) => isBusy(job) || begins(job) <= soonest), exact).find(({ state }) => state === "next");
+}
+
 // Which point is told of: the one under the mouse, or the one that was pressed until something else is.
 function useTold() {
   const [told, tell] = useState<{ key: number; stays: boolean } | null>(null);
@@ -55,7 +63,7 @@ export function Axis({ now }: { now: number }) {
 const WORD: Record<State, string> = { running: "백업 중", queued: "차례 기다림", next: "예정" };
 
 // The coming day of one PC: a point where a backup begins. The time stands over the next one. `all`: of every PC, for what runs at the same time; `runs`: how far the running one is, told in the place of the time.
-export function Lane({ plan, all, now, runs, pcName }: { plan: Planned[]; all: Planned[]; now: number; runs?: number; pcName: (id: string) => string }) {
+export function Lane({ plan, all, now, runs, pcName }: { plan: Planned[]; all: () => Planned[]; now: number; runs?: number; pcName: (id: string) => string }) {
   const frame = useRef<HTMLSpanElement>(null);
   const { told, on, close } = useTold();
   const groups: Planned[][] = [];
@@ -65,7 +73,7 @@ export function Lane({ plan, all, now, runs, pcName }: { plan: Planned[]; all: P
     else groups.push([one]);
   }
   const first = runs === undefined ? groups.findIndex((group) => group[0].state === "next") : 0, group = told === undefined ? undefined : groups[told];
-  const meets = group && all.filter((o) => !group.includes(o) && group.some((one) => o.at < one.end && one.at < o.end));
+  const meets = group && all().filter((o) => !group.some(({ job, at, state }) => job === o.job && at === o.at && state === o.state) && group.some((one) => o.at < one.end && one.at < o.end));
   return (
     <span ref={frame} className={look.lane}>
       {ticksOf(now).map((at) => <u key={at} data-night={!new Date(at).getHours() || undefined} style={{ insetInlineStart: x(at, now) }} />)}
