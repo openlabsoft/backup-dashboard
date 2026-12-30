@@ -187,6 +187,7 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
   const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${job.pc ?? ""} ${s.spot.id}`);
   const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join(" · ") : [s.spot.name, pcOf?.(job)].filter(Boolean).join(" · ")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
   const place = several && placed.some(([id]) => id === where) ? where : "", within = PERIODS.find(([id]) => several && id === period) ?? PERIODS[0];
+  const showCount = typed === looked && words.length > 0;
   const looks = words.length > 0 || !!place || !!within[0];
   const wanted = words.join(" ");
   const rows = useMemo(() => {
@@ -215,7 +216,7 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
       {filterPane(
         <div className={styles.bar}>
           <div className={styles.tools}>
-            <label data-looks={looks || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{looks ? `${n(found)}개 찾음` : NONE}</span></label>
+            <label data-looks={showCount || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{showCount ? `${n(found)}개 찾음` : NONE}</span></label>
             {several && <select className={base.choose} aria-label="저장 위치" value={place} onChange={(e) => setWhere(e.target.value)}><option value="">전체 저장 위치</option>{placed.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
             {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
           </div>
