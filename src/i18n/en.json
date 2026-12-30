@@ -245,6 +245,8 @@
  "전체 펴기": "Expand all",
  "{0} (조회 불가)": "{0} (Unavailable)",
  "조회 불가": "Unavailable",
+ "백업 저장소 파일 {0}개": "Backup store files {0}",
+ "복사 저장소 파일 {0}개": "Copy store files {0}",
  "백업 저장소": "Backup stores",
  "저장소별 보기": "By store",
  "파일 관리": "Manage files",

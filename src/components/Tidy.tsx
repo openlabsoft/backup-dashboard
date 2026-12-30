@@ -38,6 +38,22 @@ async function look(list: PcView[], jobs: JobView[], rule: Rule, where: Where): 
 
 const problems = (parts: Part[]) => [...new Set(parts.flatMap(({ pc, problem }) => (problem ? [parts.length > 1 ? (pc.name || "이 PC") + ": " + problem : problem] : [])))];
 
+function totalOf(parts: Part[], jobs: JobView[]) {
+  let total = 0;
+  for (const { pc, preview } of parts) {
+    if (!preview) return;
+    for (const card of preview.cards) {
+      if (card.reason && jobs.find((j) => j.id === card.id && (j.pc ?? "") === pc.id)?.method !== "sync") return;
+      total += card.keep.length + card.remove.length;
+    }
+  }
+  return total;
+}
+
+// A new preview always has a new ticket, even when only the file sizes changed.
+const targets = (part: Part) => JSON.stringify(part.preview?.cards.map((card) =>
+  [card.id, card.store, card.remove.map((f) => [f.place, f.name, f.at])]));
+
 const sumOf = (parts: Part[], jobs: JobView[]): Sum => {
   const cards = parts.flatMap(({ pc, preview }) => (preview?.cards ?? []).map((card) => ({ card, pc })));
   const files = cards.flatMap(({ card }) => card.remove);
@@ -48,8 +64,8 @@ const sumOf = (parts: Part[], jobs: JobView[]): Sum => {
   };
 };
 
-type Props = { list: PcView[]; jobs: JobView[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onDone: () => void };
-function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props & { by: "years" | "count" }) {
+type Props = { list: PcView[]; jobs: JobView[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onTotal: (total: number | undefined) => void; onDone: () => void };
+function Line({ by, list, jobs, where, busy, onBusy, onProblem, onTotal, onDone }: Props & { by: "years" | "count" }) {
   const [value, setValue] = useState("1");
   const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule; jobs: JobView[] } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
@@ -65,7 +81,7 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
     let stopped = false;
     const update = async () => {
       const fresh = await look(asks.parts.map(({ pc }) => pc), asks.jobs, asks.rule, where);
-      if (stopped || fresh.some((p, i) => p.preview?.token !== asks.parts[i].preview?.token)) return;
+      if (stopped || fresh.some((p, i) => targets(p) !== targets(asks.parts[i]))) return;
       const sum = sumOf(fresh, asks.jobs);
       if (sum.size !== null) setAsks({ ...asks, sum });
       else timer = setTimeout(update, AGAIN);
@@ -85,6 +101,7 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
     onBusy(false);
     if (left.current) return;
     const sum = sumOf(its, jobs);
+    onTotal(totalOf(its, jobs));
     onProblem([...problems(its), ...skipped(sum)].join(", "));
     if (sum.files) setAsks({ parts: its, sum, rule, jobs });
     else if (its.some((part) => part.preview)) explain(button, "삭제할 파일 없음");
@@ -93,6 +110,7 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
   const apply = async () => {
     if (lacks) return;
     const { parts: its, rule } = asks!;
+    const total = totalOf(its, asks!.jobs);
     let gone = 0, failed = 0;
     const why = new Set<string>();
     setStep("goes");
@@ -109,6 +127,7 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
           gone += rows - done; failed += wrong.length - bad;
           done = rows; bad = wrong.length;
           for (const r of wrong) if (r.why) why.add(r.why);
+          if (!left.current && total !== undefined) onTotal(total - gone);
           if (!left.current) setSaid(`${n(gone)}개 삭제됨`);
           if (task.over) break;
           await new Promise((resolve) => setTimeout(resolve, POLL));
@@ -151,25 +170,34 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
 }
 
 type Selection = { list: PcView[]; jobs: JobView[]; again: () => void };
-function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "onProblem"> & { turn: number }) {
+function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "onProblem" | "onTotal"> & { turn: number }) {
   const [problem, setProblem] = useState("");
-  const [parts, setParts] = useState<Part[]>();
+  const [summary, setSummary] = useState<{ scope: string; total?: number; issues: string }>();
+  const revision = useRef(0);
+  const scope = JSON.stringify([list.map((p) => [p.id, p.online]), jobs.map((j) => [j.pc, j.id, j.draft, j.stores?.map((s) => s.id)])]);
   const now = useRef({ list, jobs });
   useEffect(() => { now.current = { list, jobs }; });
-  const key = JSON.stringify([where, list.map((p) => [p.id, p.online]), jobs.map((j) => [j.pc, j.id, j.draft, j.log[0]?.at, j.count, j.stores?.map((s) => s.id)])]);
+  const key = JSON.stringify(jobs.map((j) => [j.log[0]?.at, j.count]));
   useEffect(() => {
     let left = false;
-    void look(now.current.list, now.current.jobs, { n: ALL }, where).then((its) => {
-      if (!left) setParts(its);
+    const id = revision.current;
+    const snapshot = now.current;
+    void look(snapshot.list, snapshot.jobs, { n: ALL }, where).then((parts) => {
+      if (!left && id === revision.current) setSummary({ scope, total: totalOf(parts, snapshot.jobs), issues: problems(parts).join(", ") });
     });
     return () => { left = true; };
-  }, [key, where, turn]);
-  const its = { list, jobs, where, busy, onBusy, onProblem: setProblem, onDone };
-  const name = where === "copies" ? "복사 저장소" : "백업 저장소";
-  const issues = problem || problems(parts ?? []).join(", ");
+  }, [scope, key, where, turn]);
+  const onTotal = (total: number | undefined) => {
+    revision.current++;
+    setSummary({ scope, total, issues: "" });
+  };
+  const its = { list, jobs, where, busy, onBusy, onProblem: setProblem, onTotal, onDone };
+  const current = summary?.scope === scope ? summary : undefined;
+  const [name, unit] = tr(where === "copies" ? "복사 저장소 파일 {0}개" : "백업 저장소 파일 {0}개").split("{0}");
+  const issues = problem || current?.issues;
   return (
-    <section className={styles.group} aria-label={name}>
-      <span className={styles.storeName}>{name}</span>
+    <section className={styles.group} aria-label={name.trim()}>
+      <span className={styles.storeName} aria-live="polite">{name}<span>{current?.total !== undefined && n(current.total) + unit}</span></span>
       <Line by="years" {...its} />
       <Line by="count" {...its} />
       {issues && <p role="alert">{issues}</p>}

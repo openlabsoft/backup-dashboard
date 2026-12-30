@@ -11,6 +11,7 @@
 .pane footer p { flex: 1 1 0; min-width: 0; margin: 0; color: var(--failed); font-size: 0.82rem; overflow-wrap: anywhere; }
 .group { display: grid; gap: 8px; padding-block: 12px; grid-template-columns: minmax(0, 1fr); }
 .storeName { color: var(--accent-strong); font-size: .84rem; font-weight: 650; }
+.storeName > span { display: inline-block; min-width: 6ch; vertical-align: top; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .group > p, .line > span { margin: 0; color: var(--soft); font-size: .86rem; overflow-wrap: anywhere; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .line > span:empty { display: none; }
