@@ -1,1 +1,96 @@
-.stats { margin-bottom: 20px; }
+/* What was backed up. Everything has its place from the start: another span or another backup card moves nothing. */
+.stats { margin-bottom: 20px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; }
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
+.when { display: flex; flex-basis: 100%; align-items: center; gap: 14px; }
+.band h2 { font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.units, .move { display: flex; gap: 5px; }
+.stats :is(.units, .move) button { min-width: 34px; height: 32px; padding: 0 12px; background: var(--solid); font-size: 0.84rem; line-height: 1; }
+.stats .units button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.stats .move button:is(:first-child, :last-child) { display: grid; place-items: center; padding: 0 0 3px; font-size: 1.3rem; }
+.stats .move button:nth-child(2) { min-width: 104px; }
+.band select { margin-inline-start: auto; width: 230px; height: 34px; padding-block: 0; padding-inline-start: 12px; border-radius: 9px; font-size: 0.86rem; text-overflow: ellipsis; }
+.band option { background: var(--solid); color: var(--ink); }
+
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--line); background: var(--line); }
+.tiles > div { min-width: 0; padding: 12px 16px; background: var(--solid); }
+.tiles dt { color: var(--soft); font-size: 0.82rem; font-weight: 600; }
+.tiles b { display: block; font-size: 1.55rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.tiles small { display: flex; gap: 10px; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
+
+/* The three charts stand over each other with the same spans, so that one can be read down. */
+.charts { padding: 14px 16px 0; }
+.chart { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 8px; margin-bottom: 12px; }
+.chart figcaption { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; height: 30px; margin-bottom: 7px; font-size: 0.92rem; white-space: nowrap; }
+.chart output { display: flex; gap: 10px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.chart output strong { color: var(--ink); }
+.legend { display: flex; align-items: center; gap: 5px; color: var(--soft); font-size: 0.82rem; }
+.legend i { width: 12px; height: 12px; border-radius: 4px; }
+.legend i:not(:first-child) { margin-inline-start: 8px; }
+.scale { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0; color: var(--soft); font-size: 0.74rem; line-height: 16px; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.plot { position: relative; display: flex; height: 110px; border-bottom: 1px solid var(--field); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+[data-row="count"] .plot { height: 170px; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.plot polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+[dir="rtl"] .plot svg { transform: scaleX(-1); }
+.stats .plot .bar { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; padding: 0; border: 0 !important; border-radius: 0; background: none; box-shadow: none !important; opacity: 1; } /* not a button to look at in any theme */
+.stats .plot .bar:is([data-over], [aria-expanded="true"]) { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.bar i { flex: none; width: min(68%, 26px); min-height: 3px; }
+.bar i:first-child { border-radius: 4px 4px 0 0; }
+.bar i:not(:last-child) { min-height: 5px; border-bottom: 2px solid var(--solid); background-clip: padding-box; }
+.bar em { position: absolute; inset-inline-start: 50%; width: 9px; height: 9px; margin: 0 -4.5px -4.5px; border: 2px solid var(--solid); border-radius: 50%; background: var(--accent); }
+.ok { background: var(--ok); }
+/* Told apart by its stripes too, not only by its colour. */
+.failed { background: repeating-linear-gradient(135deg, var(--failed) 0 4px, color-mix(in srgb, var(--failed) 55%, var(--solid)) 4px 6px); }
+.size { background: color-mix(in srgb, var(--accent) 72%, var(--solid)); }
+.names { grid-column: 2; display: flex; height: 20px; color: var(--soft); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.names span { display: flex; flex: 1 1 0; justify-content: center; min-width: 0; }
+.names span:last-child { justify-content: flex-end; }
+.names i { font-style: normal; line-height: 20px; white-space: nowrap; }
+.note { min-height: 1.6em; padding: 0 16px; color: var(--soft); font-size: 0.8rem; }
+
+.part { color: var(--failed); font-weight: 600; }
+
+.tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; padding: 16px 0 10px; border-top: 1px solid var(--line); }
+.tables h3 { display: flex; align-items: baseline; gap: 10px; padding: 0 16px 6px; font-size: 0.95rem; }
+.tables h3 small { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
+.wide { overflow-x: auto; }
+.tables table { width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.tables :is(td, thead th) { padding: 6px 10px; text-align: end; white-space: nowrap; }
+.tables thead th { color: var(--soft); font-size: 0.78rem; font-weight: 600; }
+.tables :is(td, thead th):last-child { padding-inline-end: 16px; }
+.tables thead th:first-child { padding-inline-start: 16px; text-align: start; }
+.tables tbody tr { border-top: 1px solid var(--line); }
+.tables tbody th { padding: 3px 8px; text-align: start; }
+.stats tbody button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 4px 8px; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; }
+.stats tbody button:hover:enabled { background: var(--tint); }
+.tables tbody button > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
+.tables tbody button svg { width: 14px; height: 14px; }
+.tables tbody b { overflow: hidden; text-overflow: ellipsis; }
+.tables tbody small { flex: none; margin-inline-start: auto; color: var(--soft); font-weight: 500; }
+.stats [data-bad] { color: var(--failed); font-weight: 700; }
+.share span { display: block; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--failed) 60%, var(--solid)); overflow: hidden; }
+.share span[data-none] { background: var(--line); }
+.share i { display: block; height: 100%; background: var(--ok); }
+.why { padding: 0 16px; list-style: none; font-size: 0.88rem; }
+.why li { display: flex; gap: 12px; height: 32px; border-top: 1px solid var(--line); line-height: 31px; }
+.why b { flex: none; min-width: 3.4em; color: var(--failed); font-variant-numeric: tabular-nums; }
+.why p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.stats :is(.why, .told) em { font-style: normal; font-weight: 600; }
+.told { width: min(320px, calc(100vw - 60px)); }
+.told h3 { margin-bottom: 7px; font-size: 0.95rem; }
+.told h4 { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 0.84rem; }
+.told ul { list-style: none; font-size: 0.84rem; }
+.told li { display: flex; gap: 8px; margin-top: 3px; }
+.told li b { flex: none; color: var(--failed); }
+.told li span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles > :last-child { grid-column: 1 / -1; }
+  .when { flex-wrap: wrap; }
+  .band h2 { flex-basis: 100%; white-space: normal; }
+  .band select { width: 100%; }
+  .chart output span { display: none; }
+  .charts { padding-inline: 10px; }
+  .chart { grid-template-columns: 48px minmax(0, 1fr); }
+}
