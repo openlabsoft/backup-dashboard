@@ -15,7 +15,8 @@ import { tellDrill } from "./notify";
 import { only, placesOf } from "./places";
 import { cloudName, fileOf } from "./steps";
 import { addAct, dataDir, read, readHistory, shared, update } from "./store";
-import type { Drilled, DrillRecord, DrillStep, DrillStepId, Job, RunState } from "./types";
+import type { Drilled, DrillReady, DrillRecord, DrillStep, DrillStepId, Job, RunState } from "./types";
+import { drillOf } from "./validate";
 import { readZip, sizeInZip, walk } from "./zip";
 
 // The restore drill: every so many days the newest backup is unpacked into a folder of its own, to see that it can be, and taken away again at once.
@@ -25,13 +26,15 @@ const DAY = 24 * 60 * 60 * 1000;
 export const drillHome = path.resolve(dataDir, "restore-drill"); // when nobody chose another folder
 const homeOf = (job: Job) => job.drill?.dir || drillHome;
 const ownOf = (job: Job) => path.join(homeOf(job), `restore-drill-${job.id}`); // only this one is ever taken away
+const GROWS = 4; // how much bigger a backup is reckoned to get when it is unpacked and nothing is known about it
 const NO_ROOM = "훈련 폴더의 빈 용량이 모자라 건너뜀";
 
 class Little extends Error {}
-type Now = { id: string; run: Run; record: DrillRecord; why?: string; ended: Promise<void> };
+type Now = { id: string; run: Run; record: DrillRecord; asked: boolean; why?: string; ended: Promise<void> };
 let now: Now | undefined;
 let line: Promise<unknown> = Promise.resolve();
-const asked = new Map<string, string>(); // backups whose drill a person asked for and that has not begun, and who that was
+type Pick = { at?: string }; // which kept backup, by when it was made; else the newest one
+const asked = new Map<string, Pick & { by: string }>(); // backups whose drill a person asked for and that has not begun, and who that was
 
 export const drillView = (id: string) => {
   if (now?.id !== id) return null;
@@ -43,6 +46,9 @@ export const waitingDrills = () => [...asked.keys()];
 // Ends the one that is under way, or only that of one backup, and waits until its files are gone.
 export async function stopDrill(id?: string, why?: string) {
   if (!now || (id && now.id !== id)) return;
+  // One that a person asked for has nothing to do with the regular ones: it goes on when those are off or the settings are saved.
+  if (id && !why && now.asked && !shared.updating && !shared.active.has(id) && (await read()).jobs.some((j) => j.id === id)) return;
+  if (!now) return;
   now.why ??= why ?? (shared.updating ? "버전업 또는 대시보드 중지로 중단" : shared.runs.has(now.id) ? "같은 백업이 시작되어 양보" : shared.active.has(now.id) ? "백업 파일 삭제로 중단" : "훈련이 꺼졌거나 백업이 삭제되어 중단");
   now.run.abort.abort();
   await now.ended;
@@ -50,7 +56,11 @@ export async function stopDrill(id?: string, why?: string) {
 
 // Half a day less, so that a backup that ran a little earlier than the last time is not passed over. One that failed is tried again after the next backup.
 export const drillDue = (job: Job, state: RunState | undefined, at = Date.now()) =>
-  !!job.drill && !job.draft && job.method !== "sync" && (!state?.drill || state.drill.result === "failed" || at - Date.parse(state.drill.at) >= (job.drill.days - 0.5) * DAY);
+  !!job.drill && !job.draft && job.method !== "sync" && overdue(job.drill.days, state?.drill, at);
+function overdue(days: number, drill: Drilled | undefined, at: number) {
+  const last = drill?.regular === undefined ? drill : drill.regular;
+  return !last || last.result === "failed" || at - Date.parse(last.at) >= (days - 0.5) * DAY;
+}
 
 // How far it is, for the case that the program is cut off. One after the other, or an older one could be written last.
 let marking: Promise<unknown> = Promise.resolve();
@@ -88,8 +98,9 @@ async function inTurn(job: Job) {
 }
 
 // The newest backup that is still kept, at the place whose turn it is. When it cannot be had there the drill has failed: another place would only hide that.
-async function newest(job: Job) {
+async function newest(job: Job, pick: Pick) {
   for (const entry of await readHistory(job.id)) {
+    if (pick.at && entry.at !== pick.at) continue;
     const name = entry.ok && !entry.gone && fileOf(entry.message);
     if (!name && !(entry.ok && !entry.gone && entry.names)) continue;
     for (const place of await inTurn(job)) {
@@ -105,10 +116,10 @@ async function newest(job: Job) {
   throw new Error("백업 파일이 저장 위치에 없음");
 }
 
-async function unpack(job: Job) {
+async function unpack(job: Job, pick: Pick) {
   const { record } = now!;
   enter("find");
-  const found = await newest(job);
+  const found = await newest(job, pick);
   const own = ownOf(job), into = path.join(own, "files");
   const whole = found.files.reduce((n, { bit }) => n + (bit?.size ?? 0), 0);
   Object.assign(record, { packed: whole, parts: found.files.filter(({ bit }) => bit).length, ...(found.folder && { folder: true }) });
@@ -173,8 +184,8 @@ async function measure(own: string) {
 // False: a backup came first, it has to wait again.
 async function drill(id: string): Promise<boolean> {
   const { jobs, state } = await read();
-  const job = jobs.find((j) => j.id === id), by = asked.get(id);
-  if (!job || shared.updating || (by === undefined ? !drillDue(job, state[id]) : !job.drill || job.draft)) { asked.delete(id); return true; }
+  const job = jobs.find((j) => j.id === id), wish = asked.get(id), by = wish?.by;
+  if (!job || shared.updating || (wish ? job.draft || job.method === "sync" : !drillDue(job, state[id]))) { asked.delete(id); return true; }
   if (shared.active.size) return false;
   asked.delete(id);
   const run = newRun(), began = Date.now();
@@ -182,7 +193,7 @@ async function drill(id: string): Promise<boolean> {
   run.tell = () => shared.changed?.();
   const record: DrillRecord = { id: randomUUID(), job: id, name: job.name, type: job.type, result: "stopped", at: new Date(began).toISOString(), durationMs: 0, message: "", ...(by && { by }), dir: homeOf(job), steps: [] };
   let over = () => {};
-  const mine: Now = { id, run, record, ended: new Promise((done) => { over = done; }) };
+  const mine: Now = { id, run, record, asked: !!wish, ended: new Promise((done) => { over = done; }) };
   now = mine;
   const unwatch = watch(run, limitsNow().hours);
   shared.changed?.();
@@ -193,7 +204,7 @@ async function drill(id: string): Promise<boolean> {
     await fs.mkdir(homeOf(job), { recursive: true });
     await fs.rm(own, { recursive: true, force: true, maxRetries: 3 }); // from one that was cut short
     check();
-    await within(run, () => unpack(job));
+    await within(run, () => unpack(job, wish ?? {}));
     record.result = "ok";
   } catch (e) {
     const little = e instanceof Little || (e as NodeJS.ErrnoException).code === "ENOSPC";
@@ -214,7 +225,8 @@ async function drill(id: string): Promise<boolean> {
     if (result !== "stopped") await update((d) => {
       const its = d.jobs.find((j) => j.id === id);
       if (!its || !d.state[id]) return;
-      d.state[id].drill = { result, at, message, durationMs, ...(result === "ok" && { file, files, size }) } satisfies Drilled;
+      const before = d.state[id].drill;
+      d.state[id].drill = { result, at, message, durationMs, ...(wish && { regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null }), ...(result === "ok" && { file, files, size }) } satisfies Drilled;
       addAct(d, its, result === "ok" ? `복원 훈련 성공 · ${file}` : result === "skipped" ? `복원 훈련 건너뜀 · ${message}` : `복원 훈련 실패 · ${message}`, result === "ok" ? "ok" : result === "failed" ? "failed" : "off", "");
     }).catch(console.error);
     if (result === "failed") tellDrill(job, message, durationMs);
@@ -233,16 +245,65 @@ export function drillLater(id: string, only = false) { // only: not when it was 
   }).catch((e) => { asked.delete(id); console.error("restore drill", id, e); });
 }
 
+// What a drill could be held with, newest first. A kept backup is in the log until it is deleted; how many are kept at each place is known from the list.
+async function kept(job: Job) {
+  if (job.draft) throw new Error("설정에 빈칸이 있음");
+  if (job.method === "sync") throw new Error("동기화 백업에는 복원 훈련 없음");
+  const places = placesOf(job), many = new Map(places.map((p) => [p.id, 0]));
+  const files: DrillReady["files"] = [];
+  const seen = new Set<string>();
+  for (const e of await readHistory(job.id)) {
+    const name = e.ok && !e.gone && (fileOf(e.message) ?? Object.values(e.names ?? {})[0]);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const at = places.filter((p) => (e.names ? e.names[p.id] : true) && many.get(p.id)! < job.keep).map((p) => p.id);
+    for (const id of at) many.set(id, many.get(id)! + 1);
+    if (at.length) files.push({ at: e.at, name, size: e.size, places: at });
+  }
+  return { files };
+}
+
+// The room it takes and the room there is, before it begins. A zip on a disk tells how big it is inside; of one in a cloud that is reckoned.
+export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
+  const job = (await read()).jobs.find((j) => j.id === id);
+  if (!job) throw new Error("없는 백업");
+  const dir = homeOf(job), { files } = await kept(job);
+  const file = files.find((f) => f.at === pick.at) ?? files[0];
+  if (!file) return { files, dir, problem: "훈련할 백업 파일 없음" };
+  const place = (await inTurn(job)).find((p) => file.places.includes(p.id));
+  const ready: DrillReady = { files, file: file.at, place: place?.id, dir };
+  try { drillOf({ drillDir: dir }, job); } catch (e) { return { ...ready, problem: (e as Error).message }; }
+  if (!place) return { ...ready, problem: "백업 파일이 저장 위치에 없음" };
+  let up = dir;
+  while (!(await fs.stat(up).then((s) => s.isDirectory(), () => false)) && path.dirname(up) !== up) up = path.dirname(up);
+  const disk = await fs.statfs(up).catch(() => null);
+  if (disk) ready.free = disk.bavail * disk.bsize;
+  try {
+    const entry = (await readHistory(id)).find((e) => e.at === file.at);
+    const found = await locate(only(job, place), entry?.names?.[place.id] ?? file.name);
+    if (!found) return { ...ready, problem: "백업 파일이 저장 위치에 없음" };
+    const bits = found.files.flatMap(({ bit }) => bit ?? []), packed = bits.reduce((n, b) => n + b.size, 0);
+    const spare = (n: number) => Math.ceil(n * (1 + FIXED.spare));
+    if (found.folder) return { ...ready, packed, need: spare(packed), exact: true };
+    if (bits.length === 1 && bits[0].at) return { ...ready, packed, need: spare((await sizeInZip(bits[0].at)).size), exact: true };
+    const last = (await readDrills()).find((r) => r.job === id && r.result === "ok" && r.size && r.packed);
+    return { ...ready, packed, need: packed + spare(packed * (last ? last.size! / last.packed! : GROWS)) };
+  } catch (e) {
+    return { ...ready, problem: (e as Error).message };
+  }
+}
+
 // Without waiting for its day. Its turn comes like that of the others.
-export async function drillNow(id: string) {
+export async function drillNow(id: string, pick: Pick = {}) {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
-  if (!job.drill || job.draft || job.method === "sync") throw new Error("복원 훈련이 켜진 백업만 가능");
   if (now?.id === id || asked.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
-  if (!(await readHistory(id)).some((e) => e.ok && !e.gone && (fileOf(e.message) || e.names))) throw new Error("훈련할 백업 파일 없음");
+  drillOf({ drillDir: homeOf(job) }, job); // the usual folder too must not lie around the original or the backups
+  const { files } = await kept(job), file = pick.at ? files.find((f) => f.at === pick.at) : files[0];
+  if (!file) throw new Error("훈련할 백업 파일 없음");
   if (asked.has(id)) return; // pressed twice
-  asked.set(id, actor());
+  asked.set(id, { ...pick, by: actor() });
   await update((d) => addAct(d, job, "지금 훈련 누름"));
   drillLater(id, true);
 }
@@ -261,6 +322,7 @@ export async function tidyDrills() {
   for (const job of jobs) if (job.drill) await fs.rm(ownOf(job), { recursive: true, force: true, maxRetries: 3 }).catch((e) => console.error("restore drill not tidied up", e));
   try {
     const cut = await markedDrill();
+    if (cut?.dir && cut.job) await fs.rm(path.join(cut.dir, `restore-drill-${cut.job}`), { recursive: true, force: true, maxRetries: 3 }).catch((e) => console.error("restore drill not tidied up", e));
     const known = await readDrills();
     if (cut && !known.some((r) => r.id === cut.id)) await addDrill({ ...cut, result: "stopped", message: "프로그램이 꺼져서 중간에 멈춤", steps: cut.steps.map((s) => (s.ms || s.result === "none" ? s : { ...s, result: "stopped" as const })) });
     if (cut) await markDrill(null);

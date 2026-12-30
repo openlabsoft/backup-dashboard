@@ -125,7 +125,7 @@ export type RunState = {
 };
 
 // How the last restore drill went. skipped: there was no room for it.
-export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number };
+export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number; regular?: { at: string; result: string } | null }; // regular: this one was asked for by a person; the next regular one is counted from that one, or null: from none
 
 // One restore drill as it is kept for good, see drill-log.ts. Its steps, in order: the ones it came to.
 export type DrillStepId = "find" | "fetch" | "room" | "unpack" | "clear";
@@ -141,6 +141,8 @@ export type DrillRecord = {
   need?: number; free?: number; // in the drill folder, when it was last looked at
   steps: DrillStep[];
 };
+// Before a drill right now: the kept backups there are, and the room one of them would take. exact: measured; else reckoned from the last one or from its size.
+export type DrillReady = { files: { at: string; name: string; size?: number; places: string[] }[]; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
 
 // Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends.
 export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; ended?: { good: boolean; text: string; at: string } };

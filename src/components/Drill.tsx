@@ -10,7 +10,7 @@ import { bytes } from "./format";
 import { Live } from "./keep";
 import { forPc } from "./me";
 
-export const MORE = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
+const MORE = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
 
 // The part of the form about the restore drill. It can need a lot of room, so that is said before it is switched on.
 export default function Drill({ job }: { job: Job }) {

@@ -18,7 +18,8 @@ const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.d
 // When the next one is: it follows a backup, the first one after so many days.
 export function nextOf({ drill, drilled, enabled, draft }: JobView) {
   if (draft) return "설정을 마친 뒤 첫 백업 뒤";
-  const at = drilled && drilled.result !== "failed" ? Date.parse(drilled.at) + drill!.days * DAY : 0;
+  const last = drilled?.regular === undefined ? drilled : drilled.regular; // one that was asked for does not count
+  const at = last && last.result !== "failed" ? Date.parse(last.at) + drill!.days * DAY : 0;
   if (!enabled) return "다음 백업 뒤";
   return at > Date.now() ? `${new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" })} 이후 백업 뒤` : "다음 백업 뒤";
 }
