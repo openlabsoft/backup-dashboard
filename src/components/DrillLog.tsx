@@ -607,12 +607,14 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
       </div></>}
 
       <h2 className={styles.head}>테스트 기록
-        <span role="group" aria-label="테스트 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
         <CardPicker className={styles.filter} cards={choices} value={chosen} empty="전체 백업 카드" onPick={(next) => pick(() => setOf(next))} />
       </h2>
       <Summary records={summary} loaded={loaded} />
       <div className={styles.list}>
-        <h3>테스트 기록<ClearTests list={scope} found={found} card={choice?.card ?? ""} result={result} sources={sources} loaded={current} rows={history} done={discard} /></h3>
+        <h3>테스트 기록
+          <span className={styles.results} role="group" aria-label="테스트 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
+          <ClearTests list={scope} found={found} card={choice?.card ?? ""} result={result} sources={sources} loaded={current} rows={history} done={discard} />
+        </h3>
         <ol ref={history}>{found.slice(0, rows).map((r) => <Row key={cardKey(r.pc, r.id)} r={r} nth={nth.get(r) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
       </div>
