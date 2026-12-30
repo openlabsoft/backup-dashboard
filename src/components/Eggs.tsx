@@ -18,7 +18,7 @@ import { nameOf } from "./kinds";
 import Carry, { BACKING_UP, holds, stays, type Way } from "./Carry";
 import { cardFile, type Egg } from "./files-of";
 import Copies from "./Copies";
-import { calledIn, Kinds, Marks, Shell } from "./Egg";
+import { calledIn, EggTarget, Kinds, Marks, Shell } from "./Egg";
 import Mark from "./Mark";
 import { at as via, may, opens, pcNameOf, systemOf } from "./me";
 import Popup from "./Popup";
@@ -305,6 +305,7 @@ export default function Eggs({ job }: { job: JobView }) {
     <svg key={identity(i)} data-backup={at ? undefined : identity(i)} viewBox="0 0 36 40" width="45" height="50">
       <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={isPicked(i, at)} aria-label={`백업 알 ${i + 1}`} aria-description={extra.map((s) => s.title).join(", ") || undefined}
         onClick={() => press(i, at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i, at); } }}>
+        <EggTarget />
         {/* A new key for a new backup: it is laid again. */}
         <g key={ones[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
           <Shell of={ones[i] ? shapesOf(ones[i], at) : undefined} />

@@ -15,7 +15,7 @@ import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { buttonState, explain } from "./explain";
 import { copyPath, download, EggDetails, openPath } from "./Eggs";
-import { calledIn, Kinds, type Lies, Shell } from "./Egg";
+import { calledIn, EggTarget, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
@@ -65,6 +65,7 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
+        <EggTarget />
         <FileEgg id={egg.id} shapes={egg.shapes} places={egg.spots} drill={egg.drill} nth={egg.nth} fresh={egg.fresh} size={egg.size} big={big} />
       </g>
     </svg>

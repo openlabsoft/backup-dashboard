@@ -4,6 +4,7 @@
 .label .total { color: var(--ink); font-variant-numeric: tabular-nums; }
 .eggs svg { display: block; overflow: visible; }
 .place { cursor: pointer; outline: none; }
+.place > :not(.target) { pointer-events: none; }
 .place:focus-visible .shell { stroke: var(--accent); stroke-width: 2.5; }
 .egg, .spark { transform-box: fill-box; transform-origin: 50% 100%; }
 /* The colours are in globals.css. */

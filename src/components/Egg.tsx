@@ -6,6 +6,11 @@ import Mark from "./Mark";
 const MARKS = 3; // places in an egg, before the rest are only counted
 export const EGG = "M0-17C9-17 13-3.5 13 4A13 12.5 0 0 1-13 4C-13-3.5-9-17 0-17Z";
 
+// A stationary hit area covers the whole 36 by 40 slot, including the number.
+export function EggTarget() {
+  return <rect className={styles.target} x="-18" y="-21" width="36" height="40" fill="transparent" />;
+}
+
 // The shell. Its colour says what the file is and nothing else: whole, in parts or a folder. Of two kinds when the same backup lies in two ways at its places: then half of it in each.
 export function Shell({ of = ["whole"] }: { of?: Shape[] }) {
   const [one, two] = new Set(of);
