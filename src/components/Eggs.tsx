@@ -1,4 +1,5 @@
 import EggFlow, { EggNumber, useEggRow } from "./EggFlow";
+import { CopyLocations, CopySign } from "./CopyLocations";
 import { copyMarks } from "./pretend-stores";
 import { logs, OURS } from "./pretend-state";
 import { buttonState, explain, explainText } from "./explain";
@@ -344,6 +345,7 @@ export default function Eggs({ job }: { job: JobView }) {
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
           {many && <p className={styles.sum}><b>{`저장 위치 ${places.length}곳`}</b>{total}</p>}
+          <CopyLocations job={job} revision={revision}>
           <div className={styles.places} ref={frame}>
             {groups.map(({ place: { id, dest, drive }, kept: its, list }) => (
               <section key={id} aria-label={titleOf(job, id)} data-asked={id === asked || undefined}>
@@ -353,11 +355,12 @@ export default function Eggs({ job }: { job: JobView }) {
                   <p className={styles.sum}><b>{its.count === null ? "\u00a0" : `${its.count} / ${job.keep}개`}</b>{sumText(its)}</p>
                   {(!drive || drive.s3) && <p className={styles.at}>{drive ? drive.folder : dest}</p>}
                 </header>
-                <EggFlow className={styles.all} ids={list.map(identity)}>{list.map((i) => <figure key={identity(i)} data-backup={identity(i)}>{egg(i, id)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}</EggFlow>
+                <EggFlow className={styles.all} ids={list.map(identity)}>{list.map((i) => <figure key={identity(i)} data-backup={identity(i)}>{egg(i, id)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}<CopySign entry={ones[i]} /></figcaption></figure>)}</EggFlow>
               </section>
             ))}
             {bubble}
           </div>
+          </CopyLocations>
           {copies && <Copies job={job} names={taken} all={names.length > 0 && taken.length === names.length} onAll={(on) => setTicked(on ? names : [])} />}
         </Popup>
       )}

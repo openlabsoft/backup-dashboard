@@ -1,3 +1,4 @@
+import { sameCopy, type StoredCopy } from "@/lib/copy-identity";
 import { TransferResult } from "@/lib/transfer-result";
 import { forPc } from "./me";
 import { tr } from "@/i18n";
@@ -39,6 +40,7 @@ export function removeCopy(job: JobView, place: string, name: string) {
   const its = copiesOf(job).find((one) => one.place === place), all = copied.get(job.id);
   if (!its?.files.some((e) => fileOf(e.message) === name)) throw new Error("없는 백업 파일");
   copied.set(job.id, { ...all, [its.store.id]: all![its.store.id].filter((one) => fileOf(one.message) !== name) });
+  window.dispatchEvent(new CustomEvent("copies-changed", { detail: job.id }));
 }
 
 export function depotsOf(pc: Pc, jobs: JobView[]): DepotView[] {
@@ -129,6 +131,16 @@ export function visitors(pc: string) {
   });
 }
 
+export function virtualCopies(job: JobView, pc: string): StoredCopy[] {
+  const own = pc === (job.pc ?? "") ? copiesOf(job).flatMap(({ store, files }) =>
+    files.map((e) => ({ title: store.title, name: fileOf(e.message)!, made: e.at, bytes: e.size }))) : [];
+  const received = [...guests].flatMap((g) => {
+    const target = targets.get(keyOf(g.pc, g.depot));
+    return g.id === job.id && g.pc === pc && target ? [{ title: target.title, name: g.name, made: g.at, bytes: g.bytes }] : [];
+  });
+  return [...own, ...received];
+}
+
 // A new mark on the card points to the same simulated copy that the file tab shows.
 export function copyMarks(job: JobView) {
   const marks = new Map<string, { id: string; drive?: Pick<Drive, "s3">; title: string }[]>();
@@ -200,7 +212,7 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     const other = linked && linked.files.find((e) => fileOf(e.message) === name);
     const there = other ? { bytes: other.size ?? 0, at: other.at } : foreign.find((g) => g.id === id && g.pc === pc && g.depot === depot && g.name === name);
     if (there) {
-      if (there.bytes !== bytes || there.at !== at) throw new Error("같은 이름의 다른 파일");
+      if (!sameCopy({ bytes: there.bytes, made: there.at }, { bytes, made: at })) throw new Error("같은 이름의 다른 파일");
       result.present++;
       return;
     }

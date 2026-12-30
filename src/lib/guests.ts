@@ -53,12 +53,20 @@ function stillThere(depot: Depot, one: Guest) {
 
 export type Shown = { one: Guest; depot: Depot; title: string; key: string; look?: () => Promise<unknown>; whole?: boolean };
 // Those that are there now.
-export async function guestsNow(): Promise<Shown[]> {
+export async function guestsNow(card?: string): Promise<Shown[]> {
   const { guests = [], depots = [] } = await read(), copies = depots.filter((d) => d.copy);
   return (await Promise.all(guests.map(async (one): Promise<Shown[]> => {
+    if (card && one.job.id !== card) return [];
     const depot = copies.find((d) => rootOf(d) === one.root);
     if (!depot) return [];
     const its = { one, depot, title: titled(depots, depot), key: `${GUEST}${one.id}` };
+    if (depot.drive && card) {
+      try {
+        const there = await (depot.drive.s3 ? intactBucket : intact)(cloudJob(depot, one), one.set!);
+        seen.set(one.id, { at: Date.now(), there });
+        return there ? [{ ...its, whole: true }] : [];
+      } catch { return []; }
+    }
     if (depot.drive) return stillThere(depot, one) ? [{ ...its, whole: true }] : [];
     const at = pathOf(depot, one);
     return (await fs.stat(at).catch(() => null)) ? [{ ...its, look: () => untouched(at, Date.parse(one.came), one.bytes) }] : [];

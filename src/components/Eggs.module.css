@@ -104,9 +104,12 @@
 .places h3 small { padding: 0 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--solid); color: var(--soft); font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
 .places .at { grid-column: 2 / -1; margin: 0; color: var(--soft); font-size: 0.8rem; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .places header .sum { grid-column: 2 / -1; } }
-.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 18px 8px; padding: 16px 10px 14px; }
-.all figure { display: grid; justify-items: center; gap: 6px; margin: 0; }
-.all figcaption { display: flex; align-items: center; gap: 6px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 18px 8px; padding: 16px 10px 14px; }
+.all figure { display: grid; min-width: 0; justify-items: center; gap: 6px; margin: 0; }
+.all figcaption { display: flex; align-items: center; gap: 3px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.copySlot { display: inline-grid; place-items: center; width: 13px; height: 17px; flex: none; }
+.copySlot [role="button"] { display: grid; place-items: center; width: 100%; height: 100%; color: inherit; }
+.copySlot svg { width: 13px; height: 13px; }
 .all figcaption input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 /* In the line of a place. The button is lower than the line, so the line is as high with it as without. */
 .kept { margin: 6px 0 0; color: var(--soft); font-size: 0.82rem; font-variant-numeric: tabular-nums; }

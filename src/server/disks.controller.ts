@@ -1,5 +1,7 @@
 import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query } from "@nestjs/common";
 import { carry, drop, moveFiles, retention, taskView, view } from "../lib/disks";
+import { storedCopies } from "../lib/copies";
+import { guestsNow } from "../lib/guests";
 import { read } from "../lib/store";
 import { wordsOf } from "./words-of";
 
@@ -21,6 +23,16 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   @Get()
   async look(@Query("open") open?: string) {
     return view(open === "yes");
+  }
+
+  @Get("copies/:id")
+  async copies(@Param("id") id: string) {
+    const [local, guests] = await Promise.all([storedCopies(id), guestsNow(id)]);
+    const received = await Promise.all(guests.map(async ({ one, title, look }) => {
+      if (look) try { await look(); } catch { return []; }
+      return [{ title, name: one.name, bytes: one.bytes, made: one.made }];
+    }));
+    return { copies: [...local, ...received.flat()] };
   }
 
   // Deletes one backup file, at one place or at all.

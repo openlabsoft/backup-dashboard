@@ -6,6 +6,7 @@ import os from "node:os";
 import { dropUnfinished as unsent, list, place, saveZipToBucket } from "./bucket";
 import { saveFolderToBucket } from "./bucket-folder";
 import { always, check, newRun, type Run, within } from "./cancel";
+import { sameCopy } from "./copy-identity";
 import { titled } from "./depot-place";
 import { leave as leaveHere, pickUp } from "./disks";
 import { locate, type Bit } from "./download";
@@ -178,7 +179,7 @@ export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Pr
   const root = rootOf(depot), mine = guests.filter((g) => g.root === root), pass = randomUUID();
   const existing = mine.find((g) => g.job.id === job.id && g.name === name);
   if (existing) {
-    if (existing.folder !== folder || existing.bytes !== bytes || (made && existing.made && made !== existing.made)) throw new Error("같은 이름의 다른 파일");
+    if (existing.folder !== folder || !sameCopy(existing, { bytes, made })) throw new Error("같은 이름의 다른 파일");
     throw new Error("이미 그 저장소에 있음");
   }
   if ([...ins.values()].some((o) => o.root === root && o.job.id === job.id && o.name === name && !["failed", "done"].includes(o.now.step))) throw new Error("이미 그 저장소로 보내는 중");

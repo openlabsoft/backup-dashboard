@@ -17,7 +17,7 @@ test("a batch skips identical files, keeps conflicts and continues after errors"
   const require = createRequire(import.meta.url);
   const { shared, dataDir } = require("../dist/lib/store.js");
   assert.equal(dataDir, root);
-  const { copyFiles, copyView } = require("../dist/lib/copies.js");
+  const { copyFiles, copyView, storedCopies } = require("../dist/lib/copies.js");
   const { moveFiles, carry } = require("../dist/lib/disks.js");
   const id = "card", store = "store", dest = join(root, "original"), shelf = join(root, "copies");
   const job = { id, name: "Sample", source: join(root, "source"), dest, type: "folder", method: "zip", keep: 12, stores: [{ id: store, name: "Store", dest: shelf }] };
@@ -37,6 +37,8 @@ test("a batch skips identical files, keeps conflicts and continues after errors"
   await writeFile(target(0), "abc");
   await writeFile(join(shelf, "Other", names[1]), "abc");
   await result(copyFiles(id, names.slice(0, 3), store), "2개 복사, 1개 이미 있음");
+  const marked = async () => (await storedCopies(id)).map((one) => one.name).sort();
+  assert.deepEqual(await marked(), names.slice(0, 3));
   await result(copyFiles(id, names.slice(0, 3), store), "이미 있음");
   await result(moveFiles(id, names.slice(2, 5), store), "2개 이동, 1개 이미 있음");
   await result(carry(id, { name: names[2], store, from: "first" }, true), "이미 있음");
@@ -44,16 +46,20 @@ test("a batch skips identical files, keeps conflicts and continues after errors"
   await writeFile(target(6), "shorter");
   await result(copyFiles(id, [names[5], names[7]], store), "1개 복사, 1개 실패 (같은 이름의 다른 파일)", false);
   await result(moveFiles(id, [names[6], names[8]], store), "1개 이동, 1개 실패 (같은 이름의 다른 파일)", false);
+  assert.deepEqual(await marked(), [names[0], names[1], names[2], names[7]]);
   for (const i of [0, 1, 2, 5, 6, 7]) assert.equal(await readFile(source(i), "utf8"), "abc");
   for (const i of [3, 4, 8]) await assert.rejects(readFile(source(i)), { code: "ENOENT" });
   for (const i of names.keys()) assert.equal(await readFile(target(i), "utf8"), i === 5 ? "xyz" : i === 6 ? "shorter" : "abc");
+  await writeFile(target(0), "xyz");
+  await rm(target(1));
+  assert.deepEqual(await marked(), [names[2], names[7]]);
 });
 
 test("virtual PC handles duplicates per file and per card", async (t) => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
   t.after(() => vite.close());
   const state = await vite.ssrLoadModule("/src/components/pretend-state.ts");
-  const { bring, copyTargets, storesAnswer, visitors, simulate } = await vite.ssrLoadModule("/src/components/pretend-stores.ts");
+  const { bring, copyTargets, storesAnswer, visitors, simulate, virtualCopies } = await vite.ssrLoadModule("/src/components/pretend-stores.ts");
   const pc = "virtual-pc-1", target = "virtual-pc-2";
   const pcs = [pc, target].map((id) => ({ id, name: id, online: true, system: "windows" }));
   const jobs = ["virtual-1", "virtual-2"].map((id) => ({ id, pc, name: id, type: "folder", count: log.length, log: state.keepLog(id, log) }));
@@ -67,6 +73,7 @@ test("virtual PC handles duplicates per file and per card", async (t) => {
   };
   await result(0, [names[0]], false, "1개 복사");
   await result(0, names.slice(0, 3), false, "2개 복사, 1개 이미 있음");
+  assert.deepEqual(virtualCopies(state.now.jobs[0], target).map((one) => one.name).sort(), names.slice(0, 3));
   await result(0, names.slice(2, 5), true, "2개 이동, 1개 이미 있음");
   await result(1, [names[0]], false, "1개 복사");
   await result(0, [names[0], names[1]], true, "이미 있음");

@@ -7,7 +7,8 @@ import { pipeline } from "node:stream/promises";
 import { actor, as } from "./actor";
 import { TransferResult } from "./transfer-result";
 import { again, always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
-import { inside } from "./depot-place";
+import { inside, titled } from "./depot-place";
+import type { StoredCopy } from "./copy-identity";
 import { type Bit, locate, type Located, onDisk as located } from "./download";
 import { copyChecked } from "./gitea";
 import { limitsNow } from "./limits";
@@ -173,7 +174,7 @@ export async function bring(job: Job, found: Located, target: string, one: Under
 }
 
 // Whether all that is in the original is in the new one as well, byte for byte, and nothing else. The original is read anew, from a cloud too.
-export async function sameAs(found: Located, target: string, one: Under): Promise<boolean> {
+export async function sameAs(found: Located, target: string, one: Pick<Under, "to">): Promise<boolean> {
   const flat = (name: string) => name.replace(/\\/g, "/").replace(/\/$/, "");
   const there = await located(target, found.name);
   if (there.folder !== found.folder) return false;
@@ -188,7 +189,7 @@ export async function sameAs(found: Located, target: string, one: Under): Promis
   }
   return true;
 }
-async function hashOfBits(bits: Bit[], one: Under) {
+async function hashOfBits(bits: Bit[], one: Pick<Under, "to">) {
   const hash = createHash("sha256");
   for (const bit of bits) {
     check();
@@ -235,7 +236,7 @@ export async function moveStores() {
 }
 
 // Return true only for an identical file in this card's destination folder.
-export async function alreadyThere(found: Located, target: string, one: Under) {
+export async function alreadyThere(found: Located, target: string, one: Pick<Under, "to">) {
   const stat = await fs.lstat(target).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== "ENOENT") throw e;
     return null;
@@ -245,6 +246,55 @@ export async function alreadyThere(found: Located, target: string, one: Under) {
       (!found.folder && stat.size !== found.files.reduce((total, f) => total + (f.bit?.size ?? 0), 0)) ||
       !await sameAs(found, target, one)) throw new Error("같은 이름의 다른 파일");
   return true;
+}
+
+// Only the open file list asks for these checks. Avoid reading the same unchanged local
+// archive again while the popup is open. Transfers themselves always verify the bytes.
+const checkedCopies = new Map<string, string>();
+async function fingerprint(source: string, target: string) {
+  const stats = await Promise.all([source, target].map((file) => fs.lstat(file, { bigint: true })));
+  if (!stats.every((s) => s.isFile())) return;
+  return stats.map((s) => [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(":")).join("/");
+}
+
+export async function storedCopies(id: string): Promise<StoredCopy[]> {
+  const { jobs, depots = [] } = await read();
+  const job = jobs.find((j) => j.id === id);
+  if (!job?.stores?.length || job.method === "sync") return [];
+  const records = await readHistory(id), places = placesOf(job);
+  const result: StoredCopy[] = [];
+  for (const store of storesOf(job.stores)) {
+    const depot = depots.find((d) => d.id === store.depot?.id);
+    const title = depot ? titled(depots, depot) : store.title;
+    const dir = storeDir(job, store);
+    const names = new Set(await fs.readdir(dir).catch(() => [] as string[]));
+    if (!names.size) continue;
+    for (const entry of records) {
+      if (!entry.ok || entry.gone) continue;
+      const main = fileOf(entry.message);
+      if (!main) continue;
+      for (const place of places) {
+        const name = entry.names ? entry.names[place.id] : main;
+        if (!name || !names.has(name)) continue;
+        const target = path.join(dir, name);
+        try {
+          const stamp = !place.drive && await fingerprint(path.join(place.dest, name), target);
+          const key = JSON.stringify([id, place.id, entry.at, target]);
+          if (!stamp || checkedCopies.get(key) !== stamp) {
+            const found = await locate(only(job, place), name);
+            if (!found || !await alreadyThere(found, target, { to: title })) continue;
+            if (stamp) {
+              if (checkedCopies.size >= 4096) checkedCopies.clear();
+              checkedCopies.set(key, stamp);
+            }
+          }
+          result.push({ name: main, made: entry.at, title });
+          break;
+        } catch { /* missing, changed or no longer readable */ }
+      }
+    }
+  }
+  return result;
 }
 
 // Each item can finish, stay in place or fail. Only cancellation ends the whole batch early.

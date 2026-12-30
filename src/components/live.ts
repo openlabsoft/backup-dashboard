@@ -23,6 +23,7 @@ export function useLive() {
     let timer: ReturnType<typeof setTimeout>;
     let left = false;
     let model: Model | null = null; // what came so far
+    let lastActivity = "";
     let asked = false; // for everything, because something is missing in between
     const connect = () => {
       model = null;
@@ -50,7 +51,16 @@ export function useLive() {
         if (news.pcs) { setPcs({ ...news.pcs, bosses: news.pcs.bosses ?? [] }); } // none: the program is still the one before an update
         if (news.jobs) setJobs(news.jobs);
         if (news.depots) setDepots(news.depots);
-        if (news.acts) setActs(news.acts);
+        if (news.acts) {
+          setActs(news.acts);
+          const changed = new Set<string>();
+          for (const act of news.acts) {
+            if (act.id === lastActivity) break;
+            if (act.job) changed.add(act.job);
+          }
+          lastActivity = news.acts[0]?.id ?? "";
+          for (const id of changed) window.dispatchEvent(new CustomEvent("copies-changed", { detail: id }));
+        }
         if (news.trash) setTrash(news.trash);
         if (news.notify) setNotify(news.notify);
         if (news.update) setUpdate(news.update);
