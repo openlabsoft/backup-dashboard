@@ -92,9 +92,24 @@
 .rate { position: relative; display: grid; place-items: center; }
 .rate dt { position: absolute; z-index: 1; top: 62px; font-size: 0.8rem; }
 .rate dd { width: 108px; height: 108px; }
-.rate dd > span { display: grid; align-content: start; justify-items: center; width: 108px; height: 108px; padding-top: 24px; border-radius: 50%; clip-path: circle(); background: radial-gradient(closest-side, var(--solid) 80%, transparent 81%), conic-gradient(var(--slices)); }
-.sums .rate dd b { font-size: 1.65rem; font-weight: 750; }
-.sums .rate dd small { font-size: 0.95rem; font-weight: 600; }
+@property --test-success { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --test-failure { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --test-skip { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --test-end { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.rate dd > span {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 90px; place-items: center;
+  width: 108px; height: 108px; border-radius: 50%; clip-path: circle();
+  background: radial-gradient(closest-side, var(--solid) 80%, transparent 81%),
+    conic-gradient(var(--ok-tone) 0 var(--test-success), var(--failed-tone) var(--test-success) var(--test-failure),
+      var(--skipped-tone) var(--test-failure) var(--test-skip), var(--stopped-tone) var(--test-skip) var(--test-end), var(--line) var(--test-end) 100%);
+}
+.sums .rate dd b { width: max-content; white-space: nowrap; transform: scale(var(--fit, 1)); font-size: 1.65rem; font-weight: 750; }
+.sums .rate dd small { font-size: .78em; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .rate dd > span { transition: --test-success .24s, --test-failure .24s, --test-skip .24s, --test-end .24s; }
+  .sums dd b { animation: numberIn .24s ease-out; }
+}
+@keyframes numberIn { from { opacity: .3; translate: 0 3px; } }
 
 /* The regular drills, small: one line for each backup. */
 .drills .lower { font-size: 0.98rem; }
