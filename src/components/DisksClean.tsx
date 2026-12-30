@@ -18,7 +18,7 @@ const POLL = 700;
 const total = (all: { bytes: number | null }[]) => all.reduce((n, one) => n + (one.bytes ?? 0), 0);
 
 // Always in sight, here and in the window that deletes. It can be neither closed nor folded away.
-export const Rule = () => <p className={styles.rule}><Sign of="check" /><b>이 백업 대시보드에서 만든 백업 파일 외에는 일절 건드리지 않음</b></p>;
+export const Rule = () => <p className={styles.rule}><Sign of="check" /><b>백업으로 만든 파일만 관리</b></p>;
 
 function Line({ item, row, box }: { item: Item; row?: Row; box?: React.ReactNode }) {
   const { card, file } = item, n = row && row.state !== "waits" && row.bytes ? row.bytes : item.bytes;

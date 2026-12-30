@@ -1105,7 +1105,7 @@
  "디스크는 {0}초, 클라우드는 {1}분마다 다시 확인": "Disks are checked again every {0} seconds, clouds every {1} minutes",
  "오래된 것부터": "Oldest first",
  "보관 개수 미리 보기": "Preview fewer backups",
- "이 백업 대시보드에서 만든 백업 파일 외에는 일절 건드리지 않음": "Nothing but the backup files made by this backup dashboard is ever touched",
+ "백업으로 만든 파일만 관리": "Manages only files made as backups",
  "확인됨": "Checked",
  "{0}곳에 저장": "Saved in {0} places",
  "마지막 성공. 삭제 불가": "Last good one. Stays",
