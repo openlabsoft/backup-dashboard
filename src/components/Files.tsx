@@ -260,7 +260,7 @@ function Dock({ targets, over, several }: { targets: () => { id: string; store: 
   const [items] = useState(() => targets().map(({ id, store, pc }) => ({ id, store, name: several ? pc.name : "" })));
   return (
     <div className={styles.dock} data-dock="yes">
-      <b>드래그하여 복사 저장소에 복사 또는 이동</b>
+      <h3>마우스 드래그하여 복사 저장소에 복사 또는 이동</h3>
       <div>{items.length ? items.map(({ id, store, name }) => (
         <span key={id} data-store={id} data-drop={over === id ? "over" : "yes"}>
           <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
