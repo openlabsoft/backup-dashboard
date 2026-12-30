@@ -1,6 +1,6 @@
 import { deleteWait, useTransfers } from "./transfers";
 import { explain } from "./explain";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
 import { type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
 import type { Listed, Preview } from "@/lib/retention";
@@ -11,7 +11,7 @@ import CleanupAction from "./CleanupAction";
 import base from "./Backups.module.css";
 import { at, may } from "./me";
 import { idsOf } from "./Retention";
-import Popup from "./Popup";
+import Bubble from "./Bubble";
 import styles from "./Tidy.module.css";
 
 // Deletes old backups on the PCs that are chosen above: what is older than some years, or all but the newest few at each store. Just as chosen, without exceptions.
@@ -65,7 +65,8 @@ const sumOf = (parts: Part[], jobs: JobView[]): Sum => {
 };
 
 type Props = { disk?: Disk; list: PcView[]; jobs: JobView[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onTotal?: (total: number | undefined) => void; onDone: () => void };
-function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, onDone }: Props & { by: "years" | "count" }) {
+type Prompt = { cancel: () => void };
+function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, onDone }: Props & { by: "years" | "count"; prompt?: RefObject<Prompt | null> }) {
   const [value, setValue] = useState(disk && by === "years" ? "2" : "1");
   const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule; jobs: JobView[] } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
@@ -77,7 +78,11 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     (disk ? disk.listed.some(item => item.job === j.id) : where === "main" || j.stores?.length))
     .map(j => deleteWait(j, transfers)).find(Boolean);
   const chosen = Math.max(1, Number(value) || 1), lacks = !may("delete");
-  const close = () => { if (step !== "goes") setAsks(null); };
+  const close = () => {
+    if (step === "goes") return;
+    if (prompt) prompt.current = null;
+    setAsks(null);
+  };
   // Sizes may arrive after the preview. Never replace the plan being confirmed.
   useEffect(() => {
     if (!asks || asks.sum.size !== null || step) return;
@@ -93,10 +98,12 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     return () => { stopped = true; clearTimeout(timer); };
   }, [asks, step, where]);
   const skipped = (sum: Sum) => (sum.skipped ? [`백업 카드 ${n(sum.skipped)}개 확인 불가`] : []);
-  const change = (next: string) => { setAsks(null); setSaid(""); onProblem(""); setValue(next); };
+  const change = (next: string) => { if (prompt) prompt.current?.cancel(); else setAsks(null); setSaid(""); onProblem(""); setValue(next); };
 
   const press = async (button: HTMLButtonElement) => {
     if (lacks) return;
+    prompt?.current?.cancel();
+    if (prompt && asks) return;
     if (disk && !disk.listed.length) { explain(button, "삭제할 파일 없음"); return; }
     setStep("looks");
     setSaid("");
@@ -107,8 +114,10 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     const sum = sumOf(its, jobs);
     onTotal?.(totalOf(its, jobs));
     onProblem([...problems(its), ...skipped(sum)].join(", "));
-    if (sum.files) setAsks({ parts: its, sum, rule, jobs });
-    else if (its.some((part) => part.preview)) explain(button, "삭제할 파일 없음");
+    if (sum.files) {
+      if (prompt) prompt.current = { cancel: close };
+      setAsks({ parts: its, sum, rule, jobs });
+    } else if (its.some((part) => part.preview)) explain(button, "삭제할 파일 없음");
     setStep("");
   };
   const apply = async () => {
@@ -117,6 +126,7 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     const total = totalOf(its, asks!.jobs);
     let gone = 0, failed = 0;
     const why = new Set<string>();
+    if (prompt) prompt.current = null;
     setStep("goes");
     onBusy(true);
     await Promise.all(its.map(async ({ pc, ids, preview, disk }) => {
@@ -151,24 +161,34 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
   const pattern = years ? "최근{0}년 이내 파일만 남기고 모두 삭제" : disk ? "최근 파일{0}개만 남기고 모두 삭제" : "저장소별 최근 파일{0}개만 남기고 모두 삭제";
   const sentence = chosen === 1 ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
   return (
-    <CleanupAction waiting={waiting} rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
+    <CleanupAction inline={!!disk} waiting={waiting} rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
       busy={busy} step={step} said={said} sum={asks?.sum} change={change} press={press} apply={apply} close={close} />
   );
 }
 
-export function ManageDisk({ pc, jobs, disk, title, onDone, onClose }: {
+export function ManageDisk({ frame, pc, jobs, disk, title, onDone, onClose }: {
+  frame: RefObject<HTMLElement | null>;
   pc: PcView; jobs: JobView[]; disk: Disk; title: string; onDone: () => void; onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
-  const actions = { list: [pc], jobs, disk, busy, onBusy: setBusy, onProblem: setProblem, onDone };
+  const panel = useRef<HTMLDivElement>(null);
+  const prompt = useRef<Prompt | null>(null);
+  const dismiss = () => {
+    if (busy) return;
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && panel.current?.contains(field)) field.blur();
+    else if (prompt.current) prompt.current.cancel();
+    else onClose();
+  };
+  const actions = { list: [pc], jobs, disk, prompt, busy, onBusy: setBusy, onProblem: setProblem, onDone };
   return (
-    <Popup title={title} sign="disk" onClose={onClose}>
-      <div className={`${styles.group} ${styles.manage}`}>
+    <Bubble frame={frame} followSize onClose={dismiss}>
+      <div className={`${styles.group} ${styles.manage}`} ref={panel} role="dialog" aria-label={title}>
         <Line by="years" where="spot" {...actions} />
         <Line by="count" where="spot" {...actions} />
         {problem && <p role="alert">{problem}</p>}
       </div>
-    </Popup>
+    </Bubble>
   );
 }
 

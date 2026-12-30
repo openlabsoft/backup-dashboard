@@ -102,6 +102,7 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
   const on = owner.id;
   const transfers = useTransfers();
   const [manage, setManage] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
   const uses = usesOf(view, spot), others = othersOf(view, spot);
   const ours = sumOf([...uses.map((u) => u.place), ...others]);
   const { total, free } = spot, { low, more } = lowOf(view, spot);
@@ -124,13 +125,13 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd key={n === null ? NONE : bytes(n)}>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
-      {summary && <div className={styles.sum}>
+      {summary && <div className={styles.sum} ref={controls}>
         <span>백업 파일<b key={count}>{`${count}개`}</b></span>
-        <button type="button" className={styles.manage} aria-haspopup="dialog" onClick={() => setManage(true)}>관리</button>
+        <button type="button" className={styles.manage} aria-haspopup="dialog" aria-expanded={manage} onClick={() => setManage(!manage)}>관리</button>
         {hidden && <em title={hidden.place.problem}>목록 확인 불가</em>}
         <Arrow open={expanded} name="백업 파일" onTurn={() => setExpanded(!expanded)} />
       </div>}
-      {manage && <ManageDisk pc={owner} jobs={jobs} title={spot.name} onDone={onDone} onClose={() => setManage(false)}
+      {manage && summary && <ManageDisk frame={controls} pc={owner} jobs={jobs} title={spot.name} onDone={onDone} onClose={() => setManage(false)}
         disk={{ spot: spot.id, listed: uses.flatMap(({ card, place }) => {
           if (card.trashed || card.sync || place.problem) return [];
           const names = files.filter((k) => !k.guest && !k.no && k.job === card.id && k.place === place.id).map((k) => k.name);
