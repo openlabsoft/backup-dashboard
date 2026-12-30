@@ -150,6 +150,10 @@
 /* A card that was just added: it pops up, then its mark does. */
 .badges { position: absolute; z-index: 2; top: -14px; left: -10px; display: flex; gap: 5px; }
 .new { padding: 3px 11px; border-radius: 99px; background: linear-gradient(120deg, #ff6b8b, #ff9a4d); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 3px 10px rgb(255 107 107 / 0.4); transform: rotate(-6deg); }
+.job:has(.newCard) { margin-top: 14px; }
+.job:has(.newCard) > .title { padding-top: 1.125rem; }
+.newCard { align-self: flex-start; margin-top: -4px; padding: 2px 9px; text-align: center; line-height: 1.05; white-space: nowrap; }
+.newCard > span { display: block; font-size: 0.65rem; letter-spacing: normal; }
 .main .badges button { padding: 3px 11px; border-radius: 99px; color: #fff; font-weight: 800; transition: transform 0.15s; }
 .main .badges button:hover { transform: rotate(-6deg) scale(1.1); }
 .main .badges .new.bad { background: linear-gradient(120deg, #d3352c, #f0643f); box-shadow: 0 3px 10px rgb(211 53 44 / 0.4); }

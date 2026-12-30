@@ -58,7 +58,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   return (
     <li id={job.id} data-kind={job.type} data-line={short || undefined} className={card} inert={leaving} hidden={hidden}>
       <div className={styles.badges}>
-        {added && <span className={styles.new}>NEW</span>}
+        {added && <span className={`${styles.new} ${styles.newCard}`}>NEW<span>백업 카드</span></span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
         <Ends job={job} className={`${styles.new} ${styles.need} ${styles.tight}`} />
         {(bad || job.draft) && (may("edit")
