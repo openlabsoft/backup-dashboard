@@ -118,11 +118,17 @@
 ## Tabs
 
 - **Board:** what needs attention at the top with its reason (failed backups, PCs that are away, low room, cloud connections about to end, old backups), with **Back up now** and a link to the card. A box for each PC with its state, disks, running backups, restore drills, version and the last 7 days. A press on a total shows only those
+- **Next 24 hours:** on the board, a line for each PC with the planned backups and their times. The length of a bar is the time the backup took last time. A press on a backup shows its time, how long it took last time, the backups at the same time, and a link to the card
+- **At the same time:** backups that overlap are red, with their number, also when they are on different PCs. A press on the number lists them. Calculated from the time each took last time, or one minute when that is not known
 - **Old backup:** no success for longer than the interval that was set
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
 - **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days
 - **Clean up backups:** deletes the oldest ones, or chosen ones, after a list of files and sizes was confirmed. Cannot be undone. Never deleted: files that this program did not make, backups that were changed since, the newest backup at each location
 - **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted
+- **History:** what was done, for administrators only. Nine topics to tick: backups, restore drills, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. A press on a line shows the details
+- **Changed settings in the history:** value before, value after, and who changed it. For passwords and keys only that they were changed
+- **How long the history is kept:** no time limit. A backup that is deleted from the trash for good takes its backup records with it
+- **History of other PCs:** shown on the managing PC. Both PCs need a version with this function
 - **Themes:** 14, in **Dashboard settings > Theme**
 
 ## Notifications
@@ -181,7 +187,7 @@
 - **Location:** `data` folder on the PC, excluded from Git
 - **Passwords of members:** stored as hashes
 - **Cloud keys, tokens, mail passwords:** stored without encryption
-- **Log:** `data/logs`, one file per day, continued in another file after 10 MB. The program does not delete it by itself. Starts and ends of the program, every step of a backup, errors, connections between PCs, sign-in failures. Passwords, keys, tokens and mail addresses are masked
+- **Log:** `data/logs`, one file per day, continued in another file after 10 MB. Files older than 30 days are deleted automatically, and the oldest ones when all together exceed 200 MB. Starts and ends of the program, every step of a backup, errors, connections between PCs, sign-in failures. Passwords, keys, tokens and mail addresses are masked
 - **Move to another PC:** `backups.json` and `history`
 
 ## Known limits
@@ -202,7 +208,7 @@
 
 - **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Tabs:** board, backups, monthly plan, disks, statistics. With several PCs all but the board are of all PCs or of one; of all, only the checked ones are shown
+- **Tabs:** board, backups, monthly plan, disks, statistics, history (administrators only). With several PCs all but the board are of all PCs or of one; of all, only the checked ones are shown. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
