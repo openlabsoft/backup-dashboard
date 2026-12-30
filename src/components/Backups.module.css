@@ -324,7 +324,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 
 .toggle input:disabled { opacity: 0.45; cursor: default; }
 /* Everything there is to press, in one frame: what it does stands in front of each line. */
-/* The card is one sheet: its parts go from edge to edge and only a thin line stands between them. */
+/* One frame inside the card holds all its parts: they go from edge to edge of it and only a thin line stands between them. */
+.sheet { --px: 16px; margin-top: 14px; padding: 0 var(--px); border: 1.5px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 12px; }
+.sheet > .todo { margin-bottom: 14px; }
 .corner, .info, .where, .job .slab:not(.todo) { margin: 0 calc(-1 * var(--px)); }
 .info, .where, .job .slab:not(.todo) { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 .corner { display: grid; }

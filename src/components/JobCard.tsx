@@ -70,7 +70,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
         <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={(e) => onFold(e.currentTarget)}><Sign of="down" /></button>
       </div>
-      {!short && <>
+      {!short && <div className={styles.sheet}>
       {/* Everything there is to press stands here; what comes below is only to look at. */}
       <div className={styles.corner}>
         <News job={job} hint={hint && (!hint.draft || (job.draft && !open)) ? hint.text : undefined} hidden={job.status === "disconnected" && !!checked?.problems?.length} />
@@ -97,7 +97,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
       {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Log job={job} />}
-      </>}
+      </div>}
       {form && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} hidden={short} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
       {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
     </li>

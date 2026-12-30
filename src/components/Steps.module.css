@@ -18,7 +18,8 @@
 [dir="rtl"] .arrow { right: auto; left: 2px; scale: -1 1; }
 
 .flow li { --quiet: var(--soft); --arrow: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
-.plain .box { border-color: color-mix(in srgb, var(--accent) 32%, var(--panel)); background: var(--solid); color: var(--ink); }
+.plain .box { border-color: color-mix(in srgb, var(--accent) 38%, var(--solid)); background: color-mix(in srgb, var(--accent) 13%, var(--solid)); color: var(--ink); }
+.plain .number { color: var(--accent-strong); }
 .later .box { border-color: var(--line); background: var(--panel); color: var(--soft); }
 .flow .later { --arrow: var(--line); }
 .flow .done { --quiet: var(--accent-strong); --arrow: var(--accent); }
