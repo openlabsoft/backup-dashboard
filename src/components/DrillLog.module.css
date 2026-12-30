@@ -32,7 +32,7 @@
 .picks > * { display: grid; gap: 4px; min-width: 0; }
 .picks small { font-weight: 650; }
 .picks label > select { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--field); border-radius: 11px; background: var(--solid); color: var(--ink); font-size: 0.95rem; text-overflow: ellipsis; }
-.picks .target { min-height: 44px; border-radius: 11px; border: 2px solid var(--accent); font-size: 1.04rem; font-weight: 700; }
+.picks .target { height: 44px; border-radius: 11px; border: 2px solid var(--accent); font-size: 1.04rem; font-weight: 700; }
 .picks p { overflow: hidden; height: 44px; font-size: 0.95rem; font-weight: 700; line-height: 44px; text-overflow: ellipsis; white-space: nowrap; }
 .picks option { background: var(--solid); color: var(--ink); }
 .body { display: grid; grid-template-columns: 138px minmax(0, 1fr) 164px; align-items: center; gap: 20px; min-height: 192px; padding: 18px 26px 6px; }
@@ -157,7 +157,7 @@
 .head > span[role="group"] { display: flex; flex-wrap: wrap; gap: 5px; margin-inline-start: auto; }
 .head > span[role="group"] button { height: 32px; padding: 0 14px; border-radius: 99px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); color: var(--soft); font-size: 0.83rem; }
 .drills .head > span[role="group"] button[aria-pressed="true"] { background: var(--accent); box-shadow: none; color: var(--on-accent); }
-.head .filter { width: 270px; min-height: 34px; font-size: 0.86rem; }
+.head .filter { width: 270px; height: 34px; font-size: 0.86rem; }
 .head .filter:has(optgroup) { width: 300px; }
 .list { overflow: hidden; }
 .list h3 { padding: 8px 20px; background: color-mix(in srgb, var(--wash) 18%, var(--solid)); color: var(--soft); font-size: 0.84rem; }

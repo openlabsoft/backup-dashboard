@@ -18,8 +18,6 @@ export default function CardPicker({ cards, value, empty, className = "", onPick
   );
   return (
     <span className={`${styles.field} ${className}`}>
-      {/* Stack invisible labels in the same grid cell so changing the selection never moves the next row. */}
-      {cards.map((card) => card.pcName && <span key={card.id} aria-hidden="true" className={styles.measure} data-card={card.name} data-pc={`[${card.pcName}]`} />)}
       <span className={styles.caption} aria-hidden="true">
         <bdi>{name}</bdi>
         {pc && <span className={styles.pc}><bdi>{`[${pc}]`}</bdi></span>}
@@ -27,7 +25,7 @@ export default function CardPicker({ cards, value, empty, className = "", onPick
       <select aria-label="백업 카드" title={title} value={value} onChange={(e) => { const next = e.target.value, why = cards.find((c) => c.id === next)?.reason; if (why) explain(e.currentTarget, why); else onPick(next); }}>
         {empty !== undefined && <option value="">{empty}</option>}
         {[...groups].map(([id, list]) => list[0].pcName
-          ? <optgroup key={id} label={list[0].pcName}>{list.map(option)}</optgroup>
+          ? <optgroup key={id} label={list[0].pcName}><legend>{list[0].pcName}</legend>{list.map(option)}</optgroup>
           : list.map(option))}
       </select>
     </span>
