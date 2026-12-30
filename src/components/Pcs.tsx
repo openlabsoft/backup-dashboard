@@ -1,4 +1,4 @@
-import { missing, buttonState } from "./explain";
+import { explain, missing, buttonState } from "./explain";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
@@ -186,9 +186,12 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
   });
   const failed = said?.at === "give" && !said.good ? said.text : "";
   const connection = useRef<HTMLInputElement>(null);
+  const joinButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (said?.at === "take" && joinButton.current) explain(joinButton.current, said.text);
+  }, [said]);
   const take = () => !typed.trim() ? missing(connection.current) : run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
   const drop = (url: string, at: "list" | "take") => void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; });
-  const note = (at: string) => <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.at === at ? said.text : "\u00a0"}</p>;
   const cut = (url: string, at: "list" | "take") => <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => drop(url, at)}>연결 끊기</button>;
   if (!may("admin")) return <Connections list={pcs.list} />;
   return (
@@ -203,14 +206,13 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
             <span>{failed || (copied ? COPIED : "")}</span>
           </p>
         </div>
-        <input className={text ? undefined : look.reserved} readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />
+        {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
         <Connections list={pcs.list} cut={(id) => cut(`/api/pcs/${id}`, "list")} />
-        {said?.at === "list" && note("list")}
+        {said?.at === "list" && <p className={said.good ? styles.ok : styles.failed} role="status">{said.text}</p>}
       </div>
       <div className={styles.group}>
         <h3>일꾼 (본부에서 요청한 업무를 수행)</h3>
-        <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
-        {note("take")}
+        <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button ref={joinButton} type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
         <section className={look.linked} aria-label="연결된 본부">
           <h4><Sign of="link" />연결된 본부</h4>
           <ul>{pcs.bosses.map((b) => <li key={b.id}><Sign of="pc" /><b title={b.name}>{b.name}</b><State online={b.online} /><span />{cut(`/api/pcs/join/${b.id}`, "take")}</li>)}</ul>
