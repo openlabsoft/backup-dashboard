@@ -17,7 +17,7 @@ import { partOf } from "./parts";
 const MORE = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
 
 // The part of the form about the restore drill. It can need a lot of room, so that is said before it is switched on.
-export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
+export default function Drill({ job }: { job: Job }) {
   const { drillHome, size, pc, drillNext, drillSkipTested } = job as Partial<JobView>;
   const legacy = !!pc && drillNext === undefined;
   const canSkip = !pc || drillSkipTested !== undefined;
@@ -42,7 +42,7 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
   const [asks, setAsks] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
   return (
-    <Numbered data-drill id={partOf(job, "drill")} first={begun} must={begun} title="복원 테스트"
+    <Numbered data-drill id={partOf(job, "drill")} first={false} title="복원 테스트"
       brief={(value) => on ? [period.brief(value("drillDays")), value("drillTime")] : []}
       tools={<span ref={frame}>
         <label className={styles.toggle} aria-expanded={asks}><input type="checkbox" role="switch" checked={on} onChange={(e) => (e.target.checked ? setAsks(true) : setOn(false))} />{on ? "켜짐" : "꺼짐"}</label>

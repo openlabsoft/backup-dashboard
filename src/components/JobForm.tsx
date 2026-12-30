@@ -24,7 +24,7 @@ type Props = { job: Job; live?: Job; lender?: Drive; connections: Record<string,
 // `later`: a backup of it runs, with the settings it began with.
 export default function JobForm({ job, live, lender, connections, later, wrong, onClose, onSave, onKeep }: Props) {
   const { type } = job;
-  const begun = !!job.draft; // new, or with blanks: all its parts are open. The others start folded, or as they were left
+  const begun = !!job.draft; // new, or with blanks: all its parts but the restore test are open. The others start folded, or as they were left
   const untouched = job.draft && job.time === undefined; // never saved from this form
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
@@ -118,7 +118,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
           <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); setTimeout(() => testAll(false, true)); }} />
           <input type="hidden" name="method" value={method ?? ""} />
         </Page>
-        {!sync && <Drill begun={begun} job={job} />}
+        {!sync && <Drill job={job} />}
         </fieldset></Keep>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>
