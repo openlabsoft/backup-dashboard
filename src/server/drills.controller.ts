@@ -33,14 +33,14 @@ export class DrillsController {
 
   // What is there to drill with, and whether there is room for it. Nothing is changed.
   @Get(":id/ready")
-  ready(@Param("id") id: string, @Query("at") at?: string) {
-    return drillReady(id, { at: at || undefined });
+  ready(@Param("id") id: string, @Query("at") at?: string, @Query("place") place?: string, @Query("stored") stored?: string) {
+    return drillReady(id, { at: at || undefined, ...(place !== undefined && { source: { place, name: stored ?? "" } }) });
   }
 
   @Post(":id/now")
   @HttpCode(200)
   async now(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
-    await drillNow(id, { at: typeof body.at === "string" && body.at ? body.at : undefined });
+    await drillNow(id, { at: typeof body.at === "string" && body.at ? body.at : undefined, ...(body.place !== undefined && { source: { place: String(body.place), name: String(body.stored ?? "") } }) });
     return { ok: true };
   }
 

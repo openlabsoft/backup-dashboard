@@ -81,9 +81,10 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 // Looks for it at one place after the other, and gives a pass to fetch it with, once.
-export async function prepare(job: Job, entry: LogEntry, name: string): Promise<{ pass: string; name: string; size?: number }> {
+export async function prepare(job: Job, entry: LogEntry, name: string, selected?: string): Promise<{ pass: string; name: string; size?: number }> {
   const failed: string[] = [];
   for (const place of placesOf(job)) {
+    if (selected !== undefined && place.id !== selected) continue;
     const called = entry.names ? entry.names[place.id] : name;
     if (!called) continue;
     try {

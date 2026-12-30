@@ -18,7 +18,7 @@ const POLL = 500;
 // `at`: all the places it is at, to choose from; without them it is only asked whether it goes from the others too.
 type Target = Pick<KeptView, "job" | "place" | "name" | "bytes" | "others"> & Partial<KeptView>;
 export type DropPlace = { file: Target; name: string; pc?: string }; // pc: where it is, when that is not `on`
-export default function DisksDrop({ frame, waiting, egg, file: first, spot, at: spots, type, card, on, onDone, onClose }: { waiting?: string; frame?: React.RefObject<HTMLElement | null>; egg?: { main: string; blocked?: string | false }; file: Target; spot?: SpotView; at?: DropPlace[]; type: JobType; card: string; on: string; onDone: (place?: string) => void; onClose: () => void }) {
+export default function DisksDrop({ single, frame, waiting, egg, file: first, spot, at: spots, type, card, on, onDone, onClose }: { single?: boolean; waiting?: string; frame?: React.RefObject<HTMLElement | null>; egg?: { main: string; blocked?: string | false }; file: Target; spot?: SpotView; at?: DropPlace[]; type: JobType; card: string; on: string; onDone: (place?: string) => void; onClose: () => void }) {
   const [file, setFile] = useState(first), pcOf = (one: Target) => (spots?.find((s) => s.file === one)?.pc ?? on);
   const [every, setEvery] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,16 +35,19 @@ export default function DisksDrop({ frame, waiting, egg, file: first, spot, at: 
         onDone();
         return;
       }
-      let task = await ask<TaskView>(at(pcOf(file), "/api/disks/drop"), "POST", { id: file.job, place: file.place, name: file.name, every });
+      let task = await ask<TaskView>(at(pcOf(file), "/api/disks/drop"), "POST", { id: file.job, place: file.place, name: file.name, every, ...(single && { single }) });
       while (!task.over) {
         await new Promise((done) => setTimeout(done, POLL));
         task = await ask<TaskView>(at(pcOf(file), `/api/disks/task/${task.id}`));
       }
-      if (!egg) onDone();
+      if (!egg && !single) onDone();
       const [row] = task.rows;
       if (row.state !== "gone") throw new Error(row.why ?? "처리 실패");
       if (egg) onDone(file.place);
-      else if (!left.current) onClose();
+      else {
+        if (single) onDone();
+        if (!left.current) onClose();
+      }
     } catch (e) {
       if (left.current) return;
       setError((e as Error).message);
@@ -54,7 +57,7 @@ export default function DisksDrop({ frame, waiting, egg, file: first, spot, at: 
   const blocked = busy ? "삭제 중" : waiting || egg && (egg.blocked || file.no);
   const content = (
       <div className={styles.ask}>
-        {!egg && <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join("\u2002")}</small></span></div>}
+        {!egg && !single && <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join("\u2002")}</small></span></div>}
         {spots && spots.length > 1 && <fieldset disabled={busy}><legend>삭제할 곳</legend>
           {spots.map((one) => <label key={one.file.place} data-off={!!one.file.no || undefined} title={one.file.no}><input type="radio" name="where" checked={!every && one.file === file} onChange={(e) => { if (one.file.no) return explain(e.currentTarget, one.file.no); setEvery(false); setFile(one.file); }} /><b>{one.name}</b><small>{one.file.no ?? (one.file.bytes === null ? "\u00a0" : bytes(one.file.bytes))}</small></label>)}
           {first.others > 0 && (!egg || spots.every((s) => !s.file.no)) && <label><input type="radio" name="where" checked={every} onChange={() => { setEvery(true); setFile(first); }} /><b>모든 곳에서</b><small>{`저장 위치 ${first.others + 1}곳`}</small></label>}
@@ -66,10 +69,10 @@ export default function DisksDrop({ frame, waiting, egg, file: first, spot, at: 
         <footer><p role="status">{error ? <em>{error}</em> : "\u00a0"}</p><button type="button" {...buttonState(busy && "삭제 중", "busy")} onClick={onClose}>취소</button><button type="button" className={base.primary} {...buttonState(blocked, busy ? "busy" : "unavailable")} onClick={go}><Steady of={["삭제", "삭제 중"]} now={busy ? "삭제 중" : "삭제"} /></button></footer>
       </div>
   );
-  const title = egg ? "백업 파일 삭제?" : "백업 파일 삭제 확인";
+  const title = egg || single ? "백업 파일 삭제?" : "백업 파일 삭제 확인";
   return frame ? (
-    <Bubble frame={frame} confirm={egg && title} onClose={egg && busy ? () => {} : onClose}>
-      <div className={styles.confirm} data-egg={egg ? true : undefined}><strong>{title}</strong>{content}</div>
+    <Bubble frame={frame} at={single ? "" : undefined} confirm={egg || single ? title : undefined} onClose={(egg || single) && busy ? () => {} : onClose}>
+      <div className={styles.confirm} data-egg={egg || single ? true : undefined}><strong>{title}</strong>{content}</div>
     </Bubble>
   ) : <Popup kept title={title} sign="remove" onClose={onClose}>{content}</Popup>;
 }

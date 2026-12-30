@@ -159,7 +159,8 @@ export type DrillRecord = {
   steps: DrillStep[];
 };
 // Before a drill right now: the kept backups there are, and the room one of them would take. exact: measured; else reckoned from the last one or from its size.
-export type DrillReady = { files: { at: string; name: string; size?: number; places: string[] }[]; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
+export type FileSource = { place: string; name: string };
+export type DrillReady = { scoped?: boolean; files: { at: string; name: string; size?: number; places: string[] }[]; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
 
 // Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends. away: it waits for a PC that is not connected.
 export type Copying = { file?: string; kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; away?: boolean; ended?: { good: boolean; text: string; at: string } };

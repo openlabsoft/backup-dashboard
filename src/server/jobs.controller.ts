@@ -255,10 +255,13 @@ export class JobsController {
   @HttpCode(200)
   async download(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     const job = await find(id);
-    const name = text(body.name);
-    const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
+    // A scoped request omits the legacy name so an older PC cannot serve another location.
+    const scoped = body.place !== undefined;
+    const name = text(scoped ? body.main : body.name);
+    const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name &&
+      (!scoped || (e.names ? e.names[text(body.place)] : name) === body.stored));
     if (!entry) throw new Error("없는 백업 파일");
-    const pass = await prepare(job, entry, name);
+    const pass = await prepare(job, entry, name, scoped ? text(body.place) : undefined);
     await update((d) => addAct(d, job, `백업 파일 내려받기 ${name}`));
     return pass;
   }

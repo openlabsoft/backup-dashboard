@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { JobStatus, JobType, JobView } from "@/lib/types";
+import type { FileSource, JobStatus, JobType, JobView } from "@/lib/types";
 import Activity from "./Activity";
 import Add from "./Add";
 import { ask, Unreachable } from "./ask";
@@ -173,7 +173,7 @@ export default function Backups() {
   const [added, setAdded] = useState<string[]>([]); // marked as new until the page is left
   const [popping, setPopping] = useState(""); // the one that is just appearing
 
-  const [notice, setNotice] = useState<{ id: string; file?: string } | null>(null);
+  const [notice, setNotice] = useState<{ id: string; file?: string; source?: FileSource } | null>(null);
   const target = notice && jobs?.find((job) => job.id === notice.id);
 
   // Added without settings: they are filled in from the settings button of the card. A new card goes to the end of the list, which can be out of sight.
@@ -343,7 +343,7 @@ export default function Backups() {
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} />}
       {jobs && view === "drills" && <DrillLog list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 테스트" />}
-      {jobs && view === "files" && <Files management={fileManage} bar={fileBar} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
+      {jobs && view === "files" && <Files management={fileManage} bar={fileBar} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file, source) => setNotice({ id: job.id, file, source })} label="백업 파일" />}
       {jobs && view === "disks" && <Disks management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
@@ -391,7 +391,7 @@ export default function Backups() {
         {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
         <div className={styles.actions}><button type="button" onClick={() => setNotice(null)}>닫기</button></div>
       </Popup>}
-      {notice?.file !== undefined && target && <DrillWindow job={target} list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} pcOf={several ? pcName : undefined} file={notice.file} onWrong={wrong} onClose={() => setNotice(null)} />}
+      {notice?.file !== undefined && target && <DrillWindow job={target} list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} pcOf={several ? pcName : undefined} file={notice.file} source={notice.source} onWrong={wrong} onClose={() => setNotice(null)} />}
       {told && telling.what === "log" && <All job={told} onClose={close} />}
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}
       {told && telling.what === "process" && <Process job={told} onClose={close} />}

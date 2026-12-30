@@ -16,7 +16,7 @@ import { tellDrill } from "./notify";
 import { FIRST_PLACE, only, placesOf } from "./places";
 import { cloudName, fileOf } from "./steps";
 import { addAct, dataDir, read, readHistory, shared, update } from "./store";
-import type { Drilled, DrillReady, DrillRecord, DrillStep, DrillStepId, Job, RunState } from "./types";
+import type { FileSource, Drilled, DrillReady, DrillRecord, DrillStep, DrillStepId, Job, RunState } from "./types";
 import { drillOf } from "./validate";
 import { readZip, sizeInZip, walk } from "./zip";
 
@@ -34,7 +34,7 @@ class SkipTest extends Error {}
 type Now = { id: string; run: Run; record: DrillRecord; asked: boolean; why?: string; ended: Promise<void> };
 let now: Now | undefined;
 let line: Promise<unknown> = Promise.resolve();
-type Pick = { at?: string }; // which kept backup, by when it was made; else the newest one
+type Pick = { at?: string; source?: FileSource }; // which kept backup, by when it was made; else the newest one
 const removing = new Set<string>();
 const starting = new Map<string, Promise<void>>();
 export function checkDrillRemoval(id: string) {
@@ -51,9 +51,9 @@ export const waitingDrills = () => [...asked.keys()];
 export const drilling = () => !!now;
 // Those that wait, to go on after an update: what a person asked for, and those whose day had come.
 const lined = new Set<string>();
-export const drillsLeft = () => [...lined].map((id) => ({ id, ...(asked.has(id) && { at: asked.get(id)!.at ?? "", by: asked.get(id)!.by }) }));
-export function drillAgain(id: string, at?: string) {
-  if (at !== undefined) asked.set(id, { ...(at && { at }), by: actor() });
+export const drillsLeft = () => [...lined].map((id) => ({ id, ...(asked.has(id) && { at: asked.get(id)!.at ?? "", by: asked.get(id)!.by, source: asked.get(id)!.source }) }));
+export function drillAgain(id: string, at?: string, source?: FileSource) {
+  if (at !== undefined) asked.set(id, { ...(at && { at }), source, by: actor() });
   drillLater(id, at !== undefined);
 }
 
@@ -134,7 +134,7 @@ async function newest(job: Job, pick: Pick) {
     if (!name && !(entry.ok && !entry.gone && entry.names)) continue;
     for (const place of places) {
       const called = entry.names ? entry.names[place.id] : name;
-      if (!called) continue;
+      if (!called || (pick.source && (place.id !== pick.source.place || called !== pick.source.name))) continue;
       check();
       const found = await locate(only(job, place), called);
       if (!found && !now!.asked) continue;
@@ -315,7 +315,7 @@ function drillLater(id: string, only = false) { // only: not when it was called 
 }
 
 // What a drill could be held with, newest first. A kept backup is in the log until it is deleted; how many are kept at each place is known from the list.
-async function kept(job: Job) {
+async function kept(job: Job, pick: Pick) {
   if (job.draft) throw new Error("설정 필요");
   if (job.method === "sync") throw new Error("동기화 백업에는 복원 테스트 없음");
   const places = placesOf(job), many = new Map(places.map((p) => [p.id, 0]));
@@ -327,7 +327,12 @@ async function kept(job: Job) {
     seen.add(name);
     const at = places.filter((p) => (e.names ? e.names[p.id] : true) && many.get(p.id)! < job.keep).map((p) => p.id);
     for (const id of at) many.set(id, many.get(id)! + 1);
-    if (at.length) files.push({ at: e.at, name, size: e.size, places: at });
+    if (pick.source) {
+      const { place, name: stored } = pick.source;
+      if (pick.at === e.at && at.includes(place) && (e.names ? e.names[place] : name) === stored) {
+        files.push({ at: e.at, name: stored, size: e.size, places: [place] });
+      }
+    } else if (at.length) files.push({ at: e.at, name, size: e.size, places: at });
   }
   return { files };
 }
@@ -336,11 +341,11 @@ async function kept(job: Job) {
 export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
-  const dir = homeOf(job), { files } = await kept(job);
+  const dir = homeOf(job), { files } = await kept(job, pick);
   const file = files.find((f) => f.at === pick.at) ?? files[0];
   if (!file) return { files, dir, problem: "테스트할 백업 파일 없음" };
   const place = (await inTurn(job)).find((p) => file.places.includes(p.id));
-  const ready: DrillReady = { files, file: file.at, place: place?.id, dir };
+  const ready: DrillReady = { files, file: file.at, place: place?.id, dir, ...(pick.source && { scoped: true }) };
   try { drillOf({ drillDir: dir }, job); } catch (e) { return { ...ready, problem: (e as Error).message }; }
   if (!place) return { ...ready, problem: "백업 파일이 저장 위치에 없음" };
   let up = dir;
@@ -376,7 +381,7 @@ async function requestDrill(id: string, pick: Pick) {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (now?.id === id || asked.has(id)) throw new Error("이미 테스트 중이거나 차례를 기다리는 중");
   drillOf({ drillDir: homeOf(job) }, job); // the usual folder too must not lie around the original or the backups
-  const { files } = await kept(job), file = pick.at ? files.find((f) => f.at === pick.at) : files[0];
+  const { files } = await kept(job, pick), file = pick.at ? files.find((f) => f.at === pick.at) : files[0];
   if (!file) throw new Error("테스트할 백업 파일 없음");
   await update((d) => {
     const mine = d.jobs.find((j) => j.id === id);

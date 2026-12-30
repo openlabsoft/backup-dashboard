@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
 import { cloudName } from "@/lib/steps";
-import type { DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, PcView } from "@/lib/types";
+import type { FileSource, DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, PcView } from "@/lib/types";
 import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import Arrow from "./Arrow";
@@ -124,12 +124,17 @@ const titled = (job: JobView, id?: string) => { const p = placesOf(job).find((on
 const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 복원 테스트 없음" : job.draft ? "설정 필요" : !job.lastSuccess ? "백업 파일 없음" : "");
 
 const bubbleReason = (text: string) => text === "PC와 연결이 끊김" ? "지금 연결되지 않음" : restoreText(text);
-const readyOf = (pc: string | undefined, id: string, file = "") => ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${new URLSearchParams({ at: file })}`));
+const readyOf = async (pc: string | undefined, id: string, file = "", source?: FileSource) => {
+  const query = new URLSearchParams({ at: file, ...(source && { place: source.place, stored: source.name }) });
+  const ready = await ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${query}`));
+  if (source && !ready.scoped && !ready.problem) return { ...ready, problem: "프로그램 버전업 필요" };
+  return ready;
+};
 // Why it cannot begin. One whose room is only reckoned may: it is looked at again on the way.
 const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(problem ?? "") || (exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
-function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onNow, onStop }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void> }) {
+function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onPick, onNow, onStop }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string }) => Promise<void>; onStop: () => Promise<void> }) {
   const [file, setFile] = useState(first);
   const [loaded, setReady] = useState<DrillReady | null>(null);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState("");
@@ -147,9 +152,9 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   useEffect(() => {
     if (!id || why || !idle) return;
     let left = false;
-    readyOf(pc, id, file).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: restoreText(e.message) }); });
+    readyOf(pc, id, file, source).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: restoreText(e.message) }); });
     return () => { left = true; };
-  }, [id, pc, why, idle, file]);
+  }, [id, pc, why, idle, file, source]);
   const ready = why ? null : loaded;
   const known = idle ? ready : null, where = live?.where ?? done?.where ?? (job && ready?.place ? titled(job, ready.place) : "");
   const share = live ? Math.min(99, Math.floor(live.share * 100)) : 0;
@@ -165,9 +170,9 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   const word = live ? "테스트 중단" : waits ? "대기 취소" : done ? "다시 테스트" : "테스트 시작";
   // At once. Only when it cannot be, the button says why.
   const start = async () => {
-    const last = records[0]?.id ?? "", hinder = hinders(known ?? await readyOf(pc, id!, file));
+    const last = records[0]?.id ?? "", hinder = hinders(known ?? await readyOf(pc, id!, file, source));
     if (hinder) { if (button.current) explain(button.current, bubbleReason(hinder)); return; }
-    await onNow({ at: file || undefined });
+    await onNow({ at: file || undefined, ...(source && { place: source.place, stored: source.name }) });
     setBefore(last);
   };
   const press = () => {
@@ -203,7 +208,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
               explain(e.currentTarget, fileReason);
             }
           }}
-          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}><option value="">{why ? NONE : "최신 백업"}</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join("\u2002")}</option>)}</select></label>
+          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}>{!source && <option value="">{why ? NONE : "최신 백업"}</option>}{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join("\u2002")}</option>)}</select></label>
         <div><small>저장 위치</small><p>{where || NONE}</p></div>
       </div>
       <div className={styles.body}>
@@ -517,7 +522,7 @@ function Summary({ records, loaded }: { records: Rec[]; loaded: boolean }) {
 }
 
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
-export default function DrillLog({ list, jobs, pcOf, label, file, own }: { file?: string; own?: OwnTest; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
+export default function DrillLog({ list, jobs, pcOf, label, file, source, own }: { file?: string; source?: FileSource; own?: OwnTest; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
   const { records, waits, left, loaded, again, current, sources, discard } = useRecords(list, jobs);
   useEffect(() => own?.look(records), [own, records]);
   const history = useRef<HTMLOListElement>(null);
@@ -583,7 +588,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file, own }: { file?
   };
   const pick = (change: () => void) => { change(); setRows(ROWS); };
 
-  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begun={begun.id === stage?.id ? begun.last : undefined} first={file} pcOf={pcOf} records={(stage && byJob.get(jobKey(stage))) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} />;
+  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begun={begun.id === stage?.id ? begun.last : undefined} first={file} source={source} pcOf={pcOf} records={(stage && byJob.get(jobKey(stage))) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} />;
   // A file selected in the backup files tab keeps its drill in that window.
   if (file !== undefined) return <section className={styles.drills} aria-label={label} aria-busy={!loaded}>{panel}</section>;
 

@@ -6,7 +6,7 @@ import { logs, OURS } from "./pretend-state";
 import { buttonState, explain, explainText } from "./explain";
 import { tr } from "@/i18n";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
-import type { JobView, LogEntry } from "@/lib/types";
+import type { FileSource, JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
 import { type Form, formAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
@@ -118,7 +118,7 @@ export async function openPath(button: HTMLButtonElement, value: string, job: Jo
   report(button, result.text);
 }
 
-export async function download(button: HTMLButtonElement, job: JobView, name: string, showProgress = true) {
+export async function download(button: HTMLButtonElement, job: JobView, name: string, showProgress = true, source?: FileSource) {
   if (button.ariaBusy === "true") return report(button, "내려받는 중");
   button.ariaBusy = "true";
   if (showProgress) report(button, "내려받기 준비 중");
@@ -126,7 +126,7 @@ export async function download(button: HTMLButtonElement, job: JobView, name: st
   const frame = document.createElement("iframe");
   frame.hidden = true;
   try {
-    const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
+    const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", source ? { main: name, place: source.place, stored: source.name } : { name });
     if (!pass) throw new Error("내려받기 실패");
     const url = `/api/jobs/download/${pass}`;
     frame.src = via(job.pc, url);

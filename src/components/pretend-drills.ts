@@ -137,7 +137,8 @@ export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): u
   if (what === "ready") {
     const entry = pick(job, new URLSearchParams(query).get("at") ?? undefined), files = keptOf(job).map((e) => ({ at: e.at, name: fileOf(e.message)!, size: e.size, places: [FIRST_PLACE] }));
     if (!entry) return { files, dir: HOME, problem: "테스트할 백업 파일 없음" } satisfies DrillReady;
-    const ready: DrillReady = { files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
+    const scoped = new URLSearchParams(query).has("place");
+    const ready: DrillReady = { scoped, files: scoped ? files.filter((f) => f.at === entry.at) : files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
     return isLost(job) ? { ...ready, problem: lostText(job) } : { ...ready, packed: entry.size, need: needOf(job, entry), exact: !job.drive };
   }
   if (what === "remove") { stopDrill(id, "복원 테스트 제거로 중단"); change(id, { drill: undefined, drillRemoved: true }); }

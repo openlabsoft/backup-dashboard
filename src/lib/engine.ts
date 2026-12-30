@@ -440,7 +440,7 @@ export async function startScheduler() {
     for (const [id, entry] of cut) await report(id, entry);
   }
   for (const { id, auto, trial, by = "" } of again) if ((await read()).jobs.some((j) => j.id === id)) await as(by, async () => { if (trial) tryOut(id); else await start(id, auto); }).catch((e) => console.error("did not go on after the update", id, e));
-  for (const { id, at, by = "" } of resume?.drills ?? []) as(by, () => drillAgain(id, at));
+  for (const { id, at, source, by = "" } of resume?.drills ?? []) as(by, () => drillAgain(id, at, source));
   scheduleDrills(jobs, state);
   if (resume) await update((d) => { delete d.resume; });
   void tidyFailed(ran).catch((e) => console.error("unfinished backups not tidied", e));

@@ -628,17 +628,17 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
 }
 
 // Deletes one backup at one place, or with `every` at all of its places. Also the newest one: what stays is for the user to say.
-export async function drop(id: string, place: string, name: string, every: boolean) {
+export async function drop(id: string, place: string, name: string, every: boolean, single = false) {
   if (place.startsWith(GUEST)) return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => { row.bytes = await dropGuest(place); row.state = "gone"; });
   if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
   return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
-    row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, every));
+    row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, single ? false : every, false, undefined, single));
     row.state = "gone";
   });
 }
 
 // `held`: by a move, which has the backup for itself already.
-async function dropAt(id: string, at: string, name: string, every: boolean, held = false, before?: (job: Job) => Promise<void>): Promise<number> {
+async function dropAt(id: string, at: string, name: string, every: boolean, held = false, before?: (job: Job) => Promise<void>, protectLast = false): Promise<number> {
   const job = (await read()).jobs.find((j) => j.id === id), place = job && placesOf(job).find((p) => p.id === at);
   if (!place || job.method === "sync") throw new Error("없는 백업 파일");
   if (!held) notCopying(id);
@@ -647,6 +647,7 @@ async function dropAt(id: string, at: string, name: string, every: boolean, held
   // As it is called in the log, where it goes by its name at the first place that got it.
   const entry = log.find((e) => e.ok && !e.gone && nameAt(e, at) === name && fileOf(e.message)), main = entry && fileOf(entry.message)!;
   if (!main || !found[placesOf(job).findIndex((p) => p.id === at)].kept.some((k) => !k.sync && k.name === name)) throw new Error("없는 백업 파일");
+  if (protectLast && isLast(job, log, found, at, name)) throw new Error("마지막 성공 백업은 삭제 불가");
   const others = besides(job, log, found, at, name);
   if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
   const bytes = await verify(job, place, name, log);
