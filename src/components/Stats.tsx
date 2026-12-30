@@ -273,12 +273,12 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
             {UNITS.map(([id, name]) => <button key={id} type="button" aria-pressed={unit === id} onClick={() => turn(id)}>{name}</button>)}
           </div>
           <div className={`${period.move} ${styles.move}`}>
-            <button type="button" aria-label="이전 기간" title="이전 기간" data-edge={earliest || undefined} onClick={(e) => earliest ? explain(e.currentTarget, logs ? "이전 기간 기록 없음" : "기록 조회 중") : go(away + 1)}>‹</button>
+            <button type="button" aria-label="이전 기간" title={earliest ? undefined : "이전 기간"} onClick={(e) => earliest ? explain(e.currentTarget, "기록 없음") : go(away + 1)}>‹</button>
             <button type="button" title={away ? latest : undefined} onClick={(e) => away ? go(0) : explain(e.currentTarget, "최신 기간 표시 중")}>
               <span>{labels[0]} – </span><span>{labels[many - 1]}</span>
               {away > 0 && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-4" /></svg>}
             </button>
-            <button type="button" aria-label="다음 기간" title="다음 기간" data-edge={!away || undefined} onClick={(e) => away ? go(away - 1) : explain(e.currentTarget, "최신 기간 표시 중")}>›</button>
+            <button type="button" aria-label="다음 기간" title={away ? "다음 기간" : undefined} onClick={(e) => away ? go(away - 1) : explain(e.currentTarget, "기록 없음")}>›</button>
           </div>
         </header>
         <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span, i) => <i key={span.from}>{labels[i]}</i>)}</div>

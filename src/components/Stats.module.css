@@ -18,8 +18,6 @@
 .stats .move button:nth-child(2) { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 0.28em; width: 292px; padding-inline: 22px; white-space: normal; }
 .move button span { white-space: nowrap; }
 .move button svg { position: absolute; inset-inline-end: 5px; top: 50%; transform: translateY(-50%); color: var(--accent-strong); }
-.stats .move button[data-edge] { opacity: 0.42; }
-.stats .move button[data-edge]:is(:focus-visible, :hover) { opacity: 0.75; }
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); font-variant-numeric: tabular-nums; }
 .tiles > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; min-width: 0; padding: 14px 16px; background: var(--solid); overflow-wrap: anywhere; }
 .tiles dt { align-self: end; color: var(--soft); font-size: 0.82rem; font-weight: 600; line-height: 1.35; }
