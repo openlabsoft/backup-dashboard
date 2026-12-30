@@ -28,12 +28,26 @@
 .whose dd { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .bad { color: var(--failed); font-weight: 600; overflow-wrap: anywhere; }
 .ways { display: grid; gap: 8px; }
-.logs .ways label { display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 6px 15px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); cursor: pointer; }
-.logs .ways label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
+.logs .ways > :is(label, .last) { display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 6px 15px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); cursor: pointer; }
+.logs .ways > :is(label, .last):has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
 .logs .ways input[type="radio"] { flex: none; width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: var(--accent); }
 .ways :is(small, span) { display: flex; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 0.86rem; font-weight: 500; }
 .ways span { white-space: nowrap; }
 .logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.clear[data-removal] { gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.clear[data-removal] .bad { min-height: 1.6em; text-align: end; }
+.logs .ways .last { cursor: default; }
+.logs .last label { display: flex; flex: 1; align-items: center; gap: 11px; cursor: pointer; }
+.last small { min-height: 1.6em; color: var(--failed); }
+.logs .last input[aria-invalid="true"] { border-color: var(--failed); }
+@media (max-width: 500px) {
+  .logs .ways > .last { flex-direction: column; align-items: stretch; gap: 4px; }
+  .last > div { margin-inline-start: 28px; }
+  .clear[data-removal] .sums { grid-template-columns: 1fr 1fr; row-gap: 0; }
+  .clear[data-removal] .sums div { display: contents; }
+  .clear[data-removal] .sums b { grid-row: 2; }
+  .clear[data-removal] .sums span { grid-column: 1 / -1; white-space: normal; min-height: 3.2em; }
+}
 .share { height: 12px; border-radius: 99px; background: var(--failed); overflow: hidden; }
 .share i { display: block; height: 100%; background: var(--accent); }
 .sums { display: grid; grid-template-columns: 1fr auto; gap: 10px; }

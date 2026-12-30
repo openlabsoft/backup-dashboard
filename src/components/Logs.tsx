@@ -122,6 +122,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
   const mine: Reach = { rows: rows.filter((r) => reach.some((p) => p.id === r.on)), pcs: reach, out, several };
+  const removal = useEach(mine, again, () => setClearing(false));
   const kept = [...new Set(reach.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
   return (
@@ -148,13 +149,13 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         <span>보관<b>{offline ? "—" : !done ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
         <div>
           <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
-          <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setClearing(true)}><Sign of="remove" />기록 지우기</button>
+          <button type="button" aria-haspopup="dialog" disabled={!rows.length && (!done || !reach.length)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
       <Lines key={JSON.stringify([off, place, card, day, bad, word])} items={items} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
       {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
-      {clearing && <Clear of={mine} again={again} onClose={() => setClearing(false)} />}
+      {clearing && <Clear of={mine} removal={removal} onClose={() => setClearing(false)} />}
     </section>
   );
 }
@@ -343,7 +344,7 @@ function useEach({ pcs, several }: Reach, again: () => void, onClose: () => void
     if (bad.length) setWrong(bad.join(" · "));
     else onClose();
   };
-  return { busy, wrong, go };
+  return { busy, wrong, go, reset: () => setWrong("") };
 }
 
 const Whose = ({ of: { pcs, out, several } }: { of: Reach }) => several && (
@@ -354,34 +355,67 @@ const Whose = ({ of: { pcs, out, several } }: { of: Reach }) => several && (
 );
 
 // Once, and only when it is pressed. How many that are is said before.
-function Clear({ of, again, onClose }: { of: Reach; again: () => void; onClose: () => void }) {
+function Clear({ of, removal, onClose }: { of: Reach; removal: ReturnType<typeof useEach>; onClose: () => void }) {
   const { rows } = of;
   const [way, setWay] = useState<"year" | "last" | "all">("year");
   const [count, setCount] = useState(String(FIRST));
   const [now] = useState(Date.now);
-  const { busy, wrong, go } = useEach(of, again, onClose);
+  const { busy, wrong, go } = removal;
+  const [notice, setNotice] = useState<"count" | "none" | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const hint = useId();
+  const choose = (next: typeof way) => {
+    setWay(next);
+    setNotice(null);
+    removal.reset();
+  };
   const n = wholeNumber(count), good = way !== "last" || n !== null;
   // Those of the very same moment as the last one that stays do too.
   const before = !good ? 0 : way === "all" ? now : way === "year" ? yearsAgo(1, now) : rows.length > n! ? Date.parse(rows[n! - 1].rec.at) : 0;
   const gone = rows.filter((r) => isGone(r.rec, before, now));
   const share = rows.length ? gone.length / rows.length : 0;
+  const clear = () => {
+    if (busy) return;
+    if (!good) {
+      setNotice("count");
+      field.current?.focus();
+      return;
+    }
+    if (!gone.length) {
+      setNotice("none");
+      return;
+    }
+    setNotice(null);
+    void go("POST", "/api/logs/clear", { before: new Date(before).toISOString() });
+  };
   return (
     <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
-      <div className={styles.clear}>
+      <div className={styles.clear} data-removal>
         <Whose of={of} />
         <div className={styles.ways} role="radiogroup" aria-label="기록 지우기">
-          <label><input type="radio" name="way" disabled={busy} checked={way === "year"} onChange={() => setWay("year")} /><b>최근 1년만 남기기</b><small>{`${dayOf(new Date(yearsAgo(1, now)).toISOString())}부터`}</small></label>
-          <label><input type="radio" name="way" disabled={busy} checked={way === "last"} onChange={() => setWay("last")} /><b>최근 몇 개만 남기기</b><span><input type="number" min={1} disabled={busy} aria-label="남길 개수" value={count} onFocus={() => setWay("last")} onChange={(e) => setCount(e.target.value)} />개 남김</span></label>
-          <label><input type="radio" name="way" disabled={busy} checked={way === "all"} onChange={() => setWay("all")} /><b>모두 지우기</b></label>
+          <label><input type="radio" name="way" disabled={busy} checked={way === "year"} onChange={() => choose("year")} /><b>최근 1년만 남기기</b><small>{`${dayOf(new Date(yearsAgo(1, now)).toISOString())}부터`}</small></label>
+          <div className={styles.last}>
+            <label><input type="radio" name="way" disabled={busy} checked={way === "last"} onChange={() => choose("last")} /><b>최근 몇 개만 남기기</b></label>
+            <div>
+              <span><input ref={field} type="number" min={1} disabled={busy} aria-label="남길 개수" aria-invalid={notice === "count"} aria-describedby={hint}
+                value={count} onFocus={() => { if (way !== "last") choose("last"); }}
+                onChange={(e) => { choose("last"); setCount(e.target.value); }} />개 남김</span>
+              <small id={hint} role="alert">{notice === "count" && "1 이상의 정수"}</small>
+            </div>
+          </div>
+          <label><input type="radio" name="way" disabled={busy} checked={way === "all"} onChange={() => choose("all")} /><b>모두 지우기</b></label>
         </div>
         <div className={styles.share} aria-hidden="true"><i style={{ width: `${(1 - share) * 100}%` }} /></div>
         <div className={styles.sums}>
           <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
           <div data-gone><small>지워질 기록</small><b>{many(gone.length)}</b><span>{gone.length ? `${dayOf(gone.at(-1)!.rec.at)} ~ ${dayOf(gone[0].rec.at)}` : "\u00a0"}</span></div>
         </div>
-        <ul><li>백업 파일은 지우지 않음</li><li>백업과 복원 훈련 기록은 이 탭에서만 없앰. 다른 화면의 숫자는 그대로</li><li>골라 보기와 상관없이 대상의 모든 주제에 적용</li><li>되돌릴 수 없음. 지운 개수는 기록 한 줄로 남음</li></ul>
-        {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
-        <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={form.danger} disabled={busy || !gone.length} onClick={() => void go("POST", "/api/logs/clear", { before: new Date(before).toISOString() })}>{busy ? "지우는 중" : `${many(gone.length)} 지우기`}</button></div>
+        <ul><li>백업 파일은 그대로</li><li>되돌릴 수 없음</li></ul>
+        <p className={styles.bad} role="alert">{wrong || (notice === "none" && !gone.length && "지울 기록 없음")}</p>
+        <div className={styles.act}>
+          <button type="button" disabled={busy} onClick={onClose}>취소</button>
+          <button type="button" className={form.danger} disabled={busy} aria-busy={busy} onClick={clear}>지우기</button>
+        </div>
       </div>
     </Popup>
   );
