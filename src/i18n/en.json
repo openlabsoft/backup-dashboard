@@ -518,6 +518,7 @@
  "취소 {0}번": "{0} cancelled",
  "{0} 백업 기록": "Backup history of {0}",
  "최근 백업 ({0})": "Recent ({0})",
+ "오늘 백업 있음": "Backed up today",
  "최근 백업": "Recent backups",
  "복사 → {0} 칸": "Copy → {0}",
  "{0} 남음 / {1}": "{0} free of {1}",

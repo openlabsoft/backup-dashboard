@@ -4,7 +4,6 @@
 /* Twice as wide as its box, with the same colours twice: after one half it looks as at the start, so there is no seam and no jump. */
 .fill { position: absolute; z-index: -1; inset: -1px; border-radius: 99px; overflow: hidden; pointer-events: none; animation: come 0.4s both; }
 .fill::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 200%; background: linear-gradient(90deg, var(--flow-1), var(--flow-2) 30%, var(--flow-3) 62%, var(--flow-1)) 0 0 / 50% 100%; animation: flow 7s linear infinite; will-change: transform; }
-.wide { inset: -5px -9px; padding: 3px; border-radius: 16px; }
 .box { inset: 0; border-radius: inherit; }
 @keyframes turn { to { rotate: 1turn; } }
 @keyframes flow { from { transform: translateX(-50%); } }

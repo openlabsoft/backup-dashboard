@@ -4,8 +4,7 @@ import styles from "./Ring.module.css";
 // Soft colours that flow through the inside of what it is in.
 export const Flow = () => <i className={`${styles.fill} ${styles.box}`} aria-hidden="true" />;
 
-// The same with a light that goes round the edge. `edge`: only that light.
-export default function Ring({ wide, edge }: { wide?: boolean; edge?: boolean }) {
-  const size = wide ? styles.wide : "";
-  return <>{!edge && <i className={`${styles.fill} ${size}`} aria-hidden="true" />}<i className={`${styles.ring} ${size}`} aria-hidden="true" /></>;
+// The same with a light that goes round the edge.
+export default function Ring() {
+  return <><i className={styles.fill} aria-hidden="true" /><i className={styles.ring} aria-hidden="true" /></>;
 }

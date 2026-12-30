@@ -91,7 +91,6 @@
 .tune[data-press] { cursor: pointer; }
 .tune > b, .tune > i[data-room] { grid-area: 1 / 1; font: inherit; white-space: nowrap; }
 .tune > i[data-room]::before { content: attr(data-room); visibility: hidden; }
-.runs > b { justify-self: center; }
 /* Only while it is marked: see now-and-then.ts. */
 .tune span { display: inline-block; animation: none, none; animation-duration: 1s, 4.1s; animation-timing-function: ease-in-out; animation-delay: calc(var(--i) * 0.11s), calc(var(--i) * 0.13s); }
 .tune[data-tune] span { animation-name: tune, none; }
@@ -210,8 +209,9 @@
 @keyframes blink { 50% { opacity: 1; } }
 /* What belongs to the whole page, together like the buttons of a card. */
 .pushed { display: flex; align-items: center; gap: 10px; flex: none; }
-.main .pushed .past { font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
+.main .pushed .past { position: relative; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
 .pushed .past svg { width: 17px; height: 17px; }
+.past i { position: absolute; inset: -7px -6px auto auto; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 2px var(--solid); font-size: 0.7rem; font-style: normal; font-weight: 800; }
 .main .bar { display: inline-flex; gap: 0; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 11px; background: var(--solid); box-shadow: 0 1px 3px rgb(8 40 34 / 0.08); overflow: hidden; }
 .main .bar .bin { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 0; background: none; color: var(--accent-strong); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
 html:not(:lang(ko)) .main .bar .bin { padding: 7px 8px; font-size: 0.78rem; white-space: nowrap; }
