@@ -19,7 +19,7 @@ function when(value: string, now: Date) {
   return language === "ko" ? `${stamp}에 끊김` : stamp;
 }
 
-export default memo(function Connections({ list }: { list: PcView[] }) {
+export default memo(function Connections({ list, cut }: { list: PcView[]; cut?: (id: string) => React.ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const next = new Date();
@@ -28,13 +28,14 @@ export default memo(function Connections({ list }: { list: PcView[] }) {
   }, [now]);
   const ordered = useMemo(() => [...list.filter((p) => !p.online), ...list.filter((p) => p.online)], [list]);
   return (
-    <section className={styles.connections}>
+    <section className={styles.connections} data-manage={!!cut || undefined}>
       <h2>PC 연결</h2>
       <Rows items={ordered} keyOf={keyOf}>{({ id, name, online, disconnectedAt }) => (
         <li key={id}>
           <b><span data-keep>{name}</span>{!id && <span>(이 PC)</span>}</b>
           <span className={styles.state} data-online={online}>{online ? "연결됨" : "연결 끊김"}</span>
           <span className={styles.when}>{!online && disconnectedAt && when(disconnectedAt, now)}</span>
+          {id && cut?.(id)}
         </li>
       )}</Rows>
     </section>

@@ -1,5 +1,8 @@
 .connections { margin-bottom: var(--apart); padding-inline: 18px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
-.connections h2 { margin: 0; padding-block: 14px 11px; font-size: 1.05rem; font-weight: 750; }
+.connections.connections h2 { margin: 0; padding-block: 14px 11px; font-size: 1.05rem; font-weight: 750; }
+.connections[data-manage] { margin-bottom: 0; border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
+.connections[data-manage] li { grid-template-columns: minmax(0, 1fr) minmax(8rem, 18%) minmax(0, 30%) 7rem; }
+.connections[data-manage] li button { justify-self: end; padding: 5px 9px; font-size: .82rem; }
 .connections ul { margin: 0; padding: 0; list-style: none; }
 .connections li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, 20%) minmax(0, 39%); align-items: center; gap: 12px; min-height: 40px; padding-block: 6px; border-top: 1px solid var(--line); font-size: .9rem; line-height: 1.35; }
 .connections b { display: flex; gap: .35em; min-width: 0; font-weight: 650; }
@@ -14,6 +17,13 @@
   .connections li { grid-template-columns: minmax(0, 1fr) 5.8rem minmax(0, 26%); gap: 5px; font-size: .77rem; }
   .connections:lang(ko) li { grid-template-columns: minmax(0, 1fr) 4.25rem minmax(0, 39%); }
   .connections:lang(de) li { grid-template-columns: minmax(0, 1fr) 4.6rem minmax(0, 27%); }
+  .connections[data-manage] li { grid-template-columns: minmax(0, 1fr) 6rem 5.3rem; row-gap: 0; }
+  .connections[data-manage]:lang(ko) li { grid-template-columns: minmax(0, 1fr) 4.8rem 4.5rem; }
+  .connections[data-manage] .when:not(:empty) { grid-area: 2 / 1 / 3 / 3; text-align: start; }
+  .connections[data-manage] .when:empty { display: none; }
+  .connections[data-manage] li button { grid-area: 1 / 3 / 2 / 4; padding-inline: 5px; font-size: .75rem; }
+  .connections[data-manage] .when:not(:empty) + button { grid-row: 1 / 3; }
+  .connections[data-manage] b { flex-wrap: wrap; gap: 0 .35em; }
   .connections b span + span { font-size: .7rem; }
   .state, .when { font-size: .72rem; }
   .state { gap: 4px; }

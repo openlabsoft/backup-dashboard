@@ -15,7 +15,7 @@ import list from "./ListBar.module.css";
 import { may, me } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
-import Popup from "./Popup";
+import Connections from "./Connections";
 import Steady from "./Steady";
 
 const VIEW = "backup-pc-view";
@@ -23,7 +23,7 @@ const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
 // In the order they are shown, each with its picture. Those that belong together stand in one part.
 const PARTS = [
-  [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["connections", "PC 연결", "pc"]],
+  [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["connections", "여러 PC 관리", "pc"]],
   [["month", "월별 계획", "month"], ["drills", "복원 훈련", "restore"]],
   [["files", "백업 파일", "egg"], ["disks", "디스크 관리", "disk"]],
   [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
@@ -47,17 +47,17 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
 }
 
 // Which of them there are: the log only for who may do everything.
-export const canView = (id: View, dev: boolean, several: boolean) => (id !== "connections" || several) && (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
+export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
 
 // Above the backups. A PC that is looked after says from where.
 // news: the tabs with something new; full: the disks and clouds without enough room, one line for each.
-export function Tabs({ pcs: { bosses, list }, view, dev, onView, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
+export function Tabs({ pcs: { bosses }, view, dev, onView, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
   useWaves(news, full.length > 0);
-  const short: Partial<Record<View, string>> | undefined = language === "de" ? SHORT : language === "en" ? { connections: "PCs" } : undefined;
+  const short = language === "de" ? SHORT : undefined;
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev, list.length > 1))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
-      {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
+      {(view !== "connections" || !may("admin")) && bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );
 }
@@ -174,11 +174,9 @@ function Firewall() {
 
 // Gives out the text that connects another PC, and takes in the one of another PC. A PC can do both.
 export default function Pcs({ pcs }: { pcs: PcsView }) {
-  const [open, setOpen] = useState(false);
   const [said, setSaid] = useState<{ at: "give" | "take" | "list"; text: string; good: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState("");
-  const others = pcs.list.filter((p) => p.id);
   async function run(at: "give" | "take" | "list", work: () => Promise<string>) {
     setSaid(null);
     setBusy(true);
@@ -201,35 +199,26 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
   const drop = (url: string, at: "list" | "take") => void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; });
   const note = (at: string) => <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.at === at ? said.text : "\u00a0"}</p>;
   const cut = (url: string, at: "list" | "take") => <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => drop(url, at)}>연결 끊기</button>;
+  if (!may("admin")) return <Connections list={pcs.list} />;
   return (
-    <>
-      <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="pc" />여러 PC 관리</button>
-      {open && (
-        <Popup wide title="여러 PC 관리" sign="pc" onClose={() => { setOpen(false); setSaid(null); setText(""); }}>
-          <div className={styles.stack}>
-          <div className={styles.group}>
-            <h3>본부 (다른 PC 관리)</h3>
-            <Firewall />
-            <div className={look.act}><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
-            {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
-            <section className={look.linked} aria-label="연결된 PC">
-              <h4><Sign of="link" />연결된 PC<span>{others.length ? `${others.length}대` : "\u00a0"}</span></h4>
-              <ul>{others.map((p) => <li key={p.id}><Sign of="pc" /><b title={p.name}>{p.name}</b><State online={p.online} /><span>{p.version !== null ? `버전 ${p.version}` : "\u00a0"}</span>{cut(`/api/pcs/${p.id}`, "list")}</li>)}</ul>
-            </section>
-            {said?.at === "list" && note("list")}
-          </div>
-          <div className={styles.group}>
-            <h3>일꾼 (본부 연결)</h3>
-            <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
-            {note("take")}
-            <section className={look.linked} aria-label="연결된 본부">
-              <h4><Sign of="link" />연결된 본부<span>{pcs.bosses.length ? `${pcs.bosses.length}대` : "\u00a0"}</span></h4>
-              <ul>{pcs.bosses.map((b) => <li key={b.id}><Sign of="pc" /><b title={b.name}>{b.name}</b><State online={b.online} /><span />{cut(`/api/pcs/join/${b.id}`, "take")}</li>)}</ul>
-            </section>
-          </div>
-          </div>
-        </Popup>
-      )}
-    </>
+    <div className={`${styles.stack} ${styles.form} ${look.management}`}>
+      <Connections list={pcs.list} cut={(id) => cut(`/api/pcs/${id}`, "list")} />
+      {said?.at === "list" && note("list")}
+      <div className={styles.group}>
+        <h3>본부 (다른 PC 관리)</h3>
+        <Firewall />
+        <div className={look.act}><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
+        {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
+      </div>
+      <div className={styles.group}>
+        <h3>일꾼 (본부 연결)</h3>
+        <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
+        {note("take")}
+        <section className={look.linked} aria-label="연결된 본부">
+          <h4><Sign of="link" />연결된 본부</h4>
+          <ul>{pcs.bosses.map((b) => <li key={b.id}><Sign of="pc" /><b title={b.name}>{b.name}</b><State online={b.online} /><span />{cut(`/api/pcs/join/${b.id}`, "take")}</li>)}</ul>
+        </section>
+      </div>
+    </div>
   );
 }

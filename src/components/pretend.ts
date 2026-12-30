@@ -141,6 +141,12 @@ function aboutPc(id: string, url: string, method: string, body?: unknown): unkno
 // What the page asks about them is answered here. Undefined: it is about something real. Whatever names one of them never leaves the page, also when it is gone or nothing here knows what to say.
 export function answer(url: string, method: string, body?: unknown): { answer: unknown } | { error: string } | undefined {
   try {
+    const removed = method === "DELETE" && /^\/api\/pcs\/(virtual-pc-\d+)$/.exec(url)?.[1];
+    if (removed) {
+      for (const { id, pc } of now.jobs) if (pc === removed) { plan.delete(id); logs.delete(id); forgetDrill(id); }
+      set({ pcs: now.pcs.filter((p) => p.id !== removed), jobs: now.jobs.filter((j) => j.pc !== removed) });
+      return { answer: { ok: true } };
+    }
     const [, pc, rest] = /^\/api\/pc\/(virtual-pc-\d+)(\/.*)$/.exec(url) ?? [];
     const [, id, what = ""] = /\/api\/jobs\/(virtual-\d+)(\/[^?]*)?/.exec(url) ?? [];
     if (id) return { answer: aboutJob(id, what, method, body) };
