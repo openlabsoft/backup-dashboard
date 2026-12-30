@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import type { CardView, DisksView, KeptView, PlaceView, SpotView } from "@/lib/disks";
 import { FIXED } from "@/lib/fixed";
+import { STORE_PLACE } from "@/lib/places";
 import type { JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
@@ -65,7 +66,7 @@ function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
   return (
     <li className={styles.file}>
       <span className={styles.name}><b title={file.name}>{file.name}</b>
-        <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">마지막 성공</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
+        <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">가장 최근</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
       </span>
       <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
       {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} title={file.no} disabled={!!file.no || file.state === "looks"} onClick={onDrop}><Sign of="remove" />삭제</button>}
@@ -126,7 +127,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
           ))}
         </ul>
       )}
-      {drop && <DisksDrop file={drop} spot={spot} type={view.cards.find((c) => c.id === drop.job)!.type} card={nameAt(drop.job)} on={on} onDone={onDone} onClose={() => setDrop(null)} />}
+      {drop && <DisksDrop file={drop} copies={view.kept?.filter((k) => k.job === drop.job && k.at === drop.at && k.place.startsWith(STORE_PLACE)).length} spot={spot} type={view.cards.find((c) => c.id === drop.job)!.type} card={nameAt(drop.job)} on={on} onDone={onDone} onClose={() => setDrop(null)} />}
     </article>
   );
 });

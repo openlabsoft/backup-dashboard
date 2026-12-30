@@ -7,7 +7,6 @@ import { diskOf, freeOf, isBusy, isLost, keptOf, MAKES, now, type Pc, sumOf, wit
 
 // The disks and backup files that are only drawn: looked at and deleted as on the page for the real ones, see disks.ts. A file here is a line in the log of a card. There is no other one.
 const TURN = [60, 350]; // ms for a file: at least, at most
-const LAST = "마지막 성공 백업은 삭제 불가";
 const WHOLE = 4000; // ms for all of them, when there are many
 
 export function disksView(pc: Pc): DisksView {
@@ -15,7 +14,7 @@ export function disksView(pc: Pc): DisksView {
   const lost = new Set(jobs.filter(isLost).map((j) => j.depot?.id));
   return {
     checkedDepots: depotsOf(pc, jobs).flatMap(({ id }) => (lost.has(id) ? [] : id)),
-    kept: jobs.flatMap((j) => copiesOf(j).flatMap(({ store, place, files }) => files.map((e) => ({ depot: store.depot!.id, spot: COPIES, job: j.id, place, name: fileOf(e.message)!, at: e.at, bytes: e.size ?? 0, state: "ok" as const, last: false, others: 0 })))).concat(jobs.filter((j) => !isLost(j)).flatMap((j) => { const { result, file } = j.drilled ?? {}; return keptOf(j).map((e, i) => { const name = fileOf(e.message)!; return { depot: j.depot!.id, spot: diskOf(j), job: j.id, place: FIRST_PLACE, name, at: e.at, bytes: e.size ?? 0, state: "ok" as const, last: !i, others: 0, ...(file === name && { drill: result }), ...(!i && { no: LAST }) }; }); })),
+    kept: jobs.flatMap((j) => copiesOf(j).flatMap(({ store, place, files }) => files.map((e) => ({ depot: store.depot!.id, spot: COPIES, job: j.id, place, name: fileOf(e.message)!, at: e.at, bytes: e.size ?? 0, state: "ok" as const, last: false, others: 0 })))).concat(jobs.filter((j) => !isLost(j)).flatMap((j) => { const { result, file } = j.drilled ?? {}; return keptOf(j).map((e, i) => { const name = fileOf(e.message)!; return { depot: j.depot!.id, spot: diskOf(j), job: j.id, place: FIRST_PLACE, name, at: e.at, bytes: e.size ?? 0, state: "ok" as const, last: !i, others: 0, ...(file === name && { drill: result }) }; }); })),
     spots: pc.disks.map((d) => ({ id: d.id, name: d.name, ...(d.cloud && { cloud: d.cloud }), about: "가상", total: d.total, free: freeOf(d, jobs), days: null })),
     cards: jobs.map((j) => {
       const kept = keptOf(j), room = j.rooms?.[FIRST_PLACE], lost = isLost(j);
@@ -34,7 +33,7 @@ export function removeFile(id: string, name: string) {
   removeKept(job, name);
 }
 
-// Whether it may be deleted on this page, where the newest one always stays.
+// What it takes, when it is there and can be deleted now.
 function look({ job: id, name, place }: Row) {
   const job = now.jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
@@ -46,7 +45,6 @@ function look({ job: id, name, place }: Row) {
   }
   const kept = keptOf(job), i = kept.findIndex((e) => fileOf(e.message) === name);
   if (i < 0) throw new Error("없는 백업 파일");
-  if (!i) throw new Error(LAST);
   return kept[i].size ?? 0;
 }
 

@@ -36,7 +36,7 @@ export type CardView = { id: string; name: string; type: JobType; keep: number; 
 type FileView = { job: string; name: string; at: string; places: { id: string; bytes: number | null }[]; last: boolean }; // last: the newest one at some place, which stays
 export type OtherView = { what: "temp" | "drill"; job: string; spot: string; at: string; bytes: number | null; short: 0 | 1 | 2; more: number };
 // One backup file or folder at one place. state: ok when it is as the log says; other: something in it is not as the backup left it; unknown: that cannot be told; looks: it is being looked at. None for a folder that is kept equal.
-// others: at how many other places the same backup is. no: why it cannot be deleted here.
+// last: the newest one of its card. others: at how many other places the same backup is. no: why it cannot be deleted here.
 export type KeptView = { depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; drill?: "ok" | "failed" | "skipped"; no?: string };
 type State = "ok" | "other" | "unknown" | "looks";
 export type DisksView = { checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: never[]; others: OtherView[] }; // files: nothing any more, but a page of an older version on another PC still goes through it
@@ -230,7 +230,7 @@ export async function view(open = false): Promise<DisksView> {
         const entry = k.sync ? undefined : madeBy(log, place, k.name) ?? (place.startsWith(STORE) ? log.findLast((e) => e.ok && (fileOf(e.message) === k.name || Object.values(e.names ?? {}).includes(k.name))) : undefined);
         const state = k.sync ? undefined : stateOf(k, open), elsewhere = place.startsWith(STORE) ? [] : besides(job, log, found, place, k.name), last = !place.startsWith(STORE) && isLast(job, log, found, place, k.name);
         const drill = drills.find((d) => d.job === job.id && d.file === k.name && d.place === place && d.result !== "stopped")?.result;
-        const no = k.sync ? "동기화 백업은 삭제 불가" : trashed ? "휴지통에 있는 백업 카드의 파일은 삭제 불가" : state === "unknown" || !entry ? "백업 기록으로 확인할 수 없어 삭제 불가" : state === "other" ? "백업할 때와 내용이 달라 삭제 불가" : last && !elsewhere.length ? "마지막 성공 백업은 삭제 불가" : undefined;
+        const no = k.sync ? "동기화 백업은 삭제 불가" : trashed ? "휴지통에 있는 백업 카드의 파일은 삭제 불가" : state === "unknown" || !entry ? "백업 기록으로 확인할 수 없어 삭제 불가" : state === "other" ? "백업할 때와 내용이 달라 삭제 불가" : undefined;
         kept.push({ ...(depot && { depot }), spot, job: job.id, place, name: k.name, ...(entry && { at: entry.at }), bytes: k.bytes, state, last, others: elsewhere.length, ...(drill && drill !== "stopped" && { drill }), ...(no && { no }) });
       }
     };
@@ -537,7 +537,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
   });
 }
 
-// Deletes one backup at one place, or with `every` at all of its places. The newest one only goes where the same is somewhere else, and is all right there.
+// Deletes one backup at one place, or with `every` at all of its places. Also the newest one: what stays is for the user to say.
 export async function drop(id: string, place: string, name: string, every: boolean) {
   if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
   return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
@@ -556,16 +556,8 @@ async function dropAt(id: string, at: string, name: string, every: boolean): Pro
   const entry = log.find((e) => e.ok && !e.gone && nameAt(e, at) === name && fileOf(e.message)), main = entry && fileOf(entry.message)!;
   if (!main || !found[placesOf(job).findIndex((p) => p.id === at)].kept.some((k) => !k.sync && k.name === name)) throw new Error("없는 백업 파일");
   const others = besides(job, log, found, at, name);
-  if (every || !others.length) {
-    if (isLast(job, log, found, at, name)) throw new Error("마지막 성공 백업은 삭제 불가");
-    if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
-  }
+  if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
   const bytes = await verify(job, place, name, log);
-  if (isLast(job, log, found, at, name)) {
-    let good = false;
-    for (const other of others) good ||= await verify(job, placesOf(job).find((p) => p.id === other.id)!, other.name, log).then((n) => n > 0, () => false);
-    if (!good) throw new Error("다른 곳의 같은 백업을 확인하지 못함. 마지막 성공 백업은 삭제 불가");
-  }
   // Only at this place: the entry in the log stays as long as the backup is somewhere.
   if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`);
   else await removeFile(id, { ...entry, names: { [at]: name } }, name);

@@ -153,9 +153,9 @@
 - **Drills of other PCs:** records and **Drill now** on the managing PC. Both PCs need a version with this function
 - **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days. A disk that runs low says so across the top of its box, with how much more is needed
 - **Backup files on the disks:** their number for each disk and cloud account. Unfolded: name, date, size and state of every file, also of those in copy stores
-- **State of a file:** OK, last success, differs from what was backed up, not known, result of the restore drill. Checked when the list is unfolded, and again after 6 hours
-- **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete
-- **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash. The last successful backup can be deleted at one location only while the same backup is in order at another
+- **State of a file:** OK, newest, differs from what was backed up, not known, result of the restore drill. Checked when the list is unfolded, and again after 6 hours
+- **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete. The newest backup can be deleted as well, and the window says whether the same backup is somewhere else
+- **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash.
 - **Daily report:** one day on one sheet, yesterday at first, with a choice of the day a backup began. Successes, failures, runs, size, time and the least room left, compared with the day before
 - **To check, in the daily report:** failed backups with the reason, backups that cannot run now, PCs that are away, backups less than half as big as the one before, low room, failed restore drills
 - **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore drills, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
