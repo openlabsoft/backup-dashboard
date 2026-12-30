@@ -10,7 +10,7 @@ import { exe } from "./me";
 import styles from "./Backups.module.css";
 
 // How the test of the saved settings of one backup went; of: the settings that were tested.
-export type Checked = { of: string; problems: string[] | null }; // null: still testing
+export type Checked = { of: string; problems: string[] | null; unreadable?: string[] }; // null: still testing
 
 // The saved settings that can be tested. Empty ones are left out.
 function settings(job: JobView): { text: string; use: CheckUse; value: string; place?: string }[] {
@@ -61,11 +61,13 @@ async function test(id: string, now: string, onChecked: Tell, onAgain?: () => vo
   asked.set(id, now);
   const [list] = JSON.parse(now) as [ReturnType<typeof settings>];
   const had = wrongs.has(id);
-  const tell = (problems: string[]) => { if (problems.length) wrongs.add(id); else wrongs.delete(id); if (had || problems.length) onChecked({ [id]: { of: now, problems } }); };
+  const unreadable: string[] = [];
+  const tell = (problems: string[]) => { if (problems.length) wrongs.add(id); else wrongs.delete(id); if (had || problems.length) onChecked({ [id]: { of: now, problems, unreadable } }); };
   if (!list.length) return tell([]);
   if (had) onChecked({ [id]: { of: now, problems: null } });
   const found = await Promise.all(list.map(async ({ text, use, value, place }) => {
     const { good, text: said } = await check({ value, use, job: id, place, clientId: use === "client" ? value : undefined });
+    if (!good && use === "drive" && place) unreadable.push(place);
     return good ? [] : [`${text}: ${said}`];
   }));
   if (asked.get(id) !== now) return;

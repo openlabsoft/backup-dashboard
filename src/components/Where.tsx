@@ -1,13 +1,15 @@
 import Tip from "./Tip";
 import { block } from "./explain";
 import { useEffect, useState } from "react";
+import { tr } from "@/i18n";
 import { type Place as Spot, placesOf, titleOf } from "@/lib/places";
 import { isAway } from "@/lib/held";
 import { alsoOf, cloudName, needsTemp } from "@/lib/steps";
-import type { JobView, Saved, StoreView } from "@/lib/types";
+import type { Drive, JobView, Saved, StoreView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { ask } from "./ask";
 import { copy } from "./copy";
+import { useWay } from "./folder-names";
 import { Kept } from "./Eggs";
 import { Sign } from "./Icon";
 import { CopyTo } from "./Copies";
@@ -21,8 +23,16 @@ import Steady from "./Steady";
 
 export type Place = "source" | "temp" | "save" | "store";
 
+function DrivePath({ job, drive }: { job: JobView; drive: Drive }) {
+  const way = useWay(job.id, drive.folder, drive);
+  const path = way && job.status !== "disconnected" && drive.connection === "ok"
+    ? [...(way.mine ? [tr("내 드라이브")] : []), ...way.names].join(" / ")
+    : "";
+  return <span data-keep title={path || drive.folder}>{path || drive.folder}</span>;
+}
+
 // Where a backup comes from and where it goes, a line for each, with buttons to open it and to copy its address.
-export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: Place, at: string) => void }) {
+export default function Where({ job, onOpen, unreadable }: { job: JobView; unreadable?: string[]; onOpen: (which: Place, at: string) => void }) {
   const [done, setDone] = useState<{ of: string; good: boolean } | null>(null);
   useEffect(() => {
     if (!done) return;
@@ -50,7 +60,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
       {lines.map(({ of, key = of, label, at, cloud, left, web, went, room, place }) => (
         <div key={key}>
           <dt>{place ? <Label name={label} own={job.called?.[place.id] ?? ""} about="저장 위치 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { place: place.id, called }) : undefined} /> : label}{place && (cloud || at) && <b>{cloud || "폴더"}</b>}{place?.depot?.id && <b>{/^백업 저장소 \d+$/.test(place.depot.name ?? "") ? `공용 ${place.depot.name}` : `공용 백업 저장소 ${place.depot.name ?? ""}`}</b>}</dt>
-          <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <Tip as="small" head={left.join(", ")}>제외할 폴더 {left.length}개</Tip>}{went && <Tip as="small" className={went.ok ? styles.ok : styles.failed} head={went.message || (went.ok ? "저장 완료" : "저장 실패")}>{went.ok ? "저장 완료" : "저장 실패"}</Tip>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
+          <dd className={at ? undefined : styles.none}><div className={styles.address}>{web && place?.drive && !place.drive.s3 && !unreadable?.includes(key) ? <DrivePath job={job} drive={place.drive} /> : <span data-keep title={at}>{at || "\u00a0"}</span>}{!!left?.length && <Tip as="small" head={left.join(", ")}>제외할 폴더 {left.length}개</Tip>}{went && <Tip as="small" className={went.ok ? styles.ok : styles.failed} head={went.message || (went.ok ? "저장 완료" : "저장 실패")}>{went.ok ? "저장 완료" : "저장 실패"}</Tip>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
           {at && (
             <div className={styles.set}>
               {of === "save" && web ? <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>
