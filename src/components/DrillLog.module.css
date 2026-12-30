@@ -166,6 +166,10 @@
 .list h3 button svg { width: 15px; height: 15px; }
 .confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .confirm strong { margin-inline-end: 8px; }
+.report { width: min(320px, calc(100vw - 60px)); font-size: .87rem; color: var(--ink); }
+.report > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.report > div:last-child { line-height: 1.6rem; max-height: min(9.6rem, 45dvh); overflow: auto; overscroll-behavior: contain; }
+.report span { display: block; color: var(--soft); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
 .drills .confirm button:last-child { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .drills .list h3 button:hover, .drills .confirm button:hover { box-shadow: inset 0 0 0 2px var(--accent-strong); }
 .rec { box-shadow: inset 4px 0 0 var(--c); }

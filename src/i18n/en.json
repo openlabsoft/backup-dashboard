@@ -1,5 +1,9 @@
 {
  "{0}개 삭제?": "Delete {0}?",
+ "{0}개 삭제": "{0} deleted",
+ "삭제 안 됨 (연결 안 됨):": "Not deleted (offline):",
+ "삭제 안 됨 (버전업 필요):": "Not deleted (update required):",
+ "삭제 안 됨 ({0}):": "Not deleted ({0}):",
  "테스트 기록 삭제": "Delete test records",
  "테스트 기록 {0}개 삭제됨": "Test records deleted: {0}",
  "테스트 기록 없음": "No test history",

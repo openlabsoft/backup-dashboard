@@ -1,5 +1,5 @@
 import { log, warn } from "./log";
-import { forgetTests, syncTests } from "./test-hub";
+import { forgetTests } from "./test-hub";
 import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -137,7 +137,6 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello, from: strin
   });
   log(`the PC "${name}" is connected, from ${from}`);
   way.say({ ok: os.hostname(), watch: watched, parts: PARTS });
-  void syncTests(id, through);
   stir(id);
   return id;
 }
@@ -285,7 +284,6 @@ export async function forget(id: string, tell = true) {
     const found = d.pcs?.list.find((p) => p.id === id);
     if (!found) throw new Error("없는 PC");
     d.pcs!.list = d.pcs!.list.filter((p) => p !== found);
-    if (d.testCuts) d.testCuts = d.testCuts.filter((c) => c.pc !== id);
     if (tell && !lines.has(id)) d.pcs!.gone = [...(d.pcs!.gone ?? []), id].slice(-200);
     addAct(d, null, `${found.name} PC 연결 끊음`, "off");
   });

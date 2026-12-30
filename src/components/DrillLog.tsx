@@ -390,33 +390,52 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
   const button = useRef<HTMLButtonElement>(null);
   const [asked, setAsked] = useState<{ key: string; count: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<{ gone: number; groups: Map<string, string[]> } | null>(null);
   const counts = new Map<string, number>();
   for (const r of found) counts.set(r.pc, (counts.get(r.pc) ?? 0) + 1);
-  const parts = list.filter(({ id }) => !id.startsWith(OURS)).map(({ id }) =>
-    ({ pc: id, count: counts.get(id) ?? 0, revision: sources.get(id)?.revision }));
-  const virtual = found.filter((r) => r.pc.startsWith(OURS)).map((r) => r.id);
-  const count = found.length - virtual.length;
-  const key = JSON.stringify([card, result, parts, virtual]);
+  const parts = list.filter(({ id }) => !id.startsWith(OURS) && counts.has(id)).map(({ id }) =>
+    ({ pc: id, count: counts.get(id)!, revision: sources.get(id)?.revision }));
+  const virtual = found.filter((r) => r.pc.startsWith(OURS));
+  const key = JSON.stringify([card, result, parts, virtual.map((r) => r.id)]);
   const reason = busy ? "삭제 중" : !may("delete") ? "삭제 권한 없음" : !loaded ? "불러오는 중"
     : !found.length ? "테스트 기록 없음"
-    : (parts.reduce((sum, p) => sum + p.count, 0) !== count || (asked && asked.key !== key)) && "삭제 대상 확인 불가";
+    : (parts.reduce((sum, p) => sum + p.count, virtual.length) !== found.length || (asked && asked.key !== key)) && "삭제 대상 확인 불가";
   const close = () => { if (!busy) setAsked(null); };
   const clear = async () => {
     if (reason || !asked) return;
     setBusy(true);
     try {
-      if (count) {
-        const answer = await ask<{ gone: number }>("/api/drills/selection", "DELETE", { card, result, parts });
-        if (answer?.gone !== count) throw new Error("삭제 대상 확인 불가");
+      const answer = parts.length ? await ask<{ gone: number; failed: { pc: string; reason: string }[] }>("/api/drills/selection", "DELETE", { card, result, parts }) : { gone: 0, failed: [] };
+      const failed = new Map(answer.failed.map(({ pc, reason }) => [pc, reason]));
+      for (const { id, online } of list) {
+        if (!online && !counts.has(id)) failed.set(id, "연결 안 됨");
+        if (id.startsWith(OURS) && !online) failed.set(id, "연결 안 됨");
       }
-      hideVirtualTests(virtual);
+      const removed = found.filter((r) => !failed.has(r.pc));
+      const ids = virtual.filter((r) => !failed.has(r.pc)).map((r) => r.id);
+      if (removed.length !== answer.gone + ids.length) throw new Error("삭제 대상 확인 불가");
+      hideVirtualTests(ids);
+      const groups = new Map<string, string[]>();
+      for (const { id, name } of list) {
+        const problem = failed.get(id);
+        if (!problem) continue;
+        const names = groups.get(problem) ?? [];
+        names.push(name || "이 PC");
+        groups.set(problem, names);
+      }
       const finish = () => {
         setBusy(false);
         setAsked(null);
-        done(new Set(found.map((r) => JSON.stringify([r.pc, r.id]))));
+        if (removed.length) done(new Set(removed.map((r) => JSON.stringify([r.pc, r.id]))));
+        if (groups.size) setReport({ gone: removed.length, groups });
+        else requestAnimationFrame(() => { if (button.current) explain(button.current, `${n(removed.length)}개 삭제`); });
       };
-      if (rows.current) slide(rows.current, false, finish);
-      else finish();
+      if (rows.current && removed.length === found.length) slide(rows.current, false, finish);
+      else {
+        const fading = [...(rows.current?.children ?? [])].filter((_, i) => found[i] && !failed.has(found[i].pc));
+        if (!still() && fading.length) await Promise.allSettled(fading.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], how).finished));
+        finish();
+      }
     } catch (e) {
       setBusy(false);
       setAsked(null);
@@ -424,7 +443,17 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
     }
   };
   return <>
-    <button type="button" ref={button} aria-haspopup="dialog" aria-expanded={!!asked} {...block(reason, busy)} onClick={() => setAsked({ key, count: found.length })}><Sign of="remove" />테스트 기록 삭제</button>
+    <button type="button" ref={button} aria-haspopup="dialog" aria-expanded={!!asked || !!report} {...block(reason, busy)} onClick={() => setAsked({ key, count: found.length })}><Sign of="remove" />테스트 기록 삭제</button>
+    {report && <Bubble frame={button} at="" confirm="테스트 기록 삭제" onClose={() => setReport(null)}>
+      <div className={styles.report}>
+        <div><strong>{`${n(report.gone)}개 삭제`}</strong><button type="button" onClick={() => setReport(null)}>닫기</button></div>
+        <div tabIndex={0}>{[...report.groups].map(([problem, names]) =>
+          <div key={problem}>
+            <strong>{`삭제 안 됨 (${problem}):`}</strong>
+            {names.map((name, i) => <span key={i} data-keep>{name}</span>)}
+          </div>)}</div>
+      </div>
+    </Bubble>}
     {asked && <Bubble frame={button} at="" confirm="테스트 기록 삭제" onClose={close}>
       <div className={styles.confirm}>
         <strong>{`${n(asked.count)}개 삭제?`}</strong>

@@ -16,7 +16,7 @@ const lines = (text: string) => text.split("\n").flatMap((line) => { try { const
 // Newest first.
 export const readDrills = async () => lines(await fs.readFile(file, "utf8").catch(missing)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 // The log tab, file checks and cleanup still need the original entries.
-export async function history(removed: string[] = []) {
+async function history(removed: string[] = []) {
   const gone = new Set(removed);
   const records = (await readDrills()).filter((r) => !gone.has(r.id));
   const revision = createHash("sha256").update(JSON.stringify(records.map((r) => r.id))).digest("hex");
@@ -28,39 +28,18 @@ export async function drillPage(from: number, tests = false) {
   return { records: records.slice(from, from + PAGE), more: records.length > from + PAGE, revision };
 }
 
-export type TestCut = { pc: string; card: string; result: string; until: number; pending?: boolean };
-export function validFilter(card: unknown, result: unknown) {
-  return typeof card === "string" && typeof result === "string" && ["", "ok", "failed", "skipped", "stopped"].includes(result);
-}
-export const matchesTest = (r: DrillRecord, { card, result }: Pick<TestCut, "card" | "result">) =>
-  (!card || r.job === card) && (!result || r.result === result);
-// The recorded date is the start. A test still running at deletion must survive.
-export const covered = (r: DrillRecord, cuts: TestCut[]) =>
-  cuts.some((cut) => matchesTest(r, cut) && Date.parse(r.at) + (r.durationMs || 0) <= cut.until);
-
-// A retry is harmless, even after new tests have completed on this PC.
-export function applyCuts(cuts: TestCut[]) {
-  if (!Array.isArray(cuts) || !cuts.length || cuts.some((c) => !c || !validFilter(c.card, c.result) || !Number.isSafeInteger(c.until) || c.until <= 0)) throw new Error("삭제 대상 확인 불가");
-  return update(async (data) => {
-    const active = await markedDrill();
-    const ids = (await history(data.removedTests)).records.filter((r) => r.id !== active?.id && covered(r, cuts)).map((r) => r.id);
-    if (ids.length) (data.removedTests ??= []).push(...ids);
-    return { gone: ids.length };
-  });
-}
-
-export function clearTests(body: Record<string, unknown>) {
+export function clearTests(body: Record<string, unknown>, record = true) {
   return update(async (data) => {
     const { card, result, count, revision } = body ?? {};
     const invalid = "삭제 대상 확인 불가";
-    if (!validFilter(card, result)) throw new Error(invalid);
+    if (typeof card !== "string" || typeof result !== "string" || !["", "ok", "failed", "skipped", "stopped"].includes(result)) throw new Error(invalid);
     const current = await history(data.removedTests);
     if (revision !== current.revision) throw new Error(invalid);
     const active = await markedDrill();
     const ids = current.records.filter((r) => (!card || r.job === card) && (!result || r.result === result)).map((r) => r.id);
     if (!ids.length || ids.length !== count || new Set(ids).size !== count || ids.some((id) => !id || id === active?.id)) throw new Error(invalid);
     data.removedTests = [...(data.removedTests ?? []), ...ids];
-    addAct(data, null, `테스트 기록 ${ids.length}개 삭제됨`, "did", undefined, { kind: "drill" });
+    if (record) addAct(data, null, `테스트 기록 ${ids.length}개 삭제됨`, "did", undefined, { kind: "drill" });
     return { gone: ids.length };
   });
 }

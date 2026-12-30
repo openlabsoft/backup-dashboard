@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from "@ne
 import { drillNow, drillReady, leftDrills, removeDrill, stopDrillNow, waitingDrills } from "../lib/drill";
 import { through } from "../lib/pcs";
 import { clearSelection, remoteTests } from "../lib/test-hub";
-import { applyCuts, clearTests, drillPage, type TestCut } from "../lib/drill-log";
+import { clearTests, drillPage } from "../lib/drill-log";
 
 // The restore drills there were, and one right now. Looking needs the level "view", deletion "delete", the rest "edit", see needs() in login.ts.
 @Controller("api/drills")
@@ -23,12 +23,6 @@ export class DrillsController {
   @HttpCode(200)
   selection(@Body() body: Record<string, unknown> = {}) {
     return clearSelection(body, through);
-  }
-
-  @Delete("until")
-  @HttpCode(200)
-  until(@Body() body: { cuts: TestCut[] }) {
-    return applyCuts(body.cuts);
   }
 
   @Delete()
