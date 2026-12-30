@@ -3,7 +3,7 @@ import { FIXED } from "@/lib/fixed";
 import type { JobView, UpdateView, VersionView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
-import { buttonState } from "./explain";
+import { buttonState, statusProps } from "./explain";
 import { percentOf, useClock } from "./Going";
 import { nameOf } from "./kinds";
 import { may } from "./me";
@@ -114,12 +114,11 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
     <div ref={frame} className={styles.version}>
       {/* While it is updated the button stays as it is, only with a wheel on it, so that nothing around it moves. */}
       {updating || ((seen.behind > 0 || booked) && may("admin"))
-          ? <button className={updating ? styles.turning : booked ? look.booked : styles.newer} {...buttonState(updating && "버전업 중", "busy")} data-button-state={updating || booked || waits.length ? "busy" : undefined} aria-label={updating ? "버전업 중" : undefined} aria-expanded={open} title={updating ? undefined : booked ? "예약 취소" : seen.commits.join("\n")} onClick={press}>
+          ? <button className={updating ? styles.turning : booked ? look.booked : styles.newer} {...(updating ? buttonState("버전업 중", "busy") : statusProps(booked ? "버전업 예약됨" : waits[0]?.what, "busy"))} aria-label={updating ? "버전업 중" : undefined} aria-expanded={open} title={updating ? undefined : booked ? "예약 취소" : seen.commits.join("\n")} onClick={press}>
             <span className={look.both}>
               <span data-now={!booked}>버전업 ({seen.behind})</span>
               <span data-now={booked}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" /></svg>버전업 예약됨</span>
             </span>
-            {!updating && !booked && waits.length > 0 && <i className={look.dot} role="img" aria-label={waits[0].what} />}
           </button>
           : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전 확인" {...buttonState(note === "확인 중" && note, "busy")} onClick={checkNow}><span>버전 {seen.number ?? "모름"}</span><span className={seen.error ? styles.off : styles.ok}>{seen.error ? "오류" : "최신"}</span></button>}
       {open && booked && <Bubble frame={frame} below onClose={() => setOpen(false)}>

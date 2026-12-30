@@ -184,6 +184,8 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
 
 /* The inset stroke also works on borderless buttons without changing their size. */
 :root, [data-theme] {
+  --busy-dot: light-dark(#087537, #66f298);
+  --unavailable-dot: light-dark(#c01822, #ff726e);
   --busy-fill: light-dark(#daf6e2, #194632);
   --busy-edge: light-dark(#358153, #79ce96);
   --busy-ink: light-dark(#103e24, #e0ffea);
@@ -192,17 +194,20 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
   --unavailable-ink: light-dark(#463500, #fff5be);
 }
 button[data-button-state="busy"], [data-guard="busy"] button {
+  --state-dot: var(--busy-dot);
   --state-fill: var(--busy-fill);
   --state-edge: var(--busy-edge);
   --state-ink: var(--busy-ink);
 }
 button[data-button-state="unavailable"], [data-guard="unavailable"] button {
+  --state-dot: var(--unavailable-dot);
   --state-fill: var(--unavailable-fill);
   --state-edge: var(--unavailable-edge);
   --state-ink: var(--unavailable-ink);
 }
 button[data-button-state], [data-guard] button {
-  background: var(--state-fill) !important;
+  /* Paint inside the corner, leaving layout, icons and spinner pseudo-elements alone. */
+  background: radial-gradient(circle at right 7px top 6px, var(--state-dot) 3px, transparent 3.7px) var(--state-fill) !important;
   color: var(--state-ink) !important;
   border-color: transparent !important;
   box-shadow: inset 0 0 0 1px var(--state-edge) !important;
