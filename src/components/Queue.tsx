@@ -12,6 +12,7 @@ import Drills from "./Drills";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
+import { type State, type Turn, turns } from "./turns";
 import { useShuffle } from "./shuffle";
 import Steady from "./Steady";
 
@@ -20,28 +21,6 @@ const LIST = 30; // days in the popup
 const FEW = 4; // pictures in a small box
 const BRIEF = "backup-queue-brief";
 const FIT = 3; // backups in a box of the line
-
-type State = "running" | "queued" | "next";
-type Turn = { job: JobView; at: number; state: State };
-
-// When a backup will be until then. How those before it ended is told in the line of what is done alone. The first time comes from the program, the ones after it from the settings.
-function turns(job: JobView, now: number, until: number): Turn[] {
-  if (job.draft) return [];
-  const all: Turn[] = [];
-  const busy = job.status === "running" || job.status === "queued";
-  if (busy) all.push({ job, at: now, state: job.status === "running" ? "running" : "queued" });
-  if (!job.enabled || !job.next) return all;
-  const first = Date.parse(job.next);
-  if (!busy || first > now) all.push({ job, at: Math.max(first, now), state: "next" });
-  const [hour, minute] = (job.time ?? "").split(":").map(Number);
-  for (let n = 1; ; n++) {
-    const day = new Date(first);
-    day.setDate(day.getDate() + n);
-    if (job.time) day.setHours(hour, minute, 0, 0);
-    if (day.getTime() > until) return all;
-    if (day.getTime() > now && (job.weekdays?.length ? job.weekdays.includes(day.getDay()) : n % Math.max(1, job.days) === 0)) all.push({ job, at: day.getTime(), state: "next" });
-  }
-}
 
 const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" }); // today and tomorrow in every language
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

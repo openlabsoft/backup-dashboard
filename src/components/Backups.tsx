@@ -19,6 +19,7 @@ import Machine from "./Machine";
 import { at, may, visit } from "./me";
 import Pcs, { Board, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
 import look from "./Pcs.module.css";
+import Month from "./Month";
 import { morph } from "./morph";
 import Popup from "./Popup";
 import Preferences from "./Preferences";
@@ -61,7 +62,7 @@ export default function Backups() {
   }
   const several = pcs.list.length > 1;
   const [chosen, setView] = useView();
-  const view = several ? chosen : "all";
+  const view = !several && chosen === "board" ? "all" : chosen;
   const [which, setWhich] = useWhich();
   const one = pcs.list.some((p) => p.id === which.one) ? which.one : null; // null: all of them
   const shown = (id = "") => !several || (one === null ? !which.off.includes(id) : id === one);
@@ -245,16 +246,17 @@ export default function Backups() {
       {may("admin") && <Stay />}
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} onView={(next) => morph(() => setView(next))} />
-      {several && view === "all" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
+      {several && view !== "board" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
-      {jobs && view !== "board" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={(job) => {
+      {jobs && view === "month" && <Month jobs={jobs.filter((j) => !leaving.includes(j.id) && shown(j.pc))} pcOf={several ? pcName : undefined} onShow={(job) => { setView("all"); setTimeout(() => showCard(job.id), 100); }} />}
+      {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={(job) => {
         const go = () => showCard(job.id);
         if (shown(job.pc)) return go();
         setWhich({ one: null, off: which.off.filter((id) => id !== (job.pc ?? "")) });
         setTimeout(go, 100);
       }} />}
-      {jobs?.length === 0 && !several && <p className={styles.empty}>등록된 백업 없음</p>}
+      {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
       {pcs.list.map((one) => { const seen = view === "all" && shown(one.id); return (
       <Fragment key={one.id}>

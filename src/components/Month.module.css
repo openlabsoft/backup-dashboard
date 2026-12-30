@@ -1,0 +1,54 @@
+/* A month like in a calendar. Every day has room for the same number of backups, so nothing moves from month to month. */
+.month { margin-bottom: 20px; border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); box-shadow: var(--lift); overflow: hidden; }
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
+.band h2 { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+.move { display: flex; gap: 5px; }
+.month .move button { display: grid; place-items: center; min-width: 34px; height: 32px; padding: 0 11px; background: var(--solid); font-size: 0.84rem; line-height: 1; }
+.month .move button:is(:first-child, :last-child) { padding: 0 0 3px; font-size: 1.3rem; }
+.band ul { display: flex; gap: 16px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: 0.86rem; }
+.band li { display: flex; align-items: center; gap: 6px; }
+.band li b { min-width: 2.2em; font-variant-numeric: tabular-nums; }
+.band li i { width: 15px; height: 15px; border: 1.5px solid var(--accent); border-radius: 5px; }
+.band li .ok { background: var(--accent); }
+.band li .failed { border-color: var(--failed); background: var(--failed); }
+.band li .next { background: var(--solid); }
+
+.names, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.names { padding: 7px 0; color: var(--soft); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.names [data-day="0"], .day[data-day="0"] p { color: var(--failed); }
+.days { gap: 1px; border-top: 1px solid var(--line); background: var(--line); }
+.day { display: flex; flex-direction: column; gap: 3px; min-width: 0; height: calc(35px + var(--fit) * 27px); padding: 4px 5px; background: var(--solid); }
+.day p { height: 24px; margin: 0; text-align: center; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.day p b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; font-weight: 700; }
+.day[data-today] { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
+.day[data-today] p b { background: var(--accent); color: var(--on-accent); }
+.day[data-other] { background: color-mix(in srgb, var(--wash) 9%, var(--solid)); }
+.day[data-other] > * { opacity: 0.55; }
+
+/* Done is filled with the colour of its kind, what is to come has only its edge. */
+.month .one { --tone: var(--own, var(--accent)); display: flex; flex: none; align-items: center; gap: 5px; width: 100%; min-width: 0; height: 24px; padding: 0 6px; border: 1.5px solid var(--tone); border-radius: 7px; background: var(--tone); color: var(--solid); font-size: 0.75rem; font-weight: 600; line-height: 1; text-align: start; }
+.month .one.one:hover:enabled { background: color-mix(in srgb, var(--tone) 84%, var(--ink)); }
+.one i { display: grid; flex: none; }
+.one svg { width: 13px; height: 13px; }
+.one time { flex: none; font-variant-numeric: tabular-nums; }
+.one span { flex: 1; min-width: 0; padding-block: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.one em { flex: none; font-style: normal; font-weight: 800; }
+.month .one.failed { --tone: var(--failed); }
+.month .one.next { border-color: color-mix(in srgb, var(--tone) 55%, var(--solid)); background: var(--solid); color: var(--ink); }
+.month .one.next :is(i, time) { color: var(--tone); }
+.month .one.one.next:hover:enabled { background: color-mix(in srgb, var(--tone) 12%, var(--solid)); }
+.month .one:is(.running, .queued) { --tone: var(--accent); color: var(--on-accent); }
+.month .one.queued { opacity: 0.7; }
+.month .rest { width: 100%; height: 24px; padding: 0 6px; border-radius: 7px; background: none; color: var(--soft); font-size: 0.75rem; text-align: start; }
+.month .rest:hover { background: var(--tint); }
+
+.whole { width: min(320px, calc(100vw - 60px)); }
+.whole h3 { display: flex; justify-content: space-between; margin-bottom: 9px; font-size: 0.95rem; }
+.whole h3 small { color: var(--soft); }
+.whole > div { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; }
+.month .whole .one { height: 32px; font-size: 0.84rem; }
+@media (max-width: 860px) {
+  .names, .days { grid-template-columns: repeat(7, 132px); }
+  .month { overflow-x: auto; }
+  .band { position: sticky; inset-inline-start: 0; }
+}

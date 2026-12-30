@@ -43,3 +43,6 @@ yarn-error.log*
 logs/
 *.log
 report.*.json
+
+# written by Next.js, which is no longer used here
+/next-env.d.ts

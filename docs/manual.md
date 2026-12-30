@@ -131,7 +131,7 @@
 - **Levels:** view, change settings, delete. A member who can change settings can back up every folder of the PC and choose programs to run
 - **Stop:** **Dashboard settings > Start and stop**, or `stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). Not while a backup runs
 - **Back up all now:** a button in the backup schedule. All backup cards of all PCs, one after the other on each PC
-- **Recent backups:** a button at the top, with the number of backup cards backed up in the last 24 hours. All backup cards together: the days at the side, the backups of the chosen day beside them, cancelled ones folded into one line. With a choice of one card
+- **Recent backups:** a button at the top, with the number of backup cards backed up in the last 30 days. All backup cards together: the days at the side, the backups of the chosen day beside them, cancelled ones folded into one line. With a choice of one card
 - **Developer mode:** **Dashboard settings > Fixed limits**. Virtual PCs and virtual backup cards for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
@@ -181,7 +181,8 @@
 
 - **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Views:** board, backups. The list is of all PCs or of one; of all, only the checked ones are shown
+- **Views:** board (with several PCs), backups, monthly plan. The list and the calendar are of all PCs or of one; of all, only the checked ones are shown
+- **Monthly plan:** a calendar of one month. Each day shows the backups that are done (filled), failed (red) and planned (outlined). A press tells more
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back

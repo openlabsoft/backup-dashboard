@@ -16,7 +16,7 @@ import { nameOf } from "./kinds";
 const ROWS = 3; // on a card, always: the lines without a backup stay empty
 
 // What is told of one line when it is pressed.
-function Line({ job, entry: e }: { job: JobView; entry: LogEntry }) {
+export function Line({ job, entry: e }: { job: JobView; entry: LogEntry }) {
   const places = placesOf(job);
   const at = places.map((p, i) => ({ word: places.length > 1 ? `저장 위치 ${i + 1}` : "저장 위치", where: p.drive ? [cloudName(p.drive), p.drive.folder].filter(Boolean).join(" ") : p.dest, file: e.names ? e.names[p.id] : fileOf(e.message) }));
   const facts: [string, string | undefined][] = [
@@ -149,7 +149,7 @@ export function History({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView)
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  // The backup cards that were backed up in the last day.
+  // The backup cards that were backed up in the last month.
   const done = jobs.filter((job) => job.lastSuccess && now - Date.parse(job.lastSuccess) < FIXED.recent).length;
   const fresh = jobs.some((job) => job.log.some((e) => !e.cancelled && dayOf(e.at) === dayOf(now)));
   return (

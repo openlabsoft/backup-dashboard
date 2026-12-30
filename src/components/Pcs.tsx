@@ -19,7 +19,7 @@ import { trouble } from "./trouble";
 const VIEW = "backup-pc-view";
 const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
-const VIEWS = [["board", "상황판"], ["all", "백업 목록"]] as const;
+const VIEWS = [["board", "상황판"], ["all", "백업 목록"], ["month", "월별 계획 보기"]] as const;
 export type View = (typeof VIEWS)[number][0];
 
 // How several PCs are shown, as it was the last time in this browser.
@@ -35,12 +35,11 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
   return [which, (part) => { const next = { ...which, ...part }; setWhich(next); try { localStorage.setItem(WHICH, JSON.stringify(next)); } catch { /* only for now then */ } }];
 }
 
-// Above the backups, once there is more than one PC. A PC that is looked after says from where.
+// Above the backups. The board is only there with more than one PC. A PC that is looked after says from where.
 export function Tabs({ pcs: { list, bosses }, view, onView }: { pcs: PcsView; view: View; onView: (view: View) => void }) {
-  if (list.length < 2 && !bosses.length) return null;
   return (
     <div className={look.top}>
-      {list.length > 1 && <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>}
+      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => id !== "board" || list.length > 1).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );

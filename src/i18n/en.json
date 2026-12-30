@@ -2225,5 +2225,13 @@
  "복원 훈련 성공 · {0}": "Restore drill OK · {0}",
  "복원 훈련 건너뜀 · {0}": "Restore drill skipped · {0}",
  "복원 훈련 실패 · {0}": "Restore drill failed · {0}",
- "훈련 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음": "The drill folder, the original folder and the storage location cannot be inside each other"
+ "훈련 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음": "The drill folder, the original folder and the storage location cannot be inside each other",
+ "완료": "Done",
+ "예정": "Planned",
+ "예정 시각": "Planned for",
+ "이전 달": "Previous month",
+ "오늘": "Today",
+ "다음 달": "Next month",
+ "월별 계획 보기": "Monthly plan",
+ "켜기": "Turn on"
 }
