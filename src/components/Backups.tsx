@@ -170,7 +170,6 @@ export default function Backups() {
     }
   }
 
-  const adding = useRef<() => void>(null);
   const [added, setAdded] = useState<string[]>([]); // marked as new until the page is left
   const [popping, setPopping] = useState(""); // the one that is just appearing
 
@@ -302,8 +301,7 @@ export default function Backups() {
   const [diskManage, setDiskManage] = useState(false);
   const siftBox = view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} /> : view === "files"
     ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} barRef={setFileBar} />
-    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={!defaultOpen} onBrief={() => { setAll(!defaultOpen); setHint(null); if (editing) setTucked(defaultOpen); }} onChange={setLooking} schedule={{ on: scheduled, onChange: (on) => { setScheduled(on); keep(SCHEDULE, on ? "yes" : "no"); } }} onAdd={may("edit") ? () => adding.current?.() : undefined} />
-    || view === "all" && jobs?.length === 0 && may("edit") && <Sift onAdd={() => adding.current?.()} />;
+    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={!defaultOpen} onBrief={() => { setAll(!defaultOpen); setHint(null); if (editing) setTucked(defaultOpen); }} onChange={setLooking} schedule={{ on: scheduled, onChange: (on) => { setScheduled(on); keep(SCHEDULE, on ? "yes" : "no"); } }} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
   const filterPane = (bar: React.ReactNode) => <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
@@ -330,7 +328,7 @@ export default function Backups() {
           </div>
           <div className={styles.pushed}>
           {jobs && <History jobs={jobs} pcOf={several ? pcName : undefined} />}
-          {may("edit") && <Add pcs={pcs.list} first={one} opener={adding} onPick={add} />}
+          {may("edit") && <Add pcs={pcs.list} first={one} onPick={add} />}
           </div>
         </div>
       </header>
