@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import styles from "./Popup.module.css";
 import { Sign } from "./Icon";
-import { EDGES, fit, pull } from "./pull";
+import { drag, EDGES, fit, pull, watchBounds } from "./pull";
 import form from "./Backups.module.css";
 
 // Every popup looks like this: a coloured band with a picture, the title and the button to close, and below it what it says.
@@ -19,9 +19,10 @@ export default function Popup({ title, sign, wide, broad, kept, sized, danger, o
     // The browser marks the first button, which is the one to close: nothing is marked until somebody uses the keyboard.
     if (document.activeElement?.closest("header")) dialog.focus();
   }, [sized]);
+  useEffect(() => watchBounds(ref.current!, sized), [sized]);
   return (
     <dialog ref={ref} tabIndex={-1} className={`${styles.popup} ${wide || broad ? styles.wide : ""} ${sized ? styles.sized : ""} ${danger && sign !== "remove" ? styles.danger : ""}`} aria-labelledby="popup-title" onClose={(e) => { if (e.target === ref.current) onClose(); }} onPointerDown={(e) => { if (!wide && !kept && e.target === ref.current) ref.current?.close(); }}>
-      <header className={styles.band}>
+      <header className={styles.band} onPointerDown={(e) => drag(e, ref.current!)}>
         <span className={styles.sign}><Sign of={sign} /></span>
         <h2 id="popup-title">{title}</h2>
         <button type="button" className={styles.close} aria-label="닫기" title="닫기" onClick={() => ref.current?.close()}><Sign of="close" /></button>

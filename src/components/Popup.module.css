@@ -34,6 +34,7 @@
 .popup::backdrop { animation: none; } }
 
 .band { --tone: var(--accent); display: flex; flex: none; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 2px solid color-mix(in srgb, var(--tone) 55%, var(--panel)); background: color-mix(in srgb, var(--tone) 20%, var(--panel)); }
+@media (min-width: 701px) { .band { cursor: move; user-select: none; } }
 .danger .band { --tone: var(--failed); }
 .sign { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--tone); color: var(--panel); }
 .sign svg { width: 19px; height: 19px; }
