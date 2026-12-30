@@ -14,7 +14,7 @@ import { tr } from "@/i18n";
 
 const plain = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
 
-// The PC and the kind can be chosen in either order. `first`: the only PC that is shown on the page. `opener`: opens it, for the button in the line over the cards.
+// The PC and the kind can be chosen in either order. `first`: the only PC that is shown on the page. `opener`: opens it too, for the button in the line over the cards.
 export default function Add({ pcs, first, opener, onPick }: { pcs: PcView[]; first: string | null; opener: Ref<() => void>; onPick: (type: JobType, pc: string) => void }) {
   const several = pcs.length > 1;
   const [pc, setPc] = useState<string | null>(null);
@@ -70,7 +70,8 @@ export default function Add({ pcs, first, opener, onPick }: { pcs: PcView[]; fir
   );
 
   return (
-    <>
+    <div className={styles.add}>
+      <button className={styles.primary} aria-haspopup="dialog" onClick={start}>+ 백업 추가</button>
       {open && pending && (
         <Bubble frame={anchor} at="" confirm={tr("백업할 PC")} onClose={() => setPending(null)}>
           <div className={`${look.halves} ${look.single} ${look.choosePc}`}>
@@ -97,6 +98,6 @@ export default function Add({ pcs, first, opener, onPick }: { pcs: PcView[]; fir
           ) : <div className={`${look.halves} ${look.single} ${look.full}`}><section aria-label="백업 종류"><h3>백업 종류{search}</h3>{kinds}</section></div>}
         </Popup>
       )}
-    </>
+    </div>
   );
 }

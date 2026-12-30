@@ -330,6 +330,7 @@ export default function Backups() {
           </div>
           <div className={styles.pushed}>
           {jobs && <History jobs={jobs} pcOf={several ? pcName : undefined} />}
+          {may("edit") && <Add pcs={pcs.list} first={one} opener={adding} onPick={add} />}
           </div>
         </div>
       </header>
@@ -388,7 +389,6 @@ export default function Backups() {
           </div>
         </Popup>
       )}
-      {may("edit") && <Add pcs={pcs.list} first={one} opener={adding} onPick={add} />}
       {notice && notice.file === undefined && <Popup title="백업 추가 완료" sign="cards" onClose={() => setNotice(null)}>
         {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
         <div className={styles.actions}><button type="button" onClick={() => setNotice(null)}>닫기</button></div>

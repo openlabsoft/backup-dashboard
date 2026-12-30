@@ -123,6 +123,7 @@
 .main button.quiet { background: transparent; color: var(--soft); font-weight: 500; }
 .main button.quiet:hover:enabled { background: var(--well); color: var(--ink); }
 
+.add { position: relative; flex: none; }
 .pick { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; display: grid; gap: 7px; min-width: 176px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 6px rgb(8 40 34 / 0.08), 0 14px 36px rgb(8 40 34 / 0.18); }
 .main .pick button { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px; background: transparent; color: var(--ink); text-align: left; }
 .main .pick button svg { color: var(--accent); flex: none; }
