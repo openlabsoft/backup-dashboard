@@ -1,0 +1,122 @@
+/* The backup files as eggs. What is filled in later has its place from the start. The colours of the eggs are in globals.css. */
+.files { margin-bottom: var(--apart); font-variant-numeric: tabular-nums; }
+.files small { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
+.egg { display: block; flex: none; overflow: visible; }
+.egg[data-picked][data-picked] [data-rim] { stroke: var(--accent); stroke-width: 2.4; }
+.body { transform-box: fill-box; transform-origin: 50% 100%; }
+.place:hover .body { animation: wobble 0.7s ease-in-out; }
+@keyframes wobble { 0%, 60%, 100% { transform: rotate(0); } 12%, 36% { transform: rotate(-9deg); } 24%, 48% { transform: rotate(9deg); } }
+@media (prefers-reduced-motion: reduce) { .egg g { animation: none !important; } }
+.drill circle { fill: var(--ok); stroke: var(--solid); stroke-width: 1.3; }
+.drill[data-r="failed"] circle, .nth[data-bad] circle { fill: var(--failed); }
+.nth[data-bad] text { fill: var(--solid); }
+.drill path { fill: none; stroke: var(--solid); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.new { fill: #e5484d; }
+.newer { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }
+
+/* All of them in numbers. */
+.sums, .bar, .shelves { border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.sums { display: flex; align-items: center; gap: 18px; margin-bottom: var(--apart); padding: 12px 24px; background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, var(--solid)), var(--solid) 55%); }
+.sums > svg { flex: none; }
+.sums p { display: grid; line-height: 1.15; }
+.sums p b { color: var(--accent-strong); font-size: 2.2rem; font-weight: 800; white-space: nowrap; }
+.sums em { margin-inline-start: 3px; font-size: 1.05rem; font-style: normal; }
+.sums dl { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 8px 0; min-width: 0; }
+.sums dl div { padding: 2px 20px; border-inline-start: 1px solid var(--line); }
+.sums dl div:last-child { padding-inline-end: 0; }
+.sums dt { color: var(--soft); font-size: 0.8rem; font-weight: 600; }
+.sums dd { font-size: 1.06rem; font-weight: 700; white-space: nowrap; }
+
+/* What is looked for, and what the colours mean. */
+.bar { display: grid; gap: 9px; margin-bottom: var(--apart); padding: 10px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tools label { position: relative; flex: 1 1 220px; min-width: 0; }
+.tools label svg { position: absolute; top: 12px; inset-inline-start: 12px; color: var(--soft); pointer-events: none; }
+.files .tools input { width: 100%; height: 38px; margin: 0; padding: 0 12px; padding-inline: 36px 12px; border: 1px solid var(--field); border-radius: 10px; background: var(--solid); color: var(--ink); font-size: 0.9rem; }
+.files .tools [data-looks] input { padding-inline-end: 112px; } /* beside how many were found */
+.files .tools select { flex: 0 1 172px; min-width: 0; height: 38px; padding: 0 13px; padding-inline-end: 34px; border-radius: 10px; font-size: 0.86rem; font-weight: 700; text-overflow: ellipsis; }
+.tools label span { position: absolute; top: 9px; inset-inline-end: 36px; pointer-events: none; color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; text-align: end; }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 20px; padding: 0 6px; list-style: none; color: var(--soft); font-size: 0.82rem; font-weight: 600; }
+.kinds li { display: inline-flex; align-items: center; gap: 6px; }
+.kinds b { color: var(--ink); }
+.wrong { margin: 0 4px var(--apart); color: var(--failed); font-size: 0.86rem; font-weight: 600; }
+
+/* The picked one: the biggest part. */
+.top { margin-bottom: var(--apart); scroll-margin: 10px; }
+.stage { display: grid; grid-template-columns: 196px minmax(0, 1fr) 216px; align-items: center; gap: 20px; min-height: 252px; padding: 14px 24px 14px 10px; border: 2px solid var(--accent); border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 15%, var(--solid)), var(--solid) 58%); box-shadow: var(--lift); }
+[dir="rtl"] .stage { padding: 14px 10px 14px 24px; }
+@media (min-width: 761px) and (min-height: 780px) { .top { position: sticky; top: 8px; z-index: 5; } }
+.hero { display: grid; place-items: center; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, var(--solid)), transparent); }
+.about { align-self: start; min-width: 0; padding-top: 6px; }
+.about header { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 9px; }
+.about header small { flex: none; }
+.about header strong { flex: none; padding: 2px 11px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, var(--solid)); color: var(--accent-strong); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.about .who b { font-size: 1.15rem; }
+.about dl { display: grid; grid-template-columns: fit-content(136px) minmax(0, 1fr); gap: 0 18px; font-size: 0.88rem; line-height: 1.95; }
+.about dl div { display: contents; }
+.about dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-weight: 600; }
+.about dd { display: flex; gap: 12px; min-width: 0; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.about dd > span { display: inline-flex; flex: none; align-items: center; gap: 5px; }
+.about dd em { font-style: normal; }
+.about dl:not([data-few]) [data-r="ok"] { color: var(--ok); }
+.about [data-r="failed"], .about [data-few] em { color: var(--failed); }
+.about [data-few] dd { white-space: normal; }
+.about [data-few] em { display: -webkit-box; overflow: hidden; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
+.about [data-few] em span + span::before { content: " · "; }
+.files.files .about dd button { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0; background: none; box-shadow: none; color: var(--ink); font-size: inherit; font-weight: 650; }
+.files .about dd button span { overflow: hidden; text-overflow: ellipsis; }
+.files .about dd button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.about dd button svg { flex: none; }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.files .acts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px; padding: 6px 8px; font-size: 0.84rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+.acts svg { flex: none; }
+.acts button:first-child { grid-column: 1 / -1; }
+.files .acts .drop { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--failed) 60%, transparent); color: var(--failed); }
+.files .acts .drop:hover:enabled { background: color-mix(in srgb, var(--failed) 12%, var(--solid)); }
+.acts p { display: -webkit-box; grid-column: 1 / -1; height: 2.7em; overflow: hidden; color: var(--soft); font-size: 0.78rem; font-weight: 600; line-height: 1.35; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.what { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 700; overflow-wrap: anywhere; }
+
+.files.files .who { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; padding: 0; background: none; box-shadow: none; color: var(--ink); text-align: start; }
+.who i { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--own, var(--accent)); color: var(--solid); }
+.who svg { width: 17px; height: 17px; }
+.who b { overflow: hidden; font-size: 0.98rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.who:hover b { text-decoration: underline; text-underline-offset: 3px; }
+
+/* A shelf for each card: its name, twelve eggs at most, and the button for the rest. */
+.shelves { --name: 204px; padding: 4px 18px 14px; list-style: none; }
+.shelves:empty { min-height: 90px; }
+.shelf { padding-top: 14px; }
+.shelf[data-away] { opacity: 0.55; }
+.first { display: grid; grid-template-columns: calc(var(--name) - 12px) minmax(0, 1fr) 62px; align-items: start; gap: 12px; }
+.name { min-width: 0; padding-top: 6px; }
+.name p { display: flex; gap: 8px; min-width: 0; padding-inline-start: 39px; color: var(--soft); font-size: 0.79rem; white-space: nowrap; }
+.name p b { color: var(--accent-strong); }
+.name p span:first-child:not(:last-child) { overflow: hidden; text-overflow: ellipsis; }
+.name .problem { display: block; overflow: hidden; color: var(--failed); font-weight: 600; text-overflow: ellipsis; }
+.board { position: relative; display: grid; grid-template-columns: repeat(auto-fill, 50px); min-height: 72px; padding: 0 4px; }
+.board::after { content: ""; position: absolute; inset: 47px 0 auto; height: 8px; border-radius: 2px; background: linear-gradient(light-dark(#d8b27c, #7a5b33) 3px, light-dark(#b88b50, #59411f) 3px); }
+.board figure { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; margin: 0; }
+.board figcaption { color: var(--soft); font-size: 0.72rem; line-height: 1.3; white-space: nowrap; }
+.board [data-bad] figcaption { color: var(--failed); font-weight: 600; }
+.files .more { justify-self: stretch; margin-top: 8px; padding: 7px 2px; font-size: 0.78rem; text-align: center; }
+.rest { display: grid; gap: 12px; padding-top: 12px; padding-inline: var(--name) 74px; }
+
+@media (max-width: 760px) {
+  .shelves { --name: 0px; padding-inline: 14px; }
+  .first { grid-template-columns: minmax(0, 1fr) 62px; gap: 6px 12px; }
+  .name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; grid-column: 1 / -1; padding: 0; }
+  .name p { padding: 0; }
+  .stage { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .hero svg { width: 104px; height: 116px; }
+  .acts { grid-column: 1 / -1; }
+  .about header { flex-wrap: wrap; gap: 4px 8px; }
+  .sums { flex-wrap: wrap; padding: 12px 16px; }
+  .sums dl { flex-basis: 100%; justify-content: flex-start; }
+  .sums dl div { flex: 1 1 40%; padding: 2px 12px; }
+}
+@media (max-width: 520px) {
+  .stage { grid-template-columns: 84px minmax(0, 1fr); padding: 12px; }
+  .hero svg { width: 80px; height: 89px; }
+  .about dl { gap: 5px 10px; line-height: 1.4; }
+  .about dd { flex-wrap: wrap; gap: 2px 10px; white-space: normal; overflow-wrap: anywhere; }
+}

@@ -6,12 +6,30 @@
 .place { cursor: pointer; outline: none; }
 .place:focus-visible .shell { stroke: var(--accent); stroke-width: 2.5; }
 .egg, .spark { transform-box: fill-box; transform-origin: 50% 100%; }
-.shell { fill: #fff3dc; stroke: #d9bb8c; stroke-width: 1; }
+/* The colours are in globals.css. */
+.shell, .half, .rim { fill: var(--egg); stroke: var(--egg-line); stroke-width: 1; }
+.half { stroke: none; }
+.rim.rim.rim { fill: none; stroke-width: 1; }
+.paint [data-egg="zip"] { --egg: var(--egg-zip); --egg-line: var(--egg-zip-line); }
+.paint [data-egg="split"] { --egg: var(--egg-split); --egg-line: var(--egg-split-line); }
+.paint [data-egg="dump"] { --egg: var(--egg-dump); --egg-line: var(--egg-dump-line); }
+.paint [data-egg="folder"] { --egg: var(--egg-folder); --egg-line: var(--egg-folder-line); }
+.paint [data-egg="sync"] { --egg: var(--egg-sync); --egg-line: var(--egg-sync-line); }
+/* An old one is pale, but never so dark that what stands on it cannot be read. */
+.paint[data-old] :is(.shell, .half, .rim) { fill: color-mix(in srgb, var(--egg) 42%, light-dark(#fff, #a8a49b)); stroke: color-mix(in srgb, var(--egg-line) 50%, light-dark(#fff, #a8a49b)); }
+.paint[data-old] .rim.rim.rim { fill: none; }
+.paint[data-old] .half.half { stroke: none; }
+.broken path { fill: var(--egg-broken); stroke: var(--egg-broken-line); stroke-width: 1.1; stroke-linejoin: round; }
+.broken .hair { fill: none; }
+.broken .whole { fill: transparent; stroke: none; } /* so that the crack can be pressed too */
+.tiny { display: block; flex: none; }
 .shine { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
 
 /* Which one it is: 1 is the newest. */
 .dot { fill: var(--accent); stroke: var(--solid); stroke-width: 1.5; }
-.size { fill: #6b4a17; font-size: 7.6px; font-weight: 800; letter-spacing: -0.02em; text-anchor: middle; }
+/* On a light shell in every theme. */
+.place [fill="var(--accent)"] { fill: var(--egg-mark); }
+.size { fill: var(--egg-ink); font-size: 7.6px; font-weight: 800; letter-spacing: -0.02em; text-anchor: middle; }
 .number { fill: var(--on-accent); font-size: 8.5px; font-weight: 800; text-anchor: middle; }
 .fresh rect { fill: #e5484d; }
 .fresh text { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }

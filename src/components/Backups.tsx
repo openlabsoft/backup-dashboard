@@ -12,6 +12,7 @@ import Daily from "./Daily";
 import { Depots } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
+import { wish } from "./drill-wish";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Hint, type Telling } from "./JobCard";
@@ -45,6 +46,7 @@ import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
 import { TIME } from "./slide";
+import Files from "./Files";
 import Fold from "./Fold";
 import { REVEAL, showCard } from "./show-card";
 import { TRAVEL } from "./travel";
@@ -321,6 +323,7 @@ export default function Backups() {
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} onShow={toCard} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
+      {jobs && view === "files" && <Files list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} onLog={(job) => setTelling({ what: "log", job })} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}

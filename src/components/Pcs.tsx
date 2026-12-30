@@ -22,7 +22,7 @@ const FOLDED = "backup-pc-list-folded";
 const PARTS = [
   [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["board", "상황판", "board"]],
   [["month", "월별 계획", "month"], ["drills", "복원 훈련", "restore"]],
-  [["disks", "디스크 관리", "disk"]],
+  [["files", "백업 파일", "egg"], ["disks", "디스크 관리", "disk"]],
   [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
 ] as const;
 const VIEWS = PARTS.flat();

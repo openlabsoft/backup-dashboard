@@ -7,6 +7,7 @@ import { ask } from "./ask";
 import shared from "./Backups.module.css";
 import Bubble from "./Bubble";
 import styles from "./DrillLog.module.css";
+import { granted, wished } from "./drill-wish";
 import { nextOf } from "./Drills";
 import Fold from "./Fold";
 import { bytes, time, took } from "./format";
@@ -95,8 +96,8 @@ const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 �
 const isShort = ({ exact, free, need }: DrillReady) => !!exact && free !== undefined && need !== undefined && free < need;
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
-function Stage({ jobs, job, begin, pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; begin: boolean; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
-  const [file, setFile] = useState("");
+function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; begin: boolean; first?: string; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
+  const [file, setFile] = useState(first);
   const [ready, setReady] = useState<DrillReady | null>(null);
   const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [said, setSaid] = useState("");
   const [before, setBefore] = useState<string | null>(null); // the newest record when it was started: another one is its result
@@ -267,8 +268,10 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
   const [rows, setRows] = useState(ROWS);
   const byJob = useMemo(() => Map.groupBy(records, (r) => r.job), [records]);
   const can = jobs.filter((job) => job.method !== "sync");
-  const [picked, setPicked] = useState("");
-  const [begun, setBegun] = useState({ id: "", n: 0 }); // the last one that was pressed in the list, and how many times that was done
+  const [asked] = useState(wished); // on another tab
+  useEffect(granted, []);
+  const [picked, setPicked] = useState(asked?.job ?? "");
+  const [begun, setBegun] = useState({ id: asked?.job ?? "", n: 0 }); // the last one that was pressed in the list, and how many times that was done
   const [all, setAll] = useState(false);
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
@@ -293,7 +296,7 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
 
   return (
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
-      <div ref={top}><Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
+      <div ref={top}><Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} first={asked && !begun.n && stage?.id === asked.job ? asked.file : ""} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
 
       {lines.length > 0 && <><h2 className={styles.lower}>정기 훈련<small>{`최근 ${DOTS}번. 켜고 끄는 곳은 백업 설정`}</small></h2>
       <ul className={styles.regular}>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} onShow={() => onShow(job)} />)}

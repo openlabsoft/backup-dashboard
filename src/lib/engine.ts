@@ -1,6 +1,7 @@
 import { actor } from "./actor";
 import { log, warn } from "./log";
 import { limitsNow } from "./limits";
+import { kindsOf } from "./file-kind";
 import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
 import { Cancelled, check, enter, isCancel, newRun, watch, within } from "./cancel";
@@ -159,13 +160,14 @@ export async function start(id: string, auto = false): Promise<boolean> {
       current.tell = () => shared.changed?.();
       const { size, count, same, names, ...done } = await within(current, () => run(job, phase, auto));
       const message = [done.message, ...current.notes].join(". ");
+      const kinds = kindsOf(job, { message, names, size }, isMany(job) ? (await read()).state[id]?.saved : undefined);
       const now = new Date().toISOString();
       const durationMs = Date.now() - began;
       const last = current.progress.step;
       enter(current, last); // so that the last one is timed too
       log(`${current.name}: backup succeeded after ${Math.round(durationMs / 1000)} s${size !== undefined ? `, ${size} bytes` : ""}. ${message}`);
       const laps = last === list.at(-1)?.id && { laps: current.laps }; // not when it ended early because nothing changed
-      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names }));
+      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names, kinds }));
     } catch (e) {
       if (isCancel(e) && !current.late) log(`${current.name}: backup cancelled after ${Math.round((Date.now() - began) / 1000)} s`);
       if (isCancel(e) && !current.late) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step).catch(console.error));

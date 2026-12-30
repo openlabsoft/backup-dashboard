@@ -1,6 +1,7 @@
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
+import { kindAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
@@ -10,6 +11,7 @@ import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import Copies from "./Copies";
+import { Marks, Shell } from "./Egg";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf, to } from "./me";
 import Popup from "./Popup";
@@ -18,9 +20,7 @@ import Steady from "./Steady";
 import { useNowAndThen } from "./now-and-then";
 
 const MOST = 5; // eggs on the card; all of them are in a popup
-const MARKS = 3; // places in an egg, before the rest are only counted
 const DAY = 24 * 60 * 60 * 1000;
-const EGG = "M0-17C9-17 13-3.5 13 4A13 12.5 0 0 1-13 4C-13-3.5-9-17 0-17Z";
 
 // Each place has a name of its own for it. An older entry only knows that of the first one.
 const calledAt = (e: LogEntry, id: string) => (e.names ? e.names[id] : id === FIRST_PLACE ? fileOf(e.message) : undefined);
@@ -59,7 +59,7 @@ function Nest({ job, id }: { job: JobView; id: string }) {
   return (
     <button type="button" className={styles.nest} aria-haspopup="dialog" aria-label={text} title={text} onClick={() => window.dispatchEvent(new CustomEvent(SHOW, { detail: { job: job.id, id } }))}>
       <svg viewBox="-20 -13.5 40 27" width="37" height="25" aria-hidden="true">
-        {GROUP.map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.68)`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><path className={styles.shell} d={EGG} /><path className={styles.shine} d="M-7-5C-6-9.5-4-12-1.5-13.2" /></g></g>)}
+        {GROUP.map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.68)`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><Shell /></g></g>)}
       </svg>
     </button>
   );
@@ -70,13 +70,6 @@ export function Kept({ job, id }: { job: JobView; id: string }) {
   const [log] = useLog(job, false);
   const all = keptAt(job, log, id);
   return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} />}</>}</p>;
-}
-
-// The marks of the places that have it, together in the middle of the egg.
-function Marks({ places }: { places: Place[] }) {
-  if (places.length < 2) return <Mark drive={places[0]?.drive} size={12} x={-6} y={-9.5} />;
-  const shown = places.slice(0, places.length > MARKS ? MARKS - 1 : MARKS), more = places.length - shown.length, n = shown.length + Number(more > 0), wide = n > 2 ? 8 : 9.5;
-  return <>{shown.map(({ id, drive }, i) => <Mark key={id} drive={drive} size={wide - 0.8} x={(i - n / 2) * wide + 0.4} y={-7.5} />)}{more > 0 && <text className={styles.size} x={(n / 2 - 0.5) * wide} y="-1">{`+${more}`}</text>}</>;
 }
 
 // The backups that are kept, as eggs, the newest first: one for each, wherever it was saved. Its marks say where; a press tells the rest.
@@ -116,6 +109,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const kept = places.map(({ id }) => keptAt(job, log, id));
   const total = sumText({ sum: kept.reduce((n, one) => n + one.sum, 0), exact: kept.every((one) => one.exact) });
   const having = (e?: LogEntry, at = "") => (many && !sync && (e || at) ? places.filter(({ id }) => (e ? calledAt(e, id) : id === at)) : places);
+  const kindsOf = (e?: LogEntry, at = "") => (e ? (at ? places.filter(({ id }) => id === at) : having(e)).map((place) => kindAt(job, e, place)) : places.slice(0, 1).map((place) => kindAt(job, { message: "" }, place)));
   const isPicked = (i: number, at: string) => picked?.i === i && picked.at === at;
   const press = (i: number, at: string) => { setSaid(""); setSure(""); pick(isPicked(i, at) ? null : { i, at }); };
   const wordOf = ({ dest, drive }: Place) => (drive ? cloudName(drive) : dest);
@@ -191,8 +185,7 @@ export default function Eggs({ job }: { job: JobView }) {
         onClick={() => press(i, at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i, at); } }}>
         {/* A new key for a new backup: it is laid again. */}
         <g key={ones[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
-          <path className={styles.shell} d={EGG} />
-          <path className={styles.shine} d="M-7-5C-6-9.5-4-12-1.5-13.2" />
+          <Shell kinds={kindsOf(ones[i], at)} />
           <Marks places={at ? places.filter(({ id }) => id === at) : having(ones[i])} />
           {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
         </g>

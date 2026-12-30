@@ -13,7 +13,10 @@ import Steady from "./Steady";
 const POLL = 500;
 
 // Asks once more before one kept backup is deleted, and where. The newest one goes only where the same is somewhere else.
-export default function DisksDrop({ file, spot, type, card, on, onDone, onClose }: { file: KeptView; spot: SpotView; type: JobType; card: string; on: string; onDone: () => void; onClose: () => void }) {
+// `at`: all the places it is at, to choose from; without them it is only asked whether it goes from the others too.
+type At = { file: KeptView; name: string };
+export default function DisksDrop({ file: first, spot, at: spots, type, card, on, onDone, onClose }: { file: KeptView; spot?: SpotView; at?: At[]; type: JobType; card: string; on: string; onDone: () => void; onClose: () => void }) {
+  const [file, setFile] = useState(first);
   const [every, setEvery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,7 +47,11 @@ export default function DisksDrop({ file, spot, type, card, on, onDone, onClose 
         <Rule />
         <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join(" · ")}</small></span></div>
         {file.last && <p className={styles.warn}><b>마지막 성공 백업</b>다른 곳에 같은 백업이 있어 이곳에서만 삭제 가능</p>}
-        {file.others > 0 && <fieldset disabled={busy}><legend>삭제할 곳</legend>
+        {spots && spots.length > 1 && <fieldset disabled={busy}><legend>삭제할 곳</legend>
+          {spots.map((one) => <label key={one.file.place} data-off={!!one.file.no || undefined} title={one.file.no}><input type="radio" name="where" disabled={!!one.file.no} checked={!every && one.file === file} onChange={() => { setEvery(false); setFile(one.file); }} /><b>{one.name}</b><small>{one.file.no ?? (one.file.bytes === null ? "\u00a0" : bytes(one.file.bytes))}</small></label>)}
+          {first.others > 0 && <label data-off={first.last || undefined}><input type="radio" name="where" disabled={first.last} checked={every} onChange={() => { setEvery(true); setFile(first); }} /><b>모든 곳에서</b><small>{`${first.others + 1}곳 모두 삭제. 복사 저장소의 백업은 유지`}</small></label>}
+        </fieldset>}
+        {!spots && spot && file.others > 0 && <fieldset disabled={busy}><legend>삭제할 곳</legend>
           <label><input type="radio" name="where" checked={!every} onChange={() => setEvery(false)} /><b>이곳에서만</b><small>{`${spot.name}. 다른 ${file.others}곳의 백업은 유지`}</small></label>
           <label data-off={file.last || undefined}><input type="radio" name="where" disabled={file.last} checked={every} onChange={() => setEvery(true)} /><b>모든 곳에서</b><small>{`${file.others + 1}곳 모두 삭제. 복사 저장소의 백업은 유지`}</small></label>
         </fieldset>}

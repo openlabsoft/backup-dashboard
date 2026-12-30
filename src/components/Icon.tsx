@@ -57,6 +57,7 @@ const SIGNS = {
   queue: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2V12l3.2 2" /></>,
   tell: <><path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-7l-4.5 3.8V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z" /><path d="M12 7.8v3.6M12 14v.1" /></>,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />,
+  egg: <><path d="M12 3.2c4.3 0 6.8 5.8 6.8 10A6.7 6.9 0 0 1 5.2 13.2c0-4.2 2.5-10 6.8-10z" /><path d="M8.6 11.5c.3-1.8 1-3.2 2-4.2" /></>,
   board: <><path d="M5.6 18.5a9 9 0 1 1 12.8 0" /><path d="m12 13 3.8-4.3M12 13v.1" /></>,
   month: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14.5h3" /></>,
   disk: <><path d="M3 14l2.9-8a2 2 0 0 1 1.9-1.3h8.4A2 2 0 0 1 18.1 6L21 14" /><rect x="3" y="13" width="18" height="6.5" rx="1.8" /><path d="M16.5 16.3h.1M7 16.3h4" /></>,
