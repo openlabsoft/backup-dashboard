@@ -8,6 +8,7 @@ import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
 import CheckField from "./CheckField";
+import { nextOf } from "./drill-date";
 import { bytes } from "./format";
 import { Live } from "./keep";
 import { Numbered } from "./Part";
@@ -29,6 +30,7 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
   const [said, setSaid] = useState("");
   if (wish !== null && wish === is) setWish(null);
   const on = wish ?? is;
+  const nextTest = on ? nextOf(live ?? (job as JobView)) : "";
   function setOn(next: boolean) {
     const typed = (name: string) => frame.current!.closest("[data-drill]")!.querySelector<HTMLInputElement>(`[name=${name}]`)?.value;
     setWish(next);
@@ -56,7 +58,10 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
       </span>}>
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       {said && <p className={styles.failed} role="alert">{said}</p>}
-      <p>예상 필요 용량 <b>{need || "\u00a0"}</b></p>
+      <div className={styles.drillFacts}>
+        <p>예상 필요 용량 <b>{need || "\u00a0"}</b></p>
+        {nextTest && <p>다음 테스트 <b>{nextTest}</b></p>}
+      </div>
       <Guard reason={!on && "자동 복원 테스트 꺼짐"}>
       {legacy ? <div className={styles.across}>
         <label>테스트 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={days} /></label>

@@ -426,6 +426,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .sure b { color: var(--ink); font-size: 0.93rem; }
 .sure:has(> .drillTitle) { width: min(290px, calc(100vw - 72px)); }
 .sure .drillTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.drillFacts { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 .drillTitle small { color: var(--soft); font-size: 0.8rem; font-weight: 400; }
 .sure > p { color: var(--soft); font-size: 0.82rem; }
 .main .sure button.danger.danger { background: var(--accent); }

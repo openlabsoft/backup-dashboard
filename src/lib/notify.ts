@@ -171,8 +171,8 @@ export const tell = (job: Pick<Job, "id" | "name">, entry: Ended, next: number |
   spread(job, async (language) => compose(job.name || (await speaker(language))("이름 없는 백업"), entry, next, language));
 export const tellRoom = (job: Pick<Job, "id" | "name">, places: Short[]) =>
   spread(job, async (language) => composeRoom(job.name || (await speaker(language))("이름 없는 백업"), places, language));
-export const tellDrill = (job: Pick<Job, "id" | "name">, why: string, durationMs: number) =>
-  spread(job, async (language) => composeDrill(job.name || (await speaker(language))("이름 없는 백업"), why, durationMs, language));
+export const tellDrill = (job: Pick<Job, "id" | "name">, why: string, durationMs: number, next: number | null) =>
+  spread(job, async (language) => composeDrill(job.name || (await speaker(language))("이름 없는 백업"), why, durationMs, language, next));
 export const tellCut = (cloud: string, ends: string | undefined, names: string[]) => spread({ id: "", name: "" }, (language) => composeCut(cloud, ends, names, language));
 export const tellPcs = (names: string[], back: boolean, since: number) => spread({ id: "", name: "" }, (language) => composePcs(names, back, since, language));
 

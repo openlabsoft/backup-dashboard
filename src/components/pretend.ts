@@ -1,4 +1,4 @@
-import { nextDrill } from "@/lib/schedule";
+import { drillDate } from "@/lib/schedule";
 import { START } from "@/lib/limits";
 import { useLayoutEffect, useMemo } from "react";
 import type { Rec } from "@/lib/records";
@@ -97,7 +97,7 @@ function testSettings(job: JobView, values: Record<string, unknown>) {
     since, dir: String(values.drillDir ?? ""), days: Number(values.drillDays) || START.drillDays,
     time: values.drillTime as string | undefined, weekdays, from: new Date().toISOString(),
   };
-  const drillNext = nextDrill({ ...job, drill }, { lastSuccess: job.lastSuccess ?? undefined, drill: job.drilled ?? undefined });
+  const drillNext = drillDate({ ...job, drill }, { lastSuccess: job.lastSuccess ?? undefined, drill: job.drilled ?? undefined }, job.next ? Date.parse(job.next) : null);
   return { drill, drillNext, drillRemoved: undefined };
 }
 

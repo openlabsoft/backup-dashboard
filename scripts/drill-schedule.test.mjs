@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const { shared, update, read, addLog, dataDir } = require("../dist/lib/store.js");
 assert.equal(dataDir, home);
 const { drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
-const { nextDrill } = require("../dist/lib/schedule.js");
+const { drillDate, nextDrill } = require("../dist/lib/schedule.js");
 const { drillOf } = require("../dist/lib/validate.js");
 const { drillTime } = require("../dist/lib/limits.js");
 const at = (day, hour = 9) => +new Date(2026, 0, day, hour);
@@ -43,6 +43,22 @@ test("weekdays and a single catch-up after several missed days", () => {
   newer.drill = { at: iso(17), result: "ok" };
   assert.equal(nextDrill(weekly, newer, at(17)), at(19));
   assert.equal(drillDue(weekly, newer, at(17)), false);
+});
+
+test("the next date follows the saved clock or the first eligible legacy backup", () => {
+  const old = { ...job, enabled: true, days: 3, time: "04:00", drill: { days: 7 } };
+  const previous = { drill: done };
+  const now = at(6, 1);
+  assert.equal(drillDate(old, previous, at(6, 4), now), at(15, 4));
+  assert.equal(drillDate({ ...old, weekdays: [2, 5] }, previous, at(6, 4), now), at(13, 4));
+  assert.equal(drillDate(old, {}, at(6, 4), now), at(6, 4));
+  assert.equal(drillDate(old, previous, null, now), null);
+  assert.equal(drillDate({ ...old, enabled: false }, previous, at(6, 4), now), null);
+  assert.equal(drillDate({ ...old, drill: undefined }, previous, at(6, 4), now), null);
+  const timed = { ...job, enabled: true };
+  assert.equal(drillDate(timed, previous, null, now), at(12));
+  assert.equal(drillDate(timed, previous, null, at(12, 10)), at(19));
+  assert.equal(drillDate({ ...timed, drill: { ...plan, weekdays: [3, 5] } }, previous, null, now), at(7));
 });
 
 test("invalid times, weekdays and intervals are rejected, unchanged schedules keep their anchor", () => {

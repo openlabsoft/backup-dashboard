@@ -6,6 +6,7 @@ import { language, tr } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
+import { nextOf } from "./drill-date";
 import { bytes, time, took } from "./format";
 import { backupFacts } from "./Going";
 import styles from "./Going.module.css";
@@ -14,7 +15,6 @@ import { nameOf } from "./kinds";
 import More from "./More";
 import { may } from "./me";
 
-const DAY = 86_400_000;
 const SOME = 60; // in the page at first, and as many more whenever the end of the line is reached
 const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 
@@ -25,16 +25,6 @@ export function testPeriod(plan: NonNullable<JobView["drill"]>) {
   const days = ["일", "월", "화", "수", "목", "금", "토"];
   const period = plan.weekdays ? [1, 2, 3, 4, 5, 6, 0].filter((d) => plan.weekdays!.includes(d)).map((d) => tr(days[d])).join(" ") : tr(`${plan.days}일마다`);
   return [plan.weekdays?.length === 7 || (!plan.weekdays && plan.days === 1) ? tr("매일") : period, plan.time].filter(Boolean).join(" ");
-}
-
-// When the next one is: it follows a backup, the first one after so many days.
-export function nextOf({ drill, drilled, enabled, draft, drillNext }: JobView) {
-  if (draft) return "설정을 마친 뒤 첫 백업 뒤";
-  if (drill?.time) return drillNext ? time(new Date(drillNext).toISOString()) : "다음 백업 뒤";
-  const last = drilled?.regular === undefined ? drilled : drilled.regular; // one that was asked for does not count
-  const at = last && last.result !== "failed" ? Date.parse(last.at) + drill!.days * DAY : 0;
-  if (!enabled) return "다음 백업 뒤";
-  return at > Date.now() ? `${new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" })} 이후 백업 뒤` : "다음 백업 뒤";
 }
 
 function Told({ job, pc }: { job: JobView; pc?: string }) {

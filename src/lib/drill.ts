@@ -1,4 +1,4 @@
-import { nextDrill } from "./schedule";
+import { drillDate, nextDrill, nextTime } from "./schedule";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
@@ -242,14 +242,16 @@ async function drill(id: string): Promise<boolean> {
     record.durationMs = Date.now() - began;
     await addDrill(record).then(() => remember(null)).catch((e) => console.error("restore drill not written down", e));
     const { result, at, message, file, files, size, durationMs } = record;
+    let next: number | null = null;
     if (result !== "stopped") await update((d) => {
       const its = d.jobs.find((j) => j.id === id);
       if (!its || !d.state[id]) return;
       const before = d.state[id].drill;
       d.state[id].drill = { result, at, message, durationMs, ...(wish && { regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null }), ...(result === "ok" && { file, files, size }) } satisfies Drilled;
+      if (result === "failed") next = drillDate(its, d.state[id], nextTime(its, d.state[id]));
       addAct(d, its, result === "ok" ? `복원 훈련 성공 ${file}` : result === "skipped" ? `복원 훈련 건너뜀 ${message}` : `복원 훈련 실패 ${message}`, result === "ok" ? "ok" : result === "failed" ? "failed" : "off", "");
     }).catch(console.error);
-    if (result === "failed") tellDrill(job, message, durationMs);
+    if (result === "failed") tellDrill(job, message, durationMs, next);
     now = undefined;
     over();
     sizes.delete(own);

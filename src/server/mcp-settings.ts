@@ -1,4 +1,4 @@
-import { nextDrill } from "../lib/schedule";
+import { drillDate, nextTime } from "../lib/schedule";
 import * as z from "zod";
 import { drillTime, HIGHEST, MOST, START } from "../lib/limits";
 import { containers, findServers } from "../lib/find";
@@ -174,7 +174,7 @@ async function report(id: string) {
   const cloud = drivesOf([job]).some((drive) => !(drive.s3 ? drive.s3.secretKey : drive.refreshToken)) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
   return {
     id, name: job.name, ready: !job.draft && !cloud, ...(empty.length && { stillEmpty: empty }), ...(cloud && { cloud }), checks,
-    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, ...(isHeld(job.type) && viaOf(job) === "ssh" && { ssh: job.host, sshPort: job.port, sshKeyFile: job.keyFile, container: job.container, remoteFolder: job.remotePath }), savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), restoreTest: restoreTest(job, nextDrill(job, state[id])), automatic: job.enabled },
+    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, ...(isHeld(job.type) && viaOf(job) === "ssh" && { ssh: job.host, sshPort: job.port, sshKeyFile: job.keyFile, container: job.container, remoteFolder: job.remotePath }), savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), restoreTest: restoreTest(job, drillDate(job, state[id], nextTime(job, state[id]))), automatic: job.enabled },
     next: job.draft ? "Fill in what is still empty with change_backup." : "Suggest test_backup. It stops nothing and saves nothing.",
   };
 }

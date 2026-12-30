@@ -10,7 +10,8 @@ import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import Arrow from "./Arrow";
 import styles from "./DrillLog.module.css";
-import { nextOf, testPeriod } from "./Drills";
+import { nextOf } from "./drill-date";
+import { testPeriod } from "./Drills";
 import Fold from "./Fold";
 import { bytes, time, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
@@ -299,7 +300,7 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
         })}</span>
       </span>
       <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? testPeriod(job.drill) : "꺼짐"}</b></span>
-      <span className={styles.next}><small>다음 테스트</small><span data-why={!!why || undefined}>{job.drilling ? `테스트 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE)}</span></span>
+      <span className={styles.next}><small>다음 테스트</small><span>{job.drilling && job.enabled && job.drill ? `테스트 중 ${Math.floor(job.drilling.share * 100)}%` : nextOf(job) || NONE}</span></span>
       <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
       {may("edit") && <span className={styles.acts}>
         <button type="button" {...buttonState(busy ? "진행 중" : active || why, busy || active ? "busy" : "unavailable", !busy && !!active)}
@@ -559,6 +560,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const chosen = choice?.id ?? "";
   const scope = choice ? list.filter((p) => p.id === (choice.pc ?? "")) : list;
   const summary = byJob.get(chosen) ?? records;
+  const nextTest = nextOf(...(chosen ? jobs.filter((j) => jobKey(j) === chosen) : jobs));
   const found = result ? summary.filter((r) => r.result === result) : summary;
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
@@ -612,6 +614,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
 
       <h2 className={styles.head}>테스트 기록
         <CardPicker className={styles.filter} cards={choices} value={chosen} empty="전체 백업 카드" onPick={(next) => pick(() => setOf(next))} />
+        {nextTest && <small className={styles.forecast}>다음 테스트 <b>{nextTest}</b></small>}
       </h2>
       <Summary records={summary} loaded={loaded} />
       <div className={styles.list}>

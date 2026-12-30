@@ -39,6 +39,28 @@ export function nextDrill(job: Job, state?: Pick<RunState, "lastSuccess" | "dril
   return next;
 }
 
+// A forecast only. Keep legacy execution tied to successful backups and leave
+// the queue's catch-up and new-file checks in nextDrill unchanged.
+export function drillDate(job: Job, state: Pick<RunState, "drill" | "lastSuccess"> | undefined, backup: number | null, at = Date.now()): number | null {
+  const plan = job.drill;
+  if (!plan || !job.enabled || job.draft || job.method === "sync") return null;
+  const last = state?.drill?.regular === undefined ? state?.drill : state.drill.regular;
+  if (plan.time) {
+    const due = nextDrill(job, state, at);
+    if (due !== null) return due;
+    // No new file at the missed slot: show the next calendar slot.
+    const slot = dueTime({ ...plan, scheduledFrom: plan.from }, { lastSuccessStart: last?.at });
+    return following(plan, slot, at);
+  }
+  if (!backup || !Number.isFinite(backup)) return null;
+  const threshold = last && last.result !== "failed" ? Date.parse(last.at) + plan.days * DAY : 0;
+  const start = Math.max(at, threshold);
+  if (backup >= start) return backup;
+  if (!job.time) return job.days > 0 ? backup + Math.ceil((start - backup) / (job.days * DAY)) * job.days * DAY : null;
+  if (job.weekdays && !job.weekdays.length) return null;
+  return following(job, backup, start - 1);
+}
+
 function dueTime(job: Period, state?: Partial<RunState>): number {
   if (!job.time && state?.status === "cancelled" && state.finishedAt) return Date.parse(state.finishedAt) + job.days * DAY;
   if (!job.time) return state?.lastSuccess ? Date.parse(state.lastSuccess) + job.days * DAY : 0;

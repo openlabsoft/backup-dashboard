@@ -17,7 +17,7 @@ import { lookAgain, roomsOf, shortOnes, together } from "./room";
 import { rehearse } from "./rehearse";
 import { fetchLatest } from "./latest";
 import { REMOTE, startRemote } from "./remote";
-import { nextDrill, nextTime, quietUntil, settled, wokeUp } from "./schedule";
+import { drillDate, nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { alsoOf, placeName, stepEntry, steps, stepText } from "./steps";
 import { addAct, addLog, emptyTrash, read, shared, tempOf, tidyActs, update } from "./store";
@@ -340,7 +340,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
       saved: isMany(job) ? s?.saved ?? {} : null,
-      drillNext: nextDrill(job, s),
+      drillNext: drillDate(job, s, due),
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),
       drillHome,
