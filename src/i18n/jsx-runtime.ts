@@ -4,7 +4,7 @@ import { language, tr } from "./index";
 
 // React's own, except that the Korean on its way to the page is translated. In vite.config.mts this stands in for it.
 export const Fragment = react.Fragment;
-const SHOWN = ["title", "aria-label", "placeholder", "alt"];
+const SHOWN = ["aria-label", "placeholder", "alt"];
 type Props = Record<string, unknown> & { children?: unknown };
 
 const isText = (c: unknown) => typeof c === "string" || typeof c === "number";
@@ -23,7 +23,20 @@ function whole(children: unknown[]) {
 }
 
 function translated(type: unknown, props: Props): Props {
-  if (language === "ko" || (typeof type !== "string" && type !== react.Fragment)) return props;
+  if (typeof type !== "string" && type !== react.Fragment) return props;
+  // Only host attributes produce browser tooltips. Component titles and document.title are content.
+  if (typeof type === "string" && "title" in props) {
+    const { title, ...rest } = props;
+    if (typeof title === "string" && title) {
+      const text = tr(title);
+      const key = !rest["aria-label"] && !rest["aria-labelledby"] && !rest.children ? "aria-label" : "aria-description";
+      if (text !== rest["aria-label"] && text !== rest.children && text !== rest[key]) {
+        rest[key] = [rest[key], text].filter(Boolean).join(", ");
+      }
+    }
+    props = rest;
+  }
+  if (language === "ko") return props;
   const { children } = props;
   const next = { ...props };
   if (typeof children === "string") next.children = tr(children);

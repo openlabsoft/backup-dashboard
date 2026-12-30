@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { block } from "./explain";
 import { useEffect, useState } from "react";
 import { type Place as Spot, placesOf, titleOf } from "@/lib/places";
@@ -49,7 +50,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
       {lines.map(({ of, key = of, label, at, cloud, left, web, went, room, place }) => (
         <div key={key}>
           <dt>{place ? <Label name={label} own={job.called?.[place.id] ?? ""} about="저장 위치 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { place: place.id, called }) : undefined} /> : label}{place && (cloud || at) && <b>{cloud || "폴더"}</b>}{place?.depot?.id && <b>{/^백업 저장소 \d+$/.test(place.depot.name ?? "") ? `공용 ${place.depot.name}` : `공용 백업 저장소 ${place.depot.name ?? ""}`}</b>}</dt>
-          <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}{went && <small className={went.ok ? styles.ok : styles.failed} title={went.message}>{went.ok ? "저장 완료" : "저장 실패"}</small>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
+          <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <Tip as="small" head={left.join(", ")}>제외할 폴더 {left.length}개</Tip>}{went && <Tip as="small" className={went.ok ? styles.ok : styles.failed} head={went.message || (went.ok ? "저장 완료" : "저장 실패")}>{went.ok ? "저장 완료" : "저장 실패"}</Tip>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
           {at && (
             <div className={styles.set}>
               {of === "save" && web ? <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>

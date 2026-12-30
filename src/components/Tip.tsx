@@ -2,85 +2,63 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { tr } from "@/i18n";
 import { time } from "./format";
-import { settle } from "./Bubble";
+import { settle, useInformation } from "./Bubble";
 import bubble from "./Bubble.module.css";
 import styles from "./Tip.module.css";
 
 export type Told = { head: string; at?: string; sub?: string; rows?: [name: string, ...value: string[]][]; tone?: string };
 
-let dismiss: (() => void) | undefined;
-let pinned = false;
+function describe({ head, sub, rows = [] }: Told) {
+  return [head, sub ?? "", ...rows.flat()].filter(Boolean).map(tr).join(", ");
+}
 
-// A date is always secondary to the meaning of the picture. Explicit text can stand in for it.
-function useTip<T extends HTMLElement>({ head, at, sub = at ? time(at) : undefined, rows = [], tone }: Told, expanded = false) {
-  const [tip, setTip] = useState<{ home: Element; held: boolean } | null>(null);
-  const home = tip?.home, held = !!tip?.held;
-  const open = !!home && !expanded, setOpen = (on: boolean, hold = false) => setTip(on ? { home: own.current?.closest("dialog") ?? document.body, held: hold } : null);
-  const own = useRef<T>(null), over = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (open) settle(over.current, own.current); });
+// Keep the caller's tag and layout. All marks, including ones inside controls, act independently.
+type Mark = Told & { as?: "span" | "div" | "small" | "p" | "em" | "li"; inside?: boolean; pin?: boolean; activateOnly?: boolean; tabIndex?: number; className?: string; children?: React.ReactNode; style?: React.CSSProperties } & { [data: `data-${string}`]: string | true | undefined };
+export default function Tip({ as: Tag = "span", head, at, sub = at ? time(at) : undefined, rows = [], tone, className, children, tabIndex = 0, ...rest }: Mark) {
+  // Legacy flags belong to the component, never to the DOM.
+  delete rest.inside;
+  delete rest.pin;
+  delete rest.activateOnly;
+  const [home, setHome] = useState<Element | null>(null);
+  const own = useRef<HTMLElement>(null), over = useRef<HTMLDivElement>(null);
+  const toggle = () => setHome(home ? null : own.current?.closest("dialog") ?? document.body);
+  useInformation(!!home, () => setHome(null));
+  useLayoutEffect(() => { if (home) settle(over.current, own.current); });
   useEffect(() => {
-    if (!open) return;
-    const close = () => setTip(null);
-    const follow = () => held ? settle(over.current, own.current) : close();
-    dismiss?.();
-    dismiss = close;
-    pinned = held;
-    const away = (e: PointerEvent) => { if (!own.current?.contains(e.target as Node) && !over.current?.contains(e.target as Node)) close(); };
-    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+    if (!home) return;
+    const follow = () => settle(over.current, own.current);
+    const away = (e: Event) => { if (!own.current?.contains(e.target as Node) && !over.current?.contains(e.target as Node)) setHome(null); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setHome(null); } };
     document.addEventListener("pointerdown", away, true);
+    document.addEventListener("click", away, true);
     document.addEventListener("keydown", escape);
     document.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     return () => {
-      if (dismiss === close) { dismiss = undefined; pinned = false; }
       document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("click", away, true);
       document.removeEventListener("keydown", escape);
       document.removeEventListener("scroll", follow, true);
       window.removeEventListener("resize", follow);
     };
-  }, [open, held]);
-  const text = [head, sub ?? "", ...rows.flat()].filter(Boolean).map(tr).join(", ");
-  const trigger = {
-    ref: own,
-    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType !== "touch" && !pinned && !expanded) setOpen(true); },
-    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType !== "touch" && !held && !e.currentTarget.matches(":focus-visible")) setOpen(false); },
-    onFocus: (e: React.FocusEvent) => { if (!pinned && !expanded && e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) setOpen(true); },
-    onBlur: () => { if (!held) setOpen(false); },
-  };
-  const message = open && home && createPortal(
-      <div ref={over} className={`${bubble.bubble} ${styles.told}`} data-tone={tone} data-held={held || undefined} onClick={held ? (e) => e.stopPropagation() : undefined} popover="manual" aria-hidden="true">
+  }, [home]);
+  return <>
+    <Tag {...rest} ref={(node: HTMLElement | null) => { own.current = node; }} className={`${styles.tip} ${className ?? ""}`} role="button" aria-pressed={!!home} tabIndex={tabIndex} aria-label={describe({ head, sub, rows })}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) toggle(); }
+      }}>{children}</Tag>
+    {home && createPortal(
+      <div ref={over} className={`${bubble.bubble} ${styles.told}`} data-tone={tone} data-held onClick={(e) => e.stopPropagation()} popover="manual" aria-hidden="true">
         <strong>{head}</strong>
         {sub && <small>{sub}</small>}
         {rows.length > 0 && <dl>{rows.map(([name, ...value]) => <div key={name}><dt>{name}</dt><dd>{value.filter(Boolean).map((text, i) => <i key={i}>{text}</i>)}</dd></div>)}</dl>}
-      </div>, home);
-  return { trigger, text, message, setOpen, held };
-}
-
-// For a status picture on its own, or a small mark inside a larger control.
-export default function Tip({ head, sub, at, rows, tone, inside, pin, activateOnly, className, children, tabIndex = 0, ...rest }: Told & { inside?: boolean; pin?: boolean; activateOnly?: boolean; tabIndex?: number; className?: string; children?: React.ReactNode; style?: React.CSSProperties } & { [data: `data-${string}`]: string | true | undefined }) {
-  const { trigger, text, message, setOpen, held } = useTip<HTMLSpanElement>({ head, sub, at, rows, tone });
-  return <>
-    <span {...rest} {...(activateOnly ? { ref: trigger.ref } : trigger)} title={inside ? "" : undefined} className={`${styles.tip} ${className ?? ""}`} role={inside && !pin ? "img" : "button"} aria-pressed={pin ? held : undefined} tabIndex={tabIndex} aria-label={text}
-      onClick={(e) => {
-        if (pin) e.preventDefault();
-        if (pin || !inside || (e.nativeEvent as PointerEvent).pointerType !== "mouse") e.stopPropagation();
-        setOpen(!held, pin);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) setOpen(!held, pin); }
-      }}>{children}</span>
-    {message}
+      </div>, home)}
   </>;
 }
 
-// Keep the native button and its action. A full detail popup replaces the short preview.
-export function TipButton({ head, sub, at, rows, tone, onClick, ...props }: Told & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { trigger, text, message, setOpen } = useTip<HTMLButtonElement>({ head, sub, at, rows, tone }, props["aria-expanded"] === true);
-  return <>
-    <button type="button" aria-label={text} {...props} {...trigger} onClick={(e) => {
-      setOpen(props["aria-expanded"] === undefined);
-      onClick?.(e);
-    }} />
-    {message}
-  </>;
+// A native button already opens its full details. Keep the accessible preview only.
+export function TipButton({ head, sub, at, rows, ...props }: Told & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  delete props.tone;
+  return <button type="button" aria-label={describe({ head, sub: sub ?? (at ? time(at) : undefined), rows })} {...props} />;
 }

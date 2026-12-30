@@ -41,7 +41,7 @@ export default function Machine({ pc, name, className = "", children }: { pc?: s
     <>
       <span ref={(it) => { frame.current = it?.parentElement ?? null; }} role="button" tabIndex={0} aria-expanded={open} title={`${name} (PC 정보)`} className={`${styles.press} ${className}`}
         onClick={turn} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn(); } }}>{children}</span>
-      {open && <Bubble below frame={frame} onClose={() => setOpen(false)}><About pc={pc} name={name} /></Bubble>}
+      {open && <Bubble info below frame={frame} onClose={() => setOpen(false)}><About pc={pc} name={name} /></Bubble>}
     </>
   );
 }

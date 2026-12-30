@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { deleteWait, useTransfers } from "./transfers";
 import { block } from "./explain";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -128,7 +129,7 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
       {summary && <div className={styles.sum} ref={controls}>
         <span>백업 파일<b key={count}>{`${count}개`}</b></span>
         <button type="button" className={styles.manage} aria-haspopup="dialog" aria-expanded={manage} onClick={() => setManage(!manage)}>관리</button>
-        {hidden && <em title={hidden.place.problem}>목록 확인 불가</em>}
+        {hidden && <Tip as="em" head={hidden.place.problem || "목록 확인 불가"}>목록 확인 불가</Tip>}
         <Arrow open={expanded} name="백업 파일" onTurn={() => setExpanded(!expanded)} />
       </div>}
       {manage && summary && <ManageDisk frame={controls} pc={owner} jobs={jobs} title={spot.name} onDone={onDone} onClose={() => setManage(false)}

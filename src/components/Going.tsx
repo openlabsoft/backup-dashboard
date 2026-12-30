@@ -88,7 +88,7 @@ export default function Going({ jobs, pcOf, onMore }: { jobs: JobView[]; pcOf?: 
       })}
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
       </div>
-      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} /></Bubble>}
+      {told && <Bubble info key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} /></Bubble>}
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; 
         return <TipButton key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} head={name} at={entry.at} tone={ok ? "ok" : "failed"} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></TipButton>;
       })}</div>)}
       </div>
-      {told && <Bubble key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.entry)}</Bubble>}
+      {told && <Bubble info key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.entry)}</Bubble>}
     </div>
   );
 }

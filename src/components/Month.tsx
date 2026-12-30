@@ -192,7 +192,7 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
               );
               if (n % 7 !== 6) return cell;
               const from = days[n - 6].getTime(), of = sum(every, from, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime());
-              return [cell, <div key={`week ${id}`} className={styles.week} data-now={from === week.from || undefined} title={`끝난 것 ${of.done}, 남은 것 ${of.left}`}><b>{say(of.all)}</b></div>];
+              return [cell, <Tip as="div" key={`week ${id}`} className={styles.week} data-now={from === week.from || undefined} head={`끝난 것 ${of.done}, 남은 것 ${of.left}`}><b>{say(of.all)}</b></Tip>];
             })}
           </div>
         </> : <>
@@ -225,13 +225,13 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
             })}
           </div>
         </>}
-        {listed && <Bubble key={open?.day} frame={frame} onClose={() => setOpen(null)}>
+        {listed && <Bubble info key={open?.day} frame={frame} onClose={() => setOpen(null)}>
           <div className={styles.whole}>
             <h3>{new Date(listed[0].at).toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })}<small>{`${listed.length}개`}</small></h3>
             <div>{listed.map((one) => <TipButton key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} {...preview(one)} aria-expanded={open?.key === one.key} onClick={() => setOpen({ ...open, key: one.key })}>{chip(one)}</TipButton>)}</div>
           </div>
         </Bubble>}
-        {told && <Bubble key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}
+        {told && <Bubble info key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}
       </section>
       {plan.length > 0 && <section className={`${styles.month} ${styles.each}`} aria-labelledby="month-each">
         <header className={styles.band}><h2 id="month-each">백업 카드별 예상 횟수</h2></header>

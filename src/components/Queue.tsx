@@ -172,7 +172,7 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
           );
         })}
       </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div></Fold>}
-      {day && !one && <Bubble key={whole} frame={brief ? small : row} onClose={closeDay}>
+      {day && !one && <Bubble info key={whole} frame={brief ? small : row} onClose={closeDay}>
         <div className={styles.whole}>
           <h3>{label(day.day, day.n)}<strong>{day.list.length}개</strong></h3>
           <ul className={styles.list}><li>{day.ranked.slice(0, most).map((t) => (
@@ -182,7 +182,7 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
           ))}{day.list.length > most && <More key={most} onMore={() => setMost(most + SOME)} />}</li></ul>
         </div>
       </Bubble>}
-      {one && <Bubble key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
+      {one && <Bubble info key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
       {said && !day && !one && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
         <Popup title={`백업 일정 (${LIST}일)`} sign="queue" onClose={closeSchedule}>
@@ -203,7 +203,7 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
               ); })}
               {begins[full.length] > most && <More key={most} onMore={() => setMost(most + SOME)} />}
             </ol>
-            {selected && <Bubble key={detail} frame={schedule} onClose={() => setDetail(null)}>
+            {selected && <Bubble info key={detail} frame={schedule} onClose={() => setDetail(null)}>
               <Turned turn={selected} pc={pcOf?.(selected.job)} day={dayName(selected.at)} />
             </Bubble>}
         </Popup>

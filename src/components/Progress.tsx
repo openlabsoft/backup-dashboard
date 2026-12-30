@@ -1,3 +1,4 @@
+import Tip from "./Tip";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
 import { EXTRAS, isAway, isHeld, viaOf } from "@/lib/held";
@@ -74,7 +75,7 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
     const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole;
     return <div className={styles.brief}><p className={styles.going}><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
   }
-  if (wrong.length) return <div className={styles.brief}><p className={styles.failed} title={wrong.join("\n")}>{wrong[0]}{wrong.length > 1 && ` 외 ${wrong.length - 1}개`}</p></div>;
+  if (wrong.length) return <div className={styles.brief}><Tip as="p" className={styles.failed} head={wrong.join("\n")}>{wrong[0]}{wrong.length > 1 && ` 외 ${wrong.length - 1}개`}</Tip></div>;
   if (job.draft) return <div className={styles.brief}><p className={styles.soft}><Needs job={job} /></p></div>;
   const trouble = ["failed", "retry", "late", "disconnected", "space"].includes(job.status) && (job.log[0] && !job.log[0].ok ? job.log[0].message : job.detail);
   if (trouble) return <div className={styles.brief}><p className={styles.failed} title={trouble}>{trouble}</p></div>;

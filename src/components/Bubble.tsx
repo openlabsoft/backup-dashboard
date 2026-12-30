@@ -38,8 +38,23 @@ export function place(card: HTMLElement, box?: DOMRect) {
   card.style.top = `${within(top, page.clientHeight - height)}px`;
 }
 
+// Coordinate information only. Never dismiss a confirmation or an action form.
+let dismiss: (() => void) | undefined;
+export function useInformation(open: boolean, close: () => void) {
+  const latest = useRef(close);
+  useLayoutEffect(() => { latest.current = close; });
+  useEffect(() => {
+    if (!open) return;
+    dismiss?.();
+    const hide = () => latest.current();
+    dismiss = hide;
+    return () => { if (dismiss === hide) dismiss = undefined; };
+  }, [open]);
+}
+
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
-export default function Bubble({ frame, at = PRESSED, below, confirm, followSize, onClose, children }: { followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+export default function Bubble({ info, frame, at = PRESSED, below, confirm, followSize, onClose, children }: { info?: boolean; followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+  useInformation(!!info, onClose);
   const bubble = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.

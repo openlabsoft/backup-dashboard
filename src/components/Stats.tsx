@@ -164,14 +164,12 @@ const roughly = (ms: number) => (ms < MINUTE ? inUnit(ms / 1000, "second") : ms 
 // Failed requests fall back to the short log already on the card.
 function Partial({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
   const frame = useRef<HTMLDivElement>(null);
-  const [show, setShow] = useState<"hover" | "pinned" | null>(null);
+  const [show, setShow] = useState(false);
   return (
-    <div ref={frame} onPointerLeave={() => setShow((was) => was === "hover" ? null : was)}>
+    <div ref={frame}>
       <button type="button" className={styles.dot} aria-label="전체 기록 조회 불가" aria-expanded={!!show}
-        onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setShow("hover"); }} onBlur={() => setShow(null)}
-        onPointerEnter={(e) => { if (e.pointerType === "mouse") setShow((was) => was ?? "hover"); }}
-        onClick={() => setShow(show === "pinned" ? null : "pinned")} />
-      {show && <Bubble frame={frame} onClose={() => setShow(null)}>
+        onClick={() => setShow(!show)} />
+      {show && <Bubble info frame={frame} onClose={() => setShow(false)}>
         <b>전체 기록 조회 불가 (최근 기록만 포함)</b>
         <ul className={styles.missing}>{jobs.map((job) => <li key={job.id}>{nameOf(job)}{pcOf && <small> [{pcOf(job)}]</small>}</li>)}</ul>
       </Bubble>}
@@ -310,7 +308,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
           <ol className={styles.why} style={{ minHeight: 12 + REASONS * 34 }}>{why.slice(0, REASONS).map((w) => <li key={w.key}><b>{`${no(w.n)}번`}</b><p title={w.message}><Why {...w} /></p></li>)}</ol>
         </section>
 
-      {told && open && <Bubble key={`${open.row} ${told.span.from}`} frame={frame} onClose={() => setOpen(null)}>
+      {told && open && <Bubble info key={`${open.row} ${told.span.from}`} frame={frame} onClose={() => setOpen(null)}>
         <div className={styles.told}>
           <h3>{whole(unit, told.span, now)}</h3>
           <dl>

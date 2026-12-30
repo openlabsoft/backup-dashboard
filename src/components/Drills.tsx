@@ -62,7 +62,7 @@ export function Mark({ job }: { job: JobView }) {
   return (
     <span ref={frame} className={styles.mark}>
       <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 테스트<Fresh job={job} /></button>
-      {open && <Bubble frame={frame} onClose={() => setOpen(false)}><Told job={job} /></Bubble>}
+      {open && <Bubble info frame={frame} onClose={() => setOpen(false)}><Told job={job} /></Bubble>}
     </span>
   );
 }
@@ -88,7 +88,7 @@ export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: J
           {all.length > most && <More key={most} onMore={() => setMost(most + SOME)} />}
         </div>
       </div>
-      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><Told job={told} pc={pcOf?.(told)} /></Bubble>}
+      {told && <Bubble info key={told.id} frame={frame} onClose={() => pick(null)}><Told job={told} pc={pcOf?.(told)} /></Bubble>}
     </div>
   );
 }

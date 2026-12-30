@@ -70,7 +70,7 @@ function Rows({ list, row }: { list: PcView[]; row: (pc: PcView) => React.ReactN
   const [at, setAt] = useState(0); // the first line that is seen
   const few = list.length <= FEW, from = few ? 0 : Math.max(0, Math.min(at, list.length - 1) - SPARE), to = few ? list.length : Math.min(list.length, at + SPARE * 2);
   useLayoutEffect(() => {
-    const [one, two] = box.current!.querySelectorAll<HTMLElement>(":scope > [title]");
+    const [one, two] = box.current!.querySelectorAll<HTMLElement>(":scope > [data-pc-row]");
     const its = one && two ? two.getBoundingClientRect().bottom - one.getBoundingClientRect().bottom : 0;
     if (its > 0 && Math.abs(its - high) > 0.1) setHigh(its);
   }, [high, from, to]);
@@ -94,7 +94,7 @@ export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Pick
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
   if (!choose && !sift) return null;
   const listed = choose && one === null, hidden = new Set(off);
-  const row = (pc: PcView) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!hidden.has(pc.id)} onChange={(e) => tick(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>;
+  const row = (pc: PcView) => <div key={pc.id} className={look.one} data-pc-row title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!hidden.has(pc.id)} onChange={(e) => tick(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>;
   const shown = listed ? list.filter((p) => !hidden.has(p.id)).length : 0;
   return (
     <div className={`${look.pane} ${look.pick}`}>
