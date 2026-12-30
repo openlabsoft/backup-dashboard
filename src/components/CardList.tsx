@@ -4,7 +4,7 @@ import type { JobView, PcView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Fold from "./Fold";
 import { Group } from "./Pcs";
-import look from "./Pcs.module.css";
+import Guard from "./Guard";
 import { moving, TIME } from "./slide";
 
 // The backup cards, PC by PC. Only those near the window are in the page, however many there are: the room of the others is left empty, as high as they are.
@@ -181,7 +181,9 @@ export default function CardList({ sections, several, brief, isFound, isShort, s
         {several && here && <Group pc={pc} open={!folded} onFold={() => onTuck(pc.id, !folded)} />}
         {several && goes && !jobs.length && <p className={styles.empty}>등록된 백업 없음</p>}
         <Fold open={!folded}>
-          <ul data-cards className={`${styles.list} ${pc.online ? "" : look.away}`} inert={!pc.online} hidden={!here} data-brief={brief || undefined}>{cards}</ul>
+          <Guard reason={!pc.online && "연결 끊김"}>
+            <ul data-cards className={styles.list} hidden={!here} data-brief={brief || undefined}>{cards}</ul>
+          </Guard>
         </Fold>
       </Fragment>,
     );

@@ -56,7 +56,7 @@ export default function Steps({ list, at, stopped = false, running = false, tria
         })}
       </ol>
       {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}>
-        <b>{place(told.id) + 1}단계 {told.name}</b>
+        <b>{place(told.id) + 1}단계{"\u2002"}{told.name}</b>
         <dl>
           {where(told.id).length > 0 && <><dt>쓰는 곳</dt><dd>{where(told.id).map((one) => <span key={one}>{one}</span>)}</dd></>}
           {(before?.[told.id] ?? 0) >= 1000 && <><dt>지난번 걸린 시간</dt><dd>{took(before![told.id]!)}</dd></>}

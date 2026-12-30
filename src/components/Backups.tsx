@@ -15,7 +15,7 @@ import Disks from "./Disks";
 import DrillLog from "./DrillLog";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
-import JobCard, { type Hint, type Telling } from "./JobCard";
+import JobCard, { type Telling } from "./JobCard";
 import JobForm from "./JobForm";
 import { Live } from "./keep";
 import { finds, isA, ONLY, type Only } from "./list-only";
@@ -213,13 +213,12 @@ export default function Backups() {
 
   const onChecked = useCallback((all: Record<string, Checked>) => setChecks((had) => ({ ...had, ...all })), []);
 
-  // Something was pressed on a card that still has empty settings.
-  const [hint, setHint] = useState<(Hint & { id: string }) | null>(null);
+  const [hint, setHint] = useState<{ id: string; text: string } | null>(null);
   // Shows a folder of a backup in a window on this PC.
   async function openPlace(job: JobView, which: Place, at: string) {
     const folder = { save: at, source: at, store: at, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true, job: job.id });
-    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : which === "store" && text === "폴더 없음" ? "복사 저장소 폴더는 처음 복사할 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
+    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : which === "store" && text === "폴더 없음" ? "복사 저장소 폴더는 처음 복사할 때 자동 생성" : `폴더를 열지 못함. ${text}` });
   }
   useEffect(() => {
     if (!hint) return;
@@ -351,7 +350,7 @@ export default function Backups() {
             pc={pc.name}
             online={several ? pc.online : undefined}
             checked={checks[job.id]}
-            hint={hint?.id === job.id ? hint : undefined}
+            hint={hint?.id === job.id ? hint.text : undefined}
             form={here && form}
             open={here && !folding}
             short={isShort(job)}
@@ -363,7 +362,6 @@ export default function Backups() {
             onChecked={onChecked}
             onSettings={() => show(here ? editing : job)}
             onFold={() => fold(job.id, here)}
-            onNeeds={(what) => setHint({ id: job.id, text: `${job.wrong?.length ? "잘못된 설정이 있어서" : "설정에 빈칸이 있어서"} ${what} 수 없음`, draft: true })}
             onPlace={(which, at) => void openPlace(job, which, at)}
             onTell={(what) => setTelling({ what, job })}
             onRemove={() => void remove(job.id)}

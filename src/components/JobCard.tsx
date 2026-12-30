@@ -1,3 +1,4 @@
+import { block, buttonState } from "./explain";
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Arrow from "./Arrow";
@@ -17,7 +18,6 @@ import Steady from "./Steady";
 import { trouble } from "./trouble";
 import Where, { type Place } from "./Where";
 
-export type Hint = { text: string; draft: boolean }; // something was pressed that did not work; draft: because settings are still empty
 export type Telling = "process" | "log" | "restore"; // the popups that a card opens
 
 type Props = {
@@ -25,7 +25,7 @@ type Props = {
   pc: string;
   online?: boolean; // whether that PC can be reached, when there are several // the name of the PC it is on
   checked?: Checked; // what the test of its settings found
-  hint?: Hint;
+  hint?: string;
   form: React.ReactNode; // the open settings
   open: boolean; // they are, and not on their way out
   short: boolean; // only one line
@@ -37,22 +37,24 @@ type Props = {
   onChecked: (checked: Record<string, Checked>) => void;
   onSettings: () => void;
   onFold: () => void;
-  onNeeds: (what: string) => void;
   onPlace: (which: Place, at: string) => void;
   onTell: (what: Telling) => void;
   onRemove: () => void;
 };
 
 // The card of one backup.
-export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
+export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, onAct, onChecked, onSettings, onFold, onPlace, onTell, onRemove }: Props) {
   const [show] = useShow(job.id);
   const busy = job.status === "running" || job.status === "queued";
+  const activity = job.status === "queued" ? "차례 기다림" : busy ? job.trying ? "백업 테스트 중" : "백업 중" : "";
+  const start = block(activity || (job.draft && (job.wrong?.length ? "잘못된 설정" : "설정에 빈칸이 있음")), busy);
+  const settings = buttonState(job.status === "running" && !job.trying ? "백업 중 (다음 백업부터 적용)" : activity, "busy", true);
   const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
   const bad = problems.length > 0;
   const tight = Math.max(0, ...Object.values(job.rooms ?? {}).map((r) => r.short));
   const fresh = job.draft && !job.log.length;
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
-  const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
+  const cancel = job.cancel && may("edit") && <button {...buttonState(job.cancel === "going" ? "취소 중" : activity, "busy", job.cancel !== "going")} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
   return (
     <li id={job.id} data-kind={job.type} data-line={short || undefined} className={card} inert={leaving} hidden={hidden}>
       <div className={styles.badges}>
@@ -60,31 +62,31 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
         <Ends job={job} className={`${styles.new} ${styles.need} ${styles.tight}`} />
         {(bad || job.draft) && (may("edit")
-          ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" onClick={onSettings}>{bad ? "BAD" : "설정 필요"}</button>
+          ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" {...settings} onClick={onSettings}>{bad ? "BAD" : "설정 필요"}</button>
           : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
       </div>
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
       <div className={`${styles.title} ${short ? styles.line : ""}`}>
         <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
         {short && <Brief job={job} wrong={problems} />}
-        {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
+        {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} {...start} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
-        {!short && may("edit") && <button data-settings data-tour="settings" aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
+        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
         <Arrow open={!short} onTurn={onFold} />
       </div>
       {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
       <Fold open={!short} lazy={!form}><div className={styles.body}>
       {/* Everything there is to press stands here; what comes below is only to look at. */}
       <div className={styles.corner}>
-        <News job={job} hint={hint && (!hint.draft || (job.draft && !open)) ? hint.text : undefined} hidden={job.status === "disconnected" && !!checked?.problems?.length} />
+        <News job={job} hint={hint} hidden={job.status === "disconnected" && !!checked?.problems?.length} />
         <div className={styles.row}>
           <Eggs job={job} />
           {/* What starts something, and what only shows something. */}
           <div className={styles.sets}>
             {(cancel || may("edit")) && (
               <div className={styles.set}>
-                {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? onNeeds("백업할") : onAct("POST", "/run"))}><Sign of="run" />지금 백업</button>)}
-                {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? onNeeds("테스트할") : onAct("POST", "/try"))}><Sign of="try" />백업 테스트</button>}
+                {cancel || (may("edit") && <button data-tour="run" className={styles.go} {...start} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>)}
+                {may("edit") && <button data-tour="try" {...start} onClick={() => onAct("POST", "/try")}><Sign of="try" />백업 테스트</button>}
               </div>
             )}
             <div className={styles.set}>
@@ -101,7 +103,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       <Progress job={job} />
       {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Fold open={show.log}><Log job={job} onAll={() => onTell("log")} /></Fold>}
       {form && <Fold open={open} enter><div className={styles.settings} data-form>{form}</div></Fold>}
-      {may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
+      {may("delete") && <Remove name={nameOf(job)} activity={activity} onRemove={onRemove} />}
       </div></Fold>
     </li>
   );

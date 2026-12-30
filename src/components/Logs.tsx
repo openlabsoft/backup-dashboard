@@ -1,3 +1,4 @@
+import { block, buttonState, explain } from "./explain";
 import { language, tr } from "@/i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Diff, drillRec, isGone, newest, type Selection, visibleDrills, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
@@ -153,8 +154,8 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
         <span>보관<b>{offline ? "—" : !done ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
         <div>
-          <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
-          <button type="button" aria-haspopup="dialog" disabled={!done} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
+          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length && "연결 끊김", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
+          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
       <Lines key={JSON.stringify([off, place, card, day, bad, word])} items={items} several={several} />
@@ -459,6 +460,8 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
     const kept = retain[rule], invalid = kept === null, amount = invalid ? 0 : rows.length - kept;
     const error = rule === "year" ? "1~10년" : "1 이상의 정수";
     const asking = pending === rule;
+    const wait = removal.busy ? "삭제 중" : refreshing && "불러오는 중";
+    const noDelete = wait || (!complete ? "삭제 대상 확인 불가" : invalid ? error : !amount && "지울 기록 없음");
     const press = () => {
       if (busy) return;
       cancel();
@@ -500,8 +503,8 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
               : !busy && !failure && deleted?.rule === rule ? `${many(deleted.count)} 삭제됨` : null}
           </b>
           <div className={styles.rowActions}>
-            <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
-            {asking && <button type="button" disabled={busy} className={form.primary} onClick={() => void confirm()}>확인</button>}
+            <button type="button" {...buttonState(asking ? wait : noDelete, busy ? "busy" : "unavailable", !busy && complete && invalid)} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
+            {asking && <button type="button" {...block(noDelete, busy)} className={form.primary} onClick={() => void confirm()}>확인</button>}
           </div>
         </div>
       </div>
@@ -537,22 +540,34 @@ function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; agai
   const [years, setYears] = useState(String(was || 3));
   const [now] = useState(Date.now);
   const { busy, wrong, go } = useEach(of, again, onClose);
+  const choice = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null);
   const n = some === false ? 0 : some ? wholeNumber(years, YEARS) : null;
+  const invalid = some === null ? "설정 필요" : !years ? "빈칸" : `햇수는 1에서 ${YEARS} 사이`;
+  const save = () => {
+    if (busy) return;
+    if (n === null) {
+      const target = some === null ? choice.current : field.current;
+      target?.focus();
+      if (target) explain(target, invalid);
+      return;
+    }
+    void go((id) => ask(at(id, "/api/logs/keep"), "PUT", { years: n }));
+  };
   const gone = n ? rows.filter((r) => isGone(r.rec, yearsAgo(n, now), now)) : [];
   return (
     <Popup title="기록 보관 설정" sign="settings" kept onClose={onClose}>
       <div className={styles.clear}>
         <Whose of={of} />
         <div className={styles.ways} role="radiogroup" aria-label="기록 보관 설정">
-          <label><input type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b></label>
-          <label><input type="radio" name="keep" disabled={busy} checked={some === true} onChange={() => setSome(true)} /><b>최근 몇 년만 보관</b><span><input type="number" min={1} max={YEARS} disabled={busy} aria-label="보관할 햇수" value={years} onFocus={() => setSome(true)} onChange={(e) => setYears(e.target.value)} />년</span></label>
+          <label><input ref={choice} type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b></label>
+          <label><input type="radio" name="keep" disabled={busy} checked={some === true} onChange={() => setSome(true)} /><b>최근 몇 년만 보관</b><span><input ref={field} type="number" min={1} max={YEARS} disabled={busy} aria-label="보관할 햇수" value={years} onFocus={() => setSome(true)} onChange={(e) => setYears(e.target.value)} />년</span></label>
         </div>
         <div className={styles.sums}>
           <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
           <div data-gone={gone.length > 0 || undefined} data-side><small>삭제 대상</small><b>{many(gone.length)}</b></div>
         </div>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
-        <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} disabled={busy || n === null} onClick={() => void go((id) => ask(at(id, "/api/logs/keep"), "PUT", { years: n }))}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
+        <div className={styles.act}><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
       </div>
     </Popup>
   );

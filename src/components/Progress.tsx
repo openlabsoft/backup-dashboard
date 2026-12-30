@@ -51,7 +51,7 @@ function Running({ job, now }: { job: JobView; now: Now }) {
       <Fold open={show.steps}><Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} /></Fold>
       {here >= 0 && (step !== null || amount(now)) && (
         <div className={styles.own}>
-          <p><b>{here + 1}단계 {list[here].name}{step !== null && <bdi> {step}%</bdi>}</b><span>{amount(now)}</span></p>
+          <p><b>{here + 1}단계{"\u2002"}{list[here].name}{step !== null && <bdi> {step}%</bdi>}</b><span>{amount(now)}</span></p>
           {step !== null && <div className={styles.whole}><span style={{ width: `${step}%` }} /></div>}
         </div>
       )}

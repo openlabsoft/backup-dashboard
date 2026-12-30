@@ -1,4 +1,4 @@
-import { block, missing, buttonState } from "./explain";
+import { block, missing, buttonState, explain } from "./explain";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
@@ -165,7 +165,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
   return (
     <Popup title={title} sign="folder" onClose={onClose}><div className={form.stack}>
       <div className={styles.bar}>
-        <button type="button" aria-label="위로" title="위로" onClick={() => { if (here?.up != null) void go(here.up); }}><Sign of="up" /></button>
+        <button type="button" aria-label="위로" title="위로" onClick={(e) => here?.up == null ? explain(e.currentTarget, here ? "없음" : said || "불러오는 중") : void go(here.up)}><Sign of="up" /></button>
         <Address at={here?.at ?? ""} onGo={go} />
         <label className={styles.search}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder={`${name} 검색`} aria-label={`${name} 검색`} /><Sign of="search" /></label>
       </div>
