@@ -1,17 +1,8 @@
-/* Keeping only the newest files: a line for the backup stores and one for the copy stores, with the look of the lines on the page for the disks. */
 .pane { display: grid; grid-template-columns: fit-content(44%) minmax(0, 1fr); column-gap: 16px; }
 .pane.pane > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.pane h4 { display: flex; align-items: center; gap: 9px; min-width: 0; overflow-wrap: anywhere; hyphens: auto; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
-.pane h4 svg { flex: none; }
+.pane h4 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
 .pane.pane > div:last-of-type { border-bottom: none; }
-.pane footer { grid-column: 1 / -1; }
-.pane footer:has(p:empty) { display: none; }
-.pane.pane footer p { color: var(--ink); }
-.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; max-width: calc(48em + 10px); }
-@media (max-width: 760px) {
-  .actions { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-}
 @media (max-width: 640px) {
   .pane { column-gap: 8px; }
-  .pane h4 { gap: 5px; font-size: .86rem; }
+  .pane h4 { font-size: .86rem; }
 }

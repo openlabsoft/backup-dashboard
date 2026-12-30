@@ -8,7 +8,6 @@ import { language, tr } from "@/i18n";
 import { ask } from "./ask";
 import CleanupAction from "./CleanupAction";
 import type { Spot } from "./files-of";
-import { Sign } from "./Icon";
 import { at, may } from "./me";
 import { OURS } from "./pretend-state";
 import styles from "./Retention.module.css";
@@ -28,31 +27,27 @@ type Sum = { files: number; size: number | null };
 type Part = { pc: PcView; ids: string[]; listed: Listed[]; preview?: Preview; problem?: string };
 const sizeOf = (files: { bytes?: number | null }[]): Sum => ({ files: files.length, size: files.some((f) => typeof f.bytes !== "number") ? null : files.reduce((sum, f) => sum + f.bytes!, 0) });
 
-type Props = { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; again: () => void };
-function Line({ where, listed, ...props }: Props & { where: Where }) {
+type Props = { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; busy: boolean; onBusy: (busy: boolean) => void; again: () => void };
+function StoreRows({ where, listed, ...props }: Props & { where: Where }) {
   const copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
   // Both rules see the same visible, deletable files, grouped by PC, card and place.
   const its = listed.filter(({ job, spot }) => spot.copy === copies && !spot.file.no && known(spot.pc, job));
   const groups = [...Map.groupBy(its, ({ job, spot }) => JSON.stringify([spot.pc, job, spot.id])).values()];
   const scope = JSON.stringify([props.list.map((pc) => [pc.id, pc.online]), groups.map((group) => [group[0].spot.pc, group[0].job, group[0].spot.id, group.map(({ spot }) => spot.file.name)])]);
   const shared = { ...props, where, title, groups, scope };
-  return (
-    <div>
-      <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
-      <div className={styles.actions}>
-        <Action {...shared} years={false} />
-        <Action {...shared} years />
-      </div>
+  return <>{[true, false].map((years) => (
+    <div key={years ? "years" : "count"}>
+      <h4>{title}</h4>
+      <Action {...shared} years={years} />
     </div>
-  );
+  ))}</>;
 }
 
 type ActionProps = Omit<Props, "listed"> & { where: Where; title: string; groups: OneListed[][]; scope: string; years: boolean };
-function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, onBusy, onProblem, again }: ActionProps) {
+function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, onBusy, again }: ActionProps) {
   const [value, setValue] = useState(years ? "2" : "1");
-  const [asked, setAsked] = useState<{ key: string; rule: Rule; parts: Part[]; sum: Sum } | null>(null); // what goes, once it was asked for
+  const [asked, setAsked] = useState<{ key: string; rule: Rule; parts: Part[]; sum: Sum; button: HTMLButtonElement; problem: string } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
-  const [told, setTold] = useState({ key: "", text: "" });
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
   const keep = Math.max(1, Number(value) || 1), lacks = !may("delete");
@@ -60,7 +55,7 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
   const key = keep + ":" + scope;
   const now = useRef(key);
   useEffect(() => { now.current = key; });
-  const asks = asked && (step === "goes" || asked.key === key) ? asked : null, said = told.key === key || step === "goes" ? told.text : "";
+  const asks = asked && (step === "goes" || asked.key === key) ? asked : null;
   const several = list.length > 1;
   const nameOf = (pc: PcView, text: string) => (several ? `${pc.name || "이 PC"}: ${text}` : text);
 
@@ -69,8 +64,6 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
     if (lacks || blocked) return;
     const rule: Rule = years ? { before: yearsAgo(keep) } : { n: keep };
     setStep("looks");
-    setTold({ key: "", text: "" });
-    onProblem("");
     onBusy(true);
     const parts = await Promise.all(list.flatMap((pc) => {
       const mine = groups.filter((group) => group[0].spot.pc === pc.id);
@@ -86,65 +79,56 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
     if (left.current) return;
     setStep("");
     const cards = parts.flatMap(({ preview }) => preview?.cards ?? []), lost = cards.filter((card) => card.reason).length, sum = sizeOf(cards.flatMap((card) => card.remove));
-    onProblem([...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(", "));
+    const problem = [...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(", ");
     if (now.current !== key) return;
-    if (sum.files) setAsked({ key, rule, parts, sum }); else if (parts.some((part) => part.preview)) explain(button, "지울 파일 없음");
+    if (sum.files) setAsked({ key, rule, parts, sum, button, problem });
+    else explain(button, problem || "지울 파일 없음");
   };
   const apply = async () => {
     if (lacks) return;
-    const { parts, rule } = asks!;
-    let gone = 0, failed = 0;
+    const { parts, rule, button } = asks!;
     const why = new Set<string>();
     setStep("goes");
     onBusy(true);
     await Promise.all(parts.map(async ({ pc, ids, listed, preview }) => {
       const wanted = preview?.cards.reduce((sum, card) => sum + card.remove.length, 0);
       if (!wanted) return;
-      let done = 0, bad = 0;
       try {
         let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, free: true, listed, token: preview!.token, confirmed: true });
         for (;;) {
-          const rows = task.rows.filter((r) => r.state === "gone").length, wrong = task.rows.filter((r) => r.state === "failed");
-          gone += rows - done; failed += wrong.length - bad;
-          done = rows; bad = wrong.length;
-          for (const r of wrong) if (r.why) why.add(r.why);
-          if (!left.current) setTold({ key, text: `${n(gone)}개 삭제됨` });
+          for (const row of task.rows) if (row.state === "failed") why.add(row.why || "처리 실패");
           if (task.over) break;
           await new Promise((resolve) => setTimeout(resolve, POLL));
           task = await ask<TaskView>(at(pc.id, `/api/disks/task/${task.id}`));
         }
-      } catch (e) { failed += wanted - done - bad; why.add(nameOf(pc, (e as Error).message)); }
+      } catch (e) { why.add(nameOf(pc, (e as Error).message)); }
     }));
     onBusy(false);
     again();
     if (left.current) return;
     setAsked(null);
     setStep("");
-    setTold({ key: DONE, text: [`${n(gone)}개 삭제됨`, failed && `${n(failed)}개 실패`].filter(Boolean).join("\u2002") });
-    onProblem([...why].join(", "));
+    if (why.size) explain(button, [...why].join(", "));
   };
-  const change = (next: string) => { setAsked(null); onProblem(""); setTold({ key: "", text: "" }); setValue(next); };
-  const done = told.key === DONE && !asks ? told.text : "";
+  const change = (next: string) => { setAsked(null); setValue(next); };
   const sentence = years
     ? (keep === 1 ? tr("최근 1년 이내 파일만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 이내 파일만 남기고 모두 삭제"))
     : (keep === 1 ? tr("최근 1개만 남기고 삭제").replace("1", "{0}") : tr("최근{0}개만 남기고 삭제"));
   const close = () => { if (step !== "goes") setAsked(null); };
   return (
     <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={years ? `${title} 보관할 햇수` : `${title} 보관할 개수`} value={value}
-      busy={busy} step={step} blocked={blocked} said={done || said} sum={asks?.sum}
+      busy={busy} step={step} blocked={blocked} problem={asks?.problem} sum={asks?.sum}
       change={change} press={press} apply={apply} close={close} />
   );
 }
-const DONE = "done"; // how the last one went stays until something is chosen or pressed
 
 export default function Retention(props: { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; again: () => void }) {
-  const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
-  const its = { ...props, busy, onBusy: setBusy, onProblem: setProblem };
+  const [busy, setBusy] = useState(false);
+  const its = { ...props, busy, onBusy: setBusy };
   return (
     <section className={`${look.pane} ${styles.pane}`} aria-label="파일 관리">
-      <Line where="main" {...its} />
-      <Line where="copies" {...its} />
-      <footer><p role="alert">{problem}</p></footer>
+      <StoreRows where="main" {...its} />
+      <StoreRows where="copies" {...its} />
     </section>
   );
 }
