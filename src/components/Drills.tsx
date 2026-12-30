@@ -12,6 +12,9 @@ import { may } from "./me";
 const DAY = 86_400_000;
 const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 
+// One that was switched on today has the same N as the button of the recent backups.
+const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.drill.since).toDateString() === new Date().toDateString() ? <i className={styles.fresh} title="오늘 켬" aria-label="오늘 켬">N</i> : null);
+
 // When the next one is: it follows a backup, the first one after so many days.
 function nextOf({ drill, drilled, enabled }: JobView) {
   const at = drilled && drilled.result !== "failed" ? Date.parse(drilled.at) + drill!.days * DAY : 0;
@@ -50,7 +53,7 @@ export function Mark({ job }: { job: JobView }) {
   const frame = useRef<HTMLSpanElement>(null);
   return (
     <span ref={frame} className={styles.mark}>
-      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 훈련</button>
+      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 훈련<Fresh job={job} /></button>
       {open && <Bubble frame={frame} onClose={() => setOpen(false)}><Told job={job} /></Bubble>}
     </span>
   );
@@ -71,7 +74,7 @@ export default function Drills({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?:
         <div className={styles.group}>
           {all.map((job) => {
             const name = [nameOf(job), pcOf?.(job), job.drilling ? "훈련 중" : job.drilled ? WORD[job.drilled.result] : ""].filter(Boolean).join(" · ");
-            return <button key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em></button>;
+            return <button key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></button>;
           })}
         </div>
       </div>

@@ -38,6 +38,7 @@ export default function Drill({ job }: { job: Job }) {
       </div>
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       <p className={styles.soft}>최신 백업 파일을 훈련 폴더에 풀어 보고 확인한 뒤 바로 삭제. 원본에는 복원하지 않음</p>
+      <p className={styles.soft}>한 번에 하나씩만 진행. 여러 백업의 훈련은 차례로 함</p>
       <p>훈련에 필요한 예상 여분 용량 <b>{need || "\u00a0"}</b></p>
       <div className={styles.across} inert={!on} data-dim={!on}>
         <label>{`며칠마다 (일, 1~${MOST.drillDays})`}<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} disabled={!on} /></label>

@@ -2238,5 +2238,8 @@
  "복원 훈련은 실패만 전송": "Of the restore drills, only failed ones are sent",
  "(훈련 시 용량을 많이 차지할 수 있음. 백업 용량의 약 {0}배 필요)": "(a drill can take up a lot of space: about {0} times the size of the backup)",
  "훈련에 필요한 예상 여분 용량": "Expected free space needed for a drill",
- "복원 훈련 취소": "Cancel restore drill"
+ "복원 훈련 취소": "Cancel restore drill",
+ "오늘 켬": "Switched on today",
+ "한 번에 하나씩만 진행. 여러 백업의 훈련은 차례로 함": "Only one at a time. The drills of several backups are held one after another",
+ "복원 훈련: 한 번에 하나씩만 진행. 백업이 모두 끝난 뒤 시작": "Restore drill: only one at a time, and only after all backups have ended"
 }

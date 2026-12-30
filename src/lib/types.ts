@@ -75,7 +75,7 @@ export type JobInput = {
   weekdays?: number[]; // 0 = Sunday; when set, used instead of days
   days: number;
   keep: number;
-  drill?: { days: number; dir: string }; // the restore drill is on: how often, and where; see drill.ts
+  drill?: { days: number; dir: string; since?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
 export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean; wrong?: string[] }; // wrong: what was wrong in the settings when they were saved; // draft: some settings are still empty, so it cannot run

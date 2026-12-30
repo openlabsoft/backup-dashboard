@@ -45,6 +45,7 @@
 .pair dd { overflow-wrap: anywhere; }
 /* On a card with its restore drill switched on. */
 .mark { flex: none; display: inline-flex; }
-.mark.mark.mark > button { padding: 1px 9px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.mark.mark.mark > button { position: relative; padding: 1px 9px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; font-weight: 700; line-height: 1.5; white-space: nowrap; }
 .mark.mark.mark > button[data-bad] { background: var(--failed); color: var(--solid); }
 .mark.mark.mark > button:hover:not([data-bad]) { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.fresh { position: absolute; z-index: 1; top: -8px; inset-inline-end: -8px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #c62f2f; color: #fff; box-shadow: 0 0 0 1.5px var(--solid); font-size: 0.62rem; font-style: normal; font-weight: 800; line-height: 1; }

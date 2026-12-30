@@ -105,6 +105,7 @@ export class JobsController {
       }
       const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined);
       const job = { ...input, id, enabled: old.enabled, scheduledFrom };
+      if (job.drill) { const since = old.drill ? old.drill.since : scheduledFrom; if (since) job.drill.since = since; }
       // A different source or place starts over: nothing has been backed up there yet.
       if (job.source !== old.source || job.dest !== old.dest || job.drive?.folder !== old.drive?.folder || job.host !== old.host || job.container !== old.container) delete d.state[id];
       const state = d.state[id];
