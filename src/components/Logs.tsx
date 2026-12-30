@@ -1,6 +1,6 @@
 import { language, tr } from "@/i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Diff, drillRec, isGone, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
+import { type Diff, drillRec, isGone, newest, type Selection, visibleDrills, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
 import { FIXED } from "@/lib/fixed";
 import type { DrillRecord, PcView } from "@/lib/types";
 import Arrow from "./Arrow";
@@ -101,14 +101,10 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
-  const rows = useMemo(() => [...names].filter(([id]) => place === "all" || id === place).flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...(all[`${id} drills`] ?? []).filter((rec) => {
-    // The drills are kept for their own page: what was taken away here is only left out.
-    const { before, done } = keeps[id] ?? {};
-    return !before || !done || !isGone(rec, Date.parse(before), Date.parse(done));
-  })].map((rec): Row => {
+  const rows = useMemo(() => [...names].filter(([id]) => place === "all" || id === place).flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...visibleDrills(all[`${id} drills`] ?? [], keeps[id])].map((rec): Row => {
     const day = dayKey(rec.at), what = lineOf(rec);
     return { rec, pc: name, on: id, day, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
-  })).sort((a, b) => Date.parse(b.rec.at) - Date.parse(a.rec.at)), [names, place, all, keeps]);
+  })).sort((a, b) => newest(a.rec, b.rec, a.on, b.on)), [names, place, all, keeps]);
   const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
   const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
   const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!day || r.day === day) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
@@ -338,7 +334,7 @@ const wholeNumber = (text: string, most = Infinity) => { const n = Number(text);
 function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => void) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
-  const go = async (method: string, url: string, body: unknown, verify?: () => Promise<boolean>) => {
+  const go = async (send: (id: string) => Promise<unknown>, verify?: () => Promise<boolean>) => {
     setBusy(true);
     setWrong("");
     if (verify) {
@@ -350,7 +346,7 @@ function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => voi
         return;
       }
     }
-    const bad = (await Promise.all(pcs.map((p) => ask(at(p.id, url), method, body).then(() => "", (e: Error) => (several ? `${p.name}: ${e.message}` : e.message))))).filter(Boolean);
+    const bad = (await Promise.all(pcs.map((p) => send(p.id).then(() => "", (e: Error) => (several ? `${p.name}: ${e.message}` : e.message))))).filter(Boolean);
     again();
     setBusy(false);
     if (bad.length) setWrong(bad.join(" · "));
@@ -367,21 +363,25 @@ const Whose = ({ of: { pcs, out, several } }: { of: Reach }) => several && (
 );
 
 type Rule = "year" | "last" | "all";
-type Source = Pick<Row, "rec" | "on">;
 
-// IDs alone are not sufficient: a backup or drill can finish while confirmation is open.
-const inventory = (pcs: PcView[], rows: Source[]) => JSON.stringify([
-  pcs.map((p) => p.id).sort(),
-  rows.map(({ on, rec }) => JSON.stringify([on, rec.id, rec.at, rec.kinds[0], rec.ms])).sort(),
+// A prefix of the merged order is also a prefix on each individual PC.
+const inventory = (pcs: PcView[], rows: Row[]) => JSON.stringify([
+  pcs.map((p) => p.id).sort(), rows.map(({ on, rec }) => [on, rec.id, rec.at]),
 ]);
 
-async function readSource({ id }: PcView): Promise<Source[]> {
-  const [{ records, keep }, drills] = await Promise.all([
-    ask<{ records: Rec[]; keep?: Keeping }>(at(id, "/api/logs/records")), drillsOf(id),
-  ]);
-  const { before, done } = keep ?? {};
-  return [...records, ...drills.filter((r) => !before || !done || !isGone(r, Date.parse(before), Date.parse(done)))]
-    .map((rec) => ({ on: id, rec }));
+async function checkSelection(pcs: PcView[], rows: Row[], retain: number) {
+  const plans = new Map<string, { revision: string; keep: number; gone: number }>();
+  // All PCs must support exact selection, even those with nothing to remove.
+  await Promise.all(pcs.map(async ({ id }) => {
+    const { entries, revision } = await ask<Selection>(at(id, "/api/logs/selection"));
+    const local = rows.filter((r) => r.on === id);
+    if (!revision || entries.length !== local.length || entries.some((e, i) => e.id !== local[i].rec.id || e.at !== local[i].rec.at)) {
+      throw new Error("삭제 대상 확인 불가");
+    }
+    const keep = rows.slice(0, retain).filter((r) => r.on === id).length;
+    if (keep < local.length) plans.set(id, { revision, keep, gone: local.length - keep });
+  }));
+  return plans;
 }
 
 function Clear({ of, removal, refreshing, onClose }: {
@@ -389,11 +389,12 @@ function Clear({ of, removal, refreshing, onClose }: {
 }) {
   const { rows, pcs, out } = of;
   const [count, setCount] = useState(String(FIRST));
+  const [years, setYears] = useState("1");
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState<Rule | null>(null);
   const [notice, setNotice] = useState<Rule | null>(null);
   const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
-  const hint = useId(), box = useRef<HTMLDivElement>(null);
+  const hint = useId();
   const source = inventory(pcs, rows);
   const [previous, setPrevious] = useState(source);
   if (previous !== source) {
@@ -408,40 +409,52 @@ function Clear({ of, removal, refreshing, onClose }: {
     return () => { current.current = ""; };
   }, [source]);
 
-  const n = /^\d+$/.test(count) ? wholeNumber(count, Number.MAX_SAFE_INTEGER) : null;
-  const before = {
-    year: yearsAgo(1, now),
-    last: n !== null && n < rows.length ? Date.parse(rows[n - 1].rec.at) : 0,
-    all: now,
+  const integer = (value: string, max: number) => /^\d+$/.test(value) ? wholeNumber(value, max) : null;
+  const n = integer(count, Number.MAX_SAFE_INTEGER), y = integer(years, 10);
+  const cutoff = y === null ? 0 : yearsAgo(y, now);
+  const retain = {
+    year: y === null ? null : rows.filter((r) => Date.parse(r.rec.at) >= cutoff).length,
+    last: n === null ? null : Math.min(n, rows.length),
+    all: 0,
   };
-  const total = (cutoff: number, time: number) => rows.reduce((sum, r) => sum + Number(isGone(r.rec, cutoff, time)), 0);
   const cancel = () => {
     setNotice(null);
     setPending(null);
     reset();
   };
-  const field = <Count value={count} name="남길 개수" disabled={busy} validateOnSubmit
-    error={notice === "last" && n === null ? hint : undefined}
-    onChange={(value) => { cancel(); setCount(value); }} />;
-  const titles = { year: "1년 지난 기록", last: <>최근{field}개만 남기고 나머지</>, all: "모든 기록" };
+  const field = (rule: "last" | "year") => <Count value={rule === "last" ? count : years}
+    name={rule === "last" ? "남길 개수" : "남길 햇수"} disabled={busy} validateOnSubmit limit={rule === "year" ? 10 : undefined}
+    error={notice === rule && retain[rule] === null ? hint + rule + "-status" : undefined}
+    onChange={(value) => { cancel(); if (rule === "last") setCount(value); else setYears(value); }} />;
+  const title = (rule: "last" | "year") => {
+    const [start, end] = tr(rule === "year" ? "최근{0}년 것만 남기기" : "최근{0}개만 남기기").split("{0}");
+    return <>{start}{field(rule)}{end}</>;
+  };
+  const titles = { year: title("year"), last: title("last"), all: "모두 지우기" };
   const line = (rule: Rule) => {
-    const cutoff = before[rule], amount = cutoff ? total(cutoff, now) : 0;
-    const invalid = rule === "last" && n === null;
+    const kept = retain[rule], invalid = kept === null, amount = invalid ? 0 : rows.length - kept;
+    const error = invalid ? rule === "year" ? "1~10년" : "1 이상의 정수" : "지울 기록 없음";
     const asking = pending === rule;
     const press = () => {
       if (busy) return;
       cancel();
       if (invalid || !amount) {
         setNotice(rule);
-        if (invalid) box.current?.querySelector("input")?.focus();
+        if (invalid) document.getElementById(hint + rule)?.querySelector("input")?.focus();
       } else setPending(rule);
     };
     const confirm = async () => {
       if (busy || !asking || invalid || !amount) return;
       setPending(null);
-      await go("POST", "/api/logs/clear", { before: new Date(cutoff).toISOString() }, async () => {
-        const fresh = (await Promise.all(pcs.map(readSource))).flat();
-        return current.current === source && inventory(pcs, fresh) === source && total(cutoff, Date.now()) === amount;
+      let plans: Awaited<ReturnType<typeof checkSelection>>;
+      await go(async (id) => {
+        const plan = plans.get(id);
+        if (!plan) return;
+        const answer = await ask<{ gone: number }>(at(id, "/api/logs/clear-selection"), "POST", { revision: plan.revision, keep: plan.keep });
+        if (answer?.gone !== plan.gone) throw new Error("삭제 대상 확인 불가");
+      }, async () => {
+        plans = await checkSelection(pcs, rows, kept);
+        return current.current === source;
       });
       setNow(Date.now());
     };
@@ -449,8 +462,8 @@ function Clear({ of, removal, refreshing, onClose }: {
       <div role="group" aria-labelledby={hint + rule} data-asking={asking || undefined}
         onClickCapture={() => { if (pending && !asking) setPending(null); }}>
         <div id={hint + rule} className={styles.ruleName}>{titles[rule]}</div>
-        <b role="status" id={rule === "last" ? hint : undefined} data-error={notice === rule || undefined}>
-          {notice === rule ? invalid ? "1 이상의 정수" : "지울 기록 없음" : invalid ? "—" : asking ? `${many(amount)} 삭제?` : many(amount)}
+        <b role="status" id={hint + rule + "-status"} data-error={notice === rule || undefined}>
+          {notice === rule ? error : invalid ? "—" : asking ? `${many(amount)} 삭제?` : many(amount)}
         </b>
         <div className={styles.rowActions}>
           <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
@@ -461,7 +474,7 @@ function Clear({ of, removal, refreshing, onClose }: {
   };
   return (
     <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
-      <div className={styles.clear} data-removal ref={box} aria-busy={busy}>
+      <div className={styles.clear} data-removal aria-busy={busy}>
         {(pcs.length > 1 || out.length > 0) && <Whose of={of} />}
         <div className={styles.rules}>
           {line("year")}
@@ -495,9 +508,9 @@ function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; agai
           <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
           <div data-gone={gone.length > 0 || undefined} data-side><small>저장하면 바로 지워질 기록</small><b>{many(gone.length)}</b></div>
         </div>
-        <ul><li>{`햇수는 1에서 ${YEARS} 사이. 그보다 오래된 기록은 하루 한 번 자동 정리`}</li><li>백업 파일은 지우지 않음</li><li>백업과 복원 훈련 기록은 이 탭에서만 없앰. 다른 화면의 숫자는 그대로</li><li>지운 기록은 되돌릴 수 없음</li></ul>
+        <small>보관 기간이 지난 기록은 매일 자동 정리</small>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
-        <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} disabled={busy || n === null} onClick={() => void go("PUT", "/api/logs/keep", { years: n })}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
+        <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} disabled={busy || n === null} onClick={() => void go((id) => ask(at(id, "/api/logs/keep"), "PUT", { years: n }))}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
       </div>
     </Popup>
   );

@@ -166,10 +166,12 @@
 - **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore drills, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
 - **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted. Sync totals include only increases since the previous successful measurement, including a measurement of zero
 - **History:** what was done, for administrators only. Nine topics to tick: backups, restore drills, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. Select a row to expand its details inline. Select it again to collapse it, or select another row to switch. When all selected PCs are offline, the record count shows Unavailable
-- **Delete records:** Each option shows its deletion count across the target PCs. Each row deletes records older than one year, all but the latest records, or all records. Delete shows the count and confirmation controls in that row. The dialog stays open and refreshes the counts after deletion. The number to keep must be a positive integer. When nothing qualifies, the dialog stays open with a message. Deleting records is irreversible and leaves backup files intact.
+- **Delete records:** All records on the selected, connected PCs are included. Keep the last 1–10 years (default 1), keep the newest N records (default 1,000), or clear all. Records at the year boundary stay. The newest N are counted across PCs together, ordered by time descending, then PC ID and record ID ascending.
+- Each row shows the deletion count. Confirmation in that row refreshes counts without closing the dialog. All target PCs need the update. A changed list or older server stops verification. A connection failure during execution may leave different results on individual PCs.
+- Removed entries cannot be restored in History. The separate activity log records the removal. Backups and drills in progress appear as new records after completion.
 - Backup and restore drill records disappear only from History. Counts on other screens stay the same.
 - **Changed settings in the history:** value before, value after, and who changed it. For passwords and keys only that they were changed
-- **How long the history is kept:** no time limit. A backup that is deleted from the trash for good takes its backup records with it
+- **History retention:** Unlimited by default. Setting a period of 1–100 years clears expired records when saved and once a day thereafter. Permanently deleting a backup from the trash removes its backup records.
 - **History of other PCs:** shown on the managing PC. Both PCs need a version with this function
 - **Themes:** 14, in **Dashboard settings > Theme**
 

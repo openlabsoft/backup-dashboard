@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Put } from "@nestjs/common";
 import { YEARS, yearsAgo } from "../lib/records";
-import { howMany, records } from "../lib/records-read";
+import { clearSelection, howMany, records, selection } from "../lib/records-read";
 import { addAct, forgetRecords, update } from "../lib/store";
 
 // What was done on this PC, for the page "기록". None of what the program itself has to say, which is only in data/logs. Only for who may do everything, see needs() in login.ts.
@@ -9,6 +9,18 @@ export class LogsController {
   @Get("records")
   records() {
     return records();
+  }
+
+  // Separate routes: a client cannot mistake a timestamp-only server for an exact one.
+  @Get("selection")
+  selection() {
+    return selection();
+  }
+
+  @Post("clear-selection")
+  @HttpCode(200)
+  clearSelection(@Body() body: { revision?: unknown; keep?: unknown } = {}) {
+    return clearSelection(body);
   }
 
   // Takes away what is older than that, once. Never a backup file: see forgetRecords.

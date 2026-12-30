@@ -25,7 +25,7 @@ export function tempOf(job: Pick<Job, "tempDir" | "source" | "also" | "dest">) {
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
-type Data = { records?: Partial<Keeping>; dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; depots?: Depot[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; told?: string; cuts?: Record<string, 1 | 2> }; // depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
+type Data = { records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; depots?: Depot[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; told?: string; cuts?: Record<string, 1 | 2> }; // depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has them all
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
@@ -203,7 +203,8 @@ export function update<T>(change: (data: Data) => T): Promise<T> {
     const data = await read();
     const before = data.acts ?? [];
     const set = actor() ? settingsOf({ ...data, limits: limitsNow() }) : null;
-    const result = change(data);
+    // An asynchronous validation must finish under the same lock before anything is saved.
+    const result = await change(data);
     if (set) tellChanges(data, before, changesOf(set, settingsOf({ ...data, limits: data.limits ?? limitsNow() }), mask));
     await fs.mkdir(dataDir, { recursive: true });
     await fs.writeFile(`${file}.tmp`, JSON.stringify(data, null, 2));

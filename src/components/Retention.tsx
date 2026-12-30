@@ -24,10 +24,10 @@ const NONE = "\u00a0", MOST = 999, POLL = 700; // ms between looks at how far it
 const n = (many: number) => many.toLocaleString(language);
 
 // History validates the typed text on submission. File retention still normalizes to 1..999 on blur.
-export function Count({ value, name, disabled, onChange, validateOnSubmit = false, error }: {
-  value: string; name: string; disabled: boolean; onChange: (value: string) => void; validateOnSubmit?: boolean; error?: string;
+export function Count({ value, name, disabled, onChange, validateOnSubmit = false, limit, error }: {
+  value: string; name: string; disabled: boolean; onChange: (value: string) => void; validateOnSubmit?: boolean; limit?: number; error?: string;
 }) {
-  const max = validateOnSubmit ? Number.MAX_SAFE_INTEGER : MOST;
+  const max = limit ?? (validateOnSubmit ? Number.MAX_SAFE_INTEGER : MOST);
   const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(max, next))));
   return (
     <span className={styles.count} data-off={disabled || undefined}>

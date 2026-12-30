@@ -6,7 +6,7 @@ export const KINDS = [["backup", "백업"], ["drill", "복원 훈련"], ["move",
 export type Kind = (typeof KINDS)[number][0];
 export type Diff = [what: string, before: string | null, after: string | null]; // null, null: a password or key, of which only is said that it was changed
 // What an act can have besides its words.
-export type More = { kind?: Kind; diff?: Diff[]; facts?: [string, string][]; size?: number; ms?: number };
+export type More = { clearedHistory?: boolean; kind?: Kind; diff?: Diff[]; facts?: [string, string][]; size?: number; ms?: number };
 export type Kept = Act & More;
 export type End = "ok" | "failed" | "off" | "skipped" | "stopped"; // the last two: only a restore drill
 export type Rec = More & { id: string; kinds: Kind[]; at: string; end?: End; name: string; type?: JobType; text: string; by?: string; step?: string; card?: boolean }; // card: it is about a backup card, whose name it has
@@ -14,7 +14,20 @@ export type Rec = More & { id: string; kinds: Kind[]; at: string; end?: End; nam
 // ---- How long they are kept
 
 // years: only so many are kept, 0 for good. before: what is older was taken away by a person, or by the years; done: when that was, for what was still under way then.
-export type Keeping = { years: number; before?: string; done?: string };
+export type Keeping = { years: number; before?: string; done?: string; hiddenDrills?: string[] };
+export type RecordKey = Pick<Rec, "id" | "at">;
+export type Selection = { entries: RecordKey[]; revision: string };
+
+// The global order restricted to one PC must always equal that PC's local order.
+const byId = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+export const newest = (a: RecordKey, b: RecordKey, pcA = "", pcB = "") =>
+  Date.parse(b.at) - Date.parse(a.at) || byId(pcA, pcB) || byId(a.id, b.id);
+
+export function visibleDrills<T extends Pick<Rec, "id" | "at" | "ms" | "kinds">>(drills: T[], keep?: Keeping) {
+  const { before, done, hiddenDrills } = keep ?? {};
+  const hidden = new Set(hiddenDrills);
+  return drills.filter((r) => !hidden.has(r.id) && (!before || !done || !isGone(r, Date.parse(before), Date.parse(done))));
+}
 export const YEARS = 100; // the most that can be entered
 export const yearsAgo = (years: number, now = Date.now()) => { const d = new Date(now); d.setFullYear(d.getFullYear() - years); return d.getTime(); };
 // A backup and a drill are told with when they began: one that was not over yet stays.
@@ -36,6 +49,7 @@ const PATTERNS: [RegExp, Kind[]][] = [
 ];
 // What a member changed belongs to the settings, unless it is something else. What the program did by itself is told only when it is one of the kinds.
 export function kindsOf(act: Kept): Kind[] {
+  if (act.clearedHistory) return []; // The audit stays in Activity without adding a row back to History.
   if (act.kind) return [act.kind];
   const known = PATTERNS.find(([way]) => way.test(act.text));
   return known ? known[1] : act.tone === "did" && act.by !== "" ? ["settings"] : [];

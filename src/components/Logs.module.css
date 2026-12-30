@@ -43,7 +43,7 @@
 .logs .ruleName > span { grid-template-columns: 32px 54px 32px; flex: none; }
 .logs .ruleName input { min-height: 0; font-size: 1rem; }
 .ruleName > span:has([aria-invalid=true]) { box-shadow: inset 0 0 0 2px var(--failed); }
-.rules b { text-align: end; font-variant-numeric: tabular-nums; color: var(--accent-strong); font-size: .95rem; line-height: 1.25; }
+.rules b { text-align: end; font-variant-numeric: tabular-nums; color: var(--soft); font-size: .85rem; line-height: 1.25; }
 .rules [data-asking] b, .rules [data-error] { color: var(--failed); font-size: .84rem; overflow-wrap: anywhere; }
 .rowActions { display: flex; justify-content: flex-end; gap: 6px; }
 .logs .rowActions button { padding: 0 8px; min-width: 58px; height: 34px; font-size: .86rem; }
@@ -72,7 +72,14 @@
 .sums :is([data-gone], [data-side]) { text-align: end; }
 .sums [data-gone] b { color: var(--failed); }
 .sums span { font-size: 0.82rem; white-space: nowrap; }
-.clear ul { display: grid; gap: 3px; padding-inline-start: 18px; }
+.clear > small { color: var(--soft); font-size: .82rem; }
+@media (max-width: 500px) {
+  .clear:not([data-removal]) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .logs .ways > label { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
+  .clear .sums { grid-template-columns: 1fr 1fr; }
+  .clear .sums div { min-height: 0; grid-template-rows: 1fr auto; }
+  .clear .act { flex-wrap: wrap; }
+}
 .act { display: flex; justify-content: flex-end; gap: 8px; }
 .logs .act button { min-width: 86px; }
 
