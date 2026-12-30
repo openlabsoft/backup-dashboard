@@ -9,6 +9,7 @@ import Board from "./Board";
 import { check } from "./check";
 import type { Checked } from "./Checkup";
 import Daily from "./Daily";
+import { Depots } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
 import Guide from "./Guide";
@@ -35,6 +36,7 @@ import Queue from "./Queue";
 import Restore from "./Restore";
 import Stats from "./Stats";
 import Stay from "./Stay";
+import Stores from "./StoreTab";
 import { hold } from "./still";
 import Sift from "./Sift";
 import Title from "./Title";
@@ -61,7 +63,7 @@ const saved = <T,>(key: string, read: (text: string) => T, or: T): T => { try { 
 const keep = (key: string, text: string) => { try { localStorage.setItem(key, text); } catch { /* until the page closes */ } };
 
 export default function Backups() {
-  const { pcs: real, jobs: known, acts, trash, notify, waiting, problem } = useLive();
+  const { pcs: real, jobs: known, depots, acts, trash, notify, waiting, problem } = useLive();
   const dev = useDev();
   const { list, jobs } = useWith(real.list, known);
   const pcs = { ...real, list };
@@ -199,9 +201,9 @@ export default function Backups() {
   const [hint, setHint] = useState<(Hint & { id: string }) | null>(null);
   // Shows a folder of a backup in a window on this PC.
   async function openPlace(job: JobView, which: Place, at: string) {
-    const folder = { save: at, source: at, temp: job.tempDir ?? "" }[which];
+    const folder = { save: at, source: at, store: at, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true, job: job.id });
-    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
+    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : which === "store" && text === "폴더 없음" ? "복사 저장소 폴더는 처음 복사할 때 자동 생성" : `폴더를 열지 못함. ${text}`, draft: false });
   }
   useEffect(() => {
     if (!hint) return;
@@ -251,7 +253,7 @@ export default function Backups() {
       key={editing.id}
       job={editing}
       live={editingNow}
-      lender={jobs?.filter((j) => j.id !== editing.id && j.pc === editing.pc && j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
+      lender={[...(jobs ?? []).filter((j) => j.id !== editing.id && j.pc === editing.pc), ...(depots[editing.pc ?? ""] ?? [])].filter((j) => j.drive?.hasSecret).sort((a, b) => Number(b.drive!.connection === "ok") - Number(a.drive!.connection === "ok"))[0]?.drive}
       connections={Object.fromEntries(placesOf(editingNow ?? editing).map((p) => [p.id, p.drive?.connection]))}
       locked={running(editingNow?.status)}
       wrong={[...new Set([...(editingNow?.wrong ?? []), ...(checks[editing.id]?.problems ?? [])])]}
@@ -270,7 +272,7 @@ export default function Backups() {
   const siftBar = sifting && view === "all" && !!jobs?.length && <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
 
   return (
-    <>
+    <Depots.Provider value={depots}>
     <main className={styles.main}>
       <header className={styles.header}>
         <div className={styles.top}>
@@ -305,6 +307,7 @@ export default function Backups() {
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
 
       {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="일일 보고서" />}
+      {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} onShow={toCard} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
@@ -363,6 +366,6 @@ export default function Backups() {
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
     </main>
     {tour.length > 0 && <Tour key={tour.join()} names={tour} onClose={() => setTour([])} />}
-    </>
+    </Depots.Provider>
   );
 }

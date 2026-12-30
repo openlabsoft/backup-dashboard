@@ -10,7 +10,7 @@ import { INSIDE, isOpen, isOwn, reachView } from "./login";
 import { tellPcs } from "./notify";
 import { system } from "./platform";
 import { addAct, read, shared, update } from "./store";
-import type { JobView, Level, PcView, PcsView, System, TrashView } from "./types";
+import type { DepotView, JobView, Level, PcView, PcsView, System, TrashView } from "./types";
 import { seal, type Sealed } from "./sealed";
 import { version } from "./version";
 
@@ -19,7 +19,7 @@ import { version } from "./version";
 // The text holds a key that stays the same. Without it nobody gets in, and there is nothing else to type or to wait for. It also makes the connection private: see sealed.ts.
 export type Known = { key: string; list: { id: string; name: string; system: System; hash: string; away?: string }[]; gone?: string[] }; // of the PC that looks after others; gone: taken out, and to be told so; away: since when, once that was told
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
-type State = { jobs?: JobView[]; trash?: TrashView[]; limits?: Limits };
+type State = { jobs?: JobView[]; trash?: TrashView[]; limits?: Limits; depots?: DepotView[] };
 type Hello = { v: number; id: string; secret: string; name: string; system: System };
 type Order = { do: number; method: string; url: string; level: Level; by?: string; body?: unknown };
 
@@ -160,13 +160,15 @@ export function watch(on: boolean) {
 }
 
 // The backups and the trash of all PCs, each with the id of its PC. An id counts only once: this PC first.
-export function together(known: Known | undefined, own: { jobs: JobView[]; trash: TrashView[] }) {
-  const all = { jobs: [...own.jobs], trash: [...own.trash] };
+export function together(known: Known | undefined, own: { jobs: JobView[]; trash: TrashView[]; depots: DepotView[] }) {
+  const all = { jobs: [...own.jobs], trash: [...own.trash], depots: { "": own.depots } as Record<string, DepotView[]> }; // depots: by the id of the PC; none for one with an older version
   const taken = new Set([...own.jobs, ...own.trash].map((one) => one.id));
   const fresh = <T extends { id: string }>(list: T[] | undefined, pc: string) => (Array.isArray(list) ? list : []).filter((one) => typeof one?.id === "string" && !taken.has(one.id) && taken.add(one.id)).map((one) => ({ ...one, pc }));
   for (const { id } of known?.list ?? []) {
     all.jobs.push(...fresh(states.get(id)?.jobs, id));
     all.trash.push(...fresh(states.get(id)?.trash, id));
+    const { depots } = states.get(id) ?? {};
+    if (Array.isArray(depots)) all.depots[id] = depots.map((one) => ({ ...one, pc: id }));
   }
   return all;
 }
@@ -276,10 +278,10 @@ class Refused extends Error {
 // Whether another PC should hear now how this one stands.
 const due = (link: Link) => !!link.line && (link.eager || link.open !== isOpen() || Date.now() - link.told > RARELY);
 export const wanted = () => [...links.values()].some(due);
-export async function report({ jobs, trash }: State) {
+export async function report({ jobs, trash, depots }: State) {
   if (!jobs) return;
   const number = await version(false).then((v) => v.number, () => null);
-  const news = { state: { jobs, trash, limits: limitsNow() }, version: number, page: { port: Number(process.env.PORT), open: isOpen() } satisfies Page };
+  const news = { state: { jobs, trash, depots, limits: limitsNow() }, version: number, page: { port: Number(process.env.PORT), open: isOpen() } satisfies Page };
   const text = JSON.stringify(news);
   for (const link of links.values()) {
     if (!due(link)) continue;
@@ -292,7 +294,7 @@ export async function report({ jobs, trash }: State) {
 }
 
 // What may be asked from there: what belongs to the backups, the room they take their restore drills and the records of what was done. Not the log, the members, the keys, where notices go or how the dashboard is reached.
-const MAY = /^\/api\/(jobs|check|disks|drills|logs)(\/|$)/;
+const MAY = /^\/api\/(jobs|check|disks|drills|logs|depots)(\/|$)/;
 async function obey(line: Sealed, { do: did, method, url, level, by, body }: Order) {
   const answer = (status: number, body: unknown) => line.say({ did, status, body });
   try {

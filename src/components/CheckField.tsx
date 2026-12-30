@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { CheckUse, JobType } from "@/lib/types";
 import Caption from "./Caption";
 import { check } from "./check";
 import { fill } from "./Choose";
+import { Pc } from "./depots";
 import { Browse } from "./Finder";
 import { opens } from "./me";
 import styles from "./Backups.module.css";
@@ -25,7 +26,7 @@ const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "progra
 
 // A field with a button that tests what is typed now, saved or not. Folders and files can be opened too.
 export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, onChange, ...input }: Props) {
-  const id = useId();
+  const id = useId(), pc = useContext(Pc);
   const box = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; tone?: string; stamp?: string } | null>(null);
   const [passed, setPassed] = useState<boolean | null>(null); // the last test of what is typed now
@@ -78,7 +79,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
         <label htmlFor={id}><Caption text={text} example={example} /></label>
         {children}
         {(browse || FILES.includes(use)) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
-        {opens() && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
+        {opens(pc) && FILES.includes(use) && <button type="button" disabled={busy} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
         <button type="button" data-test disabled={busy} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={(e) => void test(e.nativeEvent.isTrusted)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
         <p className={now?.tone === styles.failed ? `${styles.failed} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>
       </div>

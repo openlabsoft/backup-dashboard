@@ -1,9 +1,10 @@
 import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
-import { drivesOf, placesOf } from "./places";
+import { drivesIn, placesOf } from "./places";
+import { depotOf, titled } from "./depot-place";
 import { addAct, read, shared, update } from "./store";
-import type { Drive, Job } from "./types";
+import type { Depot, Drive, Job } from "./types";
 import { checkClientId, driveFolderId, text } from "./validate";
 
 // Google's sign-in for desktop programs: the person signs in at Google, which sends a one-time code back to the PC in front of the person.
@@ -83,13 +84,13 @@ export async function finishLogin(query: URLSearchParams) {
   const code = query.get("code");
   if (!code) throw new Error(`구글이 연결을 거절함. (${query.get("error") ?? "코드 없음"})`);
 
-  const find = (jobs: Job[]) => {
-    const job = jobs.find((j) => j.id === login.jobId);
-    const drive = job && (login.place ? placesOf(job).find((p) => p.id === login.place)?.drive : job.drive);
+  const find = ({ jobs, depots }: { jobs: Job[]; depots?: Depot[] }) => {
+    const depot = depotOf(depots, login.jobId), job = jobs.find((j) => j.id === login.jobId);
+    const drive = depot ? depot.drive : job && (login.place ? placesOf(job).find((p) => p.id === login.place)?.drive : job.drive);
     if (!drive || drive.clientId !== login.clientId) throw new Error("로그인하는 동안 설정이 바뀜. 다시 연결 필요");
     return drive;
   };
-  const drive = find((await read()).jobs);
+  const drive = find(await read());
   const before = drive.refreshToken;
   const tokens = await askTokens({ ...drive, ...login.fresh }, { grant_type: "authorization_code", code, code_verifier: login.verifier, redirect_uri: login.redirect });
   if (!tokens.scope?.split(" ").includes(SCOPE)) throw new Error("구글 드라이브 권한이 빠짐. 드라이브 권한을 허용해서 다시 연결 필요");
@@ -101,11 +102,12 @@ export async function finishLogin(query: URLSearchParams) {
     throw new Error(/accessNotConfigured|SERVICE_DISABLED/.test(why) ? "구글 프로젝트에서 Google Drive API가 꺼져 있음. 켠 뒤 다시 연결 필요" : `구글 드라이브를 열 수 없음. (${about.status})`);
   }
   await update((d) => {
-    const drive = find(d.jobs), { clientSecret } = drive;
+    const drive = find(d), { clientSecret } = drive;
     // Others that used the same connection, or have the same client and none yet, use this one too.
-    for (const other of drivesOf(d.jobs)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
+    for (const other of drivesIn(d)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
     Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
-    addAct(d, d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
+    const depot = depotOf(d.depots, login.jobId);
+    addAct(d, depot ? { id: "", name: titled(d.depots!, depot) } : d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
   });
   remember(refreshToken, tokens);
 }
@@ -124,12 +126,12 @@ export async function accessToken(job: Job): Promise<string> {
     const tokens = await askTokens(job.drive, { grant_type: "refresh_token", refresh_token: refreshToken });
     remember(refreshToken, tokens);
     const ends = endOf(tokens);
-    if (ends && !job.drive.ends) await update((d) => { for (const drive of drivesOf(d.jobs)) if (drive.refreshToken === refreshToken) drive.ends = ends; });
+    if (ends && !job.drive.ends) await update((d) => { for (const drive of drivesIn(d)) if (drive.refreshToken === refreshToken) drive.ends = ends; });
     return tokens.access_token;
   } catch (e) {
     if (e instanceof Refused) {
       await update((d) => {
-        for (const drive of drivesOf(d.jobs)) if (drive.refreshToken === refreshToken) drive.expired = true;
+        for (const drive of drivesIn(d)) if (drive.refreshToken === refreshToken) drive.expired = true;
       });
     }
     throw e;

@@ -110,6 +110,7 @@ async function merge(job: Job, w: Wanted) {
   if (w.afterFailure) form.miss = w.afterFailure;
   if (w.weekdays) Object.assign(form, { repeat: "weekdays", weekdays: w.weekdays });
   else if (w.everyDays) Object.assign(form, { repeat: "days", days: w.everyDays });
+  if (w.saveTo || w.cloudOf || w.cloudFolder) form.share = "no"; // a place of its own
   if (w.saveTo) Object.assign(form, { storage: "folder", dest: w.saveTo });
   else if (w.cloudOf) {
     const { jobs: all } = await read();

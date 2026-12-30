@@ -2,7 +2,7 @@ import { FIXED } from "./fixed";
 import { createHash } from "node:crypto";
 import { connection } from "./google";
 import { tellCut } from "./notify";
-import { drivesOf, placesOf } from "./places";
+import { drivesIn, placesOf } from "./places";
 import { cloudName } from "./steps";
 import { addAct, read, update } from "./store";
 
@@ -11,9 +11,9 @@ const SOON = FIXED.cutSoon;
 const mark = (secret: string) => createHash("sha256").update(secret).digest("hex").slice(0, 16); // the connection itself is not written down twice
 
 export async function tellCuts() {
-  const { jobs, cuts = {} } = await read();
+  const { jobs, depots, cuts = {} } = await read();
   const all = new Map<string, { cloud: string; ends?: string; level: 1 | 2; names: string[] }>();
-  const known = new Set(drivesOf(jobs).flatMap((d) => d.s3?.secretKey ?? d.refreshToken ?? []).map(mark));
+  const known = new Set(drivesIn({ jobs, depots }).flatMap((d) => d.s3?.secretKey ?? d.refreshToken ?? []).map(mark));
   for (const job of jobs) for (const { drive } of placesOf(job)) {
     const secret = drive && (drive.s3 ? drive.s3.secretKey : drive.refreshToken);
     if (!drive || !secret) continue;

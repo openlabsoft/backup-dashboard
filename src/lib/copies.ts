@@ -6,12 +6,13 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { actor, as } from "./actor";
 import { always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
-import { type Bit, locate, type Located } from "./download";
+import { inside } from "./depot-place";
+import { type Bit, locate, type Located, onDisk } from "./download";
 import { copyChecked } from "./gitea";
 import { limitsNow } from "./limits";
 import { log } from "./log";
 import { openDest, readDest, saveMarker } from "./marker";
-import { isMany, only, placesOf, titleOf } from "./places";
+import { folderFor, isMany, only, placesOf, storeSub, titleOf } from "./places";
 import { diskThere } from "./platform";
 import { copy, sameFolder, STRICT } from "./robocopy";
 import { lookAgain } from "./room";
@@ -19,7 +20,7 @@ import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, gb } from "./steps";
 import { addAct, read, readHistory, shared, update } from "./store";
 import { GONE, MIRROR } from "./sync";
-import type { Copying, Job, StoreView } from "./types";
+import type { Copying, Depot, In, Job, Store, StoreView } from "./types";
 import { checkPlace } from "./validate";
 
 // Kept backups that are copied to a copy store, which is only somewhere else to have them, or that go along when a backup gets another place.
@@ -149,15 +150,37 @@ async function bring(job: Job, found: Located, target: string, one: Under) {
 
 // ---- Copy stores
 
-export const storesOf = (stores: { id: string; name: string; dest: string }[] = []): StoreView[] => stores.map((one, i) => ({ ...one, title: one.name || `복사 저장소 ${i + 1}` }));
+export const storesOf = (stores: Store[] = []): StoreView[] => stores.map((one, i) => ({ ...one, title: one.name || `복사 저장소 ${i + 1}` }));
+// The folder of a backup there. One that is only for this backup has it called after it, too.
+export const storeDir = (job: Job, store: Store) => path.join(store.dest, storeSub(job, store));
 
 const called = (place: { dest: string; drive?: Job["drive"] }) => (place.drive ? [cloudName(place.drive), place.drive.folder].filter(Boolean).join(" ") : place.dest);
-// Each backup has a folder of its own there, called after it.
-const folderOf = (job: Job) => job.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || job.id;
+
+// The copy stores of a backup, and what is there of what is kept.
+export async function storesView(job: Job): Promise<StoreView[]> {
+  const kept = (await readHistory(job.id)).filter((e) => e.ok && !e.gone);
+  return storesOf(job.stores).map((store) => ({ ...store, has: diskThere(store.dest) ? kept.flatMap((e) => {
+    const name = fileOf(e.message);
+    return name && [name, ...Object.values(e.names ?? {})].some((one) => existsSync(path.join(storeDir(job, store), one))) ? [name] : [];
+  }) : [] }));
+}
+
+// Up to version 403 the copy stores belonged to the dashboard and were there for every backup. Now they are stores that all can use, and every backup there is has them all.
+export async function moveStores() {
+  const { stores, storesMoved } = await read();
+  if (!stores || storesMoved) return;
+  await update((d) => {
+    d.storesMoved = true; // they stay where they were, for a version that is taken back
+    if (!stores.length) return;
+    d.depots = [...(d.depots ?? []), ...stores.filter((s) => !d.depots?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest }))];
+    for (const job of [...d.jobs, ...(d.trash ?? []).map((t) => t.job)]) if (job.method !== "sync") job.stores = [...(job.stores ?? []), ...stores.filter((s) => !job.stores?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest, depot: { id, sub: folderFor(job) } }))];
+    addAct(d, null, "대시보드 설정의 복사 저장소를 저장소 설정 탭으로 옮기고 모든 백업에 연결", "did", "");
+  });
+}
 
 export async function copyFiles(id: string, names: string[], store: string) {
-  const { jobs, stores } = await read();
-  const job = jobs.find((j) => j.id === id), to = storesOf(stores).find((s) => s.id === store);
+  const { jobs } = await read();
+  const job = jobs.find((j) => j.id === id), to = storesOf(job?.stores).find((s) => s.id === store);
   if (!job) throw new Error("없는 백업");
   if (!to) throw new Error("없는 복사 저장소");
   if (job.method === "sync") throw new Error("동기화 백업은 복사 저장소로 복사 불가");
@@ -168,7 +191,7 @@ export async function copyFiles(id: string, names: string[], store: string) {
     return { name, entry };
   });
   if (!chosen.length) throw new Error("복사할 백업 파일 선택 필요");
-  begin(id, "copy", to.title, [["원래 위치", placesOf(job).map(called).join(", ")], ["복사한 곳", `${to.title} ${path.join(to.dest, folderOf(job))}`]], async (one) => {
+  begin(id, "copy", to.title, [["원래 위치", placesOf(job).map(called).join(", ")], ["복사한 곳", `${to.title} ${storeDir(job, to)}`]], async (one) => {
     if (!diskThere(to.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
     one.of = chosen.length;
     let there = 0;
@@ -180,7 +203,7 @@ export async function copyFiles(id: string, names: string[], store: string) {
         const called = entry.names ? entry.names[place.id] : name;
         if (!called) continue;
         check();
-        const target = path.join(to.dest, folderOf(job), called);
+        const target = path.join(storeDir(job, to), called);
         if (existsSync(target)) { there++; good = true; break; }
         try {
           const from = only(job, place), found = await locate(from, called);
@@ -202,8 +225,26 @@ export async function copyFiles(id: string, names: string[], store: string) {
 
 // ---- Another place
 
+type Data = Awaited<ReturnType<typeof read>>;
+export function putPlace(job: Job, place: string, to: Pick<Job, "dest" | "drive" | "depot">) {
+  const { dest, drive, depot } = to;
+  if (job.more?.some((p) => p.id === place)) return void (job.more = job.more.map((p) => (p.id === place ? { id: p.id, dest, ...(drive && { drive }), ...(depot && { depot }) } : p)));
+  Object.assign(job, { dest, drive, depot });
+}
+// Nothing is there yet: all that was known of this place goes.
+export function startOver(d: Data, job: Job, place: string) {
+  const state = d.state[job.id];
+  if (!state) return;
+  delete state.saved?.[place];
+  if (state.round) state.round.done = state.round.done.filter((one) => one !== place);
+  if (!isMany(job)) { delete d.state[job.id]; job.scheduledFrom = new Date().toISOString(); }
+}
+
 // `files`: whether the backups that are kept go along (move), are copied and stay here too (copy), or stay where they are and it begins with none (leave).
-export async function changePlace(id: string, place: string, wanted: unknown, files: "move" | "copy" | "leave") {
+// `link`: it goes along with a store that all backups can use, and belongs to it again once it is there. Without one it is a place of this backup alone from now on.
+export type Files = "move" | "copy" | "leave";
+const still = (depots: Depot[] | undefined, link: In | undefined, dest: string) => { const depot = link && depots?.find((d) => d.id === link.id); return depot && inside(depot, link!.sub, false).dest === dest ? link : undefined; };
+export async function changePlace(id: string, place: string, wanted: unknown, files: Files, link?: In) {
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
   const { jobs } = await read();
@@ -221,15 +262,9 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
     const mine = d.jobs.find((j) => j.id === id);
     const its = mine && placesOf(mine).find((p) => p.id === place);
     if (!mine || its?.dest !== at.dest) throw new Error("그 사이에 저장 위치가 바뀜");
-    if (mine.more?.some((p) => p.id === place)) mine.more = mine.more.map((p) => (p.id === place ? { ...p, dest } : p));
-    else mine.dest = dest;
+    putPlace(mine, place, { dest, depot: still(d.depots, link, dest) });
     delete d.trials?.[id];
-    const state = d.state[id];
-    if (files !== "leave" || !state) return;
-    // Nothing is there yet: all that was known of this place goes.
-    delete state.saved?.[place];
-    if (state.round) state.round.done = state.round.done.filter((one) => one !== place);
-    if (!isMany(mine)) { delete d.state[id]; mine.scheduledFrom = new Date().toISOString(); }
+    if (files === "leave") startOver(d, mine, place);
   }));
   if (files === "leave") {
     await change();
@@ -279,5 +314,42 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
       return `${n} 옮김. 원래 위치의 파일 일부는 삭제하지 못함: ${(e as Error).message}`;
     }
     return `${n} 옮기고 저장 위치 변경 완료`;
+  });
+}
+
+// A copy store of a backup goes along with a store that all can use. Only what has the name of a backup from the log is taken there.
+export async function changeStore(id: string, store: string, root: string, files: Files, link: In, from: string) {
+  notCopying(id);
+  if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
+  const job = (await read()).jobs.find((j) => j.id === id), now = storesOf(job?.stores).find((s) => s.id === store);
+  if (!job || !now) throw new Error("없는 복사 저장소");
+  const to = path.join(root, link.sub);
+  const facts: [string, string][] = [["복사 저장소", now.title], ["원래 위치", from], ["새 위치", to], ["방법", { move: "백업 파일 옮기기", copy: "백업 파일 복사하기", leave: "백업 파일 안 옮기기" }[files]]];
+  const change = () => as("", () => update((d) => {
+    const mine = d.jobs.find((j) => j.id === id)?.stores?.find((s) => s.id === store);
+    if (!mine) throw new Error("그 사이에 복사 저장소가 바뀜");
+    const depot = still(d.depots, link, to);
+    if (!depot) throw new Error("그 사이에 공용 저장소가 바뀜");
+    Object.assign(mine, { dest: root, depot });
+  }));
+  if (files === "leave") {
+    await change();
+    return void (await update((d) => addAct(d, job, `복사 저장소 위치 변경 완료 · ${now.title} → ${to}`, "ok", actor(), { kind: "move", facts })));
+  }
+  begin(id, "move", `${now.title} → ${to}`, facts, async (one) => {
+    if (!diskThere(root)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+    const known = new Set((await readHistory(id)).flatMap((e) => (e.ok ? [fileOf(e.message), ...Object.values(e.names ?? {})] : [])));
+    const names = (await fs.readdir(from).catch(() => [])).filter((name) => known.has(name));
+    one.of = Math.max(1, names.length);
+    for (const [i, name] of names.entries()) {
+      one.nth = i + 1;
+      check();
+      if (!existsSync(path.join(to, name))) await bring({ ...job, drive: undefined, dest: from }, await onDisk(path.join(from, name), name), path.join(to, name), one);
+    }
+    check();
+    one.run.final = true;
+    await change();
+    if (files === "move") for (const name of names) await fs.rm(path.join(from, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch((e) => console.error("old copy not removed", name, e));
+    return files === "move" ? `백업 파일 ${names.length}개 옮기고 복사 저장소 위치 변경 완료` : `백업 파일 ${names.length}개 복사하고 복사 저장소 위치 변경 완료`;
   });
 }

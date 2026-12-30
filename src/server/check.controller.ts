@@ -5,6 +5,7 @@ import { outside, testHealth, testService } from "../lib/gitea";
 import { testClient, testDriveFolder } from "../lib/google";
 import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
+import { asJob, depotOf } from "../lib/depot-place";
 import { placed } from "../lib/places";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
@@ -17,6 +18,12 @@ import { checkPrefix, folder, heldFields, remoteFields, bucketFields, text } fro
 
 type Question = { value?: unknown; use?: CheckUse; open?: boolean; job?: string; place?: string; // which of its places
   clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
+
+// All that can lend a key, and which one it is about: a backup, or a store that all of them can use.
+async function known(id?: string) {
+  const { jobs, depots = [] } = await read(), depot = depotOf(depots, id);
+  return { jobs: [...jobs, ...depots.map(asJob)], found: depot ? asJob(depot) : jobs.find((j) => j.id === id) };
+}
 
 @Controller("api/check")
 export class CheckController {
@@ -31,8 +38,7 @@ export class CheckController {
   @Post("choices")
   @HttpCode(200)
   async choices(@Body() body: Question = {}) {
-    const { jobs } = await read();
-    const found = jobs.find((j) => j.id === body.job), job = found && placed(found, body.place);
+    const { jobs, found } = await known(body.job), job = found && placed(found, body.place);
     if (body.use === "container") return { choices: await containers(body.form ?? {}) };
     if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
@@ -93,8 +99,7 @@ export class CheckController {
 
   private async ask(body: Question): Promise<string> {
     const { value, use } = body;
-    const { jobs } = await read();
-    const found = jobs.find((j) => j.id === body.job), job = found && placed(found, body.place);
+    const { jobs, found } = await known(body.job), job = found && placed(found, body.place);
     switch (use) {
       case "folder": case "gitea": case "perforce": case "svn": case "save": case "program": case "p4d": case "svnadmin": case "file":
         return body.open === true ? openFolder(value, use) : testPath(value, use);

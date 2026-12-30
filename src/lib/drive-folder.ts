@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { commit, count as told, each, sleep } from "./cancel";
-import { ask, backups, FILES, FOLDER, json, patiently, remove, removeOld, sumOf, TAG, tree, TREE, upload, type Item } from "./drive";
+import { ask, backups, FILES, FOLDER, json, list, patiently, remove, removeOld, sumOf, TAG, tree, TREE, upload, type Item } from "./drive";
 import { hash } from "./gitea";
 import type { Job, StepId } from "./types";
 import { driveFolderId } from "./validate";
@@ -17,6 +17,14 @@ const make = (job: Job, body: object) =>
 
 const change = (job: Job, id: string, body: object) =>
   patiently(() => ask(job, `${FILES}/${id}?supportsAllDrives=true&fields=id`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+
+// The folder of one backup in a folder that several share. One that was made for it before is used again.
+const ROOM = "backupDashboardRoom"; // marks it with the id of the backup
+export async function roomIn(job: Job, parent: string, owner: string, name: string): Promise<string> {
+  const [found] = await list<{ id: string }>(job, `appProperties has { key='${ROOM}' and value='${owner}' } and '${parent}' in parents and trashed = false`, "id");
+  const { id } = found ?? await make(job, { name, parents: [parent], appProperties: { [ROOM]: owner } });
+  return `https://drive.google.com/drive/folders/${id}`;
+}
 
 // Which file it was, when one cannot be read.
 export function readable(e: unknown, at: string) {

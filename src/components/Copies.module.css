@@ -18,7 +18,19 @@
 .how label:has(:checked) { border-color: var(--accent); background: var(--tint); }
 .how input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); }
 .how span { color: var(--soft); font-size: 0.86rem; font-weight: 500; }
-.stores { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.stores li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; }
-.stores li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stores li > button:last-child { display: inline-flex; align-items: center; gap: 5px; }
+/* The window that copies to one copy store. */
+.to { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.to p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.to span { color: var(--soft); }
+.files { min-height: 46px; max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 11px; }
+.files.files label { display: grid; grid-template-columns: 20px 150px minmax(0, 1fr) 70px 60px; align-items: center; gap: 12px; margin: 0; padding: 11px 14px; font-size: 0.88rem; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; }
+.files.files label + label { border-top: 1px solid var(--line); }
+.files.files input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.files span { overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.files :is(i, em) { font-style: normal; text-align: end; white-space: nowrap; }
+.files em { color: var(--ok); font-weight: 700; }
+@media (max-width: 640px) { .files.files label { grid-template-columns: 20px minmax(0, 1fr) auto auto; } .files.files span { grid-column: 2 / -1; grid-row: 2; } }
+/* Below the places in the settings of a backup. */
+.stores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 23px; }
+.stores:not([data-any]) { display: none; }
+.stores > p { padding-top: 14px; border-top: 1px solid var(--line); }

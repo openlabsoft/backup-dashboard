@@ -128,7 +128,7 @@ export const remove = (job: Job, id: string) =>
   });
 
 // Every file that fits the question.
-async function list<T>(job: Job, q: string, fields: string): Promise<T[]> {
+export async function list<T>(job: Job, q: string, fields: string): Promise<T[]> {
   const files: T[] = [];
   let pageToken = "";
   do {

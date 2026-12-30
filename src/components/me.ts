@@ -10,6 +10,8 @@ export type On = { pc?: string };
 const limits = new Map<string, Limits>(), called = new Map<string, string>();
 const systems = new Map<string, System>(), owner = new Map<string, string>();
 const there = { pc: "" };
+const fresh = new Map<string, string>(); // of what is only on the page yet
+export const belongs = (id: string, pc: string) => { fresh.set(id, pc); };
 export const visit = (pc = "") => { there.pc = pc; };
 export const visited = () => there.pc;
 export function learn(pcs: { id: string; name: string; system: System; limits?: Limits }[], all: ({ id: string } & On)[]) {
@@ -26,7 +28,7 @@ export function learn(pcs: { id: string; name: string; system: System; limits?: 
 // What a request about a backup, or about the PC whose settings are open, has to be sent to.
 export function to(url: string, body?: unknown): string {
   const job = /^\/api\/jobs\/([\w-]+)/.exec(url)?.[1] ?? (body as { job?: string } | undefined)?.job;
-  const pc = (job && owner.get(job)) || (!job && url.startsWith("/api/check") ? there.pc : "");
+  const pc = (job && (owner.get(job) ?? fresh.get(job))) || (!job && url.startsWith("/api/check") ? there.pc : "");
   return pc ? at(pc, url) : url;
 }
 export const at = (pc: string | undefined, url: string) => (pc ? `/api/pc/${pc}${url}` : url);

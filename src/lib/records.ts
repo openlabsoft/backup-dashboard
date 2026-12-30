@@ -1,5 +1,5 @@
 import { placesOf } from "./places";
-import type { Act, Drive, DrillRecord, Job, JobType, NotifySettings } from "./types";
+import type { Act, Depot, Drive, DrillRecord, Job, JobType, NotifySettings } from "./types";
 
 // What the page "기록" lists: what was done, not what the program had to say. For the page too, so nothing here may need Node.
 export const KINDS = [["backup", "백업"], ["drill", "복원 훈련"], ["move", "위치 변경"], ["copy", "복사"], ["pc", "PC 연결"], ["job", "백업 추가와 삭제"], ["settings", "대시보드 설정"], ["trash", "휴지통"], ["version", "버전업"]] as const;
@@ -70,7 +70,7 @@ const FIELDS: [keyof Job, string][] = [
   ["time", "백업 시작 시각"], ["days", "백업 주기 (일)"], ["retryMinutes", "다시 할 간격 (분)"], ["keep", "백업 파일 최대 보관 개수"],
 ];
 type Known = Map<string, { job: string; what: string; value: string; secret?: boolean }>;
-type Settings = { records?: { years?: number }; dev?: boolean; jobs: Job[]; notify?: NotifySettings; limits?: object; stores?: { id: string; name: string; dest: string }[]; login?: { open: boolean; members?: { id: string; name: string; hash: string; level: string; waits?: boolean }[] } };
+type Settings = { records?: { years?: number }; dev?: boolean; jobs: Job[]; notify?: NotifySettings; limits?: object; depots?: Depot[]; login?: { open: boolean; members?: { id: string; name: string; hash: string; level: string; waits?: boolean }[] } };
 const LIMITS: Record<string, string> = { keep: "백업 파일 최대 보관 개수 제한", skip: "제외할 폴더 개수 제한", places: "저장 위치 개수 제한", hours: "백업 최대 시간", again: "새 버전 확인 재시도 횟수" };
 const WAYS: Record<string, string> = { kakao: "카카오톡", mail: "메일", telegram: "텔레그램", slack: "슬랙", discord: "디스코드", teams: "팀즈", webhook: "웹훅" };
 const LEVELS: Record<string, string> = { view: "보기만", edit: "설정까지", delete: "삭제까지", admin: "관리자" };
@@ -90,6 +90,7 @@ export function settingsOf(d: Settings): Known {
     put(job.id, "drill", "복원 훈련", YES(job.drill));
     put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir);
+    (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `복사 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `복사 저장소 ${i + 1} 위치`, dest); });
     placesOf(job).forEach(({ id, dest, drive }, i) => {
       const n = i + 1;
       put(job.id, `place ${id}`, `저장 위치 ${n}`, drive ? cloud(drive) : dest);
@@ -103,7 +104,11 @@ export function settingsOf(d: Settings): Known {
   put("", "dev", "개발 모드", YES(d.dev));
   put("", "records", "기록 보관", d.records?.years ? `최근 ${d.records.years}년` : "삭제 안 함");
   for (const [key, value] of Object.entries(d.limits ?? {})) if (LIMITS[key]) put("", `limit ${key}`, LIMITS[key], value);
-  (d.stores ?? []).forEach(({ id, name, dest }, i) => { put("", `store ${id} name`, `복사 저장소 ${i + 1} 이름`, name); put("", `store ${id}`, `복사 저장소 ${i + 1} 위치`, dest); });
+  (d.depots ?? []).forEach(({ id, name, dest, drive }, i) => {
+    put("", `depot ${id} name`, `공용 저장소 ${i + 1} 이름`, name);
+    put("", `depot ${id}`, `공용 저장소 ${i + 1} 위치`, drive ? cloud(drive) : dest);
+    if (drive) put("", `depot ${id} keys`, `공용 저장소 ${i + 1} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""].filter(Boolean), true);
+  });
   put("", "language", "알림 언어", d.notify?.language);
   for (const [way, name] of Object.entries(WAYS)) {
     const its = (d.notify as Record<string, Record<string, unknown> | undefined> | undefined)?.[way];

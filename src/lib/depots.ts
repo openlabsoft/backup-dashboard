@@ -1,0 +1,190 @@
+import path from "node:path";
+import { actor } from "./actor";
+import { changePlace, changeStore, notCopying, putPlace, startOver } from "./copies";
+import { asJob, freeSub, inside, titled, type Use, usesOf } from "./depot-place";
+import { roomIn } from "./drive-folder";
+import { connection } from "./google";
+import { folderFor, placesOf } from "./places";
+import { diskThere } from "./platform";
+import { roomsOf } from "./room";
+import { onlyFiles, signsIn } from "./steps";
+import { addAct, read, shared, update } from "./store";
+import type { Depot, DepotView, Drive, Job } from "./types";
+import { checkPlace, driveFolderId, lacking, parseDepot, type Shared, text } from "./validate";
+
+// Stores that all backups of this PC can use: a folder or a cloud that is set up once. Each backup gets a folder of its own in it.
+// A place that lies in one keeps its whole address itself, so a backup runs without asking anything here. What is changed at a store is carried to all its places.
+type Data = Awaited<ReturnType<typeof read>>;
+const find = (d: Data, id: string) => {
+  const depot = d.depots?.find((one) => one.id === id);
+  if (!depot) throw new Error("없는 공용 저장소");
+  return depot;
+};
+const placeAt = (job: Job, id: string) => placesOf(job).find((p) => p.id === id);
+const filesOf = (job: Job) => !!onlyFiles(job);
+const whereOf = ({ dest, drive }: Pick<Depot, "dest" | "drive">) => (drive ? [drive.s3?.kind ?? "google", drive.s3?.region, drive.folder].join(" ") : dest);
+const trashed = (d: Data) => (d.trash ?? []).map((t) => t.job);
+
+// Without what has to stay on this PC. Also of a place of a backup.
+export const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, connection: connection(drive) });
+
+export const depotViews = ({ depots = [], jobs }: Data): DepotView[] => depots.map((depot) => ({
+  id: depot.id, name: depot.name, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive) }), title: titled(depots, depot), lacks: lacking(depot),
+  room: depot.dest || depot.drive ? roomsOf({ ...asJob(depot), draft: undefined }, undefined, [null]).first : undefined,
+  uses: usesOf(depot.id, jobs).map(({ job, place, store, sub }) => {
+    const its = place && placeAt(job, place);
+    return { job: job.id, name: job.name, type: job.type, copy: !!store, at: its ? its.drive ? its.drive.folder : its.dest : path.join(depot.dest, sub) };
+  }),
+}));
+
+// The folder in a shared folder of Google Drive for a backup that has none there yet: made before anything is saved, for that asks Google.
+export async function sharedFor(body: Record<string, unknown>, job: Job): Promise<Shared> {
+  const d = await read(), { depots = [] } = d, addresses = new Map<string, string>();
+  for (const one of [body, ...(Array.isArray(body.more) ? body.more as Record<string, unknown>[] : [])]) {
+    const depot = one?.share === "yes" ? depots.find((o) => o.id === text(one.depot)) : undefined;
+    if (!depot?.drive || depot.drive.s3 || lacking(depot) || placesOf(job).some((p) => p.depot?.id === depot.id)) continue;
+    addresses.set(depot.id, await makeRoom(depot, job, freeSub(depot, job, [...d.jobs, ...trashed(d)])));
+  }
+  return { depots, addresses, gone: trashed(d) };
+}
+const makeRoom = (depot: Depot, job: Job, sub: string) => roomIn(asJob(depot), driveFolderId(depot.drive!.folder), job.id, sub);
+
+function free(uses: Use[]) {
+  if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
+  for (const { job } of uses) {
+    if (shared.active.has(job.id)) throw new Error(`"${job.name}" 백업 중. 끝난 뒤 가능`);
+    notCopying(job.id);
+  }
+}
+
+// Saved as it was entered. While no backup uses it, it can have blanks. `failed`: backups that could not go along, which keep the old place for themselves alone.
+export async function saveDepot(id: string, body: Record<string, unknown>): Promise<{ wrong?: string[]; failed?: string[] }> {
+  if (!/^[a-z0-9-]{8,36}$/.test(id)) throw new Error("없는 공용 저장소");
+  const d = await read(), old = d.depots?.find((one) => one.id === id), uses = usesOf(id, d.jobs);
+  const { depot, wrong } = parseDepot(body, id, d.jobs, d.depots ?? [], old);
+  if (old && uses.length) {
+    const lack = wrong[0] ?? (lacking(depot) === "연결 필요" ? "" : lacking(depot));
+    if (lack) throw new Error(`쓰는 백업이 있어 저장 불가. ${lack}`);
+    if ((old.drive ? old.drive.s3?.kind ?? "google" : "") !== (depot.drive ? depot.drive.s3?.kind ?? "google" : "")) throw new Error("쓰는 백업이 있으면 종류 변경 불가");
+    if (whereOf(old) !== whereOf(depot)) return relocate(depot, uses, body.files);
+  }
+  await update((d) => {
+    const at = d.depots?.findIndex((one) => one.id === id) ?? -1, now = at < 0 ? depot : { ...depot, name: d.depots![at].name };
+    if (at < 0) (d.depots ??= []).push(now);
+    else d.depots![at] = now;
+    // The same keys and the same way of sending for all that lie in it. In the trash too: they can come back.
+    for (const { job, place, sub } of usesOf(id, [...d.jobs, ...trashed(d)])) if (place) putPlace(job, place, { ...inside(now, sub, filesOf(job), placeAt(job, place)!.drive?.folder), depot: placeAt(job, place)!.depot });
+    if (at < 0 || JSON.stringify(old) !== JSON.stringify(now)) addAct(d, null, at < 0 ? `공용 저장소 등록 · ${titled(d.depots!, now)}` : `공용 저장소 변경 · ${titled(d.depots!, now)}`);
+  });
+  return { ...(wrong.length && { wrong }) };
+}
+
+// Another folder for a store and for all that lie in it. Until a backup has arrived there it keeps the old place for itself alone: whatever breaks off, it goes on as before.
+async function relocate(depot: Depot, uses: Use[], how: unknown) {
+  const files = (["move", "copy", "leave"] as const).find((one) => one === how);
+  if (!files) throw new Error("백업 파일을 옮길지 선택 필요");
+  free(uses);
+  const { jobs } = await read(), addresses = new Map<string, string>();
+  if (depot.drive) {
+    if (files !== "leave") throw new Error("클라우드는 백업 파일 안 옮기기만 가능");
+    if (!depot.drive.s3) {
+      if (lacking(depot)) throw new Error(`공용 저장소 사용 불가. ${lacking(depot)}`);
+      for (const { job, sub } of uses) addresses.set(job.id, await makeRoom(depot, job, sub));
+    }
+  } else {
+    if (!diskThere(depot.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+    for (const { job, place, sub } of uses) if (place) try { checkPlace(job, place, inside(depot, sub, false).dest, jobs.filter((j) => j.id !== job.id)); } catch (e) { throw new Error(`"${job.name}": ${(e as Error).message}`); }
+  }
+  await update((d) => {
+    const now = find(d, depot.id), title = titled(d.depots!, now);
+    free(uses);
+    Object.assign(now, { dest: depot.dest, drive: depot.drive });
+    for (const { job, place, store, sub } of usesOf(depot.id, d.jobs)) {
+      if (store) delete job.stores!.find((s) => s.id === store)!.depot;
+      else if (!depot.drive) putPlace(job, place!, { ...placeAt(job, place!)!, depot: undefined });
+      else {
+        putPlace(job, place!, { ...inside(now, sub, filesOf(job), addresses.get(job.id)), depot: placeAt(job, place!)!.depot });
+        startOver(d, job, place!);
+        delete d.trials?.[job.id];
+      }
+    }
+    unlink(trashed(d), depot.id);
+    addAct(d, null, `공용 저장소 위치 변경 · ${title}`);
+  });
+  if (depot.drive) { for (const { job } of uses) for (const key of shared.probes.keys()) if (key.startsWith(job.id)) shared.probes.delete(key); return {}; }
+  const failed: string[] = [];
+  for (const { job, place, store, sub } of uses) {
+    const link = { id: depot.id, sub };
+    await (store ? changeStore(job.id, store, depot.dest, files, link, path.join(old(job, store), sub)) : changePlace(job.id, place!, inside(depot, sub, false).dest, files, link)).catch((e: Error) => { failed.push(`${job.name}: ${e.message}`); });
+  }
+  return { ...(failed.length && { failed }) };
+}
+const old = (job: Job, store: string) => job.stores!.find((s) => s.id === store)!.dest;
+
+// They stay where they are, as places of their backups alone.
+function unlink(jobs: Job[], id: string) {
+  for (const { job, place, store } of usesOf(id, jobs)) {
+    if (place) putPlace(job, place, { ...placeAt(job, place)!, depot: undefined });
+    else { const one = job.stores!.find((s) => s.id === store)!; delete one.depot; }
+  }
+}
+
+export const renameDepot = (id: string, name: string) => update((d) => {
+  const depot = find(d, id), before = titled(d.depots!, depot);
+  depot.name = name.slice(0, 40);
+  if (before !== titled(d.depots!, depot)) addAct(d, null, `공용 저장소 이름 변경 · ${before} → ${titled(d.depots!, depot)}`);
+});
+
+// Only from the list: nothing in the folder or in the cloud is touched.
+export const removeDepot = (id: string) => update((d) => {
+  const depot = find(d, id), uses = usesOf(id, d.jobs);
+  if (uses.length) throw new Error(`쓰는 백업이 있어 삭제 불가: ${uses.map((u) => u.job.name).join(", ")}`);
+  addAct(d, null, `공용 저장소 삭제 · ${titled(d.depots!, depot)}`);
+  unlink(trashed(d), id);
+  d.depots = d.depots!.filter((one) => one !== depot);
+});
+
+// Out of the trash: with the keys that its stores have now.
+export function refresh(d: Data, job: Job) {
+  for (const { id, depot, drive } of placesOf(job)) {
+    if (!depot) continue;
+    const its = d.depots?.find((one) => one.id === depot.id);
+    putPlace(job, id, its ? { ...inside(its, depot.sub, filesOf(job), drive?.folder), depot } : { ...placeAt(job, id)!, depot: undefined });
+  }
+}
+
+// The place of one backup becomes a store for all. Nothing moves: the store is the folder above, and the backup keeps the folder it has.
+export async function shareFrom(jobId: string, at: { place?: string; store?: string }): Promise<{ id: string }> {
+  return update((d) => {
+    const job = d.jobs.find((j) => j.id === jobId);
+    if (!job) throw new Error("없는 백업");
+    free([{ job, sub: "" }]);
+    const place = at.place ? placeAt(job, at.place) : undefined, store = at.store ? job.stores?.find((s) => s.id === at.store) : undefined, from = place ?? store;
+    if (!from || !(from.dest || place?.drive)) throw new Error("저장 위치 저장 필요");
+    if (from.depot?.id) throw new Error("이미 공용 저장소를 쓰는 위치");
+    const drive = place?.drive;
+    let sub: string, made: Pick<Depot, "dest" | "drive">;
+    if (store) { sub = ""; made = { dest: store.dest }; } // it has a folder for each backup already
+    else if (!drive) {
+      sub = path.basename(from.dest);
+      made = { dest: path.dirname(from.dest) };
+      if (!sub || made.dest === from.dest) throw new Error("디스크의 맨 위는 공용으로 등록 불가. 안에 있는 폴더만 가능");
+    } else {
+      const { s3, ...all } = drive, rest = { ...all }, parts = s3?.prefix.split("/").filter(Boolean) ?? [];
+      delete rest.files;
+      sub = parts.pop() ?? "";
+      const prefix = parts.join("/");
+      made = { dest: "", drive: s3 ? { ...rest, s3: { ...s3, prefix }, folder: signsIn(s3) ? prefix || "/" : [s3.bucket, prefix].filter(Boolean).join("/") } : rest };
+    }
+    const same = d.depots?.find((one) => !one.drive === !made.drive && whereOf(one) === whereOf(made) && (!made.drive || (one.drive!.s3 ? one.drive!.s3.accessKey === made.drive.s3?.accessKey : one.drive!.clientId === made.drive.clientId)));
+    const depot = same ?? { id: crypto.randomUUID().slice(0, 8), name: "", ...made };
+    const lack = lacking(depot);
+    if (lack) throw new Error(lack);
+    if (usesOf(depot.id, [job]).length) throw new Error("한 백업에서 같은 공용 저장소는 한 번만 사용 가능");
+    if (!same) (d.depots ??= []).push(depot);
+    if (store) store.depot = { id: depot.id, sub: folderFor(job) };
+    else putPlace(job, at.place!, { ...from, depot: { id: depot.id, sub } });
+    addAct(d, null, `공용 저장소 등록 · ${titled(d.depots!, depot)} · ${job.name}`, "did", actor());
+    return { id: depot.id };
+  });
+}

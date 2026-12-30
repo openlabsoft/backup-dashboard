@@ -40,7 +40,7 @@ async function farDrills(pc: string, from: number) {
 
 export async function composeDaily(day: number): Promise<Words> {
   const data = await read(), own = await list(data);
-  const { list: pcs } = pcsView(data.pcs, data.bosses, own), { jobs } = together(data.pcs, { jobs: own, trash: [] });
+  const { list: pcs } = pcsView(data.pcs, data.bosses, own), { jobs } = together(data.pcs, { jobs: own, trash: [], depots: [] });
   const logs = new Map<string, LogEntry[]>(), online = new Set(pcs.filter((p) => p.online).map((p) => p.id));
   await Promise.all(jobs.map(async (job) => {
     const log = !job.pc ? await readHistory(job.id) : online.has(job.pc) ? (await far<{ log: LogEntry[] }>(job.pc, `/api/jobs/${job.id}/log`))?.log : undefined;

@@ -124,6 +124,11 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
   const add = (id: string, room: Found | null | undefined, next: number, stay: number, pass: number) => {
     if (room !== undefined) all[id] = view(room, size ? { next: size * next, stay: size * stay, pass: size * pass } : undefined);
   };
+  // A copy store: only to be seen. What goes there is chosen by hand.
+  for (const { id, dest } of full.stores ?? []) {
+    const disk = known(dest, DISK, () => onDisk(dest));
+    if (disk !== undefined) all[`store ${id}`] = { ...view(disk), short: 0 };
+  }
   if (needsTemp(full)) {
     const dir = tempOf(full), times = (each.some(packsTwice) ? 2 : 1) * SPARE;
     add("temp", known(dir, DISK, () => onDisk(dir)), times, 0, times);

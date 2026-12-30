@@ -104,7 +104,7 @@ export default function Page({ job, lender, method, untouched, connections, plac
           </>
         )}
       </div>
-      <Storage job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
+      <Storage job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} sync={method === "sync"} />
     </div>
   );
 }

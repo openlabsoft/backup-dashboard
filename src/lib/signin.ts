@@ -1,7 +1,8 @@
 import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
+import { asJob, depotOf, titled } from "./depot-place";
 import { addAct, read, shared, update } from "./store";
-import { drivesOf } from "./places";
+import { drivesIn, drivesOf } from "./places";
 import { cloudName } from "./steps";
 import type { Job, S3 } from "./types";
 
@@ -75,12 +76,13 @@ export async function finishSignIn(job: Job, code: string): Promise<{ done: bool
   const pass = tokens.refresh_token;
   if (!pass) throw new Error(`${cloudName({ s3: { kind } })}가 계속 쓸 수 있는 연결을 주지 않음. 다시 연결 필요`);
   await update((d) => {
-    const own = drivesOf(d.jobs.filter((j) => j.id === job.id)).find((o) => o.s3?.kind === kind && o.s3.accessKey === app)?.s3;
+    const depot = depotOf(d.depots, job.id);
+    const own = drivesOf(depot ? [asJob(depot)] : d.jobs.filter((j) => j.id === job.id)).find((o) => o.s3?.kind === kind && o.s3.accessKey === app)?.s3;
     if (!own) throw new Error("로그인하는 동안 설정이 바뀜. 다시 연결 필요");
     // Others that used the same connection, or have the same app and none yet, use this one too.
     const before = own.secretKey;
-    for (const drive of drivesOf(d.jobs)) if (drive.s3?.kind === kind && drive.s3.accessKey === app && (!drive.s3.secretKey || drive.s3.expired || drive.s3.secretKey === before)) Object.assign(drive.s3, { secretKey: pass, expired: undefined });
-    addAct(d, d.jobs.find((j) => j.id === job.id)!, `${cloudName({ s3: { kind } })} 연결 완료`);
+    for (const drive of drivesIn(d)) if (drive.s3?.kind === kind && drive.s3.accessKey === app && (!drive.s3.secretKey || drive.s3.expired || drive.s3.secretKey === before)) Object.assign(drive.s3, { secretKey: pass, expired: undefined });
+    addAct(d, depot ? { id: "", name: titled(d.depots!, depot) } : d.jobs.find((j) => j.id === job.id)!, `${cloudName({ s3: { kind } })} 연결 완료`);
   });
   remember(pass, tokens);
   return { done: true };
@@ -89,7 +91,7 @@ export async function finishSignIn(job: Job, code: string): Promise<{ done: bool
 const remember = (pass: string, t: Tokens) => shared.access.set(pass, { token: t.access_token, until: Date.now() + ((t.expires_in ?? 3600) - 300) * 1000 });
 export const forgetPass = (s3: S3) => shared.access.delete(s3.secretKey ?? "");
 
-const change = (pass: string, to: Partial<S3>) => update((d) => { for (const drive of drivesOf(d.jobs)) if (drive.s3?.secretKey === pass) Object.assign(drive.s3, to); });
+const change = (pass: string, to: Partial<S3>) => update((d) => { for (const drive of drivesIn(d)) if (drive.s3?.secretKey === pass) Object.assign(drive.s3, to); });
 const asking = new Map<string, Promise<string>>();
 
 // A pass for some hours. Marks the connection when it is no longer accepted.
@@ -119,7 +121,7 @@ async function renew(s3: S3, pass: string): Promise<string> {
     if (!(e instanceof Refused)) throw e;
     if (e.code === "invalid_grant") {
       // It may have been renewed meanwhile, by a test for example.
-      if (drivesOf((await read()).jobs).some((o) => o.s3?.secretKey === pass)) await change(pass, { expired: true });
+      if (drivesIn(await read()).some((o) => o.s3?.secretKey === pass)) await change(pass, { expired: true });
       throw new Error(`${cloudName({ s3 })} 연결 끊김. 설정에서 다시 연결 필요`);
     }
     throw e;

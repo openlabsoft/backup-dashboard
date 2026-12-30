@@ -82,6 +82,7 @@ export function needs(method: string, url: string): Level {
   const there = /^\/api\/pc\/[^/]+(\/.*)$/.exec(url)?.[1]; // the same on another PC
   if (there) return /\.\.|%|\/\//.test(there) || there.startsWith("/api/pc/") ? "admin" : needs(method, there);
   if (/^\/api\/jobs\/([^/]+\/download$|download\/)/.test(url)) return "admin"; // all that is in the backup, passwords of a server too
+  if (/^\/api\/jobs\/depot-/.test(url)) return "admin"; // a store that all backups can use, see depots.ts
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/drills(\/|$)/.test(url)) return look ? "view" : "edit";
   if (/^\/api\/disks(\/|$)/.test(url)) return look ? "view" : "delete";

@@ -35,6 +35,13 @@ export type Drive = {
   connection?: "none" | "ok" | "expired"; // only in what the page gets
 };
 
+// A place that lies in a store all backups can use, see depots.ts. sub: the folder of this backup in it; name: what the store is called, only in what the page gets.
+export type In = { id: string; sub: string; name?: string };
+// Such a store: a folder or a cloud that was set up once. A backup that uses it keeps the whole place itself, too.
+export type Depot = { id: string; name: string; dest: string; drive?: Drive };
+// lacks: why it cannot be chosen yet, or empty; uses: the backups that go there, or that are copied there by hand
+export type DepotView = Depot & { pc?: string; title: string; lacks: string; room?: RoomView; uses: { job: string; name: string; type: JobType; copy: boolean; at: string }[] };
+
 export type JobInput = {
   type: JobType;
   name: string;
@@ -47,7 +54,8 @@ export type JobInput = {
   program: string; // full path of p4d.exe, svnadmin.exe or the Gitea program
   dest: string; // empty when drive is set
   drive?: Drive;
-  more?: { id: string; dest: string; drive?: Drive }[]; // where it goes as well; see places.ts
+  depot?: In; // of the first place
+  more?: { id: string; dest: string; drive?: Drive; depot?: In }[]; // where it goes as well; see places.ts
   // Forgejo, GitLab, and what is in held.ts.
   via?: "local" | "docker" | "ssh"; // installed on this PC, in Docker on this PC, or on another computer over SSH
   container?: string; // may be empty with ssh: installed there without Docker
@@ -77,6 +85,7 @@ export type JobInput = {
   days: number;
   keep: number;
   called?: Record<string, string>; // the names that places were given, by their ids
+  stores?: Store[]; // folders that kept backups can be copied to by hand
   drill?: { days: number; dir: string; since?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
@@ -148,7 +157,8 @@ export type DrillReady = { files: { at: string; name: string; size?: number; pla
 // Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends.
 export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; ended?: { good: boolean; text: string; at: string } };
 // Somewhere to copy kept backups to by hand. title: its name, or its number.
-export type StoreView = { id: string; name: string; dest: string; title: string };
+export type Store = { id: string; name: string; dest: string; depot?: In };
+export type StoreView = Store & { title: string; has?: string[] }; // has: which of the kept backups are there already, by their names
 
 // How the last trial went: every step was looked at without saving anything.
 export type Trial = { ok: boolean; at: string; message: string; step?: StepId; skipped?: StepId[] }; // step: where it failed

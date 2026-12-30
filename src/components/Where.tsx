@@ -2,20 +2,22 @@ import { useEffect, useState } from "react";
 import { type Place as Spot, placesOf, titleOf } from "@/lib/places";
 import { isAway } from "@/lib/held";
 import { alsoOf, cloudName, needsTemp } from "@/lib/steps";
-import type { JobView, Saved } from "@/lib/types";
+import type { JobView, Saved, StoreView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { ask } from "./ask";
 import { copy } from "./copy";
 import { Kept } from "./Eggs";
 import { Sign } from "./Icon";
+import { CopyTo } from "./Copies";
 import Label from "./Label";
 import Meter from "./Meter";
 import { may, opens } from "./me";
 import { formName } from "./Method";
 import Move from "./Move";
+import { storeFolder } from "./Shared";
 import Steady from "./Steady";
 
-export type Place = "source" | "temp" | "save";
+export type Place = "source" | "temp" | "save" | "store";
 
 // Where a backup comes from and where it goes, a line for each, with buttons to open it and to copy its address.
 export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: Place, at: string) => void }) {
@@ -25,6 +27,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
     const timer = setTimeout(() => setDone(null), 2500);
     return () => clearTimeout(timer);
   }, [done]);
+  const [copying, setCopying] = useState<string | null>(null); // the copy store that gets some backups
   const [moving, setMoving] = useState<Spot | null>(null); // the place that gets another folder
   const remote = isAway(job);
   const form = formName(job);
@@ -35,6 +38,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
     ...(needsTemp(job) ? [{ of: "temp" as const, label: "중간 저장 폴더", at: job.tempDir, room: "temp" }] : []),
     ...places.map(({ id, dest, drive }, i) => ({ of: "save" as const, key: id, label: titleOf(job, id), place: places[i], at: drive ? drive.folder : dest, cloud: drive && cloudName(drive), web: drive?.folder.startsWith("https://") ? drive.folder : "", went: job.saved?.[id], room: id })),
   ];
+  const stores = job.method === "sync" ? [] : (job.stores ?? []).map((one, i): StoreView => ({ ...one, title: one.name || `복사 저장소 ${i + 1}` })), copyTo = stores.find((s) => s.id === copying);
   return (
     <dl className={styles.where}>
       <div>
@@ -43,7 +47,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
       </div>
       {lines.map(({ of, key = of, label, at, cloud, left, web, went, room, place }) => (
         <div key={key}>
-          <dt>{place ? <Label name={label} own={job.called?.[place.id] ?? ""} about="저장 위치 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { place: place.id, called }) : undefined} /> : label}{place && (cloud || at) && <b>{cloud || "폴더"}</b>}</dt>
+          <dt>{place ? <Label name={label} own={job.called?.[place.id] ?? ""} about="저장 위치 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { place: place.id, called }) : undefined} /> : label}{place && (cloud || at) && <b>{cloud || "폴더"}</b>}{place?.depot?.id && <b>{`공용 · ${place.depot.name ?? ""}`}</b>}</dt>
           <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}{went && <small className={went.ok ? styles.ok : styles.failed} title={went.message}>{went.ok ? "저장 완료" : "저장 실패"}</small>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
           {at && (
             <div className={styles.set}>
@@ -55,6 +59,19 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
           )}
         </div>
       ))}
+      {stores.map((store) => (
+        <div key={store.id}>
+          <dt><Label name={store.title} own={store.name} about="복사 저장소 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { store: store.id, called }) : undefined} /><b>폴더</b>{store.depot && <b>{`공용 · ${store.depot.name ?? ""}`}</b>}</dt>
+          <dd><div className={styles.address}><span data-keep title={storeFolder(job, store)}>{storeFolder(job, store)}</span></div><Meter room={job.rooms?.[`store ${store.id}`]} /></dd>
+          {may("edit") && (
+            <div className={styles.set}>
+              <button type="button" aria-haspopup="dialog" disabled={!job.log.some((e) => e.ok)} onClick={() => setCopying(store.id)}><Sign of="copy" />파일 복사</button>
+              {opens(job) && <button type="button" onClick={() => onOpen("store", storeFolder(job, store))}><Sign of="folder" />열기</button>}
+            </div>
+          )}
+        </div>
+      ))}
+      {copyTo && <CopyTo job={job} store={copyTo} onClose={() => setCopying(null)} />}
       {moving && <Move job={job} place={places.find((p) => p.id === moving.id) ?? moving} onClose={() => setMoving(null)} />}
     </dl>
   );

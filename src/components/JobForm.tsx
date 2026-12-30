@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { TYPE_NAME } from "./kinds";
+import { storesIn } from "./Copies";
 import Drill from "./Drill";
 import { firstForm, Form } from "./Method";
 import Bubble from "./Bubble";
@@ -39,7 +40,7 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
   function values() {
     const { current } = form;
     const more = [...current!.querySelectorAll<HTMLElement>("[data-place]")].map((box) => ({ id: box.dataset.place, ...valuesIn(current!, box) }));
-    return { ...valuesIn(current!, null), weekdays: new FormData(current!).getAll("weekdays"), extras: new FormData(current!).getAll("extras"), more };
+    return { ...valuesIn(current!, null), weekdays: new FormData(current!).getAll("weekdays"), extras: new FormData(current!).getAll("extras"), more, ...(!sync && { stores: storesIn(current!) }) };
   }
   async function keep() {
     await onKeep(values());

@@ -3,7 +3,9 @@ import type { Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
-import { changePlace, copyFiles, notCopying, stopCopy, storesOf } from "../lib/copies";
+import { changePlace, copyFiles, notCopying, stopCopy, storesOf, storesView } from "../lib/copies";
+import { asJob, depotOf } from "../lib/depot-place";
+import { refresh, sharedFor } from "../lib/depots";
 import { stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
@@ -28,7 +30,8 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["이름", ["name"]],
   ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath", "user", "password", "dbPort", "instance"]],
   ["함께 백업할 것", ["extras"]],
-  ["저장할 위치", ["dest", "drive", "more"]],
+  ["저장할 위치", ["dest", "drive", "depot", "more"]],
+  ["복사 저장소", ["stores"]],
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["제외할 폴더", ["skip"]],
@@ -47,7 +50,7 @@ function changes(old: Job, job: Job) {
 }
 
 async function find(id: string) {
-  const job = (await read()).jobs.find((j) => j.id === id);
+  const { jobs, depots } = await read(), depot = depotOf(depots, id), job = depot ? asJob(depot) : jobs.find((j) => j.id === id); // a store that all can use is connected in the same way
   if (!job) throw new Error("없는 백업");
   return job;
 }
@@ -79,6 +82,7 @@ export class JobsController {
   @Put(":id")
   async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     const wrong: string[] = [];
+    const shares = await sharedFor(body, await find(id));
     await update((d) => {
       const i = d.jobs.findIndex((j) => j.id === id);
       if (i < 0) throw new Error("없는 백업");
@@ -92,6 +96,15 @@ export class JobsController {
       if (body.drill === false) {
         if (old.drill) addAct(d, old, "복원 훈련 취소");
         delete old.drill;
+        return;
+      }
+      if (typeof body.called === "string" && body.store !== undefined) {
+        const at = old.stores?.findIndex((s) => s.id === text(body.store)) ?? -1;
+        if (at < 0) throw new Error("없는 복사 저장소");
+        const before = storesOf(old.stores)[at].title;
+        old.stores![at].name = text(body.called).slice(0, 40);
+        const now = storesOf(old.stores)[at].title;
+        if (before !== now) addAct(d, old, `복사 저장소 이름 변경 · ${before} → ${now}`);
         return;
       }
       if (typeof body.called === "string") {
@@ -120,7 +133,7 @@ export class JobsController {
         Object.assign(old, { name, ...(old.drive && old.prefix === undefined && { prefix: starts(d.jobs).get(id) }) });
         return;
       }
-      const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined);
+      const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined, { ...shares, depots: d.depots ?? [] });
       const job = { ...input, id, enabled: old.enabled, scheduledFrom };
       if (job.drill) { const since = old.drill ? old.drill.since : scheduledFrom; if (since) job.drill.since = since; }
       // A different source or place starts over: nothing has been backed up there yet.
@@ -175,6 +188,7 @@ export class JobsController {
       const other = clash(job, d.jobs);
       if (other) throw new Error(`"${other.name}" 백업이 같은 저장할 위치를 쓰고 있어 복구 불가`);
       if (job.prefix) checkPrefix(job.prefix, d.jobs);
+      refresh(d, job);
       d.jobs.push({ ...job, scheduledFrom: new Date().toISOString() });
       if (state) d.state[id] = state;
       if (log) (d.logs ??= {})[id] = log;
@@ -197,8 +211,8 @@ export class JobsController {
 
   // Where kept backups can be copied to, and copying them there.
   @Get(":id/copies")
-  async copies() {
-    return { stores: storesOf((await read()).stores) };
+  async copies(@Param("id") id: string) {
+    return { stores: await storesView(await find(id)) };
   }
 
   @Post(":id/copies")

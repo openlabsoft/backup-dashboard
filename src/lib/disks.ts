@@ -11,13 +11,14 @@ import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { machine } from "./machine";
 import { readDest } from "./marker";
-import { only, type Place, placesOf } from "./places";
+import { only, type Place, placesOf, storeSub } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
 import { GONE, MIRROR } from "./sync";
+import type { More } from "./records";
 import type { Act, Job, JobType, LogEntry, RoomView, S3 } from "./types";
 import { driveFolderId } from "./validate";
 
@@ -119,7 +120,7 @@ async function inStore(job: Job, dest: string, names: string[], log: LogEntry[],
   }));
 }
 // What the activity tells of a backup: what it was called, and when copying ended.
-const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => a.text.startsWith("백업 파일 복사 ")).map((a) => Date.parse(a.at)) }; };
+const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => a.text.startsWith("백업 파일 복사 ") || (a as Act & More).facts?.[0]?.[0] === "복사 저장소").map((a) => Date.parse(a.at)) }; };
 
 const ready = ({ drive }: Job) => !drive || (drive.s3 ? !!drive.s3.secretKey && !drive.s3.expired : connection(drive) === "ok");
 
@@ -173,8 +174,8 @@ async function devOf(at: string): Promise<number | undefined> {
 }
 
 export async function view(open = false): Promise<DisksView> {
-  const { jobs, state, trash = [], stores } = await read();
-  const [drills, acts] = await Promise.all([readDrills().catch(() => []), stores?.length ? readActs().catch(() => []) : []]);
+  const { jobs, state, trash = [] } = await read();
+  const [drills, acts] = await Promise.all([readDrills().catch(() => []), [...jobs, ...trash.map((t) => t.job)].some((j) => j.stores?.length) ? readActs().catch(() => []) : []]);
   if (!looked || Date.now() - looked.at > FIXED.disk) looked = { at: Date.now(), value: disksHere() };
   const here = await looked.value;
   const spots = new Map<string, SpotView>(here.map(({ name, total, free }) => [name, { id: name, name, total, free, days: null }]));
@@ -219,9 +220,9 @@ export async function view(open = false): Promise<DisksView> {
       }
     };
     places.forEach(({ id }, i) => tell(found[i]?.kept ?? [], id, at[i].spot));
-    const told = stores?.length ? pastOf(job, acts) : undefined;
-    for (const store of storesOf(stores)) {
-      const its = await inStore(job, store.dest, told!.names, log, told!.ends).catch(() => []); // a store that is not there now is only left out
+    const told = job.stores?.length ? pastOf(job, acts) : undefined;
+    for (const store of storesOf(job.stores)) {
+      const its = await inStore(job, store.dest, [storeSub(job, store), ...told!.names], log, told!.ends).catch(() => []); // a store that is not there now is only left out
       for (const { dir, kept: mine } of its) {
         if (!mine.length) continue;
         const id = `${STORE}${store.id} ${path.basename(dir)}`, spot = await spotOf(store.dest);
@@ -482,14 +483,14 @@ async function dropAt(id: string, at: string, name: string, every: boolean): Pro
 
 // What was copied to a copy store. remove-file.ts knows only the places of a backup.
 async function dropCopy(id: string, at: string, name: string): Promise<number> {
-  const { jobs, stores } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(stores).find((s) => at.startsWith(`${STORE}${s.id} `));
+  const { jobs } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(job?.stores).find((s) => at.startsWith(`${STORE}${s.id} `));
   if (!job || !store) throw new Error("없는 백업 파일");
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // nothing is copied there meanwhile
   try {
     const log = await readHistory(id), past = pastOf(job, await readActs());
-    const its = (await inStore(job, store.dest, past.names, log, past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
+    const its = (await inStore(job, store.dest, [storeSub(job, store), ...past.names], log, past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
     if (!one) throw new Error("없는 백업 파일");
     if (one.whole === undefined && !one.look) throw new Error("백업 기록으로 확인할 수 없어 삭제 불가");
     if (one.whole === false) throw new Other();

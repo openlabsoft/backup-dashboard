@@ -42,16 +42,19 @@ const asFile = (name: string, bits: Bit[]): Ready => ({ name, size: bits.reduce(
 const asZip = (name: string, files: { name: string; bit?: Bit }[]): Ready => ({ name: `${name}.zip`, open: () => zipped(files) });
 
 // Only what this program made for this very backup is ever found here. Undefined when it is not there.
+// One that lies in a folder of this PC.
+export async function onDisk(at: string, name: string): Promise<Located> {
+  const own = async (file: string): Promise<Bit> => ({ size: (await fs.stat(file)).size, open: async () => createReadStream(file), at: file });
+  if (!(await fs.stat(at)).isDirectory()) return { name, folder: false, files: [{ name, bit: await own(at) }] };
+  const files: { name: string; bit?: Bit }[] = [];
+  for await (const e of walk(at, [])) files.push({ name: e.name, bit: e.folder ? undefined : await own(path.join(at, e.name)) });
+  return { name, folder: true, files };
+}
 export async function locate(job: Job, name: string): Promise<Located | undefined> {
   const { drive } = job;
   if (!drive) {
     if (!(await readDest(job)).snapshots.includes(name)) return;
-    const at = path.join(job.dest, name);
-    const own = async (file: string): Promise<Bit> => ({ size: (await fs.stat(file)).size, open: async () => createReadStream(file), at: file });
-    if (!(await fs.stat(at)).isDirectory()) return { name, folder: false, files: [{ name, bit: await own(at) }] };
-    const files: { name: string; bit?: Bit }[] = [];
-    for await (const e of walk(at, [])) files.push({ name: e.name, bit: e.folder ? undefined : await own(path.join(at, e.name)) });
-    return { name, folder: true, files };
+    return onDisk(path.join(job.dest, name), name);
   }
   if (drive.s3) {
     const { s3 } = drive;

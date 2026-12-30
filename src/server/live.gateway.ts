@@ -2,6 +2,7 @@ import type { OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { type OnGatewayConnection, WebSocketGateway, WebSocketServer } from "@nestjs/websockets";
 import type { IncomingMessage } from "node:http";
 import { type Server, WebSocket } from "ws";
+import { depotViews } from "../lib/depots";
 import { list } from "../lib/engine";
 import { member, waiting } from "../lib/login";
 import { notifyView } from "../lib/notify";
@@ -48,7 +49,7 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
       const data = await read();
       const { acts = [], trash, notify, pcs, bosses } = data;
       const jobs = await list(data);
-      const own = { jobs, trash: trashView(trash) };
+      const own = { jobs, trash: trashView(trash), depots: depotViews(data) };
       return { own, pcs: pcsView(pcs, bosses, jobs), acts, ...together(pcs, own), notify: notifyView(notify), waiting: waiting() };
     } catch (e) {
       return { error: (e as Error).message };

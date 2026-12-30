@@ -7,7 +7,6 @@ import { Cancelled, check, enter, isCancel, newRun, watch, within } from "./canc
 import { type Done, type Mark, type Phase, ranOut, startContainers } from "./fill";
 import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
-import { connection } from "./google";
 import { readDest } from "./marker";
 import { tellCuts } from "./cuts";
 import { tell, tellRoom } from "./notify";
@@ -30,7 +29,9 @@ import { drillHome, drillLater, drillView, stopDrill, tidyDrills } from "./drill
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
-import type { Act, Drive, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
+import { shown } from "./depots";
+import { titled } from "./depot-place";
+import type { Act, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
 const TICK = Number(process.env.BACKUP_TICK_MS) || FIXED.tick;
@@ -252,9 +253,6 @@ function cancelView(id: string): JobView["cancel"] {
   return current.abort.signal.aborted ? "going" : "can";
 }
 
-// Without what has to stay on this PC.
-const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, connection: connection(drive) });
-
 // While a backup runs, its own files are in the way for a moment.
 const calm = (rooms: Record<string, RoomView>) => Object.fromEntries(Object.entries(rooms).map(([id, r]) => [id, { ...r, short: 0 as const }]));
 
@@ -279,7 +277,8 @@ async function tellRooms() {
 }
 
 export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
-  const { jobs, state, logs, trials } = known ?? await read();
+  const { jobs, state, logs, trials, depots = [] } = known ?? await read();
+  const called = (link: In): In => { const depot = depots.find((d) => d.id === link.id); return { ...link, ...(depot && { name: titled(depots, depot) }) }; };
   const names = starts(jobs);
   const looked = jobs.map((full) => {
     const s = state[full.id] as RunState | undefined;
@@ -290,7 +289,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
   const allRooms = together(jobs.map((full, i) => ({ id: full.id, on: full.enabled && !full.draft, busy: looked[i].busy, rooms: roomsOf(full, state[full.id], looked[i].counts) })));
   return jobs.map((full, nth) => {
     const { each, counts, busy } = looked[nth];
-    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
+    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: shown(full.drive) }), ...(full.depot && { depot: called(full.depot) }), ...(full.stores && { stores: full.stores.map((one) => ({ ...one, ...(one.depot && { depot: called(one.depot) }) })) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }), ...(p.depot && { depot: called(p.depot) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
     const [seen] = each;

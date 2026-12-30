@@ -1,11 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post, Put } from "@nestjs/common";
 import { autostart, setAutostart } from "../lib/autostart";
-import { storesOf } from "../lib/copies";
 import { limitsNow } from "../lib/limits";
 import { machine } from "../lib/machine";
 import { addAct, read, update } from "../lib/store";
 import { stop } from "../lib/stop";
-import { parseLimits, parseStores } from "../lib/validate";
+import { parseLimits } from "../lib/validate";
 
 // Settings of the dashboard itself.
 @Controller("api/settings")
@@ -39,18 +38,6 @@ export class SettingsController {
     const on = body.on;
     await update((d) => { d.dev = on; addAct(d, null, `개발 모드 ${on ? "켜짐" : "꺼짐"}`); });
     return { on };
-  }
-
-  // Where kept backups can be copied to.
-  @Get("stores")
-  async stores() {
-    return { stores: storesOf((await read()).stores) };
-  }
-
-  @Put("stores")
-  async setStores(@Body() body: { stores?: unknown } = {}) {
-    await update((d) => { d.stores = parseStores(body.stores, d.jobs); addAct(d, null, "복사 저장소 변경"); });
-    return this.stores();
   }
 
   @Post("stop")
