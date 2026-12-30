@@ -495,8 +495,6 @@
  "서버 중지나 파일 저장 없이 단계별 점검": "Checks without stopping the server or saving a backup",
  "예약과 별개로 한 번 실행": "One run outside the schedule",
  "대시보드 설정 → 시작, 중지 → PC와 함께 실행": "Dashboard settings → Start and stop → Launch with the PC",
- "알 색": "Egg colours",
- "노랑 통 zip, 파랑 분할 zip, 초록 폴더": "Yellow single zip, Blue split zip, Green folder",
  "두 가지 색": "Two colours",
  "저장 위치마다 다른 파일 형식": "Different file formats across locations",
  "알 하나": "One egg",

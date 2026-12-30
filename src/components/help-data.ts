@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 import type { Sign } from "./Icon";
 
 type Icon = ComponentProps<typeof Sign>["of"];
-export type Picture = Icon | "shapes" | "mixed" | "sample";
-type Topic = { icon: Icon; title: string; items: [picture: Picture, name: string, meaning: string][] };
+export type Picture = Icon | "egg-whole" | "egg-split" | "egg-folder" | "mixed" | "sample";
+type Topic = { icon: Icon; title: string; items: [picture: Picture, name: string, meaning?: string][] };
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
@@ -15,7 +15,9 @@ export const HELP: Topic[] = [
     ["power", "자동 시작", "대시보드 설정 → 시작, 중지 → PC와 함께 실행"],
   ] },
   { icon: "egg", title: "알", items: [
-    ["shapes", "알 색", "노랑 통 zip, 파랑 분할 zip, 초록 폴더"],
+    ["egg-whole", "통 zip"],
+    ["egg-split", "분할 zip"],
+    ["egg-folder", "폴더"],
     ["mixed", "두 가지 색", "저장 위치마다 다른 파일 형식"],
     ["sample", "알 하나", "백업 하나 (누르면 날짜와 저장 위치)"],
     ["folder", "알 안의 그림과 글자", "저장 위치와 용량 (+숫자는 추가 위치 수)"],

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { tr } from "@/i18n";
-import { Shell, Tiny } from "./Egg";
+import type { Shape } from "@/lib/file-kind";
+import { Shell } from "./Egg";
 import FileEgg from "./FileEgg";
 import { HELP, type Picture } from "./help-data";
 import { Sign } from "./Icon";
@@ -10,9 +11,12 @@ import type { TourName } from "./Tour";
 import styles from "./Backups.module.css";
 import own from "./Guide.module.css";
 
+// Eggs that show what a colour means.
+const EGGS: Record<Extract<Picture, `egg-${string}` | "mixed">, Shape[]> = { "egg-whole": ["whole"], "egg-split": ["split"], "egg-folder": ["folder"], mixed: ["whole", "split"] };
+const isEgg = (of: Picture): of is keyof typeof EGGS => of in EGGS;
+
 function SymbolFor({ of }: { of: Picture }) {
-  if (of === "shapes") return <><Tiny of="whole" /><Tiny of="split" /><Tiny of="folder" /></>;
-  if (of === "mixed") return <svg width="22" height="28" viewBox="-15 -21.5 31 39.5"><Shell of={["whole", "split"]} /></svg>;
+  if (isEgg(of)) return <svg width="22" height="28" viewBox="-15 -21.5 31 39.5"><Shell of={EGGS[of]} /></svg>;
   if (of === "sample") return (
     <svg width="42" height="50" viewBox="-19 -22 38 45">
       <FileEgg shapes={["whole"]} places={[{ id: "local" }]} size={8 * 1024 ** 2} nth={1} fresh drill="ok" />
@@ -32,7 +36,7 @@ function Help({ onStart }: { onStart: () => void }) {
   const results = term ? HELP.map(({ title, items }) => ({
     title,
     items: items.filter(([, name, meaning]) => {
-      const text = compact([title, name, meaning].map(tr).join(" "));
+      const text = compact([title, name, meaning ?? ""].map(tr).join(" "));
       return words.every((word) => text.includes(word));
     }),
   })).filter(({ items }) => items.length) : [topic];
@@ -61,8 +65,8 @@ function Help({ onStart }: { onStart: () => void }) {
             <ul className={items.length > 6 ? own.dense : undefined}>
               {items.map(([picture, name, meaning]) => (
                 <li key={name}>
-                  <span className={own.icon} data-art={["shapes", "mixed", "sample"].includes(picture) || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
-                  <div><b>{name}</b><p>{meaning}</p></div>
+                  <span className={own.icon} data-art={isEgg(picture) || picture === "sample" || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
+                  <div><b>{name}</b>{meaning && <p>{meaning}</p>}</div>
                 </li>
               ))}
             </ul>
