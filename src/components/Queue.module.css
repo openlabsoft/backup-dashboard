@@ -36,18 +36,22 @@
 .gone.gone li { transform-origin: 50% 50%; position: absolute; box-sizing: border-box; animation: none; }
 .gone.gone li[data-only] { min-height: 0; padding: 0; background: none; box-shadow: none; }
 .gone.gone li[data-only] button { width: 100%; margin: 0; }
-.day { display: flex; align-items: baseline; height: 34px; justify-content: space-between; gap: 4px; margin-bottom: 5px; padding: 7px 10px 6px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.day { display: flex; align-items: baseline; height: 34px; justify-content: space-between; gap: 4px; margin-bottom: 5px; padding: 7px 8px 6px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .day { container-type: inline-size; }
 .day i, .list h3 i { font-style: normal; }
 @container (max-width: 150px) { .day i { display: none; } .day b + span { font-size: 0.77rem; letter-spacing: -0.02em; } } /* room for the date */
-:global([data-theme="retro"]) .day b + span { font-size: 0.66rem !important; }
+:global([data-theme="retro"]) .day.day span { font-size: 0.66rem !important; letter-spacing: -0.02em; }
+:global([data-theme="retro"]) .queue .brief li button .date { font-size: 0.64rem; }
 .day b { font-size: 0.92rem; font-weight: 800; }
-.day span { margin-inline-start: auto; white-space: nowrap; font-size: 0.82rem; font-weight: 700; }
+.day span { flex: none; margin-inline-start: auto; white-space: nowrap; font-size: 0.8rem; font-weight: 700; letter-spacing: -0.01em; }
 .day b, .list h3 b { display: inline-block; }
+.day b, .brief .date b { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the date is never cut, only the word before it */
 .day b::first-letter, .list h3 b::first-letter { text-transform: uppercase; }
-html:not(:lang(ko)) .day { padding-inline: 9px; gap: 3px; }
+html:not(:lang(ko)) .day { padding-inline: 7px; gap: 3px; }
 html:not(:lang(ko)) .day b { font-size: 0.8rem; }
 html:not(:lang(ko)) .day span { font-size: 0.75rem; }
+html:not(:lang(ko)) .day b + span { font-size: 0.71rem; }
+@container (max-width: 100px) { .queue .day.day span { font-size: 0.7rem; letter-spacing: -0.03em; } html:not(:lang(ko)) .queue .day.day span { font-size: 0.67rem; } .queue .day.day b { font-size: 0.74rem; } } /* a narrow window */
 /* The next day with a backup. */
 .days .first { box-shadow: 0 0 0 2px var(--accent), 0 4px 12px color-mix(in srgb, var(--accent) 25%, transparent); }
 .days .first .day { border-color: transparent; background: var(--accent); color: var(--on-accent); }
@@ -136,9 +140,11 @@ html:not(:lang(ko)) .day span { font-size: 0.75rem; }
 .queue .brief li button { display: grid; justify-items: start; align-content: space-between; gap: 6px; width: 100%; height: 64px; padding: 8px 10px; border-radius: 11px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .queue .brief li .near { box-shadow: 0 0 0 2px var(--accent); }
 .queue .brief li button:hover:enabled { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
-.queue .brief li button .date { flex: none; width: 100%; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.queue .brief li button .date { display: flex; flex: none; align-items: baseline; gap: 4px; width: 100%; white-space: nowrap; font-size: 0.76rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .brief .date b { color: var(--accent-strong); font-weight: 800; }
 .brief .date i { display: none; }
+.brief .date span { flex: none; }
+@media (min-width: 761px) and (max-width: 1000px) { .queue .brief li button { padding-inline: 6px; } .queue .brief li button .date { font-size: 0.68rem; } :global([data-theme="retro"]) .queue .brief li button .date { font-size: 0.56rem; } }
 .queue .brief li button .icons { display: flex; align-items: center; gap: 4px; overflow: visible; }
 .queue .brief .icons i { --tone: var(--own, var(--accent)); display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 7px; background: var(--tone); color: var(--solid); }
 .icons i svg { width: 13px; height: 13px; }

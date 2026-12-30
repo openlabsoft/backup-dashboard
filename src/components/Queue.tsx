@@ -3,7 +3,7 @@ import { language } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import styles from "./Queue.module.css";
 import form from "./Backups.module.css";
-import { time, took } from "./format";
+import { date, time, took } from "./format";
 import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
@@ -69,7 +69,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
   const day = line.find((one) => one.day.toDateString() === whole);
   const one = (brief ? [] : line).flatMap(({ list }) => list.filter((t) => placeOf(t, list) === picked))[0];
   const next = all.find((t) => t.state === "next");
-  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" }); };
+  const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : date(at); };
   // Everybody in the line at the top can speak.
   const seen = (brief ? [] : line).flatMap(({ n, list }) => sorted(list).slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
   const said = useChatter(seen);
@@ -78,7 +78,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
   const row = useRef<HTMLOListElement>(null);
   const gone = useRef<HTMLDivElement>(null);
   useShuffle(row, gone);
-  const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{day.toLocaleDateString(language, { year: n < 2 && language !== "ko" ? undefined : "numeric", month: "numeric", day: "numeric" }).replace(/\.$/, "")}</span></>;
+  const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{date(day, n > 1)}</span></>;
   return (
     <section ref={frame} data-tour="queue" className={`${styles.queue} ${pcOf ? styles.several : ""}`} aria-labelledby="queue-title">
       <header className={styles.band}>

@@ -4,6 +4,9 @@ import { language } from "@/i18n";
 const unit = (n: number, of: string) => new Intl.NumberFormat(language, { style: "unit", unit: of, unitDisplay: "short" }).format(n);
 const before = (n: number, of: Intl.RelativeTimeFormatUnit) => new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" }).format(-n, of);
 
+// A day with the name of its month, so that it reads as a date: 12월 28일, Dec 28. A language that the browser has no names of months for gets the English ones. Without the "de" between them, as Spanish has it.
+const months = /M\d/.test(new Date(2026, 11, 1).toLocaleDateString(language, { month: "short", day: "numeric" })) ? "en" : language;
+export const date = (at: number | Date, year = false) => new Date(at).toLocaleDateString(months, { year: year ? "numeric" : undefined, month: "short", day: "numeric" }).replace(/ del? /g, " ");
 export const time = (iso: string) => new Date(iso).toLocaleString(language, { month: language === "ko" ? "long" : "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export function bytes(n: number) {

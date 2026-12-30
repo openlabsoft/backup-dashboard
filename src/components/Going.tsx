@@ -5,7 +5,7 @@ import { FIXED } from "@/lib/fixed";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
-import { about, took } from "./format";
+import { about, date, took } from "./format";
 import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -105,7 +105,7 @@ export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; 
   const days = [...new Set(all.map((one) => nightOf(one.at)))];
   const told = all.find((one) => one.key === picked);
   const today = nightOf(now);
-  const dayName = (day: number) => { const ago = Math.round((today - day) / 86_400_000); return ago < 2 ? near.format(-ago, "day") : new Date(day).toLocaleDateString(language, { month: "numeric", day: "numeric" }).replace(/\.$/, ""); };
+  const dayName = (day: number) => { const ago = Math.round((today - day) / 86_400_000); return ago < 2 ? near.format(-ago, "day") : date(day); };
   return (
     <div className={`${styles.going} ${styles.done}`} ref={frame}>
       <span>최근 완료</span>
