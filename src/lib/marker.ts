@@ -25,7 +25,7 @@ export async function openDest(job: Job): Promise<Marker> {
 }
 
 // Only looks.
-export async function readDest(job: Job): Promise<Marker> {
+export async function readDest(job: Job, strict = false): Promise<Marker> {
   const file = path.join(job.dest, MARKER);
   const text = await fs.readFile(file, "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return null;
@@ -43,6 +43,7 @@ export async function readDest(job: Job): Promise<Marker> {
     const same = marker.type === job.type && fold(marker.source) === fold(job.source);
     if (!same || (await read()).jobs.some((j) => j.id === marker.jobId)) throw new Error("저장할 위치를 다른 백업이 쓰고 있음");
   }
+  if (strict && (marker.jobId !== job.id || marker.snapshots.some((s) => !SNAPSHOT.test(s) || !existsSync(path.join(job.dest, s))))) throw new Error("백업 파일 확인 불가");
   marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && existsSync(path.join(job.dest, s))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));
   return { ...marker, jobId: job.id, type: job.type, source: job.source };
 }

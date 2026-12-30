@@ -23,6 +23,7 @@ import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf } from "./me";
 import Popup from "./Popup";
+import Retention from "./Retention";
 import { TIME } from "./slide";
 import Steady from "./Steady";
 
@@ -189,7 +190,7 @@ function useLine() {
 }
 
 // Every backup file as an egg: a shelf for each backup card.
-export default function Files({ tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ management, tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
@@ -272,6 +273,9 @@ export default function Files({ tools, summary, filtering, filterPane, list, job
             <div><dt>가장 최근 백업</dt><dd>{last?.at ? time(last.at) : NONE}</dd></div>
           </dl>
         </section>
+      </Fold>
+      <Fold open={management} lazy>
+        <Retention key={JSON.stringify([list.map((p) => [p.id, p.name, p.online]), jobs.map((j) => [j.pc, j.id, j.name, j.draft])])} list={list} jobs={jobs} again={again} />
       </Fold>
       <Fold open={tools} lazy>
         <div className={styles.controls} role="group" aria-label="보기">

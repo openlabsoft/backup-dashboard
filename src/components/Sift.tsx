@@ -10,7 +10,7 @@ type Fit = (typeof FITS)[number];
 
 // How the backup cards are shown: each as one line, and whether the line that looks for some of them is there. `tabs`: it stands at the end of the tabs, and shrinks before the row needs scrolling.
 // `away`: another tab is open. It keeps its place then, so that the tabs do not move.
-export default function Sift({ on, brief, tabs, away, onChange, onBrief, summary, tools }: { on: boolean; summary?: Toggle; tools?: Toggle; brief?: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void; onBrief?: () => void }) {
+export default function Sift({ on, brief, tabs, away, onChange, onBrief, summary, management, tools }: { on: boolean; summary?: Toggle; management?: Toggle; tools?: Toggle; brief?: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void; onBrief?: () => void }) {
   const hasTools = !!tools;
   const frame = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<Fit>("full");
@@ -49,6 +49,11 @@ export default function Sift({ on, brief, tabs, away, onChange, onBrief, summary
         <input type="checkbox" aria-label="요약 보기" checked={summary.on} onChange={(e) => summary.onChange(e.target.checked)} />
         <Sign of="stats" />
         <span data-word="yes">요약 보기</span>
+      </label>}
+      {management && <label title={fit === "full" ? undefined : "파일 관리"}>
+        <input type="checkbox" aria-label="파일 관리" checked={management.on} onChange={(e) => management.onChange(e.target.checked)} />
+        <Sign of="folder" />
+        <span data-word="yes">파일 관리</span>
       </label>}
       {tools && <label title={fit === "full" ? undefined : "보기"}>
         <input type="checkbox" aria-label="보기" checked={tools.on} onChange={(e) => tools.onChange(e.target.checked)} />

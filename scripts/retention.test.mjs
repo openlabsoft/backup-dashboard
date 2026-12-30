@@ -1,0 +1,34 @@
+// Run after npm run build. Only synthetic inventories and the pure planner are used.
+import assert from "node:assert/strict";
+import test from "node:test";
+import retention from "../dist/lib/retention.js";
+
+const { scope, preview, confirmPlan, verifyRemaining } = retention;
+const files = [2, 1, 4, 3].map((day) => ({ name: String(day), at: "2026-01-0" + day, last: day === 1 || day === 4, stamp: "v1" }));
+const cards = ["a", "b"].map((id) => ({ id, name: "same", config: "one", files }));
+
+test("keep per PC and card, including protected files and incomplete cards", () => {
+  for (const pc of ["first", "second"]) {
+    for (const n of [1, 2, 9]) {
+      const all = [...cards, { ...cards[0], id: "c", reason: "offline", files: [] }];
+      const p = preview(pc, all, n);
+      const wanted = ["3", "2"].slice(n - 1);
+      assert.deepEqual(confirmPlan(pc, all, n, p.token, true), cards.flatMap(({ id }) => wanted.map((name) => ({ job: id, name }))));
+      assert.throws(() => confirmPlan(pc, all, n, p.token, true));
+    }
+  }
+});
+
+test("reject invalid counts, virtual or stale scope and unconfirmed plans", () => {
+  for (const n of [0, -1, 1.2, "2", NaN, Infinity]) assert.throws(() => scope(n, [], []));
+  assert.throws(() => scope(1, ["virtual-1"], ["virtual-1"]));
+  assert.throws(() => scope(1, ["a"], ["a", "b"]));
+  for (const [user, list, n, ok] of [["p", cards, 1, false], ["q", cards, 1, true], ["p", cards.slice(1), 1, true], ["p", cards, 2, true]]) {
+    assert.throws(() => confirmPlan(user, list, n, preview("p", cards, 1).token, ok));
+  }
+  const card = cards[0];
+  verifyRemaining(card, card, 1, "2");
+  assert.throws(() => verifyRemaining(card, card, 1, "1"));
+  assert.throws(() => verifyRemaining(card, { ...card, config: "two" }, 1, "2"));
+  assert.throws(() => verifyRemaining(card, { ...card, files: files.slice(1) }, 1, "3"));
+});

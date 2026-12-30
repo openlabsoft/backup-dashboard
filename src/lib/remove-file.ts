@@ -34,7 +34,7 @@ async function away(job: Job, name: string): Promise<boolean> {
   return found.length > 0;
 }
 
-export async function removeFile(id: string, entry: LogEntry, name: string) {
+export async function removeFile(id: string, entry: LogEntry, name: string, before?: (job: Job) => Promise<void>) {
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // no backup of it begins meanwhile
@@ -43,6 +43,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string) {
     const job = (await read()).jobs.find((j) => j.id === id);
     if (!job) throw new Error("없는 백업");
     if (job.method === "sync") throw new Error("동기화는 백업 파일 하나만 있어 삭제 불가");
+    await before?.(job);
     const places = placesOf(job);
     const failed: string[] = [];
     let gone = 0;
@@ -67,6 +68,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string) {
       }
     }
     if (failed.length) throw new Error(`백업 파일 삭제 실패. ${failed.join(". ")}`);
+    if (before && !gone) throw new Error("없는 백업 파일");
     await forgetFile(id, entry.message);
     await update((d) => addAct(d, job, gone ? `백업 파일 삭제 · ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 · ${name}`));
   } finally {

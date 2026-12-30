@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query } from "@nestjs/common";
-import { check, clean, drop, taskView, view } from "../lib/disks";
+import { check, clean, drop, retention, taskView, view } from "../lib/disks";
 import { read } from "../lib/store";
 
 const HOUR = 60 * 60 * 1000;
@@ -43,6 +43,14 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   drop(@Body() body: Record<string, unknown> = {}) {
     return drop(String(body.id ?? ""), String(body.place ?? ""), String(body.name ?? ""), body.every === true);
   }
+
+  @Post("retention/preview")
+  @HttpCode(200)
+  preview(@Body() body: Record<string, unknown> = {}) { return retention(body, false); }
+
+  @Post("retention/apply")
+  @HttpCode(200)
+  apply(@Body() body: Record<string, unknown> = {}) { return retention(body, true); }
 
   @Get("task/:id")
   task(@Param("id") id: string) {

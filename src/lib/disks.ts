@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { actor } from "./actor";
 import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
 import { notCopying, storesOf } from "./copies";
 import { drillHome } from "./drill";
@@ -14,6 +15,7 @@ import { readDest } from "./marker";
 import { only, type Place, placesOf, storeSub } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
+import { type Card, confirmPlan, digest, plan, preview, scope, verifyRemaining } from "./retention";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
@@ -43,7 +45,7 @@ export type TaskView = { id: string; kind: "check" | "clean"; over: boolean; row
 
 // ---- What is there ----
 
-type Kept = { name: string; bytes: number | null; sync?: boolean; whole?: boolean; look?: () => Promise<unknown>; key?: string }; // whole: known at once; look: how to find out, once for each key
+type Kept = { stamp?: string; name: string; bytes: number | null; sync?: boolean; whole?: boolean; look?: () => Promise<unknown>; key?: string }; // whole: known at once; look: how to find out, once for each key
 type Seen = { kept: Kept[]; problem?: string };
 const seen = new Map<string, { key: string; at: number; busy: boolean; value?: Seen }>();
 const sizes = new Map<string, number | null>(); // of what was measured. null: it is being measured, or waits for it
@@ -65,18 +67,20 @@ const endOf = (e: LogEntry) => Date.parse(e.at) + e.durationMs;
 
 const isFolder = async (at: string) => (await fs.stat(at).catch(() => null))?.isDirectory() ?? false;
 
-async function onDisk(job: Job, place: string, one: boolean, log: LogEntry[], size?: number): Promise<Kept[]> {
-  if (!(await fs.stat(path.join(job.dest, MARKER)).catch(() => null))) {
+async function onDisk(job: Job, place: string, one: boolean, log: LogEntry[], size?: number, strict = false): Promise<Kept[]> {
+  if (strict) await fs.stat(path.join(job.dest, MARKER));
+  else if (!(await fs.stat(path.join(job.dest, MARKER)).catch(() => null))) {
     if (!(await isFolder(diskOf(job.dest)))) throw new Error("저장할 위치를 열 수 없음");
     return [];
   }
-  const marker = await readDest(job);
+  const marker = await readDest(job, strict);
   const kept: Kept[] = [];
   for (const name of marker.snapshots) {
     const at = path.join(job.dest, name), stat = await fs.stat(at), entry = madeBy(log, place, name);
     const told = one ? entry?.size : undefined; // with several places the log knows only the size at one of them
     if (stat.isDirectory()) kept.push({ name, bytes: told ?? measure(`${at}|${stat.birthtimeMs}`, () => folderSize(at)), ...(entry && { key: `${at}|${stat.birthtimeMs}`, look: () => untouched(at, endOf(entry), told) }) });
     else kept.push({ name, bytes: stat.size, ...(entry && { whole: same(stat, endOf(entry), told) }) });
+    if (strict) kept[kept.length - 1].stamp = digest([stat.dev, stat.ino, stat.ctimeMs, stat.size]);
   }
   if (!marker.synced) return kept;
   const mirror = path.join(job.dest, MIRROR), gone = path.join(job.dest, GONE), last = log.find((e) => e.ok)?.at;
@@ -85,16 +89,20 @@ async function onDisk(job: Job, place: string, one: boolean, log: LogEntry[], si
   return kept;
 }
 
-async function inCloud(job: Job, place: string, one: boolean, log: LogEntry[], size?: number): Promise<Kept[]> {
+async function inCloud(job: Job, place: string, one: boolean, log: LogEntry[], size?: number, strict = false): Promise<Kept[]> {
   const { drive } = job;
-  if (drive!.s3) return (await inBucket(job)).filter((b) => b.done).map((b) => ({ name: b.name, bytes: sent(b), ...(b.sync ? { sync: true } : { key: `${job.id} ${b.set}`, look: () => sentOnly(job, b) }) }));
+  const complete = (done: boolean) => {
+    if (strict && !done) throw new Error("백업 파일 확인 불가");
+    return done;
+  };
+  if (drive!.s3) return (await inBucket(job)).filter((b) => complete(b.done)).map((b) => ({ ...(strict && { stamp: digest([b.set, b.files]) }), name: b.name, bytes: sent(b), ...(b.sync ? { sync: true } : { key: `${job.id} ${b.set}`, look: () => sentOnly(job, b) }) }));
   const kept: Kept[] = [];
   for (const b of await inDrive(job, driveFolderId(drive!.folder))) {
-    if (!b.done) continue;
+    if (!complete(b.done)) continue;
     const [{ id, name: first }] = b.files, name = b.files.length > 1 ? first.replace(/\.\d{3}$/, "") : first;
     const told = one ? (b.sync ? size : madeBy(log, place, name)?.size) : undefined;
     const bytes = b.folder ? told ?? [...(await tree(job, b.set, id)).found.values()].reduce((n, i) => n + Number(i.size ?? 0), 0) : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0);
-    kept.push({ name, bytes, ...(b.sync ? { sync: true } : b.folder && b.whole ? { key: `${job.id} ${b.set}`, look: () => onlyOurs(job, b.set, id) } : { whole: b.whole }) });
+    kept.push({ name, bytes, ...(strict && { stamp: digest([b.set, b.files]) }), ...(b.sync ? { sync: true } : b.folder && b.whole ? { key: `${job.id} ${b.set}`, look: () => onlyOurs(job, b.set, id) } : { whole: b.whole }) });
   }
   return kept;
 }
@@ -443,6 +451,72 @@ export function clean(id: string) {
     await removeFile(row.job, entry, row.name);
     row.bytes = bytes;
     row.state = "gone";
+  });
+}
+
+// A retention preview never uses the display cache or copy stores. Account for every stored
+// snapshot exactly once before trusting the order, including names specific to a destination.
+async function inventory(job: Job, locked = false): Promise<Card> {
+  const card = { id: job.id, name: job.name, config: digest([job.type, job.source, job.method, placesOf(job)]) };
+  if (job.method === "sync") return { ...card, files: [], reason: "동기화는 정리 대상에서 제외" };
+  const incomplete = "저장 위치나 백업 파일 확인 불가. 정리 제외";
+  try {
+    notCopying(job.id);
+    if (job.draft || (!locked && shared.active.has(job.id))) throw new Error(incomplete);
+    const log = await readHistory(job.id), places = placesOf(job);
+    const found = await Promise.all(places.map(async (p) => {
+      const one = only(job, p);
+      if (!ready(one)) throw new Error(incomplete);
+      const kept = await (p.drive ? inCloud : onDisk)(one, p.id, places.length === 1, log, undefined, true);
+      if (kept.some((k) => k.sync || k.whole === false) || new Set(kept.map((k) => k.name)).size !== kept.length) throw new Error(incomplete);
+      return { kept };
+    }));
+    const remaining = found.map(({ kept }) => new Map(kept.map((k) => [k.name, k.stamp])));
+    const files = filesOf(job, log, found).map(({ name, last, places: saved }) => {
+      const entries = log.filter((e) => e.ok && !e.gone && fileOf(e.message) === name);
+      const at = entries.at(-1)!.at;
+      const stamps = places.map(({ id }, i) => {
+        const called = nameAt(entries[0], id);
+        if (entries.some((e) => nameAt(e, id) !== called)) throw new Error(incomplete);
+        if (!called && !saved.some((s) => s.id === id)) return null;
+        const stamp = called && remaining[i].get(called);
+        if (!stamp || !called || !remaining[i].delete(called)) throw new Error(incomplete);
+        return [id, called, stamp];
+      });
+      return { name, last, at, stamp: digest(stamps) };
+    });
+    if (remaining.some((m) => m.size)) throw new Error(incomplete);
+    const result = { ...card, files };
+    plan(result, 1); // reject ambiguous creation times
+    return result;
+  } catch {
+    return { ...card, files: [], reason: incomplete };
+  }
+}
+
+export async function retention(body: Record<string, unknown>, apply: boolean) {
+  const jobs = (await read()).jobs.filter((j) => !j.draft);
+  const n = scope(body.n, body.ids, jobs.map((j) => j.id));
+  const cards = await Promise.all(jobs.map((job) => inventory(job)));
+  if (!apply) return preview(actor(), cards, n);
+  const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed);
+  if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
+  const stopped = new Set<string>();
+  return begin("clean", targets.map((t): Row => ({ ...t, bytes: 0, state: "waits" })), async (row) => {
+    const card = cards.find((c) => c.id === row.job)!;
+    if (stopped.has(row.job)) throw new Error("앞선 삭제 실패로 정리 중단");
+    try {
+      const { entry, bytes } = await look(row.job, row.name);
+      await removeFile(row.job, entry, row.name, async (job) => {
+        verifyRemaining(card, await inventory(job, true), n, row.name);
+      });
+      card.files = card.files.filter((f) => f.name !== row.name);
+      row.bytes = bytes;
+      row.state = "gone";
+    } catch (error) {
+      stopped.add(row.job);
+      throw error;
+    }
   });
 }
 
