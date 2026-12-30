@@ -95,7 +95,8 @@ html:not(:lang(ko)) .day b + span { font-size: 0.71rem; }
 @keyframes mouth { from { scale: 1 0.35; } to { scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .days li, .days .face, .days .face::before, .days .face::after { animation: none !important; } }
 .days li button + button { margin-top: 5px; }
-.days li button:hover:enabled { background: color-mix(in srgb, var(--tone) 12%, var(--solid)); }
+.days li button[data-item]:hover, .queue .brief li button:hover:not(:has(.icons > span:hover)), .queue .brief .icons > span:hover { cursor: pointer; outline: 2px solid var(--accent); outline-offset: 1px; }
+.days li button:not([data-item]):hover:enabled { background: color-mix(in srgb, var(--tone) 12%, var(--solid)); }
 .queue li .next { --tone: var(--kind); }
 .queue li .ok { --tone: var(--ok); }
 .queue li .failed { --tone: var(--failed); }
@@ -142,7 +143,6 @@ html:not(:lang(ko)) .day b + span { font-size: 0.71rem; }
 .little { height: 88px; }
 .queue .brief li button { display: grid; justify-items: start; align-content: space-between; gap: 6px; width: 100%; height: 64px; padding: 8px 10px; border-radius: 11px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .queue .brief li .near { box-shadow: 0 0 0 2px var(--accent); }
-.queue .brief li button:hover:enabled { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .queue .brief li button .date { display: flex; flex: none; align-items: baseline; gap: 4px; width: 100%; white-space: nowrap; font-size: 0.76rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .brief .date b { color: var(--accent-strong); font-weight: 800; }
 .brief .date i { display: none; }

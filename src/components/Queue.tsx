@@ -1,4 +1,4 @@
-import Tip, { TipButton } from "./Tip";
+import Tip from "./Tip";
 import { block } from "./explain";
 import { type CSSProperties, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
@@ -98,6 +98,10 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
     head: [tr(WORD[t.state] || "예정"), nameOf(t.job), pcOf?.(t.job)].filter(Boolean).join(", "),
     at: t.state === "next" ? new Date(t.at).toISOString() : t.job.progress?.began ? new Date(t.job.progress.began).toISOString() : undefined,
   });
+  const accessibleName = (t: Turn) => {
+    const { head, at } = preview(t);
+    return [head, at ? time(at) : ""].filter(Boolean).map(tr).join(", ");
+  };
   const closeDay = () => { setWhole(null); pick(null); setMost(SOME); };
   const closeSchedule = () => { setOpen(false); setDetail(null); setMost(SOME); };
   const next = useMemo(() => { for (const { list } of full) for (const t of list) if (t.state === "next") return t; }, [full]);
@@ -146,7 +150,9 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
           <li key={day.toDateString()}>
             <button type="button" className={i === 0 ? styles.near : undefined} aria-expanded={whole === day.toDateString()} onClick={() => { pick(null); setWhole(whole === day.toDateString() ? null : day.toDateString()); }}>
               <span className={styles.date}>{label(day, n)}</span>
-              <span className={styles.icons}>{ranked.slice(0, list.length > FEW ? FEW - 1 : FEW).map((t) => <Tip inside key={placeOf(t)} {...preview(t)} data-kind={t.job.type} className={styles[t.state]}><Icon type={t.job.type} /></Tip>)}{list.length > FEW && <small>+{list.length - FEW + 1}</small>}</span>
+              <span className={styles.icons}
+                onClickCapture={(e) => { if ((e.target as Element).closest("[aria-pressed]")) closeDay(); }}
+                onKeyDownCapture={(e) => { if (e.key === "Enter" || e.key === " ") closeDay(); }}>{ranked.slice(0, list.length > FEW ? FEW - 1 : FEW).map((t) => <Tip pin activateOnly key={placeOf(t)} {...preview(t)} data-kind={t.job.type} className={styles[t.state]}><Icon type={t.job.type} /></Tip>)}{list.length > FEW && <small>+{list.length - FEW + 1}</small>}</span>
             </button>
           </li>
         ))}
@@ -157,9 +163,9 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
             <li key={day.toDateString()} data-day={day.toDateString()} className={i === 0 ? styles.first : undefined} style={{ "--nth": i } as CSSProperties}>
               <p className={styles.day}>{label(day, n)}</p>
               {list.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t, i) => (
-                <TipButton type="button" key={placeOf(t)} data-item={placeOf(t)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} {...preview(t)} aria-expanded={!whole && picked === placeOf(t)} onClick={() => { setWhole(null); pick(!whole && picked === placeOf(t) ? null : placeOf(t)); }}>
+                <button type="button" key={placeOf(t)} data-item={placeOf(t)} data-kind={t.job.type} data-one={idOf(t)} className={`${styles[t.state]} ${n > 1 ? styles.asleep : ""} ${said?.id === idOf(t) ? styles.speaks : ""}`} style={{ "--turn": `${(n * 1.7 + i * 2.9) % 8}s` } as CSSProperties} aria-label={accessibleName(t)} aria-expanded={!whole && picked === placeOf(t)} onClick={() => { setWhole(null); pick(!whole && picked === placeOf(t) ? null : placeOf(t)); }}>
                   <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time>{pcOf && <small>{pcOf(t.job)}</small>}</span>
-                </TipButton>
+                </button>
               ))}
               {list.length > FIT && <button type="button" className={styles.rest} aria-expanded={whole === day.toDateString()} onClick={() => { pick(null); setWhole(whole === day.toDateString() ? null : day.toDateString()); }}>외 {list.length - FIT + 1}개</button>}
             </li>
