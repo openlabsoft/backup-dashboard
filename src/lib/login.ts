@@ -209,13 +209,14 @@ export async function removeKey(req: IncomingMessage, id: string) {
   await change((l) => { l.keys = l.keys?.filter((k) => k.id !== id); }, `${who.name} MCP API 키 삭제 (${found.name})`, "off");
 }
 // What the key in a request may do, and whose it is: undefined when there is no such key, or its member was taken out.
-export function keyOf(req: IncomingMessage): { level: "view" | "edit"; by: string } | undefined {
+// admin: the id of the administrator whose key it is, when it may do more than look.
+export function keyOf(req: IncomingMessage): { level: "view" | "edit"; by: string; admin?: string } | undefined {
   const [, key] = /^Bearer\s+(bd_[\w-]{20,100})$/i.exec(req.headers.authorization ?? "") ?? [];
   if (!key || !login || !isOwn(req) || !(isHere(req) || login.open)) return undefined;
   const hash = Buffer.from(keyHash(key));
   const found = login.keys?.find((k) => same(Buffer.from(k.hash), hash));
   const who = found && login.members.find((m) => m.id === found.member && !m.waits);
-  return who && { level: found.level === "edit" && atLeast(who, "edit") ? "edit" : "view", by: `${who.name} · ${found.name}` };
+  return who && { level: found.level === "edit" && atLeast(who, "edit") ? "edit" : "view", by: `${who.name} · ${found.name}`, ...(found.level === "edit" && who.level === "admin" && { admin: who.id }) };
 }
 
 // reset-login.bat leaves this file for an administrator who forgot the password: only someone at this PC can.

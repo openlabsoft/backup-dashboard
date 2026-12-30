@@ -8,6 +8,7 @@ import { notifyView } from "../lib/notify";
 import { pcsView, report, together, wanted, watch } from "../lib/pcs";
 import { read, shared, trashView } from "../lib/store";
 import type { Level } from "../lib/types";
+import { attend } from "./pretend-mcp";
 
 const SOON = 50; // ms: changes that come together are sent together
 const LOOK = 5000; // ms: for what changes by itself, such as a full disk or a folder that is gone
@@ -37,6 +38,7 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
     this.from.set(page, { req, level: member(req)?.level });
     page.on("error", console.error);
     page.on("close", () => watch(this.server.clients.size > 0));
+    attend(page, () => { const who = member(req); return who?.level === "admin" ? who.id : undefined; });
     watch(true);
     this.show(page, await this.now());
   }

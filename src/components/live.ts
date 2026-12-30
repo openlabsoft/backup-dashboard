@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Act, JobView, NotifyView, PcsView, TrashView } from "@/lib/types";
 import { learn } from "./me";
+import { attend } from "./pretend-mcp";
 
 const AGAIN = 1500; // ms
 
@@ -19,8 +20,10 @@ export function useLive() {
     let left = false;
     const connect = () => {
       socket = new WebSocket(`${location.origin.replace("http", "ws")}/api/live`);
+      attend(socket);
       socket.onmessage = (e) => {
-        const news = JSON.parse(e.data) as { pcs?: PcsView; jobs?: JobView[]; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; error?: string };
+        const news = JSON.parse(e.data) as { pcs?: PcsView; jobs?: JobView[]; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; error?: string; virtual?: unknown };
+        if (news.virtual) return; // for developer mode alone
         if (news.pcs) { learn(news.pcs.list, [...(news.jobs ?? []), ...(news.trash ?? [])]); setPcs({ ...news.pcs, bosses: news.pcs.bosses ?? [] }); } // none: the program is still the one before an update
         if (news.jobs) setJobs(news.jobs);
         if (news.acts) setActs(news.acts);

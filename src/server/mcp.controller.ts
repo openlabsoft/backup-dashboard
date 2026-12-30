@@ -16,6 +16,7 @@ import type { JobView, LogEntry, Trial } from "../lib/types";
 import { browse, findServers, findThere } from "../lib/find";
 import { folder } from "../lib/validate";
 import { JobsController } from "./jobs.controller";
+import { addVirtual, forOwner, mayVirtual } from "./pretend-mcp";
 import { addBackup, changeBackup, KINDS, SETTINGS, WHERE } from "./mcp-settings";
 
 // The dashboard for programs such as Claude and Codex, over MCP. They can look, set up, start, try and cancel backups, as far as their key goes.
@@ -44,7 +45,7 @@ const brief = (say: Say, j: JobView) => ({
   ...(j.progress && { runningStep: say(stepEntry(steps(j), j.progress.step)?.step ?? "") }), ...((j.progress || j.trying) && { testRun: j.trying }), // also while it waits for its turn
 });
 
-function build(level: "view" | "edit") {
+function build(level: "view" | "edit", virtual = false) {
   const server = new McpServer({ name: "backup-dashboard", version: "1.0.0" }, {
     instructions: "Backups of repository servers (Perforce, SVN, Gitea, Forgejo, GitLab), databases, Jenkins, Docker containers and folders on one PC. Databases stay on. If a database asks for a password, the person types it on the page: never ask for it. A real backup of any repository server, Jenkins or a container stops it for a while and starts it again, so ask the person before run_backup unless they asked for it. test_backup stops nothing and saves nothing. To set one up: find_servers or list_folders, then add_backup; it tells what is still missing. Databases, Jenkins, TeamCity and Docker can be on another computer: ask for its SSH address and set ssh. When the person did not say where to save, look at the disks with list_folders and ask. Passwords, keys and connecting a cloud belong on the page: never ask for them.",
   });
@@ -71,6 +72,7 @@ function build(level: "view" | "edit") {
   });
   tool("get_log", "Finished runs of one backup, newest first, with the reason of every failure.", which.extend({ limit: z.number().int().min(1).max(100).default(20) }), LOOKS, async ({ backup, limit }, say) => (await readHistory((await find(backup)).id)).slice(0, limit).map((e) => entry(say, e)));
   if (level === "view") return server;
+  if (virtual) addVirtual(server);
 
   tool("find_servers", "Perforce, Gitea or SVN servers, databases, Jenkins and Docker containers that are on this PC, with their settings. With ssh: the containers of that kind on another computer; what was installed there without Docker is not found, but can be set up.", WHERE.extend({ kind: z.enum(KINDS).exclude(["folder", "sqlite"]) }), { ...LOOKS, openWorldHint: true }, async ({ kind, ssh, sshPort, sshKeyFile }) => (ssh ? findThere(kind, { host: ssh, port: sshPort, keyFile: sshKeyFile }) : findServers(kind)));
   tool("list_folders", "The folders inside a folder of this PC. Without a path: the disks.", z.object({ path: z.string().default("") }), LOOKS, async ({ path }) => { const { at, items } = await browse(path && folder(path, "폴더"), false); return { at, folders: items.slice(0, 500).map((i) => i.path) }; });
@@ -101,7 +103,7 @@ function build(level: "view" | "edit") {
   return server;
 }
 
-const handlers = { view: createMcpHandler(() => build("view")), edit: createMcpHandler(() => build("edit")) };
+const handlers = { view: createMcpHandler(() => build("view")), edit: createMcpHandler(async () => build("edit", await mayVirtual())) };
 
 @Controller("api/mcp")
 export class McpController {
@@ -113,7 +115,7 @@ export class McpController {
     for (const [name, value] of Object.entries(req.headers)) if (name !== "authorization" && name !== "cookie" && name !== "content-length" && typeof value === "string") headers.set(name, value);
     const gone = new AbortController();
     res.on("close", () => gone.abort());
-    const answer = await as(key.by, () => handlers[key.level].fetch(new globalThis.Request(`http://localhost${req.originalUrl}`, { method: req.method, headers, signal: gone.signal, ...(req.method === "POST" && { body: JSON.stringify(req.body) }) })));
+    const answer = await forOwner(key.admin, () => as(key.by, () => handlers[key.level].fetch(new globalThis.Request(`http://localhost${req.originalUrl}`, { method: req.method, headers, signal: gone.signal, ...(req.method === "POST" && { body: JSON.stringify(req.body) }) }))));
     res.status(answer.status);
     answer.headers.forEach((value, name) => res.setHeader(name, value));
     if (!answer.body) return void res.end();

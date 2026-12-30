@@ -3,6 +3,7 @@ import type { VersionView } from "@/lib/types";
 import { ask } from "./ask";
 import { Sign } from "./Icon";
 import { may } from "./me";
+import { offer } from "./pretend-mcp";
 import { PACE } from "./Version";
 import { addCards, addPcs, CARDS, clear, connect, type Ends, learnVersion, make, runAll, type Scene, setEnds, type Trouble, TROUBLES, useVirtual } from "./pretend";
 import look from "./Backups.module.css";
@@ -56,6 +57,7 @@ export default function Virtual() {
     it.style.top = `${inside(place.current.y ?? 110, window.innerHeight - it.offsetHeight)}px`;
   }, []);
   useEffect(() => { void ask<VersionView>("/api/version").then(({ number }) => learnVersion(number), () => {}); }, []);
+  useEffect(offer, []);
   useLayoutEffect(put, [put, folded]);
   useEffect(() => {
     window.addEventListener("resize", put);
