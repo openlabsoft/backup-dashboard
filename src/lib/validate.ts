@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { drillTime, HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
+import { HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
 import { asJob, freeSub, inside, titled, within } from "./depot-place";
 import { drivesOf, FIRST_PLACE, folderIn, type Place, placesOf, storeSub } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
@@ -204,7 +204,7 @@ function alsoField(b: Record<string, unknown>, source: string, dests: string[], 
 function drillField(b: Record<string, unknown>, sources: string[], dests: string[], old: Job | undefined, gaps: Gaps): Partial<JobInput> {
   if (b.drill === undefined) return old?.drill ? { drill: old.drill } : {};
   if (b.drill !== "yes") return {};
-  const wanted = text(b.drillDir) || drillHome;
+  const wanted = (b.drillDir === undefined ? old?.drill?.dir ?? old?.drillDir : text(b.drillDir)) || drillHome;
   const dir = gaps.ask(() => folder(wanted, "테스트 폴더"), wanted);
   if ([...sources, ...dests].filter(Boolean).some((p) => key(dir).startsWith(key(p)) || key(p).startsWith(key(dir)))) gaps.bad("테스트 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   const previous = old?.drill;
@@ -228,7 +228,7 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   // An older client editing another setting cannot erase the clock or weekdays.
   if (previous?.time) return { drill: { ...previous, dir, skipTested } };
   const days = whole(text(b.drillDays ?? START.drillDays), "복원 테스트 주기", MOST.drillDays);
-  return { drill: { days, dir, skipTested, time: drillTime(text(b.time) || old?.time), from: new Date().toISOString() } };
+  return { drill: { days, dir, skipTested, time: START.drillTime, from: new Date().toISOString() } };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.

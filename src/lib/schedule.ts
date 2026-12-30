@@ -1,4 +1,3 @@
-import { drillTime, START } from "./limits";
 import { FIXED } from "./fixed";
 import type { Job, RunState } from "./types";
 
@@ -28,15 +27,6 @@ function atTime(from: number, days: number, time: string): number {
 }
 
 type Period = Pick<Job, "time" | "days" | "weekdays" | "scheduledFrom">;
-
-// Pin the first slot once when upgrading a test that used to follow backups.
-// A past first date starts at the next clock time, not immediately on upgrade.
-export function timedDrill(job: Job, plan: NonNullable<Job["drill"]>, last?: string, at = Date.now()) {
-  if (plan.time) return plan;
-  const time = drillTime(job.time), days = plan.days || START.drillDays;
-  const due = last ? atTime(Date.parse(last), days, time) : 0;
-  return { ...plan, days, time, from: new Date(due > at ? due : at).toISOString() };
-}
 
 // Advance on the original calendar even when a busy PC ran a slot late.
 // Manual tests leave the regular slot alone. Failed and skipped slots count.

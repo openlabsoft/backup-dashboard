@@ -2,7 +2,7 @@ import { Period, usePeriod } from "./Schedule";
 import { restoreText } from "@/lib/words";
 import Guard from "./Guard";
 import { useContext, useRef, useState } from "react";
-import { drillTime, MOST, START } from "@/lib/limits";
+import { MOST, START } from "@/lib/limits";
 import type { Job, JobView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
@@ -68,12 +68,12 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
       {legacy ? <div className={styles.across}>
         <label>테스트 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={days} /></label>
         <span>그 PC의 프로그램 버전업 필요</span>
-      </div> : <Period test {...period} days={days} time={job.drill?.time || drillTime(job.time)} />}
+      </div> : <Period test {...period} days={days} time={job.drill?.time || START.drillTime} />}
       {canSkip ? <div className={styles.weekdays}>
         <label><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />이미 테스트한 파일이면 건너뛰기</label>
         <input type="hidden" name="drillSkipTested" value={skip ? "yes" : "no"} />
       </div> : !legacy && <span>그 PC의 프로그램 버전업 필요</span>}
-      <div><CheckField name="drillDir" text="테스트 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div></Guard>
+      <div><CheckField name="drillDir" text="테스트 폴더" defaultValue={job.drill?.dir || job.drillDir || drillHome} use="save" /></div></Guard>
     </Numbered>
   );
 }

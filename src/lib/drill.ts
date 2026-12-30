@@ -1,4 +1,4 @@
-import { drillSlot, nextDrill, timedDrill } from "./schedule";
+import { drillSlot, nextDrill } from "./schedule";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
@@ -24,7 +24,7 @@ import { readZip, sizeInZip, walk } from "./zip";
 // Nothing is ever put back to where it came from. It is not a backup: it waits until none runs, and gives way to the next one of the same.
 // With several places it goes to one after the other: each time to the one that was not looked at for the longest. Every drill is written down, see drill-log.ts.
 export const drillHome = path.resolve(dataDir, "restore-drill"); // when nobody chose another folder
-const homeOf = (job: Job) => job.drill?.dir || drillHome;
+const homeOf = (job: Job) => job.drill?.dir || job.drillDir || drillHome;
 const ownOf = (job: Job) => path.join(homeOf(job), `restore-drill-${job.id}`); // only this one is ever taken away
 const GROWS = 4; // how much bigger a backup is reckoned to get when it is unpacked and nothing is known about it
 const NO_ROOM = "훈련 폴더의 빈 용량이 모자라 건너뜀";
@@ -68,16 +68,21 @@ export async function stopDrill(id?: string, why?: string) {
   await now.ended;
 }
 
-export async function migrateDrills(at = Date.now()) {
-  const { jobs, trash } = await read();
-  const needsTime = (job: Job) => job.drill && !job.drill.time;
-  if (!jobs.some(needsTime) && !trash?.some((item) => needsTime(item.job))) return;
+export function disableDrill(job: Job) {
+  if (!job.drill) return;
+  job.drillDir = job.drill.dir;
+  delete job.drill;
+}
+
+// Keep the folder for manual tests. Never touch files, history or backup state.
+export async function resetAutoDrillsOnce() {
+  if ((await read()).autoDrillsReset) return;
   await update((d) => {
-    const migrate = (job: Job, state?: RunState) => {
-      if (job.drill) job.drill = timedDrill(job, job.drill, state?.drill?.at, at);
-    };
-    for (const job of d.jobs) migrate(job, d.state[job.id]);
-    for (const item of d.trash ?? []) migrate(item.job, item.state);
+    if (d.autoDrillsReset) return;
+    const active = d.jobs.filter((job) => job.drill);
+    for (const job of active) disableDrill(job);
+    d.autoDrillsReset = true;
+    addAct(d, null, `자동 복원 테스트 초기화 (백업 카드 ${active.length}개)`, "did", "", { kind: "drill" });
   });
 }
 
@@ -463,7 +468,7 @@ async function clearDrill(id: string) {
     const mine = d.jobs.find((j) => j.id === id);
     if (!mine) throw new Error("없는 백업");
     addAct(d, mine, "복원 훈련 제거");
-    delete mine.drill;
+    disableDrill(mine);
     mine.drillRemoved = true;
   });
 }

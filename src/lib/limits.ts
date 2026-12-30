@@ -10,9 +10,4 @@ export const setLimits = (limits?: Partial<Limits>) => void Object.assign(MOST, 
 export const limitsNow = (): Limits => ({ keep: MOST.keep, skip: MOST.skip, places: MOST.places, hours: MOST.hours, again: MOST.again });
 
 // What a new backup is offered with.
-export const START = { keep: 3, days: 5, weekdays: [3, 6], time: "21:30", retryMinutes: 30, goneDays: 30, splitGb: 10, drillDays: 7 };
-
-export function drillTime(time?: string) {
-  const [hour, minute] = (time || START.time).split(":");
-  return String((Number(hour) + 2) % 24).padStart(2, "0") + ":" + minute;
-}
+export const START = { keep: 3, days: 5, weekdays: [3, 6], time: "21:30", retryMinutes: 30, goneDays: 30, splitGb: 10, drillDays: 7, drillTime: "04:00" };

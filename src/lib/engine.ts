@@ -26,7 +26,7 @@ import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
 import { copyView } from "./copies";
-import { drillAgain, drillHome, drillView, migrateDrills, scheduleDrills, stopDrill, tidyDrills } from "./drill";
+import { drillAgain, drillHome, drillView, resetAutoDrillsOnce, scheduleDrills, stopDrill, tidyDrills } from "./drill";
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
@@ -389,7 +389,7 @@ function planned(job: Job, state: RunState | undefined, next: number | null) {
 
 export async function startScheduler() {
   if (shared.timer) return;
-  await migrateDrills();
+  await resetAutoDrillsOnce();
   const tick = async () => {
     if (Date.now() - ticked > TICK + 3 * 60 * 1000) { // the clock stood still: the PC slept
       warn(`the PC slept, or the program stood still, for ${Math.round((Date.now() - ticked) / 60000)} min`);

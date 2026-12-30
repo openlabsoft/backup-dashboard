@@ -1,6 +1,6 @@
 // After build: node --test scripts/drill-schedule.test.mjs
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -12,10 +12,9 @@ process.env.BACKUP_DATA_DIR = home;
 const require = createRequire(import.meta.url);
 const { shared, update, read, addLog, dataDir } = require("../dist/lib/store.js");
 assert.equal(dataDir, home);
-const { drillNow, stopDrill, migrateDrills, drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
+const { drillNow, stopDrill, resetAutoDrillsOnce, drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
 const { nextDrill } = require("../dist/lib/schedule.js");
 const { drillOf } = require("../dist/lib/validate.js");
-const { drillTime } = require("../dist/lib/limits.js");
 const at = (day, hour = 9) => +new Date(2026, 0, day, hour);
 const iso = (...args) => new Date(at(...args)).toISOString();
 const plan = { days: 7, time: "09:00", from: iso(5, 8), dir: join(home, "tests") };
@@ -23,8 +22,7 @@ const job = { id: "mock", keep: 4, name: "mock", type: "folder", method: "copy",
 const state = { lastSuccess: iso(5, 7) };
 const done = { at: iso(5), result: "ok" };
 
-test("interval, midnight, repeated files, manual tests and failures", () => {
-  assert.equal(drillTime("23:15"), "01:15");
+test("interval, repeated files, manual tests and failures", () => {
   assert.equal(drillDue(job, state, at(5, 8)), false);
   assert.equal(drillDue(job, state, at(5)), true);
   assert.equal(nextDrill(job, { ...state, drill: done }), at(12));
@@ -46,21 +44,51 @@ test("weekdays and a single catch-up after several missed days", () => {
   assert.equal(drillDue(weekly, woke, at(17)), false);
 });
 
-test("migration keeps the interval and pins future, overdue and never-tested first dates once", async () => {
-  const old = { ...job, time: "23:00", drill: { days: 7, dir: plan.dir } };
+test("one reset preserves folders, files, history and all other backup settings across restarts", async () => {
+  const { addDrill, readDrills } = require("../dist/lib/drill-log.js");
+  const { records } = require("../dist/lib/records-read.js");
+  const { readHistory } = require("../dist/lib/store.js");
+  const base = { ...job, enabled: true, time: "23:15", weekdays: [1, 3], days: 0, retryMinutes: 45 };
+  const saved = { ...base, id: "legacy", drill: { days: 23, dir: plan.dir } };
+  const newer = { ...base, id: "timed", drill: { ...plan, weekdays: [2, 4], skipTested: false } };
+  const off = { ...base, id: "off", drillDir: join(home, "other") };
+  delete off.drill;
+  const file = join(saved.dest, "sample-20260105-070000.zip");
+  await mkdir(saved.dest, { recursive: true });
+  await mkdir(plan.dir, { recursive: true });
+  await writeFile(file, "fake backup");
+  await writeFile(join(plan.dir, "keep"), "untouched");
   await update((d) => {
-    for (const id of ["future", "past", "first"]) d.jobs.push({ ...old, id });
-    d.state.future = { drill: { at: iso(5), result: "failed" } };
-    d.state.past = { drill: { at: iso(1), result: "ok" } };
+    d.jobs.push(saved, newer, off);
+    d.state.legacy = { ...state, drill: done };
+    d.state.timed = { ...state, drill: { ...done, result: "failed" } };
+    addLog(d, saved.id, { ok: true, at: iso(5), durationMs: 10, message: "sample-20260105-070000.zip" });
   });
-  await migrateDrills(at(10, 12));
-  await migrateDrills(at(15));
-  const data = await read();
-  for (const saved of data.jobs) {
-    assert.equal(saved.drill.time, "01:00");
-    assert.equal(saved.drill.days, 7);
-    assert.equal(nextDrill(saved, data.state[saved.id]), at(saved.id === "future" ? 12 : 11, 1));
-  }
+  await addDrill({ ...done, job: saved.id, id: "before", message: "", steps: [] });
+  const before = await read(), tests = await readDrills(), backups = await readHistory(saved.id);
+  await Promise.all([resetAutoDrillsOnce(), resetAutoDrillsOnce()]);
+  const reset = await read();
+  assert.deepEqual(reset.jobs, before.jobs.map(({ drill, ...card }) => drill ? { ...card, drillDir: drill.dir } : card));
+  assert.deepEqual(reset.state, before.state);
+  assert.deepEqual(reset.logs, before.logs);
+  assert.deepEqual(await readDrills(), tests);
+  assert.deepEqual(await readHistory(saved.id), backups);
+  assert.equal(await readFile(file, "utf8"), "fake backup");
+  assert.equal(await readFile(join(plan.dir, "keep"), "utf8"), "untouched");
+  const fresh = drillOf({}, reset.jobs[0]);
+  assert.equal(fresh.dir, plan.dir);
+  assert.equal(fresh.days, 7);
+  assert.equal(fresh.time, "04:00");
+  assert.equal(fresh.skipTested, true);
+  assert.equal(fresh.weekdays, undefined);
+  await update((d) => { d.jobs[0].drill = { ...fresh, days: 12 }; });
+  const afterEnable = await read();
+  await resetAutoDrillsOnce();
+  assert.deepEqual(await read(), afterEnable);
+  const lines = (await records()).records.filter((r) => r.text.startsWith("자동 복원 테스트 초기화"));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].text, "자동 복원 테스트 초기화 (백업 카드 2개)");
+  assert.deepEqual(lines[0].kinds, ["drill"]);
 });
 
 test("invalid times, weekdays and intervals are rejected, unchanged schedules keep their anchor", () => {

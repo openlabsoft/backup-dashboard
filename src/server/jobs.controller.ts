@@ -9,7 +9,7 @@ import { asJob, depotOf } from "../lib/depot-place";
 import { carry } from "../lib/disks";
 import { afresh } from "../lib/changed";
 import { refresh, sharedFor } from "../lib/depots";
-import { checkDrillRemoval, stopDrill } from "../lib/drill";
+import { checkDrillRemoval, disableDrill, stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
@@ -97,7 +97,7 @@ export class JobsController {
       }
       if (body.drill === false) {
         if (old.drill) addAct(d, old, "복원 훈련 취소");
-        delete old.drill;
+        disableDrill(old);
         return;
       }
       if (typeof body.called === "string" && body.store !== undefined) {
@@ -125,6 +125,7 @@ export class JobsController {
         delete old.drillRemoved;
         if (!old.drill) addAct(d, old, "복원 훈련 켜짐");
         const since = old.drill ? old.drill.since : scheduledFrom;
+        delete old.drillDir;
         old.drill = { ...drill, ...(since && { since }) };
         return;
       }
@@ -140,6 +141,7 @@ export class JobsController {
       const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined, { ...shares, depots: d.depots ?? [] });
       checkDrillRemoval(id);
       const job: Job = { ...input, id, enabled: old.enabled, scheduledFrom };
+      if (!job.drill && (old.drill || old.drillDir !== undefined)) job.drillDir = old.drill?.dir ?? old.drillDir;
       if (!job.drill && old.drillRemoved) job.drillRemoved = true;
       if (job.drill) { const since = old.drill ? old.drill.since : scheduledFrom; if (since) job.drill.since = since; }
       // The one that runs goes on with the settings it began with. These count from the next one on.

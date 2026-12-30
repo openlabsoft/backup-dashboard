@@ -1,6 +1,6 @@
 import { nextDrill } from "../lib/schedule";
 import * as z from "zod";
-import { drillTime, HIGHEST, MOST, START } from "../lib/limits";
+import { HIGHEST, MOST, START } from "../lib/limits";
 import { containers, findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
@@ -124,8 +124,8 @@ async function merge(job: Job, w: Wanted) {
     if (test.weekdays && test.everyDays) throw new Error("복원 테스트 주기 필요");
     const weekdays = test.everyDays ? undefined : test.weekdays ?? job.drill?.weekdays;
     Object.assign(form, {
-      drill: "yes", drillSkipTested: test.skipTested, drillDir: test.dir ?? job.drill?.dir, drillDays: test.everyDays ?? job.drill?.days ?? START.drillDays,
-      drillTime: test.time ?? job.drill?.time ?? drillTime(String(form.time)), drillRepeat: weekdays ? "weekdays" : "days", drillWeekdays: weekdays,
+      drill: "yes", drillSkipTested: test.skipTested, drillDir: test.dir ?? job.drill?.dir ?? job.drillDir, drillDays: test.everyDays ?? job.drill?.days ?? START.drillDays,
+      drillTime: test.time ?? job.drill?.time ?? START.drillTime, drillRepeat: weekdays ? "weekdays" : "days", drillWeekdays: weekdays,
     });
   }
   if (w.weekdays) Object.assign(form, { repeat: "weekdays", weekdays: w.weekdays });
@@ -145,8 +145,8 @@ async function merge(job: Job, w: Wanted) {
 }
 
 // How it stands after saving: what is still empty, and whether what is there is right.
-export function restoreTest({ drill }: Job, next?: number | null) {
-  return drill ? { enabled: true, skipTested: drill.skipTested !== false, dir: drill.dir, time: drill.time ?? null, ...(drill.weekdays ? { weekdays: drill.weekdays } : { everyDays: drill.days }), next: next ? new Date(next).toISOString() : null } : { enabled: false };
+export function restoreTest({ drill, drillDir }: Job, next?: number | null) {
+  return drill ? { enabled: true, skipTested: drill.skipTested !== false, dir: drill.dir, time: drill.time ?? null, ...(drill.weekdays ? { weekdays: drill.weekdays } : { everyDays: drill.days }), next: next ? new Date(next).toISOString() : null } : { enabled: false, dir: drillDir };
 }
 
 async function report(id: string) {

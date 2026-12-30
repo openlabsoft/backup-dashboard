@@ -91,6 +91,7 @@ export type JobInput = {
   keep: number;
   called?: Record<string, string>; // the names that places were given, by their ids
   stores?: Store[]; // folders that kept backups can be copied to by hand
+  drillDir?: string; // saved test folder while automatic tests are off
   drill?: { days: number; skipTested?: boolean; dir: string; since?: string; time?: string; weekdays?: number[]; from?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
