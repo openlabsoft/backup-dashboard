@@ -195,7 +195,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
           </div>
           <div className={styles.group}>
             <h3>일꾼 · 본부 연결</h3>
-            <div className={look.take}><input aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed.trim() && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="연결 정보" /><button type="button" className={styles.primary} disabled={busy || !typed.trim()} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
+            <div className={look.take}><input aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && typed.trim() && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 PC에서 복사한 연결 정보" /><button type="button" className={styles.primary} disabled={busy || !typed.trim()} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
             {note("take")}
             <section className={look.linked} aria-label="연결된 본부">
               <h4><Sign of="link" />연결된 본부<span>{pcs.bosses.length ? `${pcs.bosses.length}대` : "\u00a0"}</span></h4>

@@ -940,6 +940,7 @@
  "{0}대": "{0}",
  "버전 {0}": "Version {0}",
  "연결 정보": "Connection text",
+ "본부 PC에서 복사한 연결 정보": "Connection text copied from the managing PC",
  "연결": "Connect",
  "연결 중": "Connecting",
  "연결된 본부": "Managed from",
