@@ -116,11 +116,12 @@
 .about dd button svg { flex: none; }
 /* One, two and three in a line. */
 .acts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
-.acts button { grid-column: span 2; }
-.acts button:is(:nth-child(2), :nth-child(3)) { grid-column: span 3; }
+.acts > button { grid-column: span 2; }
+.acts > button:is(:nth-child(2), :nth-child(3)) { grid-column: span 3; }
 .files .acts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px; padding: 6px 8px; font-size: 0.84rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
 .acts svg { flex: none; }
-.acts button:first-child { grid-column: 1 / -1; }
+.paths { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 7px; }
+.files .paths button { flex: 1 1 145px; }
 .acts p { display: -webkit-box; grid-column: 1 / -1; height: 2.7em; overflow: hidden; color: var(--soft); font-size: 0.78rem; font-weight: 600; line-height: 1.35; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 .files.files .who { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; padding: 0; background: none; box-shadow: none; color: var(--ink); text-align: start; }
@@ -199,7 +200,7 @@
   .stage[data-open] > header .title { grid-column: 1 / -2; padding: 8px; flex-wrap: wrap; gap: 4px; }
   .title strong { white-space: normal; max-width: 100%; }
   .body { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
-  .files .acts button:nth-child(n+4) { grid-column: 1 / -1; }
+  .files .acts > button:nth-child(n+4) { grid-column: 1 / -1; }
   .hero svg { width: 80px; height: 89px; }
   .about dl { gap: 5px 10px; line-height: 1.4; }
   .about dd { flex-wrap: wrap; gap: 2px 10px; white-space: normal; overflow-wrap: anywhere; }

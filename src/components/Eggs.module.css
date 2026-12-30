@@ -63,11 +63,11 @@
 .told footer:not(.ask, [hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .eggs .told footer:not(.ask) :is(a, button) { min-width: 0; align-self: stretch; justify-content: center; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .eggs .told footer:not(.ask) :is(a, button) svg { flex: none; }
-.eggs .told footer:not(.ask) :nth-last-child(1 of :is(a, button)):nth-child(odd), .told footer:not(.ask) > span { grid-column: 1 / -1; }
+.eggs .told footer:not(.ask) [data-wide], .eggs .told footer:not(.ask) :nth-last-child(1 of :is(a, button)):nth-child(odd of :not([data-wide])), .told footer:not(.ask) > span { grid-column: 1 / -1; }
 /* Two that belong together have a row of their own, and what would be alone before them takes a whole one. */
 .eggs .told footer:not(.ask) [data-pair][data-pair][data-pair] { grid-column: 2; }
 .eggs .told footer:not(.ask) [data-pair="first"][data-pair][data-pair] { grid-column: 1; }
-.eggs .told footer:not(.ask) :is(a, button):nth-child(odd):has(+ [data-pair="first"]) { grid-column: 1 / -1; }
+.eggs .told footer:not(.ask) :is(a, button):nth-child(odd of :not([data-wide])):has(+ [data-pair="first"]) { grid-column: 1 / -1; }
 .eggs .told footer:not(.ask) [data-pair="second"] + button + button:last-of-type { grid-column: 2; }
 /* What kind of file, with its egg. */
 .kind { display: flex; align-items: center; gap: 7px; }

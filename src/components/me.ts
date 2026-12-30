@@ -33,6 +33,7 @@ export function to(url: string, body?: unknown): string {
 }
 export const at = (pc: string | undefined, url: string) => (pc ? `/api/pc/${pc}${url}` : url);
 
+export const pcNameOf = (pc = "") => called.get(pc) || "이 PC";
 // The name of the PC whose settings are open: its folders are the ones to choose from.
 export const pcThere = () => called.get(there.pc) || "PC";
 

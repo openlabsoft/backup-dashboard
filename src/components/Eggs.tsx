@@ -1,4 +1,4 @@
-import { buttonState } from "./explain";
+import { buttonState, explain } from "./explain";
 import { type CSSProperties, Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
@@ -16,7 +16,7 @@ import { cardFile, type Egg } from "./files-of";
 import Copies from "./Copies";
 import { calledIn, Kinds, Marks, Shell } from "./Egg";
 import Mark from "./Mark";
-import { at as via, may, opens, systemOf, to } from "./me";
+import { at as via, may, opens, pcNameOf, systemOf, to } from "./me";
 import Popup from "./Popup";
 import styles from "./Eggs.module.css";
 import Steady from "./Steady";
@@ -100,6 +100,13 @@ function Transfers({ job, entry, frame, onCarry }: { frame: React.RefObject<HTML
   </>;
 }
 
+// A copy may be kept on a different PC from the one that made the backup.
+export async function copyPath(button: HTMLButtonElement, path: string, pc?: string) {
+  const name = pcNameOf(pc);
+  if (await copy(path)) explain(button, name);
+  else explain(button, "주소를 복사하지 못함");
+}
+
 // The list and file timelines share the same details and permission checks.
 // Only a name verified by the backup log can be used for a download or deletion.
 type EggDetailsProps = {
@@ -107,7 +114,7 @@ type EggDetailsProps = {
   transfers?: React.ReactNode;
   more?: React.ReactNode; // buttons below the others: two that belong together
   job: JobView; i: number; count: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
-  spots: { id: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
+  spots: { id: string; pc?: string; actionName?: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string) => void;
 };
@@ -115,7 +122,7 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, count,
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const noEdit = !may("edit") && "권한 없음";
-  const noOpen = noEdit || (!opens(job) && "대시보드가 켜진 PC의 화면에서만 가능");
+  const canOpen = (s: EggDetailsProps["spots"][number]) => !noEdit && !!s.dest && !s.drive && opens(job);
   const noFetch = !may("admin") && "권한 없음";
   const busy = !!job.cancel || job.status === "running" || job.status === "queued";
   const noDrop = !may("delete") ? "삭제 권한 없음" : !allowDelete || !main ? "백업 기록으로 확인할 수 없음"
@@ -164,9 +171,16 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, count,
         <button type="button" className={sure === "goes" || noDrop ? styles.unavailable : styles.danger} {...buttonState(sure === "goes" ? "삭제 중" : noDrop, sure === "goes" || (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
       </footer>
       <footer hidden={!!sure}>
-        {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>
-          : dest && <button key={id} type="button" className={noOpen ? styles.unavailable : undefined} {...buttonState(noOpen, "unavailable")} onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
-        {!many && spots[0]?.at && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
+        {spots.map((s) => {
+          const { id, web, at } = s, title = s.actionName || s.title;
+          if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
+          if (!at) return null;
+          if (canOpen(s)) return <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
+          return <button key={id} type="button" data-wide={!many || undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, s.pc ?? job.pc)}>
+            <Sign of="copy" />{many ? `${title} 경로 복사` : "저장 경로 복사"}
+          </button>;
+        })}
+        {!many && spots[0]?.at && (spots[0].web || canOpen(spots[0])) && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
         {transfers}
         {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
         {allowDelete && main && <button type="button" className={noDrop ? styles.unavailable : styles.drop} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}

@@ -10,13 +10,12 @@ import { ask } from "./ask";
 import base from "./Backups.module.css";
 import Carry, { BACKING_UP, holds, stays, type Way } from "./Carry";
 import { check } from "./check";
-import { copy } from "./copy";
 import { Depots, isCopy } from "./depots";
 import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { buttonState, explain } from "./explain";
-import { EggDetails } from "./Eggs";
+import { copyPath, EggDetails } from "./Eggs";
 import { calledIn, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
@@ -89,9 +88,10 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const { spots, main } = egg, size = sizeOf(egg), job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && s.pc === (job.pc ?? "") && opens(job) && may("edit");
-  const show = async (s: Spot) => {
+  const denied = (s: Spot) => !web(s) && !may("edit") && "권한 없음";
+  const show = async (s: Spot, button: HTMLButtonElement) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return setSaid((await copy(whole(s))) ? "주소 복사 완료" : "주소를 복사하지 못함");
+    if (!canOpen(s)) return copyPath(button, whole(s), s.pc);
     setSaid((await check({ value: whole(s), use: s.file.name.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   };
   const fetchIt = async () => {
@@ -104,12 +104,11 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
       setSaid((e as Error).message);
     }
   };
-  const first = spots.find((s) => web(s) || canOpen(s)), busy = job.status === "running" || job.status === "queued";
+  const busy = job.status === "running" || job.status === "queued";
   const free = spots.filter((s) => !s.file.no), stays = free.length ? undefined : spots[0]?.file.no;
   const lacks = "권한 없음";
   // Why something cannot be done with this one; nothing when it can.
   const not = {
-    open: first ? "" : !may("edit") ? lacks : "대시보드가 켜진 PC의 화면에서만 가능",
     fetch: !may("admin") ? lacks : sync ? "동기화 백업은 내려받기 없음" : !main || !kept.length ? "백업 기록으로 확인할 수 없음" : "",
     copy: holds(egg, job),
     move: whyFixed(egg, job),
@@ -121,7 +120,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
     ["백업 날짜", egg.at && time(egg.at)],
     ["용량", size === undefined ? "" : bytes(size)],
     ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
-    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s)} (${web(s) || canOpen(s) ? "열기" : "주소 복사"})`} onClick={() => void show(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
+    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s)} (${web(s) || canOpen(s) ? "열기" : "주소 복사"})`} {...buttonState(denied(s), "unavailable")} onClick={(e) => void show(s, e.currentTarget)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
     ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
   return (
@@ -138,7 +137,14 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         <dl>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
       <div className={styles.acts}>
-        <button type="button" className={not.open ? shell.unavailable : base.primary} {...buttonState(not.open, "unavailable")} onClick={() => first && void show(first)}><Sign of="folder" />저장된 곳 열기</button>
+        <div className={styles.paths}>
+          {spots.map((s) => {
+            const open = web(s) || canOpen(s), title = s.copy ? s.name : titleOf(job, s.id);
+            return <button key={s.id} type="button" className={denied(s) ? shell.unavailable : base.primary} {...buttonState(denied(s), "unavailable")} onClick={(e) => void show(s, e.currentTarget)}>
+              <Sign of={open ? "folder" : "copy"} />{open ? spots.length > 1 ? `${title} 열기` : "저장된 곳 열기" : spots.length > 1 ? `${title} 경로 복사` : "저장 경로 복사"}
+            </button>;
+          })}
+        </div>
         <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
         <button type="button" className={not.fetch ? shell.unavailable : undefined} {...buttonState(not.fetch, "unavailable")} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
@@ -157,7 +163,7 @@ function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg;
   const { job } = egg;
   const spots = egg.spots.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
-    return { id: s.id, form: s.form, drive: s.drive, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
+    return { id: s.id, pc: s.pc, form: s.form, drive: s.drive, actionName: s.copy ? s.name : undefined, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
       web, dest: s.drive || s.pc !== (job.pc ?? "") ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s)) };
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
