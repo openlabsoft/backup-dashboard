@@ -10,12 +10,12 @@ import { bytes } from "./format";
 import { Live } from "./keep";
 import { forPc } from "./me";
 
-const ROOM = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
+export const MORE = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
 
 // The part of the form about the restore drill. It can need a lot of room, so that is said before it is switched on.
 export default function Drill({ job }: { job: Job }) {
   const { drillHome, size } = job as Partial<JobView>;
-  const need = size ? `약 ${bytes(size * ROOM)}` : "";
+  const need = size ? `약 ${bytes(size * MORE)}` : "";
   // It is switched at once, not when the settings are saved: they can still have blanks.
   const live = useContext(Live);
   const is = !!(live ?? job).drill;
@@ -34,7 +34,7 @@ export default function Drill({ job }: { job: Job }) {
   return (
     <div className={styles.group} data-box data-drill>
       <div className={styles.heading} ref={frame}>
-        <h3>복원 훈련 <small>{`(훈련 시 용량을 많이 차지할 수 있음. 백업 용량의 약 ${ROOM}배 필요)`}</small></h3>
+        <h3>복원 훈련 <small>{`(훈련 시 용량을 많이 차지할 수 있음. 백업 용량의 약 ${MORE}배 필요)`}</small></h3>
         <label className={styles.toggle} aria-expanded={asks}><input type="checkbox" role="switch" checked={on} onChange={(e) => (e.target.checked ? setAsks(true) : setOn(false))} />{on ? "켜짐" : "꺼짐"}</label>
         {asks && <Bubble frame={frame} below onClose={() => setAsks(false)}>
           <div className={styles.sure}>

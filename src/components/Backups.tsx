@@ -9,6 +9,7 @@ import Board from "./Board";
 import { check } from "./check";
 import type { Checked } from "./Checkup";
 import Disks from "./Disks";
+import DrillLog from "./DrillLog";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Hint, type Telling } from "./JobCard";
@@ -257,6 +258,7 @@ export default function Backups() {
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
+      {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}

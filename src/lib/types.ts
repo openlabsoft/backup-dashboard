@@ -127,6 +127,21 @@ export type RunState = {
 // How the last restore drill went. skipped: there was no room for it.
 export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number };
 
+// One restore drill as it is kept for good, see drill-log.ts. Its steps, in order: the ones it came to.
+export type DrillStepId = "find" | "fetch" | "room" | "unpack" | "clear";
+export type DrillStep = { id: DrillStepId; at: string; ms: number; result: "ok" | "failed" | "skipped" | "stopped" | "none" }; // none: not needed this time
+export type DrillRecord = {
+  id: string; job: string; name: string; type: JobType; // name and type: the backup can be gone later
+  result: "ok" | "failed" | "skipped" | "stopped"; // stopped: by its own backup, by a person, or with the program
+  at: string; durationMs: number; message: string;
+  by?: string; // asked for by a person: who
+  place?: string; where?: string; dir?: string; // place: its id; where: what it was called or its folder
+  file?: string; folder?: true; parts?: number; packed?: number; // folder: kept as a folder and not as a zip; packed: size of the backup
+  files?: number; size?: number; most?: number; last?: string; // what was unpacked; most: the room taken at the end, before all was deleted; last: the last file unpacked, when it did not end well
+  need?: number; free?: number; // in the drill folder, when it was last looked at
+  steps: DrillStep[];
+};
+
 // Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends.
 export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; ended?: { good: boolean; text: string; at: string } };
 // Somewhere to copy kept backups to by hand. title: its name, or its number.
@@ -211,7 +226,7 @@ export type JobView = Job & {
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
   saved: RunState["saved"] | null; // with several places
   drilled?: Drilled | null; // none from a PC with an older version
-  drilling?: { share: number } | null; // while a restore drill runs
+  drilling?: ({ share: number } & Partial<Pick<DrillRecord, "at" | "where" | "steps" | "packed"> & { done: number; total: number }>) | null; // while a restore drill runs
   copying?: Copying | null; // none from a PC with an older version
   drillHome?: string; // where one is held when no other folder was chosen
   rooms?: Record<string, RoomView>; // by the id of the place, and "temp"; none from a PC with an older version

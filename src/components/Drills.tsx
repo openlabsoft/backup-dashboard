@@ -16,7 +16,7 @@ const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.drill.since).toDateString() === new Date().toDateString() ? <i className={styles.fresh} title="오늘 켬" aria-label="오늘 켬">N</i> : null);
 
 // When the next one is: it follows a backup, the first one after so many days.
-function nextOf({ drill, drilled, enabled, draft }: JobView) {
+export function nextOf({ drill, drilled, enabled, draft }: JobView) {
   if (draft) return "설정을 마친 뒤 첫 백업 뒤";
   const at = drilled && drilled.result !== "failed" ? Date.parse(drilled.at) + drill!.days * DAY : 0;
   if (!enabled) return "다음 백업 뒤";
