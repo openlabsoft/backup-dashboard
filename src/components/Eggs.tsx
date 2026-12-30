@@ -199,8 +199,11 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
   if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, spots[0])}><Sign of="copy" />주소 복사</button>);
   return <>
     <div className={styles.told}>
-      <header data-shape={lies[0]?.form.shape}>{lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}<b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째 백업`}</b></header>
-      <p>{done ? `백업 날짜: ${done}` : "\u00a0"}</p>
+      <header data-shape={lies[0]?.form.shape}>
+        {lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}
+        <b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째 백업`}</b>
+        {done && <time>{`백업 날짜: ${done}`}</time>}
+      </header>
       <dl>
         {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd className={styles.at}><Mark drive={s.drive ?? (many ? undefined : drive)} size={15} />{s.word}</dd></Fragment>)}
         {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{calledIn(name, lies)}</dd></>}
