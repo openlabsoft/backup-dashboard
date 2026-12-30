@@ -14,19 +14,15 @@
 
 /* The title over the backups of one PC. */
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: calc(var(--apart) * 1.6) 0 var(--apart); padding-inline: 4px 20px; color: var(--soft); font-size: 0.86rem; }
-.group h2 { margin: 0; }
+.group h2 { margin: 0; margin-inline-end: auto; }
 /* Readable over a moving picture. */
 :global(:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"], [data-theme="retro"], [data-theme="sky"], [data-theme="snow"])) .group { padding: 7px 20px 7px 10px; border-radius: 12px; background: color-mix(in srgb, var(--solid) 82%, transparent); }
-.group b { display: inline-block; min-width: 1.1em; color: var(--ink); font-variant-numeric: tabular-nums; }
-.group .bad, .group .bad b { color: var(--failed); }
-.group .next { margin-inline-start: auto; }
 
 @media (max-width: 700px) {
   .only { flex: 1 1 100%; grid-template-columns: repeat(6, 1fr); } /* three, and two below them */
   .only button { grid-column: span 2; }
   .only button:nth-child(n + 4) { grid-column: span 3; }
   .group h2 { flex: 1; }
-  .group > span { order: 1; }
-  .group .next { flex: 1 1 100%; margin: 0; }
-  .group::after { content: ""; flex: 0 0 100%; order: 0; margin-top: -6px; }
+  /* Preserve the former two summary lines below the PC on narrow screens. */
+  .group::after { content: ""; flex: 0 0 100%; height: calc(2lh + 12px); }
 }

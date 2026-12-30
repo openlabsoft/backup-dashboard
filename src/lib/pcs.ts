@@ -298,18 +298,11 @@ export async function forget(id: string, tell = true) {
   stir(id);
 }
 
-const BAD = ["failed", "retry", "late", "disconnected", "space"];
-function sum(jobs: JobView[] = []) {
-  const count = (of: string[]) => jobs.filter((j) => of.includes(j.status)).length;
-  const next = jobs.flatMap((j) => (j.enabled && j.next ? [j.next] : [])).sort()[0] ?? null;
-  return { count: jobs.length, ok: count(["ok"]), bad: count(BAD), busy: count(["running", "queued"]), next };
-}
-
 // How all of them stand, this one first.
-export const hereView = (own: JobView[] | undefined): PcView => ({ id: "", name: os.hostname(), system, ships: true, online: true, version: null, limits: { ...limitsNow() }, ...sum(own) });
+export const hereView = (own: JobView[] | undefined): PcView => ({ id: "", name: os.hostname(), system, ships: true, online: true, version: null, limits: { ...limitsNow() }, count: own?.length ?? 0 });
 export function farView({ id, name, system: kind, disconnectedAt }: Pick<Known["list"][number], "id" | "name" | "system" | "disconnectedAt">): PcView {
   const online = lines.has(id), at = pending.has(id) ? pending.get(id) : disconnectedAt;
-  return { id, name, system: kind, online, ...(!online && at && { disconnectedAt: at }), ships: states.get(id)?.ships, version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) };
+  return { id, name, system: kind, online, ...(!online && at && { disconnectedAt: at }), ships: states.get(id)?.ships, version: versions.get(id) ?? null, limits: states.get(id)?.limits, count: states.get(id)?.jobs?.length ?? 0 };
 }
 export const bossesView = (bosses: Boss[] = []): PcsView["bosses"] => bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line }));
 export const pcsView = (known: Known | undefined, bosses: Boss[] | undefined, own: JobView[] | undefined): PcsView => ({ list: [hereView(own), ...(known?.list ?? []).map(farView)], bosses: bossesView(bosses) });

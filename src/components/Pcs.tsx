@@ -9,7 +9,6 @@ import Arrow from "./Arrow";
 import Fold from "./Fold";
 import Machine from "./Machine";
 import TabMark, { useWaves } from "./TabMark";
-import { time } from "./format";
 import { Sign } from "./Icon";
 import list from "./ListBar.module.css";
 import { may } from "./me";
@@ -130,14 +129,9 @@ export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Pick
   );
 }
 
-// The title over the backups of one PC: how they stand, and a button that folds them away.
 export const Group = ({ pc, open, onFold }: { pc: PcView; open: boolean; onFold: () => void }) => (
   <div className={list.group} data-pc={pc.id}>
     <Named pc={pc} />
-    <span>성공 <b>{pc.ok}</b></span>
-    <span className={pc.bad ? list.bad : undefined}>실패 <b>{pc.bad}</b></span>
-    <span>백업 중 <b>{pc.busy}</b></span>
-    <span className={list.next}>다음 백업 <b>{pc.next ? time(pc.next) : "\u00a0"}</b></span>
     <Arrow open={open} onTurn={onFold} />
   </div>
 );
