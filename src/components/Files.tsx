@@ -20,7 +20,7 @@ import { calledIn, EggTarget, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
-import Steady from "./Steady";
+import { FoldAll } from "./Sift";
 import Fold from "./Fold";
 import { useFolds } from "./folds";
 import FileEgg from "./FileEgg";
@@ -350,7 +350,6 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
   const brief = look === "brief";
   const byFile = view === "files";
-  const action = byFile ? (brief ? "자세히 보기" : "간략히 보기") : (anyOpen ? "전체 접기" : "전체 펴기");
   const toggle = () => {
     if (byFile) {
       const next = brief ? "full" : "brief";
@@ -440,12 +439,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
     <section ref={frame} className={styles.files} data-drags={drags || undefined} aria-label={label} aria-busy={!loaded}>
-      {bar && createPortal(
-        <button type="button" aria-label={action} aria-pressed={byFile ? brief : !anyOpen} onClick={toggle}>
-          <Sign of={byFile ? (brief ? "report" : "egg") : (anyOpen ? "lines" : "cards")} />
-          <span data-word="yes"><Steady of={["전체 접기", "전체 펴기", "간략히 보기", "자세히 보기"]} now={action} /></span>
-        </button>, bar,
-      )}
+      {bar && createPortal(<FoldAll folded={byFile ? brief : !anyOpen} onClick={toggle} />, bar)}
       <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
         {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setPicked(""); setView(id); }}><Sign of={sign} />{title}</button>)}
       </div>

@@ -21,3 +21,27 @@
   .sift.sift.sift.sift > * { flex: auto; padding-inline: 4px; }
   .sift.sift svg { display: none; }
 }
+
+/* Both tabs reserve the same space beside the PC selector, even before the file controls mount. */
+.sift.sift[data-fold-all] {
+  display: grid;
+  grid-template-columns: 20% 28% 28% 24%;
+  width: 31rem;
+  margin-inline-start: auto;
+}
+.sift[data-fold-all] > :nth-child(2) { grid-area: 1 / 2 / 2 / 4; }
+.sift[data-fold-all] > :nth-child(3) { grid-area: 1 / 2; }
+.sift[data-fold-all] > :nth-child(4) { grid-area: 1 / 3; }
+.measure { visibility: hidden; }
+@media (min-width: 761px) {
+  .measure::before { content: ""; flex: none; width: 17px; }
+}
+.sift[data-fold-all] > button { grid-area: 1 / 4; }
+.sift.sift.sift.sift[data-fold-all] > * { padding-inline: 4px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.sift[data-fold-all] [data-word] { min-width: 0; }
+@media (max-width: 900px) {
+  .sift.sift[data-fold-all] { width: 26rem; }
+}
+@media (max-width: 760px) {
+  .sift.sift[data-fold-all] { width: 22rem; }
+}
