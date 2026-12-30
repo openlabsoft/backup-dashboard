@@ -166,7 +166,7 @@
 
 - **Automatic start on Windows:** runs as the system account, possibly without access to shared folders and drives such as `G:`
 - **Files in use:** possible failure of a folder backup
-- **Languages:** English and Korean complete, 62 others with the main texts only
+- **Languages:** English, Korean, Japanese and Chinese (Simplified and Traditional) complete, 59 others with the main texts only
 
 ## Development
 

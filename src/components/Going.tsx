@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { outlook, steps } from "@/lib/steps";
 import { FIXED } from "@/lib/fixed";
@@ -110,10 +110,10 @@ export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; 
     <div className={`${styles.going} ${styles.done}`} ref={frame}>
       <span>최근 완료</span>
       <div className={styles.strip} onPointerDown={drag}>
-      {days.map((day) => <Fragment key={day}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
+      {days.map((day) => <div key={day} className={styles.day} role="group" aria-label={dayName(day)}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
         const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(" · ");
         return <button key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} title={name} aria-label={name} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></button>;
-      })}</Fragment>)}
+      })}</div>)}
       </div>
       {told && <Bubble key={told.key} frame={frame} onClose={() => pick(null)}>{tell(told.job, told.entry)}</Bubble>}
     </div>

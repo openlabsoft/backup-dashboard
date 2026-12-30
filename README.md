@@ -115,7 +115,9 @@ http://localhost:3011
 
 - English
 - Korean
-- 62 other languages (partial translation)
+- Japanese
+- Chinese (Simplified, Traditional)
+- 59 other languages (partial translation)
 
 ## Claude and Codex connection (MCP)
 

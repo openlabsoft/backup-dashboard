@@ -1,9 +1,9 @@
 .going { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); font-size: 0.84rem; white-space: nowrap; }
 .going > span, .group > span { display: inline-flex; align-items: center; gap: 7px; margin-inline-end: 3px; color: var(--soft); font-weight: 650; }
 .group .count b { --accent: var(--live); --on-accent: var(--on-live); padding: 1px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.78rem; }
-.going.going :is(.group, .strip) > button { flex: none; --tone: var(--own, var(--accent)); position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; background: var(--tone); color: var(--solid); }
-.going.going :is(.group, .strip) > button:hover:enabled { background: color-mix(in srgb, var(--tone) 82%, var(--ink)); }
-.going :is(.group, .strip) > button svg { width: 16px; height: 16px; }
+.going.going :is(.group, .day) > button { flex: none; --tone: var(--own, var(--accent)); position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; background: var(--tone); color: var(--solid); }
+.going.going :is(.group, .day) > button:hover:enabled { background: color-mix(in srgb, var(--tone) 82%, var(--ink)); }
+.going :is(.group, .day) > button svg { width: 16px; height: 16px; }
 /* A light round how many run, and round each one of its own. All are equally wide, so that nothing moves when the next one begins. */
 .group { display: flex; align-items: center; gap: 9px; margin-inline-start: -10px; }
 .group .count > span { margin: 0; }
@@ -16,8 +16,9 @@
 @keyframes spin { to { --spin: 1turn; } }
 @media (prefers-reduced-motion: reduce) { .group button::before { animation: none; } }
 .strip { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline-end: 8px; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent; user-select: none; }
-.going.done { height: 48px; }
-.strip small { flex: none; margin-inline-start: 6px; color: var(--soft); font-weight: 650; }
+.going.done { height: 58px; }
+.day { display: flex; flex: none; align-items: center; gap: 8px; padding: 3px 9px 3px 11px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
+.day small { flex: none; margin-inline-end: 2px; color: var(--accent-strong); font-weight: 700; }
 .done [data-bad]::after { content: "!"; position: absolute; inset: -4px -5px auto auto; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 1.5px var(--solid); font-size: 0.65rem; font-weight: 800; }
 .going.going .group > .waits { opacity: 0.5; }
 .going.going .group > .rest { background: var(--tint); color: var(--accent-strong); font-weight: 800; }
