@@ -37,8 +37,8 @@ export function useClock(runs: boolean) {
 export function backupFacts(job: JobView, includeLast = true): [string, string][] {
   const locations = placesOf(job).map((p) => job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest)).filter(Boolean);
   const facts: [string, string][] = [];
-  if (locations.length) facts.push(["저장 위치", locations.join(" · ")]);
-  if (includeLast && job.lastSuccess) facts.push(["마지막 성공", [time(job.lastSuccess), job.size != null && bytes(job.size)].filter(Boolean).join(" · ")]);
+  if (locations.length) facts.push(["저장 위치", locations.join(", ")]);
+  if (includeLast && job.lastSuccess) facts.push(["마지막 성공", [time(job.lastSuccess), job.size != null && bytes(job.size)].filter(Boolean).join("\u2002")]);
   return facts;
 }
 
@@ -82,7 +82,7 @@ export default function Going({ jobs, pcOf, onMore }: { jobs: JobView[]; pcOf?: 
       <div className={styles.group}>
       <span className={styles.count}>{runs && <Edge />}<span>진행 중</span>{busy.length > 0 && <b>{busy.length}</b>}</span>
       {shown.map((job) => {
-        const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ");
+        const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
         return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{`${percentOf(job, at)}%`}</em></button>;
       })}
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
@@ -122,7 +122,7 @@ export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; 
       <span>최근 완료</span>
       <div className={styles.strip} onPointerDown={drag}>
       {days.map((day) => <div key={day} className={styles.day} role="group" aria-label={dayName(day)}><small>{dayName(day)}</small>{all.filter((one) => nightOf(one.at) === day).map(({ job, ok, key }) => {
-        const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(" · ");
+        const name = [nameOf(job), pcOf?.(job), ok ? "성공" : "실패"].filter(Boolean).join(", ");
         return <button key={key} type="button" data-kind={job.type} data-bad={!ok || undefined} title={name} aria-label={name} aria-expanded={picked === key} onClick={() => pick(picked === key ? null : key)}><Icon type={job.type} /></button>;
       })}</div>)}
       </div>

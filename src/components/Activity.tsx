@@ -58,7 +58,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   const name = running ? nameOf(running) : last?.name;
   const what = running ? running.detail : last?.text ?? "활동 없음";
   const pc = running && pcName(running);
-  const title = running ? [tr(name ?? ""), pc && `[${tr(pc)}]`, tr(what)].filter(Boolean).join(" · ") : what;
+  const title = running ? [tr(name ?? ""), pc && `[${tr(pc)}]`, tr(what)].filter(Boolean).join(" ") : what;
   return (
     <div className={styles.recent} ref={box}>
       <button type="button" className={styles.activity} data-running={running ? true : undefined} title={title} aria-expanded={open} onClick={() => { if (!open) { setOlder([]); setEnd(false); } setOpen(!open); }}>

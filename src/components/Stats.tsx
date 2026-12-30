@@ -145,7 +145,7 @@ const no = (n: number) => n.toLocaleString(language); // 1,662
 const rate = ({ n, ok }: { n: number; ok: number }) => (n ? `${ok === n ? 100 : Math.min(99.9, Math.floor((ok / n) * 1000) / 10).toLocaleString(language)}%` : NONE);
 const reasons = (runs: Run[]) => [...Map.groupBy(runs.filter((r) => !r.ok), (r) => `${r.step}\n${r.message}`)].map(([key, its]) => ({ key, step: its[0].step, message: its[0].message, n: its.length })).sort((a, b) => b.n - a.n);
 
-const Why = ({ step, message }: { step: string; message: string }) => <>{step && <em>{step}에서 멈춤 · </em>}{message}</>;
+const Why = ({ step, message }: { step: string; message: string }) => <>{step && <em>{step}에서 멈춤 </em>}{message}</>;
 
 // The top of a scale: the next round number, of which the half is round too.
 const round = (most: number, steps: number[]) => { let by = 1; for (;; by *= 10) for (const step of steps) if (step * by >= most) return step * by; };
@@ -171,7 +171,7 @@ function Partial({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => str
         onPointerEnter={(e) => { if (e.pointerType === "mouse") setShow((was) => was ?? "hover"); }}
         onClick={() => setShow(show === "pinned" ? null : "pinned")} />
       {show && <Bubble frame={frame} below onClose={() => setShow(null)}>
-        <b>전체 기록 조회 불가 · 최근 기록만 포함</b>
+        <b>전체 기록 조회 불가 (최근 기록만 포함)</b>
         <ul className={styles.missing}>{jobs.map((job) => <li key={job.id}>{nameOf(job)}{pcOf && <small> [{pcOf(job)}]</small>}</li>)}</ul>
       </Bubble>}
     </div>

@@ -47,7 +47,7 @@ function Rows({ job, when }: { job: JobView; when: (iso: string) => string }) {
       {log.slice(0, ROWS).map((entry) => (
         <li key={entry.at} role="button" tabIndex={0} aria-expanded={picked === entry.at} onClick={() => pick(picked === entry.at ? null : entry.at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(picked === entry.at ? null : entry.at); } }}>
           <span className={`${styles.dot} ${entry.ok ? styles.ok : entry.cancelled ? styles.off : styles.failed}`}>{entry.ok ? "성공" : entry.cancelled ? "취소됨" : "실패"}</span>
-          <p title={entry.message}>{entry.step && <b className={styles.failed}>{stepText(entry)}에서 멈춤 · </b>}{entry.message}</p>
+          <p title={entry.message}>{entry.step && <b className={styles.failed}>{stepText(entry)}에서 멈춤 </b>}{entry.message}</p>
           <span className={styles.soft}>{[entry.size !== undefined && bytes(entry.size), entry.durationMs > 0 && took(entry.durationMs)].filter(Boolean).join(", ")}</span>
           <time dateTime={entry.at}>{when(entry.at)}</time>
         </li>
@@ -125,7 +125,7 @@ function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; 
               <li key={`${e.job.id} ${e.at}`}>
                 <time dateTime={e.at}>{clockOf(e.at)}</time>
                 <span className={look.icon} data-kind={e.job.type}><Icon type={e.job.type} /></span>
-                <div className={look.what}>{many && name(e)}<p className={e.ok ? undefined : look.failed} title={e.message}>{e.step && <b>{stepText(e)}에서 멈춤 · </b>}{e.message}</p></div>
+                <div className={look.what}>{many && name(e)}<p className={e.ok ? undefined : look.failed} title={e.message}>{e.step && <b>{stepText(e)}에서 멈춤 </b>}{e.message}</p></div>
                 <span className={look.facts}>{e.size !== undefined && <b>{bytes(e.size)}</b>}{e.durationMs > 0 && <small>{took(e.durationMs)}</small>}</span>
                 <span className={`${look.end} ${look[endOf(e)]}`}>{WORD[endOf(e)]}</span>
               </li>

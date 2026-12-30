@@ -174,7 +174,7 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
       {one && <Bubble key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
       {said && !day && !one && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
-        <Popup title={`백업 일정 · ${LIST}일`} sign="queue" onClose={closeSchedule}>
+        <Popup title={`백업 일정 (${LIST}일)`} sign="queue" onClose={closeSchedule}>
             {!full.length && <p className={form.nothing}>예정된 백업 없음</p>}
             <ol ref={schedule} className={styles.list}>
               {full.map(({ day, n, list }, i) => { const before = begins[i]; return before < most && (

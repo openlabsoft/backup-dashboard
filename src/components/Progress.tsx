@@ -51,7 +51,7 @@ function Running({ job, now }: { job: JobView; now: Now }) {
       <Fold open={show.steps}><Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} /></Fold>
       {here >= 0 && (step !== null || amount(now)) && (
         <div className={styles.own}>
-          <p><b>{here + 1}단계 · {list[here].name}{step !== null && <bdi> {step}%</bdi>}</b><span>{amount(now)}</span></p>
+          <p><b>{here + 1}단계 {list[here].name}{step !== null && <bdi> {step}%</bdi>}</b><span>{amount(now)}</span></p>
           {step !== null && <div className={styles.whole}><span style={{ width: `${step}%` }} /></div>}
         </div>
       )}
@@ -100,7 +100,7 @@ function plan(job: JobView): [string, React.ReactNode][] {
   const { method, type } = job;
   const server = serverOf(job);
   const at = job.time ? ` ${clock(job.time)}` : "";
-  const every = job.weekdays?.length ? (job.weekdays.length === 7 ? `매일${at}` : `매주 ${[...job.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join("·")}요일${at}`) : job.days === 1 ? `매일${at}` : `${job.days}일마다${at}`;
+  const every = job.weekdays?.length ? (job.weekdays.length === 7 ? `매일${at}` : `매주 ${[...job.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join(", ")}요일${at}`) : job.days === 1 ? `매일${at}` : `${job.days}일마다${at}`;
   const remote = isAway(job);
   const how = method === "sync" ? "동기화"
     : type === "svn" ? (method === "dump" ? "덤프" : "저장소 복사")
@@ -123,7 +123,7 @@ function plan(job: JobView): [string, React.ReactNode][] {
     ["백업 방식", how],
     ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개`],
     ["삭제된 원본 파일", method !== "sync" ? "" : job.gone === "delete" ? "백업에서도 삭제" : job.gone === "keep" ? "백업에는 유지" : job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일 보관" : `${job.goneDays}일 보관`],
-    ["서버 정지", off ? (server && !long ? `${off} · 마지막 단계` : `${off} · 백업 파일 생성 중`) : type === "folder" ? "" : isHeld(type) ? "없음" : "서비스 이름 미설정"],
+    ["서버 정지", off ? (server && !long ? `${off} (마지막 단계)` : `${off} (백업 파일 생성 중)`) : type === "folder" ? "" : isHeld(type) ? "없음" : "서비스 이름 미설정"],
   ].filter(([, text]) => text) as [string, React.ReactNode][];
 }
 
@@ -182,11 +182,11 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   } else if (stopped >= 0) {
     const list = steps(job);
     tone = styles.failed;
-    text = <><b>{trial && "백업 테스트: "}{list.length}단계 중 <b>{stepNumber(stopped + 1)}</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> · {trial?.message ?? last?.message ?? job.detail}</>;
+    text = <><b>{trial && "백업 테스트: "}{list.length}단계 중 <b>{stepNumber(stopped + 1)}</b> &quot;{list[stopped].name}&quot;에서 멈춤</b> {trial?.message ?? last?.message ?? job.detail}</>;
     at = trial?.at ?? last?.at;
   } else if (trial) { // before its first step
     tone = styles.failed;
-    text = <><b>백업 테스트 실패</b> · {trial.message}</>;
+    text = <><b>백업 테스트 실패</b> {trial.message}</>;
     at = trial.at;
   } else if (isFirst(job) && !job.detail) {
     text = <b>{`설정 완료. ${job.next ? `첫 백업 ${time(job.next)}` : "자동 백업 꺼짐"}`}</b>;

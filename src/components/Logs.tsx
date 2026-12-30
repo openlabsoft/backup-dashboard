@@ -31,7 +31,7 @@ const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
 // Today and yesterday by their names.
 const called = (key: string) => { const n = [0, 1].find((n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d.toISOString()) === key; }); return n === undefined ? "" : near.format(-n, "day"); };
 const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
-const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 · ${text}` : text);
+const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 ${text}` : text);
 
 // All drills of a PC: they come in parts, the newest first.
 async function drillsOf(id: string) {
@@ -74,7 +74,7 @@ function useAll(list: PcView[]) {
       if (left) return;
       setVerified(new Set(read.filter((one) => one.recs).map((one) => one.key)));
       setAll((before) => ({ ...before, ...Object.fromEntries(read.flatMap((one) => (one.recs ? [[one.key, one.recs]] : []))) }));
-      setWrong([...new Set(read.flatMap((one) => one.wrong ?? []))].join(" · "));
+      setWrong([...new Set(read.flatMap((one) => one.wrong ?? []))].join(", "));
       setDone(true);
       setRefreshing(false);
     });
@@ -370,8 +370,8 @@ function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => voi
     const bad = results.filter((message): message is string => !!message);
     again();
     setBusy(false);
-    if (bad.length && verify) setWrong(results.includes("") ? `일부 실패 · ${bad[0]}` : bad[0]);
-    else if (bad.length) setWrong(bad.join(" · "));
+    if (bad.length && verify) setWrong(results.includes("") ? `일부 실패 ${bad[0]}` : bad[0]);
+    else if (bad.length) setWrong(bad.join(", "));
     else onClose?.();
     return !bad.length;
   };

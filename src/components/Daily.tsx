@@ -186,7 +186,7 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
             <button type="button" aria-pressed={want === today} onClick={() => go(today)}>오늘</button>
           </div>
           <div className={styles.act}>
-            {settings && <button type="button" aria-haspopup="dialog" title={["알림 설정", settings.on ? "켜짐" : "꺼짐", ways.join(", "), settings.skip ? "아무 일 없는 날 건너뜀" : ""].filter(Boolean).join(" · ")} onClick={() => setOpen("notify")}><Sign of="bell" /><span>매일 받기</span><b data-on={settings.on || undefined}>{settings.on ? clock(settings.time) : "꺼짐"}</b></button>}
+            {settings && <button type="button" aria-haspopup="dialog" title={["알림 설정", settings.on ? "켜짐" : "꺼짐", ways.join(", "), settings.skip ? "아무 일 없는 날 건너뜀" : ""].filter(Boolean).join(", ")} onClick={() => setOpen("notify")}><Sign of="bell" /><span>매일 받기</span><b data-on={settings.on || undefined}>{settings.on ? clock(settings.time) : "꺼짐"}</b></button>}
             {settings && <button type="button" {...buttonState(!ready && "불러오는 중", "busy")} aria-haspopup="dialog" onClick={() => setOpen("look")}>미리 보기</button>}
             <button type="button" {...buttonState(!ready && "불러오는 중", "busy")} onClick={() => void copy(words()).then((good) => setSaid(good ? "복사 완료" : "복사 실패"))}><Sign of="copy" /><Steady of={["글로 복사", "복사 완료", "복사 실패"]} now={said || "글로 복사"} /></button>
             <button type="button" {...buttonState(!ready && "불러오는 중", "busy")} aria-label="인쇄, PDF" title="인쇄, PDF" onClick={() => window.print()}><Printer /></button>
@@ -204,14 +204,14 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
         {ready && needs.length > 0 && <Lines id="todo" className={`${look.todo} ${styles.todo}`} title={null} lines={needs.map(need)} />}
       </section>
 
-      {ready && rows.length > 0 && <section className={styles.box}><Lines id="rows" title={<h3>백업 결과</h3>} side={<small><b>{`${n(figures.times)}번`}</b> · <b>{took(figures.ms)}</b></small>}
+      {ready && rows.length > 0 && <section className={styles.box}><Lines id="rows" title={<h3>백업 결과</h3>} side={<small><b>{`${n(figures.times)}번`}</b>{"\u2002"}<b>{took(figures.ms)}</b></small>}
         lines={rows.map(({ job, runs, last, bad, by, less }) => did({ key: job.id, at: last.at, type: job.type, name: nameOf(job), pc: pcName(job), tone: last.ok ? "ok" : "bad", word: last.ok ? "성공" : "실패", more: runs.length > 1 ? (bad ? `${runs.length}번 중 ${bad}번 실패` : `${runs.length}번`) : undefined, size: last.ok && last.size !== undefined ? bytes(last.size) : undefined, by: by ? change(by) : undefined, less, ms: last.durationMs }))} /></section>}
 
       {ready && drilled.length > 0 && <section className={styles.box}><Lines id="drills" title={<h3>복원 훈련</h3>} side={<small><b>{`${drilled.length}번`}</b></small>}
         lines={drilled.map((r) => did({ key: r.id, at: r.at, type: r.type, name: r.name, pc: several ? list.find((p) => p.id === r.pc)?.name ?? "" : "", tone: r.result === "ok" ? "ok" : r.result === "failed" ? "bad" : "off", word: DRILL[r.result], ms: r.durationMs }))} /></section>}
 
       {ready && (plan.length > 0 || least) && <section className={styles.next}>
-        {plan.length > 0 && <p><b>다음 예정</b>{plan.slice(0, SOON).map((t) => <span key={`${t.job.id} ${t.at}`} title={[nameOf(t.job), pcName(t.job)].filter(Boolean).join(" · ")}><time>{t.state === "running" ? "백업 중" : t.state === "queued" ? "차례 기다림" : hour(t.at)}</time><span>{nameOf(t.job)}</span></span>)}{plan.length > SOON && <small title={plan.slice(SOON).map((t) => `${hour(t.at)} ${nameOf(t.job)}`).join(", ")}>{`외 ${plan.length - SOON}개`}</small>}</p>}
+        {plan.length > 0 && <p><b>다음 예정</b>{plan.slice(0, SOON).map((t) => <span key={`${t.job.id} ${t.at}`} title={[nameOf(t.job), pcName(t.job)].filter(Boolean).join(", ")}><time>{t.state === "running" ? "백업 중" : t.state === "queued" ? "차례 기다림" : hour(t.at)}</time><span>{nameOf(t.job)}</span></span>)}{plan.length > SOON && <small title={plan.slice(SOON).map((t) => `${hour(t.at)} ${nameOf(t.job)}`).join(", ")}>{`외 ${plan.length - SOON}개`}</small>}</p>}
         {least && <p><b>가장 적게 남은 곳</b><span title={least.pc}>{[least.pc, tr(least.name)].filter(Boolean).join(" ")}</span><strong>{bytes(least.free!)}</strong></p>}
       </section>}
       {open === "look" && <Look day={forInput(want)} ways={ways} onClose={() => setOpen(null)} />}
