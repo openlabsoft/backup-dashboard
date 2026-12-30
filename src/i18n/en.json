@@ -2550,6 +2550,7 @@
  "복원 훈련 켜짐": "Restore drill switched on",
  "설정을 마친 뒤 첫 백업 뒤": "after the first backup once everything is set up",
  "자동 시작": "Auto-start",
+ "제거할 훈련 없음": "No drill to remove",
  "자동 복원 훈련 꺼짐": "Automatic restore drills off",
  "찾은 것과 다른 칸 {0}개": "{0} fields differ",
  "{0}칸 변경 완료": "{0} fields updated",

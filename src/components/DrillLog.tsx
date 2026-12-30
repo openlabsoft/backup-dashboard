@@ -152,6 +152,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
   const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && hinders(known)));
   const active = live ? "훈련 중" : waits ? "차례 기다림" : "";
+  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (ready.problem || "훈련할 백업 파일 없음")));
   const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
   // At once. Only when it cannot be, the button says why.
   const start = async () => {
@@ -161,7 +162,10 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
     setBefore(last);
   };
   const press = () => {
-    if (Date.now() - pressed.current < 700) return; // the second half of a double click must not stop what the first one began
+    if (Date.now() - pressed.current < 700) {
+      if (button.current) explain(button.current, active || "진행 중");
+      return; // A second click must not stop a drill that just started.
+    }
     pressed.current = Date.now();
     go(live || waits ? onStop : start);
   };
@@ -181,7 +185,16 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
             cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j), reason: cannot(j) }))}
             onPick={(next) => change(() => { setFile(""); onPick(next); })} />
         </label>
-        <label><small>백업 파일</small><select value={file} onClick={(e) => { if (live || waits || !ready?.files.length) explain(e.currentTarget, live ? "훈련 중" : waits ? "대기 중" : why || ready?.problem || (ready ? "백업 파일 없음" : "확인 중")); }} onChange={(e) => { if (!live && !waits && ready?.files.length) change(() => setFile(e.target.value)); }}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join(" · ")}</option>)}</select></label>
+        <label><small>백업 파일</small><select value={file}
+          onMouseDown={(e) => { if (fileReason) { e.preventDefault(); e.currentTarget.focus(); } }}
+          onClick={(e) => { if (fileReason) explain(e.currentTarget, fileReason); }}
+          onKeyDown={(e) => {
+            if (fileReason && ["Enter", " ", "ArrowDown", "ArrowUp", "Home", "End", "F4"].includes(e.key)) {
+              e.preventDefault();
+              explain(e.currentTarget, fileReason);
+            }
+          }}
+          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join(" · ")}</option>)}</select></label>
         <div><small>저장 위치</small><p>{where || NONE}</p></div>
       </div>
       <div className={styles.body}>
@@ -194,7 +207,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
         </div>
         <div className={styles.press}>
           <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
-          <button type="button" className={styles.tell} {...block(!done && (active || "없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
+          <button type="button" className={styles.tell} {...block(!done && (active || "훈련 기록 · 없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
       <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
@@ -210,6 +223,9 @@ const locations = "저장 위치 · 최종 훈련일";
 function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void> }) {
   const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [said, setSaid] = useState("");
   const remove = () => { setSure(false); setBusy(true); setSaid(""); onRemove().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
+  const active = job.drilling ? "훈련 중" : waits ? "차례 기다림" : "";
+  const nothing = !job.drill && !active && left === undefined;
+  const noRemoval = busy ? "진행 중" : nothing && "제거할 훈련 없음";
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
     <li data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
@@ -234,8 +250,13 @@ function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { 
       <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
       {may("edit") && <span className={styles.acts} onKeyDown={(e) => { if (e.key === "Escape") setSure(false); }}>
         {sure
-          ? <><button key="no" type="button" autoFocus onClick={() => setSure(false)}>취소</button><button key="yes" type="button" className={styles.yes} onClick={(e) => { if (e.detail < 2) remove(); /* not the second half of a double click */ }}>확인</button></>
-          : <><button key="now" type="button" {...block(busy ? "진행 중" : why, busy)} onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button><button key="off" type="button" {...block(busy ? "진행 중" : !(job.drill || job.drilling || waits || left !== undefined) && "자동 복원 훈련 꺼짐", busy)} aria-label={`${nameOf(job)} 복원 훈련 제거`} onClick={() => { setSaid(""); setSure(true); }}>제거</button></>}
+          ? <><button key="no" type="button" autoFocus onClick={() => setSure(false)}>취소</button><button key="yes" type="button" className={styles.yes} {...block(noRemoval, busy)} onClick={(e) => { if (e.detail < 2) remove(); /* not the second half of a double click */ }}>확인</button></>
+          : <>
+            <button key="now" type="button" {...buttonState(busy ? "진행 중" : active || why, busy || active ? "busy" : "unavailable", !busy && !!active)}
+              onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button>
+            <button key="off" type="button" {...buttonState(noRemoval || active, busy || active ? "busy" : "unavailable", !noRemoval)} aria-label={`${nameOf(job)} 복원 훈련 제거`}
+              onClick={() => { setSaid(""); setSure(true); }}>제거</button>
+          </>}
       </span>}
     </li>
   );
@@ -345,7 +366,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const remove = async (job: JobView) => { setRemoved((ids) => [...ids, job.id]); try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
   // Starts one in the list and shows it at the top. When it cannot be, only the button says why.
   const choose = async (job: JobView, button: HTMLElement) => {
-    if (starting.current.has(job.id)) return;
+    if (starting.current.has(job.id)) return explain(button, "진행 중");
     starting.current.add(job.id);
     try {
       if (!job.drilling && !waits.includes(job.id)) {
