@@ -211,11 +211,6 @@
 @media (prefers-reduced-motion: reduce) { [data-open="true"] > div > .more > .plan > div { animation: none; } }
 @keyframes arrive { from { opacity: 0; } }
 .main button[aria-disabled="true"] { opacity: 0.5; }
-/* Blinks until the settings are open. */
-/* The colour lies over the button and only fades in and out: that is work for the graphics card, not for the page. */
-.main .title button.point { position: relative; isolation: isolate; }
-.main .title button.point::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #bd5f00; box-shadow: 0 0 0 4px rgb(189 95 0 / 0.28); opacity: 0; animation: blink 1.3s ease-in-out infinite; }
-@keyframes blink { 50% { opacity: 1; } }
 /* What belongs to the whole page, together like the buttons of a card. */
 .pushed { display: flex; align-items: center; gap: 10px; flex: none; }
 .main .pushed .past { position: relative; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
@@ -256,7 +251,6 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .trash li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .trash .name { flex: 1 1 150px; overflow-wrap: anywhere; }
 .nothing { padding: 26px 0 8px; color: var(--soft); text-align: center; }
-@media (prefers-reduced-motion: reduce) { .main .title button.point::before { animation: none; opacity: 1; } }
 .leaving { overflow: hidden; pointer-events: none; animation: leave 0.65s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
 @keyframes leave {
   0% { height: var(--tall); }
@@ -299,6 +293,14 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
 .main .title button[data-settings]:hover:enabled { background: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
+/* The base theme's primary green stays readable with white text in every theme. */
+.main .title button[data-settings].point { position: relative; isolation: isolate; background: #0c6b5e; color: #fff; }
+.main .title button[data-settings].point:hover:enabled { background: #08574c; }
+@media (prefers-reduced-motion: no-preference) {
+  .main .title button[data-settings] { transition: background-color .3s ease, color .3s ease; }
+  .main .title button.point::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: white; opacity: 0; animation: breathe 2.2s ease-in-out infinite; }
+}
+@keyframes breathe { 50% { opacity: .12; } }
 .main .title .toggle + button[data-settings] { margin-inline-start: 0; }
 /* Where the buttons need a line of their own, the arrow stays at the end of the first one, beside the name. */
 @media (max-width: 520px) {

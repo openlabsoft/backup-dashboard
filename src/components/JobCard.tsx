@@ -74,7 +74,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} {...start} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
-        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
+        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={job.draft ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
         <Arrow open={!short} onTurn={onFold} />
       </div>
       {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
