@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { titleOf } from "@/lib/places";
 import { wordOf } from "@/lib/file-kind";
 import { cloudName } from "@/lib/steps";
-import type { JobView, PcView } from "@/lib/types";
+import type { DepotView, JobView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
 import Arrow from "./Arrow";
 import base from "./Backups.module.css";
@@ -255,10 +255,25 @@ function byStore(rows: TimelineRow[], selected: (spot: Spot, job: JobView) => bo
   return groups;
 }
 
+// Keep the targets still until release. The drop handler checks their current availability.
+function Dock({ targets, over, several }: { targets: () => { id: string; store: DepotView; pc: PcView }[]; over?: string; several: boolean }) {
+  const [items] = useState(() => targets().map(({ id, store, pc }) => ({ id, store, name: several ? pc.name : "" })));
+  return (
+    <div className={styles.dock} data-dock="yes">
+      <b>드래그하여 복사 저장소에 복사 또는 이동</b>
+      <div>{items.length ? items.map(({ id, store, name }) => (
+        <span key={id} data-store={id} data-drop={over === id ? "over" : "yes"}>
+          <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
+        </span>
+      )) : <small>놓을 수 있는 저장소 없음</small>}</div>
+    </div>
+  );
+}
+
 export default function Files({ management, tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again, checked, ships } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
-  const [carried, setCarried] = useState<{ egg: Egg; way: Way | ""; to?: string; there?: string; anchor?: HTMLElement } | null>(null); // is being copied or moved
+  const [carried, setCarried] = useState<{ egg: Egg; way: Way | ""; to?: string; there?: string; anchor?: HTMLElement; dock?: boolean } | null>(null); // is being copied or moved
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
   useEffect(() => {
     if (filtering) return;
@@ -350,6 +365,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
     if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
     return egg.spots.map((s) => cannot(to.pc, s.pc, !!to.store.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || to.store.lacks || (to.group ? "" : "조회 불가");
   };
+  const takersFor = (egg: Egg) => registered.filter(({ id }) => !refuses(egg, id));
   const drags = may("edit") && registered.some(({ store }) => isCopy(store));
   const drag = useDrag(frame, ghost, drags, (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store, node) => {
     const egg = eggOf(id);
@@ -361,7 +377,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
     }
     const target = registered.find((one) => one.id === store)!;
     setPicked("");
-    setCarried({ egg, way: "", to: target.store.id, there: target.pc.id, anchor: node.querySelector("header") ?? node });
+    const dock = !!node.closest("[data-dock]");
+    setCarried({ egg, way: "", to: target.store.id, there: target.pc.id, anchor: node.querySelector("header") ?? node, dock });
   });
   const dragged = drag ? eggOf(drag.id) : undefined;
   const dropOf = (id: string) => (!dragged || !drag ? undefined : refuses(dragged, id) ? "no" : drag.over === id ? "over" : "yes");
@@ -439,10 +456,10 @@ export default function Files({ management, tools, summary, filtering, filterPan
           }) : rows.length > 0 && timeline(rows)}
         {loaded && <div className={styles.below}>{storeGroup(true)}</div>}
       </>}
-      {dragged && drag && createPortal(
-        <div ref={ghost} className={styles.ghost}><OneEgg egg={dragged} wide={52} big />{drag.over && refuses(dragged, drag.over) && <span>{refuses(dragged, drag.over)}</span>}</div>,
-        document.body,
-      )}
+      {((dragged && drag) || carried?.dock) && createPortal(<>
+        {dragged && drag && <div ref={ghost} className={styles.ghost}><OneEgg egg={dragged} wide={52} big />{drag.over && refuses(dragged, drag.over) && <span>{refuses(dragged, drag.over)}</span>}</div>}
+        <Dock targets={() => dragged ? takersFor(dragged) : []} over={drag?.over ?? carried?.anchor?.dataset.store} several={several} />
+      </>, document.body)}
       {carried && <Carry {...carried} live={live.get(carried.egg.job.id)} pc={pcOf?.(carried.egg.job)} onDone={again} onClose={() => setCarried(null)} />}
     </section>
   );
