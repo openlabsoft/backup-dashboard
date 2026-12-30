@@ -6,8 +6,8 @@ import type { JobView, LogEntry, RoomView, S3 } from "@/lib/types";
 // Developer mode: what is only drawn, and nothing else. It lives in this page until it is closed or read again: the program, the disk, the clouds and the real backups never hear of it.
 export const OURS = "virtual-";
 export type Ends = "ok" | "failed" | "mixed"; // how their backups end
-// A disk, or an account in a cloud. rest: what is on it that is no backup.
-export type Disk = { id: string; name: string; cloud?: { s3?: Pick<S3, "kind"> }; total: number; rest: number };
+// A disk, or an account in a cloud. rest: what is on it that is no backup; used: how much was copied there by hand.
+export type Disk = { id: string; name: string; cloud?: { s3?: Pick<S3, "kind"> }; total: number; rest: number; used?: (jobs: JobView[]) => number };
 export type Pc = { id: string; name: string; online: boolean; behind: number; disks: Disk[] }; // behind: by how many versions it is older
 type State = { pcs: Pc[]; jobs: JobView[]; ends: Ends; version: number | null }; // version: of this PC, which the others are told to have too
 
@@ -31,7 +31,7 @@ export const sumOf = (log: LogEntry[]) => log.reduce((n, e) => n + (e.size ?? 0)
 
 export const SAVES = "D:", MAKES = "C:";
 export const diskOf = ({ drive }: JobView) => (drive ? `cloud ${drive.s3?.kind ?? "google"}` : SAVES);
-export const freeOf = (disk: Disk, jobs: JobView[]) => Math.max(0, disk.total - disk.rest - jobs.filter((j) => diskOf(j) === disk.id).reduce((n, j) => n + sumOf(keptOf(j)), 0));
+export const freeOf = (disk: Disk, jobs: JobView[]) => Math.max(0, disk.total - disk.rest - jobs.filter((j) => diskOf(j) === disk.id).reduce((n, j) => n + sumOf(keptOf(j)), 0) - (disk.used?.(jobs) ?? 0));
 
 const SPARE = 1.2; // one can be bigger than the last: the same as in room.ts
 // How much room there is for each on one PC, and what that makes of them. Counted as room.ts does, from the files that are only drawn: when one is deleted, there is more.

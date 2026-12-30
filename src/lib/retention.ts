@@ -1,8 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 
-export type Inventory = { name: string; at: string; last: boolean; stamp: string };
-export type Card = { id: string; name: string; config: string; files: Inventory[]; reason?: string };
-export type Preview = { token: string; cards: { id: string; name: string; reason?: string; keep: Pick<Inventory, "at" | "name">[]; remove: Pick<Inventory, "at" | "name">[] }[] };
+// place, store: only of what lies in a copy store: the folder there, and what the store is called. Each copy store of a card is counted by itself.
+export type Inventory = { name: string; at: string; last: boolean; stamp: string; place?: string };
+export type Card = { id: string; name: string; store?: string; config: string; files: Inventory[]; reason?: string };
+type Shown = Pick<Inventory, "at" | "name" | "place">;
+// where: said again, for a page that asks a version which does not know of it.
+export type Preview = { token: string; where?: string; cards: { id: string; name: string; store?: string; reason?: string; keep: Shown[]; remove: Shown[] }[] };
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const changed = "백업이나 선택 범위가 변경됨. 다시 미리보기 필요";
 
@@ -16,8 +19,8 @@ export function scope(n: unknown, ids: unknown, actual: string[]) {
 export function plan(card: Card, n: number) {
   const files = card.files.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (new Set(files.map((f) => f.name)).size !== files.length || files.some((f, i) => !Number.isFinite(Date.parse(f.at)) || (i && Date.parse(f.at) === Date.parse(files[i - 1].at)))) throw new Error(changed);
-  const visible = ({ name, at }: Inventory) => ({ name, at });
-  return { id: card.id, name: card.name, reason: card.reason,
+  const visible = ({ name, at, place }: Inventory): Shown => ({ name, at, ...(place && { place }) });
+  return { id: card.id, name: card.name, ...(card.store && { store: card.store }), reason: card.reason,
     keep: files.filter((f, i) => i < n || f.last || card.reason).map(visible),
     remove: files.filter((f, i) => i >= n && !f.last && !card.reason).map(visible) };
 }
@@ -37,7 +40,7 @@ export function confirmPlan(actor: string, cards: Card[], n: number, token: unkn
   const ticket = tickets.get(token);
   tickets.delete(token);
   if (!ticket || ticket.expires <= Date.now() || ticket.key !== digest([actor, cards, n])) throw new Error(changed);
-  return cards.flatMap((card) => plan(card, n).remove.map(({ name }) => ({ job: card.id, name })));
+  return cards.flatMap((card) => plan(card, n).remove.map(({ name, place }) => ({ job: card.id, name, ...(place && { place }) })));
 }
 
 export function verifyRemaining(expected: Card, actual: Card, n: number, name: string) {

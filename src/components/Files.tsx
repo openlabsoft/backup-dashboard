@@ -26,13 +26,13 @@ import { at as via, may, opens, systemOf } from "./me";
 import Popup from "./Popup";
 import Retention from "./Retention";
 import { TIME } from "./slide";
-import Steady from "./Steady";
+import ShelfTurn from "./ShelfTurn";
 
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
 type View = (typeof VIEWS)[number][0];
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
-const EACH = 50, BUTTON = 74; // px, the same as in the styles
+const EACH = 50; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
 const KIND = Object.fromEntries(FILE_KINDS) as Record<FileKind, string>;
 const PERIODS: [string, string, (days: number) => boolean][] = [["", "전체 기간", () => true], ["7", "최근 7일", (d) => d <= 7], ["30", "최근 30일", (d) => d <= 30], ["old", `${OLD}일 지남`, (d) => d > OLD]];
@@ -164,8 +164,8 @@ const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc
     <li className={styles.shelf}>
       <div className={styles.first}>
         <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(eggs.length)}개`}</b><span>{bytes(sumOf(eggs))}</span></p></div>
+        {more > 0 && <div className={styles.end}><ShelfTurn open={open} onTurn={() => onOpen(rowId)} /><small aria-hidden={open}>{`+${n(more)}개`}</small></div>}
         {board(eggs.slice(0, line))}
-        {more > 0 && <button type="button" className={styles.more} aria-expanded={open} aria-label={open ? "접기" : `${n(more)}개 더 보기`} onClick={() => onOpen(rowId)}><Steady of={[`+${n(more)}개`, "접기"]} now={open ? "접기" : `+${n(more)}개`} /></button>}
       </div>
       <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
       {selected && <div className={shell.eggs} style={{ display: "contents" }}>
@@ -185,8 +185,8 @@ function useLine() {
   useEffect(() => {
     const at = frame.current!;
     const seen = new ResizeObserver(() => {
-      const board = parseFloat(getComputedStyle(at).getPropertyValue("--shelf-name")) || 0;
-      const width = at.clientWidth - 36 - board - BUTTON;
+      const look = getComputedStyle(at), px = (name: string) => parseFloat(look.getPropertyValue(name)) || 0, board = px("--shelf-name");
+      const width = at.clientWidth - 36 - board - px("--shelf-end");
       setLine(Math.max(LEAST, Math.min(LINE, Math.floor(width / EACH))));
       // The board has 8px of padding. On phones the narrower shelf margins already cover it.
       setStoreLine(Math.max(1, Math.min(LINE, Math.floor((width - (board ? 8 : 0)) / EACH))));

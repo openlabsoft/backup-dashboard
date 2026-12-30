@@ -12,7 +12,7 @@ import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { machine } from "./machine";
 import { readDest } from "./marker";
-import { only, type Place, placesOf, storeSub } from "./places";
+import { only, type Place, placesOf, STORE_PLACE, storeSub } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
 import { type Card, confirmPlan, digest, plan, preview, scope, verifyRemaining } from "./retention";
@@ -21,7 +21,7 @@ import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
 import { GONE, MIRROR } from "./sync";
 import type { More } from "./records";
-import type { Act, Job, JobType, LogEntry, RoomView, S3 } from "./types";
+import type { Act, Job, JobType, LogEntry, RoomView, S3, StoreView } from "./types";
 import { driveFolderId } from "./validate";
 
 // How much room the backups take, and the deleting of old ones. Only what this program made is looked at one by one: of everything else only the sum is told, never a name.
@@ -40,7 +40,7 @@ export type OtherView = { what: "temp" | "drill"; job: string; spot: string; at:
 export type KeptView = { depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; drill?: "ok" | "failed" | "skipped"; no?: string };
 type State = "ok" | "other" | "unknown" | "looks";
 export type DisksView = { checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: FileView[]; others: OtherView[] };
-export type Row = { job: string; name: string; bytes: number; state: "waits" | "ok" | "not" | "gone" | "failed"; why?: string };
+export type Row = { job: string; name: string; place?: string; bytes: number; state: "waits" | "ok" | "not" | "gone" | "failed"; why?: string };
 export type TaskView = { id: string; kind: "check" | "clean"; over: boolean; rows: Row[] };
 
 // ---- What is there ----
@@ -110,7 +110,7 @@ async function inCloud(job: Job, place: string, one: boolean, log: LogEntry[], s
 const sent = (b: Backup) => Object.values(b.files).reduce((n, [bytes]) => n + bytes, 0);
 
 // Copies that were made by hand, in a folder that is called after the backup. There is no list of them there: only what has the name of a backup from the log is looked at, and only what was there when the copying ended is ours.
-export const STORE = "store ";
+export const STORE = STORE_PLACE;
 async function inStore(job: Job, dest: string, names: string[], log: LogEntry[], ends: number[], unavailable?: () => void): Promise<{ dir: string; kept: Kept[] }[]> {
   if (!(await isFolder(diskOf(dest)))) throw new Error("저장할 위치를 열 수 없음");
   const one = placesOf(job).length === 1, known = new Map(log.toReversed().flatMap((e) => (e.ok ? [fileOf(e.message), ...Object.values(e.names ?? {})].flatMap((name) => (name ? [[name, e] as const] : [])) : [])));
@@ -119,10 +119,10 @@ async function inStore(job: Job, dest: string, names: string[], log: LogEntry[],
     for (const name of await fs.readdir(dir).catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") unavailable?.(); return []; })) {
       const entry = known.get(name);
       if (!entry) continue;
-      const at = path.join(dir, name), stat = await fs.lstat(at), told = one ? entry.size : undefined, key = `${at}|${stat.birthtimeMs}`;
+      const at = path.join(dir, name), stat = await fs.lstat(at), stamp = [stat.dev, stat.ino, stat.ctimeMs, stat.size].join(" "), told = one ? entry.size : undefined, key = `${at}|${stat.birthtimeMs}`;
       const end = ends.findLast((t) => t >= stat.birthtimeMs - LATER); // the newest comes first
-      if (stat.isDirectory()) kept.push({ name, bytes: told ?? measure(key, () => folderSize(at)), ...(end && { key, look: () => untouched(at, end, told) }) });
-      else if (stat.isFile()) kept.push({ name, bytes: stat.size, ...(end && { whole: stat.ctimeMs <= end + LATER && (told === undefined || stat.size === told) }) });
+      if (stat.isDirectory()) kept.push({ name, stamp, bytes: told ?? measure(key, () => folderSize(at)), ...(end && { key, look: () => untouched(at, end, told) }) });
+      else if (stat.isFile()) kept.push({ name, stamp, bytes: stat.size, ...(end && { whole: stat.ctimeMs <= end + LATER && (told === undefined || stat.size === told) }) });
     }
     return { dir, kept };
   }));
@@ -466,7 +466,7 @@ export function clean(id: string) {
   });
 }
 
-// A retention preview never uses the display cache or copy stores. Account for every stored
+// A retention preview never uses the display cache. The copy stores have one of their own, see below. Account for every stored
 // snapshot exactly once before trusting the order, including names specific to a destination.
 async function inventory(job: Job, locked = false): Promise<Card> {
   const card = { id: job.id, name: job.name, config: digest([job.type, job.source, job.method, placesOf(job)]) };
@@ -506,18 +506,50 @@ async function inventory(job: Job, locked = false): Promise<Card> {
   }
 }
 
+// The same of one copy store of a card: only what lies there, and nothing of it is counted for the places of the backup.
+async function copied(job: Job, store: StoreView, locked = false): Promise<Card> {
+  const depot = (await read()).depots?.find((d) => d.id === store.depot?.id); // called as it is called everywhere, when it has a name
+  const card = { id: job.id, name: job.name, store: depot?.name || store.title, config: digest([store.id, store.dest, storeSub(job, store)]) };
+  try {
+    notCopying(job.id);
+    if (!locked && shared.active.has(job.id)) throw new Error("busy");
+    const log = await readHistory(job.id), past = pastOf(job, await readActs()), missed: true[] = [];
+    const found = await inStore(job, store.dest, [storeSub(job, store), ...past.names], log, past.ends, () => missed.push(true));
+    if (missed.length) throw new Error("not read");
+    const files = found.flatMap(({ dir, kept }) => kept.map((k) => {
+      if (!k.stamp || k.whole === false || (k.whole === undefined && !k.look)) throw new Error("not as it was copied");
+      const at = log.findLast((e) => e.ok && [fileOf(e.message), ...Object.values(e.names ?? {})].includes(k.name))!.at;
+      return { name: k.name, at, last: false, stamp: k.stamp, place: `${STORE}${store.id} ${path.basename(dir)}` };
+    })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    const result = { ...card, files: files.map((f, i) => ({ ...f, last: !i })) }; // the newest one there always stays
+    plan(result, 1); // reject ambiguous creation times
+    return result;
+  } catch {
+    return { ...card, files: [], reason: "저장소나 백업 파일 확인 불가. 정리 제외" };
+  }
+}
+
+// `where`: "copies" for the copy stores alone, else the places of the backups alone.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
   const jobs = (await read()).jobs.filter((j) => !j.draft);
   const n = scope(body.n, body.ids, jobs.map((j) => j.id));
-  const cards = await Promise.all(jobs.map((job) => inventory(job)));
-  if (!apply) return preview(actor(), cards, n);
+  const cards = body.where === "copies"
+    ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store))))).filter((c) => c.files.length || c.reason)
+    : await Promise.all(jobs.map((job) => inventory(job)));
+  if (!apply) return { ...preview(actor(), cards, n), where: body.where === "copies" ? "copies" : "main" };
   const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed);
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
-  const stopped = new Set<string>();
+  const stopped = new Set<Card>();
   return begin("clean", targets.map((t): Row => ({ ...t, bytes: 0, state: "waits" })), async (row) => {
-    const card = cards.find((c) => c.id === row.job)!;
-    if (stopped.has(row.job)) throw new Error("앞선 삭제 실패로 정리 중단");
+    const { place } = row, card = cards.find((c) => c.id === row.job && c.files.some((f) => f.name === row.name && f.place === place))!;
+    if (stopped.has(card)) throw new Error("앞선 삭제 실패로 정리 중단");
     try {
+      if (place) {
+        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => verifyRemaining(card, await copied(job, store, true), n, row.name));
+        card.files = card.files.filter((f) => f.name !== row.name);
+        row.state = "gone";
+        return;
+      }
       const { entry, bytes } = await look(row.job, row.name);
       await removeFile(row.job, entry, row.name, async (job) => {
         verifyRemaining(card, await inventory(job, true), n, row.name);
@@ -526,7 +558,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
       row.bytes = bytes;
       row.state = "gone";
     } catch (error) {
-      stopped.add(row.job);
+      stopped.add(card);
       throw error;
     }
   });
@@ -568,13 +600,14 @@ async function dropAt(id: string, at: string, name: string, every: boolean): Pro
 }
 
 // What was copied to a copy store. remove-file.ts knows only the places of a backup.
-async function dropCopy(id: string, at: string, name: string): Promise<number> {
+async function dropCopy(id: string, at: string, name: string, before?: (job: Job, store: StoreView) => Promise<void>): Promise<number> {
   const { jobs } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(job?.stores).find((s) => at.startsWith(`${STORE}${s.id} `));
   if (!job || !store) throw new Error("없는 백업 파일");
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // nothing is copied there meanwhile
   try {
+    await before?.(job, store);
     const log = await readHistory(id), past = pastOf(job, await readActs());
     const its = (await inStore(job, store.dest, [storeSub(job, store), ...past.names], log, past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
     if (!one) throw new Error("없는 백업 파일");

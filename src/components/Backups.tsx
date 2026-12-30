@@ -67,9 +67,9 @@ const saved = <T,>(key: string, read: (text: string) => T, or: T): T => { try { 
 const keep = (key: string, text: string) => { try { localStorage.setItem(key, text); } catch { /* until the page closes */ } };
 
 export default function Backups() {
-  const { pcs: real, jobs: known, depots, acts, trash, notify, waiting, problem } = useLive();
+  const { pcs: real, jobs: known, depots: stores, acts, trash, notify, waiting, problem } = useLive();
   const dev = useDev();
-  const { list, jobs } = useWith(real.list, known);
+  const { list, jobs, depots } = useWith(real.list, known, stores);
   const pcs = { ...real, list };
   const [error, setError] = useState("");
   // What could not be reached for a moment is told for a moment: the page connects again by itself.

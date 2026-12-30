@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import type { Rec } from "@/lib/records";
 import { cloudName, fileOf, stepEntry, steps, stepText } from "@/lib/steps";
-import type { JobType, JobView, LogEntry, PcView, StepId } from "@/lib/types";
+import type { DepotView, JobType, JobView, LogEntry, PcView, StepId } from "@/lib/types";
 import { disksAnswer, removeFile, stopTasks } from "./pretend-disks";
 import { drillsAnswer, drillsOn, drillTick, forgetDrill, forgetDrills, HOME, stopDrill } from "./pretend-drills";
 import { build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
+import { bring, depotsOf, forgetStores, stopBringing, storesAnswer } from "./pretend-stores";
 import { between, change, type Ends, isBusy, keepLog, logs, now, OURS, set, useVirtual, withRooms } from "./pretend-state";
 
 // Developer mode: PCs, backup cards, disks and drills that are only drawn, and what becomes of them while the page is open. See pretend-state.ts for where they live.
@@ -24,7 +25,7 @@ export const setEnds = (ends: Ends) => set({ ends });
 export const connect = (online: boolean, id?: string) => set({ pcs: now.pcs.map((p) => (id === undefined || p.id === id ? { ...p, online } : p)) }); // without an id: all of them
 const isOff = (pc?: string) => now.pcs.some((p) => p.id === pc && !p.online);
 export const runAll = () => { for (const j of now.jobs) if (!isOff(j.pc)) run(j.id, false); };
-export const clear = () => { clearInterval(timer); timer = undefined; plan.clear(); logs.clear(); stopTasks(); forgetDrills(); startOver(); if (now.jobs.length || now.pcs.length) set({ pcs: [], jobs: [] }); };
+export const clear = () => { clearInterval(timer); timer = undefined; plan.clear(); logs.clear(); forgetStores(); stopTasks(); forgetDrills(); startOver(); if (now.jobs.length || now.pcs.length) set({ pcs: [], jobs: [] }); };
 export const make = (scene: Scene) => { clear(); build(scene); };
 
 function run(id: string, trial: boolean) {
@@ -89,6 +90,9 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
   if (what === "/log") return { log: logs.get(id) ?? [] };
   if (what === "/run" || what === "/try") run(id, what === "/try");
   else if (what === "/cancel") change(id, job.status === "queued" ? { status: logs.get(id)?.[0]?.ok === false ? "failed" : "ok", cancel: null, trying: false } : { cancel: "going" });
+  else if (what === "/copies" && method === "GET") return storesAnswer(job);
+  else if (what === "/copies") { const { names, store } = body as { names: string[]; store: string }; bring(job, names, store); }
+  else if (what === "/copies/stop") stopBringing(id);
   else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name);
   else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
   else if (!what && method === "PUT") {
@@ -145,17 +149,19 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
 }
 
 // The PCs and cards of the page with those that are only drawn behind them.
-export function useWith(pcs: PcView[], jobs: JobView[] | null): { list: PcView[]; jobs: JobView[] | null } {
+type Told = Record<string, DepotView[]>; // the stores of each PC
+export function useWith(pcs: PcView[], jobs: JobView[] | null, depots: Told): { list: PcView[]; jobs: JobView[] | null; depots: Told } {
   const more = useVirtual();
   return useMemo(() => {
-    if (!jobs || (!more.jobs.length && !more.pcs.length)) return { list: pcs, jobs };
+    if (!jobs || (!more.jobs.length && !more.pcs.length)) return { list: pcs, jobs, depots };
     const on = more.pcs.map((pc) => ({ pc, own: withRooms(pc, more.jobs.filter((j) => j.pc === pc.id)) }));
     return {
+      depots: { ...depots, ...Object.fromEntries(on.map(({ pc, own }) => [pc.id, depotsOf(pc, own)])) },
       jobs: [...jobs, ...more.jobs.filter((j) => !j.pc), ...on.flatMap(({ own }) => own)],
       list: [...pcs, ...on.map(({ pc: { id, name, online, behind }, own }): PcView => {
         const bad = own.filter((j) => ["failed", "disconnected", "space"].includes(j.status)).length, { version } = more;;
         return { id, name, online, system: "windows", version: version && Math.max(1, version - behind), count: own.length, ok: own.filter((j) => j.status === "ok").length, bad, busy: own.filter(isBusy).length, next: own.map((j) => j.next).filter((n) => n !== null).sort()[0] ?? null };
       })],
     };
-  }, [pcs, jobs, more]);
+  }, [pcs, jobs, depots, more]);
 }

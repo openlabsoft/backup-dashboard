@@ -1,34 +1,82 @@
 import { useState } from "react";
-import type { TaskView } from "@/lib/disks";
+import type { Row, TaskView } from "@/lib/disks";
 import type { Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
+import { language } from "@/i18n";
 import { ask } from "./ask";
-import styles from "./Files.module.css";
+import base from "./Backups.module.css";
+import Fold from "./Fold";
 import { time } from "./format";
+import Icon, { Sign } from "./Icon";
 import { at, may } from "./me";
 import Popup from "./Popup";
 import { OURS } from "./pretend-state";
+import styles from "./Retention.module.css";
+import ShelfTurn from "./ShelfTurn";
+import Steady from "./Steady";
 
+// Keeps the newest files of every card and deletes the rest: of the places of the backups and of the copy stores, each by itself.
+type Where = "main" | "copies";
+type Card = Preview["cards"][number];
 type Review = { pc: PcView; ids: string[]; preview?: Preview; error?: string; task?: TaskView };
+const NONE = "\u00a0", MOST = 999;
 const count = (r: Review) => r.preview?.cards.reduce((sum, card) => sum + card.remove.length, 0) ?? 0;
 const label = (pc: PcView) => pc.name || "이 PC";
+const n = (many: number) => many.toLocaleString(language);
+const keyOf = (pc: PcView, card: Card) => JSON.stringify([pc.id, card.id, card.store]);
 
-export default function Retention({ list, jobs, again }: { list: PcView[]; jobs: JobView[]; again: () => void }) {
+function Count({ value, name, disabled, onChange }: { value: string; name: string; disabled: boolean; onChange: (value: string) => void }) {
+  const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(MOST, next))));
+  return (
+    <span className={styles.count} data-off={disabled || undefined}>
+      <button type="button" aria-label="하나 적게" disabled={disabled || now <= 1} onClick={() => to(now - 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+      <input type="text" inputMode="numeric" maxLength={3} aria-label={name} value={value} disabled={disabled} onFocus={(e) => e.target.select()} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} onBlur={() => to(now)}
+        onKeyDown={(e) => { const step = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0; if (step) { e.preventDefault(); to(now + step); } }} />
+      <button type="button" aria-label="하나 많게" disabled={disabled || now >= MOST} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+    </span>
+  );
+}
+
+function CardLine({ card, job, pc, rows, open, onTurn }: { card: Card; job?: JobView; pc?: string; rows?: Row[]; open: boolean; onTurn: () => void }) {
+  const files = [...card.keep.map((f) => ({ ...f, goes: false })), ...card.remove.map((f) => ({ ...f, goes: true }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const rowOf = (f: (typeof files)[number]) => rows?.find((r) => r.job === card.id && r.name === f.name && r.place === f.place);
+  const bad = card.remove.map((f) => rowOf({ ...f, goes: true })).find((r) => r?.state === "failed");
+  return (
+    <li data-kind={job?.type}>
+      <header>
+        <i>{job && <Icon type={job.type} />}</i>
+        <div><b title={card.name}>{card.name}</b>{(card.store || pc) && <small>{[card.store, pc].filter(Boolean).join(" · ")}</small>}</div>
+        {card.reason ? <em title={card.reason}>{card.reason}</em> : <p><span>{`보관 ${n(card.keep.length)}`}</span><span data-goes={card.remove.length > 0 || undefined}>{`삭제 ${n(card.remove.length)}`}</span></p>}
+        {files.length > 0 ? <ShelfTurn open={open} onTurn={onTurn} /> : <s />}
+      </header>
+      {bad && <p role="alert">{bad.why}</p>}
+      <Fold open={open} lazy><ol>{files.map((f) => { const state = rowOf(f)?.state; return <li key={`${f.place} ${f.name}`} data-goes={f.goes || undefined}><em>{!f.goes ? "보관" : state === "gone" ? "삭제됨" : state === "failed" ? "실패" : "삭제"}</em><span>{time(f.at)}</span><b title={f.name}>{f.name}</b></li>; })}</ol></Fold>
+    </li>
+  );
+}
+
+function Side({ where, list, jobs, again }: { where: Where; list: PcView[]; jobs: JobView[]; again: () => void }) {
   const [value, setValue] = useState("1"), [reviews, setReviews] = useState<Review[]>([]);
   const [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false), [used, setUsed] = useState(false);
-  const n = Number(value), valid = /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(n);
-  const total = reviews.reduce((sum, r) => sum + count(r), 0);
-  const blocked = !may("delete") ? "삭제 권한 필요" : [...list, ...jobs].some((one) => one.id.startsWith(OURS)) ? "가상 PC나 가상 백업이 포함되어 정리 불가" : "";
+  const [open, setOpen] = useState<string[]>([]);
+  const copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
+  const keep = Number(value), valid = Number.isSafeInteger(keep) && keep >= 1 && keep <= MOST;
+  const total = used ? 0 : reviews.reduce((sum, r) => sum + count(r), 0);
+  const lacks = may("delete") ? "" : "삭제 권한 없음";
   const inspect = async () => {
     setBusy(true);
     setUsed(false);
     setReviews([]);
+    setOpen([]);
     const next = await Promise.all(list.map(async (pc): Promise<Review> => {
-      const ids = jobs.filter((j) => (j.pc ?? "") === pc.id && !j.draft).map((j) => j.id);
-      if (!pc.online) return { pc, ids, error: "연결 안 됨" };
+      // What is only drawn on a real PC is unknown there.
+      const ids = jobs.filter((j) => (j.pc ?? "") === pc.id && !j.draft && (pc.id.startsWith(OURS) || !j.id.startsWith(OURS))).map((j) => j.id);
+      if (!pc.online) return { pc, ids, error: "연결 끊김" };
       try {
-        const preview = await ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ids, n });
+        const preview = await ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ids, n: keep, where });
         if (!preview?.token || !Array.isArray(preview.cards)) throw new Error("처리 실패");
+        // An older version knows only the places of the backups, and would delete there.
+        if (copies && preview.where !== where) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
         return { pc, ids, preview };
       } catch (e) { return { pc, ids, error: (e as Error).message }; }
     }));
@@ -37,16 +85,17 @@ export default function Retention({ list, jobs, again }: { list: PcView[]; jobs:
   };
   const apply = async () => {
     setConfirm(false);
-    if (blocked || busy || used || !valid || !total) return;
+    if (lacks || busy || used || !valid || !total) return;
     setBusy(true);
     setUsed(true);
     await Promise.all(reviews.map(async (r) => {
       if (!count(r)) return;
       const report = (result: Partial<Review>) => setReviews((all) => all.map((one) => one.pc.id === r.pc.id ? { ...one, ...result } : one));
       try {
-        let task = await ask<TaskView>(at(r.pc.id, "/api/disks/retention/apply"), "POST", { ids: r.ids, n, token: r.preview!.token, confirmed: true });
+        let task = await ask<TaskView>(at(r.pc.id, "/api/disks/retention/apply"), "POST", { ids: r.ids, n: keep, where, token: r.preview!.token, confirmed: true });
         while (!task.over) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+          report({ task });
+          await new Promise((resolve) => setTimeout(resolve, 700));
           task = await ask<TaskView>(at(r.pc.id, "/api/disks/task/" + task.id));
         }
         report({ task });
@@ -55,40 +104,43 @@ export default function Retention({ list, jobs, again }: { list: PcView[]; jobs:
     again();
     setBusy(false);
   };
+  const rows = reviews.flatMap((r) => r.task?.rows ?? []), gone = rows.filter((r) => r.state === "gone").length, failed = rows.filter((r) => r.state === "failed").length;
+  const cards = reviews.flatMap((r) => (r.preview?.cards ?? []).map((card) => ({ pc: r.pc, card, rows: r.task?.rows })));
+  const errors = reviews.filter((r) => r.error);
+  const said = lacks || (!valid ? "1 이상의 수 필요" : busy ? (used ? `삭제 중 ${n(gone)}개` : "확인 중") : used ? [`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · ") : !reviews.length ? "" : total ? `삭제 대상 ${n(total)}개` : cards.length ? "삭제 대상 없음" : errors.length ? "" : "백업 파일 없음");
+  return (
+    <article className={styles.side} aria-label={title}>
+      <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
+      <div className={styles.set}>
+        <p>카드마다 최신<Count value={value} name={`${title} 보관 개수`} disabled={busy || !!lacks} onChange={(next) => { setReviews([]); setUsed(false); setValue(next); }} />개만 보관</p>
+        <p className={styles.said} role="status" data-bad={!!lacks || !valid || (used && failed > 0) || undefined}>{said || NONE}</p>
+        <button type="button" disabled={busy || !valid || !list.length || !!lacks} onClick={inspect}>미리보기</button>
+        <button type="button" className={styles.drop} disabled={!total || busy} onClick={() => setConfirm(true)}><Sign of="remove" /><Steady of={["나머지 모두 삭제", "삭제 중"]} now={busy && used ? "삭제 중" : "나머지 모두 삭제"} /></button>
+      </div>
+      {errors.map((r) => <p key={r.pc.id} className={styles.wrong} role="alert">{list.length > 1 ? `${label(r.pc)}: ${r.error}` : r.error}</p>)}
+      <Fold open={cards.length > 0} lazy>
+        <ul className={styles.cards}>{cards.map(({ pc, card, rows }) => {
+          const key = keyOf(pc, card);
+          return <CardLine key={key} card={card} rows={rows} pc={list.length > 1 ? label(pc) : undefined} job={jobs.find((j) => j.id === card.id && (j.pc ?? "") === pc.id)} open={open.includes(key)} onTurn={() => setOpen((all) => (all.includes(key) ? all.filter((one) => one !== key) : [...all, key]))} />;
+        })}</ul>
+      </Fold>
+      {confirm && <Popup kept title={`${title} 백업 파일 삭제 확인`} sign="remove" danger onClose={() => setConfirm(false)}>
+        <div className={styles.confirm}>
+          <b>{`백업 파일 ${n(total)}개 영구 삭제. 되돌릴 수 없음`}</b>
+          <p>{copies ? "복사 저장소의 파일만 삭제. 백업 저장소의 파일은 유지" : "백업 저장소의 파일만 삭제. 복사 저장소의 파일은 유지"}</p>
+          <ul>{reviews.filter(count).map((r) => <li key={r.pc.id}><Sign of="pc" /><span>{label(r.pc)}</span><b>{`${n(count(r))}개`}</b></li>)}</ul>
+          <footer><button type="button" onClick={() => setConfirm(false)}>취소</button><button type="button" className={base.danger} onClick={apply}>영구 삭제</button></footer>
+        </div>
+      </Popup>}
+    </article>
+  );
+}
+
+export default function Retention(props: { list: PcView[]; jobs: JobView[]; again: () => void }) {
   return (
     <section className={styles.manage} aria-label="파일 관리">
-      <h3>파일 관리</h3>
-      <p>선택한 PC의 카드마다 최신 파일을 남깁니다. 검색·저장 위치·기간과 관계없이 모든 백업 위치에 적용합니다. 복사 저장소와 위치별 마지막 성공 백업은 보존합니다.</p>
-      {blocked ? <p role="alert">{blocked}</p> : <>
-        <div>
-          <label>카드마다 최신 <input type="text" inputMode="numeric" aria-label="보관할 파일 수" aria-invalid={!valid} value={value} disabled={busy} onChange={(e) => { setReviews([]); setValue(e.target.value); }} />개 보관</label>
-          <button type="button" disabled={busy || !valid || !list.length} onClick={inspect}>미리보기</button>
-          {!valid && <span role="alert">1 이상의 정수 입력 필요</span>}
-          {busy && <span role="status">{used ? "삭제 중" : "확인 중"}</span>}
-        </div>
-        {reviews.map(({ pc, preview, error, task }) => (
-          <article key={pc.id}>
-            <b>{label(pc)}</b>{pc.id && <small> · {pc.id}</small>}
-            {error && <p role="alert">{error}</p>}
-            {task && <p role="status">{`삭제 완료 ${task.rows.filter((r) => r.state === "gone").length}개`}</p>}
-            {task?.rows.filter((r) => r.state === "failed").map((r) => <p role="alert" key={JSON.stringify([r.job, r.name])}>{preview?.cards.find((c) => c.id === r.job)?.name} · {r.name} · {r.why}</p>)}
-            {!used && !error && !preview?.cards.length && <p>백업 파일 없음</p>}
-            {!used && preview?.cards.map((card) => <details key={card.id} open={!!card.remove.length}>
-              <summary>{card.name} · {card.reason ?? `보관 ${card.keep.length}개 · 삭제 대상 ${card.remove.length}개`}</summary>
-              <small>{card.id}</small>
-              {[...card.keep, ...card.remove].map((f) => <p key={f.name} data-remove={card.remove.includes(f) || undefined}>{card.remove.includes(f) ? "삭제 대상" : "보관"} · {time(f.at)} · {f.name}</p>)}
-            </details>)}
-          </article>
-        ))}
-        {!!reviews.length && !used && <button type="button" disabled={!total || busy} onClick={() => setConfirm(true)}>{`삭제 대상 ${total}개 확인`}</button>}
-        {confirm && <Popup kept title="백업 파일 삭제 확인" sign="remove" danger onClose={() => setConfirm(false)}>
-          <div className={styles.confirm}>
-            {reviews.filter(count).map((r) => <p key={r.pc.id}>{label(r.pc)} · {`${count(r)}개`}</p>)}
-            <b>{`미리 본 파일 ${total}개를 영구 삭제합니다. 되돌릴 수 없습니다.`}</b>
-            <footer><button type="button" onClick={() => setConfirm(false)}>취소</button><button type="button" onClick={apply}>영구 삭제</button></footer>
-          </div>
-        </Popup>}
-      </>}
+      <Side where="main" {...props} />
+      <Side where="copies" {...props} />
     </section>
   );
 }

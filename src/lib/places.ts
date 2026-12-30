@@ -2,6 +2,7 @@ import type { Depot, Drive, In, Job, Store } from "./types";
 
 // A backup can go to several places. The first one is in the job itself, the others are in `more`. Nothing here may need Node.
 export const FIRST_PLACE = "first";
+export const STORE_PLACE = "store "; // before the id of a copy store, where something lies in one
 export type Place = { id: string; dest: string; drive?: Drive; depot?: In };
 type Placed = Pick<Job, "dest" | "drive" | "depot" | "more"> & Partial<Pick<Job, "called">>;
 

@@ -3,6 +3,7 @@ import { cloudName, stepEntry, steps } from "@/lib/steps";
 import type { Drive, JobType, JobView, LogEntry, StepId } from "@/lib/types";
 import { TYPE_NAME } from "./kinds";
 import { pastDrills } from "./pretend-drills";
+import { COPIES, copiesOf, fill, linksOf } from "./pretend-stores";
 import { between, type Disk, diskOf, type Ends, isLost, keepLog, keptOf, logs, lostText, MAKES, now, one, OURS, type Pc, SAVES, set, sumOf } from "./pretend-state";
 
 // What is made at once in developer mode: PCs and cards with all they did so far.
@@ -46,7 +47,7 @@ export function card(type: JobType, pc: string, { runs, keep, ends, size: [least
   const n = ++made, time = `${no2((n * 7) % 24)}:${n % 2 ? "30" : "00"}`, whole = Math.round(between(least, most));
   const held = Object.hasOwn(HELD, type) || type === "forgejo" || type === "gitlab";
   const job: JobView = {
-    id: `${OURS}${n}`, pc: pc || undefined, type, name: `가상 ${TYPE_NAME[type]} ${n}`, source: held ? "" : "/virtual", address: "", program: "", dest: drive ? "" : pc ? `${SAVES}\\virtual\\backup` : "/virtual/backup", tempDir: pc ? `${MAKES}\\virtual\\temp` : "/virtual/temp", ...(drive && { drive }), ...(held && { via: "docker", container: "virtual" }),
+    id: `${OURS}${n}`, pc: pc || undefined, type, name: `가상 ${TYPE_NAME[type]} ${n}`, ...(pc && linksOf(pc, `가상 ${TYPE_NAME[type]} ${n}`, drive)), source: held ? "" : "/virtual", address: "", program: "", dest: drive ? "" : pc ? `${SAVES}\\virtual\\backup` : "/virtual/backup", tempDir: pc ? `${MAKES}\\virtual\\temp` : "/virtual/temp", ...(drive && { drive }), ...(held && { via: "docker", container: "virtual" }),
     prefix: `virtual-${type}`, time, days: 1, keep, retryMinutes: 30, enabled: true,
     status: "ok", detail: "", calm: null, next: next(time), lastSuccess: null, count: 0, size: whole, durationMs: null,
     progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, drilled: null, drilling: null, rooms: {}, log: [],
@@ -59,7 +60,9 @@ export function card(type: JobType, pc: string, { runs, keep, ends, size: [least
     const fails = ends !== "ok" && (i ? (n * 3 + i) % 11 === 0 : ends === "failed" || n % 4 === 0), size = Math.round(whole * Math.max(0.4, 1 - i * 0.0015) * between(0.99, 1.01)), { step, message } = failure(job);
     return fails ? { ok: false, at: at.toISOString(), message, durationMs: Math.round(between(4e3, 9e4)), ...stepEntry(list, step) } : { ok: true, at: at.toISOString(), message: good(job, at), durationMs: Math.round(size / 6e4 + between(4e3, 2e4)), size };
   });
-  return { ...job, ...told(job, log) };
+  const its = { ...job, ...told(job, log) };
+  if (pc) fill(its, n);
+  return its;
 }
 
 // What its card says after all that is in the log.
@@ -75,7 +78,8 @@ function told(job: JobView, log: LogEntry[]): Partial<JobView> {
 // The next size a disk is sold in that has room for these and for what comes.
 const roomFor = (bytes: number) => { let total = TB; while (total * 0.7 < bytes) total *= 2; return total; };
 const disk = (id: string, total: number, rest: number, cloud?: Disk["cloud"]): Disk => ({ id, name: cloud ? cloudName(cloud) : id, total, rest, ...(cloud && { cloud }) });
-export const newPc = (): Pc => ({ id: `${OURS}pc-${++madePcs}`, name: `가상 PC ${madePcs}`, online: true, behind: 0, disks: [disk(MAKES, TB, 0.6 * TB), disk(SAVES, 4 * TB, TB)] });
+const copies = (): Disk => ({ ...disk(COPIES, 4 * TB, 0.8 * TB), used: (jobs) => jobs.reduce((n, j) => n + copiesOf(j).reduce((all, { files }) => all + sumOf(files), 0), 0) });
+export const newPc = (): Pc => ({ id: `${OURS}pc-${++madePcs}`, name: `가상 PC ${madePcs}`, online: true, behind: 0, disks: [disk(MAKES, TB, 0.6 * TB), disk(SAVES, 4 * TB, TB), copies()] });
 
 const GOOGLE: Drive = { clientId: "", folder: "virtual", connection: "ok" };
 const DROPBOX: Drive = { ...GOOGLE, s3: { kind: "dropbox", region: "", bucket: "", prefix: "virtual", accessKey: "virtual" } };
@@ -97,7 +101,7 @@ export function build({ pcs: many, runs, files, drills, troubles }: Scene) {
     const fit = (id: string, cloud?: Disk["cloud"]) => { const total = roomFor(used(id) + needs(id)); return disk(id, total, total * 0.1, cloud); };
     const saves = fit(SAVES);
     if (has("full")) saves.rest = saves.total - used(SAVES) - Math.max(...own.filter((j) => diskOf(j) === SAVES).map((j) => j.size!)) * 0.6;
-    pc.disks = [pc.disks[0], saves, fit("cloud google", {}), fit("cloud dropbox", { s3: { kind: "dropbox" } })];
+    pc.disks = [pc.disks[0], saves, copies(), fit("cloud google", {}), fit("cloud dropbox", { s3: { kind: "dropbox" } })];
     if (has("old")) pc.behind = 12;
     pcs.push(pc);
     jobs.push(...own);

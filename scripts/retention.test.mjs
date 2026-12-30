@@ -19,6 +19,13 @@ test("keep per PC and card, including protected files and incomplete cards", () 
   }
 });
 
+test("count each copy store of a card by itself, and name the place of each file", () => {
+  const at = (store) => ({ id: "a", name: "same", store, config: "one", files: files.map((f) => ({ ...f, last: f.name === "4", place: `store ${store} a` })) });
+  const all = [at("x"), at("y")], p = preview("p", all, 2);
+  assert.deepEqual(p.cards.map((c) => [c.store, c.keep.length, c.remove.length]), [["x", 2, 2], ["y", 2, 2]]);
+  assert.deepEqual(confirmPlan("p", all, 2, p.token, true).map((t) => `${t.place} ${t.name}`), ["store x a 2", "store x a 1", "store y a 2", "store y a 1"]);
+});
+
 test("reject invalid counts, virtual or stale scope and unconfirmed plans", () => {
   for (const n of [0, -1, 1.2, "2", NaN, Infinity]) assert.throws(() => scope(n, [], []));
   assert.throws(() => scope(1, ["virtual-1"], ["virtual-1"]));

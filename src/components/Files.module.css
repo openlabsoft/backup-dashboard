@@ -1,5 +1,5 @@
 /* The backup files as eggs. What is filled in later has its place from the start. The colours of the eggs are in globals.css. */
-.files { --shelf-name: 204px; margin-bottom: var(--apart); font-variant-numeric: tabular-nums; }
+.files { --shelf-name: 204px; --shelf-end: 74px; margin-bottom: var(--apart); font-variant-numeric: tabular-nums; }
 .files small { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
 .egg { display: block; flex: none; overflow: visible; }
 .egg[data-picked][data-picked] [data-rim] { stroke: var(--accent); stroke-width: 2.4; }
@@ -104,7 +104,8 @@
 .shelves { padding: 4px 18px 14px; list-style: none; }
 .shelf { padding-top: 14px; }
 .files > .shelves > .shelf + .shelf, .stores .shelf + .shelf { margin-top: 8px; border-top: 1px solid var(--line); }
-.first { display: grid; grid-template-columns: calc(var(--shelf-name) - 12px) minmax(0, 1fr) 62px; align-items: start; gap: 12px; }
+.first { display: grid; grid-template-columns: calc(var(--shelf-name) - 12px) minmax(0, 1fr) calc(var(--shelf-end) - 12px); align-items: start; gap: 12px; }
+.first > .board { grid-area: 1 / 2; }
 .name { min-width: 0; padding-top: 6px; }
 .name p { display: flex; gap: 8px; min-width: 0; padding-inline-start: 39px; color: var(--soft); font-size: 0.79rem; white-space: nowrap; }
 .name p b { color: var(--accent-strong); }
@@ -113,14 +114,22 @@
 .board::after { content: ""; position: absolute; inset: 47px 0 auto; height: 8px; border-radius: 2px; background: linear-gradient(light-dark(#d8b27c, #7a5b33) 3px, light-dark(#b88b50, #59411f) 3px); }
 .board figure { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; margin: 0; }
 .board figcaption { color: var(--soft); font-size: 0.72rem; line-height: 1.3; white-space: nowrap; }
-.files .more { justify-self: stretch; margin-top: 8px; padding: 7px 2px; font-size: 0.78rem; text-align: center; }
-.rest { display: grid; gap: 12px; padding-top: 12px; padding-inline: var(--shelf-name) 74px; }
+/* The arrow stands at the very end of the line, as on every card. How many more there are is said below it, and goes when they show. */
+.end { grid-area: 1 / 3; display: grid; justify-items: end; gap: 2px; padding-top: 4px; }
+.files .turn { display: inline-flex; flex: none; padding: 7px 10px; }
+.turn svg { width: 18px; height: 18px; transition: transform var(--slide); }
+.turn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.files .end small { min-width: 38px; font-size: 0.78rem; font-weight: 600; text-align: center; white-space: nowrap; transition: opacity var(--slide); }
+.end small[aria-hidden="true"] { opacity: 0; }
+.rest { display: grid; gap: 12px; padding-top: 12px; padding-inline: var(--shelf-name) var(--shelf-end); }
 
 @media (max-width: 760px) {
-  .files { --shelf-name: 0px; }
+  .files { --shelf-name: 0px; --shelf-end: 0px; }
   .shelves { padding-inline: 14px; }
-  .first { grid-template-columns: minmax(0, 1fr) 62px; gap: 6px 12px; }
-  .name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; grid-column: 1 / -1; padding: 0; }
+  .first { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .first > .board { grid-area: 2 / 1 / auto / -1; }
+  .end { grid-area: 1 / 2; display: flex; flex-direction: row-reverse; align-items: center; padding: 0; }
+  .name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; grid-area: 1 / 1; padding: 0; }
   .name p { padding: 0; }
   .stage { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 14px; }
   .hero svg { width: 104px; height: 116px; }
@@ -146,17 +155,3 @@
   .about dl { gap: 5px 10px; line-height: 1.4; }
   .about dd { flex-wrap: wrap; gap: 2px 10px; white-space: normal; overflow-wrap: anywhere; }
 }
-
-.manage { display: grid; gap: 10px; padding: 16px; margin-bottom: var(--apart); background: var(--solid); border-radius: 16px; box-shadow: var(--lift); font-size: .9rem; overflow-wrap: anywhere; }
-.manage h3 { margin: 0; font-size: 1rem; }
-.manage > p { color: var(--soft); }
-.manage > div, .confirm footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.manage label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.files .manage input { width: 5em; margin: 0; padding: 6px; text-align: center; }
-.manage article { border-top: 1px solid var(--line); padding-top: 8px; }
-.manage summary { cursor: pointer; padding-block: 5px; }
-.manage details p { margin-inline-start: 10px; }
-.manage [data-remove], .manage [role=alert], .confirm footer button:last-child { color: var(--bad, #c34136); }
-.manage > button { justify-self: end; white-space: normal; }
-.confirm { display: grid; gap: 10px; padding: 16px; overflow-wrap: anywhere; }
-.confirm footer { justify-content: flex-end; }
