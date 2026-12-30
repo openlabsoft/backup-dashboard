@@ -10,7 +10,7 @@ import { bytes, date, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Popup from "./Popup";
-import { Count } from "./Retention";
+import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
 
 type Head = { head: string; rec: Rec; many: number; bad: number }; // before the lines of a day
@@ -450,14 +450,10 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
     setPending(null);
     reset();
   };
-  const field = (rule: "last" | "year") => <Count value={rule === "last" ? count : years}
-    name={rule === "last" ? "남길 개수" : "남길 햇수"} disabled={busy} validateOnSubmit limit={rule === "year" ? 10 : undefined}
+  const title = (rule: "last" | "year") => <InlineCount rule={rule === "last" ? "records" : "years"} value={rule === "last" ? count : years}
+    name={rule === "last" ? "남길 개수" : "남길 햇수"} disabled={busy} limit={rule === "year" ? 10 : Number.MAX_SAFE_INTEGER}
     error={notice === rule && retain[rule] === null ? hint + rule + "-status" : undefined}
     onChange={(value) => { cancel(); if (rule === "last") setCount(value); else setYears(value); }} />;
-  const title = (rule: "last" | "year") => {
-    const [start, end] = tr(rule === "year" ? "최근{0}년 것만 남기기" : "최근{0}개만 남기기").split("{0}");
-    return <>{start}{field(rule)}{end}</>;
-  };
   const titles = { year: title("year"), last: title("last"), all: "모두 지우기" };
   const line = (rule: Rule) => {
     const kept = retain[rule], invalid = kept === null, amount = invalid ? 0 : rows.length - kept;

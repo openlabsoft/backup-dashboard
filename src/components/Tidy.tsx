@@ -4,13 +4,14 @@ import type { TaskView } from "@/lib/disks";
 import { goes, type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
 import type { Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
-import { language, tr } from "@/i18n";
+import { language } from "@/i18n";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
 import { bytes } from "./format";
 import { Sign } from "./Icon";
 import { at, may } from "./me";
-import { Count, idsOf } from "./Retention";
+import InlineCount from "./InlineCount";
+import { idsOf } from "./Retention";
 import Steady from "./Steady";
 import styles from "./Tidy.module.css";
 
@@ -108,12 +109,10 @@ function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }:
     onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(" · "));
   };
   const name = by === "years" ? "보관할 햇수" : "보관할 개수", off = busy;
-  const [start, end] = tr(by === "years" ? "최근{0}년 것만 남기기" : "저장소별 최근{0}개만 남기기").split("{0}");
-  const count = <Count value={value} name={name} disabled={off || !!step} onChange={change} />;
   return (
     <div>
-      <p className={styles.what}>{start}{count}{end}</p>
-      <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b>{now.size !== null && <span> {bytes(now.size)}</span>}</> : NONE}</p>
+      <p className={styles.what}><InlineCount rule={by === "years" ? "years" : "store"} value={value} name={name} limit={999} disabled={off || !!step} onChange={change} /></p>
+      <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b><span>{now.size !== null ? bytes(now.size) : NONE}</span></> : NONE}</p>
       <div className={styles.acts}>{asks ? <>
         <button type="button" {...buttonState(step === "goes" && "삭제 중", "busy")} onClick={() => setAsks(null)}>취소</button>
         <button type="button" className={base.primary} {...block(step === "goes" ? "삭제 중" : busy ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>

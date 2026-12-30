@@ -14,16 +14,21 @@
 .group > h3 svg { width: 21px; height: 21px; color: var(--accent-strong); }
 .group > div:last-of-type { border-bottom: 0; }
 .group > p { margin: 4px 0; color: var(--soft); font-size: 0.86rem; overflow-wrap: anywhere; }
-.group .what { display: grid; grid-template-columns: 6em auto 1fr; }
-.group .sum span { display: inline-block; min-width: 6em; }
-@media (min-width: 641px) {
-  :global(html:not([lang="ko"])) .group .what { grid-template-columns: min(12em, 40%) auto 1fr; }
+.group .what { display: block; min-width: 0; }
+.group .sum { display: grid; grid-template-columns: minmax(6em, auto) 6em; gap: 12px; text-align: end; }
+.group .sum b:only-child { grid-column: 1 / -1; }
+@media (max-width: 740px) {
+  .group > div { grid-template-columns: minmax(0, 1fr) 150px; }
+  .group .what { grid-column: 1 / -1; }
+  .group .sum { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: .86rem; }
+}
+@media (max-width: 480px) {
+  .group > div { grid-template-columns: minmax(0, 1fr) 126px; column-gap: 8px; }
+  .group .sum { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 640px) {
-  .group .sum span { min-width: 0; margin-inline-start: 10px; }
-  .group .what { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); font-size: 0.86rem; }
   .pane { padding-inline: 14px; }
-  .pane > div, .group > div { grid-template-columns: minmax(0, 1fr) 150px; }
+  .pane > div { grid-template-columns: minmax(0, 1fr) 150px; }
   .what { grid-column: 1 / -1; }
   .sum { text-align: start; }
 }

@@ -1,0 +1,29 @@
+.sentence.sentence { display: inline; color: inherit; font: inherit; cursor: text; }
+.sentence.sentence input[type="text"] {
+  box-sizing: content-box;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0 .09em;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-strong);
+  font: inherit;
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  vertical-align: baseline;
+  transition: width .14s ease;
+}
+.sentence.sentence input[type="text"]:focus { box-shadow: 0 1px currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .sentence.sentence input[type="text"] { transition: none; }
+}

@@ -1,0 +1,58 @@
+import { useEffect, useRef } from "react";
+import { language, tr } from "@/i18n";
+import styles from "./InlineCount.module.css";
+
+type Props = {
+  rule: "years" | "store" | "records"; value: string; name: string; disabled: boolean;
+  limit: number; error?: string; onChange: (value: string) => void;
+};
+
+export default function InlineCount({ rule, value, name, disabled, limit, error, onChange }: Props) {
+  const input = useRef<HTMLInputElement>(null), previous = useRef(value);
+  const step = (delta: number) => {
+    const n = Number(value) || Number(previous.current);
+    onChange(String(Math.min(limit, Math.max(1, n + delta))));
+  };
+  // A passive wheel handler would also scroll the page while changing the value.
+  useEffect(() => {
+    const box = input.current!;
+    const wheel = (e: WheelEvent) => {
+      if (box !== document.activeElement || disabled || e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      step(-Math.sign(e.deltaY));
+    };
+    box.addEventListener("wheel", wheel, { passive: false });
+    return () => box.removeEventListener("wheel", wheel);
+  });
+
+  const pattern = rule === "years" ? "최근{0}년 것만 남기기" : rule === "store" ? "저장소별 최근{0}개만 남기기" : "최근{0}개만 남기기";
+  const sentence = value === "1" ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
+  const [start, end] = sentence.split("{0}");
+  return (
+    <label className={styles.sentence}>{start.trimEnd()}{" "}
+      <input ref={input} type="text" inputMode="numeric" autoComplete="off" aria-label={name} disabled={disabled}
+        aria-invalid={error ? true : undefined} aria-describedby={error} value={value}
+        style={{ width: Math.max(value.length, 1) + "ch" }}
+        onFocus={(e) => {
+          if (Number(value) > 0 && Number(value) <= limit) previous.current = value;
+          e.currentTarget.select();
+        }}
+        onClick={(e) => e.currentTarget.select()}
+        onChange={(e) => { if (/^\d*$/.test(e.target.value)) onChange(e.target.value); }}
+        maxLength={limit === 999 ? 3 : undefined}
+        onBlur={() => {
+          const next = Number(value) ? String(Number(value)) : previous.current;
+          if (Number(next) <= limit) {
+            previous.current = next;
+            if (value !== next) onChange(next);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          step(e.key === "ArrowUp" ? 1 : -1);
+        }} />
+      {language === "ko" ? "" : " "}{end.trimStart()}
+    </label>
+  );
+}
