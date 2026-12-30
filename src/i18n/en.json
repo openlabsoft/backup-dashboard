@@ -935,7 +935,6 @@
  "공용 복사 저장소 {0} 위치": "Place of shared copy store {0}",
  "공용 복사 저장소 \"{0}\" 사용 불가. {1}": "The shared copy store \"{0}\" cannot be used. {1}",
  "공용 백업 저장소 {0} 키": "Keys of shared backup store {0}",
- "{0} 저장": "Save {0}",
  "저장됨": "Saved",
  "공용 저장소": "Shared store",
  "저장소 추가 ({0}개)": "Add a store ({0})",

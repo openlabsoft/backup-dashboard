@@ -30,7 +30,6 @@ import look from "./StoreTab.module.css";
 import { valuesIn } from "./values";
 
 const NONE = "\u00a0";
-const LONG = 14; // letters of a name in a button
 const HOW = [["move", "백업 파일 옮기기"], ["copy", "백업 파일 복사하기"], ["leave", "백업 파일 안 옮기기"]] as const;
 type Way = (typeof HOW)[number][0];
 type Along = DepotView["uses"][number] & { to: string };
@@ -116,7 +115,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
               : <div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b></span></label>)}</div>)}
           </div>
         </fieldset></Guard>
-        {admin && <footer className={look.foot}><p className={styles.soft} role="status">{state.dirty ? "저장하지 않은 내용 있음" : NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button ref={saveButton} className={styles.primary} title={name} {...buttonState(busy && "저장하는 중", "busy")}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
+        {admin && <footer className={look.foot}><p className={styles.soft} role="status">{state.dirty ? "저장하지 않은 내용 있음" : NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button ref={saveButton} className={styles.primary} {...buttonState(busy && "저장하는 중", "busy")}>저장</button></footer>}
       </Part>
       {sure && !inUse && admin && <Bubble frame={head} onClose={() => setSure(false)}>
         <div className={styles.sure}>
