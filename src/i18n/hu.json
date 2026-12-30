@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Sikeresen tesztelt fájlok",
+ "건너뛰기": "Kihagyás",
  "이미 테스트한 파일이면 건너뛰기": "Már tesztelt fájlok kihagyása",
  "이미 테스트한 파일": "A fájl már tesztelve",
  "테스트 시작 시각": "Teszt kezdési ideje",

@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Sinovdan o‘tgan fayllar",
+ "건너뛰기": "O‘tkazib yuborish",
  "이미 테스트한 파일이면 건너뛰기": "Tekshirilgan fayllarni o‘tkazib yuborish",
  "이미 테스트한 파일": "Fayl allaqachon tekshirilgan",
  "테스트 시작 시각": "Sinov boshlanish vaqti",

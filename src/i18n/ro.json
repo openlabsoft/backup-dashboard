@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Fișiere care au trecut testul",
+ "건너뛰기": "Omite",
  "이미 테스트한 파일이면 건너뛰기": "Omite fișierele deja testate",
  "이미 테스트한 파일": "Fișier deja testat",
  "테스트 시작 시각": "Ora de începere a testului",

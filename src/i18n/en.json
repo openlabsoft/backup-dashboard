@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Files that already passed",
+ "건너뛰기": "Skip",
  "이미 테스트한 파일이면 건너뛰기": "Skip files already tested",
  "이미 테스트한 파일": "File already tested",
  "테스트 시작 시각": "Test start time",

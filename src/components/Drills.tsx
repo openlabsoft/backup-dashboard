@@ -7,7 +7,7 @@ import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { nextOf } from "./drill-date";
-import { bytes, time, took } from "./format";
+import { bytes, clock, time, took } from "./format";
 import { backupFacts } from "./Going";
 import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
@@ -24,7 +24,7 @@ const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.d
 export function testPeriod(plan: NonNullable<JobView["drill"]>) {
   const days = ["일", "월", "화", "수", "목", "금", "토"];
   const period = plan.weekdays ? [1, 2, 3, 4, 5, 6, 0].filter((d) => plan.weekdays!.includes(d)).map((d) => tr(days[d])).join(" ") : tr(`${plan.days}일마다`);
-  return [plan.weekdays?.length === 7 || (!plan.weekdays && plan.days === 1) ? tr("매일") : period, plan.time].filter(Boolean).join(" ");
+  return [plan.weekdays?.length === 7 || (!plan.weekdays && plan.days === 1) ? tr("매일") : period, plan.time && clock(plan.time, true)].filter(Boolean).join(" ");
 }
 
 function Told({ job, pc }: { job: JobView; pc?: string }) {
@@ -32,12 +32,13 @@ function Told({ job, pc }: { job: JobView; pc?: string }) {
   const [said, setSaid] = useState("");
   const { drill, drilled } = job;
   const rows: [string, string][] = [
-    ["지난 테스트", drilled ? `${time(drilled.at)} ${WORD[drilled.result]}` : ""],
+    ["지난 테스트", drilled ? `${time(drilled.at)} ${tr(WORD[drilled.result])}` : ""],
     ...(drilled?.result === "ok" ? [["확인한 백업", drilled.file ?? ""], ["풀어 본 파일", `${(drilled.files ?? 0).toLocaleString(language)}개, ${bytes(drilled.size ?? 0)}`], ["걸린 시간", took(drilled.durationMs)]] as [string, string][] : []),
     ...(drilled?.message ? [["이유", restoreText(drilled.message)]] as [string, string][] : []),
     ["다음 테스트", nextOf(job)],
     ["테스트 주기", testPeriod(drill!)],
-    ...backupFacts(job),
+    ["이미 성공한 파일", (drill!.skipTested ?? job.drillSkipTested ?? true) ? "건너뛰기" : "다시 테스트"],
+    ...backupFacts(job, true, "최근 백업"),
     ["테스트 폴더", drill!.dir || job.drillHome || ""],
   ];
   return (

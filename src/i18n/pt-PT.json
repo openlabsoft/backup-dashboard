@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Ficheiros aprovados no teste",
+ "건너뛰기": "Ignorar",
  "이미 테스트한 파일이면 건너뛰기": "Ignorar ficheiros já testados",
  "이미 테스트한 파일": "Ficheiro já testado",
  "테스트 시작 시각": "Hora de início do teste",

@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Erfolgreich getestete Dateien",
+ "건너뛰기": "Überspringen",
  "이미 테스트한 파일이면 건너뛰기": "Bereits getestete Dateien überspringen",
  "이미 테스트한 파일": "Datei bereits getestet",
  "테스트 시작 시각": "Teststartzeit",

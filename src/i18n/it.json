@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "File che hanno superato il test",
+ "건너뛰기": "Salta",
  "이미 테스트한 파일이면 건너뛰기": "Salta i file già testati",
  "이미 테스트한 파일": "File già testato",
  "테스트 시작 시각": "Ora di inizio del test",

@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Fail yang lulus ujian",
+ "건너뛰기": "Langkau",
  "이미 테스트한 파일이면 건너뛰기": "Langkau fail yang sudah diuji",
  "이미 테스트한 파일": "Fail sudah diuji",
  "테스트 시작 시각": "Masa mula ujian",

@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Uspješno testirane datoteke",
+ "건너뛰기": "Preskoči",
  "이미 테스트한 파일이면 건너뛰기": "Preskoči već testirane datoteke",
  "이미 테스트한 파일": "Datoteka je već testirana",
  "테스트 시작 시각": "Vrijeme početka testa",

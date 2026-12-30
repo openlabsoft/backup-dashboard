@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Skedarët që kaluan testin",
+ "건너뛰기": "Anashkalo",
  "이미 테스트한 파일이면 건너뛰기": "Anashkalo skedarët e testuar më parë",
  "이미 테스트한 파일": "Skedari është testuar tashmë",
  "테스트 시작 시각": "Ora e fillimit të testit",

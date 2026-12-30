@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Filer som klarade testet",
+ "건너뛰기": "Hoppa över",
  "이미 테스트한 파일이면 건너뛰기": "Hoppa över redan testade filer",
  "이미 테스트한 파일": "Filen är redan testad",
  "테스트 시작 시각": "Starttid för test",

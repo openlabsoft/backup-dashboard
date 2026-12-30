@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Testin läpäisseet tiedostot",
+ "건너뛰기": "Ohita",
  "이미 테스트한 파일이면 건너뛰기": "Ohita jo testatut tiedostot",
  "이미 테스트한 파일": "Tiedosto on jo testattu",
  "테스트 시작 시각": "Testin aloitusaika",

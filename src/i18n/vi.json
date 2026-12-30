@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Tệp đã vượt qua kiểm tra",
+ "건너뛰기": "Bỏ qua",
  "이미 테스트한 파일이면 건너뛰기": "Bỏ qua tệp đã kiểm tra",
  "이미 테스트한 파일": "Tệp đã được kiểm tra",
  "테스트 시작 시각": "Giờ bắt đầu kiểm tra",

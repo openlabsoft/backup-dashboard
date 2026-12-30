@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Fitxers que han superat la prova",
+ "건너뛰기": "Omet",
  "이미 테스트한 파일이면 건너뛰기": "Omet els fitxers ja provats",
  "이미 테스트한 파일": "Fitxer ja provat",
  "테스트 시작 시각": "Hora d'inici de la prova",

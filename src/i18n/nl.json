@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Bestanden die de test doorstonden",
+ "건너뛰기": "Overslaan",
  "이미 테스트한 파일이면 건너뛰기": "Al geteste bestanden overslaan",
  "이미 테스트한 파일": "Bestand al getest",
  "테스트 시작 시각": "Starttijd van test",

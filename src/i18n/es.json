@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Archivos que superaron la prueba",
+ "건너뛰기": "Omitir",
  "이미 테스트한 파일이면 건너뛰기": "Omitir archivos ya probados",
  "이미 테스트한 파일": "Archivo ya probado",
  "테스트 시작 시각": "Hora de inicio de la prueba",

@@ -1,4 +1,6 @@
 {
+ "이미 성공한 파일": "Testi geçen dosyalar",
+ "건너뛰기": "Atla",
  "이미 테스트한 파일이면 건너뛰기": "Daha önce test edilen dosyaları atla",
  "이미 테스트한 파일": "Dosya daha önce test edildi",
  "테스트 시작 시각": "Test başlangıç saati",
