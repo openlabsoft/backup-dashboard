@@ -6,13 +6,18 @@ let close: (() => void) | undefined;
 
 // A short message in the top layer, including inside a modal. It takes no space in the form.
 export function explain(at: HTMLElement, reason: string, duration = 2000, maxWidth?: number) {
+  explainText(at, reason.split("\n").map(tr).join("\n"), duration, maxWidth);
+}
+
+// Use for a localized message containing a literal name that must not be translated.
+export function explainText(at: HTMLElement, text: string, duration = 2000, maxWidth?: number) {
   close?.();
   const note = document.createElement("div");
   note.setAttribute("role", "alert");
   note.popover = "manual";
   (at.closest("dialog") ?? document.body).append(note);
-  note.textContent = reason.split("\n").map(tr).join("\n");
-  if (reason.includes("\n")) note.style.whiteSpace = "pre-line";
+  note.textContent = text;
+  if (text.includes("\n")) note.style.whiteSpace = "pre-line";
   if (maxWidth) {
     const room = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right);
     note.style.maxWidth = Math.min(maxWidth, room - 16) + "px";

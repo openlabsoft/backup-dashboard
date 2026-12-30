@@ -1,6 +1,7 @@
 import { copyMarks } from "./pretend-stores";
 import { logs, OURS } from "./pretend-state";
-import { buttonState, explain } from "./explain";
+import { buttonState, explain, explainText } from "./explain";
+import { tr } from "@/i18n";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
@@ -176,16 +177,24 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
     }));
     if (places.length) setSure({ main, places });
   };
+  const copyHere = async (button: HTMLButtonElement, spot: EggDetailsProps["spots"][number]) => {
+    const cloud = spot.drive ?? (!many ? drive : undefined);
+    const pc = pcNameOf(spot.pc ?? job.pc);
+    const source = cloud ? tr(cloudName(cloud)) : pc === "이 PC" ? tr(pc) : pc;
+    const message = cloud || /(?:^| )PC$/i.test(pc) ? tr("복사 완료: {0}입니다") : tr("복사 완료: {0} PC입니다");
+    if (!await copy(spot.at)) return report(button, "주소를 복사하지 못함");
+    if (button.getClientRects().length) explainText(button, message.replace("{0}", () => source), 2500, 420);
+  };
   const paths = spots.map((s) => {
     const { id, web, at } = s, title = s.actionName || s.title;
     if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
     if (!at) return null;
     if (canOpen(s)) return <button key={id} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
-    return <button key={id} type="button" title={spots.length > 1 ? title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, pcNameOf(s.pc ?? job.pc))}>
+    return <button key={id} type="button" title={spots.length > 1 ? title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, s)}>
       <Sign of="copy" />경로 복사
     </button>;
   }).filter((item) => item !== null);
-  if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>);
+  if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, spots[0])}><Sign of="copy" />주소 복사</button>);
   const [expanded, setExpanded] = useState(false), [status, setStatus] = useState("");
   return <>
     <div className={styles.told}>
