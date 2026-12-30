@@ -268,7 +268,7 @@ export default function Backups() {
     </Live.Provider>
   );
 
-  const siftBox = (tabs?: boolean) => !!jobs?.length && <Sift on={sifting} tabs={tabs} away={view !== "all"} onChange={(on) => morph(() => { setSifting(on); if (!on) { setTyped(""); sift("all"); } })} />;
+  const siftBox = (tabs?: boolean) => !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { morph(() => { setBrief(!brief); setTurned([]); }); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={(on) => morph(() => { setSifting(on); if (!on) { setTyped(""); sift("all"); } })} />;
   const siftBar = sifting && view === "all" && !!jobs?.length && <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
 
   return (
@@ -288,7 +288,6 @@ export default function Backups() {
             {jobs && may("delete") && <Trash trash={trash} pcOf={pcName} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={async () => (await Promise.all([...new Set(trash.map((t) => t.pc))].map((one) => quietly("DELETE", at(one, "/api/jobs/trash/all"))))).find(Boolean) ?? ""} />}
             {may("admin") && <Pcs pcs={real} />}
             <Preferences notify={notify} waiting={waiting} />
-            <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-pressed={brief} onClick={() => { morph(() => { setBrief(!brief); setTurned([]); }); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }}><Sign of={brief ? "cards" : "lines"} />{brief ? "모두 펼치기" : "간략히 보기"}</button>
             <Guide onTour={setTour} />
             <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
           </div>

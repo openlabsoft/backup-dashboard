@@ -1,47 +1,49 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Sign } from "./Icon";
 import styles from "./Sift.module.css";
+import Steady from "./Steady";
 
-// How much room it takes among the tabs: with its name; only its picture; or that, and the tabs closer together.
-type Fit = "full" | "small" | "tight";
-const SMALL = 42, NARROW = 8; // px; NARROW: beside the name of a tab when they are closer together. The same as in the styles
+// How much room it takes among the tabs: with its names; only its pictures; or those, and the tabs closer together.
+const FITS = ["full", "small", "tight"] as const;
+type Fit = (typeof FITS)[number];
 
-// How many lines boxes of these widths need, one after the other.
-function linesOf(widths: number[], room: number, gap: number) {
-  let lines = 1, at = 0;
-  for (const width of widths) {
-    if (at && at + gap + width > room) { lines++; at = width; } else at += (at ? gap : 0) + width;
-  }
-  return lines;
-}
-
-// Whether the line that looks for some of the backup cards is shown. `tabs`: it stands at the end of the tabs, and never makes them need another line if that can be helped.
+// How the backup cards are shown: each as one line, and whether the line that looks for some of them is there. `tabs`: it stands at the end of the tabs, and never makes them need another line if that can be helped.
 // `away`: another tab is open. It keeps its place then, so that the tabs do not move.
-export default function Sift({ on, tabs, away, onChange }: { on: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void }) {
-  const frame = useRef<HTMLLabelElement>(null), word = useRef<HTMLSpanElement>(null);
-  const spare = useRef(0); // what a tab gets narrower
+export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on: boolean; brief: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void; onBrief: () => void }) {
+  const frame = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<Fit>("full");
   useLayoutEffect(() => {
-    if (!tabs) return;
     const row = frame.current!.parentElement!;
     const look = () => {
-      const all = [...row.querySelectorAll<HTMLElement>(":scope > span")], tight = frame.current!.dataset.fit === "tight";
-      if (!all.length) return;
-      if (!tight) spare.current = Math.max(0, 2 * (parseFloat(getComputedStyle(all[0].firstElementChild!).paddingInlineStart) - NARROW));
-      const pad = getComputedStyle(row), gap = parseFloat(pad.columnGap), room = row.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
-      const saved = all.map((one) => one.childElementCount * spare.current), wide = all.map((one, i) => one.getBoundingClientRect().width + (tight ? saved[i] : 0)), least = linesOf(wide, room, gap);
-      const full = Math.ceil(word.current!.getBoundingClientRect().width) + 74; // the box, the picture and what is around them
-      setFit(linesOf([...wide, full], room, gap) <= least ? "full" : linesOf([...wide, SMALL], room, gap) <= least ? "small" : linesOf([...wide.map((w, i) => w - saved[i]), SMALL], room, gap) <= least ? "tight" : "small");
+      const it = frame.current!;
+      if (tabs) {
+        // Tried out, and put back before anything is drawn: the first that adds no line to the tabs. Where none does, it has a line of its own, with room for the names.
+        const was = it.dataset.fit;
+        it.dataset.fit = "full";
+        it.style.display = "none";
+        const least = row.offsetHeight;
+        it.style.display = "";
+        const next = FITS.find((one) => { it.dataset.fit = one; return row.offsetHeight <= least + 1; }) ?? "full";
+        it.dataset.fit = was;
+        return setFit(next);
+      }
+      // Beside the choice of a PC.
+      const words = [...it.querySelectorAll<HTMLElement>("[data-word]")], full = words.reduce((sum, word) => sum + Math.ceil(word.getBoundingClientRect().width), 0) + 121; // the pictures, the box and what is around them
+      setFit(full + parseFloat(getComputedStyle(row).columnGap) + row.children[0].clientWidth <= row.clientWidth ? "full" : "small");
     };
     look();
     const seen = new ResizeObserver(look);
-    for (const one of [row, word.current!, ...row.querySelectorAll(":scope > span")]) seen.observe(one);
+    for (const one of [row, ...row.querySelectorAll(":scope > span, [data-word]")]) seen.observe(one);
     return () => seen.disconnect();
   }, [tabs]);
   return (
-    <label ref={frame} className={styles.sift} data-sift="yes" data-tabs={tabs || undefined} data-fit={fit} data-away={away || undefined} inert={away} title={fit === "full" ? undefined : "필터 표시"}>
-      <input type="checkbox" aria-label="필터 표시" checked={on} onChange={(e) => onChange(e.target.checked)} />
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.500V20l-4-2v-5.500z" /></svg>
-      <span ref={word}>필터 표시</span>
-    </label>
+    <div ref={frame} className={styles.sift} role="group" aria-label="백업 카드 보기" data-sift="yes" data-tabs={tabs || undefined} data-fit={fit} data-away={away || undefined} inert={away}>
+      <button type="button" aria-label={brief ? "카드 펼치기" : "카드 접기"} aria-pressed={brief} title={fit === "full" ? undefined : brief ? "카드 펼치기" : "카드 접기"} onClick={onBrief}><Sign of={brief ? "cards" : "lines"} /><span data-word="yes"><Steady of={["카드 접기", "카드 펼치기"]} now={brief ? "카드 펼치기" : "카드 접기"} /></span></button>
+      <label title={fit === "full" ? undefined : "필터 표시"}>
+        <input type="checkbox" aria-label="필터 표시" checked={on} onChange={(e) => onChange(e.target.checked)} />
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.500V20l-4-2v-5.500z" /></svg>
+        <span data-word="yes">필터 표시</span>
+      </label>
+    </div>
   );
 }

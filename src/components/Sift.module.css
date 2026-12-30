@@ -1,19 +1,25 @@
-/* At the end of the line of the PCs or, with one PC, of the tabs. */
-.sift.sift.sift { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; overflow: hidden; box-sizing: border-box; min-height: 38px; margin: 0; margin-inline-start: auto; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--solid); color: var(--ink); font-size: 0.88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.sift.sift svg { flex: none; width: 14px; height: 14px; color: var(--accent); }
+/* How the backup cards are shown: one box of two parts, at the end of the line of the PCs or, with one PC, of the tabs. */
+.sift.sift { display: flex; flex: none; overflow: hidden; box-sizing: border-box; min-height: 38px; margin-inline-start: auto; border: 1.5px solid var(--line); border-radius: 10px; background: var(--solid); }
+.sift.sift.sift.sift > * { position: relative; display: flex; flex: none; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sift.sift.sift.sift > * + * { border-inline-start: 1px solid var(--line); }
+.sift.sift svg { flex: none; width: 15px; height: 15px; color: var(--accent); }
 .sift.sift input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.sift.sift.sift:hover { border-color: var(--field); }
-.sift.sift.sift:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
-.sift.sift.sift:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sift.sift.sift.sift > :hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.sift.sift.sift.sift > :is([aria-pressed="true"], :has(:checked)) { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
+.sift.sift > :is(:focus-visible, :has(:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* As high as the tabs, so that these stay as high as they were. */
-.sift.sift.sift[data-tabs] { align-self: stretch; min-height: 32px; padding-block: 0; border-radius: 9px; }
-.sift.sift.sift[data-away] { visibility: hidden; }
-/* Only the picture: filled while it is on. */
-.sift.sift.sift[data-tabs]:not([data-fit="full"]) { width: 42px; padding-inline: 0; }
-.sift[data-tabs]:not([data-fit="full"]) :is(span, input) { position: absolute; }
-.sift[data-tabs]:not([data-fit="full"]) span { visibility: hidden; }
-.sift.sift[data-tabs]:not([data-fit="full"]) input { inset: 0; width: 100%; height: 100%; opacity: 0; }
-.sift.sift[data-tabs]:not([data-fit="full"]) svg { width: 18px; height: 18px; }
-.sift.sift.sift[data-tabs]:not([data-fit="full"]):has(:checked) { background: var(--accent); }
-.sift.sift[data-tabs]:not([data-fit="full"]):has(:checked) svg { color: var(--on-accent); fill: currentColor; }
-:has(> .sift.sift.sift[data-fit="tight"]) > span > button { padding-inline: 8px; }
+.sift.sift[data-tabs] { align-self: stretch; min-height: 32px; border-radius: 9px; }
+.sift.sift[data-away] { visibility: hidden; }
+/* Only the pictures: on a filled ground while they are on. */
+.sift.sift.sift.sift:not([data-fit="full"]) > * { width: 40.5px; overflow: hidden; padding: 0; }
+.sift:not([data-fit="full"]) :is([data-word], input) { position: absolute; }
+.sift:not([data-fit="full"]) [data-word] { visibility: hidden; }
+.sift.sift:not([data-fit="full"]) input { inset: 0; width: 100%; height: 100%; opacity: 0; }
+.sift.sift:not([data-fit="full"]) svg { width: 18px; height: 18px; }
+.sift.sift.sift.sift:not([data-fit="full"]) > :is([aria-pressed="true"], :has(:checked)) { background: var(--accent); }
+.sift.sift:not([data-fit="full"]) > :is([aria-pressed="true"], :has(:checked)) svg { color: var(--on-accent); }
+.sift.sift:not([data-fit="full"]) > :has(:checked) svg { fill: currentColor; }
+/* The tabs closer together. */
+:has(> .sift.sift.sift.sift[data-fit="tight"]) { column-gap: 11px; }
+:has(> .sift.sift.sift.sift[data-fit="tight"]) > span::before { inset-inline-start: -6px; }
+:has(> .sift.sift.sift.sift[data-fit="tight"]) > span > button { gap: 4px; padding-inline: 7px; }
