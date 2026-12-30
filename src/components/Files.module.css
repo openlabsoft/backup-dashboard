@@ -46,11 +46,9 @@
 .tools label span { position: absolute; top: 9px; inset-inline-end: 36px; pointer-events: none; color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; text-align: end; }
 .wrong { margin: 0 4px var(--apart); color: var(--failed); font-size: 0.86rem; font-weight: 600; }
 
-/* The picked one: the biggest part. */
-.top { margin-bottom: var(--apart); scroll-margin: 10px; }
+/* Details in the file view. */
 .stage { display: grid; grid-template-columns: 196px minmax(0, 1fr) 216px; align-items: center; gap: 20px; min-height: 252px; padding: 14px 24px 14px 10px; border: 2px solid var(--accent); border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 15%, var(--solid)), var(--solid) 58%); box-shadow: var(--lift); }
 [dir="rtl"] .stage { padding: 14px 10px 14px 24px; }
-@media (min-width: 761px) and (min-height: 780px) { .top { position: sticky; top: 8px; z-index: 5; } }
 .hero { display: grid; place-items: center; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, var(--solid)), transparent); }
 .about { align-self: start; min-width: 0; padding-top: 6px; }
 .about header { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 9px; }

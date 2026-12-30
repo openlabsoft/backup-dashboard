@@ -20,7 +20,7 @@ import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf } from "./me";
 import Popup from "./Popup";
-import { still, TIME } from "./slide";
+import { TIME } from "./slide";
 import Steady from "./Steady";
 
 const NONE = "\u00a0";
@@ -55,7 +55,7 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
   const text = [nameOf(egg.job), fails ? "실패" : egg.name, egg.at && long(egg.at)].filter(Boolean).join(" · ");
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
-      <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
+      <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-pressed": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
         <g className={big ? shell.egg : styles.body}>
           {fails ? <Broken /> : <><Shell kinds={egg.kinds} old={egg.old} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}</>}
         </g>
@@ -73,8 +73,8 @@ function Who({ job, onShow }: { job: JobView; onShow?: () => void }) {
   return <button type="button" className={styles.who} title={`${nameOf(job)} · 백업 카드로 이동`} data-kind={job.type} onClick={onShow}>{name}</button>;
 }
 
-// The picked one, large, with all there is to do with it. It keeps its size whatever is picked, and stays in sight where there is room for it.
-function Stage({ egg, listed, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; listed: boolean; live?: JobView; pc?: string; names: string[]; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+// One detailed card per file in the file view.
+function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; names: string[]; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
   const [popup, setPopup] = useState<"" | "copy" | "drop">("");
   const [all, setAll] = useState(false); // every file of the card is to be copied
@@ -118,7 +118,7 @@ function Stage({ egg, listed, live, pc, names, onLog, onDrill, onGone }: { egg: 
       ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
     ];
   return (
-    <section className={styles.stage} data-kind={job.type} aria-label={listed ? [pc, nameOf(job), egg.name].filter(Boolean).join(" · ") : "고른 백업 파일"}>
+    <section className={styles.stage} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(" · ")}>
       <div className={styles.hero}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
       <div className={styles.about}>
         <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{fails ? "실패한 백업" : egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
@@ -182,7 +182,6 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
   }, [filtering]);
   const [open, setOpen] = useState<string[]>([]);
   const [now] = useState(Date.now);
-  const top = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
   const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${job.pc ?? ""} ${s.spot.id}`);
@@ -205,9 +204,8 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
   const files = shelves.flatMap((shelf) => shelf.eggs.filter(isFile));
   const matches = rows.flatMap((row) => row.eggs), results = matches.filter(isFile);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
-  const egg = matches.find((one) => one.id === picked) ?? newest(results) ?? newest(matches);
   const online = new Set(list.filter((p) => p.online).map((p) => p.id));
-  const pick = useCallback((one: Egg) => { setPicked(one.id); top.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); }, []);
+  const pick = useCallback((one: Egg) => setPicked((id) => id === one.id ? "" : one.id), []);
   const turn = useCallback((id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const showing = useRef(onShow);
   useEffect(() => { showing.current = onShow; });
@@ -216,14 +214,14 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
   const live = new Map(jobs.map((job) => [job.id, job]));
   const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
   const detail = (one: Egg) => (
-    <Stage key={one.id} egg={one} listed={view === "files"} live={live.get(one.job.id)} pc={pcOf?.(one.job)} names={names.get(one.job.id) ?? []}
+    <Stage key={one.id} egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} names={names.get(one.job.id) ?? []}
       onLog={onLog} onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
   );
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   const timeline = (group: typeof rows) => (
     <Shelves>{(line) => group.map(({ shelf, eggs }) => (
       <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")}
-        picked={egg?.job.id === shelf.job.id ? egg.id : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} />
+        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} />
     ))}</Shelves>
   );
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
@@ -255,16 +253,13 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
       {loaded && !(view === "files" ? results : matches).length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
       {view === "files" ? (
         <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
-      ) : <>
-        {egg && <div className={styles.top} ref={top}>{detail(egg)}</div>}
-        {byPc ? list.map((pc) => {
-          const group = byPc.get(pc.id);
-          return group && <section className={styles.group} key={pc.id}>
-            <h3><Sign of="pc" />{pc.name || "이 PC"}</h3>
-            {timeline(group)}
-          </section>;
-        }) : rows.length > 0 && timeline(rows)}
-      </>}
+      ) : byPc ? list.map((pc) => {
+        const group = byPc.get(pc.id);
+        return group && <section className={styles.group} key={pc.id}>
+          <h3><Sign of="pc" />{pc.name || "이 PC"}</h3>
+          {timeline(group)}
+        </section>;
+      }) : rows.length > 0 && timeline(rows)}
     </section>
   );
 }
