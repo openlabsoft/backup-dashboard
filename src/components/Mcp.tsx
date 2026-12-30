@@ -1,5 +1,5 @@
-import { buttonState } from "./explain";
-import { useEffect, useState } from "react";
+import { buttonState, explain } from "./explain";
+import { useEffect, useRef, useState } from "react";
 import type { KeyView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
@@ -7,25 +7,19 @@ import { time } from "./format";
 import { may } from "./me";
 import own from "./Mcp.module.css";
 import { ask } from "./ask";
-import Steady from "./Steady";
+import { connection, type Tool } from "./mcp-command";
 
-// What people can say once it is connected.
-
-const url = `${location.origin}/api/mcp`;
-// Where it is put, and what: with a key of its own that is told only this once.
 const TOOLS = {
-  Claude: { name: "클로드", text: (key: string) => `claude mcp add --transport http backup-dashboard ${url} --header "Authorization: Bearer ${key}"` },
-  Codex: { name: "코덱스", text: (key: string) => `[mcp_servers.backup-dashboard]\nurl = "${url}"\nhttp_headers = { "Authorization" = "Bearer ${key}" }` },
+  Claude: { name: "클로드", paste: "클로드 채팅창에 붙여 넣기" },
+  Codex: { name: "코덱스", paste: "코덱스 채팅창에 붙여 넣기" },
 };
-type Tool = keyof typeof TOOLS;
 
 // Connects Claude or Codex: one button that makes a key and copies all that is to be pasted there.
 export default function Mcp() {
   const [keys, setKeys] = useState<KeyView[]>([]);
   const [tool, setTool] = useState<Tool>("Claude");
-  const [made, setMade] = useState<Partial<Record<Tool, string>>>({});
+  const made = useRef<Partial<Record<Tool, { key: string; id?: string }>>>({});
   const [said, setSaid] = useState("");
-  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { ask<KeyView[]>("/api/keys").then(setKeys, (e: Error) => setSaid(e.message)); }, []);
   async function run(work: () => Promise<void>) {
@@ -34,30 +28,35 @@ export default function Mcp() {
     await work().catch((e: Error) => setSaid(e.message));
     setBusy(false);
   }
-  const give = () => run(async () => {
-    let key = made[tool];
+  const give = (button: HTMLButtonElement) => run(async () => {
+    let key = made.current[tool]?.key;
     if (!key) {
       const answer = await ask<{ key: string; keys: KeyView[] }>("/api/keys", "POST", { name: tool, level: may("edit") ? "edit" : "view" });
       key = answer.key;
       setKeys(answer.keys);
-      setMade((all) => ({ ...all, [tool]: key }));
+      made.current[tool] = { key, id: answer.keys.find((item) => item.name === tool && !keys.some((old) => old.id === item.id))?.id };
     }
-    const copied = await copy(TOOLS[tool].text(key));
-    setDone(copied);
-    if (!copied) setSaid("자동 복사 실패");
+    if (!button.isConnected) return;
+    const setup = connection(tool, key);
+    if (!(await copy(setup.text))) return setSaid("자동 복사 실패");
+    setup.download();
+    if (button.isConnected) explain(button, ["복사됨", TOOLS[tool].paste].join("\n"), 4000);
   });
-  const cut = (id: string) => run(async () => setKeys((await ask<{ keys: KeyView[] }>(`/api/keys/${id}`, "DELETE")).keys));
-  const now = made[tool];
+  const cut = (id: string) => run(async () => {
+    setKeys((await ask<{ keys: KeyView[] }>(`/api/keys/${id}`, "DELETE")).keys);
+    for (const one of Object.keys(made.current) as Tool[]) {
+      if (made.current[one]?.id === id) delete made.current[one];
+    }
+  });
   return (
     <>
       <div className={styles.group}>
         <div className={own.tools} role="group" aria-label="연결할 곳">
-          {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setDone(false); setSaid(""); }}>{TOOLS[one].name}</button>)}
+          {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setSaid(""); }}>{TOOLS[one].name}</button>)}
         </div>
         <div className={own.way}>
-          <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Steady of={["연결 명령 복사", "복사됨"]} now={done ? "복사됨" : "연결 명령 복사"} /></button>
+          <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={(e) => void give(e.currentTarget)}>MCP 연결 명령어 복사</button>
         </div>
-        {now && <p className={own.text} data-keep>{TOOLS[tool].text(now)}</p>}
         {said && <p className={styles.failed} role="status">{said}</p>}
       </div>
       {keys.length > 0 && (

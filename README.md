@@ -124,8 +124,7 @@ http://localhost:3011
 
 ## Claude and Codex connection (MCP)
 
-- **Connect MCP** > **Claude** > **Copy the connection command** — a terminal command for the PC running Claude
-- **Connect MCP** > **Codex** > **Copy the connection command** — the copied settings go at the end of `config.toml`
+- **Connect MCP** > **Claude** or **Codex** > **Copy MCP connection command** — a chat request and a one-line command. The key downloads separately. See [MCP setup](docs/manual.md#mcp).
 - **Example requests:** "Set up a Perforce backup", "Start the backup"
 
 ## License

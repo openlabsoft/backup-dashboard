@@ -2,5 +2,4 @@
 .tools.tools button { padding: 13px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); color: var(--ink); font-size: 1.02rem; font-weight: 700; }
 .tools.tools button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--wash) 16%, var(--solid)); color: var(--accent-strong); }
 .way { display: flex; justify-content: flex-start; }
-.way.way button { padding: 11px 24px; font-size: 0.98rem; }
-.text { padding: 10px 13px; border: 1px dashed var(--line); border-radius: 9px; background: var(--well); font: 0.82rem/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+.way.way button { padding: 11px 24px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 0.98rem; }

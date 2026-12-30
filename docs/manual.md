@@ -187,6 +187,10 @@
 
 ## MCP
 
+**Connect MCP** → **Claude** or **Codex** → **Copy MCP connection command**. Paste both lines into the selected chat or just the second line into a terminal.
+
+The key downloads separately. Keep its original name in `Downloads` under your home directory on the same PC. The command requires Node.js and the selected CLI. It deletes the file after registration. If you skip setup or it fails, delete the leftover file. Never attach the key file to a chat.
+
 | Request | Example |
 |---|---|
 | New backup | "Back up D:\Work to E:\Backup every day." |

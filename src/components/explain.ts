@@ -5,13 +5,14 @@ import { tr } from "@/i18n";
 let close: (() => void) | undefined;
 
 // A short message in the top layer, including inside a modal. It takes no space in the form.
-export function explain(at: HTMLElement, reason: string) {
+export function explain(at: HTMLElement, reason: string, duration = 2000) {
   close?.();
   const note = document.createElement("div");
   note.setAttribute("role", "alert");
   note.popover = "manual";
   (at.closest("dialog") ?? document.body).append(note);
-  note.textContent = tr(reason);
+  note.textContent = reason.split("\n").map(tr).join("\n");
+  if (reason.includes("\n")) note.style.whiteSpace = "pre-line";
   announce(note, at);
   const end = () => {
     clearTimeout(fade);
@@ -23,8 +24,8 @@ export function explain(at: HTMLElement, reason: string) {
     note.remove();
     close = undefined;
   };
-  const fade = setTimeout(() => { note.dataset.away = "true"; }, 2000);
-  const timer = setTimeout(end, 2300);
+  const fade = setTimeout(() => { note.dataset.away = "true"; }, duration);
+  const timer = setTimeout(end, duration + 300);
   window.addEventListener("resize", end);
   close = end;
   document.addEventListener("pointerdown", end, true);
