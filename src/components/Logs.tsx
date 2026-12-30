@@ -16,7 +16,7 @@ import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
 import { OURS, useVirtual } from "./pretend-state";
 
-type Head = { head: string; rec: Rec; many: number; bad: number }; // before the lines of a day
+type Head = { head: string; rec: Rec; many: number }; // before the lines of a day
 type Row = { rec: Rec; pc: string; on: string; day: string; what: string; text: string }; // on: the id of that PC; day: on the clock of this browser; what: said in the line; text: all that is looked through
 const ROW = 36, MORE = 12; // px of a line, and how many are drawn above and below those that are seen
 const CHECKED = "backup-records-kinds";
@@ -125,11 +125,11 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const items: (Row | Head)[] = [];
   for (const r of shown) {
     const last = items.at(-1);
-    if (!last || !("day" in last) || last.day !== r.day) items.push({ head: r.day, rec: r.rec, many: 0, bad: 0 });
+    if (!last || !("day" in last) || last.day !== r.day) items.push({ head: r.day, rec: r.rec, many: 0 });
     items.push(r);
   }
   let head: Head | undefined;
-  for (const one of items) if ("head" in one) head = one; else if (head) { head.many++; if (one.rec.end === "failed") head.bad++; }
+  for (const one of items) if ("head" in one) head = one; else if (head) head.many++;
   // Retention settings follow the PC selector. One-time deletion always spans all connected PCs.
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
@@ -305,10 +305,10 @@ function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) 
 }
 
 // The band over the lines of one day. The one that is held stays at the top while they go by.
-const Day = ({ head: { head, rec, many, bad }, held }: { head: Head; held?: boolean }) => (
+const Day = ({ head: { head, rec, many }, held }: { head: Head; held?: boolean }) => (
   <div className={`${styles.day} ${held ? styles.held : ""}`} aria-hidden={held || undefined}>
     <b>{dayOf(rec.at)}</b><span>{weekday(rec.at)}</span>{called(head) && <i>{called(head)}</i>}
-    <small>{`${many.toLocaleString(language)}개`}</small>{bad > 0 && <small data-bad>{`실패 ${bad.toLocaleString(language)}개`}</small>}
+    <small>{`${many.toLocaleString(language)}개`}</small>
   </div>
 );
 
