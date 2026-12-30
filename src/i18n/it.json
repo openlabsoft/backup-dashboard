@@ -323,6 +323,8 @@
  "일꾼": "Worker",
  "연결된 PC들을 모아서 보고 관리하는 PC": "PC per visualizzare e gestire tutti i PC connessi",
  "본부에 연결되어 관리받는 PC": "PC collegato all’hub e gestito dall’hub",
+ "PC 연결 방법": "Come collegare i PC",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Sull’hub, «Copia testo di connessione». Sul worker, incollare in «Dati di connessione dell’hub» e scegliere «Connetti»",
  "본부 연결 정보": "Dati di connessione dell’hub",
  "이 프로그램은 복원을 직접 지원하지 않음": "Questo programma non supporta il ripristino diretto",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Scarica il file di backup da dove è stato salvato e segui la procedura ufficiale indicata sotto per il tipo di backup.",

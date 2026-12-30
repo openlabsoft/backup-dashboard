@@ -323,6 +323,8 @@
  "일꾼": "Arbejdspc",
  "연결된 PC들을 모아서 보고 관리하는 PC": "Pc til at se og administrere alle tilsluttede pc’er",
  "본부에 연결되어 관리받는 PC": "Pc tilsluttet og administreret af den centrale pc",
+ "PC 연결 방법": "Sådan forbindes pc’er",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "På den centrale pc vælges “Kopiér forbindelsestekst”. På arbejdspc’en indsættes teksten i “Centralens forbindelsesoplysninger”, og “Forbind” vælges",
  "본부 연결 정보": "Centralens forbindelsesoplysninger",
  "이 프로그램은 복원을 직접 지원하지 않음": "Dette program understøtter ikke direkte gendannelse",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Hent sikkerhedskopien fra lageret, og følg den officielle vejledning for den relevante type nedenfor.",

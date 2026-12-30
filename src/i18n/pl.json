@@ -323,6 +323,8 @@
  "일꾼": "Klient",
  "연결된 PC들을 모아서 보고 관리하는 PC": "Komputer do przeglądania i zarządzania wszystkimi połączonymi komputerami",
  "본부에 연결되어 관리받는 PC": "Komputer połączony z centralą i przez nią zarządzany",
+ "PC 연결 방법": "Łączenie komputerów",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "W centrali „Kopiuj tekst połączenia”, na kliencie wkleić w polu „Dane połączenia z centralą” i wybrać „Połącz”",
  "본부 연결 정보": "Dane połączenia z centralą",
  "이 프로그램은 복원을 직접 지원하지 않음": "Ten program nie obsługuje bezpośredniego przywracania",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Pobierz plik kopii zapasowej z miejsca przechowywania i postępuj zgodnie z oficjalną procedurą przywracania dla odpowiedniego typu poniżej.",

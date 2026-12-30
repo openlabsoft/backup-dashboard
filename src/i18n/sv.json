@@ -323,6 +323,8 @@
  "일꾼": "Arbetare",
  "연결된 PC들을 모아서 보고 관리하는 PC": "Dator för att visa och hantera alla anslutna datorer",
  "본부에 연결되어 관리받는 PC": "Dator som är ansluten till och hanteras av hubben",
+ "PC 연결 방법": "Ansluta datorer",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "På hubben väljs ”Kopiera anslutningstext”. På arbetaren klistras texten in i ”Hubbens anslutningsuppgifter”, sedan väljs ”Anslut”",
  "본부 연결 정보": "Hubbens anslutningsuppgifter",
  "이 프로그램은 복원을 직접 지원하지 않음": "Programmet stöder inte direkt återställning",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Ladda ned säkerhetskopian från lagringsplatsen och följ den officiella guiden för rätt typ nedan.",

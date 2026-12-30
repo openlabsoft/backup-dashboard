@@ -49,6 +49,8 @@
  "일꾼": "Pracovný",
  "연결된 PC들을 모아서 보고 관리하는 PC": "Počítač na zobrazenie a správu všetkých pripojených počítačov",
  "본부에 연결되어 관리받는 PC": "Počítač pripojený k centru a spravovaný centrom",
+ "PC 연결 방법": "Ako prepojiť počítače",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "V centre „Kopírovať text pripojenia“, na pracovnom počítači prilepiť do poľa „Údaje na pripojenie k centru“ a vybrať „Pripojiť“",
  "본부 연결 정보": "Údaje na pripojenie k centru",
  "이 프로그램은 복원을 직접 지원하지 않음": "Tento program nepodporuje priamu obnovu",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Stiahnite súbor zálohy z úložiska a postupujte podľa oficiálneho návodu pre príslušný typ uvedeného nižšie.",

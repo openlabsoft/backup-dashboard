@@ -49,6 +49,8 @@
  "일꾼": "Ishchi",
  "연결된 PC들을 모아서 보고 관리하는 PC": "Ulangan kompyuterlarni bir joyda koʻrish va boshqarish uchun kompyuter",
  "본부에 연결되어 관리받는 PC": "Markazga ulangan va u boshqaradigan kompyuter",
+ "PC 연결 방법": "Kompyuterlarni ulash usuli",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Markazda “Ulanish matnini nusxalash”, ishchida “Markazga ulanish ma’lumotlari” maydoniga joylab, “Ulash” ni tanlash",
  "본부 연결 정보": "Markazga ulanish ma’lumotlari",
  "이 프로그램은 복원을 직접 지원하지 않음": "Bu dastur bevosita tiklashni qo‘llab-quvvatlamaydi",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Zaxira faylini saqlangan joyidan yuklab olib, quyida tegishli tur uchun berilgan rasmiy tiklash tartibiga amal qiling.",

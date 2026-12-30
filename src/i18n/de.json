@@ -454,6 +454,8 @@
  "일꾼": "Worker",
  "연결된 PC들을 모아서 보고 관리하는 PC": "PC zum Anzeigen und Verwalten aller verbundenen PCs",
  "본부에 연결되어 관리받는 PC": "PC, der mit dem Hub verbunden ist und von ihm verwaltet wird",
+ "PC 연결 방법": "PCs verbinden",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Am Hub „Verbindungstext kopieren“ wählen, am Worker in „Verbindungsdaten des Hubs“ einfügen und „Verbinden“ wählen",
  "본부 연결 정보": "Verbindungsdaten des Hubs",
  "이 프로그램은 복원을 직접 지원하지 않음": "Dieses Programm unterstützt keine direkte Wiederherstellung",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Die Sicherungsdatei vom Speicherort herunterladen und der offiziellen Anleitung für den passenden Typ unten folgen.",

@@ -323,6 +323,8 @@
  "일꾼": "Worker",
  "연결된 PC들을 모아서 보고 관리하는 PC": "PC para makita at pamahalaan ang lahat ng nakakonektang PC",
  "본부에 연결되어 관리받는 PC": "PC na nakakonekta sa hub at pinamamahalaan nito",
+ "PC 연결 방법": "Paano ikonekta ang mga PC",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Sa hub, piliin ang “Kopyahin ang teksto ng koneksiyon”. Sa worker, i-paste sa “Detalye ng koneksyon sa hub” at piliin ang “Ikonekta”",
  "본부 연결 정보": "Detalye ng koneksyon sa hub",
  "이 프로그램은 복원을 직접 지원하지 않음": "Hindi sinusuportahan ng programang ito ang direktang pagpapanumbalik",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "I-download ang backup file mula sa pinaglagyan nito at sundin ang opisyal na paraan ng pagpapanumbalik para sa uri nito sa ibaba.",

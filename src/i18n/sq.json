@@ -49,6 +49,8 @@
  "일꾼": "Punëtor",
  "연결된 PC들을 모아서 보고 관리하는 PC": "PC për të parë dhe menaxhuar të gjithë PC-të e lidhur",
  "본부에 연결되어 관리받는 PC": "PC i lidhur me qendrën dhe i menaxhuar prej saj",
+ "PC 연결 방법": "Si lidhen kompjuterët",
+ "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "Në qendër, “Kopjo tekstin e lidhjes”. Te punëtori, ngjitje në “Të dhënat e lidhjes së qendrës” dhe zgjedhje e “Lidh”",
  "본부 연결 정보": "Të dhënat e lidhjes së qendrës",
  "이 프로그램은 복원을 직접 지원하지 않음": "Ky program nuk mbështet rikthimin e drejtpërdrejtë",
  "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원": "Shkarkoni skedarin rezervë nga vendi ku u ruajt dhe ndiqni procedurën zyrtare të rikthimit për llojin përkatës më poshtë.",
