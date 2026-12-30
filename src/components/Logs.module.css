@@ -28,28 +28,41 @@
 .whose dd { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .bad { color: var(--failed); font-weight: 600; overflow-wrap: anywhere; }
 .ways { display: grid; gap: 8px; }
-.logs .ways > :is(label, .last) { display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 6px 15px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); cursor: pointer; }
-.logs .ways > :is(label, .last):has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
+.logs .ways > label { display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 6px 15px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); cursor: pointer; }
+.logs .ways > label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
 .logs .ways input[type="radio"] { flex: none; width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: var(--accent); }
 .ways :is(small, span) { display: flex; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 0.86rem; font-weight: 500; }
 .ways span { white-space: nowrap; }
 .logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
-.clear[data-removal] { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.clear[data-removal] .bad { min-height: 1.6em; text-align: end; }
-.logs .ways .last { cursor: default; }
-.logs .last label { display: flex; flex: 1; align-items: center; gap: 11px; cursor: pointer; }
-.last small { min-height: 1.6em; color: var(--failed); }
-.logs .last input[aria-invalid="true"] { border-color: var(--failed); }
+.clear[data-removal] { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.clear[data-removal] .whose { font-size: .82rem; color: var(--soft); margin-bottom: 4px; }
+.clear[data-removal] .bad { min-height: 1.6em; font-size: .84rem; text-align: end; }
+.clear[data-removal] .act { align-items: center; flex-wrap: wrap; }
+.clear[data-removal] small { margin-inline-end: auto; color: var(--soft); font-size: .82rem; }
+.rules { display: grid; gap: 7px; }
+.logs .rules > * { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 14px; background: var(--solid); border: 1px solid var(--line); border-radius: 11px; font-weight: 600; }
+.logs .rules > :has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--solid)); }
+.logs .rules label { display: flex; align-items: center; cursor: pointer; }
+.rules label:last-child { flex: 1; }
+.rules b { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--soft); }
+.rules b[data-width] { display: grid; justify-items: end; }
+.rules b[data-width]::after { content: attr(data-width); height: 0; visibility: hidden; }
+.rules :checked ~ b, .rules :checked ~ label b { color: var(--accent-strong); }
+.logs .rules input[type="radio"] { flex: none; width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: var(--accent); }
+.logs .rules input[type="number"] { flex: none; width: 92px; height: 34px; min-height: 0; text-align: center; background: var(--panel); font-variant-numeric: tabular-nums; }
+.logs .rules input[aria-invalid="true"] { border-color: var(--failed); }
 @media (max-width: 500px) {
-  .logs .ways > .last { flex-direction: column; align-items: stretch; gap: 4px; }
-  .last > div { margin-inline-start: 28px; }
-  .clear[data-removal] .sums { grid-template-columns: 1fr 1fr; row-gap: 0; }
-  .clear[data-removal] .sums div { display: contents; }
-  .clear[data-removal] .sums b { grid-row: 2; }
-  .clear[data-removal] .sums span { grid-column: 1 / -1; white-space: normal; min-height: 3.2em; }
+  .logs .rules > * { gap: 4px; padding-inline: 7px; font-size: .82rem; min-height: 56px; }
+  .logs .rules input[type="number"] { width: 54px; padding-inline: 2px; appearance: textfield; }
+  .rules input::-webkit-inner-spin-button { appearance: none; }
+  .clear[data-removal] small { flex-basis: 100%; font-size: .76rem; }
 }
-.share { height: 12px; border-radius: 99px; background: var(--failed); overflow: hidden; }
-.share i { display: block; height: 100%; background: var(--accent); }
+@media (max-width: 360px) {
+  .logs .rules > * { gap: 3px; font-size: .75rem; padding-inline: 5px; }
+  .logs .rules input[type="number"] { width: 45px; font-size: .8rem; }
+  .rules label:last-child { gap: 3px; }
+  .rules label:first-of-type:lang(ko) { white-space: nowrap; }
+}
 .sums { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .sums div { display: grid; min-height: 84px; align-content: start; }
 .sums small { font-size: 0.84rem; font-weight: 600; }
