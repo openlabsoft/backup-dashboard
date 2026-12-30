@@ -121,14 +121,14 @@ function Stage({ jobs, job, pcOf, records, waits, onPick, onNow, onStop, onTell 
   const left = live && live.share > 0.05 && live.share < 1 && gone > 5000 ? (gone / live.share) * (1 - live.share) : 0;
   const go = (what: () => Promise<void>) => { setSure(false); setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
-  const problem = said || why || known?.problem || (lacks ? "훈련 폴더의 빈 용량이 모자람" : "");
+  const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || known?.problem || (lacks ? "훈련 폴더의 빈 용량이 모자람" : "");
   const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
   const press = () => { if (live || waits) go(onStop); else if (done) change(() => {}); else setSure(!sure); };
   const facts: [string, string][] = done
     ? [["쓴 용량", done.most ? bytes(done.most) : ""], ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], ["저장 위치", done.where ?? ""]]
     : live
       ? [["백업 파일", live.packed ? bytes(live.packed) : ""], ["저장 위치", live.where ?? ""], ["지난 시간", gone > 0 ? took(gone) : ""], ["남은 시간", left ? `약 ${took(left)}` : ""]]
-      : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)], ["훈련 폴더", known?.dir ?? ""]];
+      : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)]];
   return (
     <section ref={frame} className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 훈련">
       <header>
@@ -141,18 +141,19 @@ function Stage({ jobs, job, pcOf, records, waits, onPick, onNow, onStop, onTell 
         <div><small>저장 위치</small><p title={where}>{where || NONE}</p></div>
       </div>
       <div className={styles.body}>
-        <div className={styles.ring} data-end={done?.result} style={{ "--p": live ? share : done ? 100 : known?.need && known.free ? Math.min(100, (known.need / known.free) * 100) : 0 } as React.CSSProperties}>
-          <b>{live ? `${share}%` : done ? <Mark of={done.result} /> : job ? <Icon type={job.type} /> : null}</b><small>{live ? "훈련 중" : done ? WORD[done.result] : waits ? "대기" : "준비"}</small>
+        <div className={styles.ring} data-end={done?.result} style={{ "--p": live ? share : done ? 100 : 0 } as React.CSSProperties}>
+          <b>{live ? `${share}%` : done ? <Mark of={done.result} /> : job ? <Icon type={job.type} /> : null}</b><small>{live ? "훈련 중" : done ? WORD[done.result] : waits ? "대기" : problem || !known ? NONE : "준비"}</small>
         </div>
         <div>
           <Stepper steps={live?.steps ?? done?.steps} live={live} />
-          <dl>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd title={value}>{value || NONE}</dd></div>)}</dl>
+          <dl style={{ "--n": facts.length } as React.CSSProperties}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd title={value}>{value || NONE}</dd></div>)}</dl>
         </div>
         <div className={styles.press}>
           <button type="button" className={live || waits ? undefined : styles.big} disabled={busy || !job || !may("edit") || (idle && (!known || !!why || !!known.problem || lacks))} aria-expanded={sure} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
           <button type="button" className={styles.tell} data-off={!done || undefined} disabled={!done} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
+      <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
       <p className={styles.said} role="status" data-bad={!!problem || (done && done.result !== "ok") || undefined}>{problem || (waits ? "차례 기다리는 중. 백업이나 다른 훈련이 끝나면 시작" : done ? done.message || "백업 파일을 모두 풀어서 확인함" : job && idle && !job.drill ? "정기 훈련 꺼짐. 한 번만 훈련하고 설정은 그대로" : NONE)}</p>
       {sure && known && <Bubble frame={frame} onClose={() => setSure(false)}>
         <div className={shared.sure}>
@@ -180,7 +181,7 @@ function Regular({ job, pc, records, picked, onPick, onShow }: { job: JobView; p
         const last = records.find((r) => (r.place ?? (places.length === 1 ? FIRST_PLACE : "")) === p.id && (r.result === "ok" || r.result === "failed"));
         return <span key={p.id} data-r={last?.result} title={titled(job, p.id)}><i /><span>{titled(job, p.id) || NONE}</span><em>{last ? day(last.at) : NONE}</em></span>;
       })}</span>
-      <span className={styles.plan}><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b>{(job.drilling || job.drill) && <small>{job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : nextOf(job)}</small>}</span>
+      <span className={styles.plan}><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b>{(job.drilling || job.drill || why) && <small data-why={!!why || undefined}>{why && !job.drilling ? why : job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : nextOf(job)}</small>}</span>
       {may("edit") && <button type="button" className={styles.choose} disabled={!!why} title={why || undefined} onClick={onPick}>지금 훈련</button>}
     </li>
   );
@@ -261,7 +262,7 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
   const [all, setAll] = useState(false);
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
-  const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] : undefined);
+  const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] ?? jobs[0] : undefined); // the last: it says why there can be none
   const lines = can.toSorted((a, b) => Number(!!b.drill) - Number(!!a.drill) || lastAt(a) - lastAt(b));
   const count = (which: Result) => records.filter((r) => r.result === which).length;
   const sums = { ok: count("ok"), failed: count("failed"), skipped: count("skipped"), stopped: count("stopped") };
@@ -284,11 +285,10 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
       <div ref={top}><Stage key={stage?.id ?? ""} jobs={jobs} job={stage} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={setPicked} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
 
-      <h2 className={styles.lower}>정기 훈련<small>{`최근 ${DOTS}번. 켜고 끄는 곳은 백업 설정`}</small></h2>
+      {lines.length > 0 && <><h2 className={styles.lower}>정기 훈련<small>{`최근 ${DOTS}번. 켜고 끄는 곳은 백업 설정`}</small></h2>
       <ul className={styles.regular}>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} onShow={() => onShow(job)} />)}
-        {!lines.length && <li className={styles.blank}>{NONE}</li>}
         {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
-      </ul>
+      </ul></>}
 
       <h2 className={styles.head}>훈련 기록
         <span role="group" aria-label="훈련 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
@@ -303,11 +303,10 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
         {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt>{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
       <p className={styles.note} role="status" data-bad={missing.length > 0 || undefined}>{missing.length ? `기록을 받지 못한 PC: ${missing.join(", ")}` : NONE}</p>
-      <div className={styles.list}>
+      {found.length > 0 && <div className={styles.list}>
         {days.map(([key, its]) => <section key={key}><h3>{dayOf(its[0].at)}</h3><ol>{its.map((r) => <Row key={r.id} r={r} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol></section>)}
-        {!found.length && <p className={styles.blank}>{NONE}</p>}
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
-      </div>
+      </div>}
       <p className={styles.note}>훈련 기록은 프로그램이 지우지 않음. 백업을 삭제해도 남음</p>
     </section>
   );

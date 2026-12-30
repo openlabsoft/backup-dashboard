@@ -38,8 +38,8 @@ const asked = new Map<string, Pick & { by: string }>(); // backups whose drill a
 
 export const drillView = (id: string) => {
   if (now?.id !== id) return null;
-  const { progress } = now.run, { at, where, steps, packed } = now.record;
-  return { share: progress.share ?? 0, at, where, steps, packed, done: progress.done, total: progress.total };
+  const { progress } = now.run, { at, where, dir, steps, packed } = now.record;
+  return { share: progress.share ?? 0, at, where, dir, steps, packed, done: progress.done, total: progress.total };
 };
 export const waitingDrills = () => [...asked.keys()];
 

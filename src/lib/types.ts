@@ -230,7 +230,7 @@ export type JobView = Job & {
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
   saved: RunState["saved"] | null; // with several places
   drilled?: Drilled | null; // none from a PC with an older version
-  drilling?: ({ share: number } & Partial<Pick<DrillRecord, "at" | "where" | "steps" | "packed"> & { done: number; total: number }>) | null; // while a restore drill runs
+  drilling?: ({ share: number } & Partial<Pick<DrillRecord, "at" | "where" | "dir" | "steps" | "packed"> & { done: number; total: number }>) | null; // while a restore drill runs
   copying?: Copying | null; // none from a PC with an older version
   drillHome?: string; // where one is held when no other folder was chosen
   rooms?: Record<string, RoomView>; // by the id of the place, and "temp"; none from a PC with an older version
