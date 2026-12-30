@@ -1,8 +1,9 @@
 import { language, tr } from "@/i18n";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Diff, drillRec, isGone, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
 import { FIXED } from "@/lib/fixed";
 import type { DrillRecord, PcView } from "@/lib/types";
+import Arrow from "./Arrow";
 import { ask } from "./ask";
 import form from "./Backups.module.css";
 import { bytes, date, took } from "./format";
@@ -94,12 +95,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [day, setDay] = useState("");
   const [bad, setBad] = useState(false);
   const [find, setFind] = useState("");
-  const [open, setOpen] = useState<Row | null>(null);
   const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
-  const [top, setTop] = useState(0);
-  const [high, setHigh] = useState(0);
-  const frame = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null);
-
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
   const rows = useMemo(() => [...names].filter(([id]) => place === "all" || id === place).flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...(all[`${id} drills`] ?? []).filter((rec) => {
@@ -122,31 +118,14 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   }
   let head: Head | undefined;
   for (const one of items) if ("head" in one) head = one; else if (head) { head.many++; if (one.rec.end === "failed") head.bad++; }
-  const first = items[Math.min(top, items.length - 1)], key = first && ("head" in first ? first.head : first.day), now = items.find((one): one is Head => "head" in one && one.head === key);
-
   // What can be taken away: only from the PCs that answer.
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
   const mine: Reach = { rows: rows.filter((r) => reach.some((p) => p.id === r.on)), pcs: reach, out, several };
   const kept = [...new Set(reach.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
-  // The rest of the window belongs to the lines.
-  useLayoutEffect(() => {
-    const at = frame.current!, inner = box.current!;
-    const fit = () => { at.style.setProperty("--room", `${Math.round(window.innerHeight - at.getBoundingClientRect().top - window.scrollY)}px`); setHigh(inner.clientHeight); };
-    fit();
-    const seen = new ResizeObserver(fit);
-    seen.observe(document.body);
-    seen.observe(inner);
-    window.addEventListener("resize", fit);
-    return () => { seen.disconnect(); window.removeEventListener("resize", fit); };
-  }, []);
-  // Another choice is told from its newest one on.
-  useLayoutEffect(() => { box.current!.scrollTop = 0; }, [off, place, card, day, bad, word]);
-
-  const from = Math.max(0, Math.min(top, items.length) - MORE);
   return (
-    <section ref={frame} className={styles.logs} aria-label="기록" aria-busy={!done}>
+    <section className={styles.logs} aria-label="기록" aria-busy={!done}>
       <div className={styles.band}>
         {several && <select className={form.choose} aria-label="PC" value={place} onChange={(e) => setPc(e.target.value)}>
           <option value="all">전체 PC</option>
@@ -172,36 +151,137 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
           <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setClearing(true)}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
-      <div ref={box} className={styles.lines} tabIndex={0} onScroll={(e) => setTop(Math.floor(e.currentTarget.scrollTop / ROW))}>
-        {now && <Day head={now} held />}
-        <ol data-pcs={several || undefined} style={{ height: items.length * ROW }}>
-          {items.slice(from, top + Math.ceil(high / ROW) + MORE).map((r, i) => {
-            if ("head" in r) return <li key={r.head} style={{ top: (from + i) * ROW }}><Day head={r} /></li>;
-            const { rec } = r, sign = SIGNS[rec.kinds[0]];
-            return (
-              <li key={`${r.pc} ${rec.id}`} style={{ top: (from + i) * ROW }}>
-                <button type="button" aria-haspopup="dialog" onClick={() => setOpen(r)}>
-                  <time dateTime={rec.at}>{hour(rec.at)}</time>
-                  <span className={styles.kind}>{NAMES[rec.kinds[0]]}</span>
-                  <em data-end={rec.end}>{rec.end ? END[rec.end] : ""}</em>
-                  <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
-                  {several && <span className={styles.pc} title={r.pc} data-keep>{r.pc}</span>}
-                  <span className={styles.what} title={r.what}>{r.what}</span>
-                  {rec.size === undefined && !rec.ms && rec.by !== undefined ? <span className={`${styles.size} ${styles.by}`} title="작업자">{rec.by || "자동"}</span> : <>
-                    <span className={styles.size}>{rec.size === undefined ? "" : bytes(rec.size)}</span>
-                    <span className={styles.size}>{rec.ms ? took(rec.ms) : ""}</span>
-                  </>}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+      <Lines key={JSON.stringify([off, place, card, day, bad, word])} items={items} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
       {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
       {clearing && <Clear of={mine} again={again} onClose={() => setClearing(false)} />}
-      {open && <Told row={open} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+const idOf = (row: Row) => JSON.stringify([row.on, row.rec.id]);
+
+// All headings and summaries are one ROW. Keep open and closing rows mounted even when
+// scrolled out of view. Normal flow moves their neighbours as the detail grids animate.
+function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0), [high, setHigh] = useState(0);
+  const [open, setOpen] = useState("");
+  const [closing, setClosing] = useState<string[]>([]);
+  const anchor = useRef<{ button: HTMLElement; y: number } | null>(null);
+  const prefix = useId();
+  const pinned = useMemo(() => {
+    if (!open && !closing.length) return [];
+    const ids = new Set([...closing, open]);
+    return items.flatMap((item, i) => "day" in item && ids.has(idOf(item)) ? [i] : []);
+  }, [items, open, closing]);
+
+  // Subtract only the extra height above the viewport. Inside a tall panel the
+  // first visible record is still its owner, including for the sticky day label.
+  const locate = () => {
+    const inner = box.current!;
+    let offset = inner.scrollTop;
+    for (const panel of inner.querySelectorAll<HTMLElement>("[data-detail]")) {
+      const start = panel.offsetTop;
+      if (inner.scrollTop < start) break;
+      offset -= Math.min(panel.offsetHeight, inner.scrollTop - start + 1);
+    }
+    setTop(Math.max(0, Math.floor(offset / ROW)));
+  };
+
+  useLayoutEffect(() => {
+    const inner = box.current!, at = inner.parentElement!;
+    const fit = () => {
+      const frame = at.getBoundingClientRect();
+      const controls = inner.getBoundingClientRect().top - frame.top;
+      const room = Math.max(window.innerHeight - frame.top - window.scrollY, controls + 5 * ROW + 20);
+      at.style.setProperty("--room", `${Math.round(room)}px`);
+      setHigh(inner.clientHeight);
+    };
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(document.body);
+    seen.observe(inner);
+    window.addEventListener("resize", fit);
+    return () => { seen.disconnect(); window.removeEventListener("resize", fit); };
+  }, []);
+
+  useLayoutEffect(() => {
+    const inner = box.current!;
+    const panels = [...inner.querySelectorAll<HTMLElement>("[data-detail]")];
+    // A width change can rewrap a long error above the visible rows.
+    const active = panels.find((panel) => !panel.inert);
+    let width = inner.clientWidth, height = active?.offsetHeight ?? 0;
+    const measure = () => {
+      const pin = anchor.current;
+      if (pin && pin.button.isConnected) inner.scrollTop = pin.button.offsetTop - pin.y;
+      else if (active && width !== inner.clientWidth && inner.scrollTop >= active.offsetTop + height) {
+        inner.scrollTop += active.offsetHeight - height;
+      }
+      width = inner.clientWidth;
+      height = active?.offsetHeight ?? 0;
+      locate();
+      if (!closing.length) return;
+      const left = panels.filter((p) => p.inert && p.getBoundingClientRect().height > 0).map((p) => p.dataset.detail!);
+      if (!left.length) anchor.current = null;
+      if (left.length !== closing.length) setClosing(left);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const panel of panels) observer.observe(panel);
+    return () => observer.disconnect();
+  }, [pinned, closing]);
+
+  const release = () => { anchor.current = null; };
+  const toggle = (id: string, button: HTMLButtonElement) => {
+    const next = open === id ? "" : id;
+    const leaving = [...closing, open].filter((key) => key && key !== next);
+    anchor.current = leaving.length ? { button, y: button.offsetTop - box.current!.scrollTop } : null;
+    setClosing(leaving);
+    setOpen(next);
+  };
+  const first = items[Math.min(top, items.length - 1)], key = first && ("head" in first ? first.head : first.day);
+  const now = items.find((one): one is Head => "head" in one && one.head === key);
+  const from = Math.max(0, Math.min(top, items.length) - MORE);
+  const to = Math.min(items.length, top + Math.ceil(high / ROW) + MORE);
+  const indices = [...pinned.filter((i) => i < from), ...Array.from({ length: to - from }, (_, i) => from + i), ...pinned.filter((i) => i >= to)];
+  return (
+    <div ref={box} className={styles.lines} tabIndex={0} onScroll={locate} onWheel={release} onTouchStart={release} onKeyDown={release}>
+      {now && <Day head={now} held />}
+      <ol data-pcs={several || undefined} style={{ paddingBottom: (items.length - (indices.at(-1) ?? -1) - 1) * ROW }}>
+        {indices.map((index, i) => {
+          const r = items[index], marginTop = (index - (indices[i - 1] ?? -1) - 1) * ROW;
+          if ("head" in r) return <li key={r.head} style={{ marginTop }}><Day head={r} /></li>;
+          const { rec } = r, sign = SIGNS[rec.kinds[0]], id = idOf(r), expanded = open === id;
+          const panel = `${prefix}-${index}`, mounted = expanded || closing.includes(id);
+          return (
+            <li key={id} style={{ marginTop }}>
+              <button type="button" id={panel + "-row"} aria-expanded={expanded} aria-controls={panel}
+                onClick={(e) => {
+                  const selection = window.getSelection();
+                  if (e.detail && selection && !selection.isCollapsed && selection.containsNode(e.currentTarget, true)) return;
+                  toggle(id, e.currentTarget);
+                }}>
+                <time dateTime={rec.at}>{hour(rec.at)}</time>
+                <span className={styles.kind}>{NAMES[rec.kinds[0]]}</span>
+                <em data-end={rec.end}>{rec.end ? END[rec.end] : ""}</em>
+                <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
+                {several && <span className={styles.pc} title={r.pc} data-keep>{r.pc}</span>}
+                <span className={styles.what} title={r.what}>{r.what}</span>
+                {rec.size === undefined && !rec.ms && rec.by !== undefined ? <span className={`${styles.size} ${styles.by}`} title="작업자">{rec.by || "자동"}</span> : <>
+                  <span className={styles.size}>{rec.size === undefined ? "" : bytes(rec.size)}</span>
+                  <span className={styles.size}>{rec.ms ? took(rec.ms) : ""}</span>
+                </>}
+                <Arrow open={expanded} />
+              </button>
+              <div id={panel} role="region" aria-labelledby={panel + "-row"} className={styles.panel} data-detail={mounted ? id : undefined} inert={!expanded}>
+                <div>{mounted && <Told row={r} />}</div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -214,7 +294,7 @@ const Day = ({ head: { head, rec, many, bad }, held }: { head: Head; held?: bool
 );
 
 // All that is known of one of them.
-function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) {
+function Told({ row: { rec, pc } }: { row: Row }) {
   const { kinds, end, at, ms, size, by, step, text, facts = [], diff } = rec;
   // How long it took is known: a backup and a drill are told with when they began, the others with when they were done.
   const began = kinds[0] === "backup" || kinds[0] === "drill" ? Date.parse(at) : ms ? Date.parse(at) - ms : null;
@@ -232,15 +312,14 @@ function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) 
     [end === "failed" ? "이유" : "내용", facts.some(([name]) => name === "이유" || name === "내용") ? undefined : text],
   ];
   return (
-    <Popup title={rec.name} sign="log" broad={!!diff?.length} danger={end === "failed"} onClose={onClose}>
-      <div className={styles.told}>
-        <dl>{rows.map(([name, value], i) => value && <div key={`${name} ${i}`}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-        {!!diff?.length && <table>
-          <thead><tr><th>설정</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead>
-          <tbody>{diff.map(([what, before, after]) => <tr key={what}><th>{what}</th>{before === null || after === null ? <td colSpan={2}>변경함. 값은 남기지 않음</td> : <><td>{before}</td><td>{after}</td></>}</tr>)}</tbody>
-        </table>}
-      </div>
-    </Popup>
+    <div className={styles.told} data-failed={end === "failed" || undefined}>
+      <h3><Sign of="log" />{rec.name}</h3>
+      <dl>{rows.map(([name, value], i) => value && <div key={`${name} ${i}`}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      {!!diff?.length && <table>
+        <thead><tr><th>설정</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead>
+        <tbody>{diff.map(([what, before, after]) => <tr key={what}><th>{what}</th>{before === null || after === null ? <td colSpan={2}>변경함. 값은 남기지 않음</td> : <><td>{before}</td><td>{after}</td></>}</tr>)}</tbody>
+      </table>}
+    </div>
   );
 }
 
