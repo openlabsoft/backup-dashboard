@@ -60,15 +60,15 @@
 .told footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 0.82rem; }
 .told footer:empty, .told footer[hidden] { display: none; }
 /* Two columns of the same width, so that they line up in every row. The last one takes a whole row when it would be alone in it. */
-.told footer:not(.ask, [hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.eggs .told footer:not(.ask) :is(a, button) { min-width: 0; align-self: stretch; justify-content: center; white-space: normal; overflow-wrap: anywhere; text-align: center; }
-.eggs .told footer:not(.ask) :is(a, button) svg { flex: none; }
-.eggs .told footer:not(.ask) [data-wide], .eggs .told footer:not(.ask) :nth-last-child(1 of :is(a, button)):nth-child(odd of :not([data-wide])) { grid-column: 1 / -1; }
+.told footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.eggs .told footer :is(a, button) { min-width: 0; align-self: stretch; justify-content: center; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.eggs .told footer :is(a, button) svg { flex: none; }
+.eggs .told footer [data-wide], .eggs .told footer :nth-last-child(1 of :is(a, button)):nth-child(odd of :not([data-wide])) { grid-column: 1 / -1; }
 /* Two that belong together have a row of their own, and what would be alone before them takes a whole one. */
-.eggs .told footer:not(.ask) [data-pair][data-pair][data-pair] { grid-column: 2; }
-.eggs .told footer:not(.ask) [data-pair="first"][data-pair][data-pair] { grid-column: 1; }
-.eggs .told footer:not(.ask) :is(a, button):nth-child(odd of :not([data-wide])):has(+ [data-pair="first"]) { grid-column: 1 / -1; }
-.eggs .told footer:not(.ask) [data-pair="second"] + button + button:last-of-type { grid-column: 2; }
+.eggs .told footer [data-pair][data-pair][data-pair] { grid-column: 2; }
+.eggs .told footer [data-pair="first"][data-pair][data-pair] { grid-column: 1; }
+.eggs .told footer :is(a, button):nth-child(odd of :not([data-wide])):has(+ [data-pair="first"]) { grid-column: 1 / -1; }
+.eggs .told footer [data-pair="second"] + button + button:last-of-type { grid-column: 2; }
 /* What kind of file, with its egg. */
 .kind { display: flex; align-items: center; gap: 7px; }
 .kind small { color: var(--soft); font-weight: 500; }
@@ -80,17 +80,12 @@
 .told header b { color: var(--soft); font-size: 0.82rem; font-weight: 600; }
 .eggs .told dd.at { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .told dd.at svg { flex: none; }
-.told .ask b { flex: 1 0 100%; color: var(--ink); }
-.eggs .told .ask p { flex: 1; padding: 0; color: var(--soft); font-size: 0.82rem; font-weight: 500; }
 @media (max-width: 480px) { .told footer { flex-wrap: wrap; } .told { width: min(405px, calc(100vw - 28px)); min-width: 0; } .eggs .told dl { grid-template-columns: auto minmax(0, 1fr); } .eggs .told dd { overflow-wrap: anywhere; } }
-.eggs .told footer :is(a, button) { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-weight: 600; text-decoration: none; }
+.eggs .told footer :is(a, button) { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-weight: 600; text-decoration: none; }
 /* The first is what one mostly wants. */
 .eggs .told footer :is(a, button):first-child { background: var(--accent); color: var(--solid); }
 .eggs .told footer :is(a, button):hover { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .eggs .told footer :is(a, button):first-child:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
-.eggs .told footer .danger, .eggs .told footer .danger:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.eggs .told .ask button:first-of-type, .eggs .told .ask button:first-of-type:hover { background: var(--solid); color: var(--accent-strong); }
-.eggs .told footer .drop, .eggs .told footer .drop:hover { border-color: var(--failed); background: var(--solid); color: var(--failed); }
 .eggs .told footer button:disabled { opacity: 0.5; cursor: default; }
 .few { display: flex; }
 .eggs .every { min-width: 80px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
@@ -129,5 +124,5 @@
 
 button.unavailable { justify-content: center; }
 @media (max-width: 380px) {
-  .eggs .told footer:not(.ask) button { padding-inline: 5px; gap: 3px; }
+  .eggs .told footer button { padding-inline: 5px; gap: 3px; }
 }

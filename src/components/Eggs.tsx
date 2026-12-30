@@ -16,10 +16,10 @@ import { cardFile, type Egg } from "./files-of";
 import Copies from "./Copies";
 import { calledIn, Kinds, Marks, Shell } from "./Egg";
 import Mark from "./Mark";
-import { at as via, may, opens, pcNameOf, systemOf, to } from "./me";
+import { at as via, may, opens, pcNameOf, systemOf } from "./me";
 import Popup from "./Popup";
 import styles from "./Eggs.module.css";
-import Steady from "./Steady";
+import DisksDrop, { type DropPlace } from "./DisksDrop";
 import { useNowAndThen } from "./now-and-then";
 
 const MOST = 5; // eggs on the card; all of them are in a popup
@@ -131,36 +131,33 @@ type EggDetailsProps = {
   allowDelete?: boolean;
   transfers?: React.ReactNode;
   more?: React.ReactNode; // buttons below the others: two that belong together
-  job: JobView; i: number; count: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
-  spots: { id: string; pc?: string; actionName?: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
+  job: JobView; i: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
+  spots: { id: string; pc?: string; actionName?: string; called?: string; no?: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
-  onDeleted: (name: string) => void;
+  onDeleted: (name: string, place?: string) => void;
 };
-export function EggDetails({ allowDelete = true, transfers, more, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
-  const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
+export function EggDetails({ allowDelete = true, transfers, more, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+  const frame = useRef<HTMLDivElement>(null);
+  // Freeze the file names at the press. Live card updates must never retarget a confirmation.
+  const [sure, setSure] = useState<{ main: string; places: DropPlace[] }>();
   const noEdit = !may("edit") && "권한 없음";
   const canOpen = (s: EggDetailsProps["spots"][number]) => !noEdit && !!s.dest && !s.drive && opens(job);
   const noFetch = !may("admin") && "권한 없음";
   const busy = !!job.cancel || job.status === "running" || job.status === "queued";
-  const noDrop = !may("delete") ? "삭제 권한 없음" : !allowDelete || !main ? "백업 기록으로 확인할 수 없음"
+  const noDrop = !may("delete") ? "삭제 권한 없음" : !allowDelete || !main || !spots.some((s) => s.called) ? "백업 기록으로 확인할 수 없음"
     : busy && "백업 중. 끝난 뒤 가능";
   const file = !!name?.endsWith(".zip");
   const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
-  const drop = async (button: HTMLButtonElement, name: string) => {
-    setSure("goes");
-    try {
-      await ask(to(`/api/jobs/${job.id}/files`), "DELETE", { name });
-      onDeleted(name);
-    } catch (e) {
-      setSure("asks");
-      report(button, (e as Error).message);
-      return;
-    }
-    setSure("");
+  const confirm = (main: string) => {
+    const originals = spots.filter((s) => s.called);
+    const places = originals.map((s) => ({
+      name: s.title, file: { job: job.id, place: s.id, name: s.called!, no: s.no, bytes: null, others: originals.length - 1 },
+    }));
+    if (places.length) setSure({ main, places });
   };
-  return (
-    <div className={styles.told}>
+  return <>
+    <div ref={frame} className={styles.told}>
       <header data-shape={lies[0]?.form.shape}>{lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}<b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
       <p>{done ? `백업 날짜: ${done}` : "\u00a0"}</p>
       <dl>
@@ -169,13 +166,7 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, count,
         {size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(size)}</dd></>}
         {durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(durationMs)}</dd></>}
       </dl>
-      <footer className={styles.ask} hidden={!sure}>
-        <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
-        <p>{many ? "모든 저장 위치에서 영구 삭제" : "되돌릴 수 없음"}</p>
-        <button type="button" className={sure === "goes" ? styles.unavailable : undefined} {...buttonState(sure === "goes" && "삭제 중", "busy")} onClick={() => setSure("")}>취소</button>
-        <button type="button" className={sure === "goes" || noDrop ? styles.unavailable : styles.danger} {...buttonState(sure === "goes" ? "삭제 중" : noDrop, sure === "goes" || (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={(e) => void drop(e.currentTarget, main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
-      </footer>
-      <footer hidden={!!sure}>
+      <footer>
         {spots.map((s) => {
           const { id, web, at } = s, title = s.actionName || s.title;
           if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
@@ -188,11 +179,14 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, count,
         {!many && spots[0]?.at && (spots[0].web || canOpen(spots[0])) && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>}
         {transfers}
         {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>}
-        {allowDelete && main && <button type="button" className={noDrop ? styles.unavailable : styles.drop} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => setSure("asks")}><Sign of="remove" />백업 파일 삭제</button>}
+        {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
         {more}
       </footer>
     </div>
-  );
+    {sure && main === sure.main && <DisksDrop frame={frame} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
+      at={sure.places} type={job.type} card={nameOf(job)} on={job.pc ?? ""}
+      onClose={() => setSure(undefined)} onDone={(place) => { setSure(undefined); onDeleted(main, place); }} />}
+  </>;
 }
 
 // The backups that are kept, as eggs, the newest first: one for each, wherever it was saved. Its marks say where; a press tells the rest.
@@ -248,13 +242,14 @@ export default function Eggs({ job }: { job: JobView }) {
       return { id: place.id, ...(one && { form: formAt(job, one, place) }), drive, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
     });
     return (
-      <EggDetails job={job} i={i} count={count} many={many} spots={spots}
+      <EggDetails key={name} job={job} i={i} many={many} spots={spots}
         drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive}
         name={name} main={sync ? undefined : name} size={one?.size} at={one?.at} durationMs={one?.durationMs}
         transfers={!sync && one && name && <Transfers frame={frame} key={`${job.pc} ${job.id} ${one.at} ${name}`} job={job} entry={one}
           onCarry={(egg, way) => { pick(null); setCarried({ egg, way }); }} />}
-        onDeleted={(removed) => {
-          setLog((all) => all.map((e) => (fileOf(e.message) === removed ? { ...e, gone: true } : e)));
+        onDeleted={(removed, place) => {
+          if (place) void ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`).then(({ log }) => { if (log) setLog(() => log); }).catch(() => { /* the next press asks again */ });
+          else setLog((all) => all.map((e) => (fileOf(e.message) === removed ? { ...e, gone: true } : e)));
           pick(null);
         }} />
     );

@@ -6,7 +6,9 @@ const PRESSED = '[aria-expanded="true"]';
 export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = "", below = false) {
   const box = (at ? frame?.querySelector(at) : frame)?.getBoundingClientRect(); // without `at`: over the frame itself
   if (!bubble || !box) return;
-  if (!bubble.matches(":popover-open")) bubble.showPopover();
+  if (bubble instanceof HTMLDialogElement) {
+    if (!bubble.open) bubble.showModal();
+  } else if (!bubble.matches(":popover-open")) bubble.showPopover();
   const { offsetWidth: width, offsetHeight: height } = bubble;
   const page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right); // the room kept for a scrollbar is not in the first
   const middle = box.left + box.width / 2;
@@ -31,15 +33,17 @@ export function place(card: HTMLElement, box?: DOMRect) {
 }
 
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
-export default function Bubble({ frame, at = PRESSED, below, onClose, children }: { frame: RefObject<HTMLElement | null>; at?: string; below?: boolean; onClose: () => void; children: React.ReactNode }) {
-  const bubble = useRef<HTMLDivElement>(null);
+export default function Bubble({ frame, at = PRESSED, below, confirm, onClose, children }: { at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+  const bubble = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
   useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, at, below); });
   useEffect(() => {
     const follow = () => settle(bubble.current, frame.current, at, below);
-    const away = (e: PointerEvent) => { const to = e.target as Element; if (!bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
-    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close.current(); } };
+    // A nested confirmation owns outside clicks and Escape until it closes.
+    const nested = () => bubble.current?.querySelector("dialog[data-confirm][open]");
+    const away = (e: PointerEvent) => { const to = e.target as Element; if (!confirm && !nested() && !bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !confirm && !nested()) { e.preventDefault(); close.current(); } };
     window.addEventListener("resize", follow);
     document.addEventListener("scroll", follow, true);
     document.addEventListener("pointerdown", away);
@@ -50,8 +54,18 @@ export default function Bubble({ frame, at = PRESSED, below, onClose, children }
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [frame, at, below]);
-  return <div ref={bubble} className={styles.bubble} popover="manual" role="status">{children}</div>;
+  }, [frame, at, below, confirm]);
+  const attach = (node: HTMLElement | null) => { bubble.current = node; };
+  if (confirm) return (
+    <dialog ref={attach} className={styles.bubble} data-confirm aria-label={confirm}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) onClose();
+      }}>{children}</dialog>
+  );
+  return <div ref={attach} className={styles.bubble} popover="manual" role="status">{children}</div>;
 }
 
 const speech = `${styles.bubble} ${styles.says}`;

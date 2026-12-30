@@ -72,6 +72,13 @@
 
 /* Before one is deleted. */
 .confirm { width: min(350px, calc(100vw - 68px)); max-height: calc(100dvh - 56px); overflow: auto; }
+.confirm[data-egg] { width: min(244px, calc(100vw - 68px)); }
+.confirm[data-egg]:has(fieldset) { width: min(350px, calc(100vw - 68px)); }
+.confirm[data-egg] footer { flex-wrap: wrap; justify-content: flex-end; }
+.confirm[data-egg] footer p:has(em) { flex-basis: 100%; overflow-wrap: anywhere; }
+.confirm[data-egg] footer p:not(:has(em)) { display: none; }
+.confirm[data-egg] fieldset label { grid-template-columns: auto minmax(0, 1fr) auto; }
+.confirm[data-egg] fieldset small { max-width: 14ch; }
 .confirm .ask { margin-top: 9px; gap: 9px; grid-template-columns: minmax(0, 1fr); }
 .confirm .which { padding: 8px 10px; }
 .confirm .ask fieldset label { padding: 7px 9px; }

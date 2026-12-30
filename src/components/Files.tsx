@@ -145,11 +145,11 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
 }
 
 // Use the exact files on this shelf, even when the log has gaps or the search hides newer backups.
-function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg; stored: boolean; count: number; onDeleted: () => void; onCarry: (egg: Egg, way: Way) => void }) {
+function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored: boolean; onDeleted: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const { job } = egg;
   const spots = egg.spots.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
-    return { id: s.id, pc: s.pc, form: s.form, drive: s.drive, actionName: s.copy ? s.name : undefined, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
+    return { id: s.id, pc: s.pc, called: s.copy ? undefined : s.file.name, no: s.file.no, form: s.form, drive: s.drive, actionName: s.copy ? s.name : undefined, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
       web, dest: s.drive || s.pc !== (job.pc ?? "") ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s)) };
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
@@ -157,14 +157,14 @@ function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg;
     <EggDetails more={<>
       <button type="button" data-pair="first" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
       <button type="button" data-pair="second" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
-    </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+    </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );
 }
 
 // The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which can be folded away.
-const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc, picked, open, onOpen, onPick, onGone, onCarry }: { rowId: string; shelf: Shelf; eggs: Egg[]; line: number; pc?: string; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
+const Row = memo(function Row({ rowId, shelf: { job }, eggs, line, pc, picked, open, onOpen, onPick, onGone, onCarry }: { rowId: string; shelf: Shelf; eggs: Egg[]; line: number; pc?: string; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
   const frame = useRef<HTMLElement>(null);
   const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
@@ -179,7 +179,7 @@ const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc
       <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
       {selected && <div className={shell.eggs} style={{ display: "contents" }}>
         <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
-          <TimelineDetails stored={rowId !== job.id} egg={selected} count={all.length} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
+          <TimelineDetails stored={rowId !== job.id} egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
         </Bubble>
       </div>}
     </li>
@@ -187,7 +187,7 @@ const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc
 });
 
 // Only the eggs, next to each other, as many as fit in a line.
-function Eggs({ eggs, counts, picked, onPick, onGone, onCarry }: { eggs: Egg[]; counts: Map<string, number>; picked: string; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
+function Eggs({ eggs, picked, onPick, onGone, onCarry }: { eggs: Egg[]; picked: string; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const frame = useRef<HTMLElement>(null);
   return (
     <div className={styles.eggs}>
@@ -197,7 +197,7 @@ function Eggs({ eggs, counts, picked, onPick, onGone, onCarry }: { eggs: Egg[]; 
           {its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={52} picked={egg === selected} onPick={() => onPick(egg)} /><figcaption><b title={nameOf(egg.job)}>{nameOf(egg.job)}</b>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}
           {selected && <div className={shell.eggs} style={{ display: "contents" }}>
             <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
-              <TimelineDetails stored={false} egg={selected} count={counts.get(selected.job.id) ?? 0} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
+              <TimelineDetails stored={false} egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
             </Bubble>
           </div>}
         </>;
@@ -429,7 +429,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
         {storeGroup(true)}
       </div> : <>
         {view === "files" ? look === "full" ? <div className={styles.stack}>{sorted.map(detail)}</div>
-          : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} counts={new Map(shelves.map(({ job, eggs }) => [job.id, eggs.length]))} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
+          : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
           : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
             return group && <section className={styles.group} key={pc.id}>

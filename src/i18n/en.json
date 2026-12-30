@@ -1163,6 +1163,7 @@
  "복원 훈련 성공": "Restore drill passed",
  "복원 훈련 건너뜀": "Restore drill skipped",
  "{0} 삭제": "Delete {0}",
+ "백업 파일 삭제?": "Delete backup file?",
  "백업 파일 삭제 확인": "Confirm deleting a backup file",
  "삭제할 곳": "Where to delete",
  "이곳에서만": "Only here",
