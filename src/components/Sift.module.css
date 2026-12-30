@@ -19,7 +19,5 @@
 .sift.sift.sift.sift:not([data-fit="full"]) > :is([aria-pressed="true"], :has(:checked)) { background: var(--accent); }
 .sift.sift:not([data-fit="full"]) > :is([aria-pressed="true"], :has(:checked)) svg { color: var(--on-accent); }
 .sift.sift:not([data-fit="full"]) > :has(:checked) svg { fill: currentColor; }
-/* The tabs closer together. */
-:has(> .sift.sift.sift.sift[data-fit="tight"]) { column-gap: 11px; }
-:has(> .sift.sift.sift.sift[data-fit="tight"]) > span::before { inset-inline-start: -6px; }
-:has(> .sift.sift.sift.sift[data-fit="tight"]) > span > button { gap: 4px; padding-inline: 6px; }
+/* Leave room for both controls beside the tabs. */
+:has(> .sift.sift.sift.sift[data-fit="tight"]) > span > button { gap: 3px; padding-inline: 3px; font-size: 0.875rem; }

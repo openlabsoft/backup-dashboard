@@ -7,7 +7,7 @@ import Steady from "./Steady";
 const FITS = ["full", "small", "tight"] as const;
 type Fit = (typeof FITS)[number];
 
-// How the backup cards are shown: each as one line, and whether the line that looks for some of them is there. `tabs`: it stands at the end of the tabs, and never makes them need another line if that can be helped.
+// How the backup cards are shown: each as one line, and whether the line that looks for some of them is there. `tabs`: it stands at the end of the tabs, and shrinks before the row needs scrolling.
 // `away`: another tab is open. It keeps its place then, so that the tabs do not move.
 export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on: boolean; brief: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void; onBrief: () => void }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -17,13 +17,9 @@ export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on:
     const look = () => {
       const it = frame.current!;
       if (tabs) {
-        // Tried out, and put back before anything is drawn: the first that adds no line to the tabs. Where none does, it has a line of its own, with room for the names.
+        // Measure each layout before paint, keeping the smallest one if the row still scrolls.
         const was = it.dataset.fit;
-        it.dataset.fit = "tight"; // the tabs alone may need it too
-        it.style.display = "none";
-        const least = row.offsetHeight;
-        it.style.display = "";
-        const next = FITS.find((one) => { it.dataset.fit = one; return row.offsetHeight <= least + 1; }) ?? "full";
+        const next = FITS.find((one) => { it.dataset.fit = one; return row.scrollWidth <= row.clientWidth; }) ?? "tight";
         it.dataset.fit = was;
         return setFit(next);
       }

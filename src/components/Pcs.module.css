@@ -1,10 +1,10 @@
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--apart) 10px; margin-bottom: var(--apart); }
 .top > :first-child { flex: 1 1 auto; } /* what does not fit beside the tabs goes below them */
-/* The tabs. Those that belong together stand close, with a line before the next ones; it is cut off where a line of tabs begins. */
-.top .views { gap: 4px 17px; margin: 0; overflow: visible; overflow-x: clip; } /* the marks of TabMark.tsx stand out at the top */
-.views > span { position: relative; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
-.views > span::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -9px; width: 1px; background: var(--line); }
-.top .views button { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; }
+/* Keep the groups together and leave room above the buttons for TabMark. */
+.top .views { flex-wrap: nowrap; min-width: 0; gap: 11px; margin: 0; padding-top: 11px; overflow-x: auto; scrollbar-width: thin; }
+.views > span { position: relative; display: flex; flex: none; gap: 2px; }
+.views > span + span::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -6px; width: 1px; background: var(--line); }
+.top .views button { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 6px; font-size: 0.9375rem; }
 .views button svg { flex: none; }
 [data-theme="retro"] .top .views { column-gap: 9px; }
 [data-theme="retro"] .views > span { gap: 0; }
