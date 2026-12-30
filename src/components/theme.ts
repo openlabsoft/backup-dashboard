@@ -1,5 +1,5 @@
 // Which colours the page wears. Kept in this browser only.
-export type Theme = "plain" | "white" | "base" | "night" | "glass" | "waves" | "space" | "neon" | "retro";
+export type Theme = "plain" | "white" | "base" | "night" | "glass" | "waves" | "space" | "neon" | "retro" | "forest" | "hanji" | "blueprint" | "sky" | "snow";
 
 // heavy: takes several times the work of the plain ones to draw: a picture that moves, or glass.
 export const THEMES: { id: Theme; name: string; about: string; heavy?: true }[] = [
@@ -12,6 +12,11 @@ export const THEMES: { id: Theme; name: string; about: string; heavy?: true }[] 
   { id: "space", name: "우주", about: "별과 빛나는 구슬", heavy: true },
   { id: "neon", name: "네온", about: "비 오는 밤거리", heavy: true },
   { id: "retro", name: "레트로", about: "옛날 오락실 (끝나면 소리)" },
+  { id: "forest", name: "어두운 녹색", about: "연녹색의 밤" },
+  { id: "hanji", name: "한지", about: "종이에 먹색 글자와 붉은 도장" },
+  { id: "blueprint", name: "설계도", about: "파란 바탕에 흰 모눈" },
+  { id: "sky", name: "맑은 하늘", about: "천천히 흐르는 구름", heavy: true },
+  { id: "snow", name: "눈 내리는 산", about: "밤의 산과 눈", heavy: true },
 ];
 
 const KEY = "theme";

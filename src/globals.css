@@ -79,6 +79,53 @@
   --ok: #74f08c; --failed: #ff8b8b; --running: #7fe0ff; --off: #cbc6f2;
   --sky: linear-gradient(0deg, #a4552f 0 12%, #59c36a 12% 17%, transparent 17%), radial-gradient(circle at 86% 20%, #ffe9a8 0 9%, transparent 9.5%), linear-gradient(#120c33, #5a2f86);
 }
+/* The light green at night. */
+[data-theme="forest"] {
+  --sky: none;
+  color-scheme: dark;
+  --lift: 0 0 0 1px #24423b, 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 30px rgb(0 0 0 / 0.28);
+  --bg: #0a1512; --panel: #12231e; --well: #0e1b17; --ink: #e6f1ed; --soft: #a4bab3; --line: #26443c; --field: #668a80;
+  --accent: #45c4a8; --accent-strong: #84e2cd; --on-accent: #03211b; --tint: #183c34;
+  --ok: #7fdc8a; --failed: #ff9086; --running: #86bcff; --off: #a4bab3;
+}
+/* Korean paper with its fibres. What is pressed is ink; the only red is that of the seal, which is also the red of what failed. */
+[data-theme="hanji"] {
+  --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M474 382q2 -15 -17 -63' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M82 342q-27 16 -21 51' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M243 52q-18 -16 -48 34' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M229 431q-21 2 -11 37' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M204 5q20 -25 32 61' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M434 114q-32 -17 -14 -13' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M136 17q32 -22 63 -14' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M196 95q-14 -10 -54 -51' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M274 35q-17 19 -4 -23' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M88 355q-18 14 51 -11' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M18 388q10 -32 46 -36' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M276 332q-21 7 8 -38' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M438 509q12 -1 -48 44' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M381 378q-15 5 -21 2' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M269 168q-17 -14 -61 -52' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M398 301q-31 13 8 -28' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M88 303q-17 -24 43 51' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M173 280q31 12 -39 -52' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M86 166q-4 -31 -13 -19' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M397 85q-10 29 3 -47' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M316 67q6 -24 -7 -29' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M503 464q-25 30 -51 -57' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M236 380q31 -1 -55 -43' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.2'/%3E%3Cpath d='M70 82q-8 -28 -18 -43' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M481 486q-29 -23 21 -43' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M459 152q17 29 -29 -37' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M132 196q-4 -19 -36 -51' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M84 381q-19 -29 55 -13' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M5 262q-7 -31 48 0' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M427 59q0 28 16 -8' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M307 39q-9 13 39 -63' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M325 449q-1 21 18 61' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.2'/%3E%3Cpath d='M213 80q3 6 54 55' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.2'/%3E%3Cpath d='M190 337q19 -25 19 -41' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M27 193q-5 14 -29 -43' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M394 216q10 -23 -60 43' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M331 514q-20 27 -64 8' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M11 322q-27 -21 -26 20' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.8'/%3E%3Cpath d='M413 404q17 32 -30 27' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M328 394q-9 -10 -21 -62' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M490 437q-21 2 8 -28' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.8'/%3E%3Cpath d='M237 183q10 -14 24 -51' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M190 98q26 -15 23 -11' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='0.8'/%3E%3Cpath d='M207 433q-31 -26 26 63' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M408 474q23 -8 -39 -22' stroke='%23fffaf0' stroke-opacity='0.8' stroke-width='1.2'/%3E%3Cpath d='M253 480q-9 -31 21 -7' stroke='%23fffaf0' stroke-opacity='0.5' stroke-width='0.8'/%3E%3Cpath d='M205 346q-2 -12 2 -2' stroke='%23b39a68' stroke-opacity='0.16' stroke-width='0.6'/%3E%3Cpath d='M415 251q9 9 -35 0' stroke='%23b39a68' stroke-opacity='0.16' stroke-width='0.6'/%3E%3Cpath d='M390 513q-11 4 -36 10' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M493 185q20 19 -28 25' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M382 355q14 -20 -15 -33' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.6'/%3E%3Cpath d='M211 15q-8 9 -25 -8' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.6'/%3E%3Cpath d='M11 182q20 6 -6 7' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.6'/%3E%3Cpath d='M29 136q-7 -15 -34 -14' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M366 361q15 -16 -28 12' stroke='%23b39a68' stroke-opacity='0.16' stroke-width='0.6'/%3E%3Cpath d='M248 159q12 16 13 6' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M34 165q14 0 -5 18' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M433 106q-17 2 -12 12' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M383 66q6 12 -17 -32' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M506 19q-1 7 -30 9' stroke='%23b39a68' stroke-opacity='0.16' stroke-width='0.8'/%3E%3Cpath d='M172 30q-5 -2 -39 26' stroke='%23b39a68' stroke-opacity='0.16' stroke-width='0.6'/%3E%3Cpath d='M451 104q4 12 -5 -17' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.6'/%3E%3Cpath d='M431 186q-8 -1 20 -4' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M59 488q-15 -15 12 3' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.6'/%3E%3Cpath d='M153 500q6 14 23 -26' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M81 271q15 -10 -5 -40' stroke='%23b39a68' stroke-opacity='0.24' stroke-width='0.8'/%3E%3Cpath d='M331 179q-1 0 2 2' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M83 333q0 -2 1 -1' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M485 71q0 1 -2 0' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M43 214q-1 -2 1 -3' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M9 493q0 -2 0 2' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M272 98q-2 -1 -1 2' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M204 200q1 -1 0 2' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M413 90q0 0 -2 2' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M137 466q1 -2 1 -3' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M137 226q0 -1 -1 1' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M0 371q1 0 2 -2' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M262 348q-1 0 -3 -1' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M414 125q-2 -1 1 -2' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M412 131q1 0 1 2' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M152 287q-2 -1 -2 0' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M100 288q-2 -2 -2 3' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M283 203q-1 0 2 -3' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M8 409q-2 1 -3 3' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M311 73q1 -1 2 1' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M83 220q0 -2 0 3' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M100 273q0 -1 -3 -3' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M336 17q0 -1 -2 -3' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M357 74q-1 -1 -2 2' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M458 506q-1 -1 0 -1' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3Cpath d='M212 145q1 -1 0 -3' stroke='%238a7444' stroke-opacity='0.4' stroke-width='1'/%3E%3Cpath d='M343 476q-2 -2 -2 -3' stroke='%238a7444' stroke-opacity='0.3' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: light;
+  --wash: #b7a27a; --wash-kind: #b7a27a;
+  --lift: 0 0 0 1px #d9cbae, 0 1px 3px rgb(74 56 24 / 0.13), 0 8px 20px rgb(74 56 24 / 0.09);
+  --bg: #efe6d3; --panel: #fbf7ec; --well: #f5eedf; --ink: #1f1b16; --soft: #5f5646; --line: #ddd0b6; --field: #94855f;
+  --accent: #3a342b; --accent-strong: #2a251e; --on-accent: #fbf7ec; --tint: #ece1c9;
+  --ok: #2c6638; --failed: #ab2b1f; --running: #1d5a93; --off: #5f5646;
+}
+/* A plan on blue paper: a white grid and thin white lines. */
+[data-theme="blueprint"] {
+  --sky: linear-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(90deg, rgb(255 255 255 / 0.13) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(rgb(255 255 255 / 0.055) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, rgb(255 255 255 / 0.055) 1px, transparent 1px) 0 0 / 20px 20px;
+  color-scheme: dark;
+  --wash: #9cc4ec; --wash-kind: #38709f;
+  --lift: 0 0 0 1px rgb(214 232 250 / 0.62);
+  --bg: #0e3763; --panel: #113f70; --well: #0d3661; --ink: #f3f8fe; --soft: #c2d7ee; --line: #4676a6; --field: #8fb3d8;
+  --accent: #dcebfa; --accent-strong: #f0f7ff; --on-accent: #0d3661; --tint: #1d5288;
+  --ok: #92f0b0; --failed: #ffb4a8; --running: #86dcff; --off: #c2d7ee;
+}
+[data-theme="sky"] {
+  --sky: url("./pictures/sky-near.webp") 12% 70% / 210% auto no-repeat, linear-gradient(#4b9fe0, #9dcff2 62%, #dcf0fb);
+  color-scheme: light;
+  --wash: #4a97d3; --wash-kind: #4a97d3;
+  --lift: 0 0 0 1px rgb(20 80 130 / 0.16), 0 2px 5px rgb(14 60 100 / 0.12), 0 14px 32px rgb(14 60 100 / 0.18);
+  --bg: #cfe8f9; --panel: #ffffff; --well: #f1f8fd; --ink: #10263a; --soft: #46607a; --line: #cfe1ef; --field: #7893ab;
+  --accent: #0a62a3; --accent-strong: #084d82; --on-accent: #ffffff; --tint: #def0fc;
+  --ok: #1c7038; --failed: #b3322a; --running: #0a62a3; --off: #46607a;
+}
+[data-theme="snow"] {
+  --sky: url("./pictures/snow-mountains.webp") 50% 100% / cover no-repeat;
+  color-scheme: dark;
+  --wash: #8fb6d8; --wash-kind: #7ba6cb;
+  --lift: 0 0 0 1px rgb(176 208 236 / 0.24), 0 3px 8px rgb(0 8 20 / 0.35), 0 20px 44px rgb(0 8 20 / 0.42);
+  --bg: #0d1a2b; --panel: #14253a; --well: #0f1d2f; --ink: #eef5fc; --soft: #b5c7da; --line: #2d4763; --field: #7894b0;
+  --accent: #a6d5f5; --accent-strong: #c9e7fb; --on-accent: #0a2236; --tint: #21425f;
+  --ok: #8be3b0; --failed: #ffa197; --running: #7fc4ff; --off: #b5c7da;
+}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: Pretendard, sans-serif; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.55; word-break: keep-all; -webkit-font-smoothing: antialiased; }
 /* The band at the top of a card: one colour for all. Its name and the box of its icon have one of their own for each kind of backup. */
@@ -125,3 +172,36 @@ html[data-slow]::view-transition-old(*), html[data-slow]::view-transition-new(*)
   --live: light-dark(#1f6fe5, #5ea6ff); --live-violet: light-dark(#7c4fe8, #b197ff); --live-pale: light-dark(#9cc7ff, #2c4c86); --on-live: light-dark(#ffffff, #071630);
   --flow-1: light-dark(#d3e6ff, #1b3764); --flow-2: light-dark(#a9ccff, #274f92); --flow-3: light-dark(#d6cbff, #3d3380);
 }
+
+/* Hanji, blueprint, sky and snow: what is behind the page. Written after the colours above, which it changes. */
+:is([data-theme="hanji"], [data-theme="blueprint"]) body { background: var(--sky), var(--bg); }
+[data-theme="hanji"] main > header::before { border-bottom: 2px solid #ab2b1f; }
+@media (min-width: 1240px) { [data-theme="hanji"] body::after { content: ""; position: fixed; z-index: -1; right: 26px; bottom: 24px; width: 76px; height: 76px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76'%3E%3Crect x='3' y='3' width='70' height='70' rx='7' fill='%23ab2b1f'/%3E%3Cg fill='none' stroke='%23f6eedc' stroke-width='3.6' stroke-linecap='square'%3E%3Crect x='9' y='9' width='58' height='58' rx='3' stroke-width='2'/%3E%3Cpath d='M20 15v12h13V15M20 21h13M43 14v14M53 14v14M43 21h10M24 32h29v5M44 46h9M53 41v11M24 53v10h29v-10M24 58h29'/%3E%3Ccircle cx='32' cy='46' r='5.5'/%3E%3C/g%3E%3C/svg%3E"); opacity: 0.88; transform: rotate(-3deg); } }
+:root[data-theme="blueprint"] :is(main > ul > li, main ol > li > div, main button:not([role="switch"]), dialog) { border-radius: 3px; }
+/* No violet in the new ones, not even in what runs. */
+:root:is([data-theme="forest"], [data-theme="hanji"], [data-theme="blueprint"], [data-theme="sky"], [data-theme="snow"]) {
+  --live: light-dark(#1350b0, #7ab6ff); --live-violet: light-dark(#0b7f96, #6fe3e0);
+  --flow-1: light-dark(#dcebff, #17335c); --flow-2: light-dark(#c6ddff, #1c4274); --flow-3: light-dark(#cdeeee, #154954);
+}
+
+:root:is([data-theme="forest"], [data-theme="hanji"], [data-theme="blueprint"], [data-theme="sky"], [data-theme="snow"]) main button > span[class*="_lit_"]:first-of-type { background-image: linear-gradient(90deg, #1f6fe5, #0b7f96, #1f6fe5, #1f6fe5); }
+
+/* Clouds and snow are pictures that the graphics chip slides along: nothing is drawn again, and the browser stops them by itself while the page is out of sight. */
+:is([data-theme="sky"], [data-theme="snow"]) body { background: none; }
+:root:is([data-theme="sky"], [data-theme="snow"]) { background: var(--bg); }
+:is([data-theme="sky"], [data-theme="snow"]) :is(body, #root)::before, :is([data-theme="sky"], [data-theme="snow"]) body::after { content: ""; position: fixed; z-index: -2; pointer-events: none; }
+:is([data-theme="sky"], [data-theme="snow"]) body::before { z-index: -3; inset: 0; }
+[data-theme="sky"] body::before { background: linear-gradient(#4b9fe0, #9dcff2 62%, #dcf0fb); }
+[data-theme="sky"] #root::before { left: 0; top: 13vh; width: calc(100vw + 1800px); height: 420px; background: url("./pictures/sky-far.webp") repeat-x; animation: far-clouds 300s linear infinite; }
+[data-theme="sky"] body::after { left: 0; bottom: 3vh; width: calc(100vw + 2400px); height: 620px; background: url("./pictures/sky-near.webp") repeat-x; animation: near-clouds 200s linear infinite; }
+@keyframes far-clouds { to { transform: translate3d(-1800px, 0, 0); } }
+@keyframes near-clouds { to { transform: translate3d(-2400px, 0, 0); } }
+[data-theme="snow"] body::before { background: var(--sky); }
+[data-theme="snow"] #root::before { left: 0; top: -400px; width: calc(100vw + 400px); height: calc(100vh + 400px); background: url("./pictures/snow-far.webp"); animation: far-snow 26s linear infinite; }
+[data-theme="snow"] body::after { left: 0; top: -600px; width: calc(100vw + 600px); height: calc(100vh + 600px); background: url("./pictures/snow-near.webp"); animation: near-snow 19s linear infinite; }
+@keyframes far-snow { to { transform: translate3d(-400px, 400px, 0); } }
+@keyframes near-snow { to { transform: translate3d(-600px, 600px, 0); } }
+@media (prefers-reduced-motion: reduce) { :is([data-theme="sky"], [data-theme="snow"]) :is(body, #root)::before, :is([data-theme="sky"], [data-theme="snow"]) body::after { animation: none; } }
+/* What is written on the picture itself gets something to stand on. */
+:is([data-theme="sky"], [data-theme="snow"]) main :is(h2[class*="_group_"] > *, p[class*="_empty_"]) { background: var(--solid); }
+:is([data-theme="sky"], [data-theme="snow"]) main h2[class*="_group_"] > * { padding: 3px 13px; border-radius: 99px; box-shadow: var(--lift); }
