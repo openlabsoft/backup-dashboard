@@ -88,21 +88,40 @@
 
 /* The regular drills, small: one line for each backup. */
 .drills .lower { font-size: 0.98rem; }
-.regular { overflow: hidden; list-style: none; }
-.regular > li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 150px minmax(0, 1.5fr) 132px auto; align-items: center; gap: 12px; min-height: 46px; padding: 6px 16px; }
-.regular > li + li { border-top: 1px solid var(--line); }
-.regular > li[data-picked] { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
+.legend, .legend > span, .identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.legend { margin-inline-start: auto; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; font-weight: 600; }
+.legend > span { gap: 5px; }
+.legend small { display: none; }
+.mark { display: grid; place-items: center; width: 14px; height: 17px; background: var(--c); color: var(--solid); border-radius: 4px; }
+.mark svg { width: 14px; height: 14px; }
+.mark[data-r="ok"] { border-radius: 8px; }
+.mark[data-r="skipped"] { height: 12px; }
+.mark[data-r="stopped"] { background: var(--soft); }
+.regular { overflow: hidden; }
+.regular ul { list-style: none; }
+.regular[data-edit] { --action: 84px; }
+.columns, .regular li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) 190px minmax(0, 1fr) 66px 126px var(--action, 0px);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px;
+}
+.columns { background: var(--well); color: var(--soft); font-size: 0.79rem; font-weight: 650; }
+.columns > :nth-child(2) { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.columns small { font-size: 0.72rem; }
+.regular li { min-height: 52px; border-top: 1px solid var(--line); }
+.regular li[data-picked] { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
 .regular .kind { width: 26px; height: 26px; border-radius: 8px; }
 .regular .kind svg { width: 15px; height: 15px; }
-.regular .who { display: flex; align-items: baseline; gap: 8px; }
-.regular .who small { flex: none; }
-.drills.drills .regular .who button { min-width: 0; padding: 0; overflow: hidden; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.9rem; font-weight: 700; text-overflow: ellipsis; }
+.regular .who small, .drills.drills .regular .who button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.regular .who small { color: var(--accent-strong); font-weight: 600; }
+.drills.drills .regular .who button { padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.9rem; font-weight: 700; }
 .drills.drills .regular .who button:hover { text-decoration: underline; }
-.dots { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
-.dots i { height: 15px; border-radius: 4px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
-.dots i[data-r] { background: var(--c); box-shadow: none; }
-.dots i:is([data-r="skipped"], [data-r="stopped"]) { background: repeating-linear-gradient(135deg, var(--c) 0 3px, color-mix(in srgb, var(--c) 40%, var(--solid)) 3px 6px); }
-.dots i[data-r="failed"] { background: linear-gradient(var(--c) 0 56%, var(--solid) 56% 68%, var(--c) 68%); }
+.regular :is(.history, .storage, .plan, .next) > small { display: none; }
+.dots { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-height: 18px; }
+.dots .mark:hover { outline: 1px solid var(--ink); outline-offset: 1px; }
+.storage { min-width: 0; }
 .places { display: flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; font-size: 0.8rem; }
 .places > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
 .places i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
@@ -112,11 +131,11 @@
 .places em { flex: none; color: var(--soft); font-style: normal; }
 .plan { min-width: 0; line-height: 1.3; }
 .plan b { display: block; color: var(--soft); font-size: 0.82rem; font-weight: 600; }
-.drills .plan small[data-why] { color: var(--failed); white-space: normal; }
+.next { font-size: 0.79rem; line-height: 1.4; overflow-wrap: anywhere; }
+.next [data-why] { color: var(--failed); }
 .plan b[data-on] { color: var(--accent-strong); font-weight: 700; }
-.plan small { display: block; overflow: hidden; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
-.drills .regular .choose { height: 29px; padding: 0 11px; font-size: 0.8rem; }
-.drills .regular > .rest { display: block; min-height: 0; padding: 0; }
+.drills .regular .choose { min-height: 29px; padding: 4px 8px; white-space: normal; font-size: 0.8rem; }
+.drills .regular .rest { display: block; min-height: 0; padding: 0; }
 
 /* The records, day by day. */
 .drills .head { min-height: 34px; }
@@ -177,9 +196,21 @@
   .body > div:nth-child(n + 2) { width: 100%; }
   .body dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
   .body dl div:nth-child(3) { border: 0; }
-  .regular > li { grid-template-columns: 26px minmax(0, 1fr) auto; }
-  .regular .choose { grid-row: 1; grid-column: 3; }
-  .regular :is(.dots, .places, .plan) { grid-column: 1 / -1; }
+  .legend { width: 100%; margin: 2px 0 0; }
+  .legend small { display: block; font-size: 0.72rem; }
+  .columns { display: none; }
+  .regular li { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding: 12px 14px; }
+  .identity { grid-row: 1; grid-column: 1 / -1; }
+  .regular[data-edit] .identity { grid-column: 1; }
+  .regular .choose { grid-row: 1; grid-column: 2; }
+  .regular :is(.history, .storage, .plan, .next) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; }
+  .regular :is(.history, .storage, .plan, .next) > small { display: block; }
+  .regular .storage { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .dots, .places { margin-inline-start: auto; }
+  .places { justify-content: flex-end; }
+  .dots { width: min(190px, 100%); }
+  .dots .mark { min-width: 0; }
+  .dots svg { max-width: 100%; }
   .steps b { font-size: 0.72rem; }
   .steps small { font-size: 0.7rem; white-space: normal; }
   .sums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }

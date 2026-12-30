@@ -185,19 +185,36 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
   );
 }
 
+const recent = `최근 훈련 ${DOTS}번`;
+const locations = "저장 위치 · 최종 훈련일";
+
+function ResultMark({ result, at }: { result: Result; at?: string }) {
+  const label = at ? `${time(at)} · ${WORD[result]}` : undefined;
+  return <span className={styles.mark} data-r={result} role={at ? "img" : undefined} aria-label={label} title={label}><Mark of={result} /></span>;
+}
+
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
 function Regular({ job, pc, records, picked, onPick, onShow }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; onPick: () => void; onShow: () => void }) {
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
     <li data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
-      <Kind type={job.type} />
-      <span className={styles.who}><button type="button" title="백업 카드로 이동" onClick={onShow}>{nameOf(job)}</button>{pc && <small>{pc}</small>}</span>
-      <span className={styles.dots}>{Array.from({ length: DOTS - dots.length }, (_, i) => <i key={i} />)}{dots.map((r) => <i key={r.id} data-r={r.result} title={`${time(r.at)} ${WORD[r.result]}`} />)}</span>
-      <span className={styles.places}>{places.map((p) => {
-        const last = records.find((r) => (r.place ?? (places.length === 1 ? FIRST_PLACE : "")) === p.id && (r.result === "ok" || r.result === "failed"));
-        return <span key={p.id} data-r={last?.result} title={titled(job, p.id)}><i /><span>{titled(job, p.id) || NONE}</span><em>{last ? day(last.at) : NONE}</em></span>;
-      })}</span>
-      <span className={styles.plan}><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b>{(job.drilling || job.drill || why) && <small data-why={!!why || undefined}>{why && !job.drilling ? why : job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : nextOf(job)}</small>}</span>
+      <span className={styles.identity}>
+        <Kind type={job.type} />
+        <span className={styles.who}><button type="button" title="백업 카드로 이동" onClick={onShow}>{nameOf(job)}</button>{pc && <small title={pc}>{`[${pc}]`}</small>}</span>
+      </span>
+      <span className={styles.history}>
+        <small>{recent}</small>
+        <span className={styles.dots}>{dots.length ? dots.map((r) => <ResultMark key={r.id} result={r.result} at={r.at} />) : <small>기록 없음</small>}</span>
+      </span>
+      <span className={styles.storage}>
+        <small>{locations}</small>
+        <span className={styles.places}>{places.map((p) => {
+          const last = records.find((r) => (r.place ?? (places.length === 1 ? FIRST_PLACE : "")) === p.id && (r.result === "ok" || r.result === "failed"));
+          return <span key={p.id} data-r={last?.result} title={titled(job, p.id)}><i /><span>{titled(job, p.id) || NONE}</span><em>{last ? day(last.at) : NONE}</em></span>;
+        })}</span>
+      </span>
+      <span className={styles.plan}><small>훈련 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
+      <span className={styles.next}><small>다음 훈련</small><span data-why={!!why || undefined}>{job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : "—")}</span></span>
       {may("edit") && <button type="button" className={styles.choose} disabled={!!why} title={why || undefined} onClick={onPick}>지금 훈련</button>}
     </li>
   );
@@ -307,10 +324,21 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
       <div ref={top}><Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} first={asked && !begun.n && stage?.id === asked.job ? asked.file : ""} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
 
-      {lines.length > 0 && <><h2 className={styles.lower}>정기 훈련<small>{`최근 ${DOTS}번. 켜고 끄는 곳은 백업 설정`}</small></h2>
-      <ul className={styles.regular}>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} onShow={() => onShow(job)} />)}
-        {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
-      </ul></>}
+      {lines.length > 0 && <>
+      <h2 className={styles.lower}>정기 훈련<small>켜고 끄는 곳은 백업 설정</small>
+        <span className={styles.legend}>
+          {RESULTS.map((result) => <span key={result}><ResultMark result={result} />{WORD[result]}</span>)}
+          <small>오른쪽이 최신</small>
+        </span>
+      </h2>
+      <div className={styles.regular} data-edit={may("edit") || undefined}>
+        <div className={styles.columns}>
+          <span>백업 카드</span><span>{recent}<small>오른쪽이 최신</small></span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span>
+        </div>
+        <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} onShow={() => onShow(job)} />)}
+          {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
+        </ul>
+      </div></>}
 
       <h2 className={styles.head}>훈련 기록
         <span role="group" aria-label="훈련 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
