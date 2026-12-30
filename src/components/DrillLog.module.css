@@ -169,7 +169,7 @@
 
 /* Test history. */
 .drills .head { min-height: 34px; }
-.head .filter { margin-inline-start: auto; width: 270px; height: 34px; font-size: 0.86rem; }
+.head .filter { width: 270px; height: 34px; font-size: 0.86rem; }
 .head .filter:has(optgroup) { width: 300px; }
 .list { overflow: hidden; container-type: inline-size; }
 .list h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px 6px 20px; background: color-mix(in srgb, var(--wash) 18%, var(--solid)); color: var(--soft); font-size: 0.84rem; }
