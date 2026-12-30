@@ -5,6 +5,7 @@ import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import Fold from "./Fold";
 import Machine from "./Machine";
+import TabMark, { useWaves } from "./TabMark";
 import { time } from "./format";
 import { Sign } from "./Icon";
 import list from "./ListBar.module.css";
@@ -45,10 +46,12 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
 export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
 
 // Above the backups. A PC that is looked after says from where.
-export function Tabs({ pcs: { bosses }, view, dev, onView, sift }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; sift?: React.ReactNode }) {
+// news: the tabs with something new; full: the disks and clouds without enough room, one line for each.
+export function Tabs({ pcs: { bosses }, view, dev, onView, sift, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; sift?: React.ReactNode; news: string[]; full: string[] }) {
+  useWaves(news, full.length > 0);
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}><Sign of={sign} />{name}</button>)}</span>)}{sift}</div>
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} />{name}<TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}{sift}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );

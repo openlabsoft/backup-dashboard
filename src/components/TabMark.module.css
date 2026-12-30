@@ -1,0 +1,22 @@
+/* Half on the upper edge of a tab, over nothing that is written there. */
+.mark { position: absolute; z-index: 1; top: -9px; inset-inline-end: -3px; padding: 0 6px; border-radius: 99px; color: #fff; box-shadow: 0 0 0 1.5px var(--solid), 0 2px 5px rgb(0 0 0 / 0.22); font-size: 0.6rem; font-weight: 800; letter-spacing: 0.03em; line-height: 15px; white-space: pre; cursor: inherit; }
+.new { background: #b8480a; transform-origin: 50% 100%; animation: come 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.new[data-wave] { animation: come 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) backwards, wave 0.9s ease-in-out; }
+@keyframes come { from { opacity: 0; transform: translateY(5px) scale(0.3); } }
+/* Here I am: a little jump, and a wave that dies down. */
+@keyframes wave { 12% { transform: translateY(-2px) rotate(-13deg) scale(1.12); } 30% { transform: translateY(-2px) rotate(12deg) scale(1.12); } 48% { transform: rotate(-9deg) scale(1.06); } 66% { transform: rotate(6deg); } 82% { transform: rotate(-3deg); } }
+
+/* No room left: the tab strains until it is red, trembles, lets go with a sigh, and begins again. Only what is in it moves, never the tab. */
+.full { background: #c4221b; }
+button[data-full] { --strain: 2.4s; --red: color-mix(in srgb, var(--failed) 14%, var(--solid)); }
+button[data-full][aria-pressed="false"] { animation: redden var(--strain) ease-in-out infinite; }
+button[data-full][aria-pressed="false"] > svg { transform-origin: 50% 85%; animation: strain var(--strain) ease-in-out infinite; }
+button[data-full][aria-pressed="false"] > .full { transform-origin: 50% 60%; animation: puff var(--strain) ease-in-out infinite; }
+@keyframes redden { 45%, 58% { background-color: var(--red); color: var(--failed); } }
+@keyframes strain { 38% { transform: scale(1.1, 1.16); } 42% { transform: translateX(-0.8px) scale(1.12, 1.18); } 46% { transform: translateX(0.8px) scale(1.12, 1.18); } 50% { transform: translateX(-0.8px) scale(1.12, 1.18); } 54% { transform: translateX(0.8px) scale(1.12, 1.18); } 58% { transform: scale(1.1, 1.16); } 76% { transform: scale(1.12, 0.8); } 88% { transform: scale(1.03, 0.94); } }
+@keyframes puff { 45%, 58% { transform: scale(1.07); } 76% { transform: translateY(1px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .new, .new[data-wave], button[data-full][aria-pressed="false"], button[data-full][aria-pressed="false"] > :is(svg, .full) { animation: none; }
+  button[data-full][data-full][data-full][aria-pressed="false"] { background: var(--red); color: var(--failed); }
+}
+@media (max-width: 640px) { .mark > span { display: none; } }

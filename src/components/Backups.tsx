@@ -20,6 +20,7 @@ import { Live } from "./keep";
 import { finds, isA, ONLY, type Only } from "./list-only";
 import ListBar from "./ListBar";
 import { nameOf } from "./kinds";
+import { useFull, useNews } from "./news";
 import { useLive } from "./live";
 import { All, History } from "./Log";
 import Logs from "./Logs";
@@ -230,6 +231,7 @@ export default function Backups() {
   // For the tabs that tell of the backups in another way.
   const seenJobs = jobs?.filter((j) => !leaving.includes(j.id) && shown(j.pc)) ?? [];
   const toCard = (job: JobView) => showCard(job.id);
+  const news = useNews({ list: pcs.list, jobs, acts, view }), full = useFull(pcs.list.filter((p) => shown(p.id)), seenJobs);
   // A card that has to be seen comes out from wherever it is.
   const reveal = useRef<(id: string) => void>(() => {});
   useEffect(() => {
@@ -310,7 +312,7 @@ export default function Backups() {
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
       {dev && <Virtual />}
-      <Tabs pcs={pcs} view={view} dev={dev} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
+      <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
       {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={view === "all" && siftBox()}><Fold open={siftOpen} lazy className={look.under}><div>{siftBar}</div></Fold></Pick>}
       {!several && <Fold open={siftOpen} lazy><div className={look.pane}>{siftBar}</div></Fold>}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
