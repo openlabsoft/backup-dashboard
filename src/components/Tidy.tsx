@@ -143,7 +143,7 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(", "));
   };
   const years = by === "years", name = years ? "보관할 햇수" : "보관할 개수";
-  const pattern = years ? "최근{0}년 이내 파일만 남기고 모두 삭제" : disk ? "최근{0}개만 남기고 모두 삭제" : "저장소별 최근{0}개만 남기고 모두 삭제";
+  const pattern = years ? "최근{0}년 이내 파일만 남기고 모두 삭제" : disk ? "최근 파일{0}개만 남기고 모두 삭제" : "저장소별 최근 파일{0}개만 남기고 모두 삭제";
   const sentence = chosen === 1 ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
   return (
     <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
