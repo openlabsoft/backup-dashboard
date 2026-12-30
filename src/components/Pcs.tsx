@@ -1,7 +1,7 @@
 import { explain, buttonState } from "./explain";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
-import { language } from "@/i18n";
+import { language, tr } from "@/i18n";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
@@ -129,12 +129,16 @@ export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Pick
   );
 }
 
-export const Group = ({ pc, open, onFold }: { pc: PcView; open: boolean; onFold: () => void }) => (
-  <div className={list.group} data-pc={pc.id}>
-    <Named pc={pc} />
-    <Arrow open={open} onTurn={onFold} />
-  </div>
-);
+export function Group({ pc, count, open, onFold }: { pc: PcView; count: number; open: boolean; onFold: () => void }) {
+  const [label, unit] = tr("백업 카드 {0}개").split("{0}");
+  return (
+    <div className={list.group} data-pc={pc.id}>
+      <Named pc={pc} />
+      <span className={list.total}>{label}<b>{count}</b>{unit}</span>
+      <Arrow open={open} onTurn={onFold} />
+    </div>
+  );
+}
 const Named = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Machine pc={pc.id} name={pc.name} className={look.rest}><Sign of="pc" />{pc.name}<State online={pc.online} /></Machine></h2>;
 
 // Show the port and its current firewall status.

@@ -178,7 +178,7 @@ export default function CardList({ sections, several, brief, isFound, isShort, s
     gap("end");
     parts.push(
       <Fragment key={pc.id}>
-        {several && here && <Group pc={pc} open={!folded} onFold={() => onTuck(pc.id, !folded)} />}
+        {several && here && <Group pc={pc} count={jobs.length} open={!folded} onFold={() => onTuck(pc.id, !folded)} />}
         {several && goes && !jobs.length && <p className={styles.empty}>등록된 백업 없음</p>}
         <Fold open={!folded}>
           <Guard reason={!pc.online && "연결 끊김"}>
