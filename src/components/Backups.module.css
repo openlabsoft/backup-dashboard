@@ -293,15 +293,34 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
 .main .title button[data-settings]:hover:enabled { background: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
-/* Switch both colours together to keep the text legible. */
-.main .title button[data-settings].point, .main .title button[data-settings].point:hover:enabled { background: #0c6b5e; color: #fff; transition: none; }
+/* Fade the pulse in and out at its current phase when the form opens or closes. */
+@property --settings-rest { syntax: "<color>"; inherits: false; initial-value: #0c6b5e; }
+@property --settings-pulse { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@media (prefers-reduced-motion: reduce) {
+  .main .title button[data-settings].point[aria-expanded="false"], .main .title button[data-settings].point[aria-expanded="false"]:hover:enabled { background: #0c6b5e; color: #fff; transition: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .main .title button[data-settings] { transition: background-color .3s ease, color .3s ease; }
-  .main .title button[data-settings].point { animation: breathe 1.3s step-end infinite; }
+  .main .title button[data-settings].point {
+    --settings-rest: var(--kind);
+    transition: --settings-pulse .3s ease, --settings-rest .3s ease;
+    animation: breathe 1.3s cubic-bezier(.7, 0, .3, 1) infinite paused;
+  }
+  .main .title button[data-settings].point:hover:enabled { --settings-rest: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
+  .main .title button[data-settings].point[aria-expanded="false"] { --settings-pulse: 100%; animation-play-state: running; }
+  @starting-style {
+    .main .title button[data-settings].point[aria-expanded="false"] { --settings-pulse: 0%; }
+  }
 }
 @keyframes breathe {
-  0%, 100% { background-color: #0c6b5e; color: #fff; }
-  50% { background-color: #dcefeb; color: #08574c; }
+  0%, 10%, 90%, 100% {
+    background-color: color-mix(in srgb, var(--settings-rest), #0c6b5e var(--settings-pulse));
+    color: color-mix(in srgb, var(--solid), #fff var(--settings-pulse));
+  }
+  40%, 60% {
+    background-color: color-mix(in srgb, var(--settings-rest), #dcefeb var(--settings-pulse));
+    color: color-mix(in srgb, var(--solid), #08574c var(--settings-pulse));
+  }
 }
 .main .title .toggle + button[data-settings] { margin-inline-start: 0; }
 /* Where the buttons need a line of their own, the arrow stays at the end of the first one, beside the name. */
