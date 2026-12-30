@@ -1,3 +1,4 @@
+import { deleteWait, useTransfers } from "./transfers";
 import { block } from "./explain";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { CardView, DisksView, KeptView, PlaceView, SpotView } from "@/lib/disks";
@@ -72,7 +73,7 @@ function File({ file, ...props }: Omit<React.ComponentProps<typeof DisksDrop>, "
         <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">가장 최근</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
       </span>
       <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
-      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} {...block(file.no || (file.state === "looks" && "확인 중"), !file.no && file.state === "looks")} aria-expanded={open || undefined} onClick={() => setOpen(!open)}><Sign of="remove" />삭제</button>}
+      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} {...block(file.no || props.waiting || (file.state === "looks" && "확인 중"), !file.no && (!!props.waiting || file.state === "looks"))} aria-expanded={open || undefined} onClick={() => setOpen(!open)}><Sign of="remove" />삭제</button>}
       {open && may("delete") && <DisksDrop {...props} file={file} frame={frame} onClose={() => setOpen(false)} />}
     </li>
   );
@@ -82,6 +83,7 @@ function File({ file, ...props }: Omit<React.ComponentProps<typeof DisksDrop>, "
 type Opened = [string[], (keys: string[]) => void]; // the backups of which every file is shown
 const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, setOpen], onDone }: { view: DisksView; spot: SpotView; jobs: JobView[]; owner: PcView; pc?: string; opened: Opened; onDone: () => void }) {
   const on = owner.id;
+  const transfers = useTransfers();
   const [manage, setManage] = useState(false);
   const uses = usesOf(view, spot), others = othersOf(view, spot);
   const ours = sumOf([...uses.map((u) => u.place), ...others]);
@@ -122,6 +124,7 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
           {uses.map(({ card, place }) => {
             const key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
             const title = nameAt(card.id);
+            const waiting = deleteWait(jobs.find(j => j.id === card.id && (j.pc ?? "") === on), transfers);
             const its = files.filter((k) => k.job === card.id && k.place === place.id);
             return (
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
@@ -130,7 +133,7 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
                 <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
                 {its.length > 0 && <Arrow open={shown} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />}
-              </div><Fold open={shown && its.length > 0} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} copying={jobs.find(j => j.id === file.job && (j.pc ?? "") === on)?.copying} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
+              </div><Fold open={shown && its.length > 0} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} waiting={waiting} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
             );
           })}
           {others.map((o) => (

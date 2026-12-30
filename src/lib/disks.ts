@@ -4,7 +4,7 @@ import path from "node:path";
 import { actor } from "./actor";
 import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
 import { commit } from "./cancel";
-import { type Under, alreadyThere, batch, begin as start, beforeDelete, bring, transferring, notCopying, sameAs, storeDir, storesOf } from "./copies";
+import { type Under, alreadyThere, batch, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
 import { titled } from "./depot-place";
 import { type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
@@ -476,9 +476,8 @@ async function inventory(job: Job, locked = false, apart = false): Promise<Card[
   if (job.method === "sync") return [{ ...card, files: [], reason: "동기화는 정리 대상에서 제외" }];
   const incomplete = "저장 위치나 백업 파일 확인 불가. 정리 제외";
   try {
-    const previewing = apart && !locked && transferring(job.id);
-    if (!previewing) notCopying(job.id);
-    if (job.draft || (!locked && !previewing && shared.active.has(job.id))) throw new Error(incomplete);
+    notCopying(job.id);
+    if (job.draft || (!locked && shared.active.has(job.id))) throw new Error(incomplete);
     const log = await readHistory(job.id), places = placesOf(job);
     const found = await Promise.all(places.map(async (p) => {
       const one = only(job, p);
@@ -518,9 +517,8 @@ async function copied(job: Job, store: StoreView, locked = false, apart = false)
   const depot = (await read()).depots?.find((d) => d.id === store.depot?.id); // called as it is called everywhere, when it has a name
   const card = { id: job.id, name: job.name, store: depot?.name || store.title, config: digest([store.id, store.dest, storeSub(job, store)]) };
   try {
-    const previewing = apart && !locked && transferring(job.id);
-    if (!previewing) notCopying(job.id);
-    if (!locked && !previewing && shared.active.has(job.id)) throw new Error("busy");
+    notCopying(job.id);
+    if (!locked && shared.active.has(job.id)) throw new Error("busy");
     const log = await readHistory(job.id), past = pastOf(job, await readActs()), missed: true[] = [];
     const found = await inStore(job, store.dest, [storeSub(job, store), ...past.names], log, past.ends, () => missed.push(true));
     if (missed.length) throw new Error("not read");
@@ -576,14 +574,8 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
   if (!spot && targets.some(({ place }) => !!place?.startsWith(STORE) !== (where === "copies"))) throw new Error("저장소 선택 필요");
   if (free) targets.reverse(); // the oldest first
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
-  // Only jobs in the confirmed deletion plan may be interrupted.
-  const transfers = Array.isArray(body.transfers) ? body.transfers : [];
   const stopped = new Set<Card>();
-  let ready: Promise<void[]> | undefined;
   return begin(targets.map((t): Row => ({ ...t, bytes: 0, state: "waits" })), async (row) => {
-    ready ??= Promise.all([...new Set(targets.map(t => t.job))].map(id =>
-      beforeDelete(id, transfers.find(t => t?.id === id)?.transfer)));
-    await ready;
     const { place } = row, card = cards.find((c) => c.id === row.job && c.files.some((f) => f.name === row.name && f.place === place))!;
     if (stopped.has(card)) throw new Error("앞선 삭제 실패로 정리 중단");
     try {
@@ -619,12 +611,10 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
 }
 
 // Deletes one backup at one place, or with `every` at all of its places. Also the newest one: what stays is for the user to say.
-export async function drop(id: string, place: string, name: string, every: boolean, transfer?: unknown) {
+export async function drop(id: string, place: string, name: string, every: boolean) {
   if (place.startsWith(GUEST)) return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => { row.bytes = await dropGuest(place); row.state = "gone"; });
   if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
   return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
-    if (transfer !== undefined && !(await pickUp(id, place, name, true)).found) throw new Error("없는 백업 파일");
-    await beforeDelete(id, transfer);
     row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, every));
     row.state = "gone";
   });
@@ -747,7 +737,7 @@ export async function moveFiles(id: string, names: string[], store: string) {
       await finishMove(id, place.id, name, true);
       return "done";
     });
-  }, "백업 파일 이동", true);
+  }, "백업 파일 이동");
 }
 
 // Copies one backup file from where it is, a place of the backup or a copy store, to a copy store, or moves it there. It takes its turn with the backups, and the page follows it as any copying.
@@ -785,5 +775,5 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
     if (!move) return "백업 파일 복사 완료";
     await finishMove(id, from, name, !!place);
     return "백업 파일 이동 완료";
-  }, move ? "백업 파일 이동" : "백업 파일 복사", true);
+  }, move ? "백업 파일 이동" : "백업 파일 복사");
 }

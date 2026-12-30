@@ -86,7 +86,6 @@
 - **Copying and moving backup files**  In Backup files, choose a copy store on another PC or in the cloud. Transfers between PCs go through the main PC. You can check progress or cancel. Interrupted transfers resume when the connection returns. A move removes the original only after the received checksum matches.
 - **The copy icon beside a date** shows the PCs and stores holding a copy on hover or tap. For offline PCs, it shows the last result seen on this page.
 - **Copy stores:** folders for an extra copy of chosen backup files, added in the settings of the backup card under **Copy stores**. With more than five backup files, **Show all** on the card offers **Copy** and **Move** for selected files. Copies go into a folder named after the backup. Both actions skip identical files and keep their originals. A name conflict with different contents leaves both files intact and processing continues. Move requires confirmation and removes one original only after verifying its new copy. No automatic copies, and copies are never deleted automatically. Not for synced backups
-- **Deleting during a copy or move**  Confirming cancellation waits for the transfer on the backup card to stop and temporary files to be removed. A final step that cannot be cancelled finishes first. Only the selected files are deleted. Other completed copies remain.
 - **Required room:** the size of the last backup and 20%, for as many backups as are kept. Backups on the same disk or cloud account are added up, without those whose automatic backup is off
 
 ## Schedule

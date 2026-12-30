@@ -123,7 +123,7 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
   else if (what === "/copies") { const { names, store } = body as { names: string[]; store: string }; bring(job, names, store); }
   else if (what === "/copies/one") carry(job, body as Parameters<typeof carry>[1], false);
   else if (what === "/copies/stop") stopBringing(id);
-  else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name, (body as { transfer?: string }).transfer);
+  else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name);
   else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); forgetTransfers(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
   else if (!what && method === "PUT") {
     const { enabled, rename, drill } = body as { enabled?: boolean; rename?: string; drill?: boolean };

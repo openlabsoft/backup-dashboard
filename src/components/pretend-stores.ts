@@ -176,7 +176,7 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     drawTransfer(job, { ...copying, to: targetName ?? title }, origin ? machines.get(origin) : undefined);
   };
   const action = tr(move ? "이동" : "복사");
-  const view = { transfer: String(++sequence), kind: move ? "move" as const : "copy" as const, to: title, nth: 1, of: names.length, waiting: false };
+  const view = { kind: move ? "move" as const : "copy" as const, to: title, nth: 1, of: names.length, waiting: false };
   const note = (tone: "ok" | "off" | "failed", reason: string, size?: number) => {
     const at = new Date().toISOString(), key = `${OURS}transfer-${++sequence}`;
     const name = `[${tr("가상")}] ${job.name.replace(/^가상 /, "")}`;

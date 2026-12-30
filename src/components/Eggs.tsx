@@ -1,3 +1,4 @@
+import { deleteWait, useTransfers } from "./transfers";
 import EggFlow, { EggNumber, useEggRow } from "./EggFlow";
 import { CopyLocations, CopySign } from "./CopyLocations";
 import { copyMarks } from "./pretend-stores";
@@ -168,9 +169,10 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
   const noEdit = !may("edit") && "권한 없음";
   const canOpen = (s: EggDetailsProps["spots"][number]) => !noEdit && !!s.dest && !s.drive && opens(job);
   const noFetch = !may("admin") && "권한 없음";
+  const waiting = deleteWait(job, useTransfers());
   const busy = !!job.cancel || job.status === "running" || job.status === "queued";
   const noDrop = !may("delete") ? "삭제 권한 없음" : !allowDelete || !main || !spots.some((s) => s.called) ? "백업 기록으로 확인할 수 없음"
-    : busy && "백업 중. 끝난 뒤 가능";
+    : busy ? "백업 중. 끝난 뒤 가능" : waiting;
   const file = !!name?.endsWith(".zip");
   const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
@@ -219,10 +221,10 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
         </div>
         {main && paths.length > 1 && <div className={styles.buttons}>{paths.slice(1)}</div>}
         <div className={styles.buttons}>{transfers}</div>
-        {allowDelete && main && <div ref={frame} className={styles.buttons}><button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button></div>}
+        {allowDelete && main && <div ref={frame} className={styles.buttons}><button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button></div>}
       </footer>
     </div>
-    {sure && main === sure.main && <DisksDrop frame={frame} copying={job.copying} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
+    {sure && main === sure.main && <DisksDrop frame={frame} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
       at={sure.places} type={job.type} card={nameOf(job)} on={job.pc ?? ""}
       onClose={() => setSure(undefined)} onDone={(place) => { setSure(undefined); onDeleted(main, place); }} />}
   </>;

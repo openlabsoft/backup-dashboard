@@ -39,7 +39,7 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   @Post("drop")
   @HttpCode(200)
   drop(@Body() body: Record<string, unknown> = {}) {
-    return drop(String(body.id ?? ""), String(body.place ?? ""), String(body.name ?? ""), body.every === true, body.transfer);
+    return drop(String(body.id ?? ""), String(body.place ?? ""), String(body.name ?? ""), body.every === true);
   }
 
   // Copies one backup file to a copy store and then deletes the original. Copying alone takes less, see jobs.controller.ts.

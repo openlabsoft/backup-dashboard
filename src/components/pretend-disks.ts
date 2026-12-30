@@ -4,7 +4,7 @@ import type { Card, Listed, Preview } from "@/lib/retention";
 import type { JobView } from "@/lib/types";
 import { FIRST_PLACE, STORE_PLACE } from "@/lib/places";
 import { cloudName, fileOf, needsTemp } from "@/lib/steps";
-import { COPIES, copiesOf, depotsOf, removeCopy, removeKept, stopBringing } from "./pretend-stores";
+import { COPIES, copiesOf, depotsOf, removeCopy, removeKept } from "./pretend-stores";
 import { diskOf, freeOf, isBusy, isLost, keptOf, MAKES, now, type Pc, sumOf, withRooms } from "./pretend-state";
 
 // The disks and backup files that are only drawn: looked at and deleted as on the page for the real ones, see disks.ts. A file here is a line in the log of a card. There is no other one.
@@ -39,18 +39,10 @@ export function disksView(pc: Pc): DisksView {
 }
 
 // Takes one away: from the log of its card, and with it from the disk that is only drawn.
-function stopForDelete(id: string, transfer?: string) {
-  const active = now.jobs.find(j => j.id === id)?.copying;
-  if (!active || active.ended) return;
-  if (!transfer || transfer !== active.transfer) throw new Error("진행 중인 작업이 바뀜");
-  stopBringing(id);
-}
-
-export function removeFile(id: string, name: string, transfer?: string) {
+export function removeFile(id: string, name: string) {
   const job = now.jobs.find((j) => j.id === id);
   if (!job || !keptOf(job).some((e) => fileOf(e.message) === name)) throw new Error("없는 백업 파일");
   if (isBusy(job)) throw new Error("백업 중에는 백업 파일 삭제 불가");
-  stopForDelete(id, transfer);
   removeKept(job, name);
 }
 
@@ -111,12 +103,7 @@ function preview(pc: Pc, rule: Rule, copies: boolean, free: boolean, listed?: Li
 export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   if (/^\/api\/disks(\?|$)/.test(url)) return disksView(pc);
   const known = (id: string) => { const it = tasks.get(pc.id)?.task; if (!it || it.id !== id) throw new Error("없는 작업"); return it; };
-  const { transfer, transfers } = (body ?? {}) as { transfer?: string; transfers?: { id: string; transfer: string }[] };
-  const remove = (row: Row) => {
-    stopForDelete(row.job, transfer ?? transfers?.find(t => t.id === row.job)?.transfer);
-    gone(row);
-  };
-  if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], remove); }
+  if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
   if (url === "/api/disks/retention/preview") {
     const { n, before, where, free, listed, spot } = body as { n: number; before?: string; where?: string; free?: boolean; listed?: Listed[]; spot?: string };
     if (whereOf(where) === "spot") {
@@ -131,7 +118,7 @@ export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
     const ticket = plans.get(token);
     plans.delete(token);
     if (!ticket || ticket.pc !== pc.id || ticket.plan.where !== whereOf(where) || ticket.plan.spot !== spot || confirmed !== true) throw new Error("백업이나 선택 범위가 변경됨. 다시 확인 필요");
-    return begin(pc.id, ticket.plan.cards.flatMap(({ id: job, remove }) => remove.map(({ name, place }) => ({ job, name, ...(place && { place }), bytes: 0, state: "waits" as const }))), remove);
+    return begin(pc.id, ticket.plan.cards.flatMap(({ id: job, remove }) => remove.map(({ name, place }) => ({ job, name, ...(place && { place }), bytes: 0, state: "waits" as const }))), gone);
   }
   const id = /^\/api\/disks\/task\/([\w-]+)$/.exec(url)?.[1];
   return id && structuredClone(known(id));

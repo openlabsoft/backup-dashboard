@@ -11,6 +11,15 @@ let rows: Transfer[] = [];
 const listeners = new Set<() => void>();
 const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
 export const useTransfers = () => useSyncExternalStore(subscribe, () => rows);
+
+// Local copies are on the card. Shipments between PCs arrive separately.
+export function deleteWait(job: JobView | undefined, transfers: Transfer[]) {
+  if (!job) return "";
+  const current = job.copying && !job.copying.ended ? job.copying
+    : transfers.find(t => t.id === job.id && t.pc === (job.pc ?? "") && !t.copying.ended)?.copying;
+  return !current ? "" : current.kind === "move" ? "이동 중. 끝난 뒤 가능" : "복사 중. 끝난 뒤 가능";
+}
+
 function publish() {
   rows = Array.from(shown.values());
   for (const tell of listeners) tell();

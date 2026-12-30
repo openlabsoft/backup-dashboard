@@ -1,4 +1,4 @@
-import { interrupted, stops } from "./transfer-delete";
+import { deleteWait, useTransfers } from "./transfers";
 import { explain } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
@@ -60,7 +60,9 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
   const several = list.length > 1;
   const nameOf = (pc: PcView, text: string) => (several ? `${pc.name || "이 PC"}: ${text}` : text);
 
-  const blocked = !loaded ? "확인 중" : !hasOld ? "지울 파일 없음" : "";
+  const transfers = useTransfers();
+  const waiting = groups.map(([item]) => deleteWait(jobs.find(j => j.id === item.job && (j.pc ?? "") === item.spot.pc), transfers)).find(Boolean);
+  const blocked = !loaded ? "확인 중" : waiting || (!hasOld ? "지울 파일 없음" : "");
   const press = async (button: HTMLButtonElement) => {
     if (lacks || blocked) return;
     const rule: Rule = years ? { before: yearsAgo(keep) } : { n: keep };
@@ -85,7 +87,6 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
     if (sum.files) setAsked({ key, rule, parts, sum, button, problem });
     else explain(button, problem || "지울 파일 없음");
   };
-  const transfers = interrupted(asks?.parts ?? [], jobs);
   const apply = async () => {
     if (lacks) return;
     const { parts, rule, button } = asks!;
@@ -96,7 +97,7 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
       const wanted = preview?.cards.reduce((sum, card) => sum + card.remove.length, 0);
       if (!wanted) return;
       try {
-        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, free: true, listed, token: preview!.token, confirmed: true, transfers: stops(transfers, pc.id) });
+        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, free: true, listed, token: preview!.token, confirmed: true });
         for (;;) {
           for (const row of task.rows) if (row.state === "failed") why.add(row.why || "처리 실패");
           if (task.over) break;
@@ -118,7 +119,7 @@ function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, 
     : (keep === 1 ? tr("최근 파일 1개만 남기고 삭제").replace("1", "{0}") : tr("최근 파일{0}개만 남기고 삭제"));
   const close = () => { if (step !== "goes") setAsked(null); };
   return (
-    <CleanupAction transfers={transfers.map(t => t.one)} rule={years ? "years" : "store"} sentence={sentence} name={years ? `${title} 보관할 햇수` : `${title} 보관할 개수`} value={value}
+    <CleanupAction waiting={waiting} rule={years ? "years" : "store"} sentence={sentence} name={years ? `${title} 보관할 햇수` : `${title} 보관할 개수`} value={value}
       busy={busy} step={step} blocked={blocked} problem={asks?.problem} sum={asks?.sum}
       change={change} press={press} apply={apply} close={close} />
   );
