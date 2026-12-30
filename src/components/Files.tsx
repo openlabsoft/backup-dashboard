@@ -164,7 +164,7 @@ function TimelineDetails({ egg, count, onDeleted }: { egg: Egg; count: number; o
   );
 }
 
-// The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which are folded away.
+// The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which can be folded away.
 const Row = memo(function Row({ shelf: { job, problem, eggs: all }, eggs, line, pc, away, picked, open, onOpen, onPick, onGone }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; away: boolean; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void }) {
   const files = eggs.filter(isFile), more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
   const frame = useRef<HTMLElement>(null);
@@ -211,7 +211,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
     const timer = setTimeout(() => { setTyped(""); setWhere(""); setPeriod(""); }, TIME);
     return () => clearTimeout(timer);
   }, [filtering]);
-  const [open, setOpen] = useState<string[]>([]);
+  const [folded, setFolded] = useState<string[]>([]);
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
@@ -237,7 +237,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
   const online = new Set(list.filter((p) => p.online).map((p) => p.id));
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
-  const turn = useCallback((id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
+  const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   // Copying all files still uses the entire backup card, regardless of the active filters.
   const live = new Map(jobs.map((job) => [job.id, job]));
   const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
@@ -249,7 +249,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const timeline = (group: typeof rows) => (
     <Shelves>{(line) => group.map(({ shelf, eggs }) => (
       <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")}
-        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onGone={again} />
+        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(shelf.job.id)} onOpen={turn} onPick={pick} onGone={again} />
     ))}</Shelves>
   );
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
