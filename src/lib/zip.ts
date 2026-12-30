@@ -133,45 +133,77 @@ const open = (file: string) =>
 const content = (zip: yauzl.ZipFile, entry: yauzl.Entry) =>
   new Promise<Readable>((done, no) => zip.openReadStream(entry, (e, stream) => (e ? no(e) : done(stream))));
 
-// Unpacks everything to nowhere and compares every file with its checksum.
+// The entries, one after the other.
+const broken = () => new Error("압축 파일이 깨짐");
+const nextIn = (zip: yauzl.ZipFile) =>
+  new Promise<yauzl.Entry | null>((done, no) => {
+    const end = (work: () => void) => () => {
+      zip.removeAllListeners();
+      work();
+    };
+    zip.once("entry", (entry: yauzl.Entry) => end(() => done(entry))()).once("end", end(() => done(null))).once("error", end(() => no(broken())));
+    zip.readEntry();
+  });
+
+// How much there is in it, unpacked. all: with the folders.
+export async function sizeInZip(file: string) {
+  const zip = await open(file).catch(() => { throw broken(); });
+  const sum = { size: 0, files: 0, all: 0 };
+  try {
+    for (let entry = await nextIn(zip); entry; entry = await nextIn(zip)) {
+      check();
+      sum.all++;
+      if (entry.fileName.endsWith("/")) continue;
+      sum.files++;
+      sum.size += entry.uncompressedSize;
+    }
+  } finally {
+    zip.close();
+  }
+  return sum;
+}
+
+// Unpacks everything to nowhere, or `into` a folder, and compares every file with its checksum. seen: told how much of it is done, from 0 to 1.
 // `right`: how many files and folders have to be in it, or which ones.
-export async function readZip(file: string, right: { count: number } | { needs: string[] }) {
-  const broken = () => new Error("압축 파일이 깨짐");
+export async function readZip(file: string, right: { count: number } | { needs: string[] }, into?: string, seen?: (part: number) => void) {
   const zip = await open(file).catch(() => { throw broken(); });
   try {
-    const next = () =>
-      new Promise<yauzl.Entry | null>((done, no) => {
-        const end = (work: () => void) => () => {
-          zip.removeAllListeners();
-          work();
-        };
-        zip.once("entry", (entry: yauzl.Entry) => end(() => done(entry))()).once("end", end(() => done(null))).once("error", end(() => no(broken())));
-        zip.readEntry();
-      });
-    let seen = 0, done = 0; // done: bytes of the zip
+    let all = 0, done = 0; // done: bytes of the zip
     const { size: total } = await fs.stat(file);
     const missing = new Set("needs" in right ? right.needs : []);
-    for (let entry = await next(); entry; entry = await next()) {
+    for (let entry = await nextIn(zip); entry; entry = await nextIn(zip)) {
       check();
-      seen++;
+      all++;
       missing.delete(entry.fileName);
+      const to = into && path.join(into, entry.fileName);
+      if (to && !to.startsWith(into + path.sep)) throw broken();
+      if (to) await fs.mkdir(entry.fileName.endsWith("/") ? to : path.dirname(to), { recursive: true });
       if (entry.fileName.endsWith("/")) continue;
       let sum = 0, inside = 0;
-      try {
+      const read = async function* () {
         for await (const part of await content(zip, entry)) {
           check();
           sum = crc32(part, sum);
           inside += part.length;
-          tell(done + (inside / entry.uncompressedSize) * entry.compressedSize, total);
+          const now = done + (inside / entry.uncompressedSize) * entry.compressedSize;
+          if (seen) seen(now / (total || 1));
+          else tell(now, total);
+          yield part as Buffer;
         }
+      };
+      try {
+        if (to) await pipeline(read, createWriteStream(to));
+        else for await (const part of read()) void part;
         done += entry.compressedSize;
-      } catch {
+      } catch (e) {
         check();
+        if (to && (e as NodeJS.ErrnoException).code) throw e; // the disk, not the zip
         throw broken();
       }
+      if (to && (await fs.stat(to)).size !== entry.uncompressedSize) throw broken();
       if (sum !== entry.crc32) throw broken();
     }
-    if ("count" in right && seen !== right.count) throw broken();
+    if ("count" in right && all !== right.count) throw broken();
     if (missing.size) throw new Error(`압축 파일에 있어야 할 것이 없음: ${[...missing].join(", ")}`);
   } finally {
     zip.close();

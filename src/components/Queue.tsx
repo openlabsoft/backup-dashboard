@@ -8,6 +8,7 @@ import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
 import Going, { About, Done } from "./Going";
+import Drills from "./Drills";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
@@ -150,6 +151,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
           );
         })}
       </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div>}
+      <Drills jobs={jobs} pcOf={pcOf} onShow={onShow} />
       {day && <Bubble key={whole} frame={brief ? small : row} onClose={() => setWhole(null)}>
         <div className={styles.whole}>
           <h3>{label(day.day, day.n)}<strong>{day.list.length}개</strong></h3>

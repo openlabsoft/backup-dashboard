@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
+import { stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
@@ -34,6 +35,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["깃, SVN 최신으로", ["latest"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes", "wait"]],
   ["백업 파일 최대 보관 개수", ["keep"]],
+  ["복원 훈련", ["drill"]],
   ["서버 설정", ["program", "tools", "service", "configFile", "healthUrl", "prefix", "tempDir"]],
 ];
 function changes(old: Job, job: Job) {
@@ -115,6 +117,7 @@ export class JobsController {
       d.jobs[i] = job;
       delete d.trials?.[id];
     });
+    if (!(await find(id)).drill) await stopDrill(id);
     return { ...OK, ...(wrong.length && { wrong }) };
   }
 
@@ -132,6 +135,7 @@ export class JobsController {
       delete d.logs?.[id];
       delete d.trials?.[id];
     });
+    await stopDrill(id);
     await emptyTrash();
     return OK;
   }

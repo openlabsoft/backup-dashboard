@@ -75,6 +75,7 @@ export type JobInput = {
   weekdays?: number[]; // 0 = Sunday; when set, used instead of days
   days: number;
   keep: number;
+  drill?: { days: number; dir: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
 export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean; wrong?: string[] }; // wrong: what was wrong in the settings when they were saved; // draft: some settings are still empty, so it cannot run
@@ -119,7 +120,11 @@ export type RunState = {
   round?: { at: string; done: string[] }; // several places, and not all have the last backup yet: when it began, and which ones have it
   stoppedService?: string; // switched off for a backup and not on again yet
   durationMs?: number; // last successful run
+  drill?: Drilled;
 };
+
+// How the last restore drill went. skipped: there was no room for it.
+export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number };
 
 // How the last trial went: every step was looked at without saving anything.
 export type Trial = { ok: boolean; at: string; message: string; step?: StepId; skipped?: StepId[] }; // step: where it failed
@@ -198,6 +203,9 @@ export type JobView = Job & {
   laps: RunState["laps"] | null;
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
   saved: RunState["saved"] | null; // with several places
+  drilled?: Drilled | null; // none from a PC with an older version
+  drilling?: { share: number } | null; // while a restore drill runs
+  drillHome?: string; // where one is held when no other folder was chosen
   rooms?: Record<string, RoomView>; // by the id of the place, and "temp"; none from a PC with an older version
   log: LogEntry[]; // newest first
 };

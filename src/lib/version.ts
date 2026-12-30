@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { limitsNow } from "./limits";
 import { windows } from "./platform";
+import { stopDrill } from "./drill";
 import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
 
@@ -110,6 +111,7 @@ export async function update() {
   shared.updating = true; // no backup begins from here on
   try {
     // A service that a backup switched off would stay off.
+    await stopDrill();
     if (shared.active.size || Object.values((await read()).state).some((s) => s.stoppedService)) throw new Error("백업 중에는 버전업 불가. 끝난 뒤 가능");
     const { behind, error } = await version(true);
     if (error) throw new Error(error);

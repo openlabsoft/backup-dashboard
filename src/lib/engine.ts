@@ -25,6 +25,7 @@ import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
+import { drillHome, drillLater, drillView, stopDrill, tidyDrills } from "./drill";
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
@@ -135,6 +136,7 @@ export async function start(id: string, auto = false): Promise<boolean> {
     if (current.abort.signal.aborted) return; // cancelled while it waited
     current.begun = true;
     const began = Date.now(), unwatch = watch(current, limitsNow().hours);
+    await stopDrill(id); // it reads the files of this very backup
     let ended: LogEntry | undefined; // not for a cancelled one: whoever did that knows
     let list: ReturnType<typeof steps> = [];
     const nameOf = (step?: StepId) => list.find((s) => s.id === step)?.name;
@@ -176,6 +178,7 @@ export async function start(id: string, auto = false): Promise<boolean> {
       lookAgain();
       roomsTold = 0;
       shared.changed?.();
+      if (ended?.ok) drillLater(id);
       if (ended) void report(id, ended).catch((e) => console.error("not told", e));
     }
   });
@@ -300,6 +303,9 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
       saved: isMany(job) ? s?.saved ?? {} : null,
+      drilled: s?.drill ?? null,
+      drilling: drillView(job.id),
+      drillHome,
       rooms,
       log: logs?.[job.id] ?? [],
     };
@@ -369,6 +375,7 @@ export async function startScheduler() {
   };
   shared.timer = setInterval(tick, TICK);
   await switchOnAgain();
+  await tidyDrills();
   // A backup that was running when the program closed did not finish.
   const { state } = await read();
   if (Object.values(state).some((s) => s.status === "running")) {

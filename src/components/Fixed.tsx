@@ -72,6 +72,7 @@ export default function Fixed() {
       ["제외할 폴더 개수", String(HIGHEST.skip)],
       ["저장 위치 개수", String(HIGHEST.places)],
       ["백업 주기", span(MOST.days * 86_400_000)],
+      ["복원 훈련 주기", span(MOST.drillDays * 86_400_000)],
       ["다시 할 간격", span(MOST.retryMinutes * 60_000)],
       ["지운 파일 보관 기간", span(MOST.goneDays * 86_400_000)],
       ["압축 파일 하나당 용량", `${MOST.splitGb}GB`],
@@ -96,6 +97,9 @@ export default function Fixed() {
     `새 백업의 처음 값: 보관 ${START.keep}개, 시작 ${START.time}, 다시 할 간격 ${span(START.retryMinutes * 60_000)}`,
     "새 버전 확인은 웹페이지가 열려 있을 때만",
     "보이지 않는 화면의 움직임은 멈춤",
+    "복원 훈련: 최신 백업 파일을 먼저 찾은 저장 위치 한 곳에서 풀어 보고, 확인 뒤 바로 삭제",
+    "복원 훈련: 같은 백업이 시작되거나 버전업, 중지를 하면 멈추고 다음 백업 뒤에 다시 함",
+    "복원 훈련: 실패하면 정한 날수와 상관없이 다음 백업 뒤에 다시 함. 백업 최대 시간을 넘으면 중단",
   ];
   return <><Longest />{groups.map(([name, rows]) => (
     <div key={name} className={styles.group}>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { TYPE_NAME } from "./kinds";
+import Drill from "./Drill";
 import { firstForm, Form } from "./Method";
 import Bubble from "./Bubble";
 import { Sign } from "./Icon";
@@ -108,6 +109,7 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
           <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); setTimeout(() => testAll(false, true)); }} />
           <input type="hidden" name="method" value={method ?? ""} />
         </Page>
+        {!sync && <Drill job={job} />}
         </fieldset></Keep>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>

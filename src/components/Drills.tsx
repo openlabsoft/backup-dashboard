@@ -1,0 +1,61 @@
+import { useRef, useState } from "react";
+import { language } from "@/i18n";
+import type { JobView } from "@/lib/types";
+import Bubble from "./Bubble";
+import { bytes, time, took } from "./format";
+import styles from "./Going.module.css";
+import Icon, { Sign } from "./Icon";
+import { nameOf } from "./kinds";
+
+const DAY = 86_400_000;
+const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
+
+// When the next one is: it follows a backup, the first one after so many days.
+function nextOf({ drill, drilled, enabled }: JobView) {
+  const at = drilled && drilled.result !== "failed" ? Date.parse(drilled.at) + drill!.days * DAY : 0;
+  if (!enabled) return "다음 백업 뒤";
+  return at > Date.now() ? `${new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" })} 이후 백업 뒤` : "다음 백업 뒤";
+}
+
+function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
+  const { drill, drilled } = job;
+  const rows: [string, string][] = [
+    ["지난 훈련", drilled ? `${time(drilled.at)} ${WORD[drilled.result]}` : ""],
+    ...(drilled?.result === "ok" ? [["확인한 백업", drilled.file ?? ""], ["풀어 본 파일", `${(drilled.files ?? 0).toLocaleString(language)}개, ${bytes(drilled.size ?? 0)}`], ["걸린 시간", took(drilled.durationMs)]] as [string, string][] : []),
+    ...(drilled?.message ? [["이유", drilled.message]] as [string, string][] : []),
+    ["다음 훈련", nextOf(job)],
+    ["훈련 주기", `${drill!.days}일마다`],
+    ["훈련 폴더", drill!.dir || job.drillHome || ""],
+  ];
+  return (
+    <div className={styles.about} data-kind={job.type}>
+      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : ""}</strong></header>
+      <dl>{rows.map(([name, value]) => <div key={name} className={styles.pair}><dt>{name}</dt><dd>{value || "\u00a0"}</dd></div>)}</dl>
+      <footer><button type="button" className={styles.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button></footer>
+    </div>
+  );
+}
+
+// The last line of the schedule, there as long as a backup has its restore drill switched on: which ones do, and how the last drill went.
+export default function Drills({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
+  const [picked, pick] = useState<string | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const all = jobs.filter((job) => job.drill && !job.draft);
+  const told = all.find((job) => job.id === picked);
+  if (!all.length) return null;
+  return (
+    <div className={`${styles.going} ${styles.drills}`} ref={frame} data-drills>
+      <span>복원 훈련</span>
+      <b className={styles.on}>켜짐</b>
+      <div className={styles.strip}>
+        <div className={styles.group}>
+          {all.map((job) => {
+            const name = [nameOf(job), pcOf?.(job), job.drilling ? "훈련 중" : job.drilled ? WORD[job.drilled.result] : ""].filter(Boolean).join(" · ");
+            return <button key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em></button>;
+          })}
+        </div>
+      </div>
+      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><Told job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
+    </div>
+  );
+}

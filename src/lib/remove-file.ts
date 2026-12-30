@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { backups as inBucket, drop } from "./bucket";
 import { backups as inDrive, remove } from "./drive";
+import { stopDrill } from "./drill";
 import { readDest, saveMarker } from "./marker";
 import { only, placesOf } from "./places";
 import { lookAgain } from "./room";
@@ -36,6 +37,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string) {
   if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // no backup of it begins meanwhile
   try {
+    await stopDrill(id);
     const job = (await read()).jobs.find((j) => j.id === id);
     if (!job) throw new Error("없는 백업");
     if (job.method === "sync") throw new Error("동기화는 백업 파일 하나만 있어 삭제 불가");

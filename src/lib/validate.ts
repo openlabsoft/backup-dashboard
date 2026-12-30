@@ -5,6 +5,7 @@ import { drivesOf, FIRST_PLACE, type Place, placesOf } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
+import { drillHome } from "./drill";
 import { tempHome } from "./store";
 import type { Drive, Job, JobInput, JobType, S3 } from "./types";
 
@@ -196,6 +197,16 @@ function alsoField(b: Record<string, unknown>, source: string, dests: string[], 
     if (clash(one, dests)) gaps.bad(`추가할 폴더와 저장할 위치가 겹침: ${one}`);
   }
   return also.length ? { also } : {};
+}
+
+// The restore drill. Not sent: it stays as it is.
+function drillField(b: Record<string, unknown>, sources: string[], dests: string[], old: Job | undefined, gaps: Gaps): Partial<JobInput> {
+  if (b.drill === undefined) return old?.drill ? { drill: old.drill } : {};
+  if (b.drill !== "yes") return {};
+  const wanted = text(b.drillDir) || drillHome;
+  const dir = gaps.ask(() => folder(wanted, "훈련 폴더"), wanted);
+  if ([...sources, ...dests].filter(Boolean).some((p) => key(dir).startsWith(key(p)) || key(p).startsWith(key(dir)))) gaps.bad("훈련 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
+  return { drill: { days: gaps.fill(b.drillDays, 0, () => whole(b.drillDays, "복원 훈련 주기", MOST.drillDays)), dir } };
 }
 
 function giteaFields(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
@@ -391,6 +402,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
     ...(type === "svn" && svnService(b, gaps)), // empty: there is no server, only the folder
     ...(held ? heldFields(type, b, gaps, old) : remote && remoteFields(b, gaps)),
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", all.every((p) => p.drive && !p.drive.s3))),
+    ...(method !== "sync" && drillField(b, [source, ...text(b.also).split("\n").map((s) => s.trim())], dests, old, gaps)),
     ...prefixField(b, others, old, gaps),
     ...scheduleFields(b, gaps),
   };

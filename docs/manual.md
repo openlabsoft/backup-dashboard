@@ -150,6 +150,7 @@
 
 ## Restore
 
+- **Restore drill:** optional, switched off at first, in the settings of each backup. Every so many days the newest backup is unpacked into a folder, checked and deleted again. Nothing is restored to the original. It needs as much free space as the unpacked backup; without that it is skipped. A backup in a cloud is downloaded completely. Not for synced backups
 - **Instructions for every backup:** **How to restore** on the backup card
 - **Recommended:** same server version as at the time of the backup, old folder renamed instead of deleted
 - **ZIP files and clouds:** without file owners and symbolic links. Disk copies on macOS and Linux keep them with `sudo`

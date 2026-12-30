@@ -642,3 +642,5 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .badges .tight b { margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: #fff; color: #a34a00; }
 .log li[role="button"] { cursor: pointer; }
 .log li[role="button"]:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--wash) 11%, transparent); box-shadow: -16px 0 0 color-mix(in srgb, var(--wash) 11%, transparent), 16px 0 0 color-mix(in srgb, var(--wash) 11%, transparent); }
+[data-dim="true"] { opacity: 0.45; }
+.main .group > .heading .sure .turn { background: var(--accent); color: var(--on-accent); }
