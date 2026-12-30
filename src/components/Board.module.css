@@ -98,4 +98,4 @@ li[data-away] :is(.day, .week, .fullest) { opacity: 0.5; }
   .row > :is(.week, .fullest) > small { display: block; color: var(--soft); font-size: 0.78rem; }
   .more { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 480px) { .todo li { grid-template-columns: 40px minmax(0, 1fr); } .act { grid-area: 3 / 2; justify-content: flex-start; } }
+@media (max-width: 480px) { .todo li { grid-template-columns: 40px minmax(0, 1fr); } .act { grid-area: 3 / 2; } }

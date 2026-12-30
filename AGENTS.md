@@ -4,7 +4,7 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 
 ## Rules
 
-- Clicking a name or cell must never switch directly to another tab.
+- Only a tab or a button explicitly labelled for navigation may switch dashboard tabs. Never switch tabs when someone clicks a name, cell, icon or number.
 - Never ask for passwords, tokens or client secrets, and never enter them. People type them into the page themselves.
 - The `data` folder holds settings, secrets and logs. Do not show, commit or delete what is in it.
 - Ask before you delete backups or original folders, or stop a server or service.

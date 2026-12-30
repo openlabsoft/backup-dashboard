@@ -48,7 +48,7 @@ import Trash from "./Trash";
 import { TIME } from "./slide";
 import Files from "./Files";
 import Fold from "./Fold";
-import { REVEAL, showCard } from "./show-card";
+import { showCard } from "./show-card";
 import { TRAVEL } from "./travel";
 import Version from "./Version";
 import Virtual, { useDev } from "./Virtual";
@@ -167,23 +167,29 @@ export default function Backups() {
   const [added, setAdded] = useState<string[]>([]); // marked as new until the page is left
   const [popping, setPopping] = useState(""); // the one that is just appearing
 
+  const [destination, setDestination] = useState<{ id: string; pc: string; file?: string } | null>(null);
+  const target = destination && jobs?.find((job) => job.id === destination.id);
+
   // Added without settings: they are filled in from the settings button of the card. A new card goes to the end of the list, which can be out of sight.
   async function add(type: JobType, onto: string) {
-    show(null);
     setError("");
-    setTyped("");
-    sift("all");
-    if (tucks.includes(onto)) tuck(tucks.filter((id) => id !== onto));
     try {
       const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
-      setView("all"); // from whatever tab, and with its PC among those that are shown
-      if (!shown(onto)) setWhich({ one: null, off: which.off.filter((one) => one !== onto) });
       setAdded((ids) => [...ids, id]);
-      setPopping(id);
-      setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
+      if (view === "all") showNew(id, onto);
+      else setDestination({ id, pc: onto });
     } catch (e) {
       wrong(e);
     }
+  }
+
+  function showNew(id: string, pc: string) {
+    show(null);
+    setTyped("");
+    sift("all");
+    uncover(pc);
+    setPopping(id);
+    setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
   }
 
   // The card leaves first, then it is removed. It comes back when that fails.
@@ -220,7 +226,7 @@ export default function Backups() {
   // For the trash, which shows what went wrong itself.
   const quietly = (method: string, url: string) => ask(url, method).then(() => "", (e: Error) => e.message);
 
-  const there = !!jobs?.some((j) => j.id === popping);
+  const there = view === "all" && !!jobs?.some((j) => j.id === popping);
   useEffect(() => {
     if (there) showCard(popping);
   }, [there, popping]);
@@ -232,25 +238,31 @@ export default function Backups() {
   const ready = jobs?.filter((j) => !j.draft && !running(j.status) && !leaving.includes(j.id) && pcs.list.some((p) => p.id === (j.pc ?? "") && p.online)) ?? [];
   // For the tabs that tell of the backups in another way.
   const seenJobs = jobs?.filter((j) => !leaving.includes(j.id) && shown(j.pc)) ?? [];
-  const toCard = (job: JobView) => showCard(job.id);
+
   const news = useNews({ list: pcs.list, jobs, acts, view }), full = useFull(pcs.list.filter((p) => shown(p.id)), seenJobs);
-  // A card that has to be seen comes out from wherever it is.
-  const reveal = useRef<(id: string) => void>(() => {});
-  useEffect(() => {
-    reveal.current = (id) => {
-      const job = jobs?.find((j) => j.id === id), pc = job?.pc ?? "";
-      if (!job) return;
+  // Scrolling to a card never changes tabs. Only a labelled navigation button does.
+  function uncover(pc: string) {
+    if (!shown(pc)) setWhich({ one: null, off: which.off.filter((one) => one !== pc) });
+    if (tucks.includes(pc)) tuck(tucks.filter((one) => one !== pc));
+  }
+  function toCard(job: JobView) {
+    setView("all");
+    uncover(job.pc ?? "");
+    if (!found(job)) { setTyped(""); sift("all"); }
+    showCard(job.id);
+  }
+  function goToTarget() {
+    if (!destination) return;
+    const { id, pc, file } = destination;
+    setDestination(null);
+    if (file !== undefined) {
+      wish({ job: id, file });
+      morph(() => setView("drills"));
+    } else {
       setView("all");
-      if (!shown(pc)) setWhich({ one: null, off: which.off.filter((one) => one !== pc) });
-      if (!found(job)) { setTyped(""); sift("all"); }
-      if (tucks.includes(pc)) tuck(tucks.filter((one) => one !== pc));
-    };
-  });
-  useEffect(() => {
-    const on = (e: Event) => reveal.current((e as CustomEvent<string>).detail);
-    window.addEventListener(REVEAL, on);
-    return () => window.removeEventListener(REVEAL, on);
-  }, []);
+      showNew(id, pc);
+    }
+  }
   const listed = seenJobs.filter((j) => finds(j, typed, pcName(j)));
   const counts = Object.fromEntries(ONLY.map(([id]) => [id, listed.filter((j) => isA(j, id, wrongOne(j.id))).length])) as Record<Only, number>;
   const editingNow = jobs?.find((j) => j.id === editing?.id);
@@ -331,7 +343,7 @@ export default function Backups() {
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 훈련" />}
-      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}
+      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setDestination({ id: job.id, pc: job.pc ?? "", file })} label="백업 파일" />}
       {jobs && view === "disks" && <Disks management={diskManage} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
@@ -385,6 +397,13 @@ export default function Backups() {
           </div>
         </Popup>
       )}
+      {destination && <Popup title={destination.file !== undefined ? "복원 훈련" : "백업 추가 완료"} sign={destination.file !== undefined ? "restore" : "cards"} onClose={() => setDestination(null)}>
+        {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
+        <div className={styles.actions}>
+          <button type="button" onClick={() => setDestination(null)}>닫기</button>
+          <button type="button" className={styles.primary} onClick={goToTarget}>{destination.file !== undefined ? "복원 훈련 탭으로 이동" : "백업 카드로 이동"}</button>
+        </div>
+      </Popup>}
       {told && telling.what === "log" && <All job={told} onClose={close} />}
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
