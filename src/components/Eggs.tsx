@@ -1,3 +1,4 @@
+import EggFlow, { EggNumber, useEggRow } from "./EggFlow";
 import { copyMarks } from "./pretend-stores";
 import { logs, OURS } from "./pretend-state";
 import { buttonState, explain, explainText } from "./explain";
@@ -241,6 +242,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const places = placesOf(job), many = places.length > 1;
   const counts = places.map(({ id }) => countAt(job, id)).filter((n) => n !== null);
   const count = counts.length ? Math.max(...counts) : null;
+  const showRow = useEggRow(count);
 
   useEffect(() => {
     const show = (e: Event) => { const { job: of, id } = (e as CustomEvent<{ job: string; id: string }>).detail; if (of === job.id) { pick(null); setAsked(id); setAll(true); } };
@@ -261,7 +263,7 @@ export default function Eggs({ job }: { job: JobView }) {
   if (count === null || job.draft) return carry;
   const sync = job.method === "sync";
   const eggs = Math.min(mostOf(job), count);
-  if (!eggs) return carry;
+  if (!eggs && (!showRow || count)) return carry;
   const ones = made(job, log), copiesByName = copyMarks(job);
   const fresh = ones[0] && now - Date.parse(ones[0].at) - ones[0].durationMs < DAY; // the newest one is marked for a day
   const kept = places.map(({ id }) => keptAt(job, log, id));
@@ -296,9 +298,11 @@ export default function Eggs({ job }: { job: JobView }) {
     );
   };
 
+  const identity = (i: number) => ones[i]?.at ?? `slot-${i}`;
+  const visible = Array.from({ length: Math.min(MOST, eggs) }, (_, i) => i);
   // `at`: under that place, so only its mark is in it.
   const egg = (i: number, at = "", extra = copiesByName.get(fileOf(ones[i]?.message ?? "") ?? "") ?? []) => (
-    <svg key={i} viewBox="0 0 36 40" width="45" height="50">
+    <svg key={identity(i)} data-backup={at ? undefined : identity(i)} viewBox="0 0 36 40" width="45" height="50">
       <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={isPicked(i, at)} aria-label={`백업 알 ${i + 1}`} aria-description={extra.map((s) => s.title).join(", ") || undefined}
         onClick={() => press(i, at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i, at); } }}>
         {/* A new key for a new backup: it is laid again. */}
@@ -306,7 +310,7 @@ export default function Eggs({ job }: { job: JobView }) {
           <Shell of={ones[i] ? shapesOf(ones[i], at) : undefined} />
           <Marks places={at ? places.filter(({ id }) => id === at) : [...having(ones[i]), ...extra]} />
           {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
-          <circle className={styles.dot} cx="13" cy="14" r={4 + String(i + 1).length * 1.5} /><text className={styles.number} x="13" y="17">{i + 1}</text>
+          <EggNumber id={identity(i)} nth={i + 1} x={13} y={14} />
         </g>
         {i === 0 && fresh && <g key={`new ${ones[0].at}`} className={styles.fresh}><rect x="-15" y="-21" width="22" height="10" rx="5" /><text x="-4" y="-13.4">NEW</text></g>}
         <path key={`flash ${ones[i]?.at}`} className={styles.flash} style={{ "--i": Math.min(i, 12) } as CSSProperties} d="M0-24V-31M12-19 17-24M17-6H24M-12-19-17-24M-17-6H-24" />
@@ -332,7 +336,7 @@ export default function Eggs({ job }: { job: JobView }) {
   return (
     <div className={styles.eggs} ref={all ? undefined : frame}>
       <b className={styles.label}>{"백업 파일"}{job.keep > 0 && !sync && <small>{count ? `${count} / ${job.keep}개` : `최대 ${job.keep}개`}</small>}<small className={styles.total} title={many ? "모든 저장 위치의 합계" : undefined}>{total || "\u00a0"}</small></b>
-      <div className={styles.few}>{Array.from({ length: Math.min(MOST, eggs) }, (_, i) => egg(i))}</div>
+      <EggFlow className={styles.few} ids={visible.map(identity)}>{visible.map(i => egg(i))}</EggFlow>
       {eggs > MOST && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAsked(""); setAll(true); }}>모두 보기</button>}
       {carry}
       {!all && bubble}
@@ -348,7 +352,7 @@ export default function Eggs({ job }: { job: JobView }) {
                   <p className={styles.sum}><b>{its.count === null ? "\u00a0" : `${its.count} / ${job.keep}개`}</b>{sumText(its)}</p>
                   {(!drive || drive.s3) && <p className={styles.at}>{drive ? drive.folder : dest}</p>}
                 </header>
-                <div className={styles.all}>{list.map((i) => <figure key={i}>{egg(i, id)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}</div>
+                <EggFlow className={styles.all} ids={list.map(identity)}>{list.map((i) => <figure key={identity(i)} data-backup={identity(i)}>{egg(i, id)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}</EggFlow>
               </section>
             ))}
             {bubble}

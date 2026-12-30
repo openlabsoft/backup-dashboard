@@ -1,3 +1,4 @@
+import EggFlow from "./EggFlow";
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { titleOf } from "@/lib/places";
@@ -64,7 +65,7 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
-        <FileEgg shapes={egg.shapes} places={egg.spots} drill={egg.drill} nth={egg.nth} fresh={egg.fresh} size={egg.size} big={big} />
+        <FileEgg id={egg.id} shapes={egg.shapes} places={egg.spots} drill={egg.drill} nth={egg.nth} fresh={egg.fresh} size={egg.size} big={big} />
       </g>
     </svg>
   );
@@ -176,7 +177,7 @@ const Row = memo(function Row({ rowId, shelf: { job }, eggs, line, pc, picked, o
   const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
   const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
   return (
-    <li className={styles.shelf}>
+    <EggFlow shelf className={styles.shelf} ids={eggs.map(egg => egg.id)}>
       <div className={styles.first}>
         <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(eggs.length)}개`}</b><span>{bytes(sumOf(eggs))}</span></p></div>
         {more > 0 && <div className={styles.end}><Arrow open={open} name={nameOf(job)} onTurn={() => onOpen(rowId)} /><small aria-hidden={open}>{`+${n(more)}개`}</small></div>}
@@ -188,7 +189,7 @@ const Row = memo(function Row({ rowId, shelf: { job }, eggs, line, pc, picked, o
           <TimelineDetails stored={rowId !== job.id} egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
         </Bubble>
       </div>}
-    </li>
+    </EggFlow>
   );
 });
 
@@ -196,7 +197,7 @@ const Row = memo(function Row({ rowId, shelf: { job }, eggs, line, pc, picked, o
 function Eggs({ eggs, picked, onPick, onGone, onCarry }: { eggs: Egg[]; picked: string; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const frame = useRef<HTMLElement>(null);
   return (
-    <div className={styles.eggs}>
+    <EggFlow className={styles.eggs} ids={eggs.map(egg => egg.id)}>
       <Tiles count={eggs.length} wide={92} high={116}>{(from, to) => {
         const its = eggs.slice(from, to), selected = its.find((egg) => egg.id === picked);
         return <>
@@ -208,7 +209,7 @@ function Eggs({ eggs, picked, onPick, onGone, onCarry }: { eggs: Egg[]; picked: 
           </div>}
         </>;
       }}</Tiles>
-    </div>
+    </EggFlow>
   );
 }
 
