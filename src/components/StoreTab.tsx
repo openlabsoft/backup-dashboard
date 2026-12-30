@@ -66,7 +66,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
   const cloud = !!depot?.drive, moves = state.moved && uses.length > 0;
   const along: Along[] = uses.map((u) => ({ ...u, to: state.dest ? join(state.dest, u.at.split(/[\\/]/).pop()!, pc) : "" }));
 
-  async function save() {
+  async function save(fold = true) {
     const list = moves && !cloud ? along : [];
     const { wrong, failed, lacks } = await ask<{ wrong?: string[]; failed?: string[]; lacks?: string }>(at(pc, `/api/depots/${id}`), "PUT", { ...values(), ...(copy && { copy }), ...(!depot && { name: called }), ...(moves && { files: cloud ? "leave" : how }) });
     for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey]")) box.value = ""; // saved, and never shown again
@@ -75,7 +75,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
     if (how !== "leave") setGoing(list);
     const reason = wrong?.join(". ") || failed?.join(". ") || lacks;
     if (saveButton.current) explain(saveButton.current, reason || "저장됨", reason ? 3500 : 2000, 420);
-    if (!copy && !reason) setOpen(false);
+    if (fold && !reason) setOpen(false);
   }
   async function run(what: () => Promise<unknown>) {
     setBusy(true);
@@ -90,7 +90,12 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
   const word = !depot ? "" : depot.lacks === "연결 필요" ? "연결 필요" : depot.lacks ? "설정 필요" : depot.drive && depot.drive.connection ? "연결됨" : "사용 가능";
 
   return (
-    <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => { e.preventDefault(); if (admin && !busy && (!depot || state.dirty)) void run(save); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
+    <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => {
+      e.preventDefault();
+      if (!admin || busy) return;
+      if (depot && !state.dirty) setOpen(false);
+      else void run(save);
+    }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       <Part arrow data-place={id} open={open} onOpen={setOpen}
         title={<h4 className={look.name}><Label name={copy ? permanentName(name) : name} own={copy ? permanentName(own) : own} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}{depot?.lacks && depot.lacks !== word ? <Tip className={look.pill} data-bad head={depot.lacks}>{word}</Tip> : <span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined}>{word || NONE}</span>}</h4>}
         brief={<Lies filled={lies} way={way} room={depot?.room} note={(!depot || state.dirty) && <em>저장 안 됨</em>} />}
@@ -107,7 +112,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
           <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <Tip as="li" key={`${u.job} ${u.copy}`} head={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>영구 저장소</i>}</Tip>)}</ul></div>
         </div>
         <Guard busy={admin && busy} reason={!admin ? "권한 없음" : busy && "저장하는 중"}><fieldset className={look.lock}>
-          <Keep value={save}><PlaceFields copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
+          <Keep value={() => save(!copy)}><PlaceFields copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
           <div data-more hidden={!moves && !going.length} className={look.more}>
             <h5>{going.length ? "옮기는 백업" : `함께 바뀌는 백업 ${uses.length}개`}</h5>
             {rows.length > 0 && <ul>{rows.map((u) => {
