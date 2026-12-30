@@ -1,52 +1,28 @@
-import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { block } from "./explain";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIXED } from "@/lib/fixed";
 import { placesOf } from "@/lib/places";
 import { cloudName, outlook, steps } from "@/lib/steps";
-import type { JobView, LogEntry, PcView, VersionView } from "@/lib/types";
-import Arrow from "./Arrow";
-import { ask } from "./ask";
+import type { JobView, PcView } from "@/lib/types";
 import look from "./Board.module.css";
-import { Axis, day, type Day, hour, Lane, nextOf, type Planned, planOf, Week } from "./BoardDay";
-import { once, type Own, pcOf, sorter } from "./BoardPcs";
-import Fold from "./Fold";
-import { useFold } from "./folds";
-import { bytes, time } from "./format";
-import Icon, { Sign } from "./Icon";
+import { once, sorter } from "./BoardPcs";
+import Bubble from "./Bubble";
+import { bytes, date, time } from "./format";
+import Icon from "./Icon";
 import { nameOf } from "./kinds";
-import { may } from "./me";
 import Rows from "./Rows";
 import { trouble } from "./trouble";
+import { turns } from "./turns";
 
-const DAY = 86_400_000;
-const WEEK = 7; // small boxes for the last days
-const FEW = 5; // things to see to that are shown at once, the others are folded away
-const BLANK = "\u00a0";
+const DAY = 86_400_000, MINUTE = 60_000;
+const FEW = 4; // lines of a kind in a bubble
+const REST = 150; // ms the mouse has to be over a line before its bubble comes: not for all that it passes
+const NONE: JobView[] = [];
 
 const dayOf = (at: number | string) => new Date(at).setHours(12, 0, 0, 0);
 const daysTo = (now: number, at: string) => Math.round((dayOf(now) - dayOf(at)) / DAY);
 const isBusy = (job: JobView) => job.status === "running" || job.status === "queued";
-const lastFailed = (job: JobView) => !!job.log[0] && !job.log[0].ok && !job.log[0].cancelled;
-const NONE: JobView[] = [];
-
-// Each backup is counted once. Failed is only what was tried and failed, as in the daily report (see daily.ts); what cannot be backed up now though nothing failed has a count of its own.
-type Kind = "ok" | "bad" | "space" | "disconnected" | "late" | "busy";
-const KIND: Record<Kind, string> = { ok: "성공", bad: "실패", space: "공간 부족", disconnected: "연결 안 됨", late: "밀림", busy: "백업 중" };
-const STUCK = ["space", "disconnected", "late"] as const;
-function kindOf(job: JobView): Kind | undefined {
-  if (isBusy(job)) return "busy";
-  if (!trouble(job)) return job.status === "ok" ? "ok" : undefined;
-  if (job.status === "failed" || job.status === "retry" || job.log.find((e) => !e.cancelled)?.ok === false) return "bad";
-  return STUCK.find((kind) => kind === job.status);
-}
-type Sums = Record<Kind, number>;
-const sumsOf = once((jobs): Sums => {
-  const all: Sums = { ok: 0, bad: 0, space: 0, disconnected: 0, late: 0, busy: 0 };
-  for (const kind of jobs.map(kindOf)) if (kind) all[kind]++;
-  return all;
-});
-const stuckIn = (sums: Sums) => STUCK.reduce((n, kind) => n + sums[kind], 0);
+const lastRun = (job: JobView) => job.log.find((e) => !e.cancelled);
 
 // How far one is, in percent. A trial goes by its steps alone.
 function percentOf(job: JobView, at: number) {
@@ -74,7 +50,7 @@ const whyOf = (job: JobView) => (job.status === "late" && job.next ? `예정 시
 
 // The disk or the cloud that a folder is on, as short as it can be.
 const diskOf = (dir: string) => /^[a-z]:/i.exec(dir)?.[0].toUpperCase() ?? /^(\\\\[^\\]+\\[^\\]+|\/(Volumes|mnt)\/[^/]+|\/(run\/)?media\/[^/]+\/[^/]+)/.exec(dir)?.[0] ?? "/";
-type Disk = { name: string; total: number | null; free: number | null; short: 0 | 1 | 2; more: number; job: JobView };
+type Disk = { name: string; total: number | null; free: number | null; short: 0 | 1 | 2; more: number };
 // Where the backups go and where they are made. The original is not told of here.
 const disksOf = once((jobs): Disk[] => {
   const all = new Map<string, Disk>();
@@ -82,198 +58,114 @@ const disksOf = once((jobs): Disk[] => {
     const room = job.rooms?.[id];
     if (!room?.known || (!drive && !dest)) continue;
     const name = drive ? cloudName(drive) : diskOf(dest), before = all.get(name), short = job.enabled ? room.short : 0;
-    if (!before || short > before.short || (short === before.short && room.more > before.more)) all.set(name, { name, total: room.total, free: room.free, short, more: room.more, job });
+    if (!before || short > before.short || (short === before.short && room.more > before.more)) all.set(name, { name, total: room.total, free: room.free, short, more: room.more });
   }
   const left = ({ total, free }: Disk) => (total ? free! / total : 1);
   return [...all.values()].sort((a, b) => b.short - a.short || left(a) - left(b));
 });
 
-// One thing that wants to be seen to. `job`: none for a PC that is away.
-type Todo = { key: string; pc: string; job?: JobView; word: string; urgent: boolean; why: string; days?: number; again?: boolean };
-// One begun from here: as long as it waits or runs, its line stays as it was and where it was, so that no other one comes under the pointer.
-type Held = Record<string, { todo: Todo; at?: string }>;
-const NOT: Held = {};
-// `until`: from then on something may have to be told that was not told before.
-type Told = { day: number; until: number; held: Held; all: Todo[] };
-const told = new WeakMap<JobView[], Told>();
-function todosOf(pc: string, jobs: JobView[], now: number, held: Held): Todo[] {
-  const today = dayOf(now), was = told.get(jobs);
-  if (was && was.day === today && now < was.until && was.held === held) return was.all;
-  const all: Todo[] = [], own = jobs.filter((job) => !job.draft), clouds = new Set<string>();
-  let until = Infinity;
-  for (const job of own) {
-    const before = isBusy(job) && held[job.id]?.at === job.log[0]?.at ? held[job.id]?.todo : undefined;
-    const word = trouble(job) ? KIND[kindOf(job)!] : isBusy(job) && lastFailed(job) ? KIND.bad : undefined, days = overdue(job, now);
-    if (before) all.push({ ...before, job, days });
-    else if (word) all.push({ key: job.id, pc, job, word, urgent: true, why: whyOf(job), days, again: true });
-    else if (days) all.push({ key: job.id, pc, job, word: "오래된 백업", urgent: false, why: job.lastSuccess ? `마지막 성공 ${time(job.lastSuccess)}` : "성공한 백업 없음", days, again: true });
+type Tone = "bad" | "warn" | "runs" | "ok" | "off";
+type State = { rank: number; tone?: Tone; word: string; runs?: JobView };
+// In the order in which they are listed. Of a PC only the most urgent one is told.
+const RANK = { failed: 0, space: 1, away: 2, late: 3, old: 4, runs: 5, ok: 6, waits: 7, off: 8, none: 9 };
+const AWAY: State = { rank: RANK.away, tone: "warn", word: "연결 끊김" };
+const EMPTY: State = { rank: RANK.none, word: "" };
+// One that failed stays so while it is tried again, until that has worked: its line does not jump there and back.
+const failed = (job: JobView) => job.status === "failed" || job.status === "retry" || ((isBusy(job) || !!trouble(job)) && lastRun(job)?.ok === false);
+function work(all: JobView[], now: number): State {
+  const jobs = all.filter((job) => !job.draft);
+  if (!jobs.length) return EMPTY;
+  const bad = jobs.filter(failed).length, is = (status: JobView["status"]) => jobs.find((job) => job.status === status);
+  if (bad) return { rank: RANK.failed, tone: "bad", word: `실패 ${bad}개` };
+  if (is("space") || disksOf(all).some(({ short }) => short === 2)) return { rank: RANK.space, tone: "warn", word: "용량 부족" };
+  if (is("disconnected")) return { rank: RANK.away, tone: "warn", word: "연결 안 됨" };
+  if (is("late")) return { rank: RANK.late, tone: "warn", word: "밀림" };
+  if (jobs.some((job) => overdue(job, now))) return { rank: RANK.old, tone: "warn", word: "오래된 백업" };
+  const runs = is("running");
+  if (runs) return { rank: RANK.runs, tone: "runs", word: "백업 중", runs };
+  if (is("queued")) return { rank: RANK.runs, tone: "runs", word: "차례 기다림" };
+  if (jobs.every((job) => !job.enabled)) return { rank: RANK.off, tone: "off", word: "꺼짐" };
+  return jobs.some((job) => job.lastSuccess) ? { rank: RANK.ok, tone: "ok", word: "정상" } : { rank: RANK.waits, tone: "off", word: "대기" };
+}
+// Worked out again only when something about the backups of the PC changed, and on another day.
+const worked = new WeakMap<JobView[], { day: number; is: State }>();
+function stateOf(jobs: JobView[], online: boolean, now: number): State {
+  if (!jobs.length) return online ? EMPTY : AWAY;
+  if (!online) return AWAY;
+  const day = dayOf(now), was = worked.get(jobs);
+  if (was?.day === day) return was.is;
+  const is = work(jobs, now);
+  worked.set(jobs, { day, is });
+  return is;
+}
+
+// When the next one of them begins.
+function nextOf(jobs: JobView[], exact: number) {
+  const now = Math.floor(exact / MINUTE) * MINUTE, all = jobs.flatMap((job) => turns(job, now, now + DAY)).filter(({ state }) => state === "next");
+  return all.length ? Math.min(...all.map(({ at }) => at)) : undefined;
+}
+const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+// What is wrong with one backup.
+type Wrong = { key: string; job: JobView; tone: Tone; word: string; why: string; days: number };
+function wrongOf(jobs: JobView[], now: number): Wrong[] {
+  const all: Wrong[] = [], clouds = new Set<string>();
+  for (const job of jobs) {
+    if (job.draft) continue;
+    const days = overdue(job, now), bad = failed(job), word = bad ? "실패" : trouble(job);
+    if (word) all.push({ key: job.id, job, tone: bad ? "bad" : "warn", word, why: whyOf(job), days });
+    else if (days) all.push({ key: job.id, job, tone: "warn", word: "오래된 백업", why: job.lastSuccess ? "" : "성공한 백업 없음", days: job.lastSuccess ? days : 0 });
     for (const { drive } of placesOf(job)) {
-      if (!drive?.ends || drive.connection !== "ok") continue;
-      const soon = Date.parse(drive.ends) - FIXED.cutSoon;
-      if (now <= soon) { until = Math.min(until, soon + 1); continue; }
-      const cloud = cloudName(drive), key = `${pc} ${cloud} ${drive.ends}`;
+      if (!drive?.ends || drive.connection !== "ok" || Date.parse(drive.ends) - now >= FIXED.cutSoon) continue;
+      const cloud = cloudName(drive), key = `${cloud} ${drive.ends}`;
       if (clouds.has(key)) continue;
       clouds.add(key);
-      all.push({ key, pc, job, word: "곧 연결 끊김", urgent: false, why: `${cloud} 연결 끊기는 시각 ${time(drive.ends)}` });
+      all.push({ key, job, tone: "warn", word: "곧 연결 끊김", why: `${cloud} 연결 끊기는 시각 ${time(drive.ends)}`, days: 0 });
     }
   }
-  for (const { name, free, short, more, job } of disksOf(jobs)) {
-    if (!short || job.status === "space" || (isBusy(job) && held[job.id])) continue; // its own line says so already
-    all.push({ key: `${pc} disk ${name}`, pc, job, word: short === 2 ? "용량 부족" : "용량 얼마 안 남음", urgent: short === 2, why: [name, `${bytes(free!)} 남음`, ...(more ? [`약 ${bytes(more)} 더 필요`] : [])].join(" · ") });
-  }
-  told.set(jobs, { day: today, until, held, all });
-  return all;
-}
-function todos(list: PcView[], own: Own, now: number, held: Held): Todo[] {
-  const all: Todo[] = [], touched = new Set(Object.values(held).map(({ todo }) => todo.pc));
-  for (const { id: pc, online } of list) {
-    const jobs = own.get(pc) ?? NONE;
-    if (online) { all.push(...todosOf(pc, jobs, now, touched.has(pc) ? held : NOT)); continue; }
-    const { bad } = sumsOf(jobs);
-    all.push({ key: `pc ${pc}`, pc, word: "PC 연결 끊김", urgent: true, why: bad ? `끊기기 전 실패 ${bad}개` : "" });
-  }
-  const rank = ({ word, urgent }: Todo) => (word === KIND.bad ? 0 : urgent ? 1 : 2); // what failed is never among those folded away while another one is not
-  return all.sort((a, b) => rank(a) - rank(b));
+  return all.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
 }
 
-// The list of backups that comes by itself has only the newest few entries of each. When those do not reach back over the days shown, all of them are asked for, and again when a backup ends. Only of the PCs that are looked at.
-function useLogs(since: number) {
-  const [logs, setLogs] = useState<Record<string, LogEntry[]>>({});
-  const asked = useRef(new Set<string>());
-  const need = useCallback((jobs: JobView[]) => {
-    for (const { id, log } of jobs) {
-      if (!log.length || Date.parse(log[log.length - 1].at) < since) continue;
-      const one = `${id} ${log[0].at}`;
-      if (asked.current.has(one)) continue;
-      asked.current.add(one);
-      ask<{ log: LogEntry[] }>(`/api/jobs/${id}/log`).then(({ log }) => setLogs((all) => ({ ...all, [id]: log })), () => asked.current.delete(one)); // its PC is away: what is known of it will do
-    }
-  }, [since]);
-  return { logs, need };
-}
-const REST = 150; // ms a PC has to be there before more is asked of it: not for all that are scrolled past
-
-// How each day ended: of a backup that ran several times on a day, the last one counts.
-function weekOf(jobs: JobView[], logs: Record<string, LogEntry[]>, now: number): Day[] {
-  const today = new Date(now);
-  const days = Array.from({ length: WEEK }, (_, n): Day => ({ at: new Date(today.getFullYear(), today.getMonth(), today.getDate() - WEEK + 1 + n, 12).getTime(), all: [] }));
-  for (const job of jobs) {
-    const seen = new Set<number>();
-    for (const e of [...job.log, ...(logs[job.id] ?? [])].filter((e) => !e.cancelled).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
-      const day = days.find(({ at }) => at === dayOf(e.at));
-      if (!day || seen.has(day.at)) continue;
-      seen.add(day.at);
-      day.all.push({ job, ok: e.ok });
-    }
-  }
-  return days;
-}
-
-// The version of this PC, and the newest one that is known of in the repository. Those of the other PCs come with the list.
-function useVersion() {
-  const [seen, setSeen] = useState<{ own: number | null; newest: number }>({ own: null, newest: 0 });
-  useEffect(() => {
-    let left = false, timer: ReturnType<typeof setTimeout>;
-    const again = () => ask<VersionView>("/api/version").then(({ number, commits }) => { if (!left) setSeen({ own: number, newest: Math.max(number ?? 0, Number(/^Version (\d+)/.exec(commits[0] ?? "")?.[1] ?? 0)) }); }, () => {}).finally(() => { if (!left) timer = setTimeout(again, FIXED.version); });
-    void again();
-    return () => { left = true; clearTimeout(timer); };
-  }, []);
-  return seen;
-}
-
-const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
-// How the restore drills of a PC stand: one that failed comes before the newest one.
-const drillOf = once((jobs) => {
-  const on = jobs.filter((job) => job.drill), runs = on.find((job) => job.drilling)?.drilling;
-  const [last] = on.flatMap((job) => job.drilled ?? []).sort((a, b) => Number(b.result === "failed") - Number(a.result === "failed") || Date.parse(b.at) - Date.parse(a.at));
-  return { on: on.length, bad: !runs && last?.result === "failed", text: runs ? `훈련 중 ${Math.floor(runs.share * 100)}%` : last ? WORD[last.result] : BLANK, at: !runs && last ? new Date(last.at).toLocaleDateString(language, { month: "short", day: "numeric" }) : "" };
-});
-
-type Disky = { disk: Disk };
-const DiskLine = ({ disk: { name, total, free, short } }: Disky) => (
-  <span className={look.disk} data-short={short || undefined} title={[name, short === 2 ? "용량 부족" : short ? "용량 얼마 안 남음" : "", total ? `남은 용량 ${bytes(free!)} / 전체 ${bytes(total)}` : "용량 한도 없음"].filter(Boolean).join(" · ")}>
-    <b>{name}</b><i data-none={!total || undefined}><i style={{ width: `${total ? Math.round((1 - free! / total) * 100) : 0}%` }} /></i><span>{total ? `${bytes(free!)} 남음` : "한도 없음"}</span>
-  </span>
-);
-
-// The PC is always told with its sign, a backup with the picture of its kind in a box: so one is not taken for the other.
-const PcName = ({ name }: { name: string }) => <span className={look.on}><Sign of="pc" /><span title={name}>{name}</span></span>;
-
-type Lined = { it: Todo; why: string; pc?: string; children: React.ReactNode };
-// One thing to see to: what it is, why, and what can be done.
-const Line = ({ it: { job, word, days }, why, pc, children }: Lined) => (
-  <li data-kind={job?.type} data-tone={word === KIND.bad ? "bad" : "warn"}>
-    <span className={look.picture}>{job ? <Icon type={job.type} /> : <Sign of="pc" />}</span>
-    <span className={look.who}><b title={job ? nameOf(job) : pc}>{job ? nameOf(job) : pc}</b>{job && pc && <PcName name={pc} />}</span>
-    <span className={look.why} title={why}><strong>{word}</strong><span>{why}</span>{days ? <em>{`${days}일째 성공 없음`}</em> : null}</span>
-    <span className={look.act}>{children}</span>
-  </li>
-);
-
-type Rowed = { id: string; name: string; online: boolean; jobs: JobView[]; logs: Record<string, LogEntry[]>; need: (jobs: JobView[]) => void; all: () => Planned[]; version: number | null; old: boolean; now: number; pcName: (id: string) => string };
-// One PC in one line: how it stands, its next day, its last seven and the fullest place. Pressed it tells the rest.
-const Row = memo(function Row({ id, name, online, jobs, logs, need, all, version, old, now, pcName }: Rowed) {
-  const [open, setOpen] = useFold(`board-pc-${id}`, false);
-  const today = dayOf(now), week = useMemo(() => weekOf(jobs, logs, today), [jobs, logs, today]);
-  useEffect(() => {
-    if (!online) return;
-    const timer = setTimeout(() => need(jobs), REST);
-    return () => clearTimeout(timer);
-  }, [online, jobs, need]);
-  const sums = sumsOf(jobs), disks = disksOf(jobs), drill = drillOf(jobs), runs = online ? jobs.find((job) => job.status === "running") : undefined, stuck = stuckIn(sums);
-  // How its backups stand is always one line, what is wrong with the PC itself the one under it: a backup that is begun moves nothing.
-  const first: [string, string?][] = [], second: string[] = [];
-  if (!online) first.push(["연결 끊김", "warn"]);
-  else {
-    if (sums.bad) first.push([`실패 ${sums.bad}`, "bad"]);
-    if (stuck) first.push([`멈춤 ${stuck}`, "warn"]);
-    if (!first.length) first.push([jobs.length && sums.ok === jobs.length ? `${jobs.length}개 모두 정상` : `백업 ${jobs.length}개`]);
-    if (drill.bad) second.push("훈련 실패");
-    if (old) second.push("옛날 버전");
-  }
-  const turn = () => setOpen(!open);
+// All there is to tell of a PC: only in its bubble.
+function More({ name, jobs, now }: { name: string; jobs: JobView[]; now: number }) {
+  const wrong = wrongOf(jobs, now), runs = jobs.filter((job) => job.status === "running"), disks = disksOf(jobs), short = disks.filter((disk) => disk.short);
+  const last = jobs.flatMap((job) => { const run = lastRun(job); return run ? [{ job, run }] : []; }).reduce<{ job: JobView; run: JobView["log"][number] } | undefined>((a, b) => (a && Date.parse(a.run.at) >= Date.parse(b.run.at) ? a : b), undefined);
   return (
-    <li data-away={!online || undefined}>
-      <div className={look.row} onClick={(e) => { if (!(e.target as Element).closest("button, [popover]")) turn(); }}>
-        <button type="button" className={look.pc} aria-expanded={open} title={name} onClick={turn}>
-          <Sign of="pc" /><b>{name}</b><span>{first.map(([text, tone]) => <em key={text} data-tone={tone}>{text}</em>)}</span>{second.length > 0 && <span>{second.map((text) => <em key={text} data-tone="warn">{text}</em>)}</span>}
-        </button>
-        <span className={look.day}><Lane plan={planOf(jobs, now)} all={all} now={now} runs={runs && percentOf(runs, now)} pcName={pcName} /></span>
-        <span className={look.week}><small>최근 7일</small><Week days={week} /></span>
-        <span className={look.fullest}><small>가장 적게 남은 곳</small>{disks[0] && <DiskLine disk={disks[0]} />}</span>
-        <Arrow open={open} name={name} onTurn={turn} />
-      </div>
-      <Fold open={open} lazy>
-        <div className={look.more}>
-          <div><h4>저장 공간</h4>{disks.map((disk) => <DiskLine key={disk.name} disk={disk} />)}</div>
-          <dl><dt>복원 훈련</dt><dd>{drill.on ? <><b>{`${drill.on}개 켜짐`}</b><span data-bad={drill.bad || undefined}>{drill.text}</span><span>{drill.at}</span></> : BLANK}</dd><dt>대시보드 버전</dt><dd><b>{version ?? BLANK}</b>{old && <span data-bad>옛날 버전</span>}</dd></dl>
-        </div>
-      </Fold>
-    </li>
-  );
-});
-
-type Part = [id: "ok" | "bad" | "warn" | "busy" | "rest", name: string, n: number];
-// All backups in one ring. What there is none of is not told.
-function Ring({ sums, all }: { sums: Sums; all: number }) {
-  const stuck = stuckIn(sums), rest = all - sums.ok - sums.bad - stuck - sums.busy;
-  const parts = ([["ok", "정상", sums.ok], ["bad", "실패", sums.bad], ["warn", "멈춤", stuck], ["busy", "백업 중", sums.busy], ["rest", "대기, 꺼짐", rest]] as Part[]).filter(([, , n]) => n > 0);
-  let at = 0;
-  const slices = parts.map(([id, , n]) => { const from = at; at += (n / all) * 100; return `var(--${id}-tone) ${from}% ${at}%`; });
-  return (
-    <div className={look.whole}>
-      <div className={look.ring} style={{ "--slices": slices.length ? slices.join(", ") : "var(--quiet) 0 100%" } as CSSProperties}><p data-long={`${sums.ok}${all}`.length > 6 || undefined}><b>{sums.ok}<small>/{all}</small></b><span>정상</span></p></div>
-      <ul>{parts.map(([id, name, n]) => <li key={id} data-part={id}><i aria-hidden="true" /><span>{name}</span><b>{n}</b></li>)}</ul>
+    <div className={look.more}>
+      <h4>{name}</h4>
+      {wrong.length > 0 && <ul>{wrong.slice(0, FEW).map(({ key, job, tone, word, why, days }) => <li key={key} data-kind={job.type}><Icon type={job.type} /><b>{nameOf(job)}</b><strong data-tone={tone}>{word}</strong>{(why || days > 0) && <p>{why && <span>{why}</span>}{days > 0 && <em>{`${days}일째 성공 없음`}</em>}</p>}</li>)}</ul>}
+      {wrong.length > FEW && <small>외 {wrong.length - FEW}개</small>}
+      {runs.length > 0 && <ul>{runs.slice(0, FEW).map((job) => <li key={job.id} data-kind={job.type}><Icon type={job.type} /><b>{nameOf(job)}</b><strong data-tone="runs">{`백업 중 ${percentOf(job, now)}%`}</strong></li>)}</ul>}
+      {!jobs.length ? <p>등록된 백업 없음</p> : <dl>
+        {disks.length > 0 && <><dt>저장 공간</dt><dd>{(short.length ? short : disks).slice(0, short.length ? FEW : 1).map((disk) => <span key={disk.name} data-short={disk.short || undefined}><i>{disk.name}</i> {disk.total ? `${bytes(disk.free!)} 남음` : "한도 없음"}</span>)}</dd></>}
+        {last && <><dt>마지막 백업</dt><dd><span>{time(last.run.at)}</span><span><i>{nameOf(last.job)}</i></span></dd></>}
+      </dl>}
     </div>
   );
 }
 
-// How all of them stand, at one glance: a ring of all backups with what wants to be seen to beside it, and under that a line for every PC.
+type Tell = (id: string, how: "over" | "left" | "pressed" | "closed") => void;
+type Rowed = { id: string; name: string; jobs: JobView[]; state: State; now: number; told: boolean; tell: Tell };
+const Row = memo(function Row({ id, name, jobs, state: { tone, word, runs }, now, told, tell }: Rowed) {
+  const frame = useRef<HTMLLIElement>(null);
+  const next = nextOf(jobs, now), away = next === undefined ? 0 : Math.round((dayOf(next) - dayOf(now)) / DAY);
+  // Scrolled away with its bubble, it is not told any more.
+  useEffect(() => (told ? () => tell(id, "closed") : undefined), [told, tell, id]);
+  return (
+    <li ref={frame}>
+      <button type="button" aria-expanded={told} data-none={!word || undefined} onPointerEnter={(e) => { if (e.pointerType === "mouse") tell(id, "over"); }} onPointerLeave={() => tell(id, "left")} onClick={() => tell(id, "pressed")}>
+        <b>{name}</b>
+        <span className={look.state} data-tone={tone}>{runs ? `백업 중 ${percentOf(runs, now)}%` : word}</span>
+        <span className={look.when}>{next !== undefined && <><span>{away === 0 ? "오늘" : away === 1 ? "내일" : date(next)}</span><time>{hour(next)}</time></>}</span>
+      </button>
+      {told && <Bubble frame={frame} onClose={() => tell(id, "closed")}><More name={name} jobs={jobs} now={now} /></Bubble>}
+    </li>
+  );
+});
+
+// Whether all is well, on every PC: three numbers, and a line for each of them that says how it stands and when it is backed up next. Anything more is told in a bubble: with many PCs one more word in a line is a thousand more.
 export default function Board({ list, jobs }: { list: PcView[]; jobs: JobView[] }) {
   const [now, setNow] = useState(Date.now);
-  const [more, setMore] = useFold("board-todo", false);
-  const [said, setSaid] = useState<Record<string, string>>({}); // why one could not be begun
-  const [pressed, setPressed] = useState<Held>({});
   const runs = jobs.some((job) => job.status === "running");
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), runs ? 1000 : 30_000);
@@ -281,62 +173,36 @@ export default function Board({ list, jobs }: { list: PcView[]; jobs: JobView[] 
   }, [runs]);
   const [sort] = useState(sorter);
   const ofPc = useMemo(() => sort(jobs), [sort, jobs]);
-  const { logs, need } = useLogs(dayOf(now) - WEEK * DAY);
-  const { own, newest } = useVersion();
-  const versionOf = (p: PcView) => (p.id ? p.version : own);
-  const latest = list.reduce((most, p) => Math.max(most, versionOf(p) ?? 0), newest);
 
-  const todo = todos(list, ofPc, now, pressed);
-  const several = list.length > 1;
-  const pcName = useMemo(() => { const names = new Map(list.map(({ id, name }) => [id, name])); return (id: string) => names.get(id) ?? ""; }, [list]);
+  // Which one is told of: the one under the mouse, or the one that was pressed until something else is.
+  const [told, setTold] = useState<{ id: string; stays: boolean } | null>(null);
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(rest.current), []);
+  const tell = useCallback<Tell>((id, how) => {
+    clearTimeout(rest.current);
+    if (how === "over") rest.current = setTimeout(() => setTold((was) => (was?.stays ? was : { id, stays: false })), REST);
+    else setTold((was) => (how === "pressed" ? (was?.id === id && was.stays ? null : { id, stays: true }) : was?.id === id && (how === "closed" || !was.stays) ? null : was));
+  }, []);
 
-  function again(job: JobView, it: Todo) {
-    setSaid((all) => ({ ...all, [job.id]: "" }));
-    setPressed((all) => ({ ...all, [job.id]: { todo: it, at: job.log[0]?.at } }));
-    ask(`/api/jobs/${job.id}/run`, "POST").catch((e: Error) => setSaid((all) => ({ ...all, [job.id]: e.message })));
-  }
-  const state = (job: JobView) => (job.status === "queued" ? "차례 기다림" : `${percentOf(job, now)}%`);
+  const all = list.map((pc) => { const mine = ofPc.get(pc.id) ?? NONE; return { pc, jobs: mine, state: stateOf(mine, pc.online, now) }; });
+  // While the mouse is over the lines, or one was pressed, they stay in the order they had: none comes under the pointer that was not aimed at.
+  const [over, setOver] = useState(false), [kept, setKept] = useState<Map<string, number> | null>(null);
+  const still = over || !!told?.stays;
+  if (!still && kept) setKept(null);
+  const place = ({ pc, state }: (typeof all)[number]) => (still && kept ? kept.get(pc.id) ?? kept.size : state.rank);
+  const lines = [...all].sort((a, b) => place(a) - place(b));
+  const hold = () => setKept((was) => was ?? new Map(lines.map(({ pc }, i) => [pc.id, i])));
 
-  const whole = { ...sumsOf(NONE) };
-  let many = 0;
-  for (const { id } of list) {
-    const mine = ofPc.get(id) ?? NONE, sums = sumsOf(mine);
-    many += mine.length;
-    for (const kind of Object.keys(whole) as Kind[]) whole[kind] += sums[kind];
-  }
-  const known = useCallback(() => list.flatMap(({ id }) => ofPc.get(id) ?? NONE), [list, ofPc]);
-  const all = useCallback(() => planOf(known(), now), [known, now]);
-  const next = todo.length ? undefined : nextOf(known(), now);
-  const line = (it: Todo) => {
-    const { key, pc, job, why } = it;
-    return (
-      <Line key={key} it={it} why={(job && it.again && said[job.id]) || why} pc={job && !several ? undefined : pcName(pc)}>
-        {it.again && job && may("edit") && <button type="button" className={look.again} {...block(isBusy(job) && "이미 백업 중이거나 차례를 기다리는 중")} onClick={() => again(job, it)}>{isBusy(job) ? state(job) : <><Sign of="run" />지금 백업</>}</button>}
-      </Line>
-    );
-  };
+  const count = (is: (one: (typeof all)[number]) => boolean) => all.reduce((n, one) => n + Number(is(one)), 0);
+  const failing = count(({ state }) => state.rank === RANK.failed), wrong = count(({ state }) => state.rank <= RANK.old);
+  // One that backs up while something else of it is wrong is among both.
+  const figures = [["정상", count(({ state }) => state.rank === RANK.ok), "ok"], ["문제", wrong, failing ? "bad" : "warn"], ["백업 중", count(({ pc, jobs }) => pc.online && jobs.some(isBusy)), "runs"]] as const;
   return (
     <section aria-label="상황판" className={look.board}>
-      <section className={look.top} aria-labelledby="board-title">
-        <Ring sums={whole} all={many} />
-        <div className={look.todo}>
-          <header>
-            <h2 id="board-title">{todo.length ? <>문제 <b>{`${todo.length}개`}</b></> : !many ? "등록된 백업 없음" : whole.ok === many ? "모든 백업 정상" : "문제 없음"}</h2>
-            {todo.length > FEW && <><span>{more ? "" : `나머지 ${todo.length - FEW}개`}</span><Arrow open={more} name="문제" onTurn={() => setMore(!more)} /></>}
-          </header>
-          {todo.length > 0 && <ul>{todo.slice(0, FEW).map(line)}</ul>}
-          {todo.length > FEW && <Fold open={more} lazy><Rows items={todo.slice(FEW)} keyOf={(it) => it.key}>{line}</Rows></Fold>}
-          {!todo.length && next && <p>다음 백업 <b>{`${day(next.at)} ${hour(next.at)}`}</b> {nameOf(next.job)}{several && <PcName name={pcName(pcOf(next.job))} />}</p>}
-        </div>
-      </section>
-      <section className={look.pcs} aria-label="PC">
-        <header>
-          <span className={look.count}><b>PC</b>{`${list.length}대`}</span>
-          <span className={look.day}><span><b>앞으로 24시간</b><span className={look.key}><i data-how="next" />예정된 백업</span></span><Axis now={now} /></span>
-          <span className={look.week}><b>최근 7일</b><span><span className={look.key}><i data-how="ok" />성공</span><span className={look.key}><i data-how="bad" />실패</span></span></span>
-          <span className={look.fullest}><b>가장 적게 남은 곳</b></span>
-        </header>
-        <Rows items={list} keyOf={(pc) => pc.id}>{(pc) => { const version = versionOf(pc); return <Row key={pc.id} id={pc.id} name={pc.name} online={pc.online} jobs={ofPc.get(pc.id) ?? NONE} logs={logs} need={need} all={all} version={version} old={version !== null && version < latest} now={now} pcName={pcName} />; }}</Rows>
+      <dl className={look.sums}>{figures.map(([name, n, tone]) => <div key={name}><dt className={look.state} data-tone={n ? tone : "off"}>{name}</dt><dd>{`${n}대`}</dd></div>)}</dl>
+      <section className={look.pcs} aria-label="PC" onPointerEnter={(e) => { if (e.pointerType === "mouse") { hold(); setOver(true); } }} onPointerLeave={() => setOver(false)} onClickCapture={hold}>
+        <header><span>PC</span><span>상태</span><span>다음 백업</span></header>
+        <Rows items={lines} keyOf={({ pc }) => pc.id}>{({ pc, jobs, state }) => <Row key={pc.id} id={pc.id} name={pc.name} jobs={jobs} state={state} now={now} told={told?.id === pc.id} tell={tell} />}</Rows>
       </section>
     </section>
   );

@@ -14,8 +14,8 @@ function sameJob(a: JobView, b: JobView) {
   return one.length === other.length && same(one[0], other[0]) && same(one.at(-1), other.at(-1)) && same(rest, its);
 }
 
-export const pcOf = (job: JobView) => job.pc ?? "";
-export type Own = Map<string, JobView[]>;
+const pcOf = (job: JobView) => job.pc ?? "";
+type Own = Map<string, JobView[]>;
 export function sorter() {
   let given: JobView[] | undefined, last: Own = new Map();
   return (jobs: JobView[]): Own => {
