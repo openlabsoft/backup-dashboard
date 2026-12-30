@@ -1,6 +1,6 @@
 /* How the backup cards are shown: one box of two parts, at the end of the line of the PCs or, with one PC, of the tabs. */
-.sift.sift { display: flex; flex: none; overflow: hidden; box-sizing: border-box; min-height: 38px; margin-inline-start: auto; border: 1.5px solid var(--line); border-radius: 10px; background: var(--solid); }
-.sift.sift.sift.sift > * { position: relative; display: flex; flex: none; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sift.sift { display: flex; flex: none; flex-wrap: wrap; max-width: 100%; overflow: hidden; box-sizing: border-box; min-height: 38px; margin-inline-start: auto; border: 1.5px solid var(--line); border-radius: 10px; background: var(--solid); }
+.sift.sift.sift.sift > * { position: relative; display: flex; flex: none; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-width: 0; min-height: 35px; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .sift.sift.sift.sift > * + * { border-inline-start: 1px solid var(--line); }
 .sift.sift svg { flex: none; width: 15px; height: 15px; color: var(--accent); }
 .sift.sift input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
@@ -16,8 +16,7 @@
   .sift.sift.sift.sift > :is([aria-pressed="true"], :has(:checked)) { background: var(--accent); color: var(--on-accent); }
   .sift.sift > :is([aria-pressed="true"], :has(:checked)) svg { color: var(--on-accent); }
 }
-@media (max-width: 640px) {
-  .sift.sift.sift.sift > * { width: clamp(34px, 10vw, 42px); padding: 0; }
-  .sift [data-word] { display: none; }
-  .sift.sift svg { width: 18px; height: 18px; }
+@media (max-width: 400px) {
+  .sift.sift.sift.sift > * { flex: auto; padding-inline: 4px; }
+  .sift.sift svg { display: none; }
 }

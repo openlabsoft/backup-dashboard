@@ -75,14 +75,14 @@ export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
           <option value="all">전체 PC</option>
           {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
         </select> : <span className={look.scope}><Sign of="pc" /><b>{list.length > 1 ? "전체 PC" : list[0]?.name || "PC"}</b></span>}
-        {sift}
+        {choose && one === null && (
+          <div className={look.list}>
+            <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><span className={look.count}>{shown}/{list.length}</span><Arrow open={!folded} /></button></div>
+            <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
+          </div>
+        )}
       </div>
-      {choose && one === null && (
-        <div className={look.list}>
-          <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><Arrow open={!folded} /></button></div>
-          <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
-        </div>
-      )}
+      {sift}
     </div>
   );
 }
