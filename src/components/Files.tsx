@@ -29,7 +29,7 @@ import { TIME } from "./slide";
 import Steady from "./Steady";
 
 const NONE = "\u00a0";
-const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"], ["stores", "저장소별 보기", "folder"]] as const;
+const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
 type View = (typeof VIEWS)[number][0];
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50, BUTTON = 74; // px, the same as in the styles
