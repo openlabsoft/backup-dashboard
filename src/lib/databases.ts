@@ -316,6 +316,10 @@ const oracle: Way = (() => {
     return all;
   };
   const HARMLESS = /ORA-(39127|39173|39181|44002)\b/; // a hook of an option that is not there, and hints
+  const ERROR = /^(ORA|UDE|LRM)-\d+/;
+  // Two lists of Workspace Manager that a new Oracle does not let SYS read. They matter only to who keeps versions of tables with it.
+  const MAPS = /^ORA-31693: .*"WMSYS"\."WM\$(?:EXP|METADATA)_MAP".*\r?\nORA-29913: .*\r?\nORA-06598: .*$/gm;
+  const unversioned = async (job: Job, pdb?: string) => (await query(job, "select (select count(*) from dba_wm_versioned_tables) + (select count(*) from dba_workspaces where workspace <> 'LIVE') from dual", pdb).catch(() => []))[0] === "0";
   return {
     async test(job) {
       await query(job, "select 1 from dual");
@@ -338,9 +342,15 @@ const oracle: Way = (() => {
           const { code, output } = await (await tool(job, "expdp", pdb))(['"/ as sysdba"', "full=y", "directory=DATA_PUMP_DIR", `dumpfile=${mark}%U.dmp`, `logfile=${mark}log.txt`, "reuse_dumpfiles=y", "flashback_time=systimestamp", `job_name=BD_${id.toUpperCase()}`]);
           check();
           // What went wrong begins a line; what follows it only tells where.
-          const errors = output.split(/\r?\n/).filter((l) => /^(ORA|UDE|LRM)-\d+/.test(l) && !/^ORA-06512/.test(l));
-          const bad = errors.find((l) => !HARMLESS.test(l));
-          if ((code !== 0 && code !== 5) || bad || !/successfully loaded\/unloaded/i.test(output)) throw new Error(`expdp가 실패함. ${bad ?? output.slice(-300)}`);
+          const skipped = output.search(MAPS) >= 0 && await unversioned(job, pdb);
+          const rows = (skipped ? output.replace(MAPS, "") : output).split(/\r?\n/).filter((l) => !/^ORA-06512/.test(l));
+          const errors = rows.filter((l) => ERROR.test(l));
+          const at = rows.findIndex((l) => ERROR.test(l) && !HARMLESS.test(l));
+          // The first line names the table, the ones right after it the cause.
+          const last = rows.findIndex((l, i) => i > at && !ERROR.test(l));
+          const bad = at >= 0 && rows.slice(at, last < 0 ? undefined : last).slice(0, 4).join(" ");
+          if ((code !== 0 && code !== 5) || bad || !/successfully loaded\/unloaded/i.test(output)) throw new Error(`expdp가 실패함. ${bad || output.slice(-300)}`);
+          if (skipped) notes.add("쓰지 않는 기능(Workspace Manager)의 내부 테이블을 건너뜀. 다른 테이블 데이터는 모두 들어 있음");
           if (errors.length) notes.add("오라클이 설치되지 않은 기능의 권한 일부를 건너뜀. 테이블 데이터는 모두 들어 있음");
           const files = away(job) ? lines(await ask(job, list(job, folder), "덤프 폴더를 읽을 수 없음.", own)) : await fs.readdir(folder);
           const dumps = files.filter((f) => f.toLowerCase().startsWith(mark) && /\.dmp$/i.test(f)).sort();

@@ -1483,6 +1483,7 @@
  "정상 ({0})": "OK ({0})",
  "오라클에 DATA_PUMP_DIR 폴더가 없음": "Oracle has no DATA_PUMP_DIR folder",
  "expdp가 실패함. {0}": "expdp failed. {0}",
+ "쓰지 않는 기능(Workspace Manager)의 내부 테이블을 건너뜀. 다른 테이블 데이터는 모두 들어 있음": "Internal tables of an option that is not in use (Workspace Manager) were skipped. The data of all other tables is in the backup",
  "오라클이 설치되지 않은 기능의 권한 일부를 건너뜀. 테이블 데이터는 모두 들어 있음": "Some rights of an option that is not installed in Oracle were skipped. The data of all tables is in the backup",
  "덤프 폴더를 읽을 수 없음.": "The dump folder cannot be read.",
  "덤프는 만들어졌지만 서버의 덤프 폴더에 없음": "The dump was made but is not in the dump folder of the server",
