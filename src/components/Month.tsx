@@ -13,7 +13,7 @@ import styles from "./Month.module.css";
 import { counts, sum } from "./month-count";
 import { turns } from "./turns";
 
-const FIT = 3; // backups in a day, always room for them
+const FIT = 3; // backups in a day, always room for them. With more of them the last place tells how many are left
 const WEEKS = 6; // always, so that the page keeps its height from month to month
 
 type State = "ok" | "failed" | "running" | "queued" | "next";
@@ -24,15 +24,14 @@ const WORD: Record<State, string> = { ok: "완료", failed: "실패", running: "
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 // From one day to another, with the names of the months: only numbers and dots look like a fraction. The year is only told when there are two.
 const ROOM = 40; // letters that have room; a longer one gets the short names, where these are not numbers
-function range(from: Date, to: Date) {
-  const years = from.getFullYear() !== to.getFullYear();
+function range(from: Date, to: Date, room = ROOM, years = from.getFullYear() !== to.getFullYear()) {
   const near = from.getMonth() === to.getMonth() && /^(ko|ja|zh)/.test(language); // these can leave out the second month
   const tell = (month: "long" | "short") => {
     const one = (day: Date) => day.toLocaleDateString(language, { year: years ? "numeric" : undefined, month, day: "numeric" });
     return `${one(from)} ~ ${near ? to.toLocaleDateString(language, { day: "numeric" }) : one(to)}`;
   };
   const long = tell("long"), short = tell("short");
-  return long.length > ROOM && !/\d[./]\s?\d/.test(short) ? short : long;
+  return long.length > room && !/\d[./]\s?\d/.test(short) ? short : long;
 }
 const dayOf = (at: number | Date) => new Date(at).toDateString();
 // The day a week begins with, where this language is spoken: 0 is Sunday.
@@ -128,9 +127,9 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
   const span = (from: Date, to: Date) => ({ from: from.getTime(), to: to.getTime() });
   const week = span(new Date(thisYear, today.getMonth(), monday), new Date(thisYear, today.getMonth(), monday + 7));
   const spans = [
-    { name: "이번 주 예상", short: "이번 주", ...week, when: range(new Date(week.from), new Date(week.to - 1)) },
-    { name: "이번 달 예상", short: "이번 달", ...span(new Date(thisYear, today.getMonth(), 1), new Date(thisYear, today.getMonth() + 1, 1)), when: today.toLocaleDateString(language, { year: "numeric", month: "long" }) },
-    { name: "올해 예상", short: "올해", ...span(new Date(thisYear, 0, 1), new Date(thisYear + 1, 0, 1)), when: today.toLocaleDateString(language, { year: "numeric" }) },
+    { name: "이번 주 예상", short: "이번 주", small: range(new Date(week.from), new Date(week.to - 1), 20, false), ...week, when: range(new Date(week.from), new Date(week.to - 1)) },
+    { name: "이번 달 예상", short: "이번 달", small: "", ...span(new Date(thisYear, today.getMonth(), 1), new Date(thisYear, today.getMonth() + 1, 1)), when: today.toLocaleDateString(language, { year: "numeric", month: "long" }) },
+    { name: "올해 예상", short: "올해", small: "", ...span(new Date(thisYear, 0, 1), new Date(thisYear + 1, 0, 1)), when: today.toLocaleDateString(language, { year: "numeric" }) },
   ];
   const seen = mode === "month" ? span(month, new Date(year, month.getMonth() + 1, 1)) : span(new Date(year, 0, 1), new Date(year + 1, 0, 1));
   const tally = (from: number, to: number) => {
@@ -176,16 +175,14 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
           <div className={styles.names} aria-hidden="true">{days.slice(0, 7).map(weekday)}<span>주 예상</span></div>
           <div ref={frame} className={styles.days} style={{ "--fit": FIT } as CSSProperties}>
             {days.map((day, n) => {
-              const id = dayOf(day), list = by.get(id) ?? [], more = list.slice(FIT);
+              const id = dayOf(day), list = by.get(id) ?? [], cut = list.length > FIT ? FIT - 1 : FIT, more = list.slice(cut), bad = more.filter((one) => one.state === "failed").length;
               const cell = (
                 <div key={id} role="group" aria-label={day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })} className={styles.day} data-day={day.getDay()} data-other={day.getMonth() !== month.getMonth() || undefined} data-today={id === dayOf(now) || undefined}>
-                  <p>
-                    <b>{day.getDate()}</b>
-                    {more.length > 0 && <button type="button" className={styles.rest} data-bad={more.some((one) => one.state === "failed") || undefined} title={more.some((one) => one.state === "failed") ? "실패한 백업 있음" : undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}>외 {more.length}개</button>}
-                  </p>
-                  {list.slice(0, FIT).map((one) => (
+                  <p><b>{day.toLocaleDateString(language, { day: "numeric" })}</b></p>
+                  {list.slice(0, cut).map((one) => (
                     <button key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} title={label(one)} aria-label={label(one)} aria-expanded={!open?.day && open?.key === one.key} onClick={() => setOpen(!open?.day && open?.key === one.key ? null : { key: one.key })}>{chip(one)}</button>
                   ))}
+                  {more.length > 0 && <button type="button" className={styles.rest} data-bad={bad > 0 || undefined} title={bad ? "실패한 백업 있음" : undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}><span>외 {more.length}개 더</span>{bad > 0 && <em>! {bad}</em>}</button>}
                 </div>
               );
               if (n % 7 !== 6) return cell;
@@ -221,9 +218,9 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
         {told && <Bubble key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} onShow={() => { setOpen(null); onShow(told.job); }} /></Bubble>}
       </section>
       {plan.length > 0 && <section className={`${styles.month} ${styles.each}`} aria-labelledby="month-each">
-        <header className={styles.band}><h2 id="month-each">백업별 예상 횟수</h2></header>
+        <header className={styles.band}><h2 id="month-each">백업 카드별 예상 횟수</h2></header>
         <table>
-          <thead><tr><th scope="col">백업</th>{pcOf && <th scope="col">PC</th>}{spans.map(({ short }) => <th key={short} scope="col">{short}</th>)}</tr></thead>
+          <thead><tr><th scope="col">백업 카드</th>{pcOf && <th scope="col">PC</th>}{spans.map(({ short, small }) => <th key={short} scope="col">{short}{small && <small>{small.replaceAll(" ", "\u00a0").replace("~\u00a0", "~ ")}</small>}</th>)}</tr></thead>
           <tbody>{plan.map(({ job, counted }) => (
             <tr key={job.id} data-kind={job.type}>
               <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><i aria-hidden="true"><Icon type={job.type} /></i><span>{nameOf(job)}</span></button></th>
