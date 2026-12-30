@@ -142,7 +142,7 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await check(card("alpha"), false);
   await check(card("beta"), false);
   await card("alpha").click();
-  await expectBar("카드 접기", true);
+  await expectBar("카드 펼치기", true);
   await page.reload();
   await check(card("alpha"), true);
   await check(card("beta"), false);
@@ -193,6 +193,8 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await click("파일별 보기");
   await check(detail, true);
   await click("백업 목록");
+  await expectBar("카드 펼치기", true);
+  await bar.click();
   await expectBar("카드 접기", true);
   await bar.click();
   await check(card("alpha"), false);
