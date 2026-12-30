@@ -170,7 +170,7 @@ function Shelves({ children }: { children: (line: number) => React.ReactNode }) 
 }
 
 // Every backup file as an egg: a shelf for each backup card.
-export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow, onLog, onDrill, label }: { filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onShow: (job: JobView) => void; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ summary, filtering, filterPane, list, jobs, pcOf, onShow, onLog, onDrill, label }: { summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onShow: (job: JobView) => void; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
@@ -237,7 +237,7 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
           {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
         </div>
       )}
-      <section className={styles.sums} aria-labelledby="files-summary">
+      {summary && <section className={styles.sums} aria-labelledby="files-summary">
         <svg viewBox="-22 -20 44 34" width="92" height="71" aria-hidden="true">{[[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]].map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.72)`}><Shell kinds={[(["dump", "folder", "zip"] as const)[i]]} /></g>)}</svg>
         <div>
           <h3 id="files-summary">전체 요약</h3>
@@ -248,7 +248,7 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
           <div><dt>총 저장 위치 수</dt><dd>{loaded ? `${n(placed.length)}곳` : NONE}</dd></div>
           <div><dt>가장 최근 백업</dt><dd>{last?.at ? time(last.at) : NONE}</dd></div>
         </dl>
-      </section>
+      </section>}
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {loaded && !(view === "files" ? results : matches).length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
       {view === "files" ? (

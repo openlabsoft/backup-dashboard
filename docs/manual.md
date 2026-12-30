@@ -127,6 +127,7 @@
 - **N** and **FULL** on a narrow screen
 - **Backups:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
 - In **Backup files**, turn on **Show filter** to search by file name, backup name or date. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
+- **Show summary** is on by default. Turn it off to hide the overall summary without changing the view or filters.
 - Under **View mode**, **By backup card** (the default) shows a timeline for each backup. **By file** lists details and actions for each file, newest first. **By PC** groups the timelines by computer. Selecting an egg toggles its highlight. Only **By file** shows detailed cards. Switching views keeps your PC selection and filters.
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds

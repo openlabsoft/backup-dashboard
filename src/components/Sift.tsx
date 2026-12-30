@@ -9,8 +9,8 @@ type Fit = (typeof FITS)[number];
 
 // How the backup cards are shown: each as one line, and whether the line that looks for some of them is there. `tabs`: it stands at the end of the tabs, and shrinks before the row needs scrolling.
 // `away`: another tab is open. It keeps its place then, so that the tabs do not move.
-export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on: boolean; brief?: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void; onBrief?: () => void }) {
-  const cards = !!onBrief;
+export default function Sift({ on, brief, tabs, away, onChange, onBrief, summary }: { on: boolean; summary?: { on: boolean; onChange: (on: boolean) => void }; brief?: boolean; tabs?: boolean; away?: boolean; onChange: (on: boolean) => void; onBrief?: () => void }) {
+  const hasSummary = !!summary;
   const frame = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<Fit>("full");
   useLayoutEffect(() => {
@@ -25,14 +25,14 @@ export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on:
         return setFit(next);
       }
       // Beside the choice of a PC.
-      const words = [...it.querySelectorAll<HTMLElement>("[data-word]")], full = words.reduce((sum, word) => sum + Math.ceil(word.getBoundingClientRect().width), 0) + (cards ? 121 : 73); // the pictures, the box and what is around them
+      const words = [...it.querySelectorAll<HTMLElement>("[data-word]")], full = words.reduce((sum, word) => sum + Math.ceil(word.getBoundingClientRect().width), 0) + (hasSummary ? 143 : 121); // the pictures, the box and what is around them
       setFit(full + parseFloat(getComputedStyle(row).columnGap) + row.children[0].clientWidth <= row.clientWidth ? "full" : "small");
     };
     look();
     const seen = new ResizeObserver(look);
     for (const one of [row, ...row.querySelectorAll(":scope > span, [data-word]")]) seen.observe(one);
     return () => seen.disconnect();
-  }, [tabs, cards]);
+  }, [tabs, hasSummary]);
   return (
     <div ref={frame} className={styles.sift} role="group" aria-label={onBrief ? "백업 카드 보기" : "백업 파일"} data-sift="yes" data-tabs={tabs || undefined} data-fit={fit} data-away={away || undefined} inert={away}>
       {onBrief && <button type="button" aria-label={brief ? "카드 펼치기" : "카드 접기"} aria-pressed={brief} title={fit === "full" ? undefined : brief ? "카드 펼치기" : "카드 접기"} onClick={onBrief}><Sign of={brief ? "cards" : "lines"} /><span data-word="yes"><Steady of={["카드 접기", "카드 펼치기"]} now={brief ? "카드 펼치기" : "카드 접기"} /></span></button>}
@@ -41,6 +41,11 @@ export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on:
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.500V20l-4-2v-5.500z" /></svg>
         <span data-word="yes">필터 표시</span>
       </label>
+      {summary && <label title={fit === "full" ? undefined : "요약 보기"}>
+        <input type="checkbox" aria-label="요약 보기" checked={summary.on} onChange={(e) => summary.onChange(e.target.checked)} />
+        <Sign of="stats" />
+        <span data-word="yes">요약 보기</span>
+      </label>}
     </div>
   );
 }
