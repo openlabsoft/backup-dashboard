@@ -524,11 +524,15 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   };
   const offline = !busy && deleted?.offline;
   return (
-    <Popup title="기록 지우기" sign="remove" kept onClose={onClose}>
-      <div className={styles.clear} data-removal aria-busy={busy}>
-        <div className={styles.remaining} role="status" aria-atomic="true">
+    <Popup title={
+      <span className={styles.clearTitle}>
+        기록 지우기
+        <span className={styles.remaining} role="status" aria-atomic="true">
           남은 기록 <b>{complete ? many(rows.length) : "—"}</b>
-        </div>
+        </span>
+      </span>
+    } sign="remove" kept onClose={onClose}>
+      <div className={styles.clear} data-removal aria-busy={busy}>
         <div className={styles.rules}>
           {line("year")}
           {line("last")}

@@ -35,6 +35,7 @@
 .ways span { white-space: nowrap; }
 .logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
 .clear[data-removal] { gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.clearTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .remaining { display: flex; align-items: baseline; gap: 7px; color: var(--soft); font-size: .88rem; font-weight: 600; }
 .remaining b { color: var(--accent-strong); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .finish { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
