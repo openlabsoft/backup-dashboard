@@ -7,7 +7,8 @@ import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
 import { Depots, isCopy, join, Pc } from "./depots";
-import { useFold } from "./folds";
+import { unfold, useFold, useUnfold } from "./folds";
+import Arrow from "./Arrow";
 import Fold from "./Fold";
 import Icon, { Sign } from "./Icon";
 import { Keep } from "./keep";
@@ -122,6 +123,21 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
   const [last, setLast] = useState(told);
   if (told !== last) { setLast(told); setRows(merge(rows, mine(told))); }
   const all = useRef<HTMLElement>(null);
+  // A new store may also arrive while the PC is folded. Initial loads and reconnects keep its saved state.
+  const seen = useRef<Set<string> | undefined>(undefined);
+  useEffect(() => {
+    const before = seen.current, side = all.current;
+    seen.current = pc.online && told ? new Set(rows.map((row) => row.id)) : undefined;
+    if (!before || !seen.current || !side?.closest("[inert]")) return;
+    const added = rows.find((row) => row.depot && !row.gone && !before.has(row.id));
+    if (!added) return;
+    requestAnimationFrame(() => {
+      const target = side.querySelector<HTMLElement>(`[data-place="${CSS.escape(added.id)}"]`);
+      if (!target?.isConnected) return;
+      flushSync(() => unfold(side));
+      arrive(target);
+    });
+  }, [pc.online, told, rows]);
   const stay = rows.filter((row) => !row.gone), going = rows.length > stay.length;
   // Out of the page once it has folded away: then it takes no room any more, so nothing moves.
   useEffect(() => {
@@ -135,7 +151,10 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
   function add() {
     const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8);
     belongs(`depot-${id}`, pc.id);
-    flushSync(() => setRows([...rows, { id, enter: true, isNew: true }]));
+    flushSync(() => {
+      if (all.current) unfold(all.current);
+      setRows([...rows, { id, enter: true, isNew: true }]);
+    });
     arrive(all.current?.querySelector<HTMLElement>(`[data-place="${id}"]`));
   }
   return (
@@ -158,16 +177,31 @@ function Side({ pc, copy, told, jobs }: { pc: PcView; copy: boolean; told?: Depo
 // The stores of one PC, in the frame that the settings of a card have.
 function Group({ pc, several, jobs }: { pc: PcView; several: boolean; jobs: JobView[] }) {
   const its = { pc, told: useContext(Depots)[pc.id], jobs: jobs.filter((j) => (j.pc ?? "") === pc.id) };
+  const box = useRef<HTMLElement>(null);
+  const [open, setOpen] = useFold(`stores pc ${pc.id}`, true);
+  useUnfold(box, () => { if (!open) setOpen(true); });
   const here = () => visit(pc.id);
   return (
     <Pc.Provider value={{ pc: pc.id }}>
       <div className={`${styles.settings} ${look.pc}`} onPointerDownCapture={here} onFocusCapture={here}>
-        <Guard reason={!pc.online && "연결 끊김"}><section className={styles.form} aria-label={pc.name}>
-          <header className={styles.cap}><Sign of={several ? "pc" : "folder"} /><h2>{several ? pc.name : "공용 저장소"}</h2>{several && <State online={pc.online} />}</header>
-          <Side copy={false} {...its} />
-          <hr className={styles.storeDivider} />
-          <Side copy {...its} />
-        </section></Guard>
+        <section ref={box} className={styles.form} aria-label={pc.name}>
+          <h2 className={look.heading}>
+            <button type="button" className={styles.cap} aria-expanded={open} onClick={() => setOpen(!open)}>
+              <Sign of={several ? "pc" : "folder"} /><span>{several ? pc.name : "공용 저장소"}</span>
+              {several && <State online={pc.online} />}
+              <Arrow open={open} />
+            </button>
+          </h2>
+          <Fold open={open}>
+            <div className={look.sides}>
+              <Guard reason={!pc.online && "연결 끊김"}>
+                <Side copy={false} {...its} />
+                <hr className={styles.storeDivider} />
+                <Side copy {...its} />
+              </Guard>
+            </div>
+          </Fold>
+        </section>
       </div>
     </Pc.Provider>
   );

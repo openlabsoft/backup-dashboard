@@ -1,6 +1,13 @@
 /* The stores that all backups can use: the same frame and fields as in the settings of a card. Every line that is filled later has its place from the start. */
 .all { display: grid; gap: var(--apart); margin-bottom: var(--apart); }
-.all .pc { margin-top: 0; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); box-shadow: var(--lift); }
+.all .pc { margin-top: 0; padding-bottom: 0; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); box-shadow: var(--lift); }
+.heading { margin-inline: -16px; }
+.all .heading button { --arrow: var(--on-accent); display: flex; width: 100%; margin: 0; padding: 6px 8px 6px 16px; border-radius: 0; background: var(--accent); color: var(--on-accent); font: inherit; text-align: start; }
+.all .heading button:hover:enabled { background: var(--accent-strong); }
+.all .heading button:focus-visible { outline: 2px solid var(--on-accent); outline-offset: -4px; }
+.heading button > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.heading button > span:has(i) { color: inherit; }
+.sides { display: flow-root; padding-bottom: 16px; }
 /* The title of a list is only text on the page; the title lines of its stores are tinted. So neither looks like the other, nor like the bar of the PC. */
 .side + hr { margin-block: 18px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; margin-top: 18px; }
