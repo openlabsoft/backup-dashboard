@@ -1,11 +1,13 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { FIXED } from "@/lib/fixed";
 import { MOST, START } from "@/lib/limits";
 import type { Job, JobView } from "@/lib/types";
+import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
 import CheckField from "./CheckField";
 import { bytes } from "./format";
+import { Live } from "./keep";
 import { forPc } from "./me";
 
 const ROOM = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
@@ -14,7 +16,19 @@ const ROOM = 5; // times the size of the backup: only told, generous for what is
 export default function Drill({ job }: { job: Job }) {
   const { drillHome, size } = job as Partial<JobView>;
   const need = size ? `약 ${bytes(size * ROOM)}` : "";
-  const [on, setOn] = useState(!!job.drill);
+  // It is switched at once, not when the settings are saved: they can still have blanks.
+  const live = useContext(Live);
+  const is = !!(live ?? job).drill;
+  const [wish, setWish] = useState<boolean | null>(null); // until the program tells the same
+  const [said, setSaid] = useState("");
+  if (wish !== null && wish === is) setWish(null);
+  const on = wish ?? is;
+  function setOn(next: boolean) {
+    const typed = (name: string) => frame.current!.parentElement!.querySelector<HTMLInputElement>(`[name=${name}]`)?.value;
+    setWish(next);
+    setSaid("");
+    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir") } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(e.message); });
+  }
   const [asks, setAsks] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   return (
@@ -37,13 +51,14 @@ export default function Drill({ job }: { job: Job }) {
         </Bubble>}
       </div>
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
+      {said && <p className={styles.failed} role="alert">{said}</p>}
       <p className={styles.soft}>최신 백업 파일을 훈련 폴더에 풀어 보고 확인한 뒤 바로 삭제. 원본에는 복원하지 않음</p>
       <p className={styles.soft}>한 번에 하나씩만 진행. 여러 백업의 훈련은 차례로 함</p>
       <p>훈련에 필요한 예상 여분 용량 <b>{need || "\u00a0"}</b></p>
       <div className={styles.across} inert={!on} data-dim={!on}>
-        <label>{`며칠마다 (일, 1~${MOST.drillDays})`}<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} disabled={!on} /></label>
+        <label>{`며칠마다 (일, 1~${MOST.drillDays})`}<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} /></label>
       </div>
-      <div inert={!on} data-dim={!on}><CheckField name="drillDir" text="훈련 폴더" example={forPc("예: D:\\복원훈련", "예: /var/tmp/restore-drill")} defaultValue={job.drill?.dir || drillHome} use="save" disabled={!on} /></div>
+      <div inert={!on} data-dim={!on}><CheckField name="drillDir" text="훈련 폴더" example={forPc("예: D:\\복원훈련", "예: /var/tmp/restore-drill")} defaultValue={job.drill?.dir || drillHome} use="save" /></div>
       <p className={styles.soft}>{`정한 날수가 지난 뒤 첫 백업이 끝나면 이어서 시작. 빈 용량이 풀린 크기보다 ${Math.round(FIXED.spare * 100)}% 넘게 남지 않으면 건너뜀`}</p>
     </div>
   );

@@ -15,7 +15,7 @@ import { placed, placesOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
 import { asDownload } from "./as-download";
-import { checkPrefix, clash, parseJob, text } from "../lib/validate";
+import { drillOf, checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 // A backup is added first and filled in later. The name each kind starts with.
 const DRAFTS: Record<JobType, string> = { folder: "일반 폴더", perforce: "퍼포스", svn: "SVN", gitea: "Gitea", forgejo: "Forgejo", gitlab: "GitLab", ...HELD };
@@ -74,7 +74,7 @@ export class JobsController {
   }
 
   // What the page saves is kept even when something in it is wrong (`loose`): the answer tells what, and the backup cannot run until it is put right.
-  // Change a backup, only switch it on and off with { enabled }, only its name with { rename }, or only end its restore drill with { drill: false }.
+  // Change a backup, only switch it on and off with { enabled }, only its name with { rename }, or only switch its restore drill with { drill: true or false }.
   @Put(":id")
   async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     const wrong: string[] = [];
@@ -94,6 +94,13 @@ export class JobsController {
         return;
       }
       if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
+      if (body.drill === true) {
+        const drill = drillOf(body, old);
+        if (!old.drill) addAct(d, old, "복원 훈련 켜짐");
+        const since = old.drill ? old.drill.since : scheduledFrom;
+        old.drill = { ...drill, ...(since && { since }) };
+        return;
+      }
       if (body.rename !== undefined) {
         const name = text(body.rename).slice(0, 80);
         if (!name) throw new Error("이름 필요");

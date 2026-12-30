@@ -63,7 +63,7 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
   const top = useRef<HTMLElement>(null);
   const before = useRef("");
   const [asks, setAsks] = useState(false);
-  const filled = () => JSON.stringify([...new FormData(form.current!)]);
+  const filled = () => JSON.stringify([...new FormData(form.current!)].filter(([name]) => name !== "drill")); // that one is saved by itself
   useEffect(() => { before.current = filled(); }, []);
   const leave = () => (locked || filled() === before.current ? onClose() : setAsks(!asks));
 

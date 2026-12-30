@@ -209,6 +209,13 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   return { drill: { days: gaps.fill(b.drillDays, 0, () => whole(b.drillDays, "복원 훈련 주기", MOST.drillDays)), dir } };
 }
 
+// Switched on by itself, without the rest of the settings, which can still have blanks.
+export function drillOf(b: Record<string, unknown>, job: Job) {
+  if (job.method === "sync") throw new Error("동기화 백업에는 복원 훈련 없음");
+  const { drill } = drillField({ drill: "yes", drillDays: text(b.drillDays) || String(START.drillDays), drillDir: b.drillDir }, [job.source, ...(job.also ?? [])], placesOf(job).map((p) => p.dest), job, new Gaps());
+  return drill!;
+}
+
 function giteaFields(b: Record<string, unknown>, source: string, dests: string[], gaps: Gaps) {
   const configFile = gaps.fill(b.configFile, "", () => folder(b.configFile, "설정 파일 위치"));
   const healthUrl = text(b.healthUrl);
