@@ -128,7 +128,7 @@
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
 - **Restore drill:** **Drill now** for any backup and a chosen backup file, also when its regular drills are off. Their settings and next date stay as they are. Needs the right to change settings
-- **Before a drill:** size of the backup file, room needed, free room and drill folder. The room needed is the unpacked size and 20%, estimated for a ZIP file in a cloud. No start without enough free room in the drill folder
+- **Before a drill:** size of the backup file, room needed, free room and drill folder. The room needed is the unpacked size and 20%. No start without enough free room in the drill folder. For a ZIP file in a cloud it is only estimated: the drill starts, and is skipped when the room runs short
 - **During a drill:** five steps (find, download, check of the room, unpack and check, delete the drill files) with percent and time left. It can be stopped. While a backup or another drill runs it waits, and can be cancelled
 - **No drill:** synced backups, backups with blanks in their settings, backups without a backup file
 - **Drill with several locations:** one location at a time, first the one that was not checked for the longest
