@@ -1,9 +1,11 @@
 import { Module } from "@nestjs/common";
 import { ActivityController } from "./activity.controller";
 import { CheckController } from "./check.controller";
+import { DisksController } from "./disks.controller";
 import { JobsController } from "./jobs.controller";
 import { LiveGateway } from "./live.gateway";
 import { LoginController } from "./login.controller";
+import { LogsController } from "./logs.controller";
 import { McpController } from "./mcp.controller";
 import { NotifyController } from "./notify.controller";
 import { LinkGateway, PcsController } from "./pcs.controller";
@@ -12,7 +14,7 @@ import { SettingsController } from "./settings.controller";
 import { VersionController } from "./version.controller";
 
 @Module({
-  controllers: [ActivityController, JobsController, CheckController, LoginController, McpController, NotifyController, PcsController, SettingsController, VersionController],
+  controllers: [ActivityController, JobsController, CheckController, DisksController, LoginController, LogsController, McpController, NotifyController, PcsController, SettingsController, VersionController],
   providers: [SchedulerService, LiveGateway, LinkGateway],
 })
 export class AppModule {}

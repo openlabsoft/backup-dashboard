@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import type { JobView, PcsView, PcView } from "@/lib/types";
+import type { PcsView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import Fold from "./Fold";
 import Machine from "./Machine";
-import { time } from "./format";
 import { Sign } from "./Icon";
-import { nameOf } from "./kinds";
-import { me } from "./me";
+import { may, me } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
 import Popup from "./Popup";
 import Steady from "./Steady";
-import { trouble } from "./trouble";
-
 
 const VIEW = "backup-pc-view";
 const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
-const VIEWS = [["board", "상황판"], ["all", "백업 목록"], ["month", "월별 계획 보기"]] as const;
+const VIEWS = [["board", "상황판"], ["all", "백업 목록"], ["month", "월별 계획 보기"], ["disks", "디스크 관리"], ["stats", "통계"], ["logs", "기록 화면"]] as const;
 export type View = (typeof VIEWS)[number][0];
+const MAKING: View[] = ["disks", "stats", "logs"]; // not finished: only in developer mode
 
 // How several PCs are shown, as it was the last time in this browser.
 export function useView(): [View, (next: View) => void] {
@@ -35,24 +32,18 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
   return [which, (part) => { const next = { ...which, ...part }; setWhich(next); try { localStorage.setItem(WHICH, JSON.stringify(next)); } catch { /* only for now then */ } }];
 }
 
-// Above the backups. The board is only there with more than one PC. A PC that is looked after says from where.
-export function Tabs({ pcs: { list, bosses }, view, onView }: { pcs: PcsView; view: View; onView: (view: View) => void }) {
+// Which of them there are: the board with more than one PC, the log for who may do everything.
+export const canView = (id: View, several: boolean, dev: boolean) => (id !== "board" || several) && (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
+
+// Above the backups. A PC that is looked after says from where.
+export function Tabs({ pcs: { list, bosses }, view, dev, onView }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void }) {
   return (
     <div className={look.top}>
-      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => id !== "board" || list.length > 1).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
+      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => canView(id, list.length > 1, dev)).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );
 }
-
-const Box = ({ pc, trouble, onPick }: { pc: PcView; trouble: string; onPick: (id: string) => void }) => (
-  <button type="button" className={look.pc} data-away={!pc.online} data-bad={!pc.online || pc.bad > 0} onClick={() => onPick(pc.id)}>
-    <span className={look.name}><Sign of="pc" /><b title={pc.name}>{pc.name}</b><State online={pc.online} /></span>
-    <span className={look.sums}><span className={pc.ok ? styles.ok : undefined}>{`성공 ${pc.ok}`}</span><span className={pc.bad ? styles.failed : undefined}>{`실패 ${pc.bad}`}</span><span className={pc.busy ? styles.running : undefined}>{`백업 중 ${pc.busy}`}</span></span>
-    <span className={look.next}>다음 백업 <b>{pc.next ? time(pc.next) : "\u00a0"}</b></span>
-    <span className={look.trouble} title={trouble}>{trouble || "\u00a0"}</span>
-  </button>
-);
 
 // All PCs or one of them. Of all, those that are checked are shown: beside the choice, or in a list below it when they do not fit in one line.
 type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void };
@@ -87,22 +78,6 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
         </div>
       ) : checks)}
     </div>
-  );
-}
-
-// How all of them stand, at one glance: what is wrong comes first. A press goes to the backups of that PC.
-export function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[]; onPick: (id: string) => void }) {
-  const sum = (of: "ok" | "bad" | "busy") => list.reduce((n, p) => n + p[of], 0);
-  const away = list.filter((p) => !p.online).length;
-  const sums: [string, number, string?][] = [["PC", list.length], ["연결 끊김", away, styles.failed], ["백업 성공", sum("ok"), styles.ok], ["백업 실패", sum("bad"), styles.failed], ["백업 중", sum("busy"), styles.running]];
-  const rank = (p: PcView) => (p.bad ? 0 : p.online ? 2 : 1);
-  return (
-    <section aria-label="상황판">
-      <dl className={look.sum}>{sums.map(([name, n, tone]) => <div key={name}><dt>{name}</dt><dd className={n ? tone : undefined}>{n}</dd></div>)}</dl>
-      <div className={look.all}>
-        {[...list].sort((a, b) => rank(a) - rank(b)).map((pc) => <Box key={pc.id} pc={pc} trouble={jobs.filter((j) => (j.pc ?? "") === pc.id && trouble(j)).map(nameOf).join(", ")} onPick={onPick} />)}
-      </div>
-    </section>
   );
 }
 

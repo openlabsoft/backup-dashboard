@@ -5,8 +5,10 @@ import Add from "./Add";
 import { ask, Unreachable } from "./ask";
 import { placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
+import Board from "./Board";
 import { check } from "./check";
 import type { Checked } from "./Checkup";
+import Disks from "./Disks";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Hint, type Telling } from "./JobCard";
@@ -15,9 +17,10 @@ import { Live } from "./keep";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import { All, History } from "./Log";
+import Logs from "./Logs";
 import Machine from "./Machine";
 import { at, may, visit } from "./me";
-import Pcs, { Board, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
+import Pcs, { canView, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
 import look from "./Pcs.module.css";
 import Month from "./Month";
 import { morph } from "./morph";
@@ -26,6 +29,7 @@ import Preferences from "./Preferences";
 import Process from "./Process";
 import Queue from "./Queue";
 import Restore from "./Restore";
+import Stats from "./Stats";
 import Stay from "./Stay";
 import { hold } from "./still";
 import Title from "./Title";
@@ -62,7 +66,7 @@ export default function Backups() {
   }
   const several = pcs.list.length > 1;
   const [chosen, setView] = useView();
-  const view = !several && chosen === "board" ? "all" : chosen;
+  const view = canView(chosen, several, dev) ? chosen : "all";
   const [which, setWhich] = useWhich();
   const one = pcs.list.some((p) => p.id === which.one) ? which.one : null; // null: all of them
   const shown = (id = "") => !several || (one === null ? !which.off.includes(id) : id === one);
@@ -193,6 +197,9 @@ export default function Backups() {
   const close = () => setTelling(null);
   // What can be backed up right now, on every PC that is there.
   const ready = jobs?.filter((j) => !j.draft && !running(j.status) && !leaving.includes(j.id) && pcs.list.some((p) => p.id === (j.pc ?? "") && p.online)) ?? [];
+  // For the tabs that tell of the backups in another way.
+  const seenJobs = jobs?.filter((j) => !leaving.includes(j.id) && shown(j.pc)) ?? [];
+  const toCard = (job: JobView) => { setView("all"); setTimeout(() => showCard(job.id), 100); };
   const editingNow = jobs?.find((j) => j.id === editing?.id);
   const form = editing && (
     <Live.Provider value={editingNow}>
@@ -245,11 +252,14 @@ export default function Backups() {
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
       {dev && <Virtual />}
-      <Tabs pcs={pcs} view={view} onView={(next) => morph(() => setView(next))} />
-      {several && view !== "board" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
+      <Tabs pcs={pcs} view={view} dev={dev} onView={(next) => morph(() => setView(next))} />
+      {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
 
-      {jobs && view === "month" && <Month jobs={jobs.filter((j) => !leaving.includes(j.id) && shown(j.pc))} pcOf={several ? pcName : undefined} onShow={(job) => { setView("all"); setTimeout(() => showCard(job.id), 100); }} />}
+      {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
+      {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
+      {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
+      {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
       {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={(job) => {
         const go = () => showCard(job.id);
         if (shown(job.pc)) return go();
