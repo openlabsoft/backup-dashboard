@@ -77,7 +77,7 @@ export class PcsController {
     const one = known.get(pass);
     if (!one) throw new Error("내려받기 시간이 지남. 다시 내려받기 필요");
     known.delete(pass);
-    asDownload(res, one.name, one.size);
+    asDownload(res, pass, one.name, one.size);
     try {
       for (;;) {
         const { status, body } = await through(id, level, "POST", `/api/jobs/download/${pass}/next`, {});

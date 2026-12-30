@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
@@ -19,7 +19,7 @@ import { beginSignIn, finishSignIn } from "../lib/signin";
 import { placed, placesOf, titleOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
-import { asDownload } from "./as-download";
+import { asDownload, downloadState } from "./as-download";
 import { learnWays } from "../lib/ways";
 import { wordsOf } from "./words-of";
 import { drillOf, checkPrefix, clash, parseJob, text } from "../lib/validate";
@@ -262,10 +262,16 @@ export class JobsController {
     return pass;
   }
 
+  @Get("download/:pass/status")
+  @Header("Cache-Control", "no-store")
+  statusOfDownload(@Param("pass") pass: string) {
+    return { state: downloadState(pass) };
+  }
+
   @Get("download/:pass")
   async give(@Param("pass") pass: string, @Res() res: Response) {
     const { name, size, from } = fetchIt(pass);
-    asDownload(res, name, size);
+    asDownload(res, pass, name, size);
     await pipeline(from, res).catch((e) => { console.error("download broke off", e); res.destroy(); });
   }
 

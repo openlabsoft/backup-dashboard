@@ -134,7 +134,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         </div>
         <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
-        <button type="button" className={not.fetch ? shell.unavailable : undefined} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>
+        <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
         <button type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, busy && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
       </div>

@@ -86,7 +86,9 @@
 .eggs .told footer :is(a, button):first-child { background: var(--accent); color: var(--solid); }
 .eggs .told footer :is(a, button):hover { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .eggs .told footer :is(a, button):first-child:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
-.eggs .told footer button:disabled { opacity: 0.5; cursor: default; }
+.downloading[aria-busy="true"] svg { stroke: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; box-sizing: border-box; animation: downloadTurn 0.9s linear infinite; }
+@keyframes downloadTurn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .downloading[aria-busy="true"] svg { animation: none; } }
 .few { display: flex; }
 .eggs .every { min-width: 80px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .eggs .sum { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }

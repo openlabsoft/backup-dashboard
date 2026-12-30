@@ -115,13 +115,35 @@ export async function openPath(button: HTMLButtonElement, value: string, job: Jo
 }
 
 export async function download(button: HTMLButtonElement, job: JobView, name: string) {
+  if (button.ariaBusy === "true") return report(button, "내려받는 중");
+  button.ariaBusy = "true";
   report(button, "내려받기 준비 중");
+  // Keep native streaming for large backups. An error response must not replace the dashboard.
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
   try {
     const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
-    location.assign(via(job.pc, `/api/jobs/download/${pass}`));
+    if (!pass) throw new Error("내려받기 실패");
+    const url = `/api/jobs/download/${pass}`;
+    frame.src = via(job.pc, url);
+    let refused = false;
+    frame.onload = () => { refused = true; }; // Attachments do not load a document.
+    document.body.append(frame);
     report(button, "내려받기 시작");
+    const until = Date.now() + 30_000;
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // The dashboard streams both local and remote downloads to the browser.
+      const { state } = await ask<{ state: string }>(url + "/status");
+      if (state === "done") return report(button, "내려받기 완료");
+      if (state === "sending" || (state === "waiting" && !refused && Date.now() < until)) continue;
+      throw new Error("내려받기 실패");
+    }
   } catch (e) {
-    report(button, (e as Error).message);
+    report(button, (e as Error).message || "내려받기 실패");
+  } finally {
+    frame.remove();
+    button.removeAttribute("aria-busy");
   }
 }
 
@@ -178,7 +200,7 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, many, 
         })}
         {!many && spots[0]?.at && (spots[0].web || canOpen(spots[0])) && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>}
         {transfers}
-        {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>}
+        {main && <button type="button" className={noFetch ? styles.unavailable : styles.downloading} {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>}
         {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
         {more}
       </footer>
