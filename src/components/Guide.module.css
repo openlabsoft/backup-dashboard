@@ -30,11 +30,14 @@
 .page b { display: block; font-size: 0.92rem; margin-bottom: 2px; }
 .icon { display: flex; align-items: center; justify-content: center; color: var(--accent-strong); }
 .icon:not([data-art]) > svg { box-sizing: content-box; background: var(--tint); border-radius: 11px; padding: 9px; }
-.restore > p { padding: 9px 12px; border-radius: 9px; background: var(--tint); color: var(--accent-strong); font-weight: 650; }
-.restore > div { padding-block: 10px; }
-.restore > div + div { border-top: 1px solid var(--line); }
-.restore h4 { margin: 0 0 3px; font-size: .92rem; font-weight: 700; }
-.restore > div > div { display: flex; flex-wrap: wrap; gap: 1px 15px; }
+.notice { padding: 10px 12px; border-radius: 9px; background: var(--tint); }
+.notice b { color: var(--accent-strong); }
+.notice p { font-size: .84rem; text-wrap: pretty; }
+.step { margin-top: 16px; }
+.step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .94rem; font-weight: 700; }
+.step h4 span { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .82rem; }
+.step > div { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-block: 4px; }
+.step > div + div { border-top: 1px solid var(--line); }
 .restore a { padding-block: 4px; color: var(--accent-strong); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 38%, transparent); text-underline-offset: 3px; }
 .restore a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 .empty { margin-top: 20px; text-align: center; color: var(--soft); }

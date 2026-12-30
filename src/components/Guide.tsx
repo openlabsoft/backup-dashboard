@@ -43,14 +43,17 @@ function Help({ onStart }: { onStart: () => void }) {
       const text = compact([title, ...parts].map(tr).join(" "));
       return words.every((word) => text.includes(word));
     };
-    const groups = restore?.groups.map((group) => ({
-      title: group.title,
-      links: group.links.filter(({ key, name }) => matches(group.title, name, key, services[key], aliases[key] ?? "")),
-    })).filter((group) => group.links.length);
+    const steps = restore?.steps.map((step) => ({
+      ...step,
+      groups: step.groups.map((group) => ({
+        title: group.title,
+        links: group.links.filter(({ key, name }) => matches(step.heading, group.title, name, key, services[key], aliases[key] ?? "")),
+      })).filter((group) => group.links.length),
+    })).filter((step) => step.groups.length);
     return {
       title,
       items: items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
-      restore: restore && groups && (groups.length || matches(restore.notice)) ? { ...restore, groups } : undefined,
+      restore: restore && matches(restore.notice, restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
     };
   }).filter(({ items, restore }) => items.length || restore) : [topic];
 
@@ -76,13 +79,17 @@ function Help({ onStart }: { onStart: () => void }) {
           <section key={title}>
             {(!restore || term) && <h3>{title}</h3>}
             {restore ? <div className={own.restore}>
-              <p>{restore.notice}</p>
-              {restore.groups.map(({ title: heading, links }) => (
-                <div key={heading}>
-                  <h4>{heading}</h4>
-                  <div>{links.map(({ key, name, href }) => (
-                    <a key={key} href={href} target="_blank" rel="noopener noreferrer">{name}</a>
-                  ))}</div>
+              <div className={own.notice}><b>{restore.notice}</b><p>{restore.procedure}</p></div>
+              {restore.steps.map(({ number, heading, groups }) => (
+                <div key={number} className={own.step}>
+                  <h4><span>{number}</span>{heading}</h4>
+                  {groups.map((group) => (
+                    <div key={group.title} role="group" aria-label={group.title}>
+                      {group.links.map(({ key, name, href }) => (
+                        <a key={key} href={href} target="_blank" rel="noopener noreferrer">{name}</a>
+                      ))}
+                    </div>
+                  ))}
                 </div>
               ))}
             </div> : <ul className={items.length > 6 ? own.dense : undefined}>

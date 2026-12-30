@@ -4,7 +4,17 @@ import type { Sign } from "./Icon";
 
 type Icon = ComponentProps<typeof Sign>["of"];
 export type Picture = Icon | "egg-whole" | "egg-split" | "egg-folder" | "mixed" | "sample";
-type Topic = { icon: Icon; title: string; restore?: { notice: string; groups: typeof restoreGuides }; items: [picture: Picture, name: string, meaning?: string][] };
+const [downloads, repositories, databases, builds, docker] = restoreGuides;
+const restore = {
+  notice: "이 프로그램은 복원을 직접 지원하지 않음",
+  procedure: "저장한 곳에서 백업 파일을 내려받은 뒤, 아래에서 맞는 종류의 공식 절차에 따라 복원",
+  steps: [
+    { number: 1, heading: "백업 파일 내려받기", groups: [downloads] },
+    { number: 2, heading: "종류에 맞게 복원", groups: [databases, repositories, builds, docker] },
+  ],
+};
+
+type Topic = { icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
@@ -52,9 +62,7 @@ export const HELP: Topic[] = [
     ["queue", "기록 남기기", "최근 몇 년 또는 모든 PC를 합쳐 최신 몇 개만 보관"],
     ["remove", "기록 삭제", "복구 불가 (백업 파일과 다른 화면의 백업 및 복원 테스트 집계 유지)"],
   ] },
-  { icon: "restore", title: "복원 방법", items: [],
-    restore: { notice: "이 프로그램은 복원을 직접 지원하지 않음", groups: restoreGuides },
-  },
+  { icon: "restore", title: "복원 방법", items: [], restore },
   { icon: "pc", title: "여러 PC", items: [
     ["pc", "PC 연결", "본부에서 연결된 PC의 백업을 한곳에 표시"],
     ["copy", "본부", "PC 연결 → 연결 정보 복사"],
