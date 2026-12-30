@@ -100,11 +100,29 @@ function Transfers({ job, entry, frame, onCarry }: { frame: React.RefObject<HTML
   </>;
 }
 
-// A copy may be kept on a different PC from the one that made the backup.
-export async function copyPath(button: HTMLButtonElement, path: string, pc?: string) {
-  const name = pcNameOf(pc);
-  if (await copy(path)) explain(button, name);
-  else explain(button, "주소를 복사하지 못함");
+// Results stay above the initiating button, including inside an egg popover.
+function report(button: HTMLButtonElement, text: string) {
+  if (text && button.getClientRects().length) explain(button, text);
+}
+
+export async function copyPath(button: HTMLButtonElement, path: string, success: string) {
+  report(button, await copy(path) ? success : "주소를 복사하지 못함");
+}
+
+export async function openPath(button: HTMLButtonElement, value: string, job: JobView) {
+  const result = await check({ value, use: value.endsWith(".zip") ? "file" : "save", open: true, job: job.id });
+  report(button, result.text);
+}
+
+export async function download(button: HTMLButtonElement, job: JobView, name: string) {
+  report(button, "내려받기 준비 중");
+  try {
+    const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
+    location.assign(via(job.pc, `/api/jobs/download/${pass}`));
+    report(button, "내려받기 시작");
+  } catch (e) {
+    report(button, (e as Error).message);
+  }
 }
 
 // The list and file timelines share the same details and permission checks.
@@ -119,7 +137,6 @@ type EggDetailsProps = {
   onDeleted: (name: string) => void;
 };
 export function EggDetails({ allowDelete = true, transfers, more, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
-  const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const noEdit = !may("edit") && "권한 없음";
   const canOpen = (s: EggDetailsProps["spots"][number]) => !noEdit && !!s.dest && !s.drive && opens(job);
@@ -130,27 +147,15 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, count,
   const file = !!name?.endsWith(".zip");
   const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
-  const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
-  const take = async (at: string) => setSaid((await copy(at)) ? "주소 복사 완료" : "주소를 복사하지 못함");
-
-  const fetchIt = async (name: string) => {
-    setSaid("내려받기 준비 중");
-    try {
-      const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
-      location.assign(via(job.pc, `/api/jobs/download/${pass}`)); // the browser saves it, and this page stays
-      setSaid("내려받기 시작");
-    } catch (e) {
-      setSaid((e as Error).message);
-    }
-  };
-  const drop = async (name: string) => {
-    setSaid("");
+  const drop = async (button: HTMLButtonElement, name: string) => {
     setSure("goes");
     try {
       await ask(to(`/api/jobs/${job.id}/files`), "DELETE", { name });
       onDeleted(name);
     } catch (e) {
-      setSaid((e as Error).message);
+      setSure("asks");
+      report(button, (e as Error).message);
+      return;
     }
     setSure("");
   };
@@ -168,24 +173,23 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, count,
         <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
         <p>{many ? "모든 저장 위치에서 영구 삭제" : "되돌릴 수 없음"}</p>
         <button type="button" className={sure === "goes" ? styles.unavailable : undefined} {...buttonState(sure === "goes" && "삭제 중", "busy")} onClick={() => setSure("")}>취소</button>
-        <button type="button" className={sure === "goes" || noDrop ? styles.unavailable : styles.danger} {...buttonState(sure === "goes" ? "삭제 중" : noDrop, sure === "goes" || (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
+        <button type="button" className={sure === "goes" || noDrop ? styles.unavailable : styles.danger} {...buttonState(sure === "goes" ? "삭제 중" : noDrop, sure === "goes" || (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={(e) => void drop(e.currentTarget, main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
       </footer>
       <footer hidden={!!sure}>
         {spots.map((s) => {
           const { id, web, at } = s, title = s.actionName || s.title;
           if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
           if (!at) return null;
-          if (canOpen(s)) return <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
-          return <button key={id} type="button" data-wide={!many || undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, s.pc ?? job.pc)}>
+          if (canOpen(s)) return <button key={id} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
+          return <button key={id} type="button" data-wide={!many || undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, pcNameOf(s.pc ?? job.pc))}>
             <Sign of="copy" />{many ? `${title} 경로 복사` : "저장 경로 복사"}
           </button>;
         })}
-        {!many && spots[0]?.at && (spots[0].web || canOpen(spots[0])) && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
+        {!many && spots[0]?.at && (spots[0].web || canOpen(spots[0])) && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>}
         {transfers}
-        {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
-        {allowDelete && main && <button type="button" className={noDrop ? styles.unavailable : styles.drop} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
+        {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>}
+        {allowDelete && main && <button type="button" className={noDrop ? styles.unavailable : styles.drop} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => setSure("asks")}><Sign of="remove" />백업 파일 삭제</button>}
         {more}
-        {said && <span>{said}</span>}
       </footer>
     </div>
   );

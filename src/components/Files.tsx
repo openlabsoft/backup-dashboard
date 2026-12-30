@@ -6,16 +6,14 @@ import { cloudName } from "@/lib/steps";
 import type { JobView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
 import Arrow from "./Arrow";
-import { ask } from "./ask";
 import base from "./Backups.module.css";
 import Carry, { BACKING_UP, holds, stays, type Way } from "./Carry";
-import { check } from "./check";
 import { Depots, isCopy } from "./depots";
 import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { buttonState, explain } from "./explain";
-import { copyPath, EggDetails } from "./Eggs";
+import { copyPath, download, EggDetails, openPath } from "./Eggs";
 import { calledIn, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
@@ -27,7 +25,7 @@ import { bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
-import { at as via, may, opens, systemOf } from "./me";
+import { may, opens, pcNameOf, systemOf } from "./me";
 import { Near, Tiles } from "./near";
 import Retention from "./Retention";
 import Store from "./Store";
@@ -83,7 +81,6 @@ const whyFixed = (egg: Egg, job: JobView) => holds(egg, job) || (!may("delete") 
 
 // One detailed card per file in the file view.
 function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg: Egg; open: boolean; onTurn: (id: string) => void; live?: JobView; pc?: string; onCarry: (egg: Egg, way: Way) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
-  const [said, setSaid] = useState("");
   const [popup, setPopup] = useState(false);
   const { spots, main } = egg, size = sizeOf(egg), job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
@@ -91,18 +88,8 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const denied = (s: Spot) => !web(s) && !may("edit") && "권한 없음";
   const show = async (s: Spot, button: HTMLButtonElement) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return copyPath(button, whole(s), s.pc);
-    setSaid((await check({ value: whole(s), use: s.file.name.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
-  };
-  const fetchIt = async () => {
-    setSaid("내려받기 준비 중");
-    try {
-      const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name: main });
-      location.assign(via(job.pc, `/api/jobs/download/${pass}`)); // the browser saves it, and this page stays
-      setSaid("내려받기 시작. 진행은 브라우저에 표시");
-    } catch (e) {
-      setSaid((e as Error).message);
-    }
+    if (!canOpen(s)) return copyPath(button, whole(s), pcNameOf(s.pc));
+    return openPath(button, whole(s), job);
   };
   const busy = job.status === "running" || job.status === "queued";
   const free = spots.filter((s) => !s.file.no), stays = free.length ? undefined : spots[0]?.file.no;
@@ -147,10 +134,9 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         </div>
         <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
-        <button type="button" className={not.fetch ? shell.unavailable : undefined} {...buttonState(not.fetch, "unavailable")} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
+        <button type="button" className={not.fetch ? shell.unavailable : undefined} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
         <button type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, busy && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
-        <p role="status">{said || NONE}</p>
       </div>
       </div></Fold>
       {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 || free[0].pc !== (job.pc ?? "") ? spots.map((s) => ({ file: s.file, pc: s.pc, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(", ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
