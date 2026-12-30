@@ -14,6 +14,7 @@ import { at } from "./me";
 import Popup from "./Popup";
 import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
+import tidy from "./Tidy.module.css";
 import { OURS, useVirtual } from "./pretend-state";
 
 type Head = { head: string; rec: Rec; many: number }; // before the lines of a day
@@ -171,7 +172,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
         <span>보관<b>{offline ? "—" : !done ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
         <div>
-          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
+          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 기간 설정</button>
           <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
@@ -468,7 +469,11 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
     setPending(null);
     reset();
   };
-  const title = (rule: "last" | "year") => <InlineCount rule={rule === "last" ? "records" : "years"} value={rule === "last" ? count : years}
+  const actions = {
+    year: y === 1 ? tr("1년보다 오래된 기록 모두 삭제").replace("1", "{0}") : tr("{0}년보다 오래된 기록 모두 삭제"),
+    last: n === 1 ? tr("최근 기록 1개만 남기고 모두 삭제").replace("1", "{0}") : tr("최근 기록 {0}개만 남기고 모두 삭제"),
+  };
+  const title = (rule: "last" | "year") => <InlineCount sentence={actions[rule]} rule={rule === "last" ? "records" : "years"} value={rule === "last" ? count : years}
     name={rule === "last" ? "남길 개수" : "남길 햇수"} disabled={busy} limit={rule === "year" ? 10 : Number.MAX_SAFE_INTEGER}
     error={notice === rule && retain[rule] === null ? hint + rule + "-status" : undefined}
     onChange={(value) => { cancel(); if (rule === "last") setCount(value); else setYears(value); }} />;
@@ -513,16 +518,20 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
     return (
       <div role="group" aria-labelledby={hint + rule} data-asking={asking || undefined}
         onClickCapture={() => { if (pending && !asking) setPending(null); }}>
-        <div id={hint + rule} className={styles.ruleName}>{titles[rule]}</div>
+        <div id={hint + rule} className={asking ? styles.ruleName : tidy.action}>
+          {rule === "all" ? <span>{titles.all}</span> : titles[rule]}
+          {!asking && <button type="button" aria-label={rule === "all" ? titles.all : actions[rule].replace("{0}", rule === "year" ? years : count)}
+            {...buttonState(noDelete, busy ? "busy" : "unavailable", !busy && complete && invalid)} onClick={press} />}
+        </div>
         <div className={styles.ruleResult}>
           <b role="status" id={hint + rule + "-status"} data-error={notice === rule || undefined}>
             {notice === rule ? error : asking ? `${many(amount)} 삭제?`
               : !busy && !failure && deleted?.rule === rule ? `${many(deleted.count)} 삭제됨` : null}
           </b>
-          <div className={styles.rowActions}>
-            <button type="button" {...buttonState(asking ? wait : noDelete, busy ? "busy" : "unavailable", !busy && complete && invalid)} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
-            {asking && <button type="button" {...block(noDelete, busy)} className={form.primary} onClick={() => void confirm()}>확인</button>}
-          </div>
+          {asking && <div className={styles.rowActions}>
+            <button type="button" {...buttonState(wait, "busy")} onClick={cancel}>취소</button>
+            <button type="button" {...block(noDelete, busy)} className={form.primary} onClick={(e) => { if (e.detail <= 1) void confirm(); }}>확인</button>
+          </div>}
         </div>
       </div>
     );
@@ -574,18 +583,24 @@ function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; agai
     }
     void go((id) => ask(at(id, "/api/logs/keep"), "PUT", { years: n }));
   };
+  const [before, after] = (years === "1" ? tr("1년까지 보관").replace("1", "{0}") : tr("{0}년까지 보관")).split("{0}");
   const gone = n ? rows.filter((r) => isGone(r.rec, yearsAgo(n, now), now)) : [];
   return (
-    <Popup title="기록 보관 설정" sign="settings" kept onClose={onClose}>
+    <Popup title={
+      <span className={styles.clearTitle}>
+        기록 보관 기간 설정
+        <span className={styles.remaining} role="status" aria-atomic="true">보관 기록 <b>{many(rows.length - gone.length)}</b></span>
+      </span>
+    } sign="settings" kept onClose={onClose}>
       <div className={styles.clear}>
         <Whose of={of} />
-        <div className={styles.ways} role="radiogroup" aria-label="기록 보관 설정">
+        <div className={styles.ways} role="radiogroup" aria-label="기록 보관 기간 설정">
           <label><input ref={choice} type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b></label>
-          <label><input type="radio" name="keep" disabled={busy} checked={some === true} onChange={() => setSome(true)} /><b>최근 몇 년만 보관</b><span><input ref={field} type="number" min={1} max={YEARS} disabled={busy} aria-label="보관할 햇수" value={years} onFocus={() => setSome(true)} onChange={(e) => setYears(e.target.value)} />년</span></label>
-        </div>
-        <div className={styles.sums}>
-          <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
-          <div data-gone={gone.length > 0 || undefined} data-side><small>삭제 대상</small><b>{many(gone.length)}</b></div>
+          <label>
+            <input type="radio" name="keep" disabled={busy} checked={some === true} onChange={() => setSome(true)} />
+            <b>{before}<input ref={field} type="number" inputMode="numeric" min={1} max={YEARS} disabled={busy} aria-label="보관할 햇수"
+              value={years} onFocus={(e) => { setSome(true); e.currentTarget.select(); }} onChange={(e) => setYears(e.target.value)} />{after}</b>
+          </label>
         </div>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
         <div className={styles.act}><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>

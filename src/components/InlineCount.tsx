@@ -33,7 +33,7 @@ export default function InlineCount({ rule, value, name, disabled, limit, error,
     <Wrapper className={styles.sentence}>{start.trimEnd()}{" "}
       <input ref={input} type="text" inputMode="numeric" autoComplete="off" aria-label={name} disabled={disabled}
         aria-invalid={error ? true : undefined} aria-describedby={error} value={value}
-        style={{ width: (action ? 3 : Math.max(value.length, 1)) + "ch" }}
+        style={{ width: (Math.max(value.length, action ? 3 : 1)) + "ch" }}
         onFocus={(e) => {
           if (Number(value) > 0 && Number(value) <= limit) previous.current = value;
           e.currentTarget.select();
