@@ -223,7 +223,7 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
           <thead><tr><th scope="col">백업 카드</th>{pcOf && <th scope="col">PC</th>}{spans.map(({ short, small }) => <th key={short} scope="col">{short}{small && <small>{small.replaceAll(" ", "\u00a0").replace("~\u00a0", "~ ")}</small>}</th>)}</tr></thead>
           <tbody>{plan.map(({ job, counted }) => (
             <tr key={job.id} data-kind={job.type}>
-              <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><i aria-hidden="true"><Icon type={job.type} /></i><span>{nameOf(job)}</span></button></th>
+              <th scope="row"><span><i aria-hidden="true"><Icon type={job.type} /></i><span>{nameOf(job)}</span></span></th>
               {pcOf && <td>{pcOf(job)}</td>}
               {spans.map(({ short, from, to }) => <td key={short}><b>{say(sum(counted, from, to).all)}</b></td>)}
             </tr>

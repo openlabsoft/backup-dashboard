@@ -114,10 +114,9 @@
 .regular li[data-picked] { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
 .regular .kind { width: 26px; height: 26px; border-radius: 8px; }
 .regular .kind svg { width: 15px; height: 15px; }
-.regular .who small, .drills.drills .regular .who button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.regular .who small, .regular .who b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .regular .who small { color: var(--accent-strong); font-weight: 600; }
-.drills.drills .regular .who button { padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.9rem; font-weight: 700; }
-.drills.drills .regular .who button:hover { text-decoration: underline; }
+.regular .who b { color: var(--ink); font-size: 0.9rem; font-weight: 700; }
 .regular :is(.history, .storage, .plan, .next) > small { display: none; }
 .dots { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-height: 18px; }
 .dots .mark:hover { outline: 1px solid var(--ink); outline-offset: 1px; }

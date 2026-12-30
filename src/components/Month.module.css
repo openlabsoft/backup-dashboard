@@ -114,8 +114,7 @@
 .each thead small { display: block; font-size: 0.74rem; font-weight: 500; white-space: nowrap; }
 .each :is(th, td):nth-last-child(3) { min-width: 170px; }
 .each :is(th, td):nth-last-child(-n + 3) { width: 120px; text-align: end; font-variant-numeric: tabular-nums; }
-.each tbody th button { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px; margin-inline-start: -8px; border-radius: 8px; background: none; color: var(--ink); font-weight: 600; box-shadow: none; }
-.each tbody th button:hover { background: var(--tint); }
+.each tbody th > span { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px; margin-inline-start: -8px; white-space: nowrap; color: var(--ink); font-weight: 600; }
 .each tbody i { display: grid; flex: none; color: var(--own, var(--accent)); }
 .each tbody svg { width: 17px; height: 17px; }
 @media (max-width: 1020px) { .spans > div { padding-inline: 12px; } }

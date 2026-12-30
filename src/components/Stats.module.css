@@ -67,10 +67,9 @@
 .cards thead th:first-child { padding-inline-start: 16px; text-align: start; }
 .cards tbody tr { border-top: 1px solid var(--line); }
 .cards tbody th { padding: 3px 8px; text-align: start; }
-.stats tbody button { display: flex; align-items: center; gap: 10px; text-align: start; width: 100%; min-width: 0; min-height: 40px; padding: 5px 8px; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; }
-.stats tbody button:hover:enabled { background: var(--tint); }
-.cards tbody button > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
-.cards tbody button svg { width: 14px; height: 14px; }
+.cards tbody th > span { display: flex; align-items: center; gap: 10px; text-align: start; width: 100%; min-width: 0; min-height: 40px; padding: 5px 8px; color: var(--ink); font-size: 0.88rem; }
+.cards tbody th > span > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
+.cards tbody th > span svg { width: 14px; height: 14px; }
 /* The whole name, over as many lines as it takes: two backups are often told apart by its end only. */
 .cards tbody b { min-width: 0; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 .cards tbody small { display: block; color: var(--soft); font-size: 0.78rem; font-weight: 500; }

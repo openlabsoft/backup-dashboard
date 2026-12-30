@@ -194,13 +194,13 @@ function ResultMark({ result, at }: { result: Result; at?: string }) {
 }
 
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
-function Regular({ job, pc, records, picked, onPick, onShow }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; onPick: () => void; onShow: () => void }) {
+function Regular({ job, pc, records, picked, onPick }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; onPick: () => void }) {
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
     <li data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
       <span className={styles.identity}>
         <Kind type={job.type} />
-        <span className={styles.who}><button type="button" title="백업 카드로 이동" onClick={onShow}>{nameOf(job)}</button>{pc && <small title={pc}>{`[${pc}]`}</small>}</span>
+        <span className={styles.who}><b>{nameOf(job)}</b>{pc && <small title={pc}>{`[${pc}]`}</small>}</span>
       </span>
       <span className={styles.history}>
         <small>{recent}</small>
@@ -283,7 +283,7 @@ function Row({ r, name, pc, open, onOpen }: { r: Rec; name: string; pc?: string;
 }
 
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
-export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onShow: (job: JobView) => void; label: string }) {
+export default function DrillLog({ list, jobs, pcOf, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
   const { records, waits, missing, loaded, again } = useRecords(list, jobs);
   const [result, setResult] = useState<Result | "">("");
   const [of, setOf] = useState("");
@@ -335,7 +335,7 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
         <div className={styles.columns}>
           <span>백업 카드</span><span>{recent}<small>오른쪽이 최신</small></span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span>
         </div>
-        <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} onShow={() => onShow(job)} />)}
+        <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} />)}
           {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
         </ul>
       </div></>}

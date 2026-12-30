@@ -137,7 +137,7 @@ const roughly = (ms: number) => (ms < MINUTE ? inUnit(ms / 1000, "second") : ms 
 // One tile at the top.
 const Tile = ({ name, big, small }: { name: string; big: string; small: React.ReactNode }) => <div><dt>{name}</dt><dd><b>{big}</b><small>{small}</small></dd></div>;
 
-export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; label: string }) {
+export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
   const [now, setNow] = useState(Date.now);
   const [unit, setUnit] = useState<Unit>(() => { try { return UNITS.find(([id]) => id === localStorage.getItem(UNIT))?.[0] ?? "day"; } catch { return "day"; } });
   const [away, setAway] = useState(0); // pages back from now
@@ -244,7 +244,7 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
             <thead><tr><th>백업 카드</th><th>백업한 횟수</th><th>실패한 횟수</th><th colSpan={2}>성공률</th><th>평균 걸린 시간</th><th>백업한 용량</th><th>지금 차지하는 용량</th></tr></thead>
             <tbody>{cards.map(({ job, sum, room }) => (
               <tr key={job.id} data-kind={job.type}>
-                <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><span><Icon type={job.type} /></span><b>{nameOf(job)}{pcOf && <small>{pcOf(job)}</small>}</b></button></th>
+                <th scope="row"><span><span><Icon type={job.type} /></span><b>{nameOf(job)}{pcOf && <small>{pcOf(job)}</small>}</b></span></th>
                 <td>{sum.n ? no(sum.n) : NONE}</td><td data-bad={sum.bad > 0 || undefined}>{sum.n ? no(sum.bad) : NONE}</td>
                 <td className={styles.share}><span data-none={!sum.n || undefined}><i style={{ width: `${sum.n ? (sum.ok / sum.n) * 100 : 0}%` }} /></span></td><td>{rate(sum)}</td>
                 <td>{sum.ms ? took(sum.ms) : NONE}</td><td>{sum.size ? bytes(sum.size) : NONE}</td><td>{room.size ? (room.sure ? bytes(room.size) : `${bytes(room.size)} 이상`) : NONE}</td>
