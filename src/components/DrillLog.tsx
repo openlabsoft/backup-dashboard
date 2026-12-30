@@ -356,12 +356,13 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
   return (
     <li id={`drill-${r.id}`} className={styles.rec} data-kind={r.type} data-r={r.result} data-open={open || undefined}>
       <button type="button" aria-expanded={open} onClick={onOpen}>
+        <time dateTime={r.at}>{timestamp(r.at)}</time>
         <span className={styles.end}><Drilled r={r} nth={nth} inside /><em>{WORD[r.result]}</em></span>
         <Kind type={r.type} />
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span>{r.where || NONE}</span></small></span>
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} inside head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
         <span className={styles.much}><b>{spent(r) || NONE}</b><small>테스트에 쓴 공간</small></span>
-        <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small><time dateTime={r.at}>{timestamp(r.at)}</time></small></span>
+        <span className={styles.duration}><b>{r.durationMs ? took(r.durationMs) : NONE}</b></span>
         <Arrow open={open} />
       </button>
       <Fold open={open} lazy><Detail r={r} pc={pc} /></Fold>
