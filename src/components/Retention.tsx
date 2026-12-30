@@ -1,6 +1,7 @@
 import { explain } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
+import { type Rule, scoped, yearsAgo } from "@/lib/keep";
 import type { Listed, Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
@@ -28,20 +29,35 @@ type Part = { pc: PcView; ids: string[]; listed: Listed[]; preview?: Preview; pr
 const sizeOf = (files: { bytes?: number | null }[]): Sum => ({ files: files.length, size: files.some((f) => typeof f.bytes !== "number") ? null : files.reduce((sum, f) => sum + f.bytes!, 0) });
 
 type Props = { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; again: () => void };
-function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, again }: Props & { where: Where }) {
-  const [value, setValue] = useState("1");
-  const [asked, setAsked] = useState<{ key: string; parts: Part[]; sum: Sum } | null>(null); // what goes, once it was asked for
+function Line({ where, listed, ...props }: Props & { where: Where }) {
+  const copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
+  // Both rules see the same visible, deletable files, grouped by PC, card and place.
+  const its = listed.filter(({ job, spot }) => spot.copy === copies && !spot.file.no && known(spot.pc, job));
+  const groups = [...Map.groupBy(its, ({ job, spot }) => JSON.stringify([spot.pc, job, spot.id])).values()];
+  const scope = JSON.stringify([props.list.map((pc) => [pc.id, pc.online]), groups.map((group) => [group[0].spot.pc, group[0].job, group[0].spot.id, group.map(({ spot }) => spot.file.name)])]);
+  const shared = { ...props, where, title, groups, scope };
+  return (
+    <div>
+      <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
+      <div className={styles.actions}>
+        <Action {...shared} years={false} />
+        <Action {...shared} years />
+      </div>
+    </div>
+  );
+}
+
+type ActionProps = Omit<Props, "listed"> & { where: Where; title: string; groups: OneListed[][]; scope: string; years: boolean };
+function Action({ where, title, groups, scope, years, list, jobs, loaded, busy, onBusy, onProblem, again }: ActionProps) {
+  const [value, setValue] = useState(years ? "2" : "1");
+  const [asked, setAsked] = useState<{ key: string; rule: Rule; parts: Part[]; sum: Sum } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
   const [told, setTold] = useState({ key: "", text: "" });
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
   const keep = Math.max(1, Number(value) || 1), lacks = !may("delete");
-  // One that cannot be deleted is not counted either.
-  const its = listed.filter(({ job, spot }) => spot.copy === (where === "copies") && !spot.file.no && known(spot.pc, job));
-  const groups = [...Map.groupBy(its, ({ job, spot }) => JSON.stringify([spot.pc, job, spot.id])).values()];
-  const hasOld = groups.some((group) => group.length > keep);
-  // Another choice above, or another number, is asked anew.
-  const key = JSON.stringify([keep, list.map((pc) => [pc.id, pc.online]), groups.map((group) => [group[0].job, group[0].spot.id, group.length, group.map(({ spot }) => spot.file.name)])]);
+  const hasOld = years ? groups.length > 0 : groups.some((group) => group.length > keep);
+  const key = keep + ":" + scope;
   const now = useRef(key);
   useEffect(() => { now.current = key; });
   const asks = asked && (step === "goes" || asked.key === key) ? asked : null, said = told.key === key || step === "goes" ? told.text : "";
@@ -51,6 +67,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
   const blocked = !loaded ? "확인 중" : !hasOld ? "지울 파일 없음" : "";
   const press = async (button: HTMLButtonElement) => {
     if (lacks || blocked) return;
+    const rule: Rule = years ? { before: yearsAgo(keep) } : { n: keep };
     setStep("looks");
     setTold({ key: "", text: "" });
     onProblem("");
@@ -59,9 +76,9 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
       const mine = groups.filter((group) => group[0].spot.pc === pc.id);
       if (!mine.length) return [];
       const part = { pc, ids: idsOf(pc, jobs), listed: mine.map((group): Listed => ({ job: group[0].job, place: group[0].spot.id, names: group.map(({ spot }) => spot.file.name) })) };
-      return [ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { n: keep, ids: part.ids, where, free: true, listed: part.listed }).then((preview): Part => {
+      return [ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ...rule, ids: part.ids, where, free: true, listed: part.listed }).then((preview): Part => {
         // An older version would count what is not listed, too.
-        if (!preview?.listed || !preview.free || preview.where !== where) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
+        if (!preview?.listed || !preview.free || preview.where !== where || (years && !scoped(preview.token, where))) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
         return { ...part, preview };
       }).catch((e: Error): Part => ({ ...part, problem: e.message }))];
     }));
@@ -71,11 +88,11 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
     const cards = parts.flatMap(({ preview }) => preview?.cards ?? []), lost = cards.filter((card) => card.reason).length, sum = sizeOf(cards.flatMap((card) => card.remove));
     onProblem([...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(", "));
     if (now.current !== key) return;
-    if (sum.files) setAsked({ key, parts, sum }); else if (parts.some((part) => part.preview)) explain(button, "지울 파일 없음");
+    if (sum.files) setAsked({ key, rule, parts, sum }); else if (parts.some((part) => part.preview)) explain(button, "지울 파일 없음");
   };
   const apply = async () => {
     if (lacks) return;
-    const { parts } = asks!;
+    const { parts, rule } = asks!;
     let gone = 0, failed = 0;
     const why = new Set<string>();
     setStep("goes");
@@ -85,7 +102,7 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
       if (!wanted) return;
       let done = 0, bad = 0;
       try {
-        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { n: keep, ids, where, free: true, listed, token: preview!.token, confirmed: true });
+        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { ...rule, ids, where, free: true, listed, token: preview!.token, confirmed: true });
         for (;;) {
           const rows = task.rows.filter((r) => r.state === "gone").length, wrong = task.rows.filter((r) => r.state === "failed");
           gone += rows - done; failed += wrong.length - bad;
@@ -107,16 +124,15 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
     onProblem([...why].join(", "));
   };
   const change = (next: string) => { setAsked(null); onProblem(""); setTold({ key: "", text: "" }); setValue(next); };
-  const done = told.key === DONE && !asks ? told.text : "", copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
-  const sentence = keep === 1 ? tr("최근 1개만 남기고 삭제").replace("1", "{0}") : tr("최근{0}개만 남기고 삭제");
+  const done = told.key === DONE && !asks ? told.text : "";
+  const sentence = years
+    ? (keep === 1 ? tr("최근 1년 이내 파일만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 이내 파일만 남기고 모두 삭제"))
+    : (keep === 1 ? tr("최근 1개만 남기고 삭제").replace("1", "{0}") : tr("최근{0}개만 남기고 삭제"));
   const close = () => { if (step !== "goes") setAsked(null); };
   return (
-    <div>
-      <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
-      <CleanupAction rule="store" sentence={sentence} name={`${title} 보관할 개수`} value={value}
-        busy={busy} step={step} blocked={blocked} said={done || said} sum={asks?.sum}
-        change={change} press={press} apply={apply} close={close} />
-    </div>
+    <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={years ? `${title} 보관할 햇수` : `${title} 보관할 개수`} value={value}
+      busy={busy} step={step} blocked={blocked} said={done || said} sum={asks?.sum}
+      change={change} press={press} apply={apply} close={close} />
   );
 }
 const DONE = "done"; // how the last one went stays until something is chosen or pressed

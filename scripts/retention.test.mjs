@@ -67,6 +67,18 @@ test("only what is listed on the page is counted and deleted", () => {
   verifyRemaining(its[0], narrow(cards[0], listed), { n: 1 }, "2");
 });
 
+test("a date cutoff removes only listed files strictly before it in the confirmed store group", () => {
+  const shown = onlyListed(cards, listedIn([{ job: "a", place: "first", names: ["2", "3", "4"] }]));
+  const rule = { before: "2026-01-03T00:00:00.000Z" };
+  for (const where of ["main", "copies"]) {
+    const result = preview("pc", shown, rule, where);
+    assert.deepEqual(result.cards[0].remove.map((f) => f.name), ["2"]);
+    assert.deepEqual(confirmPlan("pc", shown, rule, result.token, true, where), [{ job: "a", name: "2" }]);
+    const changed = preview("pc", shown, rule, where);
+    assert.throws(() => confirmPlan("pc", shown, { before: "2026-01-04" }, changed.token, true, where));
+  }
+});
+
 test("refuse what is listed but not there, and a list that is not one", () => {
   for (const sent of [[{ job: "a", place: "first", names: ["9"] }], [{ job: "a", place: "other", names: ["1"] }], [{ job: "x", place: "first", names: ["1"] }]]) assert.throws(() => onlyListed(cards, listedIn(sent)));
   for (const sent of [null, {}, "a", [null], [{ job: "a", place: "first" }], [{ job: "a", place: "first", names: [] }], [{ job: "a", place: "first", names: [1] }], [{ job: "a", place: "first", names: ["1"] }, { job: "a", place: "first", names: ["2"] }]]) assert.throws(() => listedIn(sent));
