@@ -1,4 +1,4 @@
-import { block } from "./explain";
+import { block, buttonState } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
 import { goes, type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
@@ -115,9 +115,9 @@ function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }:
       <p className={styles.what}>{start}{count}{end}</p>
       <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b>{now.size !== null && <span> {bytes(now.size)}</span>}</> : NONE}</p>
       <div className={styles.acts}>{asks ? <>
-        <button type="button" {...block(step === "goes" && "진행 중")} onClick={() => setAsks(null)}>취소</button>
-        <button type="button" className={base.primary} {...block(step === "goes" || busy ? "진행 중" : lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-      </> : <button type="button" className={styles.drop} {...block(off || !!step ? "진행 중" : lacks && "삭제 권한 없음")} onClick={() => void press()}>삭제</button>}</div>
+        <button type="button" {...buttonState(step === "goes" && "삭제 중", "busy")} onClick={() => setAsks(null)}>취소</button>
+        <button type="button" className={base.primary} {...block(step === "goes" ? "삭제 중" : busy ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={styles.drop} {...block(off || !!step ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void press()}>삭제</button>}</div>
     </div>
   );
 }

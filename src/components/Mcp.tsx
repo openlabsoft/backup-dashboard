@@ -1,4 +1,4 @@
-import { block } from "./explain";
+import { buttonState } from "./explain";
 import { useEffect, useState } from "react";
 import type { KeyView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -55,7 +55,7 @@ export default function Mcp() {
           {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setDone(false); setSaid(""); }}>{TOOLS[one].name}</button>)}
         </div>
         <div className={own.way}>
-          <button type="button" className={styles.primary} {...block(busy && "진행 중")} onClick={give}><Steady of={["연결 명령 복사", "복사됨"]} now={done ? "복사됨" : "연결 명령 복사"} /></button>
+          <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Steady of={["연결 명령 복사", "복사됨"]} now={done ? "복사됨" : "연결 명령 복사"} /></button>
         </div>
         {now && <p className={own.text} data-keep>{TOOLS[tool].text(now)}</p>}
         {said && <p className={styles.failed} role="status">{said}</p>}
@@ -67,7 +67,7 @@ export default function Mcp() {
             {keys.map((k) => (
               <li key={k.id}>
                 <b>{k.name}</b><time dateTime={k.at}>{time(k.at)}</time>
-                <button type="button" className={styles.quiet} {...block(busy && "진행 중")} onClick={() => void cut(k.id)}>연결 끊기</button>
+                <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => void cut(k.id)}>연결 끊기</button>
               </li>
             ))}
           </ul>

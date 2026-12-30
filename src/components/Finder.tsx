@@ -1,4 +1,4 @@
-import { block, missing } from "./explain";
+import { block, missing, buttonState } from "./explain";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
@@ -181,7 +181,7 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
             setFresh(null);
             setSaid("");
           }} />
-          <button type="button" className={form.primary} {...block(making && "진행 중")} onClick={create}>만들기</button>
+          <button type="button" className={form.primary} {...buttonState(making && "진행 중", "busy")} onClick={create}>만들기</button>
           <button type="button" onClick={() => { setFresh(null); setSaid(""); }}>취소</button>
         </div>
       )}

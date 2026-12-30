@@ -1,4 +1,4 @@
-import { block, explain } from "./explain";
+import { block, explain, buttonState } from "./explain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
@@ -151,6 +151,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
   const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && hinders(known)));
+  const active = live ? "훈련 중" : waits ? "차례 기다림" : "";
   const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
   // At once. Only when it cannot be, the button says why.
   const start = async () => {
@@ -192,8 +193,8 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
           <dl style={{ "--n": facts.length } as React.CSSProperties}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
         </div>
         <div className={styles.press}>
-          <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...block(busy ? "진행 중" : reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
-          <button type="button" className={styles.tell} {...block(!done && (live ? "훈련 중" : waits ? "대기 중" : "없음"))} onClick={() => done && onTell(done.id)}>기록 자세히</button>
+          <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
+          <button type="button" className={styles.tell} {...block(!done && (active || "없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
       <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
@@ -234,7 +235,7 @@ function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { 
       {may("edit") && <span className={styles.acts} onKeyDown={(e) => { if (e.key === "Escape") setSure(false); }}>
         {sure
           ? <><button key="no" type="button" autoFocus onClick={() => setSure(false)}>취소</button><button key="yes" type="button" className={styles.yes} onClick={(e) => { if (e.detail < 2) remove(); /* not the second half of a double click */ }}>확인</button></>
-          : <><button key="now" type="button" {...block(busy ? "진행 중" : why)} onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button><button key="off" type="button" {...block(busy ? "진행 중" : !(job.drill || job.drilling || waits || left !== undefined) && "자동 복원 훈련 꺼짐")} aria-label={`${nameOf(job)} 복원 훈련 제거`} onClick={() => { setSaid(""); setSure(true); }}>제거</button></>}
+          : <><button key="now" type="button" {...block(busy ? "진행 중" : why, busy)} onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button><button key="off" type="button" {...block(busy ? "진행 중" : !(job.drill || job.drilling || waits || left !== undefined) && "자동 복원 훈련 꺼짐", busy)} aria-label={`${nameOf(job)} 복원 훈련 제거`} onClick={() => { setSaid(""); setSure(true); }}>제거</button></>}
       </span>}
     </li>
   );

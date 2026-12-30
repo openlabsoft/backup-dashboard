@@ -49,7 +49,7 @@ function Form({ title, names }: { title: string; names: Names }) {
         <div className={styles.across}>
           {names.map(([id, name]) => <label key={id}>{name}<input key={now ? "known" : "asked"} name={id} type="number" min={LOWEST[id]} max={HIGHEST[id]} required readOnly={!now} onClick={(e) => { if (!now) explain(e.currentTarget, said?.text || "불러오는 중"); }} defaultValue={now?.[id]} /></label>)}
         </div>
-        <div className={styles.actions}><button {...block(busy ? "저장하는 중" : !now && (said?.text || "불러오는 중"))}>저장</button></div>
+        <div className={styles.actions}><button {...block(busy ? "저장하는 중" : !now && (said?.text || "불러오는 중"), busy || (!now && !said?.text))}>저장</button></div>
       </form>
       <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.text ?? "\u00a0"}</p>
     </div>

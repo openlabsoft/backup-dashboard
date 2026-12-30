@@ -1,4 +1,4 @@
-import { block, explain } from "./explain";
+import { explain, buttonState } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { KeptView, SpotView, TaskView } from "@/lib/disks";
 import type { JobType } from "@/lib/types";
@@ -54,7 +54,7 @@ export default function DisksDrop({ file: first, spot, at: spots, type, card, on
           <label><input type="radio" name="where" checked={!every} onChange={() => setEvery(false)} /><b>이곳에서만</b><small>{spot.name}</small></label>
           <label><input type="radio" name="where" checked={every} onChange={() => setEvery(true)} /><b>모든 곳에서</b><small>{`저장 위치 ${file.others + 1}곳`}</small></label>
         </fieldset>}
-        <footer><p role="status">{error ? <em>{error}</em> : "\u00a0"}</p><button type="button" {...block(busy && "삭제 중")} onClick={onClose}>취소</button><button type="button" className={base.primary} {...block(busy && "삭제 중")} onClick={go}><Steady of={["삭제", "삭제 중"]} now={busy ? "삭제 중" : "삭제"} /></button></footer>
+        <footer><p role="status">{error ? <em>{error}</em> : "\u00a0"}</p><button type="button" {...buttonState(busy && "삭제 중", "busy")} onClick={onClose}>취소</button><button type="button" className={base.primary} {...buttonState(busy && "삭제 중", "busy")} onClick={go}><Steady of={["삭제", "삭제 중"]} now={busy ? "삭제 중" : "삭제"} /></button></footer>
       </div>
     </Popup>
   );

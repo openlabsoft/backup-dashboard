@@ -1,4 +1,4 @@
-import { invalid, block, explain, missing } from "./explain";
+import { invalid, block, explain, missing, buttonState } from "./explain";
 import { useState } from "react";
 import { LANGUAGES } from "@/i18n/languages";
 import { DAILY_PARTS, type DailySettings } from "@/lib/daily";
@@ -90,12 +90,12 @@ function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
       </div>
       <div key={round} className={styles.fields}>{children}</div>
       <div className={styles.connect}>
-        <button type="submit" className={styles.primary} {...block(busy && "진행 중")}>저장</button>
+        <button type="submit" className={styles.primary} {...buttonState(busy && "진행 중", "busy")}>저장</button>
         {more}
-        <button type="button" {...block(busy ? "진행 중" : (!saved || changed) && "저장 후 사용 가능")} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
+        <button type="button" {...block(busy ? "진행 중" : (!saved || changed) && "저장 후 사용 가능", busy)} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
         {saved && (sure
-          ? <><button type="button" className={styles.danger} {...block(busy && "진행 중")} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
-          : <button type="button" className={styles.quiet} {...block(busy && "진행 중")} onClick={() => setSure(true)}>설정 지우기</button>)}
+          ? <><button type="button" className={styles.danger} {...buttonState(busy && "진행 중", "busy")} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
+          : <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => setSure(true)}>설정 지우기</button>)}
       </div>
       <p className={said?.good === false ? styles.failed : said?.good ? styles.ok : styles.soft} role="status">{said?.text ?? (changed ? "저장하지 않은 변경 있음" : "")}</p>
     </form>

@@ -191,17 +191,17 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
   --unavailable-edge: light-dark(#947300, #e8c75c);
   --unavailable-ink: light-dark(#463500, #fff5be);
 }
-button[data-button-state="busy"] {
+button[data-button-state="busy"], [data-guard="busy"] button {
   --state-fill: var(--busy-fill);
   --state-edge: var(--busy-edge);
   --state-ink: var(--busy-ink);
 }
-button[data-button-state="unavailable"] {
+button[data-button-state="unavailable"], [data-guard="unavailable"] button {
   --state-fill: var(--unavailable-fill);
   --state-edge: var(--unavailable-edge);
   --state-ink: var(--unavailable-ink);
 }
-button[data-button-state] {
+button[data-button-state], [data-guard] button {
   background: var(--state-fill) !important;
   color: var(--state-ink) !important;
   border-color: transparent !important;

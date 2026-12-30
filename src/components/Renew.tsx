@@ -1,4 +1,4 @@
-import { block, missing } from "./explain";
+import { missing, block } from "./explain";
 import { useRef, useState } from "react";
 import { FIRST_PLACE } from "@/lib/places";
 import type { Drive } from "@/lib/types";

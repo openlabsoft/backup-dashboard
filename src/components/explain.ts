@@ -51,8 +51,8 @@ function feedback(reason: string, allowAction: boolean) {
   } };
 }
 
-export function block(reason: Reason) {
-  return reason ? feedback(reason, false) : {};
+export function block(reason: Reason, busy = false) {
+  return buttonState(reason, busy ? "busy" : "unavailable");
 }
 
 export function missing(field: HTMLInputElement | null) {

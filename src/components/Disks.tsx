@@ -69,7 +69,7 @@ function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
         <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">가장 최근</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
       </span>
       <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
-      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} title={file.no} {...block(file.no || (file.state === "looks" && "확인 중"))} onClick={onDrop}><Sign of="remove" />삭제</button>}
+      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} {...block(file.no || (file.state === "looks" && "확인 중"), !file.no && file.state === "looks")} onClick={onDrop}><Sign of="remove" />삭제</button>}
     </li>
   );
 }

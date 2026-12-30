@@ -1,4 +1,4 @@
-import { block, explain } from "./explain";
+import { block, explain, buttonState } from "./explain";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { CLOUDS, fileOf } from "@/lib/steps";
@@ -21,6 +21,8 @@ import Popup from "./Popup";
 import { Choice, Either, Give, Joined, Lies, storeFolder, Whose } from "./Shared";
 import { travel } from "./travel";
 
+const activity = (job: JobView) => job.copying?.waiting ? "차례 기다림" : job.copying?.kind === "move" ? "이동 중" : "복사 중";
+
 // How far the copying is, or how the last one went. Always as high.
 export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"; said: { text: string; good: boolean } | null }) {
   const [sure, setSure] = useState("");
@@ -30,7 +32,7 @@ export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"
     <div className={look.going}>
       <p className={under ? undefined : done?.good ? styles.ok : styles.failed} role="status">{under ? (now.waiting ? "앞의 백업이 끝나기를 기다리는 중" : `${now.nth} / ${now.of}  ${Math.floor(now.share * 100)}%`) : (sure || done?.text) ?? "\u00a0"}</p>
       <div className={styles.whole}><span style={{ width: `${under ? now.share * 100 : 0}%` }} /></div>
-      <button type="button" onClick={(e) => { if (!under) return explain(e.currentTarget, "복사 중이 아님"); setSure(""); ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSure(e.message)); }}>취소</button>
+      <button type="button" {...buttonState(under ? activity(job) : "복사 중이 아님", under ? "busy" : "unavailable", under)} onClick={() => { setSure(""); ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSure(e.message)); }}>취소</button>
     </div>
   );
 }
@@ -60,7 +62,7 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
       <div>
         <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
         <select aria-label="복사 저장소" value={to} disabled={under} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
-        <button type="button" className={styles.primary} {...block(under ? "복사 중" : !names.length ? "복사할 백업 파일 선택 필요" : !to && (stores ? "등록한 복사 저장소 없음" : "불러오는 중"))} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
+        <button type="button" className={styles.primary} {...block(under ? activity(job) : !names.length ? "복사할 백업 파일 선택 필요" : !to && (stores ? "등록한 복사 저장소 없음" : "불러오는 중"), under || (!!names.length && !to && !stores))} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
       </div>
       <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : "\u00a0"}</p>
       <Going job={job} kind="copy" said={said} />
@@ -109,7 +111,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
           ))}
         </div>
         <Going job={job} kind="copy" said={said} />
-        <div className={styles.actions}><button type="button" className={styles.primary} {...block(under ? "복사 중" : !names.length && "복사할 백업 파일 선택 필요")} onClick={() => void go()}>{`복사 (${names.length})`}</button></div>
+        <div className={styles.actions}><button type="button" className={styles.primary} {...block(under ? activity(job) : !names.length && "복사할 백업 파일 선택 필요", under)} onClick={() => void go()}>{`복사 (${names.length})`}</button></div>
       </div>
     </Popup>
   );

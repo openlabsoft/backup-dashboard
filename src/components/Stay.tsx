@@ -1,4 +1,4 @@
-import { block } from "./explain";
+import { buttonState } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TOLD, ask } from "./Autostart";
 import styles from "./Backups.module.css";
@@ -41,7 +41,7 @@ export default function Stay() {
     <div className={styles.stay} role="status">
       <Sign of="power" />
       <p><b>자동 시작 꺼짐</b> <span>{state === "busy" ? (me.system === "windows" ? "윈도우 허용 창에서 \"예\" 대기 중" : "등록 중") : said}</span></p>
-      <button type="button" {...block(state === "busy" && "진행 중")} onClick={turnOn}>자동 시작 켜기</button>
+      <button type="button" {...buttonState(state === "busy" && "등록 중", "busy")} onClick={turnOn}>자동 시작 켜기</button>
     </div>
   );
 }

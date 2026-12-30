@@ -4,7 +4,7 @@ import { explain } from "./explain";
 const locks = new WeakMap<HTMLElement, number>();
 
 // Lock only the fields. Buttons stay focusable, including in dynamically added sections.
-export default function Guard({ reason, children }: { reason?: string | false; children: React.ReactNode }) {
+export default function Guard({ reason, busy, children }: { busy?: boolean; reason?: string | false; children: React.ReactNode }) {
   const group = useRef<HTMLDivElement>(null);
   const locked = !!reason;
   useLayoutEffect(() => {
@@ -35,7 +35,7 @@ export default function Guard({ reason, children }: { reason?: string | false; c
     };
   }, [locked]);
   return (
-    <div ref={group} style={{ display: "contents" }} data-guard={reason || undefined}
+    <div ref={group} style={{ display: "contents" }} data-guard={reason ? (busy ? "busy" : "unavailable") : undefined}
       onClickCapture={(e) => {
         if (!reason) return;
         e.preventDefault();

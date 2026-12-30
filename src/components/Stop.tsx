@@ -21,7 +21,7 @@ export default function Stop() {
     <div className={styles.group}>
       <div className={styles.heading} ref={frame}>
         <h3>대시보드 중지</h3>
-        <button type="button" {...block(state === "going" ? "진행 중" : state === "off" && "중지 완료")} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="stop" />중지</button>
+        <button type="button" {...block(state === "going" ? "중지 중" : state === "off" && "중지 완료", state === "going")} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="stop" />중지</button>
         {asks && (
           <Bubble frame={frame} onClose={() => setAsks(false)}>
             <div className={styles.sure}>
