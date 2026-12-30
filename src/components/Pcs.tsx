@@ -222,8 +222,10 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
   return (
     <div className={`${styles.stack} ${styles.form} ${look.management}`}>
       <div className={styles.group}>
-        <h3>본부 (다른 PC 백업 대시보드 컨트롤)</h3>
-        <Firewall />
+        <div className={styles.heading + " " + look.hubTitle}>
+          <h3>본부 (다른 PC 백업 대시보드 컨트롤)</h3>
+          <Firewall />
+        </div>
         <div className={look.act} ref={copyArea}>
           <button ref={copyButton} type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>
           <Fold open={showText} lazy>
