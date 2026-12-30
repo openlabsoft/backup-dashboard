@@ -125,11 +125,11 @@
 ## Tabs
 
 - **NEW:** on a tab with something new since it was last looked at. Gone once the tab is opened. Kept for each browser, and never for what you did yourself
-  - **Backup cards:** a backup added by somebody else or on another PC
+  - **Backups:** a backup added by somebody else or on another PC
   - **Restore test:** a test that just ended
 - **DISK FULL:** on the disks tab as long as any place is running out of space. Pointing at it shows which disk of which PC, and how much is left
 - **N** and **FULL** on a narrow screen
-- **Backup cards:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
+- **Backups:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
 - **Backup files** shows and counts files and folders from the latest storage inventory for the selected PCs. It skips failed runs without files, empty cards, offline PCs and locations with scan errors. A failed restore test is marked on the file.
 - In **Backup files**, turn on **Show filter** to search by file name, backup name or date. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
 - **Show summary** is on by default. Turn it off to hide the overall summary without changing the view or filters.
@@ -264,7 +264,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 
 - **Connect:** **PC connections > Copy connection text** on the managing PC, pasted into **PC connections** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **PC connections** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Tabs:** backup cards, backup files, shared stores, PC connections, monthly plan, restore test, disks, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
+- **Tabs:** backups, backup files, shared stores, PC connections, monthly plan, restore test, disks, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
