@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { dataDir } from "./store";
+import { createHash } from "node:crypto";
+import { addAct, dataDir, read, update } from "./store";
 import type { DrillRecord } from "./types";
 
 // Every restore drill there was, one line each, on this PC only. Nothing is ever taken out by the program: also not when the backup itself is gone.
@@ -14,9 +15,33 @@ const lines = (text: string) => text.split("\n").flatMap((line) => { try { const
 
 // Newest first.
 export const readDrills = async () => lines(await fs.readFile(file, "utf8").catch(missing)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-export async function drillPage(from: number) {
-  const all = await readDrills();
-  return { records: all.slice(from, from + PAGE), more: all.length > from + PAGE };
+// The log tab, file checks and cleanup still need the original entries.
+async function history(removed: string[] = []) {
+  const gone = new Set(removed);
+  const records = (await readDrills()).filter((r) => !gone.has(r.id));
+  const revision = createHash("sha256").update(JSON.stringify(records.map((r) => r.id))).digest("hex");
+  return { records, revision };
+}
+
+export async function drillPage(from: number, tests = false) {
+  const { records, revision } = tests ? await history((await read()).removedTests) : { records: await readDrills(), revision: undefined };
+  return { records: records.slice(from, from + PAGE), more: records.length > from + PAGE, revision };
+}
+
+export function clearTests(body: Record<string, unknown>) {
+  return update(async (data) => {
+    const { card, result, count, revision } = body ?? {};
+    const invalid = "삭제 대상 확인 불가";
+    if (typeof card !== "string" || typeof result !== "string" || !["", "ok", "failed", "skipped", "stopped"].includes(result)) throw new Error(invalid);
+    const current = await history(data.removedTests);
+    if (revision !== current.revision) throw new Error(invalid);
+    const active = await markedDrill();
+    const ids = current.records.filter((r) => (!card || r.job === card) && (!result || r.result === result)).map((r) => r.id);
+    if (!ids.length || ids.length !== count || new Set(ids).size !== count || ids.some((id) => !id || id === active?.id)) throw new Error(invalid);
+    data.removedTests = [...(data.removedTests ?? []), ...ids];
+    addAct(data, null, `테스트 기록 ${ids.length}개 삭제됨`, "did", undefined, { kind: "drill" });
+    return { gone: ids.length };
+  });
 }
 
 let cut: boolean | undefined; // whether the last line has no end: looked at once

@@ -9,7 +9,11 @@ export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at
   if (bubble instanceof HTMLDialogElement) {
     // A scrollable picker can fit its contents on the larger side of the button.
     if (!at) bubble.style.setProperty("--anchor-room", `${Math.max(box.top, window.innerHeight - box.bottom) - 24}px`);
-    if (!bubble.open) bubble.showModal();
+    if (!bubble.open) {
+      // Focus moves on showModal. Start in view so the browser doesn't scroll to the page origin.
+      bubble.style.top = `${window.scrollY}px`;
+      bubble.showModal();
+    }
   } else if (!bubble.matches(":popover-open")) bubble.showPopover();
   const { offsetWidth: width, offsetHeight: height } = bubble;
   const page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right); // the room kept for a scrollbar is not in the first

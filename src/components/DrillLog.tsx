@@ -16,7 +16,9 @@ import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
-import { how, still } from "./slide";
+import Bubble from "./Bubble";
+import { OURS } from "./pretend-state";
+import { how, slide, still } from "./slide";
 import Steady from "./Steady";
 import Tip, { type Told } from "./Tip";
 
@@ -60,9 +62,11 @@ function told(r: DrillRecord): Told {
 // A drill as a picture: the how manyth of its backup it was, on the colour of how it ended, with the sign of that in the corner.
 const Drilled = ({ r, nth, inside }: { r: DrillRecord; nth: number; inside?: boolean }) => <Tip {...told(r)} pin inside={inside} className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
 
+type Source = { revision?: string; error?: string };
+
 // Every drill on the PCs that are shown, read anew when one begins or ends.
 function useRecords(list: PcView[], jobs: JobView[]) {
-  const [all, setAll] = useState<{ records: Rec[]; waits: string[]; left: Left[] } | null>(null);
+  const [all, setAll] = useState<{ key: string; sources: Map<string, Source>; records: Rec[]; waits: string[]; left: Left[] } | null>(null);
   const [asked, again] = useState(0);
   const key = `${list.map((p) => `${p.id} ${p.online}`).join()} ${jobs.map((j) => `${j.id} ${j.drilled?.at ?? ""} ${!!j.drilling}`).join()}`;
   const now = useRef(list);
@@ -72,17 +76,20 @@ function useRecords(list: PcView[], jobs: JobView[]) {
     void Promise.all(now.current.map(async ({ id, online }) => {
       const records: Rec[] = [];
       let rest: Left[] = [];
+      const source: Source = {};
       try {
-        if (!online) throw new Error();
+        if (!online) throw new Error("연결 끊김");
         for (;;) {
-          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[] }>(at(id, `/api/drills?from=${records.length}`));
+          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[]; revision?: string }>(at(id, `/api/drills?from=${records.length}&tests=1`));
+          if ((records.length && source.revision !== some.revision) || (some.more && !some.records.length)) throw new Error("삭제 대상 확인 불가");
+          source.revision = some.revision;
           records.push(...some.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id })));
           rest = some.left ?? rest;
-          if (!some.more || !some.records.length || left) return { records, waits: some.waits, left: rest };
+          if (!some.more || left) return { id, source, records, waits: some.waits, left: rest };
         }
-      } catch { return { records, waits: [], left: rest }; }
+      } catch (e) { return { id, source: { error: (e as Error).message || "삭제 대상 확인 불가" }, records, waits: [], left: rest }; }
     })).then((parts) => {
-      if (!left) setAll({ records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left) });
+      if (!left) setAll({ key, sources: new Map(parts.map((p) => [p.id, p.source])), records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left) });
     });
     return () => { left = true; };
   }, [key, asked]);
@@ -93,7 +100,11 @@ function useRecords(list: PcView[], jobs: JobView[]) {
     const timer = setInterval(() => again((i) => i + 1), 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  return { ...(all ?? { records: [], waits: [], left: [] }), loaded: !!all, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
+  const discard = (ids: Set<string>) => {
+    setAll((old) => old && { ...old, key: "", records: old.records.filter((r) => !ids.has(r.id)) });
+    again((i) => i + 1);
+  };
+  return { ...(all ?? { records: [] as Rec[], waits: [] as string[], left: [] as Left[], sources: new Map<string, Source>() }), loaded: !!all, current: all?.key === key, discard, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
 }
 
 const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drilling"] }) => {
@@ -370,9 +381,68 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
   );
 }
 
+// Confirm the complete filtered set, including the pages not yet drawn.
+function ClearTests({ list, found, card, result, sources, loaded, rows, done }: {
+  list: PcView[]; found: Rec[]; card: string; result: Result | ""; sources: Map<string, Source>; loaded: boolean;
+  rows: React.RefObject<HTMLOListElement | null>; done: (removed: Set<string>) => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [asked, setAsked] = useState<{ key: string; count: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const counts = new Map<string, number>();
+  for (const r of found) counts.set(r.pc, (counts.get(r.pc) ?? 0) + 1);
+  const plan = list.map(({ id, name, online }) => {
+    const source = sources.get(id);
+    const reason = !online ? "연결 끊김" : id.startsWith(OURS) ? "가상 PC에서는 안 됨" : source?.error || (!source?.revision && "프로그램 버전업 필요");
+    return { id, name, reason, body: { card, result, revision: source?.revision, count: counts.get(id) ?? 0 } };
+  });
+  const unavailable = plan.find((p) => p.reason);
+  const key = JSON.stringify(plan);
+  const reason = busy ? "삭제 중" : !may("delete") ? "삭제 권한 없음" : !loaded ? "불러오는 중"
+    : unavailable ? `${unavailable.name}\n${unavailable.reason}` : !found.length ? "테스트 기록 없음"
+    : (plan.reduce((sum, p) => sum + p.body.count, 0) !== found.length || (asked && asked.key !== key)) && "삭제 대상 확인 불가";
+  const close = () => { if (!busy) setAsked(null); };
+  const clear = async () => {
+    if (reason || !asked) return;
+    setBusy(true);
+    const removed = new Set<string>();
+    let failure = "";
+    for (const { id, name, body } of plan) {
+      if (!body.count) continue;
+      try {
+        const answer = await ask<{ gone: number }>(at(id, "/api/drills"), "DELETE", body);
+        if (answer?.gone !== body.count) throw new Error("삭제 대상 확인 불가");
+        removed.add(id);
+      } catch (e) {
+        failure = `${name}\n${(e as Error).message || "기록 삭제 실패"}`;
+        break;
+      }
+    }
+    const finish = () => {
+      setBusy(false);
+      setAsked(null);
+      done(new Set(found.filter((r) => removed.has(r.pc)).map((r) => r.id)));
+      if (failure && button.current) explain(button.current, failure);
+    };
+    if (!failure && rows.current) slide(rows.current, false, finish);
+    else finish();
+  };
+  return <>
+    <button type="button" ref={button} aria-haspopup="dialog" aria-expanded={!!asked} {...block(reason, busy)} onClick={() => setAsked({ key, count: found.length })}><Sign of="remove" />테스트 기록 삭제</button>
+    {asked && <Bubble frame={button} at="" confirm="테스트 기록 삭제" onClose={close}>
+      <div className={styles.confirm}>
+        <strong>{`${n(asked.count)}개 삭제?`}</strong>
+        <button type="button" {...block(busy && "삭제 중", busy)} onClick={close}>취소</button>
+        <button type="button" {...block(reason, busy)} onClick={clear}>{busy ? "삭제 중" : "확인"}</button>
+      </div>
+    </Bubble>}
+  </>;
+}
+
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
 export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: string; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
-  const { records, waits, left, loaded, again } = useRecords(list, jobs);
+  const { records, waits, left, loaded, again, current, sources, discard } = useRecords(list, jobs);
+  const history = useRef<HTMLOListElement>(null);
   const [result, setResult] = useState<Result | "">("");
   const [of, setOf] = useState("");
   const [open, setOpen] = useState<string[]>([]);
@@ -414,7 +484,9 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
     ...jobs.filter((j) => byJob.has(j.id)).map((j) => [j.id, { id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) }] as const),
     ...records.filter((r) => !known.has(r.job)).map((r) => [r.job, { id: r.job, name: nameFor(r), pc: r.pc, pcName: pcOf?.(r) }] as const),
   ]).values()];
-  const chosen = choices.some(({ id }) => id === of) ? of : "";
+  const choice = choices.find(({ id }) => id === of);
+  const chosen = choice?.id ?? "";
+  const scope = choice ? list.filter((p) => p.id === (choice.pc ?? "")) : list;
   const found = records.filter((r) => (!result || r.result === result) && (!chosen || r.job === chosen));
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
@@ -475,11 +547,11 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         <div><dt>테스트 횟수</dt><dd><b>{loaded ? n(records.length) : NONE}</b><small>{records.length ? `마지막: ${day(records[0].at)}` : NONE}</small></dd></div>
         {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt><i aria-hidden="true" />{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
-      {found.length > 0 && <div className={styles.list}>
-        <h3>테스트 기록</h3>
-        <ol>{found.slice(0, rows).map((r) => <Row key={r.id} r={r} nth={nth.get(r.id) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
+      <div className={styles.list}>
+        <h3>테스트 기록<ClearTests list={scope} found={found} card={chosen} result={result} sources={sources} loaded={current} rows={history} done={discard} /></h3>
+        <ol ref={history}>{found.slice(0, rows).map((r) => <Row key={r.id} r={r} nth={nth.get(r.id) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
-      </div>}
+      </div>
     </section>
   );
 }

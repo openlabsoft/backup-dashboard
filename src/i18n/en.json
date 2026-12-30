@@ -1,4 +1,7 @@
 {
+ "{0}개 삭제?": "Delete {0}?",
+ "테스트 기록 삭제": "Delete test records",
+ "테스트 기록 {0}개 삭제됨": "Test records deleted: {0}",
  "테스트 기록 없음": "No test history",
  "{0}단계 {1}": "Step {0} {1}",
  "이전 기간 기록 없음": "No records for the previous period",

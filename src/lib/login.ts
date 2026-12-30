@@ -85,7 +85,7 @@ export function needs(method: string, url: string): Level {
   if (/^\/api\/jobs\/([^/]+\/download$|download\/)/.test(url)) return "admin"; // all that is in the backup, passwords of a server too
   if (/^\/api\/jobs\/depot-/.test(url)) return "admin"; // a store that all backups can use, see depots.ts
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
-  if (/^\/api\/drills(\/|$)/.test(url)) return look ? "view" : "edit";
+  if (/^\/api\/drills(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/disks(\/|$)/.test(url)) return look ? "view" : "delete";
   if (/^\/api\/check(\/|$)/.test(url) || /^\/api\/depots\/[^/]+\/open$/.test(url)) return "edit";
   if (/^\/api\/ship\/(copy|stop|offer|accept|names|read|close|list|write|finish|step|abort)$/.test(url)) return "edit"; // backup files between PCs, see ship.ts

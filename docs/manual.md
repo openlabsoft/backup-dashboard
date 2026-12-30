@@ -152,7 +152,8 @@
 - **No test:** synced backups, backups with blanks in their settings, backups without a backup file
 - **Test with several locations:** one location at a time, first the one that was not checked for the longest
 - **Regular tests:** for each backup the last 8 results, the date each location was last checked, the interval and the next test. Switched on and off in the settings of the backup
-- **Test records:** success rate from passed and failed tests, number of tests by result, and a list by day. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
+- **Delete test records** removes all matching completed entries for the selected PCs, card and result, including entries beyond the current page. The log tab keeps its records.
+- **Test records:** success rate from passed and failed tests, number of tests by result, and a newest-first list. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
 - **How long test records are kept:** no time limit. They stay when the backup is deleted
 - **Tests of other PCs:** records and **Test now** on the managing PC. Both PCs need a version with this function
 - **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days. A disk that runs low says so across the top of its box, with how much more is needed

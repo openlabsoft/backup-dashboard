@@ -1,14 +1,20 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { drillNow, drillReady, leftDrills, removeDrill, stopDrillNow, waitingDrills } from "../lib/drill";
-import { drillPage } from "../lib/drill-log";
+import { clearTests, drillPage } from "../lib/drill-log";
 
-// The restore drills there were, and one right now. Looking needs the level "view", the rest "edit", see needs() in login.ts.
+// The restore drills there were, and one right now. Looking needs the level "view", deletion "delete", the rest "edit", see needs() in login.ts.
 @Controller("api/drills")
 export class DrillsController {
   @Get()
-  async look(@Query("from") from?: string) {
+  async look(@Query("from") from?: string, @Query("tests") tests?: string) {
     const at = Number(from ?? 0);
-    return { ...(await drillPage(Number.isSafeInteger(at) && at > 0 ? at : 0)), waits: waitingDrills(), ...(!at && { left: await leftDrills() }) };
+    return { ...(await drillPage(Number.isSafeInteger(at) && at > 0 ? at : 0, tests === "1")), waits: waitingDrills(), ...(!at && { left: await leftDrills() }) };
+  }
+
+  @Delete()
+  @HttpCode(200)
+  clear(@Body() body: Record<string, unknown>) {
+    return clearTests(body);
   }
 
   // What is there to drill with, and whether there is room for it. Nothing is changed.
