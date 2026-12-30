@@ -1,23 +1,49 @@
+import { useLayoutEffect, useRef } from "react";
 import { explain } from "./explain";
 
-// Inactive fields keep their values. The group receives clicks instead, including on labels.
+const locks = new WeakMap<HTMLElement, number>();
+
+// Lock only the fields. Buttons stay focusable, including in dynamically added sections.
 export default function Guard({ reason, children }: { reason?: string | false; children: React.ReactNode }) {
+  const group = useRef<HTMLDivElement>(null);
+  const locked = !!reason;
+  useLayoutEffect(() => {
+    const root = group.current;
+    if (!root || !locked) return;
+    const fields = new Set<HTMLElement>();
+    const lock = () => {
+      for (const field of root.querySelectorAll<HTMLElement>("input, select, textarea")) {
+        if (fields.has(field) || (field.inert && !locks.has(field))) continue;
+        fields.add(field);
+        locks.set(field, (locks.get(field) ?? 0) + 1);
+        field.inert = true;
+      }
+    };
+    lock();
+    const observer = new MutationObserver(lock);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      for (const field of fields) {
+        const remaining = locks.get(field)! - 1;
+        if (remaining) locks.set(field, remaining);
+        else {
+          locks.delete(field);
+          field.inert = false;
+        }
+      }
+    };
+  }, [locked]);
   return (
-    <div style={reason ? { display: "grid", gap: "inherit", minWidth: 0 } : { display: "contents" }}
-      role={reason ? "button" : undefined} tabIndex={reason ? 0 : undefined} aria-label={reason || undefined}
+    <div ref={group} style={{ display: "contents" }} data-guard={reason || undefined}
       onClickCapture={(e) => {
         if (!reason) return;
         e.preventDefault();
         e.stopPropagation();
-        explain(e.currentTarget, reason, e);
-      }}
-      onKeyDown={(e) => {
-        if (reason && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          explain(e.currentTarget, reason);
-        }
+        const target = e.target as HTMLElement;
+        explain(target.closest<HTMLElement>("button, label") ?? target, reason);
       }}>
-      <div style={{ display: "contents" }} inert={!!reason}>{children}</div>
+      {children}
     </div>
   );
 }

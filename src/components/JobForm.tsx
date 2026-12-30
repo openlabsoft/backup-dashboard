@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { TYPE_NAME } from "./kinds";
@@ -118,7 +119,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>
           <span className={styles.later} role="status">{later ? "다음 백업부터 적용" : ""}</span>
-          <button type="submit" className={styles.primary} disabled={saving}>저장</button>
+          <button type="submit" className={styles.primary} {...block(saving && "저장하는 중")}>저장</button>
           <button type="button" className={styles.quiet} onClick={onClose}>취소</button>
         </div>
       </form>

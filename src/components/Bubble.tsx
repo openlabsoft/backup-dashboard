@@ -15,7 +15,8 @@ export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at
   const under = !over || (below && room);
   bubble.toggleAttribute("data-under", under);
   bubble.style.left = `${left + window.scrollX}px`;
-  bubble.style.top = `${(under ? box.bottom + 14 : box.top - height - 14) + window.scrollY}px`;
+  const top = under ? box.bottom + 14 : box.top - height - 14;
+  bubble.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8)) + window.scrollY}px`;
   bubble.style.setProperty("--tail", `${Math.max(18, Math.min(middle - left, width - 18))}px`);
 }
 
@@ -53,6 +54,13 @@ export default function Bubble({ frame, below, onClose, children }: { frame: Ref
   return <div ref={bubble} className={styles.bubble} popover="manual" role="status">{children}</div>;
 }
 
+const speech = `${styles.bubble} ${styles.says}`;
+
+export function announce(note: HTMLElement, at: HTMLElement) {
+  note.className = speech;
+  settle(note, at);
+}
+
 // Something small says a line by itself. `away`: it fades. It is only there to be seen: it takes no clicks and is not read out.
 export function Says({ frame, at, away, children }: { frame: RefObject<HTMLElement | null>; at: string; away?: boolean; children: React.ReactNode }) {
   const bubble = useRef<HTMLDivElement>(null);
@@ -63,5 +71,5 @@ export function Says({ frame, at, away, children }: { frame: RefObject<HTMLEleme
     window.addEventListener("resize", follow);
     return () => { document.removeEventListener("scroll", follow, true); window.removeEventListener("resize", follow); };
   }, [frame, at]);
-  return <div ref={bubble} className={`${styles.bubble} ${styles.says}`} data-away={away || undefined} popover="manual" aria-hidden="true">{children}</div>;
+  return <div ref={bubble} className={speech} data-away={away || undefined} popover="manual" aria-hidden="true">{children}</div>;
 }

@@ -1,3 +1,4 @@
+import { block } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { placesOf } from "@/lib/places";
@@ -60,7 +61,7 @@ export function About({ job, pc }: { job: JobView; pc?: string }) {
         {backupFacts(job).map(([key, value]) => <div key={key} className={styles.pair}><dt>{key}</dt><dd>{value}</dd></div>)}
       </dl>
       <footer>
-        {job.cancel && may("edit") && <button type="button" disabled={job.cancel === "going"} onClick={() => { setSaid(""); ask(`/api/jobs/${job.id}/cancel`, "POST").catch((e: Error) => setSaid(e.message)); }}><Sign of="stop" />{job.cancel === "going" ? "취소 중" : "취소"}</button>}
+        {job.cancel && may("edit") && <button type="button" {...block(job.cancel === "going" && "취소 중")} onClick={() => { setSaid(""); ask(`/api/jobs/${job.id}/cancel`, "POST").catch((e: Error) => setSaid(e.message)); }}><Sign of="stop" />{job.cancel === "going" ? "취소 중" : "취소"}</button>}
         {said && <span>{said}</span>}
       </footer>
     </div>

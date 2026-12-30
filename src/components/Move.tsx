@@ -1,4 +1,4 @@
-import { missing } from "./explain";
+import { block, missing } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import { type Place, titleOf } from "@/lib/places";
 import type { JobView } from "@/lib/types";
@@ -51,7 +51,7 @@ export default function Move({ job, place, onClose }: { job: JobView; place: Pla
           {HOW.map(([id, name]) => <label key={id}><input type="radio" name="how" checked={how === id} onChange={() => setHow(id)} /><b>{name}</b></label>)}
         </fieldset>
         <Going job={job} kind="move" said={said} />
-        <div className={styles.actions}><button className={styles.primary} disabled={busy || under}>변경</button></div>
+        <div className={styles.actions}><button className={styles.primary} {...block((busy || under) && "이동 중")}>변경</button></div>
       </form>
     </Popup>
   );

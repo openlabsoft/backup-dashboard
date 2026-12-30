@@ -60,7 +60,7 @@ export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: 
   const stop = () => { ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSaid(e.message)); };
   const now = under && job.copying && !job.copying.ended ? job.copying : undefined, share = now?.share ?? 0;
   const text = said || (under ? (now?.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? (way ? no(way) : ""));
-  const button = (one: Way) => <button type="button" className={one === (way || "copy") ? base.primary : undefined} disabled={under} {...block(over?.good ? over.text || "완료" : no(one) || (!store && (free.length ? "저장소 선택" : "놓을 수 있는 저장소 없음")))} title={no(one) || undefined} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
+  const button = (one: Way) => <button type="button" className={one === (way || "copy") ? base.primary : undefined} {...block(under ? "진행 중" : over?.good ? over.text || "완료" : no(one) || (!store && (free.length ? "저장소 선택" : "놓을 수 있는 저장소 없음")))} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
   return (
     <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>

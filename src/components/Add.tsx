@@ -55,7 +55,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
                 <h3><i>1</i>백업할 PC</h3>
                 <div>{pcs.map((p) => <button key={p.id} type="button" className={look.half} aria-pressed={p === on} {...block(!p.online && "연결 끊김")} onClick={() => setPc(p.id)}><Sign of="pc" /><b title={p.name}>{p.name}</b>{!p.id && <small>(이 PC)</small>}<State online={p.online} /></button>)}</div>
               </section>
-              <section aria-label="백업 종류" data-off={!on || undefined}>
+              <section aria-label="백업 종류">
                 <h3><i>2</i>백업 종류{search}</h3>
                 {kinds}
               </section>

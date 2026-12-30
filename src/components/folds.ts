@@ -38,6 +38,6 @@ export function useUnfold(box: RefObject<HTMLElement | null>, onShow: () => void
 // Whether a field is in use, though it may be in a box that is folded: see Part.tsx.
 const ofPart = (at: HTMLElement) => at.parentElement?.hasAttribute("data-shut") || (at.parentElement?.hasAttribute("data-open") && at.parentElement.parentElement?.hasAttribute("data-shut"));
 export function inUse(field: HTMLElement) {
-  for (let at: HTMLElement | null = field; at && at.tagName !== "FORM"; at = at.parentElement) if ((at.hidden || at.inert) && !ofPart(at)) return false;
+  for (let at: HTMLElement | null = field; at && at.tagName !== "FORM"; at = at.parentElement) if ((at.hidden || at.inert || at.hasAttribute("data-guard")) && !ofPart(at)) return false;
   return true;
 }

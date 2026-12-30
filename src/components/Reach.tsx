@@ -1,4 +1,4 @@
-import { explain } from "./explain";
+import { invalid, block, explain } from "./explain";
 import { useEffect, useState } from "react";
 import type { ReachView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -60,13 +60,13 @@ export default function Reach() {
       {may("admin") && <Others />}
       <div className={styles.group}>
         <div className={styles.heading}><h3>{me.name}</h3><button type="button" onClick={leave}>로그아웃</button></div>
-        <form onSubmit={save}>
+        <form onInvalidCapture={invalid} onSubmit={save}>
           <div className={styles.across}>
           <label>지금 비밀번호<input name="now" type="password" autoComplete="current-password" required /></label>
           <label>새 비밀번호<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
           <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>
           </div>
-          <div className={styles.actions}><button disabled={busy}>비밀번호 바꾸기</button></div>
+          <div className={styles.actions}><button {...block(busy && "진행 중")}>비밀번호 바꾸기</button></div>
         </form>
         <Told said={said} />
       </div>

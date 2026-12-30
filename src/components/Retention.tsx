@@ -31,11 +31,11 @@ export function Count({ value, name, disabled, onChange, validateOnSubmit = fals
   const max = limit ?? (validateOnSubmit ? Number.MAX_SAFE_INTEGER : MOST);
   const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(max, next))));
   return (
-    <span className={styles.count} data-off={disabled || undefined}>
-      <button type="button" aria-label="하나 적게" disabled={disabled} onClick={() => to(now - 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+    <span className={styles.count}>
+      <button type="button" aria-label="하나 적게" {...block(disabled ? "진행 중" : now === 1 && "1 이상의 정수")} onClick={() => to(now - 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>
       <input type="text" inputMode="numeric" maxLength={validateOnSubmit ? undefined : 3} aria-label={name} aria-invalid={error ? true : undefined} aria-describedby={error} value={value} disabled={disabled} onFocus={(e) => e.target.select()} onChange={(e) => onChange(validateOnSubmit ? e.target.value : e.target.value.replace(/\D/g, ""))} onBlur={validateOnSubmit ? undefined : () => to(now)}
         onKeyDown={(e) => { const step = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0; if (step) { e.preventDefault(); to(now + step); } }} />
-      <button type="button" aria-label="하나 많게" disabled={disabled} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+      <button type="button" aria-label="하나 많게" {...block(disabled ? "진행 중" : now === max && `최대 ${max}개`)} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
     </span>
   );
 }
@@ -132,9 +132,9 @@ function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, agai
       <p className={look.what}>카드마다 최신{count}개만 남기기</p>
       <p className={look.sum} role="status">{done || said ? <b>{done || said}</b> : loaded ? <><b>{`${n(sum.files)}개`}</b>{sum.size !== null && ` · ${bytes(sum.size)}`}</> : NONE}</p>
       <div className={look.acts}>{asks ? <>
-        <button type="button" disabled={step === "goes"} onClick={() => setAsked(null)}>취소</button>
-        <button type="button" className={base.primary} disabled={step === "goes" || busy} {...block(lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-      </> : <button type="button" className={look.drop} disabled={busy || !!step} {...block(lacks && "삭제 권한 없음")} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
+        <button type="button" {...block(step === "goes" && "진행 중")} onClick={() => setAsked(null)}>취소</button>
+        <button type="button" className={base.primary} {...block(step === "goes" || busy ? "진행 중" : lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={look.drop} {...block(busy || !!step ? "진행 중" : lacks && "삭제 권한 없음")} onClick={() => void press()}>삭제</button>}</div>
     </div>
   );
 }

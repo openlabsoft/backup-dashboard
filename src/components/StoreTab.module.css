@@ -1,7 +1,6 @@
 /* The stores that all backups can use: the same frame and fields as in the settings of a card. Every line that is filled later has its place from the start. */
 .all { display: grid; gap: var(--apart); margin-bottom: var(--apart); }
 .all .pc { margin-top: 0; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); box-shadow: var(--lift); }
-.pc[data-away] { opacity: 0.55; }
 /* The title of a list is only text on the page; the title lines of its stores are tinted. So neither looks like the other, nor like the bar of the PC. */
 .side + hr { margin-block: 18px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; margin-top: 18px; }

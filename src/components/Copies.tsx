@@ -60,7 +60,7 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
       <div>
         <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
         <select aria-label="복사 저장소" value={to} disabled={under} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
-        <button type="button" className={styles.primary} disabled={under} {...block(!names.length ? "복사할 백업 파일 선택 필요" : !to && (stores ? "등록한 복사 저장소 없음" : "불러오는 중"))} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
+        <button type="button" className={styles.primary} {...block(under ? "복사 중" : !names.length ? "복사할 백업 파일 선택 필요" : !to && (stores ? "등록한 복사 저장소 없음" : "불러오는 중"))} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
       </div>
       <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : "\u00a0"}</p>
       <Going job={job} kind="copy" said={said} />
@@ -109,7 +109,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
           ))}
         </div>
         <Going job={job} kind="copy" said={said} />
-        <div className={styles.actions}><button type="button" className={styles.primary} disabled={under} {...block(!names.length && "복사할 백업 파일 선택 필요")} onClick={() => void go()}>{`복사 (${names.length})`}</button></div>
+        <div className={styles.actions}><button type="button" className={styles.primary} {...block(under ? "복사 중" : !names.length && "복사할 백업 파일 선택 필요")} onClick={() => void go()}>{`복사 (${names.length})`}</button></div>
       </div>
     </Popup>
   );

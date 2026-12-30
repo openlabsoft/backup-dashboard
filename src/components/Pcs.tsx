@@ -142,7 +142,7 @@ function Firewall() {
     <div className={look.wall}>
       <p>{`방화벽 포트 ${port}`}</p>
       <b className={known ? (is.open ? styles.ok : styles.failed) : undefined}>{known ? (is.open ? "열려 있음" : "닫혀 있음") : "\u00a0"}</b>
-      {me.system === "windows" && <button type="button" disabled={busy} {...block(!me.here ? "대시보드가 켜진 PC의 화면에서만 가능" : !known ? "확인 불가" : !!is.open && "열려 있음")} title={me.here ? undefined : "대시보드가 켜진 PC의 화면에서만 가능"} onClick={open}>포트 열기</button>}
+      {me.system === "windows" && <button type="button" {...block(busy ? "진행 중" : !me.here ? "대시보드가 켜진 PC의 화면에서만 가능" : !known ? "확인 불가" : !!is.open && "열려 있음")} onClick={open}>포트 열기</button>}
       {(busy || wrong) && <p className={busy ? styles.soft : styles.failed} role="status">{busy ? "윈도우 허용 창에서 \"예\" 대기 중" : wrong}</p>}
     </div>
   );
@@ -176,7 +176,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
   const take = () => !typed.trim() ? missing(connection.current) : run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
   const drop = (url: string, at: "list" | "take") => void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; });
   const note = (at: string) => <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.at === at ? said.text : "\u00a0"}</p>;
-  const cut = (url: string, at: "list" | "take") => <button type="button" className={styles.quiet} disabled={busy} onClick={() => drop(url, at)}>연결 끊기</button>;
+  const cut = (url: string, at: "list" | "take") => <button type="button" className={styles.quiet} {...block(busy && "진행 중")} onClick={() => drop(url, at)}>연결 끊기</button>;
   return (
     <>
       <button type="button" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="pc" />여러 PC 관리</button>
@@ -186,7 +186,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
           <div className={styles.group}>
             <h3>본부 · 다른 PC 관리</h3>
             <Firewall />
-            <div className={look.act}><button type="button" className={styles.primary} disabled={busy} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
+            <div className={look.act}><button type="button" className={styles.primary} {...block(busy && "진행 중")} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
             {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
             <section className={look.linked} aria-label="연결된 PC">
               <h4><Sign of="link" />연결된 PC<span>{others.length ? `${others.length}대` : "\u00a0"}</span></h4>
@@ -196,7 +196,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
           </div>
           <div className={styles.group}>
             <h3>일꾼 · 본부 연결</h3>
-            <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} disabled={busy} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
+            <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} {...block(busy && "진행 중")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
             {note("take")}
             <section className={look.linked} aria-label="연결된 본부">
               <h4><Sign of="link" />연결된 본부<span>{pcs.bosses.length ? `${pcs.bosses.length}대` : "\u00a0"}</span></h4>

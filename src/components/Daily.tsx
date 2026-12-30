@@ -115,7 +115,7 @@ function Look({ day, ways, onClose }: { day: string; ways: string[]; onClose: ()
       <div className={styles.look} aria-busy={!words}>
         <section><h3>카카오톡</h3><pre data-keep>{words?.short ?? NONE}</pre></section>
         <section><h3>메일, 슬랙, 디스코드, 텔레그램, 팀즈, 웹훅</h3><pre data-keep>{words?.long ?? NONE}</pre></section>
-        <footer><p className={said?.good ? shared.ok : shared.failed} role="status">{said?.text ?? NONE}</p><span>{ways.length ? ways.join(", ") : NONE}</span><button type="button" className={shared.primary} disabled={busy} {...block(!ways.length ? "받을 곳 없음" : !words && "불러오는 중")} title={ways.length ? undefined : "받을 곳 없음"} onClick={() => void send()}><Steady of={["지금 보내기", "보내는 중"]} now={busy ? "보내는 중" : "지금 보내기"} /></button></footer>
+        <footer><p className={said?.good ? shared.ok : shared.failed} role="status">{said?.text ?? NONE}</p><span>{ways.length ? ways.join(", ") : NONE}</span><button type="button" className={shared.primary} {...block(busy ? "보내는 중" : !ways.length ? "받을 곳 없음" : !words && "불러오는 중")} onClick={() => void send()}><Steady of={["지금 보내기", "보내는 중"]} now={busy ? "보내는 중" : "지금 보내기"} /></button></footer>
       </div>
     </Popup>
   );

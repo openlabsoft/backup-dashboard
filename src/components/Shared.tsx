@@ -1,4 +1,4 @@
-import { explain, missing } from "./explain";
+import { block, explain, missing } from "./explain";
 import { useContext, useRef, useState } from "react";
 import { folderFor, storeSub } from "@/lib/places";
 import type { Job, JobView, RoomView, Store } from "@/lib/types";
@@ -85,12 +85,12 @@ export function Give({ job, called, what, onDone }: { job: Job; called: string; 
   const copy = "store" in what;
   return (
     <div className={look.give} ref={frame}>
-      <button type="button" disabled={busy} aria-expanded={name !== null} onClick={() => { setSaid(""); setName(name === null ? called : null); }}><Sign of="add" />{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</button>
+      <button type="button" {...block(busy && "진행 중")} aria-expanded={name !== null} onClick={() => { setSaid(""); setName(name === null ? called : null); }}><Sign of="add" />{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</button>
       {name !== null && <Bubble frame={frame} onClose={() => { if (!busy) setName(null); }}><div className={`${styles.sure} ${look.naming}`}>
         <b>{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</b>
         <label>저장소 이름<input ref={input} autoFocus value={name} maxLength={40} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => { setSaid(""); setName(e.target.value); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; e.preventDefault(); void go(); }} /></label>
         <p className={styles.failed} role="status">{said || "\u00a0"}</p>
-        <div><button type="button" disabled={busy} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} disabled={busy} onClick={() => void go()}>등록</button></div>
+        <div><button type="button" {...block(busy && "진행 중")} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} {...block(busy && "진행 중")} onClick={() => void go()}>등록</button></div>
       </div></Bubble>}
     </div>
   );

@@ -12,7 +12,7 @@ export default function Remove({ name, disabled, onRemove }: { name: string; dis
   useEffect(() => { if (asks) no.current?.focus(); }, [asks]);
   return (
     <div ref={frame} className={styles.away}>
-      <button type="button" className={styles.remove} {...block(disabled && "백업 중에는 삭제 불가")} title={disabled ? "백업 중에는 삭제 불가" : undefined} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="remove" />삭제</button>
+      <button type="button" className={styles.remove} {...block(disabled && "백업 중에는 삭제 불가")} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="remove" />삭제</button>
       {asks && (
         <Bubble frame={frame} onClose={() => setAsks(false)}>
           <div className={styles.sure}>

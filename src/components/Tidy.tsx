@@ -117,9 +117,9 @@ function Line({ by, list, jobs, parts, copies, busy, onBusy, onProblem, onDone }
       <p className={styles.what}>{by === "years" ? <>최근{count}년 것만 남기기</> : <>저장소별 최근{count}개만 남기기</>}</p>
       <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b>{now.size !== null && ` · ${bytes(now.size)}`}</> : NONE}</p>
       <div className={styles.acts}>{asks ? <>
-        <button type="button" disabled={step === "goes"} onClick={() => setAsks(null)}>취소</button>
-        <button type="button" className={base.primary} disabled={step === "goes" || busy} {...block(lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-      </> : <button type="button" className={styles.drop} disabled={off || !!step} {...block(lacks && "삭제 권한 없음")} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
+        <button type="button" {...block(step === "goes" && "진행 중")} onClick={() => setAsks(null)}>취소</button>
+        <button type="button" className={base.primary} {...block(step === "goes" || busy ? "진행 중" : lacks && "삭제 권한 없음")} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={styles.drop} {...block(off || !!step ? "진행 중" : lacks && "삭제 권한 없음")} onClick={() => void press()}>삭제</button>}</div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { block, explain, missing } from "./explain";
+import { invalid, block, explain, missing } from "./explain";
 import { useState } from "react";
 import { LANGUAGES } from "@/i18n/languages";
 import { DAILY_PARTS, type DailySettings } from "@/lib/daily";
@@ -80,7 +80,7 @@ function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
     }, "지우는 중");
   };
   return (
-    <form hidden={hidden} className={styles.group} aria-label={title} onSubmit={save} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "checkbox") { setChanged(true); setSaid(undefined); } }}>
+    <form onInvalidCapture={invalid} hidden={hidden} className={styles.group} aria-label={title} onSubmit={save} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "checkbox") { setChanged(true); setSaid(undefined); } }}>
       <div className={styles.heading}>
         <h3>{title}</h3>
         <label className={styles.toggle}>
@@ -90,12 +90,12 @@ function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
       </div>
       <div key={round} className={styles.fields}>{children}</div>
       <div className={styles.connect}>
-        <button type="submit" className={styles.primary} disabled={busy}>저장</button>
+        <button type="submit" className={styles.primary} {...block(busy && "진행 중")}>저장</button>
         {more}
-        <button type="button" disabled={busy} {...block((!saved || changed) && "저장 후 사용 가능")} title={changed ? "저장 후 사용 가능" : undefined} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
+        <button type="button" {...block(busy ? "진행 중" : (!saved || changed) && "저장 후 사용 가능")} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
         {saved && (sure
-          ? <><button type="button" className={styles.danger} disabled={busy} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
-          : <button type="button" className={styles.quiet} disabled={busy} onClick={() => setSure(true)}>설정 지우기</button>)}
+          ? <><button type="button" className={styles.danger} {...block(busy && "진행 중")} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
+          : <button type="button" className={styles.quiet} {...block(busy && "진행 중")} onClick={() => setSure(true)}>설정 지우기</button>)}
       </div>
       <p className={said?.good === false ? styles.failed : said?.good ? styles.ok : styles.soft} role="status">{said?.text ?? (changed ? "저장하지 않은 변경 있음" : "")}</p>
     </form>

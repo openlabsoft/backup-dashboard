@@ -126,8 +126,8 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
       <footer className={styles.ask} hidden={!sure}>
         <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
         <p>{many ? "모든 저장 위치에서 영구 삭제" : "되돌릴 수 없음"}</p>
-        <button type="button" disabled={sure === "goes"} onClick={() => setSure("")}>취소</button>
-        <button type="button" className={styles.danger} disabled={sure === "goes"} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
+        <button type="button" {...block(sure === "goes" && "삭제 중")} onClick={() => setSure("")}>취소</button>
+        <button type="button" className={styles.danger} {...block(sure === "goes" && "삭제 중")} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
       </footer>
       <footer hidden={!!sure}>
         {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>

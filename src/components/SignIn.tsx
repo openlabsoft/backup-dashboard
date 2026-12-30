@@ -1,3 +1,4 @@
+import { invalid, block } from "./explain";
 import { useEffect, useState } from "react";
 import { language } from "@/i18n";
 import styles from "./Backups.module.css";
@@ -59,13 +60,13 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
         <Title />
         {TELL[state] && <p className={styles.soft} role="status">{TELL[state]}</p>}
         {state !== "wait" && (
-          <form onSubmit={enter} key={state}>
+          <form onInvalidCapture={invalid} onSubmit={enter} key={state}>
             <label>아이디<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} required autoFocus /></label>
             <label>비밀번호<input name="password" type="password" autoComplete={makes ? "new-password" : "current-password"} minLength={makes ? 8 : undefined} required /></label>
             {makes && <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>}
             {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 자동 시작</label>}
             {said && <p className={styles.alert} role="alert">{said}</p>}
-            <button disabled={busy}>{busy ? "확인하는 중" : state === "first" ? "정하고 시작하기" : state === "join" ? "가입 신청" : "로그인"}</button>
+            <button {...block(busy && "확인 중")}>{busy ? "확인하는 중" : state === "first" ? "정하고 시작하기" : state === "join" ? "가입 신청" : "로그인"}</button>
           </form>
         )}
         {state === "out" && <button type="button" className={styles.quiet} onClick={() => go("join")}>회원 가입</button>}
