@@ -91,8 +91,10 @@ const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drillin
 const titled = (job: JobView, id?: string) => { const p = placesOf(job).find((one) => one.id === id); return p ? job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest) : ""; };
 const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 훈련 없음" : job.draft ? "설정에 빈칸이 있음" : !job.lastSuccess ? "백업 파일 없음" : "");
 
+const isShort = ({ exact, free, need }: DrillReady) => !!exact && free !== undefined && need !== undefined && free < need;
+
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
-function Stage({ jobs, job, pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
+function Stage({ jobs, job, begin, pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; begin: boolean; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
   const [file, setFile] = useState("");
   const [ready, setReady] = useState<DrillReady | null>(null);
   const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [said, setSaid] = useState("");
@@ -101,6 +103,7 @@ function Stage({ jobs, job, pcOf, records, waits, onPick, onNow, onStop, onTell 
   const live = job?.drilling, id = job?.id, pc = job?.pc, why = job ? cannot(job) : "";
   const done = before !== null && !live && !waits && records[0] && records[0].id !== before ? records[0] : undefined;
   const idle = !live && !waits && !done;
+  const begins = useRef(begin && idle); // "drill now" was pressed in the list: it goes on to the question by itself, once, as soon as the room is known
   const [, tick] = useState(0);
   useEffect(() => {
     if (!live) return;
@@ -110,17 +113,22 @@ function Stage({ jobs, job, pcOf, records, waits, onPick, onNow, onStop, onTell 
   useEffect(() => {
     if (!id || why || !idle) return;
     let left = false;
-    ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${new URLSearchParams({ at: file })}`)).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: e.message }); });
+    ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${new URLSearchParams({ at: file })}`)).then((r) => {
+      if (left) return;
+      setReady(r);
+      if (begins.current && !r.problem && !isShort(r)) setSure(true);
+      begins.current = false;
+    }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: e.message }); });
     return () => { left = true; };
   }, [id, pc, why, idle, file]);
   const known = idle ? ready : null, where = live?.where ?? done?.where ?? (job && ready?.place ? titled(job, ready.place) : "");
-  const lacks = !!known?.exact && known.free !== undefined && known.need !== undefined && known.free < known.need;
+  const lacks = !!known && isShort(known);
   const share = live ? Math.min(99, Math.floor(live.share * 100)) : 0;
   // eslint-disable-next-line react-hooks/purity -- a clock
   const gone = live?.at ? Date.now() - Date.parse(live.at) : 0;
   const left = live && live.share > 0.05 && live.share < 1 && gone > 5000 ? (gone / live.share) * (1 - live.share) : 0;
   const go = (what: () => Promise<void>) => { setSure(false); setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
-  const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
+  const change = (what: () => void) => { begins.current = false; setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || known?.problem || (lacks ? "훈련 폴더의 빈 용량이 모자람" : "");
   const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
   const press = () => { if (live || waits) go(onStop); else if (done) change(() => {}); else setSure(!sure); };
@@ -259,6 +267,7 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
   const byJob = useMemo(() => Map.groupBy(records, (r) => r.job), [records]);
   const can = jobs.filter((job) => job.method !== "sync");
   const [picked, setPicked] = useState("");
+  const [begun, setBegun] = useState({ id: "", n: 0 }); // the last one that was pressed in the list, and how many times that was done
   const [all, setAll] = useState(false);
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
@@ -277,13 +286,13 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
   const days = [...Map.groupBy(found.slice(0, rows), (r) => new Date(r.at).toDateString())];
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
-  const choose = (job: JobView) => { setPicked(job.id); top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+  const choose = (job: JobView) => { setPicked(job.id); if (!job.drilling && !waits.includes(job.id)) setBegun(({ n }) => ({ id: job.id, n: n + 1 })); top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   const tell = (id: string) => { setResult(""); setOf(""); setRows((most) => Math.max(most, records.findIndex((r) => r.id === id) + 1)); setOpen((ids) => (ids.includes(id) ? ids : [...ids, id])); setTimeout(() => document.getElementById(`drill-${id}`)?.scrollIntoView({ block: "center" }), 60); };
   const pick = (change: () => void) => { change(); setRows(ROWS); };
 
   return (
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
-      <div ref={top}><Stage key={stage?.id ?? ""} jobs={jobs} job={stage} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={setPicked} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
+      <div ref={top}><Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
 
       {lines.length > 0 && <><h2 className={styles.lower}>정기 훈련<small>{`최근 ${DOTS}번. 켜고 끄는 곳은 백업 설정`}</small></h2>
       <ul className={styles.regular}>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} onShow={() => onShow(job)} />)}
