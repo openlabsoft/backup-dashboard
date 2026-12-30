@@ -48,8 +48,6 @@ http://localhost:3011
 
 ![Backup Dashboard](docs/dashboard.png)
 
-![Kinds of backups](docs/kinds.png)
-
 ## Supported data and services
 
 ### Data to back up
