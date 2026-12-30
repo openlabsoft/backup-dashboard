@@ -6,7 +6,7 @@ const EDGE = 90, FAST = 22; // px from the edge of the window where the page goe
 export type Drag = { id: string; over: string }; // over: the store it is held above, or empty
 
 // `frame`: where the eggs are, each in something with data-lies. What takes one has data-store. `ghost`: what follows the pointer.
-export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<HTMLElement | null>, on: boolean, can: (id: string) => boolean, onDrop: (id: string, store: string) => void): Drag | null {
+export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<HTMLElement | null>, on: boolean, can: (id: string) => boolean, onDrop: (id: string, store: string, target: HTMLElement) => void): Drag | null {
   const [drag, setDrag] = useState<Drag | null>(null);
   const now = useRef({ can, onDrop });
   useEffect(() => { now.current = { can, onDrop }; });
@@ -21,8 +21,10 @@ export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<H
       let held = false, over = "", picture = 0;
       const look = () => {
         if (ghost.current) ghost.current.style.translate = `${at.x}px ${at.y}px`;
-        const next = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>("[data-store]")?.dataset.store ?? "";
+        const target = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>("[data-store]");
+        const next = target?.dataset.store ?? "";
         if (next !== over) setDrag({ id, over: over = next });
+        return target;
       };
       const follow = () => {
         const { innerHeight: height } = window, by = at.y < EDGE ? at.y - EDGE : at.y > height - EDGE ? at.y - height + EDGE : 0;
@@ -53,11 +55,10 @@ export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<H
           const quiet = (e: MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
           window.addEventListener("click", quiet, { capture: true, once: true });
           setTimeout(() => window.removeEventListener("click", quiet, true));
-          look();
         }
-        const store = over;
+        const target = held && look(), store = over;
         stop();
-        if (held && store) now.current.onDrop(id, store);
+        if (target && store) now.current.onDrop(id, store, target);
       };
       const key = (e: KeyboardEvent) => { if (e.key === "Escape" && held) { e.preventDefault(); e.stopPropagation(); stop(); } };
       const all = [["pointermove", move], ["pointerup", up], ["pointercancel", stop], ["blur", (e: Event) => { if (e.target === window) stop(); }], ["keydown", key]] as const;

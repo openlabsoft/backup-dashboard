@@ -31,14 +31,14 @@ export function place(card: HTMLElement, box?: DOMRect) {
 }
 
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
-export default function Bubble({ frame, below, onClose, children }: { frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+export default function Bubble({ frame, at = PRESSED, below, onClose, children }: { frame: RefObject<HTMLElement | null>; at?: string; below?: boolean; onClose: () => void; children: React.ReactNode }) {
   const bubble = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
-  useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, PRESSED, below); });
+  useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, at, below); });
   useEffect(() => {
-    const follow = () => settle(bubble.current, frame.current, PRESSED, below);
-    const away = (e: PointerEvent) => { const to = e.target as Element; if (!bubble.current?.contains(to) && !(frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
+    const follow = () => settle(bubble.current, frame.current, at, below);
+    const away = (e: PointerEvent) => { const to = e.target as Element; if (!bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close.current(); } };
     window.addEventListener("resize", follow);
     document.addEventListener("scroll", follow, true);
@@ -50,7 +50,7 @@ export default function Bubble({ frame, below, onClose, children }: { frame: Ref
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [frame, below]);
+  }, [frame, at, below]);
   return <div ref={bubble} className={styles.bubble} popover="manual" role="status">{children}</div>;
 }
 

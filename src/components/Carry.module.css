@@ -1,5 +1,8 @@
 /* Copying or moving one backup file. Every line that is filled later has its place from the start. */
 .carry { display: grid; gap: 14px; }
+.quick { width: min(228px, calc(100vw - 64px)); }
+.quick.quick footer button { justify-content: center; flex: 1; min-width: 0; padding-inline: 6px; }
+.quick.quick footer p { flex: 2; margin: 0; color: var(--ink); }
 .which { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .which svg { grid-row: 1 / 3; }
 .which b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

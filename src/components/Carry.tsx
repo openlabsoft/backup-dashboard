@@ -4,6 +4,7 @@ import type { Copying, JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
 import styles from "./Carry.module.css";
+import Bubble from "./Bubble";
 import { Depots, isCopy, StorePcs, whereIs } from "./depots";
 import shell from "./Eggs.module.css";
 import { Tiny } from "./Egg";
@@ -28,7 +29,8 @@ export const holds = (egg: Egg, job: JobView) => (!may("edit") ? "권한 없음"
 
 // `way`: what was pressed; without it an egg was put on a store, and both can be done from here.
 // `there`: the PC of that store. `cannot`: why nothing goes from one PC to a store of another, or into a cloud.
-export default function Carry({ egg, live, pc, way, to: put, there = "", onDone, onClose }: { egg: Egg; live?: JobView; pc?: string; way: Way | ""; to?: string; there?: string; onDone: () => void; onClose: () => void }) {
+export default function Carry({ egg, live, pc, way, to: put, there = "", anchor, onDone, onClose }: { anchor?: HTMLElement; egg: Egg; live?: JobView; pc?: string; way: Way | ""; to?: string; there?: string; onDone: () => void; onClose: () => void }) {
+  const frame = useRef(anchor ?? null);
   const list = useContext(StorePcs);
   const cannot = (pc: PcView, from: string, cloud: boolean) => {
     if (!pc.online) return "연결 끊김";
@@ -47,7 +49,9 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", onDone,
       off: here.has(`${p.id} ${d.id}`) ? "이미 있음" : egg.spots.map((s) => cannot(p, s.pc, !!d.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || d.lacks, fresh: p.id === home && egg.spots.some((s) => s.pc === home && !s.file.guest) && !d.drive && !job.stores?.some((s) => s.depot?.id === d.id) }))),
     ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, pc: home, depot: "", drive: undefined, title: s.name || `복사 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: egg.spots.some((one) => one.id.startsWith(`store ${s.id} `)) ? "이미 있음" : "", fresh: false }])),
   ];
-  const free = stores.filter((s) => !s.off), store = stores.find((s) => s.id === picked && !s.off) ?? (free.length === 1 ? free[0] : undefined);
+  // A dropped file must never fall back to another store if its destination changes.
+  const free = stores.filter((s) => !s.off);
+  const store = anchor ? stores.find((s) => s.pc === there && s.depot === put) : free.find((s) => s.id === picked) ?? (free.length === 1 ? free[0] : undefined);
   const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = may("delete") ? sources.filter((s) => !stays(s, true)) : []; // able: what can go from where it is
   // Rather one that is on the PC of the store already.
   const from = (one: Way) => (one === "copy" ? sources.find((s) => s.pc === store?.pc) ?? sources[0] : able.find((s) => s.id === place) ?? able[0]);
@@ -56,6 +60,13 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", onDone,
     const spot = from(one);
     if (!spot) return sources.length ? stays(sources[0], true) : "백업 파일 없음";
     const target = store && list.find((p) => p.id === store.pc);
+    if (anchor) {
+      if (!target?.online) return "연결 끊김";
+      if (!store || !anchor.isConnected) return "조회 불가";
+      if (store.off) return store.off;
+      const freeBytes = all[there]?.find((d) => d.id === put)?.room?.free;
+      if (freeBytes != null && spot.file.bytes !== null && spot.file.bytes > freeBytes) return "용량 부족";
+    }
     if (target && store) {
       if (!store.depot && (spot.pc !== store.pc || spot.file.guest)) return "공용 저장소 선택";
       return holds(egg, job) || cannot(target, spot.pc, !!store.drive || !!spot.file.guest);
@@ -106,6 +117,21 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", onDone,
   const stop = () => { (sent ? ask("/api/ship/stop", "POST", { id: job.id }) : ask(`/api/jobs/${job.id}/copies/stop`, "POST")).catch((e: Error) => setSaid(e.message)); };
   const now = under && going && !going.ended ? going : undefined, share = now?.share ?? 0;
   const text = said || (under ? (now?.away ? "다시 연결 대기 중" : !now || now.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? "");
+  const progress = <p role="status" data-good={(!said && (under || over?.good)) || undefined}>{text || "\u00a0"}<i data-on={under || undefined}><u style={{ width: `${share * 100}%` }} /></i></p>;
+  const cancel = <button type="button" {...buttonState(sent?.starting && "진행 중", "busy")} onClick={under ? stop : onClose}><Steady of={["취소", "닫기"]} now={over ? "닫기" : "취소"} /></button>;
+  if (anchor) {
+    const action = (one: Way) => {
+      const reason = no(one);
+      return <button type="button" className={reason ? shell.unavailable : one === "copy" ? base.primary : undefined} {...buttonState(reason, reason === BACKING_UP ? "busy" : "unavailable")} onClick={(e) => void go(one, e.currentTarget)}>{one === "copy" ? "복사" : "이동"}</button>;
+    };
+    return (
+      <Bubble frame={frame} at="" onClose={onClose}>
+        <div className={`${styles.carry} ${styles.quick}`}>
+          <footer>{under || over ? progress : <>{action("copy")}{action("move")}</>}{cancel}</footer>
+        </div>
+      </Bubble>
+    );
+  }
   const button = (one: Way) => {
     const reason = over?.good ? "완료" : no(one) || (!store && (free.length ? "저장소 선택" : stores.find((s) => s.off === "프로그램 버전업 필요")?.off || "놓을 수 있는 저장소 없음"));
     return <button type="button" className={under || reason ? shell.unavailable : one === (way || "copy") ? base.primary : undefined} {...buttonState(under ? "진행 중" : reason, under || reason === BACKING_UP ? "busy" : "unavailable")} onClick={(e) => void go(one, e.currentTarget)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && (now?.kind ?? goes) === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
@@ -128,8 +154,8 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", onDone,
           </div>
         </fieldset>}
         <footer data-both={!way || undefined}>
-          <p role="status" data-good={(!said && (under || over?.good)) || undefined}>{text || "\u00a0"}<i data-on={under || undefined}><u style={{ width: `${share * 100}%` }} /></i></p>
-          <button type="button" {...buttonState(sent?.starting && "진행 중", "busy")} onClick={under ? stop : onClose}><Steady of={["취소", "닫기"]} now={over ? "닫기" : "취소"} /></button>
+          {progress}
+          {cancel}
           {!way && button("move")}
           {button(way || "copy")}
         </footer>
