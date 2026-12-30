@@ -27,7 +27,7 @@ const PARTS = [
   [["files", "백업 파일", "egg"], ["disks", "디스크 관리", "disk"]],
   [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
 ] as const;
-const VIEWS = PARTS.flat();
+export const VIEWS = PARTS.flat();
 export type View = (typeof VIEWS)[number][0];
 const SHORT: Partial<Record<View, string>> = { stores: "저장소", month: "월별", drills: "훈련", files: "파일", daily: "보고서" };
 const MAKING: View[] = []; // not finished: only in developer mode

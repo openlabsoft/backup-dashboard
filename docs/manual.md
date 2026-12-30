@@ -2,6 +2,8 @@
 
 [Back](../README.md)
 
+**Help** covers getting started, eggs, tabs, storage, cleanup, restore and settings. **Show me around** starts the guided tour.
+
 ## Start
 
 | Operating system | Start | Start with administrator privileges |
