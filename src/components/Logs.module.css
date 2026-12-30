@@ -2,9 +2,8 @@
 .logs { display: flex; flex-direction: column; height: max(420px, var(--room, 70dvh) - 20px); margin-bottom: -76px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; }
 .band { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 14px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); font-size: 0.88rem; }
 .band label { display: flex; align-items: center; gap: 7px; font-weight: 600; }
-.band :is(input[type="date"], input[type="search"], select) { height: 34px; padding-block: 0; border-radius: 9px; }
-.band :is(input[type="date"], input[type="search"]) { padding-inline: 10px; border: 1px solid var(--field); background: var(--solid); color: var(--ink); }
-.band input[type="date"] { width: 150px; font-variant-numeric: tabular-nums; }
+.band :is(input[type="search"], select) { height: 34px; padding-block: 0; border-radius: 9px; }
+.band input[type="search"] { padding-inline: 10px; border: 1px solid var(--field); background: var(--solid); color: var(--ink); }
 .band input[type="search"] { flex: 1 1 150px; min-width: 0; }
 .band ::placeholder { color: var(--soft); opacity: 1; }
 .logs .band select { flex: 1 1 130px; max-width: 200px; min-width: 0; text-overflow: ellipsis; padding-inline-start: 12px; }

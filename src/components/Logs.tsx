@@ -25,7 +25,7 @@ const NAMES = Object.fromEntries(KINDS) as Record<Kind, string>;
 const SIGNS: Partial<Record<Kind, React.ComponentProps<typeof Sign>["of"]>> = { pc: "pc", job: "cards", trash: "remove", settings: "settings", version: "restore" };
 const END = { ok: "성공", failed: "실패", off: "취소됨", skipped: "건너뜀", stopped: "중단" };
 const no2 = (n: number) => String(n).padStart(2, "0");
-const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())}`; }; // as the field for a date has it
+const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())}`; };
 const hour = (iso: string) => { const d = new Date(iso); return `${no2(d.getHours())}:${no2(d.getMinutes())}`; };
 // The year only where it is not this one.
 const dayOf = (iso: string) => date(Date.parse(iso), new Date(iso).getFullYear() !== new Date().getFullYear());
@@ -106,7 +106,6 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [off, setOff] = useKinds();
   const [pc, setPc] = useState("all");
   const [of, setOf] = useState("");
-  const [day, setDay] = useState("");
   const [bad, setBad] = useState(false);
   const [find, setFind] = useState("");
   const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
@@ -126,7 +125,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const rows = useMemo(() => place === "all" ? allRows : allRows.filter((r) => r.on === place), [allRows, place]);
   const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
   const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
-  const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!day || r.day === day) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
+  const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
 
   const items: (Row | Head)[] = [];
   for (const r of shown) {
@@ -160,7 +159,6 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
           <option value="">모든 백업 카드</option>
           {cards.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <label>날짜<input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
         <label className={styles.check}><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} />실패만 보기</label>
         <input type="search" aria-label="찾기" placeholder="찾기" value={find} onChange={(e) => setFind(e.target.value)} />
       </div>
@@ -170,13 +168,12 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
       </div>
       <div className={`${styles.band} ${styles.room}`}>
         <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
-        <span>보관<b>{offline ? "—" : !done ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
         <div>
           <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 기간 설정</button>
           <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
-      <Lines key={JSON.stringify([off, place, card, day, bad, word])} items={items} several={several} />
+      <Lines key={JSON.stringify([off, place, card, bad, word])} items={items} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
       {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
       {clearing && <Clear of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setClearing(false)} />}
