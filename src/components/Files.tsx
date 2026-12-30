@@ -20,7 +20,7 @@ import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf } from "./me";
 import Popup from "./Popup";
-import { still } from "./slide";
+import { still, TIME } from "./slide";
 import Steady from "./Steady";
 
 const NONE = "\u00a0";
@@ -165,10 +165,16 @@ function useLine(): [React.RefObject<HTMLUListElement | null>, number] {
 }
 
 // Every backup file as an egg: a shelf for each backup card.
-export default function Files({ list, jobs, pcOf, onShow, onLog, onDrill, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onShow: (job: JobView) => void; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow, onLog, onDrill, label }: { filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onShow: (job: JobView) => void; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
+  useEffect(() => {
+    if (filtering) return;
+    // Clear the filters after the closing animation, as on the backup cards.
+    const timer = setTimeout(() => { setTyped(""); setWhere(""); setPeriod(""); }, TIME);
+    return () => clearTimeout(timer);
+  }, [filtering]);
   const [open, setOpen] = useState<string[]>([]);
   const [now] = useState(Date.now);
   const top = useRef<HTMLDivElement>(null);
@@ -202,6 +208,20 @@ export default function Files({ list, jobs, pcOf, onShow, onLog, onDrill, label 
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
     <section className={styles.files} aria-label={label} aria-busy={!loaded}>
+      {filterPane(
+        <div className={styles.bar}>
+          <div className={styles.tools}>
+            <label data-looks={looks || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{looks ? `${n(found)}개 찾음` : NONE}</span></label>
+            {several && <select className={base.choose} aria-label="저장 위치" value={place} onChange={(e) => setWhere(e.target.value)}><option value="">전체 저장 위치</option>{placed.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
+            {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
+          </div>
+          <ul className={styles.kinds}>
+            {FILE_KINDS.map(([kind, name]) => ({ kind, name, many: files.filter((one) => one.kinds.includes(kind)).length })).filter(({ many }) => many).map(({ kind, name, many }) => <li key={kind}><Tiny kind={kind} />{name}<b>{n(many)}</b></li>)}
+            <li><Tiny broken />실패<b>{n(every.length - files.length)}</b></li>
+            <li><Tiny kind="dump" old />{`${OLD}일 지남`}<b>{n(files.filter((one) => one.old).length)}</b></li>
+          </ul>
+        </div>
+      )}
       <div className={styles.sums}>
         <svg viewBox="-22 -20 44 34" width="92" height="71" aria-hidden="true">{[[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]].map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.72)`}><Shell kinds={[(["dump", "folder", "zip"] as const)[i]]} /></g>)}</svg>
         <p><small>백업 파일</small><b>{loaded ? n(files.length) : NONE}{loaded && <em>개</em>}</b></p>
@@ -211,18 +231,6 @@ export default function Files({ list, jobs, pcOf, onShow, onLog, onDrill, label 
           <div><dt>저장 위치</dt><dd>{loaded ? `${n(placed.length)}곳` : NONE}</dd></div>
           <div><dt>가장 최근 백업</dt><dd>{last?.at ? time(last.at) : NONE}</dd></div>
         </dl>
-      </div>
-      <div className={styles.bar}>
-        <div className={styles.tools}>
-          <label data-looks={looks || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{looks ? `${n(found)}개 찾음` : NONE}</span></label>
-          {several && <select className={base.choose} aria-label="저장 위치" value={place} onChange={(e) => setWhere(e.target.value)}><option value="">전체 저장 위치</option>{placed.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
-          {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
-        </div>
-        <ul className={styles.kinds}>
-          {FILE_KINDS.map(([kind, name]) => ({ kind, name, many: files.filter((one) => one.kinds.includes(kind)).length })).filter(({ many }) => many).map(({ kind, name, many }) => <li key={kind}><Tiny kind={kind} />{name}<b>{n(many)}</b></li>)}
-          <li><Tiny broken />실패<b>{n(every.length - files.length)}</b></li>
-          <li><Tiny kind="dump" old />{`${OLD}일 지남`}<b>{n(files.filter((one) => one.old).length)}</b></li>
-        </ul>
       </div>
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       <div className={styles.top} ref={top}><Stage key={egg?.id ?? ""} egg={egg} live={egg && jobs.find((job) => job.id === egg.job.id)} pc={egg && pcOf?.(egg.job)} names={egg ? every.filter((one) => one.job.id === egg.job.id && one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!) : []} onShow={onShow} onLog={onLog} onDrill={onDrill} onGone={() => { setPicked(""); again(); }} /></div>

@@ -281,8 +281,16 @@ export default function Backups() {
     setSifting(on);
     if (!on && (typed.trim() || only !== "all")) siftTimer.current = setTimeout(() => morph(() => { setTyped(""); sift("all"); }), TIME);
   };
-  const siftBox = (tabs?: boolean) => !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={setLooking} />;
-  const siftOpen = sifting && view === "all" && !!jobs?.length;
+  const [fileFilter, setFileFilter] = useState(false);
+  const siftBox = (tabs?: boolean) => view === "files"
+    ? <Sift on={fileFilter} onChange={setFileFilter} tabs={tabs} />
+    : !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={setLooking} />;
+  const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
+  const filterPane = (bar: React.ReactNode) => several ? (
+    <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={(view === "all" || view === "files") && siftBox()}>
+      <Fold open={siftOpen} lazy className={look.under}><div>{bar}</div></Fold>
+    </Pick>
+  ) : <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
 
   return (
@@ -315,15 +323,14 @@ export default function Backups() {
       {may("admin") && <Stay />}
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
-      {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={view === "all" && siftBox()}><Fold open={siftOpen} lazy className={look.under}><div>{siftBar}</div></Fold></Pick>}
-      {!several && <Fold open={siftOpen} lazy><div className={look.pane}>{siftBar}</div></Fold>}
+      {view !== "board" && view !== "logs" && view !== "files" && filterPane(siftBar)}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
 
       {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="일일 보고서" />}
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} onShow={toCard} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
-      {jobs && view === "files" && <Files list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} onLog={(job) => setTelling({ what: "log", job })} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}
+      {jobs && view === "files" && <Files filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} onLog={(job) => setTelling({ what: "log", job })} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
