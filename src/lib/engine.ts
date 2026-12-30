@@ -249,13 +249,13 @@ export function tryOut(id: string): boolean {
         };
         return rehearse({ ...mine, tempDir: tempOf(mine) }, { size: state[id]?.size, get full() { return full; } }, place, phase, (step) => void (current.progress.skipped = [...current.progress.skipped!, step]));
       });
-      await end({ ok: true, at: new Date().toISOString(), message }, `백업 테스트 통과 · ${message}`, "ok");
+      await end({ ok: true, at: new Date().toISOString(), message }, `백업 테스트 통과 ${message}`, "ok");
     } catch (e) {
       if (isCancel(e)) return void (await end(null, "백업 테스트를 취소함", "off"));
       console.error("trial failed", current.name ?? id, e);
       const { step, skipped } = current.progress;
       const { message } = e as Error;
-      await end({ ok: false, at: new Date().toISOString(), message, step, skipped }, `백업 테스트 실패 · ${job && stepText(stepEntry(steps(job), step))}에서 멈춤 · ${message}`, "failed");
+      await end({ ok: false, at: new Date().toISOString(), message, step, skipped }, `백업 테스트 실패 (${job && stepText(stepEntry(steps(job), step))}에서 멈춤) ${message}`, "failed");
     } finally {
       shared.active.delete(id);
       shared.runs.delete(id);

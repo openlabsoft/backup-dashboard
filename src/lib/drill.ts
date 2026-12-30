@@ -236,7 +236,7 @@ async function drill(id: string): Promise<boolean> {
       if (!its || !d.state[id]) return;
       const before = d.state[id].drill;
       d.state[id].drill = { result, at, message, durationMs, ...(wish && { regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null }), ...(result === "ok" && { file, files, size }) } satisfies Drilled;
-      addAct(d, its, result === "ok" ? `복원 훈련 성공 · ${file}` : result === "skipped" ? `복원 훈련 건너뜀 · ${message}` : `복원 훈련 실패 · ${message}`, result === "ok" ? "ok" : result === "failed" ? "failed" : "off", "");
+      addAct(d, its, result === "ok" ? `복원 훈련 성공 ${file}` : result === "skipped" ? `복원 훈련 건너뜀 ${message}` : `복원 훈련 실패 ${message}`, result === "ok" ? "ok" : result === "failed" ? "failed" : "off", "");
     }).catch(console.error);
     if (result === "failed") tellDrill(job, message, durationMs);
     now = undefined;

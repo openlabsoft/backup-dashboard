@@ -81,7 +81,7 @@ export function begin(id: string, kind: Copying["kind"], to: string, facts: [str
       const cancelled = !good && text === "취소됨";
       await update((d) => {
         const job = d.jobs.find((j) => j.id === id);
-        if (job) addAct(d, job, `${word} ${good ? "완료" : cancelled ? "취소" : "실패"} · ${to}${good || cancelled ? "" : ` · ${text}`}`, good ? "ok" : cancelled ? "off" : "failed", by, { kind, facts: [...facts, ["백업 파일", `${one.files}개`], [good || cancelled ? "내용" : "이유", text]], size: one.size, ms: Date.now() - began });
+        if (job) addAct(d, job, `${word} ${good ? "완료" : cancelled ? "취소" : "실패"} ${to}${good || cancelled ? "" : ` (${text})`}`, good ? "ok" : cancelled ? "off" : "failed", by, { kind, facts: [...facts, ["백업 파일", `${one.files}개`], [good || cancelled ? "내용" : "이유", text]], size: one.size, ms: Date.now() - began });
       }).catch(console.error);
       shared.active.delete(id);
       for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
@@ -296,7 +296,7 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
   }));
   if (files === "leave") {
     await change();
-    await update((d) => addAct(d, job, `저장 위치 변경 완료 · ${title} → ${dest}`, "ok", actor(), { kind: "move", facts }));
+    await update((d) => addAct(d, job, `저장 위치 변경 완료 ${title} → ${dest}`, "ok", actor(), { kind: "move", facts }));
     for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
     lookAgain();
     shared.changed?.();
@@ -362,7 +362,7 @@ export async function changeStore(id: string, store: string, root: string, files
   }));
   if (files === "leave") {
     await change();
-    return void (await update((d) => addAct(d, job, `복사 저장소 위치 변경 완료 · ${now.title} → ${to}`, "ok", actor(), { kind: "move", facts })));
+    return void (await update((d) => addAct(d, job, `복사 저장소 위치 변경 완료 ${now.title} → ${to}`, "ok", actor(), { kind: "move", facts })));
   }
   begin(id, "move", `${now.title} → ${to}`, facts, async (one) => {
     if (!diskThere(root)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");

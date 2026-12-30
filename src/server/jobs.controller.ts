@@ -107,7 +107,7 @@ export class JobsController {
         const before = storesOf(old.stores)[at].title;
         old.stores![at].name = text(body.called).slice(0, 40);
         const now = storesOf(old.stores)[at].title;
-        if (before !== now) addAct(d, old, `복사 저장소 이름 변경 · ${before} → ${now}`);
+        if (before !== now) addAct(d, old, `복사 저장소 이름 변경 ${before} → ${now}`);
         return;
       }
       if (typeof body.called === "string") {
@@ -115,7 +115,7 @@ export class JobsController {
         if (!at) throw new Error("없는 저장 위치");
         const before = titleOf(old, at.id);
         old.called = Object.fromEntries(Object.entries({ ...old.called, [at.id]: name }).filter(([key, value]) => value && placesOf(old).some((p) => p.id === key)));
-        if (before !== titleOf(old, at.id)) addAct(d, old, `저장 위치 이름 변경 · ${before} → ${titleOf(old, at.id)}`);
+        if (before !== titleOf(old, at.id)) addAct(d, old, `저장 위치 이름 변경 ${before} → ${titleOf(old, at.id)}`);
         return;
       }
       notCopying(id);
@@ -252,7 +252,7 @@ export class JobsController {
     const entry = name && (await readHistory(id)).find((e) => e.ok && !e.gone && fileOf(e.message) === name);
     if (!entry) throw new Error("없는 백업 파일");
     const pass = await prepare(job, entry, name);
-    await update((d) => addAct(d, job, `백업 파일 내려받기 · ${name}`));
+    await update((d) => addAct(d, job, `백업 파일 내려받기 ${name}`));
     return pass;
   }
 

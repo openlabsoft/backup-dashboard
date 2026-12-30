@@ -96,12 +96,12 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, unread, nameOf, 
   const spaces = isNew ? spacesOf(jobs, pcOf, online) : []; // how much was left on an earlier day was not written down
   const needs: Need[] = [
     ...failed.map(({ job, runs, last }) => card(job, "failed", runs.length > 1 ? `실패 ${runs.length}번` : "실패", reason(last))),
-    ...still.map(({ job, last }) => card(job, "failed", "실패", `${when(last.at)} · ${reason(last)}`)),
+    ...still.map(({ job, last }) => card(job, "failed", "실패", `${when(last.at)}, ${reason(last)}`)),
     ...stuck.map((job): Need => ({ ...card(job, "failed", STAND_WORD[STAND[job.status]!], job.detail || (job.next ? `예정 시각 ${when(job.next)}` : "")), key: `stuck ${job.id}`, space: spaces.find((x) => x.short && x.by.includes(job.id)) })),
     // Without them nobody can say that all went well.
     ...pcs.filter((p) => !p.online || unread.includes(p.id)).map((p): Need => ({ key: `pc ${p.id}`, of: "away", on: "pc", name: p.name, pc: "", word: p.online ? "기록 못 읽음" : "PC 연결 끊김", why: "이날 기록이 빠질 수 있음" })),
     ...rows.filter((r) => r.less).map((r) => card(r.job, "less", "용량 줄어듦", `${size(r.last.size! - r.by!, language)} → ${size(r.last.size!, language)}`)),
-    ...spaces.filter((x) => x.short && !x.told).map((x): Need => ({ key: `room ${x.key}`, of: "short", on: x.cloud ? "cloud" : "disk", name: x.name, pc: x.pc, space: x, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: [`${size(x.free ?? 0, language)} 남음`, x.more ? `약 ${size(x.more, language)} 더 필요` : ""].filter(Boolean).join(" · "), ...(x.short === 1 && { soon: true }) })),
+    ...spaces.filter((x) => x.short && !x.told).map((x): Need => ({ key: `room ${x.key}`, of: "short", on: x.cloud ? "cloud" : "disk", name: x.name, pc: x.pc, space: x, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: [`${size(x.free ?? 0, language)} 남음`, x.more ? `약 ${size(x.more, language)} 더 필요` : ""].filter(Boolean).join(", "), ...(x.short === 1 && { soon: true }) })),
     ...drilled.filter((r) => r.result === "failed").map((r): Need => ({ key: `drill ${r.id}`, of: "drills", on: "job", type: r.type, name: r.name, pc: pcs.length > 1 ? pcs.find((p) => p.id === (r.pc ?? ""))?.name ?? "" : "", word: "훈련 실패", why: r.message })),
     ...ends.values(),
     ...old.map((job): Need => ({ ...card(job, "old", "오래된 백업", job.lastSuccess ? `마지막 성공 ${when(job.lastSuccess)}` : "성공한 백업 없음"), soon: true })),
@@ -161,10 +161,10 @@ export function dailyWords(d: DailyFigures, parts: DailyPart[], tr: (text: strin
   const day = new Date(d.day).toLocaleDateString(language, { month: "long", day: "numeric", weekday: "short" });
   const has = (part: DailyPart) => parts.includes(part);
   const { tone, text } = verdictOf(d), head = `${MARK[tone]} ${tr(text)}`;
-  const about = [tr("백업 일일 보고서"), day, pc].filter(Boolean).join(" · "); // pc: when there is only one
+  const about = [tr("백업 일일 보고서"), day, pc].filter(Boolean).join("\u2002"); // pc: when there is only one
   const sums = [tr(`성공 ${d.ok}, 실패 ${d.bad}`), d.size ? `${tr("백업한 용량")} ${size(d.size, language)}` : ""].filter(Boolean).join(", ");
   const told = d.needs.filter((x) => has(x.of)), rest = d.needs.length - told.length;
-  const why = (x: Need) => [tr(x.why), x.days ? tr(`${x.days}일째 성공 없음`) : ""].filter(Boolean).join(" · ");
+  const why = (x: Need) => [tr(x.why), x.days ? tr(`${x.days}일째 성공 없음`) : ""].filter(Boolean).join(", ");
   const line = (x: Need) => `- ${tr(x.word)}: ${tr(x.name)}${x.pc ? ` (${x.pc})` : ""}${why(x) ? `. ${why(x)}` : ""}`;
   const room = (s: Space) => `${[s.pc, tr(s.name)].filter(Boolean).join(" ")} ${s.free === null ? "" : `${size(s.free, language)}${s.total ? ` / ${size(s.total, language)}` : ""}`}`.trim();
   const least = told.some((x) => x.space) ? undefined : d.spaces.find((s) => s.free !== null);
@@ -180,5 +180,5 @@ export function dailyWords(d: DailyFigures, parts: DailyPart[], tr: (text: strin
   for (const x of told) { const word = tr(x.word.replace(/ \d+번$/, "")); kinds.set(word, [...new Set([...(kinds.get(word) ?? []), tr(x.name)])]); }
   const more = [...[...kinds].map(([word, names]) => `${word}: ${cut(names.join(", "), 50)}`), ...(least ? [`${tr("가장 적게 남은 곳")}: ${room(least)}`] : [])];
   for (const one of more) { const left = SHORT - small.join("\n").length - 1; if (left > 12) small.push(cut(one, left)); }
-  return { ok: !d.needs.length, title: `${head} · ${tr("백업 일일 보고서")} ${day}`, long: long.join("\n"), short: small.join("\n") };
+  return { ok: !d.needs.length, title: `${head}\u2002${tr("백업 일일 보고서")} ${day}`, long: long.join("\n"), short: small.join("\n") };
 }

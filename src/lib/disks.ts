@@ -578,7 +578,7 @@ async function dropAt(id: string, at: string, name: string, every: boolean, held
   if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
   const bytes = await verify(job, place, name, log);
   // Only at this place: the entry in the log stays as long as the backup is somewhere.
-  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`, before, held);
+  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} (${placeName(job, at)})`, before, held);
   else await removeFile(id, { ...entry, names: { [at]: name } }, name, before, held);
   return bytes;
 }
@@ -604,7 +604,7 @@ async function dropCopy(id: string, at: string, name: string, before?: (job: Job
     await before?.(job, store);
     const { file, bytes } = await copyThere(job, store, at, name);
     await fs.rm(file, { recursive: true, force: true, maxRetries: 3 });
-    await update((d) => addAct(d, job, `백업 파일 삭제 · ${name} · ${store.title}`));
+    await update((d) => addAct(d, job, `백업 파일 삭제 ${name} (${store.title})`));
     return bytes;
   } finally {
     if (!held) shared.active.delete(id);

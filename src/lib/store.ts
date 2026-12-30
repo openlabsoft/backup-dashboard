@@ -102,14 +102,14 @@ export function tidyActs() {
 // The name is kept with it: the backup can be renamed or removed later.
 export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did", by = actor(), more?: More) {
   const act: Kept = { ...more, id: randomUUID(), job: job?.id ?? "", name: job?.name || "프로그램", text, tone, by, at: new Date().toISOString() };
-  (tone === "failed" ? warn : log)(`activity: ${act.name} · ${text}${by ? ` · by ${by}` : ""}`);
+  (tone === "failed" ? warn : log)(`activity: ${act.name}\u2002${text}${by ? ` (by ${by})` : ""}`);
   data.acts = [act, ...(data.acts ?? [])].slice(0, ACTS_KEEP);
 }
 
 export function addLog(data: Data, id: string, entry: LogEntry) {
   data.logs ??= {};
   data.logs[id] = [entry, ...(data.logs[id] ?? [])].slice(0, LOG_KEEP);
-  addAct(data, data.jobs.find((j) => j.id === id) ?? null, entry.ok || entry.cancelled ? entry.message : `백업 실패 · ${entry.step ? `${stepText(entry)}에서 멈춤 · ` : ""}${entry.message}`, entry.ok ? "ok" : entry.cancelled ? "off" : "failed");
+  addAct(data, data.jobs.find((j) => j.id === id) ?? null, entry.ok || entry.cancelled ? entry.message : `백업 실패 ${entry.step ? `${stepText(entry)}에서 멈춤 ` : ""}${entry.message}`, entry.ok ? "ok" : entry.cancelled ? "off" : "failed");
   try {
     mkdirSync(path.dirname(historyFile(id)), { recursive: true });
     appendFileSync(historyFile(id), `${JSON.stringify(entry)}\n`);

@@ -76,7 +76,7 @@ export const running = find().catch(() => null); // looked up at once, before an
 
 // How the last update went, kept with the other records: told once, by the program that starts after it. ok is written by run.mjs.
 type Update = { from: string; ok?: boolean; message?: string; at?: string; by?: string; was?: number; to?: number; told?: true };
-const kept = (d: Parameters<Parameters<typeof save>[0]>[0], { was, to, by, at }: Update, wrong: string) => addAct(d, null, wrong ? `버전업 실패 · ${wrong}` : `버전업 성공 · ${was} → ${to}`, wrong ? "failed" : "ok", by, {
+const kept = (d: Parameters<Parameters<typeof save>[0]>[0], { was, to, by, at }: Update, wrong: string) => addAct(d, null, wrong ? `버전업 실패 ${wrong}` : `버전업 성공 ${was} → ${to}`, wrong ? "failed" : "ok", by, {
   kind: "version", ms: Date.now() - Date.parse(at!), facts: [["원래 버전", String(was ?? "")], ["새 버전", String(to ?? "")]],
 });
 void running.then(async () => {

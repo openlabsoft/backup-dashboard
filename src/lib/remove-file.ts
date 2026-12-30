@@ -70,7 +70,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
     if (failed.length) throw new Error(`백업 파일 삭제 실패. ${failed.join(". ")}`);
     if (before && !gone) throw new Error("없는 백업 파일");
     await forgetFile(id, entry.message);
-    await update((d) => addAct(d, job, gone ? `백업 파일 삭제 · ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 · ${name}`));
+    await update((d) => addAct(d, job, gone ? `백업 파일 삭제 ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 ${name}`));
   } finally {
     if (!held) shared.active.delete(id);
     for (const [key, seen] of shared.probes) if (key.startsWith(id)) seen.at = 0; // looked at again, with the old answer until then

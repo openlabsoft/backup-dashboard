@@ -218,7 +218,7 @@ export function keyOf(req: IncomingMessage): { level: "view" | "edit"; by: strin
   const hash = Buffer.from(keyHash(key));
   const found = login.keys?.find((k) => same(Buffer.from(k.hash), hash));
   const who = found && login.members.find((m) => m.id === found.member && !m.waits);
-  return who && { level: found.level === "edit" && atLeast(who, "edit") ? "edit" : "view", by: `${who.name} · ${found.name}`, ...(found.level === "edit" && who.level === "admin" && { admin: who.id }) };
+  return who && { level: found.level === "edit" && atLeast(who, "edit") ? "edit" : "view", by: `${who.name} (${found.name})`, ...(found.level === "edit" && who.level === "admin" && { admin: who.id }) };
 }
 
 // reset-login.bat leaves this file for an administrator who forgot the password: only someone at this PC can.

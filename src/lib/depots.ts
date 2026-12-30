@@ -102,7 +102,7 @@ export async function saveDepot(id: string, body: Record<string, unknown>): Prom
     for (const { job, place, sub } of usesOf(id, [...d.jobs, ...trashed(d)])) if (place) putPlace(job, place, { ...inside(now, sub, filesOf(job), placeAt(job, place)!.drive?.folder), depot: placeAt(job, place)!.depot });
     if (at < 0 || JSON.stringify(old) !== JSON.stringify(now)) {
       const title = titled(d.depots!, now);
-      addAct(d, null, now.copy ? (at < 0 ? `공용 복사 저장소 등록 · ${title}` : `공용 복사 저장소 변경 · ${title}`) : at < 0 ? `공용 백업 저장소 등록 · ${title}` : `공용 백업 저장소 변경 · ${title}`);
+      addAct(d, null, now.copy ? (at < 0 ? `공용 복사 저장소 등록 ${title}` : `공용 복사 저장소 변경 ${title}`) : at < 0 ? `공용 백업 저장소 등록 ${title}` : `공용 백업 저장소 변경 ${title}`);
     }
   });
   return { ...(wrong.length ? { wrong } : lacking(depot) && { lacks: lacking(depot) }) };
@@ -138,7 +138,7 @@ async function relocate(depot: Depot, uses: Use[], how: unknown) {
       }
     }
     unlink(trashed(d), depot.id);
-    addAct(d, null, now.copy ? `공용 복사 저장소 위치 변경 · ${title}` : `공용 백업 저장소 위치 변경 · ${title}`);
+    addAct(d, null, now.copy ? `공용 복사 저장소 위치 변경 ${title}` : `공용 백업 저장소 위치 변경 ${title}`);
   });
   if (depot.drive) { for (const { job } of uses) for (const key of shared.probes.keys()) if (key.startsWith(job.id)) shared.probes.delete(key); return {}; }
   const failed: string[] = [];
@@ -162,7 +162,7 @@ export const renameDepot = (id: string, name: string) => update((d) => {
   const depot = find(d, id), before = titled(d.depots!, depot);
   depot.name = name.slice(0, 40);
   const after = titled(d.depots!, depot);
-  if (before !== after) addAct(d, null, depot.copy ? `공용 복사 저장소 이름 변경 · ${before} → ${after}` : `공용 백업 저장소 이름 변경 · ${before} → ${after}`);
+  if (before !== after) addAct(d, null, depot.copy ? `공용 복사 저장소 이름 변경 ${before} → ${after}` : `공용 백업 저장소 이름 변경 ${before} → ${after}`);
 });
 
 // Only from the list: nothing in the folder or in the cloud is touched.
@@ -170,7 +170,7 @@ export const removeDepot = (id: string) => update((d) => {
   const depot = find(d, id), uses = usesOf(id, d.jobs);
   if (uses.length) throw new Error(`쓰는 백업이 있어 삭제 불가: ${uses.map((u) => u.job.name).join(", ")}`);
   const title = titled(d.depots!, depot);
-  addAct(d, null, depot.copy ? `공용 복사 저장소 삭제 · ${title}` : `공용 백업 저장소 삭제 · ${title}`);
+  addAct(d, null, depot.copy ? `공용 복사 저장소 삭제 ${title}` : `공용 백업 저장소 삭제 ${title}`);
   unlink(trashed(d), id);
   d.depots = d.depots!.filter((one) => one !== depot);
 });
@@ -220,7 +220,7 @@ export async function shareFrom(jobId: string, at: { place?: string; store?: str
     if (store) store.depot = { id: depot.id, sub: folderFor(job) };
     else putPlace(job, at.place!, { ...from, depot: { id: depot.id, sub } });
     const title = titled(d.depots!, depot);
-    addAct(d, null, store ? `공용 복사 저장소 등록 · ${title} · ${job.name}` : `공용 백업 저장소 등록 · ${title} · ${job.name}`, "did", actor());
+    addAct(d, null, store ? `공용 복사 저장소 등록 ${title} (${job.name})` : `공용 백업 저장소 등록 ${title} (${job.name})`, "did", actor());
     return { id: depot.id, ...(same && { there: titled(d.depots!, same) }) };
   });
 }
