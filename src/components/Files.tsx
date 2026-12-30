@@ -260,6 +260,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   // Only the rows that currently have a fold button, preserving hidden rows.
   const longRows = view === "files" || view === "stores" ? [] : rows.filter(({ eggs }) => eggs.length > line).map(({ shelf }) => shelf.job.id);
   const foldAll = (close: boolean) => {
+    if (!longRows.some((id) => folded.includes(id) !== close)) return;
     setPicked("");
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
@@ -310,8 +311,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
       <Fold open={tools} lazy>
         <div className={styles.controls} role="group" aria-label="보기">
           <b>보기</b>
-          <button type="button" disabled={!longRows.some((id) => !folded.includes(id))} onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
-          <button type="button" disabled={!longRows.some((id) => folded.includes(id))} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
+          <button type="button" onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
+          <button type="button" onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
         </div>
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
