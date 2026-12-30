@@ -140,6 +140,9 @@
 - **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete
 - **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash. The last successful backup can be deleted at one location only while the same backup is in order at another
 - **Clean up backups:** deletes the oldest ones, or chosen ones, after a list of files and sizes was confirmed. Cannot be undone. Never deleted by the cleaning: files that this program did not make, backups that were changed since, the newest backup at each location
+- **Daily report:** one day on one sheet, yesterday at first, with a choice of the day a backup began. Successes, failures, runs, size, time and the least room left, compared with the day before
+- **To check, in the daily report:** failed backups with the reason, backups that cannot run now, PCs that are away, backups less than half as big as the one before, low room, failed restore drills
+- **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore drills, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
 - **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted
 - **History:** what was done, for administrators only. Nine topics to tick: backups, restore drills, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. A press on a line shows the details
 - **Changed settings in the history:** value before, value after, and who changed it. For passwords and keys only that they were changed
@@ -149,8 +152,11 @@
 
 ## Notifications
 
-- **Events:** backup success and backup failure
+- **Events:** backup success and failure, failed restore drill, daily report
 - **Settings:** **Dashboard settings > Notices**, with a separate language setting
+- **Daily report:** a summary of the day before, once a day. Off at first, time 08:00. When the dashboard was off at that time, it is sent 2 minutes after the start on the same day
+- **Settings of the daily report:** time, where it is sent (every notice that is set up, also one that is off for single backups), what is in it, skipping quiet days. Number of successes and failures and the room left are always in it. KakaoTalk takes 200 letters: the most important comes first. With several PCs the managing PC sends one report for all
+- **Preview and sending at once:** **Every day > Preview** in the tab **Daily report**, for administrators
 
 ## MCP
 
@@ -177,7 +183,10 @@
 - **Stop:** **Dashboard settings > Start and stop**, or `stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). Not while a backup runs
 - **Back up all now:** a button in the backup schedule. All backup cards of all PCs, one after the other on each PC
 - **Recent backups:** a button at the top, with the number of backup cards backed up in the last 30 days. All backup cards together: the days at the side, the backups of the chosen day beside them, cancelled ones folded into one line. With a choice of one card
-- **Developer mode:** **Dashboard settings > Fixed limits**. Virtual PCs and virtual backup cards for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
+- **Developer mode:** **Dashboard settings > Developer**, for administrators only. A small window makes virtual PCs, backup cards, disks and restore drills for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
+- **Make a situation:** 1, 3 or 10 virtual PCs with 5 backup cards each, by choice with 30, 100 or 365 runs and 3, 30 or 100 backup files for each card, and with problems: low room, cloud disconnected, old version, old backups. It replaces the virtual ones there are
+- **Virtual disks and drills:** backup files can be looked at, deleted and cleaned up in **Disks**, and drills started and stopped in **Restore drill**, without any real file
+- **Developer mode over MCP:** situations, virtual backups and drills, results and removal, with a key of an administrator that may change settings. Only while developer mode is on and the page is open, signed in as that administrator
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
 - **Open dashboard:** a button on the backup card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
