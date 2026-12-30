@@ -22,6 +22,18 @@ const MARK: Record<State, string> = { ok: "✓", failed: "!", running: "", queue
 const WORD: Record<State, string> = { ok: "완료", failed: "실패", running: "백업 중", queued: "차례 기다림", next: "예정" };
 
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+// From one day to another, with the names of the months: only numbers and dots look like a fraction. The year is only told when there are two.
+const ROOM = 40; // letters that have room; a longer one gets the short names, where these are not numbers
+function range(from: Date, to: Date) {
+  const years = from.getFullYear() !== to.getFullYear();
+  const near = from.getMonth() === to.getMonth() && /^(ko|ja|zh)/.test(language); // these can leave out the second month
+  const tell = (month: "long" | "short") => {
+    const one = (day: Date) => day.toLocaleDateString(language, { year: years ? "numeric" : undefined, month, day: "numeric" });
+    return `${one(from)} ~ ${near ? to.toLocaleDateString(language, { day: "numeric" }) : one(to)}`;
+  };
+  const long = tell("long"), short = tell("short");
+  return long.length > ROOM && !/\d[./]\s?\d/.test(short) ? short : long;
+}
 const dayOf = (at: number | Date) => new Date(at).toDateString();
 // The day a week begins with, where this language is spoken: 0 is Sunday.
 function firstDay() {
@@ -107,7 +119,7 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
   const span = (from: Date, to: Date) => ({ from: from.getTime(), to: to.getTime() });
   const week = span(new Date(thisYear, today.getMonth(), monday), new Date(thisYear, today.getMonth(), monday + 7));
   const spans = [
-    { name: "이번 주 예상", short: "이번 주", ...week, when: new Intl.DateTimeFormat(language, { month: "numeric", day: "numeric" }).formatRange(week.from, week.to - 1) },
+    { name: "이번 주 예상", short: "이번 주", ...week, when: range(new Date(week.from), new Date(week.to - 1)) },
     { name: "이번 달 예상", short: "이번 달", ...span(new Date(thisYear, today.getMonth(), 1), new Date(thisYear, today.getMonth() + 1, 1)), when: today.toLocaleDateString(language, { year: "numeric", month: "long" }) },
     { name: "올해 예상", short: "올해", ...span(new Date(thisYear, 0, 1), new Date(thisYear + 1, 0, 1)), when: today.toLocaleDateString(language, { year: "numeric" }) },
   ];
@@ -134,7 +146,7 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
         const n = sum(every, from, to);
         return (
           <div key={name}>
-            <dt>{name}<small>{when}</small></dt>
+            <dt>{name}<small title={when}>{when}</small></dt>
             <dd><b>{say(n.all)}</b><span>회</span></dd>
             <dd className={styles.how}><i aria-hidden="true"><i style={{ width: known && n.all ? `${(n.done / n.all) * 100}%` : 0 }} /></i><span>끝난 것 <b>{say(n.done)}</b></span><span>남은 것 <b>{say(n.left)}</b></span></dd>
           </div>
