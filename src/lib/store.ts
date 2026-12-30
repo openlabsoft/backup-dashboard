@@ -1,7 +1,8 @@
-import { learn, log, warn } from "./log";
+import { learn, log, mask, warn } from "./log";
+import { changesOf, kindsOf, type Kept, type More, settingsOf } from "./records";
 import { actor } from "./actor";
 import { FIXED } from "./fixed";
-import { type Limits, setLimits } from "./limits";
+import { type Limits, limitsNow, setLimits } from "./limits";
 import type { Login } from "./login";
 import type { Boss, Known } from "./pcs";
 import { randomUUID } from "node:crypto";
@@ -40,13 +41,13 @@ const lines = <T>(text: string): T[] => text.split("\n").flatMap((line) => {
   }
 });
 
-// Newest first, for a year.
-export async function readActs(): Promise<Act[]> {
+// Newest first, for a year; `whole`: what is kept longer too, see tidyActs.
+export async function readActs(whole = false): Promise<Act[]> {
   const text = await fs.readFile(actsFile, "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return "";
     throw new Error(`로그를 읽을 수 없음. (${e.code})`);
   });
-  return lines<Act>(text).filter((a) => Date.now() - Date.parse(a.at) < YEAR).reverse();
+  return lines<Act>(text).filter((a) => whole || Date.now() - Date.parse(a.at) < YEAR).reverse();
 }
 
 // Only what was really saved gets here. The first time it takes over the ones there already are.
@@ -58,14 +59,14 @@ async function keepActs(before: Act[], now: Act[]) {
   await fs.appendFile(actsFile, fresh.map((a) => `${JSON.stringify(a)}\n`).join(""));
 }
 
-// Takes out what is older than a year, once a day.
+// Takes out what is older than a year, once a day. What the page "기록" tells of stays for good.
 let tidied = 0;
 export function tidyActs() {
   if (Date.now() - tidied < 24 * 60 * 60 * 1000) return;
   tidied = Date.now();
   const next = shared.lock.then(async () => {
     const all = lines<Act>(await fs.readFile(actsFile, "utf8").catch(() => ""));
-    const kept = all.filter((a) => Date.now() - Date.parse(a.at) < YEAR);
+    const kept = all.filter((a) => Date.now() - Date.parse(a.at) < YEAR || kindsOf(a).length > 0);
     if (kept.length === all.length) return;
     await fs.writeFile(`${actsFile}.tmp`, kept.map((a) => `${JSON.stringify(a)}\n`).join(""));
     await replace(`${actsFile}.tmp`, actsFile);
@@ -74,8 +75,8 @@ export function tidyActs() {
 }
 
 // The name is kept with it: the backup can be renamed or removed later.
-export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did", by = actor()) {
-  const act: Act = { id: randomUUID(), job: job?.id ?? "", name: job?.name || "프로그램", text, tone, by, at: new Date().toISOString() };
+export function addAct(data: Data, job: Pick<Job, "id" | "name"> | null, text: string, tone: Act["tone"] = "did", by = actor(), more?: More) {
+  const act: Kept = { ...more, id: randomUUID(), job: job?.id ?? "", name: job?.name || "프로그램", text, tone, by, at: new Date().toISOString() };
   (tone === "failed" ? warn : log)(`activity: ${act.name} · ${text}${by ? ` · by ${by}` : ""}`);
   data.acts = [act, ...(data.acts ?? [])].slice(0, ACTS_KEEP);
 }
@@ -164,12 +165,23 @@ async function replace(from: string, to: string) {
   }
 }
 
+// What a member changed is kept with the act that tells of it: every value before and after. Where nothing tells of it yet, it is told.
+function tellChanges(data: Data, before: Act[], changes: ReturnType<typeof changesOf>) {
+  for (const [id, diff] of changes) {
+    const isIt = (act: Act) => act.job === id && !before.includes(act) && kindsOf(act).includes("settings");
+    if (!data.acts?.some(isIt)) addAct(data, data.jobs.find((j) => j.id === id) ?? null, "설정 변경");
+    data.acts = data.acts!.map((act) => (isIt(act) ? { ...act, diff } : act));
+  }
+}
+
 // One change at a time. The previous version is kept as backups.json.bak.
 export function update<T>(change: (data: Data) => T): Promise<T> {
   const next = shared.lock.then(async () => {
     const data = await read();
     const before = data.acts ?? [];
+    const set = actor() ? settingsOf({ ...data, limits: limitsNow() }) : null;
     const result = change(data);
+    if (set) tellChanges(data, before, changesOf(set, settingsOf({ ...data, limits: data.limits ?? limitsNow() }), mask));
     await fs.mkdir(dataDir, { recursive: true });
     await fs.writeFile(`${file}.tmp`, JSON.stringify(data, null, 2));
     await fs.copyFile(file, `${file}.bak`).catch(() => {});

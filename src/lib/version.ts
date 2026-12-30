@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { actor } from "./actor";
 import { limitsNow } from "./limits";
 import { windows } from "./platform";
 import { stopDrill } from "./drill";
@@ -65,11 +66,26 @@ async function announce(head: string) {
 type Own = { head: string; number: number; date: string };
 async function find(): Promise<Own> {
   const head = await git("rev-parse", "HEAD");
+  return { head, number: await numberOf(head), date: await git("log", "-1", "--format=%cI", head) };
+}
+async function numberOf(head: string) {
   // The public repository has one commit for each version it got, named after it ("Version 214: what was done"); a fork can have its own on top. Elsewhere the commits are counted.
   const named = /^Version (\d+)\b/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+(:|$)", "--format=%s", head));
-  return { head, number: Number(named?.[1] ?? await git("rev-list", "--count", head)), date: await git("log", "-1", "--format=%cI", head) };
+  return Number(named?.[1] ?? await git("rev-list", "--count", head));
 }
 export const running = find().catch(() => null); // looked up at once, before anybody can change the folder
+
+// How the last update went, kept with the other records: told once, by the program that starts after it. ok is written by run.mjs.
+type Update = { from: string; ok?: boolean; message?: string; at?: string; by?: string; was?: number; to?: number; told?: true };
+const kept = (d: Parameters<Parameters<typeof save>[0]>[0], { was, to, by, at }: Update, wrong: string) => addAct(d, null, wrong ? `버전업 실패 · ${wrong}` : `버전업 성공 · ${was} → ${to}`, wrong ? "failed" : "ok", by, {
+  kind: "version", ms: Date.now() - Date.parse(at!), facts: [["원래 버전", String(was ?? "")], ["새 버전", String(to ?? "")]],
+});
+void running.then(async () => {
+  const last = await fs.readFile(file, "utf8").then((t) => JSON.parse(t) as Update, () => null);
+  if (!last?.at || last.told || last.ok === undefined) return;
+  await save((d) => kept(d, last, last.ok ? "" : last.message ?? "새 버전을 만들지 못함"));
+  await fs.writeFile(file, JSON.stringify({ ...last, told: true }));
+}).catch((e) => console.error("update not kept", e));
 
 let said = ""; // the last problem: it is logged once, not every few seconds
 async function look(): Promise<Seen> {
@@ -109,6 +125,7 @@ export async function update() {
   if (process.env.BACKUP_RESTART !== "yes") throw new Error(`${windows ? "start.bat" : "start.sh"}로 켠 프로그램에서만 버전업 가능`);
   if (shared.updating) throw new Error("이미 버전업 중");
   shared.updating = true; // no backup begins from here on
+  const own: Update = { from: "", at: new Date().toISOString(), by: actor(), was: (await running)?.number };
   try {
     // A service that a backup switched off would stay off.
     await stopDrill();
@@ -117,9 +134,10 @@ export async function update() {
     if (error) throw new Error(error);
     if (!behind) throw new Error("이미 최신 버전");
     const from = await git("rev-parse", "HEAD");
+    Object.assign(own, { from, to: await numberOf("@{u}").catch(() => undefined) });
     const before = await fs.readFile(file, "utf8").catch(() => null);
     await fs.mkdir(dataDir, { recursive: true });
-    await fs.writeFile(file, JSON.stringify({ from }));
+    await fs.writeFile(file, JSON.stringify(own));
     try {
       if (Number(await git("rev-list", "--count", "HEAD..@{u}"))) await git("merge", "--ff-only", "--quiet", "@{u}"); // otherwise the folder has it already
     } catch (e) {
@@ -131,6 +149,7 @@ export async function update() {
   } catch (e) {
     shared.updating = false;
     fail("update failed", e);
+    if (own.from) await save((d) => kept(d, own, (e as Error).message)).catch(console.error);
     throw e;
   }
 }

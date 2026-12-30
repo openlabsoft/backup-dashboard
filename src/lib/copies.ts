@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { actor, as } from "./actor";
 import { always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
 import { type Bit, locate, type Located } from "./download";
 import { copyChecked } from "./gitea";
@@ -23,12 +24,12 @@ import { checkPlace } from "./validate";
 
 // Kept backups that are copied to a copy store, which is only somewhere else to have them, or that go along when a backup gets another place.
 // Both take their turn with the backups, and nothing can be changed at that backup meanwhile. What is not finished has another name until it is.
-type Under = Copying & { run: Run; half: number };
+type Under = Copying & { run: Run; half: number; files: number; size: number }; // files, size: what was brought, for the records
 const going = new Map<string, Under>();
 export function copyView(id: string): Copying | null {
   const one = going.get(id);
   if (!one) return null;
-  const { run, half, ...view } = one, { done, total } = run.progress;
+  const { run, half, kind, to, nth, of, share, waiting, ended } = one, view: Copying = { kind, to, nth, of, share, waiting, ended }, { done, total } = run.progress;
   if (view.ended || view.waiting) return view;
   return { ...view, share: Math.min(1, (view.nth - 1 + half + (done && total ? Math.min(1, done / total) / 2 : 0)) / Math.max(1, view.of)) };
 }
@@ -46,18 +47,21 @@ export function stopCopy(id: string) {
 }
 
 // `work` gives back what is said when it went well.
-function begin(id: string, kind: Copying["kind"], to: string, work: (one: Under) => Promise<string>) {
+// `facts` are kept with how it went.
+function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>) {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중. 끝난 뒤 가능");
   shared.active.add(id);
   const run = newRun();
   run.tell = () => shared.changed?.();
-  const one: Under = { kind, to, nth: 1, of: 1, share: 0, waiting: true, run, half: 0 };
+  const one: Under = { kind, to, nth: 1, of: 1, share: 0, waiting: true, run, half: 0, files: 0, size: 0 }, by = actor();
+  let began = Date.now();
   going.set(id, one);
   shared.changed?.();
   shared.queue = shared.queue.then(async () => {
     one.waiting = false;
+    began = Date.now();
     let good = false, text = "취소됨";
     const unwatch = watch(run, limitsNow().hours);
     try {
@@ -75,7 +79,7 @@ function begin(id: string, kind: Copying["kind"], to: string, work: (one: Under)
       const cancelled = !good && text === "취소됨";
       await update((d) => {
         const job = d.jobs.find((j) => j.id === id);
-        if (job) addAct(d, job, `${kind === "copy" ? "백업 파일 복사" : "저장 위치 변경"} ${good ? "완료" : cancelled ? "취소" : "실패"} · ${to}${good || cancelled ? "" : ` · ${text}`}`, good ? "ok" : cancelled ? "off" : "failed", "");
+        if (job) addAct(d, job, `${kind === "copy" ? "백업 파일 복사" : "저장 위치 변경"} ${good ? "완료" : cancelled ? "취소" : "실패"} · ${to}${good || cancelled ? "" : ` · ${text}`}`, good ? "ok" : cancelled ? "off" : "failed", by, { kind, facts: [...facts, ["백업 파일", `${one.files}개`], [good || cancelled ? "내용" : "이유", text]], size: one.size, ms: Date.now() - began });
       }).catch(console.error);
       shared.active.delete(id);
       for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
@@ -135,6 +139,8 @@ async function bring(job: Job, found: Located, target: string, one: Under) {
     }
     check();
     await fs.rename(work, target);
+    one.files++;
+    one.size += whole;
   } catch (e) {
     await wipe().catch(console.error);
     throw e;
@@ -145,6 +151,7 @@ async function bring(job: Job, found: Located, target: string, one: Under) {
 
 export const storesOf = (stores: { id: string; name: string; dest: string }[] = []): StoreView[] => stores.map((one, i) => ({ ...one, title: one.name || `복사 저장소 ${i + 1}` }));
 
+const called = (place: { dest: string; drive?: Job["drive"] }) => (place.drive ? [cloudName(place.drive), place.drive.folder].filter(Boolean).join(" ") : place.dest);
 // Each backup has a folder of its own there, called after it.
 const folderOf = (job: Job) => job.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || job.id;
 
@@ -161,7 +168,7 @@ export async function copyFiles(id: string, names: string[], store: string) {
     return { name, entry };
   });
   if (!chosen.length) throw new Error("복사할 백업 파일 선택 필요");
-  begin(id, "copy", to.title, async (one) => {
+  begin(id, "copy", to.title, [["원래 위치", placesOf(job).map(called).join(", ")], ["복사한 곳", `${to.title} ${path.join(to.dest, folderOf(job))}`]], async (one) => {
     if (!diskThere(to.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
     one.of = chosen.length;
     let there = 0;
@@ -208,7 +215,9 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
   const title = titleOf(job, place);
   const from = only(job, at), into: Job = { ...from, dest };
   await openDest(into); // it can be opened, and no other backup uses it
-  const change = () => update((d) => {
+  const facts: [string, string][] = [["저장 위치", title], ["원래 위치", at.dest], ["새 위치", dest], ["방법", { move: "백업 파일 옮기기", copy: "백업 파일 복사하기", leave: "백업 파일 안 옮기기" }[files]]];
+  // Told of by itself below, not as a change of the settings.
+  const change = () => as("", () => update((d) => {
     const mine = d.jobs.find((j) => j.id === id);
     const its = mine && placesOf(mine).find((p) => p.id === place);
     if (!mine || its?.dest !== at.dest) throw new Error("그 사이에 저장 위치가 바뀜");
@@ -221,16 +230,16 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
     delete state.saved?.[place];
     if (state.round) state.round.done = state.round.done.filter((one) => one !== place);
     if (!isMany(mine)) { delete d.state[id]; mine.scheduledFrom = new Date().toISOString(); }
-  });
+  }));
   if (files === "leave") {
     await change();
-    await update((d) => addAct(d, job, `저장 위치 변경 · ${title} → ${dest}`));
+    await update((d) => addAct(d, job, `저장 위치 변경 완료 · ${title} → ${dest}`, "ok", actor(), { kind: "move", facts }));
     for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
     lookAgain();
     shared.changed?.();
     return;
   }
-  begin(id, "move", `${title} → ${dest}`, async (one) => {
+  begin(id, "move", `${title} → ${dest}`, facts, async (one) => {
     const old = await readDest(from), marker = await openDest(into);
     const beside = [...(old.synced ? [MIRROR] : []), GONE].filter((name) => existsSync(path.join(at.dest, name)));
     one.of = Math.max(1, old.snapshots.length + beside.length);
@@ -253,6 +262,7 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
       await saveMarker(into, marker); // so that it is known whose it is
       await fs.mkdir(here, { recursive: true });
       await copy(from, its, here, [], [], STRICT, true);
+      one.size += await folderSize(here);
       if (!(await sameFolder(its, here, []))) throw new Error("저장한 파일이 원본과 다름");
     }
     check();

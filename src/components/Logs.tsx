@@ -1,261 +1,188 @@
-import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { dayOf, type LogFile, older, oldest, YEARS } from "@/lib/logs-files";
-import type { PcView } from "@/lib/types";
+import { tr } from "@/i18n";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Diff, drillRec, type Kind, KINDS, type Rec } from "@/lib/records";
+import { FIXED } from "@/lib/fixed";
+import type { DrillRecord, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import form from "./Backups.module.css";
-import { bytes } from "./format";
-import { type Entry, Lines, type Place } from "./logs-lines";
+import { bytes, took } from "./format";
+import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Popup from "./Popup";
 import styles from "./Logs.module.css";
 
-type Info = { files: LogFile[]; years: number; today: string }; // years: 0 for good
-type Where = { day: string; place: Place | null; end: boolean; size: number };
-const NOWHERE: Where = { day: "", place: null, end: true, size: 0 };
-const PAUSE = 400; // ms after the last letter, before it is looked for
-const KEPT = (years: number) => (years ? `최근 ${years}년치만 남김` : "지우지 않음");
+type Row = { rec: Rec; pc: string; at: string; what: string; text: string }; // at: on the clock of this browser; what: said in the line; text: all that is looked through
+const ROW = 36, MORE = 12; // px of a line, and how many are drawn above and below those that are seen
+const CHECKED = "backup-records-kinds";
+const NAMES = Object.fromEntries(KINDS) as Record<Kind, string>;
+const SIGNS: Partial<Record<Kind, React.ComponentProps<typeof Sign>["of"]>> = { pc: "pc", job: "cards", trash: "remove", settings: "settings", version: "restore" };
+const END = { ok: "성공", failed: "실패", off: "취소됨", skipped: "건너뜀", stopped: "중단" };
+const no2 = (n: number) => String(n).padStart(2, "0");
+const clock = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())} ${no2(d.getHours())}:${no2(d.getMinutes())}`; };
+const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경 (값은 남기지 않음)`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
+const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 · ${text}` : text);
 
-// The log files of a PC, line by line.
-export default function Logs({ list, label }: { list: PcView[]; label: string }) {
-  const [chosen, setChosen] = useState("");
-  const pc = list.find((p) => p.id === chosen) ?? list[0];
-  const [errors, setErrors] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [find, setFind] = useState("");
-  const [start, setStart] = useState<{ n: number; place: Place | null }>({ n: 0, place: null }); // another number reads anew, from there or from the end
-  const [where, setWhere] = useState<Where>(NOWHERE);
-  const [date, setDate] = useState<string | null>(null); // while it is typed
-  const [open, setOpen] = useState<"keep" | "clear" | null>(null);
-  const [info, setInfo] = useState<{ pc: string; is: Info } | null>(null);
-  const frame = useRef<HTMLElement>(null);
-  const id = pc?.id ?? "", online = !!pc?.online;
-  const go = (place: Place | null) => setStart(({ n }) => ({ n: n + 1, place }));
+// All drills of a PC: they come in parts, the newest first.
+async function drillsOf(id: string) {
+  const all: DrillRecord[] = [];
+  for (;;) {
+    const { records, more } = await ask<{ records: DrillRecord[]; more: boolean }>(at(id, `/api/drills?from=${all.length}`));
+    all.push(...records);
+    if (!more || !records.length) return all.map((one) => drillRec(one, bytes));
+  }
+}
 
+// Everything on every PC, read anew when one of them begins or ends a backup, or something else was done there. Of a PC that cannot be asked it is told what was read before.
+function useAll(list: PcView[]) {
+  const [all, setAll] = useState<Record<string, Rec[]>>({}); // by PC and where it was read from
+  const [done, setDone] = useState(false);
+  const [wrong, setWrong] = useState("");
+  const [state, setState] = useState(0); // another number reads anew
+  const now = useRef(list), last = useRef(0);
+  // The list comes anew with whatever happens anywhere, many times a second while a backup runs.
   useEffect(() => {
+    now.current = list;
+    if (!list.length) return; // the page does not know them yet
+    const timer = setTimeout(() => { last.current = Date.now(); setState((n) => n + 1); }, Math.max(last.current ? 700 : 0, last.current + FIXED.records - Date.now()));
+    return () => clearTimeout(timer);
+  }, [list]);
+  useEffect(() => {
+    if (!state) return;
     let left = false;
-    if (online) ask<Info>(at(id, "/api/logs")).then((is) => { if (!left) setInfo({ pc: id, is }); }, () => { /* the lines say it */ });
+    void Promise.all(now.current.filter((p) => p.online).flatMap(({ id, name }) => [
+      { key: `${id} records`, read: async () => (await ask<{ records: Rec[] }>(at(id, "/api/logs/records"))).records },
+      { key: `${id} drills`, read: () => drillsOf(id) },
+    ].map(({ key, read }) => read().then((recs) => ({ key, recs, wrong: undefined }), (e: Error) => ({ key, recs: undefined, wrong: `${name}: ${e.message}` }))))).then((read) => {
+      if (left) return;
+      setAll((before) => ({ ...before, ...Object.fromEntries(read.flatMap((one) => (one.recs ? [[one.key, one.recs]] : []))) }));
+      setWrong([...new Set(read.flatMap((one) => one.wrong ?? []))].join(" · "));
+      setDone(true);
+    });
     return () => { left = true; };
-  }, [id, online, open, where.end, start.n]);
+  }, [state]);
+  return { all, done, wrong };
+}
+
+// Which kinds are shown, as it was the last time in this browser. A kind that is new is shown.
+function useKinds() {
+  const [off, setOff] = useState<Kind[]>(() => { try { return JSON.parse(localStorage.getItem(CHECKED) ?? "[]") as Kind[]; } catch { return []; } });
+  return [off, (next: Kind[]) => { setOff(next); try { localStorage.setItem(CHECKED, JSON.stringify(next)); } catch { /* only for now then */ } }] as const;
+}
+
+// What was done, the newest first, one line for each. However many there are: only the lines that are seen are drawn.
+export default function Logs({ list }: { list: PcView[]; label: string }) {
+  const { all, done, wrong } = useAll(list);
+  const several = list.length > 1;
+  const [off, setOff] = useKinds();
+  const [pc, setPc] = useState("all");
+  const [of, setOf] = useState("");
+  const [day, setDay] = useState("");
+  const [bad, setBad] = useState(false);
+  const [find, setFind] = useState("");
+  const [open, setOpen] = useState<Row | null>(null);
+  const [top, setTop] = useState(0);
+  const [high, setHigh] = useState(0);
+  const frame = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null);
+
+  const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
+  const place = names.has(pc) ? pc : "all";
+  const rows = useMemo(() => [...names].filter(([id]) => place === "all" || id === place).flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...(all[`${id} drills`] ?? [])].map((rec): Row => {
+    const when = clock(rec.at), what = lineOf(rec);
+    return { rec, pc: name, at: when, what, text: [when, ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
+  })).sort((a, b) => Date.parse(b.rec.at) - Date.parse(a.rec.at)), [names, place, all]);
+  const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
+  const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
+  const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!day || r.at.startsWith(day)) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
+
   // The rest of the window belongs to the lines.
   useLayoutEffect(() => {
-    const at = frame.current!;
-    const fit = () => at.style.setProperty("--room", `${Math.round(window.innerHeight - at.getBoundingClientRect().top - window.scrollY)}px`);
+    const at = frame.current!, inner = box.current!;
+    const fit = () => { at.style.setProperty("--room", `${Math.round(window.innerHeight - at.getBoundingClientRect().top - window.scrollY)}px`); setHigh(inner.clientHeight); };
     fit();
     const seen = new ResizeObserver(fit);
     seen.observe(document.body);
+    seen.observe(inner);
     window.addEventListener("resize", fit);
     return () => { seen.disconnect(); window.removeEventListener("resize", fit); };
   }, []);
-  // With everything shown again the place stays, to read what was around it.
-  const want = (next: { errors: boolean; find: string }) => {
-    if (next.errors === errors && next.find === find) return;
-    go(!next.errors && !next.find && !where.end ? where.place : null);
-    setErrors(next.errors);
-    setFind(next.find);
-  };
-  const wanting = useRef(want);
-  useEffect(() => { wanting.current = want; });
-  useEffect(() => {
-    const timer = setTimeout(() => wanting.current({ errors, find: typed.trim() }), PAUSE);
-    return () => clearTimeout(timer);
-  }, [typed, errors]);
+  // Another choice is told from its newest one on.
+  useLayoutEffect(() => { box.current!.scrollTop = 0; }, [off, place, card, day, bad, word]);
 
-  const is = info?.pc === id && online ? info.is : null;
-  const first = is?.files[0] ? dayOf(is.files[0].name) : "", last = is?.files.length ? dayOf(is.files.at(-1)!.name) : "";
-  const known = is && where.size ? where.size : null;
+  const from = Math.max(0, Math.min(top, shown.length) - MORE);
   return (
-    <section ref={frame} className={styles.logs} aria-label={label}>
+    <section ref={frame} className={styles.logs} aria-label="기록" aria-busy={!done}>
       <div className={styles.band}>
-        {list.length > 1 && <select className={form.choose} aria-label="PC" value={id} onChange={(e) => { setChosen(e.target.value); setWhere(NOWHERE); go(null); }}>
+        {several && <select className={form.choose} aria-label="PC" value={place} onChange={(e) => setPc(e.target.value)}>
+          <option value="all">전체 PC</option>
           {list.map((p) => <option key={p.id} value={p.id}>{p.id ? p.name : `${p.name} (이 PC)`}</option>)}
         </select>}
-        <label>날짜<input type="date" min={first} max={last} disabled={!is} value={date ?? where.day} onBlur={() => setDate(null)} onChange={(e) => {
-          const day = e.target.value;
-          if (!day || day < first || day > last) return setDate(day);
-          setDate(null);
-          setWhere({ ...where, day });
-          go({ file: `${day}.log`, at: 0 });
-        }} /></label>
-        <label className={styles.check}><input type="checkbox" checked={errors} onChange={(e) => want({ errors: e.target.checked, find })} />오류만 보기</label>
-        <input type="search" aria-label="찾기" placeholder="찾기" maxLength={200} value={typed} onChange={(e) => setTyped(e.target.value)} />
-        <button type="button" className={styles.down} disabled={where.end} onClick={() => go(null)}>맨 아래로</button>
+        <select className={form.choose} aria-label="백업 카드" value={card} onChange={(e) => setOf(e.target.value)}>
+          <option value="">모든 백업 카드</option>
+          {cards.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <label>날짜<input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        <label className={styles.check}><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} />실패만 보기</label>
+        <input type="search" aria-label="찾기" placeholder="찾기" value={find} onChange={(e) => setFind(e.target.value)} />
+        <b className={styles.count}>{done ? `${shown.length}개` : "\u00a0"}</b>
       </div>
-      <div className={`${styles.band} ${styles.room}`}>
-        <span>로그 용량<b>{known === null ? "\u00a0" : bytes(known)}</b></span>
-        <span className={styles.days}>기간<b>{first ? `${first} ~ ${last}` : "\u00a0"}</b></span>
-        <span>보관<b>{is ? KEPT(is.years) : "\u00a0"}</b></span>
-        <div><button type="button" aria-haspopup="dialog" disabled={!is} onClick={() => setOpen("keep")}>보관 설정</button><button type="button" aria-haspopup="dialog" disabled={!is} onClick={() => setOpen("clear")}>오래된 로그 지우기</button></div>
+      <div className={`${styles.band} ${styles.kinds}`} role="group" aria-label="주제">
+        <label className={styles.check}><input type="checkbox" checked={!off.length} ref={(box) => { if (box) box.indeterminate = off.length > 0 && off.length < KINDS.length; }} onChange={() => setOff(off.length ? [] : KINDS.map(([id]) => id))} />모두</label>
+        {KINDS.map(([id, name]) => <label key={id} className={styles.check}><input type="checkbox" checked={!off.includes(id)} onChange={(e) => setOff(e.target.checked ? off.filter((one) => one !== id) : [...off, id])} />{name}</label>)}
       </div>
-      {online ? <View key={`${id} ${start.n}`} pc={id} errors={errors} find={find} from={start.place} onWhere={setWhere} /> : <div className={styles.box}><p className={styles.said}>PC와 연결이 끊김</p></div>}
-      {open && is && <Settle what={open} pc={id} name={list.length > 1 ? pc.name : ""} is={is} onDone={(next) => { setInfo({ pc: id, is: next }); setOpen(null); go(null); }} onClose={() => setOpen(null)} />}
+      <div ref={box} className={styles.lines} tabIndex={0} onScroll={(e) => setTop(Math.floor(e.currentTarget.scrollTop / ROW))}>
+        <ol data-pcs={several || undefined} style={{ height: shown.length * ROW }}>
+          {shown.slice(from, top + Math.ceil(high / ROW) + MORE).map((r, i) => {
+            const { rec } = r, sign = SIGNS[rec.kinds[0]];
+            return (
+              <li key={`${r.pc} ${rec.id}`} style={{ top: (from + i) * ROW }}>
+                <button type="button" aria-haspopup="dialog" onClick={() => setOpen(r)}>
+                  <time dateTime={rec.at}>{r.at}</time>
+                  <span className={styles.kind}>{NAMES[rec.kinds[0]]}</span>
+                  <em data-end={rec.end}>{rec.end ? END[rec.end] : ""}</em>
+                  <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
+                  {several && <span className={styles.pc} title={r.pc} data-keep>{r.pc}</span>}
+                  <span className={styles.what} title={r.what}>{r.what}</span>
+                  {rec.size === undefined && !rec.ms && rec.by !== undefined ? <span className={`${styles.size} ${styles.by}`} title="한 사람">{rec.by || "자동"}</span> : <>
+                    <span className={styles.size}>{rec.size === undefined ? "" : bytes(rec.size)}</span>
+                    <span className={styles.size}>{rec.ms ? took(rec.ms) : ""}</span>
+                  </>}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
+      {open && <Told row={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }
 
-const ROW = 21, MORE = 30; // px of a line, and how many are drawn above and below those that are seen
-const NEAR = 1200; // px to an end, when what comes after it is read
-type Row = { entry: Entry; n: number; line: number; text: string }; // n: which entry; line: of the entry, 0 is the one with the time
-const HEAD = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} (info|warn|error) */;
-const LEVELS: Record<string, string> = { info: "정보", warn: "주의", error: "오류" };
-const same = (a: Place, b: Place) => a.file === b.file && a.at === b.at;
-
-// As many letters as fit in a line; Korean and the like take the room of two. So every line is as high as the others, and only those that are seen have to be drawn.
-function* cut(text: string, wide: number): Generator<string, void> {
-  if (text.length <= wide && !/[^\x00-\x7f]/.test(text)) { yield text; return; }
-  let from = 0, at = 0, room = 0;
-  for (const letter of text) {
-    const its = letter < "\x7f" ? 1 : letter.length > 1 ? 3 : 2;
-    if (room + its > wide) { yield text.slice(from, at); from = at; room = 0; }
-    room += its;
-    at += letter.length;
-  }
-  yield text.slice(from);
-}
-function rowsOf(entries: Entry[], wide: number, before: WeakMap<Entry, string[]>): Row[] {
-  const all: Row[] = [];
-  entries.forEach((entry, n) => {
-    let lines = before.get(entry);
-    if (!lines) before.set(entry, lines = entry.text.replace(HEAD, "").replaceAll("\t", "    ").split(/\r?\n/).flatMap((line) => [...cut(line, wide)]));
-    lines.forEach((text, line) => all.push({ entry, n, line, text }));
-  });
-  return all;
-}
-
-// What was logged is shown as it is, in every language: React's own way to make a part does not translate.
-function raw(text: string, find: string) {
-  if (!find) return createElement("span", null, text);
-  const parts: React.ReactNode[] = [], low = text.toLowerCase(), word = find.toLowerCase();
-  let from = 0;
-  for (let i = low.indexOf(word); i >= 0; i = low.indexOf(word, from)) { parts.push(text.slice(from, i), createElement("mark", { key: i }, text.slice(i, i + word.length))); from = i + word.length; }
-  return createElement("span", null, ...parts, text.slice(from));
-}
-
-function View({ pc, errors, find, from, onWhere }: { pc: string; errors: boolean; find: string; from: Place | null; onWhere: (where: Where) => void }) {
-  const [lines] = useState(() => new Lines(pc, { errors, find }, from));
-  const seen = useSyncExternalStore(lines.listen, lines.now);
-  const box = useRef<HTMLDivElement>(null), letter = useRef<HTMLSpanElement>(null);
-  const [size, setSize] = useState({ wide: 0, high: 0 }); // letters in a line, px
-  const [top, setTop] = useState(0);
-  const cuts = useMemo(() => ({ wide: size.wide, of: new WeakMap<Entry, string[]>() }), [size.wide]);
-  const rows = useMemo(() => (cuts.wide ? rowsOf(seen.entries, cuts.wide, cuts.of) : []), [seen.entries, cuts]);
-  const held = useRef<{ row: Row; off: number } | null>(null); // the first line that is seen: it stays where it is, whatever comes before it
-  const stuck = useRef(!from); // at the very end: goes along with what is new
-
-  useLayoutEffect(() => {
-    const at = box.current!, one = letter.current!;
-    const measure = () => {
-      const style = getComputedStyle(at);
-      setSize({ wide: Math.max(20, Math.floor((at.clientWidth - parseFloat(style.getPropertyValue("--side"))) / (one.getBoundingClientRect().width / 100)) - 1), high: at.clientHeight });
-    };
-    measure();
-    const looks = new ResizeObserver(measure);
-    looks.observe(at);
-    looks.observe(one); // the letters can come later
-    return () => looks.disconnect();
-  }, []);
-
-  const look = useCallback(() => {
-    const at = box.current!, i = Math.min(rows.length - 1, Math.floor(at.scrollTop / ROW)), row = rows[i];
-    const end = at.scrollHeight - at.scrollTop - at.clientHeight;
-    if (!size.wide) return; // not measured yet
-    if (rows.length) stuck.current = seen.live && end < ROW;
-    held.current = row ? { row, off: at.scrollTop - i * ROW } : null;
-    lines.looksAt(row?.n ?? 0);
-    setTop(Math.max(0, i));
-    onWhere({ day: row ? dayOf(row.entry.file) : "", place: row ? { file: row.entry.file, at: row.entry.at } : null, end: stuck.current, size: seen.size });
-    if (seen.busy || seen.error) return;
-    if (at.scrollTop < NEAR && !seen.top) void lines.older();
-    else if (end < NEAR && !seen.live) void lines.newer();
-  }, [rows, seen, lines, size.wide, onWhere]);
-
-  useLayoutEffect(() => {
-    const at = box.current!, was = held.current;
-    if (stuck.current) at.scrollTop = at.scrollHeight;
-    else if (was) {
-      let i = rows.findIndex((r) => same(r.entry, was.row.entry));
-      while (i >= 0 && rows[i].line < was.row.line && rows[i + 1]?.entry === rows[i].entry) i++;
-      if (i >= 0 && Math.abs(at.scrollTop - i * ROW - was.off) >= 1) at.scrollTop = i * ROW + was.off;
-    }
-    look();
-  }, [rows, look, size.high]);
-
-  const shown = rows.slice(Math.max(0, top - MORE), top + Math.ceil(size.high / ROW) + MORE), base = Math.max(0, top - MORE);
-  const said = seen.error || (seen.busy ? (errors || find ? "찾는 중" : "불러오는 중") : !rows.length && seen.top && seen.live && (errors || find) ? "맞는 로그 0개" : "");
+// All that is known of one of them.
+function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) {
+  const { kinds, end, at, ms, size, by, step, text, facts = [], diff } = rec;
+  // How long it took is known: a backup and a drill are told with when they began, the others with when they were done.
+  const began = kinds[0] === "backup" || kinds[0] === "drill" ? Date.parse(at) : ms ? Date.parse(at) - ms : null;
+  const rows: [string, string | undefined][] = [
+    ["주제", kinds.map((kind) => NAMES[kind]).join(", ")],
+    ["PC", pc],
+    ["결과", end && END[end]],
+    ...(began === null ? [["시각", clock(at)] as [string, string]] : [["시작 시각", clock(new Date(began).toISOString())], ["끝난 시각", ms ? clock(new Date(began + ms).toISOString()) : undefined]] as [string, string | undefined][]),
+    ["걸린 시간", ms ? took(ms) : undefined],
+    [kinds[0] === "drill" ? "푼 용량" : "용량", size === undefined ? undefined : bytes(size)],
+    ["한 사람", by === undefined || kinds[0] === "backup" ? undefined : by || "자동"],
+    ["멈춘 단계", step],
+    ...facts,
+    [end === "failed" ? "이유" : "내용", facts.some(([name]) => name === "이유" || name === "내용") ? undefined : text],
+  ];
   return (
-    <div className={styles.box}>
-      <div ref={box} className={styles.lines} dir="ltr" tabIndex={0} role="log" aria-live="off" aria-label="로그" onScroll={look}>
-        <span ref={letter} className={styles.letter} aria-hidden="true">{"0".repeat(100)}</span>
-        <div style={{ height: rows.length * ROW }}>
-          {shown.map(({ entry, line, text }, i) => {
-            const [, level = ""] = HEAD.exec(entry.text) ?? [];
-            return (
-              <div key={`${entry.file} ${entry.at} ${line}`} className={styles.row} data-level={level} style={{ transform: `translateY(${(base + i) * ROW}px)` }}>
-                {line === 0 && level && <><time>{entry.text.slice(0, 23)}</time><b>{LEVELS[level]}</b></>}
-                {raw(text, find)}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <p className={styles.said} data-wrong={!!seen.error || undefined} role="status">{said}</p>
-    </div>
-  );
-}
-
-const SHARES = [10, 25, 50];
-const total = (files: LogFile[]) => files.reduce((sum, f) => sum + f.size, 0);
-
-// What is deleted is shown before: how long the log is kept, or the oldest of it at once.
-function Settle({ what, pc, name, is, onDone, onClose }: { what: "keep" | "clear"; pc: string; name: string; is: Info; onDone: (next: Info) => void; onClose: () => void }) {
-  const keep = what === "keep";
-  const [some, setSome] = useState(is.years > 0); // only the last years
-  const [years, setYears] = useState(String(is.years || 1));
-  const [share, setShare] = useState<number | null>(SHARES[0]); // null: typed
-  const [typed, setTyped] = useState("30");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const n = Number(keep ? years : share ?? typed), good = keep && !some ? true : Number.isInteger(n) && n >= 1 && n <= 100 && (!keep || n <= YEARS);
-  const gone = !good ? [] : keep ? (some ? older(is.files, n, is.today) : []) : oldest(is.files, n, is.today);
-  const size = total(gone), all = total(is.files);
-  async function run() {
-    setBusy(true);
-    setError("");
-    try {
-      onDone(keep ? await ask<Info>(at(pc, "/api/logs/keep"), "PUT", { years: some ? n : 0 }) : await ask<Info>(at(pc, "/api/logs/clear"), "POST", { upTo: gone.at(-1)!.name }));
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
-  const title = keep ? "로그 보관 설정" : "오래된 로그 지우기";
-  return (
-    <Popup title={title} sign={keep ? "settings" : "remove"} kept danger={!keep} onClose={onClose}>
-      <div className={styles.settle}>
-        {name && <p>PC<b data-keep>{name}</b></p>}
-        {keep ? <div className={styles.ways} role="radiogroup" aria-label={title}>
-          <label><input type="radio" name="keep" checked={!some} onChange={() => setSome(false)} />지우지 않음</label>
-          <label><input type="radio" name="keep" checked={some} onChange={() => setSome(true)} />최근 몇 년치만 남김</label>
-          <label className={styles.number}>{`햇수 (1~${YEARS})`}<input type="number" min={1} max={YEARS} disabled={!some} value={years} onChange={(e) => setYears(e.target.value)} /></label>
-        </div> : <div className={styles.ways} role="radiogroup" aria-label={title}>
-          {SHARES.map((one) => <label key={one}><input type="radio" name="share" checked={share === one} onChange={() => setShare(one)} />{`${one}%`}</label>)}
-          <label><input type="radio" name="share" checked={share === null} onChange={() => setShare(null)} />직접 입력</label>
-          <label className={styles.number}>퍼센트 (1~100)<input type="number" min={1} max={100} disabled={share !== null} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-        </div>}
-        <dl>
-          <div><dt>지워질 기간</dt><dd>{gone.length ? `${dayOf(gone[0].name)} ~ ${dayOf(gone.at(-1)!.name)}` : "\u00a0"}</dd></div>
-          <div><dt>비는 용량</dt><dd>{gone.length ? `${bytes(size)} (전체의 ${Math.round((size / all) * 100)}%)` : "\u00a0"}</dd></div>
-          <div><dt>남는 용량</dt><dd>{bytes(all - size)}</dd></div>
-        </dl>
-        <ul>
-          <li>{keep ? "정한 햇수보다 오래된 로그는 날마다 자동 삭제" : "오래된 날짜부터 파일 하나씩, 고른 퍼센트에 가장 가깝게 삭제. 최소 파일 하나"}</li>
-          <li>오늘 로그와 백업 기록은 지우지 않음</li>
-          <li>지운 로그는 되돌릴 수 없음</li>
-        </ul>
-        <p className={styles.wrong} role="alert">{error || "\u00a0"}</p>
-        <div className={styles.act}>
-          <button type="button" onClick={onClose}>취소</button>
-          <button type="button" className={gone.length ? form.danger : form.primary} disabled={busy || !good || (!keep && !gone.length)} onClick={() => void run()}>{keep ? (gone.length ? "저장하고 지우기" : "저장") : "지우기"}</button>
-        </div>
+    <Popup title={rec.name} sign="log" broad={!!diff?.length} danger={end === "failed"} onClose={onClose}>
+      <div className={styles.told}>
+        <dl>{rows.map(([name, value], i) => value && <div key={`${name} ${i}`}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+        {!!diff?.length && <table>
+          <thead><tr><th>설정</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead>
+          <tbody>{diff.map(([what, before, after]) => <tr key={what}><th>{what}</th>{before === null || after === null ? <td colSpan={2}>변경함. 값은 남기지 않음</td> : <><td>{before}</td><td>{after}</td></>}</tr>)}</tbody>
+        </table>}
       </div>
     </Popup>
   );
