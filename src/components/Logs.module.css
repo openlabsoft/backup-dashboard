@@ -35,7 +35,10 @@
 .ways span { white-space: nowrap; }
 .logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
 .clear[data-removal] { gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.clear[data-removal] .whose { font-size: .82rem; color: var(--soft); }
+.finish { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.finish span { color: var(--soft); font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
+.finish b { color: var(--ink); }
+.logs .finish button { min-width: 86px; }
 .rules { display: grid; gap: 7px; }
 .rules > div { display: grid; grid-template-columns: minmax(0, 1fr) 126px 124px; align-items: center; gap: 8px; min-height: 62px; padding: 9px 12px; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; }
 .rules > [data-asking] { border-color: color-mix(in srgb, var(--failed) 55%, var(--line)); background: color-mix(in srgb, var(--failed) 5%, var(--solid)); }

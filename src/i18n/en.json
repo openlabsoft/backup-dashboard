@@ -1991,6 +1991,7 @@
  "1~10년": "1–10 years",
  "보관 기간이 지난 기록은 매일 자동 정리": "Expired records are cleared daily",
  "{0} 삭제?": "Delete {0}?",
+ "연결 끊김으로 남음": "Kept while offline",
  "삭제 대상 확인 불가": "Deletion targets could not be verified",
  "모든 기록": "All records",
  "되돌릴 수 없음 · 백업 파일은 그대로": "Cannot be undone · Backup files stay intact",
