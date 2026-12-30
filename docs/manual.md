@@ -144,7 +144,7 @@
 - Under **View mode**, **By backup card** (the default) shows a timeline for each backup. **By file** lists details and actions for each file, newest first, and each can be folded. **Eggs only** under **View** shows just the eggs next to each other, and stays chosen the next time. **By PC** groups the timelines by computer. All rows start expanded. The arrow at the end of a long row folds it to its first line, with the number of hidden files below the arrow. Select an egg to open its backup details in a bubble. Select it again, click outside or press Esc to close it. Only **By file** shows detailed cards. Switching views keeps your PC selection and filters.
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - Only the top tab bar changes tabs. Adding a backup from another tab shows the new card name in place.
-- Select **Restore test** on a backup file to run a test in a window on the same tab. Closing the window stops a test that was started in it, after asking first.
+- Select **Restore test** on a backup file to run a test in a window on the same tab.
 - **Backup schedule:** Select an entry to see details in a bubble. Upcoming backups show the destination, time of the last successful backup and its size.
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
 - **Restore test:** **Test now** for any backup and a chosen backup file, also when its regular tests are off. Their settings and next date stay as they are. Needs the right to change settings

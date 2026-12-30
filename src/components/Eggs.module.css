@@ -69,7 +69,7 @@
   color: var(--on-accent); font-weight: 600; line-height: 1.35; text-decoration: none; text-align: center;
   white-space: normal; overflow-wrap: anywhere; word-break: keep-all;
 }
-.eggs .told .buttons :is(a, button):hover { border-color: var(--accent-strong); background: var(--accent-strong); }
+.eggs .told .buttons :is(a, button):hover { border-color: var(--accent-strong); color: var(--ink); }
 .buttons :is(a, button):not(:focus-visible) { outline: none; }
 .buttons svg { flex: none; }
 /* What kind of file, with its egg. */
