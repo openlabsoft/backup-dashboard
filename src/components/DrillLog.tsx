@@ -61,8 +61,7 @@ function told(r: DrillRecord): Told {
   };
 }
 
-// A drill as a picture: the how manyth of its backup it was, on the colour of how it ended, with the sign of that in the corner.
-const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
+const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={Math.min(String(nth).length, 4)}><Mark of={r.result} /><b>{n(nth)}</b></Tip>;
 
 type Source = { revision?: string };
 
