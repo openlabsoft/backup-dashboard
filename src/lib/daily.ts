@@ -37,11 +37,11 @@ export function rowOf(job: JobView, log: LogEntry[], from: number, to: number): 
   return { job, runs, last, bad: runs.filter((e) => !e.ok).length, size: runs.reduce((sum, e) => sum + added(job, e, beforeOf(e)), 0), by, less: by !== null && last.size! < before!.size! * LESS };
 }
 
-// How a card stands now, and as what it is counted: once only. failed: it was tried and did not work. space, cut: there is no room, or the original, the place or the cloud cannot be reached. late: its time has passed.
+// How a card stands now, and as what it is counted: once only, as in Board.tsx. failed: it was tried and did not work, whatever the reason. The others cannot back up now though nothing failed. space: no room; cut: the original, the place or the cloud cannot be reached; late: its time has passed.
 export type Stand = "failed" | "space" | "cut" | "late";
 const STAND: Partial<Record<JobStatus, Stand>> = { failed: "failed", retry: "failed", space: "space", disconnected: "cut", late: "late" };
-export const standOf = (job: JobView): Stand | undefined => (job.draft ? undefined : STAND[job.status]);
-export const STAND_WORD: Record<Stand, string> = { failed: "실패", space: "공간 부족", cut: "연결 안 됨", late: "밀림" };
+const standOf = (job: JobView): Stand | undefined => (job.draft || !STAND[job.status] ? undefined : job.log.find((e) => !e.cancelled)?.ok === false ? "failed" : STAND[job.status]);
+const STAND_WORD: Record<Stand, string> = { failed: "실패", space: "공간 부족", cut: "연결 안 됨", late: "밀림" };
 
 const DAY = 86_400_000;
 // The most days there are between two backups as they are set, and for how many days none worked once that is longer. 0: all is as it should be. The same as in Board.tsx.
@@ -76,14 +76,12 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, nameOf, pcOf, la
   const rows = jobs.flatMap((job) => rowOf(job, logOf(job), day, end) ?? []).sort((a, b) => Date.parse(a.last.at) - Date.parse(b.last.at));
   const drilled = drills.filter((r) => { const at = Date.parse(r.at); return at >= day && at < end; }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
-  const stands = isNew ? jobs.filter((job) => standOf(job)) : [], stuck = stands.filter((job) => standOf(job) !== "failed");
-  // Where the newest try is what left it without room or connection, it is counted as that and not as failed too.
-  const other = new Map<JobView, Stand>();
-  for (const { job, last } of rows) { const as = standOf(job); if (isNew && !last.ok && (as === "space" || as === "cut") && logOf(job).find((e) => !e.cancelled) === last) other.set(job, as); }
-  const failed = rows.filter((r) => !r.last.ok && !other.has(r.job));
+  const stands = isNew ? jobs.filter((job) => standOf(job)) : [], failed = rows.filter((r) => !r.last.ok);
   // It failed on an earlier day, and nothing was better since.
   const still = stands.flatMap((job) => { const last = logOf(job).find((e) => !e.cancelled && Date.parse(e.at) < end); return standOf(job) === "failed" && last && !last.ok && Date.parse(last.at) < day ? [{ job, last }] : []; });
 
+  // What cannot back up now. Also where the try that failed came after that day and is not told of in it.
+  const stuck = stands.filter((job) => STAND[job.status] !== "failed" && (standOf(job) !== "failed" || ![...failed, ...still].some((r) => r.job === job)));
   const reason = (e: LogEntry) => [stepText(e), e.message].filter(Boolean).join(": ");
   const long = (job: JobView, why: string) => { const days = isNew ? overdue(job, now) : 0; return [why, days ? `${days}일째 성공 없음` : ""].filter(Boolean).join(" · "); };
   const card = (job: JobView, of: DailyPart, word: string, why: string): Need => ({ key: `${of} ${job.id}`, of, on: "job", job, type: job.type, name: nameOf(job), pc: pcOf(job), word, why });
@@ -99,7 +97,7 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, nameOf, pcOf, la
   const needs: Need[] = [
     ...failed.map(({ job, runs, last }) => card(job, "failed", runs.length > 1 ? `실패 ${runs.length}번` : "실패", long(job, reason(last)))),
     ...still.map(({ job, last }) => card(job, "failed", "실패", long(job, `${when(last.at)} · ${reason(last)}`))),
-    ...stuck.map((job): Need => ({ ...card(job, "failed", STAND_WORD[standOf(job)!], long(job, job.detail || (job.next ? `예정 시각 ${when(job.next)}` : ""))), key: `stuck ${job.id}` })),
+    ...stuck.map((job): Need => ({ ...card(job, "failed", STAND_WORD[STAND[job.status]!], long(job, job.detail || (job.next ? `예정 시각 ${when(job.next)}` : ""))), key: `stuck ${job.id}` })),
     ...(isNew ? pcs.filter((p) => !p.online).map((p): Need => ({ key: `pc ${p.id}`, of: "away", on: "pc", name: p.name, pc: "", word: "PC 연결 끊김", why: "끊긴 동안의 백업 상태는 알 수 없음" })) : []),
     ...rows.filter((r) => r.less).map((r) => card(r.job, "less", "용량 줄어듦", `${size(r.last.size! - r.by!, language)} → ${size(r.last.size!, language)}`)),
     ...spaces.filter((x) => x.short && !x.told).map((x): Need => ({ key: `room ${x.key}`, of: "short", on: x.cloud ? "cloud" : "disk", name: x.name, pc: x.pc, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: [`${size(x.free ?? 0, language)} 남음`, x.more ? `약 ${size(x.more, language)} 더 필요` : ""].filter(Boolean).join(" · "), ...(x.short === 1 && { soon: true }) })),
@@ -107,14 +105,14 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, nameOf, pcOf, la
     ...ends.values(),
     ...old.map((job): Need => ({ ...card(job, "old", "오래된 백업", long(job, job.lastSuccess ? `마지막 성공 ${when(job.lastSuccess)}` : "성공한 백업 없음")), soon: true })),
   ];
-  const count = (as: Stand) => stands.filter((job) => standOf(job) === as).length;
+  const count = (as: Stand) => stuck.filter((job) => STAND[job.status] === as).length;
   const figures: DailyFigures = {
     day, needs: needs.sort((a, b) => Number(!!a.soon) - Number(!!b.soon)), spaces,
     ok: rows.filter((r) => r.last.ok).length, bad: failed.length + still.length, space: count("space"), cut: count("cut"),
     drills: { ok: drilled.filter((r) => r.result === "ok").length, bad: drilled.filter((r) => r.result === "failed").length },
     plan: isNew ? jobs.flatMap((job) => { const at = job.enabled && !job.draft && job.next ? Math.max(Date.parse(job.next), now) : 0; return at && at < dayBegin(today, 1) ? [{ at, name: nameOf(job) }] : []; }).sort((a, b) => a.at - b.at) : [],
   };
-  return { ...figures, rows, drilled, other, before: still.length };
+  return { ...figures, rows, drilled, before: still.length };
 }
 
 const diskOf = (dir: string) => /^[a-z]:/i.exec(dir)?.[0].toUpperCase() ?? /^(\\\\[^\\]+\\[^\\]+|\/(Volumes|mnt)\/[^/]+|\/(run\/)?media\/[^/]+\/[^/]+)/.exec(dir)?.[0] ?? "/";

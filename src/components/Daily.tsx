@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
-import { DAILY_PARTS, type DailyRow as Row, dailyWords, dayBegin as begin, figuresOf, type Need, rowOf, STAND_WORD } from "@/lib/daily";
+import { DAILY_PARTS, type DailyRow as Row, dailyWords, dayBegin as begin, figuresOf, type Need, rowOf } from "@/lib/daily";
 import type { DrillRecord, JobView, LogEntry, NotifyView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import shared from "./Backups.module.css";
@@ -120,10 +120,10 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
   const logOf = (job: JobView) => logs?.[job.id]?.log ?? job.log;
   const pcName = (job: JobView) => pcOf?.(job) ?? "";
   const figures = figuresOf({ day, now, jobs, logOf, drills: drills?.records ?? [], pcs: list, nameOf, pcOf: pcName, language });
-  const { rows, spaces, needs, other } = figures, drilled = figures.drilled as Drill[];
+  const { rows, spaces, needs } = figures, drilled = figures.drilled as Drill[];
   const before = jobs.flatMap((job) => rowOf(job, logOf(job), begin(day, -1), day) ?? []);
   const first = begin(jobs.reduce((min, job) => Math.min(min, Date.parse(logOf(job).at(-1)?.at ?? "") || min), today));
-  const sum = (all: Row[]) => ({ ok: all.filter((r) => r.last.ok).length, n: all.reduce((s, r) => s + r.runs.length, 0), off: all.filter((r) => !r.last.ok).length, bad: all.reduce((s, r) => s + (other.has(r.job) ? 0 : r.bad), 0), size: all.reduce((s, r) => s + r.size, 0), ms: all.reduce((s, r) => s + r.runs.reduce((ms, e) => ms + e.durationMs, 0), 0) });
+  const sum = (all: Row[]) => ({ ok: all.filter((r) => r.last.ok).length, n: all.reduce((s, r) => s + r.runs.length, 0), off: all.filter((r) => !r.last.ok).length, bad: all.reduce((s, r) => s + r.bad, 0), size: all.reduce((s, r) => s + r.size, 0), ms: all.reduce((s, r) => s + r.runs.reduce((ms, e) => ms + e.durationMs, 0), 0) });
   const is = sum(rows), was = sum(before);
   const plan = isNew ? jobs.flatMap((job) => turns(job, now, begin(today, isToday ? 2 : 1) - 1)).filter((t) => t.at < begin(today, isToday ? 2 : 1)).sort((a, b) => a.at - b.at) : [];
   const cut = [...new Set([...jobs.filter((job) => logs?.[job.id]?.part).map((job) => list.find((p) => p.id === (job.pc ?? ""))?.name ?? ""), ...(drills?.missing ?? [])])].filter(Boolean);
@@ -198,7 +198,7 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
                 <tr key={job.id}>
                   <td>{hour(last.at)}</td>
                   <th scope="row">{card(job, nameOf(job))}</th>
-                  <td><div>{pill(last.ok ? "ok" : "bad", last.ok ? "성공" : STAND_WORD[other.get(job) ?? "failed"])}<small>{runs.length > 1 ? (bad && !other.has(job) ? `${runs.length}번 중 ${bad}번 실패` : `${runs.length}번`) : NONE}</small></div></td>
+                  <td><div>{pill(last.ok ? "ok" : "bad", last.ok ? "성공" : "실패")}<small>{runs.length > 1 ? (bad ? `${runs.length}번 중 ${bad}번 실패` : `${runs.length}번`) : NONE}</small></div></td>
                   <td>{last.ok && last.size !== undefined ? bytes(last.size) : NONE}</td>
                   <td data-bad={less || undefined}>{by === null ? NONE : change(by)}</td>
                   <td>{took(last.durationMs)}</td>
