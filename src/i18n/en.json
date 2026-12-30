@@ -2613,7 +2613,7 @@
  "다른 PC의 공유 폴더": "Shared folder on another PC",
  "잠금 화면에서 지원 현황": "Lock screen support",
  "방화벽 포트 {0}": "Firewall port {0}",
- "본부 (다른 PC 대시 보드 컨트롤)": "Hub (Control dashboards on other PCs)",
+ "본부 (다른 PC 백업 대시보드 컨트롤)": "Hub (Control backup dashboards on other PCs)",
  "일꾼 (본부에서 요청한 업무를 수행)": "Worker (Runs tasks requested by the hub)",
  "pg_dumpall 덤프": "pg_dumpall dump",
  "mongodump 덤프": "mongodump dump",
