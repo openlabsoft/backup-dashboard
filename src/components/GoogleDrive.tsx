@@ -62,11 +62,13 @@ export function Connect({ job, place = FIRST_PLACE, saved, lent, connection, beg
   useEffect(() => { beginRef.current = connect; });
 
   return (
-    <div ref={near} className={styles.connect} data-off={connection !== "ok" || undefined}>
-      {live && <Ends job={live} place={place} className={styles.ends} />}
-      <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection !== "ok" && lent && lent.connection === "ok" && <small>기존 연결 사용 가능</small>}</p>
+    <div ref={near} className={`${styles.connect} ${styles.cloud}`} data-off={connection !== "ok" || undefined}>
+      <div className={styles.connectionState}>
+        {live && <Ends job={live} place={place} className={styles.ends} />}
+        <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection !== "ok" && lent && lent.connection === "ok" && <small>기존 연결 사용 가능</small>}</p>
+        {note && <p className={styles.example} role="status">{note}</p>}
+      </div>
       <button type="button" onClick={connect}>구글 드라이브 API 연결</button>
-      {note && <p className={styles.example} role="status">{note}</p>}
     </div>
   );
 }

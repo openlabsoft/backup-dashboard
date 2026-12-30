@@ -527,6 +527,10 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.connect.cloud { --cloud-gap: min(14px, 3.5%); flex-wrap: nowrap; align-items: flex-start; column-gap: var(--cloud-gap); }
+.connectionState { flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: flex-end; gap: 4px 14px; text-align: end; overflow-wrap: anywhere; }
+.main .connect.cloud button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.main .connect.cloud > button { flex: none; max-width: calc(100% - min(4em, 33%) - var(--cloud-gap)); }
 .connect p small { margin-inline-start: 8px; color: var(--soft); font-size: 0.8rem; font-weight: 400; }
 /* Nothing works before this is done: seen at once until then. The box is there afterwards too, so that nothing moves. */
 .form form [data-storage] .connect { padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 11px; }
@@ -678,7 +682,6 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .members time { color: var(--soft); font-size: 0.8rem; }
 .guide a { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px; border-radius: 8px; background: var(--tint); color: var(--accent-strong); font-size: 0.8rem; font-weight: 700; text-decoration: none; }
 .guide { text-align: end; }
-.form form [data-storage] .connect > .example { flex: 1 1 100%; text-align: end; }
 .guide a:hover { background: color-mix(in srgb, var(--wash) 24%, var(--panel)); }
 .sweep { align-items: center; justify-content: flex-end; margin: 0; font-size: 0.88rem; }
 .sweep [role="alert"] { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
