@@ -35,7 +35,8 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 /* Which PCs, and which of their backup cards: one box, a line for each. */
 .pane { display: grid; margin-bottom: var(--apart); padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
 .pick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
-.toolbar { container: picker / inline-size; display: flex; flex: 1 1 440px; min-width: 0; align-items: flex-start; gap: 8px; min-height: 38px; }
+/* Reserve only the compact PC controls before wrapping the view buttons. */
+.toolbar { container: picker / inline-size; display: flex; flex: 1 1 244px; min-width: 0; align-items: flex-start; gap: 8px; min-height: 38px; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }
 .pick :is(label, input) { cursor: pointer; }
 .pick .one:has(:checked) { border-color: var(--accent); }
@@ -74,6 +75,10 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
   .pick .rest { flex-wrap: wrap; gap: 2px 5px; font-size: 0.8125rem; }
 }
 @container picker (width < 310px) {
+  .pick .list .every label { padding-inline: 3px; }
+  .pick .every button { gap: 0; }
+}
+@container picker (width < 298px) {
   .pick .every label b { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 }
 .pick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
