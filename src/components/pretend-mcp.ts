@@ -69,7 +69,7 @@ const WORK: Record<string, (input: Order["input"]) => object> = {
   },
   drill(input) {
     const job = find(input.backup), stop = input.action === "stop";
-    if (stop && !job.drilling && !press<{ waits: string[] }>(at(job, "/api/drills")).waits.includes(job.id)) throw new Error("훈련 중이 아님");
+    if (stop && !job.drilling && !press<{ waits: string[] }>(at(job, "/api/drills")).waits.includes(job.id)) throw new Error("테스트 중이 아님");
     press(at(job, `/api/drills/${job.id}/${stop ? "stop" : "now"}`), "POST");
     return { [stop ? "stopped" : "started"]: "restore drill", backup: { id: job.id, name: job.name } };
   },

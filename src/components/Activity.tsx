@@ -1,3 +1,4 @@
+import { restoreText } from "@/lib/words";
 import Tip from "./Tip";
 import { useEffect, useRef, useState } from "react";
 import type { Act, JobView } from "@/lib/types";
@@ -60,7 +61,7 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   const running = jobs.find((j) => j.status === "running");
   const last = transfers.length ? all[0] : acts[0];
   const name = running ? nameOf(running) : last?.name;
-  const what = running ? running.detail : last?.text ?? "활동 없음";
+  const what = running ? running.detail : restoreText(last?.text ?? "활동 없음");
   const pc = running && pcName(running);
   return (
     <div className={styles.recent} ref={box}>
@@ -84,8 +85,8 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
           {!all.length && <li>활동 없음</li>}
           {all.map((act) => (
             <li key={act.id}>
-              <Tip head={act.text || act.name} at={act.at} tone={act.tone} className={`${styles.dot} ${styles[act.tone]}`} />
-              <p><b>{act.name}</b>{act.text}{act.by !== undefined && <small className={styles.by}>{act.by || "자동"}</small>}</p>
+              <Tip head={restoreText(act.text) || act.name} at={act.at} tone={act.tone} className={`${styles.dot} ${styles[act.tone]}`} />
+              <p><b>{act.name}</b>{restoreText(act.text)}{act.by !== undefined && <small className={styles.by}>{act.by || "자동"}</small>}</p>
               <time dateTime={act.at}>{time(act.at)}</time>
             </li>
           ))}

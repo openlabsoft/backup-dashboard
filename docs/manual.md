@@ -126,53 +126,53 @@
 
 - **NEW:** on a tab with something new since it was last looked at. Gone once the tab is opened. Kept for each browser, and never for what you did yourself
   - **Backup cards:** a backup added by somebody else or on another PC
-  - **Restore drill:** a drill that just ended
+  - **Restore test:** a test that just ended
   - **Daily report:** a new report of yesterday
 - **DISK FULL:** on the disks tab as long as any place is running out of space. Pointing at it shows which disk of which PC, and how much is left
 - **N** and **FULL** on a narrow screen
 - **Backup cards:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
-- **Backup files** shows and counts files and folders from the latest storage inventory for the selected PCs. It skips failed runs without files, empty cards, offline PCs and locations with scan errors. A failed restore drill is marked on the file.
+- **Backup files** shows and counts files and folders from the latest storage inventory for the selected PCs. It skips failed runs without files, empty cards, offline PCs and locations with scan errors. A failed restore test is marked on the file.
 - In **Backup files**, turn on **Show filter** to search by file name, backup name or date. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
 - **Show summary** is on by default. Turn it off to hide the overall summary without changing the view or filters.
 - **By store** lists registered **Backup stores** and **Copy stores** on the selected PCs. Each store shows the filtered file count and one timeline per card. Rows fold independently across stores. As in the card view, users with delete permission can confirm deletion of the last successful backup for a card with one destination. Store bubbles omit whole-backup deletion and download for copies and cards with multiple destinations. Empty stores show zero and unverified ones show Unavailable. Private destinations and trashed cards are excluded. Each store can be folded, or all of a group at its title, and stays that way the next time. **Open** in the title line shows the folder or the cloud (a folder only on the screen of its own PC), and **Copy path** or **Copy link** copies the address.
 - **Copy stores** are at the bottom of all four views. The totals above count them once.
 - **Egg colours** stand for three kinds of file: yellow is a **single zip**, blue a **split zip** (name.zip.001 and so on), green a **folder**. The mark in an egg shows where it is. When the kind differs between locations, the egg has half of each colour.
-- **Egg markings** show size inside and extra locations as a plus sign and count. The bottom right shows the order (1 is newest), the bottom left the restore drill result (✓ passed, × failed). NEW marks the latest backup if it is less than 24 hours old.
+- **Egg markings** show size inside and extra locations as a plus sign and count. The bottom right shows the order (1 is newest), the bottom left the restore test result (✓ passed, × failed). NEW marks the latest backup if it is less than 24 hours old.
 - **Copy to copy store** and **Move to copy store** are in the bubble of an egg and in the view by file. In all four views an egg can also be dragged onto a copy store with the mouse. The copy stores that can take it show at the bottom of the window meanwhile. Nothing starts before the store is chosen and confirmed. A move compares the copy with the original to the last byte and deletes the original only when they are the same. A shared copy store that the card does not use yet is linked to it. Backup stores, clouds and stores of other PCs cannot take a file.
 - **Manage files** keeps only the newest files of each card and deletes the rest. **Backup stores** and **Copy stores** have a line each, and neither touches the files of the other. When a card uses several stores, each is counted by itself. Only the files that are listed on the page now are included, so the number and the size change with the selected PCs and the filters. What is folded away or further down the page counts as listed. Press **Delete**, then **OK**. Nothing is deleted when the backups have changed in between. Sync backups and cards that cannot be verified are left out. A failure can leave a cleanup partly done.
 - Turn on **View** for **Collapse all** and **Expand all**. Both buttons stay enabled. They affect only visible timelines with multiple lines and do nothing when no rows need changing. Hiding the controls keeps each row as it is.
 - Under **View mode**, **By backup card** (the default) shows a timeline for each backup. **By file** lists details and actions for each file, newest first, and each can be folded. **Eggs only** under **View** shows just the eggs next to each other, and stays chosen the next time. **By PC** groups the timelines by computer. All rows start expanded. The arrow at the end of a long row folds it to its first line, with the number of hidden files below the arrow. Select an egg to open its backup details in a bubble. Select it again, click outside or press Esc to close it. Only **By file** shows detailed cards. Switching views keeps your PC selection and filters.
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - Only the top tab bar changes tabs. Adding a backup from another tab shows the new card name in place.
-- Select **Restore drill** on a backup file to run a drill in a window on the same tab.
+- Select **Restore test** on a backup file to run a test in a window on the same tab.
 - **Backup schedule:** Select an entry to see details in a bubble. Upcoming backups show the destination, time of the last successful backup and its size.
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
-- **Restore drill:** **Drill now** for any backup and a chosen backup file, also when its regular drills are off. Their settings and next date stay as they are. Needs the right to change settings
-- **Before a drill:** size of the backup file, room needed, free room and drill folder. The room needed is the unpacked size and 20%. No start without enough free room in the drill folder. For a ZIP file in a cloud it is only estimated: the drill starts, and is skipped when the room runs short
-- **During a drill:** five steps (find, download, check of the room, unpack and check, delete the drill files) with percent and time left. It can be stopped. While a backup or another drill runs it waits, and can be cancelled
-- **No drill:** synced backups, backups with blanks in their settings, backups without a backup file
-- **Drill with several locations:** one location at a time, first the one that was not checked for the longest
-- **Regular drills:** for each backup the last 8 results, the date each location was last checked, the interval and the next drill. Switched on and off in the settings of the backup
-- **Drill records:** success rate from passed and failed drills, number of drills by result, and a list by day. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
-- **How long drill records are kept:** no time limit. They stay when the backup is deleted
-- **Drills of other PCs:** records and **Drill now** on the managing PC. Both PCs need a version with this function
+- **Restore test:** **Test now** for any backup and a chosen backup file, also when its regular tests are off. Their settings and next date stay as they are. Needs the right to change settings
+- **Before a test:** size of the backup file, room needed, free room and test folder. The room needed is the unpacked size and 20%. No start without enough free room in the test folder. For a ZIP file in a cloud it is only estimated: the test starts, and is skipped when the room runs short
+- **During a test:** five steps (find, download, check of the room, unpack and check, delete the test files) with percent and time left. It can be stopped. While a backup or another test runs it waits, and can be cancelled
+- **No test:** synced backups, backups with blanks in their settings, backups without a backup file
+- **Test with several locations:** one location at a time, first the one that was not checked for the longest
+- **Regular tests:** for each backup the last 8 results, the date each location was last checked, the interval and the next test. Switched on and off in the settings of the backup
+- **Test records:** success rate from passed and failed tests, number of tests by result, and a list by day. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
+- **How long test records are kept:** no time limit. They stay when the backup is deleted
+- **Tests of other PCs:** records and **Test now** on the managing PC. Both PCs need a version with this function
 - **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days. A disk that runs low says so across the top of its box, with how much more is needed
 - **Manage** beside a file count applies only to files listed on that disk or cloud account. Edit the number of years or backups to keep. Each card counts its newest backups separately at each destination and copy store. Press the rest of the button to review the count and size, then **Confirm** to delete.
 - **Backup files on the disks:** the arrow beside the file count folds the card list for that disk or cloud account. The list starts open and remembers its last state. Each card has its own arrow to show file names, dates, sizes and states, including copies.
 - **Disks** checkbox: manage backups and copies separately for all cards on the selected PCs. Edit the underlined number to keep the last few years or a number of recent backups per card at each store. The age rule can delete even the newest backup. Press the rest of the button to see the file count and size, then **Confirm** to delete. Synced and running backups and cards that cannot be checked are left out, and a backup that differs from what was backed up is not deleted. Cannot be undone. Needs the right to delete
-- **State of a file:** OK, newest, differs from what was backed up, not known, result of the restore drill. Checked when the list is unfolded, and again after 6 hours
+- **State of a file:** OK, newest, differs from what was backed up, not known, result of the restore test. Checked when the list is unfolded, and again after 6 hours
 - **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete. The newest backup can be deleted as well
 - **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash.
 - **Daily report:** one day on one sheet, yesterday at first, with a choice of the day a backup began. Successes, failures, runs, size, time and the least room left, compared with the day before
-- **To check, in the daily report:** failed backups with the reason, backups that cannot run now, PCs that are away, backups less than half as big as the one before, low room, failed restore drills
-- **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore drills, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
+- **To check, in the daily report:** failed backups with the reason, backups that cannot run now, PCs that are away, backups less than half as big as the one before, low room, failed restore tests
+- **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore tests, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
 - The first and last labels on each chart match the date range above it. Select the range marked ↩ to return to the latest period. The yellow dot beside the card selector lists cards with only recent history available.
 - **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted. Sync totals include only increases since the previous successful measurement, including a measurement of zero
-- **History:** what was done, for administrators only. Nine topics to tick: backups, restore drills, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. Select a row to expand its details inline. Select it again to collapse it, or select another row to switch. When all selected PCs are offline, the record count shows Unavailable
+- **History:** what was done, for administrators only. Nine topics to tick: backups, restore tests, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. Select a row to expand its details inline. Select it again to collapse it, or select another row to switch. When all selected PCs are offline, the record count shows Unavailable
 - **Delete records:** Deletion includes every record on every connected PC, regardless of the PC selector, search or filters. Retention settings still follow the PC selector. Keep the last 1–10 years (default 1), keep the newest N records (default 1,000), or clear all. Records at the year boundary stay. The newest N are counted across PCs together, ordered by time descending, then PC ID and record ID ascending.
 - The upper left shows the remaining record count across connected PCs. Delete shows the number to remove only during confirmation in that row. The dialog stays open. The count updates in place. The footer shows skipped offline PCs only after deletion, or a failure reason. Only the most recent row shows the number deleted, next to Delete. If nothing qualifies, that row shows zero deleted without confirmation or a request. All target PCs need the update. A changed list or older server stops verification. A connection failure during execution may leave different results on individual PCs.
-- Removed entries cannot be restored in History. The separate activity log records the removal. Backups and drills in progress appear as new records after completion.
-- Backup and restore drill records disappear only from History. Counts on other screens stay the same.
+- Removed entries cannot be restored in History. The separate activity log records the removal. Backups and restore tests in progress appear as new records after completion.
+- Backup and restore test records disappear only from History. Counts on other screens stay the same.
 - **Changed settings in the history:** value before, value after, and who changed it. For passwords and keys only that they were changed
 - **History retention:** Unlimited by default. Setting a period of 1–100 years clears expired records when saved and once a day thereafter. Permanently deleting a backup from the trash removes its backup records.
 - **Empty the trash** immediately deletes all cards in the trash and their backup records without confirmation. Deleting one card still requires confirmation. Saved backup files remain in place.
@@ -181,7 +181,7 @@
 
 ## Notifications
 
-- **Events:** backup success and failure, failed restore drill, daily report
+- **Events:** backup success and failure, failed restore test, daily report
 - **Settings:** **Dashboard settings > Notices**, with a separate language setting
 - **Daily report:** a summary of the day before, once a day. Off at first, time 08:00. When the dashboard was off at that time, it is sent 2 minutes after the start on the same day
 - **Settings of the daily report:** time, where it is sent (every notice that is set up, also one that is off for single backups), what is in it, skipping quiet days. Number of successes and failures and the room left are always in it. KakaoTalk takes 200 letters: the most important comes first. With several PCs the managing PC sends one report for all
@@ -216,10 +216,10 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 - **Stop:** **Dashboard settings > Start and stop**, or `stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). Not while a backup runs
 - **Back up all now:** a button in the backup schedule. All backup cards of all PCs, one after the other on each PC
 - **Recent backups:** a button at the top, with the number of backup cards backed up in the last 30 days. All backup cards together: the days at the side, the backups of the chosen day beside them, cancelled ones folded into one line. With a choice of one card
-- **Developer mode:** **Dashboard settings > Developer**, for administrators only. A small window makes virtual PCs, backup cards, disks and restore drills for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
+- **Developer mode:** **Dashboard settings > Developer**, for administrators only. A small window makes virtual PCs, backup cards, disks and restore tests for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
 - **Make a situation:** 1, 3 or 10 virtual PCs with 5 backup cards each, by choice with 30, 100 or 365 runs and 3, 30 or 100 backup files for each card, and with problems: low room, cloud disconnected, old version, old backups. It replaces the virtual ones there are
-- **Virtual disks and drills:** backup files can be looked at and deleted in **Disks**, and drills started and stopped in **Restore drill**, without any real file
-- **Developer mode over MCP:** situations, virtual backups and drills, results and removal, with a key of an administrator that may change settings. Only while developer mode is on and the page is open, signed in as that administrator
+- **Virtual disks and restore tests:** backup files can be looked at and deleted in **Disks**, and tests started and stopped in **Restore test**, without any real file
+- **Developer mode over MCP:** situations, virtual backups and restore tests, results and removal, with a key of an administrator that may change settings. Only while developer mode is on and the page is open, signed in as that administrator
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
 - **Open dashboard:** a button on the backup card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
@@ -230,7 +230,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 
 - **New version:** shaking **Update** button at the top right
 - **Duration:** about one minute. Settings and backups are kept
-- **While something runs:** a dot on the button. A press books the update, another press calls that off. It begins by itself when backups, tests, restore drills, copies and deletions have ended, also with no page open. Nothing is cut off. Backups and drills that wait go on after the update. Who booked it is in the history
+- **While something runs:** a dot on the button. A press books the update, another press calls that off. It begins by itself when backups, backup tests, restore tests, copies and deletions have ended, also with no page open. Nothing is cut off. Backups and restore tests that wait go on after the update. Who booked it is in the history
 - **Failed build:** automatic return to the previous version
 - **Requirement:** installation with `git clone`. No update button for a downloaded ZIP file
 - **Fork:** updates come from the fork. Order: **Sync fork** on GitHub, then **Update** in the dashboard
@@ -238,7 +238,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 
 ## Restore
 
-- **Restore drill:** optional, switched off at first, in the settings of each backup. Every so many days the newest backup is unpacked into a folder, checked and deleted again. Nothing is restored to the original. While it runs it can need about five times the size of the backup as free space; without that it is skipped. A backup in a cloud is downloaded completely. Only one drill runs at a time. Not for synced backups. A single drill at once and the records are in the tab **Restore drill**
+- **Restore test:** optional, switched off at first, in the settings of each backup. Every so many days the newest backup is unpacked into a folder, checked and deleted again. Nothing is restored to the original. While it runs it can need about five times the size of the backup as free space; without that it is skipped. A backup in a cloud is downloaded completely. Only one test runs at a time. Not for synced backups. A single test at once and the records are in the tab **Restore test**
 - **Instructions for every backup:** **How to restore** on the backup card
 - **Recommended:** same server version as at the time of the backup, old folder renamed instead of deleted
 - **ZIP files and clouds:** without file owners and symbolic links. Disk copies on macOS and Linux keep them with `sudo`
@@ -269,7 +269,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 
 - **Connect:** **PC connections > Copy connection text** on the managing PC, pasted into **PC connections** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **PC connections** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Tabs:** backups, monthly plan, restore drill, disks, daily report, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
+- **Tabs:** backups, monthly plan, restore test, disks, daily report, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back

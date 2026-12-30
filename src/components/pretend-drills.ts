@@ -21,7 +21,7 @@ export const forgetDrill = (id: string) => { waits.delete(id); live.delete(id); 
 export const drillsOn = () => waits.size + live.size > 0;
 
 const failure = (job: JobView): End => one<End>([{ result: "failed", message: "압축 파일이 깨짐", at: "unpack" }, { result: "failed", message: "백업 파일이 저장 위치에 없음", at: "find" }, ...(job.drive ? [{ result: "failed", message: job.drive.s3 ? `${cloudName(job.drive)}에 연결할 수 없음. 인터넷 문제` : "구글에 연결할 수 없음. 인터넷 문제", at: "fetch" } as End] : [])]);
-const SKIPPED: End = { result: "skipped", message: "훈련 폴더의 빈 용량이 모자라 건너뜀", at: "room" };
+const SKIPPED: End = { result: "skipped", message: "테스트 폴더의 빈 용량이 모자라 건너뜀", at: "room" };
 const stopped = (): End => ({ result: "stopped", message: one(["같은 백업이 시작되어 양보", "버전업 또는 대시보드 중지로 중단", "직접 중단"]), at: "unpack" });
 
 // All there is to tell about one, from its beginning to its end.
@@ -133,14 +133,14 @@ export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): u
   if (!job.pc) throw new Error("가상 백업 카드에서는 안 됨");
   if (what === "ready") {
     const entry = pick(job, new URLSearchParams(query).get("at") ?? undefined), files = keptOf(job).map((e) => ({ at: e.at, name: fileOf(e.message)!, size: e.size, places: [FIRST_PLACE] }));
-    if (!entry) return { files, dir: HOME, problem: "훈련할 백업 파일 없음" } satisfies DrillReady;
+    if (!entry) return { files, dir: HOME, problem: "테스트할 백업 파일 없음" } satisfies DrillReady;
     const ready: DrillReady = { files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
     return isLost(job) ? { ...ready, problem: lostText(job) } : { ...ready, packed: entry.size, need: needOf(job, entry), exact: !job.drive };
   }
-  if (what === "remove") { stopDrill(id, "복원 훈련 제거로 중단"); change(id, { drill: undefined, drillRemoved: true }); }
+  if (what === "remove") { stopDrill(id, "복원 테스트 제거로 중단"); change(id, { drill: undefined, drillRemoved: true }); }
   else if (what === "stop") stopDrill(id);
-  else if (live.has(id) || waits.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
-  else if (!keptOf(job).length) throw new Error("훈련할 백업 파일 없음");
+  else if (live.has(id) || waits.has(id)) throw new Error("이미 테스트 중이거나 차례를 기다리는 중");
+  else if (!keptOf(job).length) throw new Error("테스트할 백업 파일 없음");
   else {
     change(id, { drillRemoved: undefined });
     waits.set(id, (body as { at?: string } | undefined)?.at);

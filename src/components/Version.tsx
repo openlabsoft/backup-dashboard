@@ -29,7 +29,7 @@ const waitsOf = (jobs: JobView[], at: number) => jobs.flatMap((job): Wait[] => {
   const { drilling, copying } = job, name = nameOf(job), one = (what: string, share: number) => ({ id: `${what} ${job.id}`, what, name, share });
   return [
     ...(job.status === "running" ? [one(job.trying ? "백업 테스트 중" : "백업 중", percentOf(job, at))] : []),
-    ...(drilling ? [one("복원 훈련 중", Math.floor(drilling.share * 100))] : []),
+    ...(drilling ? [one("복원 테스트 중", Math.floor(drilling.share * 100))] : []),
     ...(copying && !copying.ended ? [one(copying.kind === "move" ? "파일 이동 중" : "파일 복사 중", Math.floor(copying.share * 100))] : []),
   ];
 });

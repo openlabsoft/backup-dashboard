@@ -1,3 +1,4 @@
+import { restoreText } from "@/lib/words";
 import { block, buttonState, explain } from "./explain";
 import { language, tr } from "@/i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -107,7 +108,12 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const place = names.has(pc) ? pc : "all";
   const { transfers } = useVirtual();
   const results = useMemo(() => Map.groupBy(transfers, (t) => t.pc), [transfers]);
-  const allRows = useMemo(() => [...names].flatMap(([id, name]) => [...(results.get(id) ?? []).map((t) => t.rec), ...(all[`${id} records`] ?? []), ...visibleDrills(all[`${id} drills`] ?? [], keeps[id])].map((rec): Row => {
+  const allRows = useMemo(() => [...names].flatMap(([id, name]) => [...(results.get(id) ?? []).map((t) => t.rec), ...(all[`${id} records`] ?? []), ...visibleDrills(all[`${id} drills`] ?? [], keeps[id])].map((raw): Row => {
+    const rec: Rec = {
+      ...raw, text: restoreText(raw.text),
+      diff: raw.diff?.map(([label, a, b]) => [restoreText(label), a, b]),
+      facts: raw.facts?.map(([label, value]) => [restoreText(label), value]),
+    };
     const day = dayKey(rec.at), what = lineOf(rec);
     return { rec, pc: name, on: id, day, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
   })).sort((a, b) => newest(a.rec, b.rec, a.on, b.on)), [names, all, keeps, results]);

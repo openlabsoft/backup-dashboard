@@ -1,3 +1,4 @@
+import { restoreText } from "@/lib/words";
 import Guard from "./Guard";
 import { useContext, useRef, useState } from "react";
 import { MOST, START } from "@/lib/limits";
@@ -28,18 +29,18 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
     const typed = (name: string) => frame.current!.closest("[data-drill]")!.querySelector<HTMLInputElement>(`[name=${name}]`)?.value;
     setWish(next);
     setSaid("");
-    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir") } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(e.message); });
+    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir") } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(restoreText(e.message)); });
   }
   const [asks, setAsks] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
   return (
-    <Numbered data-drill id={partOf(job, "drill")} first={begun} must={begun} title="복원 훈련"
+    <Numbered data-drill id={partOf(job, "drill")} first={begun} must={begun} title="복원 테스트"
       brief={(value) => [on && value("drillDays") && `${value("drillDays")}일마다`]}
       tools={<span ref={frame}>
         <label className={styles.toggle} aria-expanded={asks}><input type="checkbox" role="switch" checked={on} onChange={(e) => (e.target.checked ? setAsks(true) : setOn(false))} />{on ? "켜짐" : "꺼짐"}</label>
         {asks && <Bubble frame={frame} below onClose={() => setAsks(false)}>
           <div className={styles.sure}>
-            <b>자동 복원 훈련</b>
+            <b>자동 복원 테스트</b>
             {!!size && <p>마지막 백업 용량 <b>{bytes(size)}</b></p>}
             {need && <p>예상 필요 용량 <b>{need}</b></p>}
             <div>
@@ -52,10 +53,10 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       {said && <p className={styles.failed} role="alert">{said}</p>}
       <p>예상 필요 용량 <b>{need || "\u00a0"}</b></p>
-      <Guard reason={!on && "자동 복원 훈련 꺼짐"}><div className={styles.across}>
-        <label>훈련 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} /></label>
+      <Guard reason={!on && "자동 복원 테스트 꺼짐"}><div className={styles.across}>
+        <label>테스트 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} /></label>
       </div>
-      <div><CheckField name="drillDir" text="훈련 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div></Guard>
+      <div><CheckField name="drillDir" text="테스트 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div></Guard>
     </Numbered>
   );
 }

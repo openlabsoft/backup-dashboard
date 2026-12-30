@@ -2,7 +2,7 @@ import { placesOf } from "./places";
 import type { Act, Depot, Drive, DrillRecord, Job, JobType, NotifySettings } from "./types";
 
 // What the page "기록" lists: what was done, not what the program had to say. For the page too, so nothing here may need Node.
-export const KINDS = [["backup", "백업"], ["drill", "복원 훈련"], ["move", "위치 변경"], ["copy", "복사"], ["pc", "PC 연결"], ["job", "백업 추가와 삭제"], ["settings", "대시보드 설정"], ["trash", "휴지통"], ["version", "버전업"]] as const;
+export const KINDS = [["backup", "백업"], ["drill", "복원 테스트"], ["move", "위치 변경"], ["copy", "복사"], ["pc", "PC 연결"], ["job", "백업 추가와 삭제"], ["settings", "대시보드 설정"], ["trash", "휴지통"], ["version", "버전업"]] as const;
 export type Kind = (typeof KINDS)[number][0];
 export type Diff = [what: string, before: string | null, after: string | null]; // null, null: a password or key, of which only is said that it was changed
 // What an act can have besides its words.
@@ -57,7 +57,7 @@ export function kindsOf(act: Kept): Kind[] {
 
 // A restore drill has a log of its own, see drill-log.ts. Its steps are told on the page of the drills.
 export function drillRec({ id, name, type, result, at, durationMs, message, by, where, dir, file, packed, files, size }: DrillRecord, bytes: (n: number) => string): Rec {
-  const facts: [string, string | undefined][] = [["저장 위치", where], ["백업 파일", file], ["백업 파일 용량", packed === undefined ? undefined : bytes(packed)], ["훈련 폴더", dir], ["푼 파일", files === undefined ? undefined : `${files.toLocaleString("ko")}개`]];
+  const facts: [string, string | undefined][] = [["저장 위치", where], ["백업 파일", file], ["백업 파일 용량", packed === undefined ? undefined : bytes(packed)], ["테스트 폴더", dir], ["푼 파일", files === undefined ? undefined : `${files.toLocaleString("ko")}개`]];
   return { id: `drill ${id}`, kinds: ["drill"], at, end: result, name, card: true, type, text: message, ms: durationMs || undefined, size, by: by ?? "", facts: facts.flatMap(([what, value]): [string, string][] => (value ? [[what, value]] : [])) };
 }
 

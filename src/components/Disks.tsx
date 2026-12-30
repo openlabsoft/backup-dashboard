@@ -60,7 +60,7 @@ const othersOf = (view: DisksView, spot: SpotView) => view.others.filter((o) => 
 const lowOf = (view: DisksView, spot: SpotView) => [...usesOf(view, spot).map((u) => u.place), ...othersOf(view, spot)].reduce((worst, { short, more }) => ({ low: Math.max(worst.low, short) as Low, more: Math.max(worst.more, short ? more : 0) }), { low: 0 as Low, more: 0 });
 
 const STATE: Record<NonNullable<KeptView["state"]>, string> = { looks: "확인 중", ok: "정상", other: "백업할 때와 내용이 다름", unknown: "확인 불가" };
-const DRILL: Record<NonNullable<KeptView["drill"]>, string> = { ok: "복원 훈련 성공", failed: "복원 훈련 실패", skipped: "복원 훈련 건너뜀" };
+const DRILL: Record<NonNullable<KeptView["drill"]>, string> = { ok: "복원 테스트 성공", failed: "복원 테스트 실패", skipped: "복원 테스트 건너뜀" };
 
 // One kept backup in the box of its disk.
 function File({ file, ...props }: Omit<React.ComponentProps<typeof DisksDrop>, "frame" | "onClose" | "at">) {
@@ -136,7 +136,7 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
           {others.map((o) => (
             <li key={`${o.what} ${o.job}`} data-other className={styles.row}>
               <span className={styles.icon}><Sign of="folder" /></span>
-              <span className={styles.name}><b>{o.what === "temp" ? "중간 저장 폴더" : "복원 훈련 폴더"}</b><small title={o.at}>{o.at}</small></span>
+              <span className={styles.name}><b>{o.what === "temp" ? "중간 저장 폴더" : "복원 테스트 폴더"}</b><small title={o.at}>{o.at}</small></span>
               <span className={styles.count} title={nameAt(o.job)}>{nameAt(o.job)}</span>
               <span className={styles.size}>{o.bytes === null ? NONE : bytes(o.bytes)}</span>
             </li>

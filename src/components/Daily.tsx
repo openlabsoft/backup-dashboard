@@ -207,7 +207,7 @@ export default function Daily({ notify, list, jobs, pcOf, label }: { notify?: No
       {ready && rows.length > 0 && <section className={styles.box}><Lines id="rows" title={<h3>백업 결과</h3>} side={<small><b>{`${n(figures.times)}번`}</b>{"\u2002"}<b>{took(figures.ms)}</b></small>}
         lines={rows.map(({ job, runs, last, bad, by, less }) => did({ key: job.id, at: last.at, type: job.type, name: nameOf(job), pc: pcName(job), tone: last.ok ? "ok" : "bad", word: last.ok ? "성공" : "실패", more: runs.length > 1 ? (bad ? `${runs.length}번 중 ${bad}번 실패` : `${runs.length}번`) : undefined, size: last.ok && last.size !== undefined ? bytes(last.size) : undefined, by: by ? change(by) : undefined, less, ms: last.durationMs }))} /></section>}
 
-      {ready && drilled.length > 0 && <section className={styles.box}><Lines id="drills" title={<h3>복원 훈련</h3>} side={<small><b>{`${drilled.length}번`}</b></small>}
+      {ready && drilled.length > 0 && <section className={styles.box}><Lines id="drills" title={<h3>복원 테스트</h3>} side={<small><b>{`${drilled.length}번`}</b></small>}
         lines={drilled.map((r) => did({ key: r.id, at: r.at, type: r.type, name: r.name, pc: several ? list.find((p) => p.id === r.pc)?.name ?? "" : "", tone: r.result === "ok" ? "ok" : r.result === "failed" ? "bad" : "off", word: DRILL[r.result], ms: r.durationMs }))} /></section>}
 
       {ready && (plan.length > 0 || least) && <section className={styles.next}>

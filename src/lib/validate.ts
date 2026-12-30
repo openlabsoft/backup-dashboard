@@ -205,14 +205,14 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   if (b.drill === undefined) return old?.drill ? { drill: old.drill } : {};
   if (b.drill !== "yes") return {};
   const wanted = text(b.drillDir) || drillHome;
-  const dir = gaps.ask(() => folder(wanted, "훈련 폴더"), wanted);
-  if ([...sources, ...dests].filter(Boolean).some((p) => key(dir).startsWith(key(p)) || key(p).startsWith(key(dir)))) gaps.bad("훈련 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
-  return { drill: { days: gaps.fill(b.drillDays, 0, () => whole(b.drillDays, "복원 훈련 주기", MOST.drillDays)), dir } };
+  const dir = gaps.ask(() => folder(wanted, "테스트 폴더"), wanted);
+  if ([...sources, ...dests].filter(Boolean).some((p) => key(dir).startsWith(key(p)) || key(p).startsWith(key(dir)))) gaps.bad("테스트 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
+  return { drill: { days: gaps.fill(b.drillDays, 0, () => whole(b.drillDays, "복원 테스트 주기", MOST.drillDays)), dir } };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.
 export function drillOf(b: Record<string, unknown>, job: Job) {
-  if (job.method === "sync") throw new Error("동기화 백업에는 복원 훈련 없음");
+  if (job.method === "sync") throw new Error("동기화 백업에는 복원 테스트 없음");
   const { drill } = drillField({ drill: "yes", drillDays: text(b.drillDays) || String(START.drillDays), drillDir: b.drillDir }, [job.source, ...(job.also ?? [])], placesOf(job).map((p) => p.dest), job, new Gaps());
   return drill!;
 }

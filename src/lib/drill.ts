@@ -271,7 +271,7 @@ export function drillLater(id: string, only = false) { // only: not when it was 
 // What a drill could be held with, newest first. A kept backup is in the log until it is deleted; how many are kept at each place is known from the list.
 async function kept(job: Job) {
   if (job.draft) throw new Error("설정에 빈칸이 있음");
-  if (job.method === "sync") throw new Error("동기화 백업에는 복원 훈련 없음");
+  if (job.method === "sync") throw new Error("동기화 백업에는 복원 테스트 없음");
   const places = placesOf(job), many = new Map(places.map((p) => [p.id, 0]));
   const files: DrillReady["files"] = [];
   const seen = new Set<string>();
@@ -292,7 +292,7 @@ export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
   if (!job) throw new Error("없는 백업");
   const dir = homeOf(job), { files } = await kept(job);
   const file = files.find((f) => f.at === pick.at) ?? files[0];
-  if (!file) return { files, dir, problem: "훈련할 백업 파일 없음" };
+  if (!file) return { files, dir, problem: "테스트할 백업 파일 없음" };
   const place = (await inTurn(job)).find((p) => file.places.includes(p.id));
   const ready: DrillReady = { files, file: file.at, place: place?.id, dir };
   try { drillOf({ drillDir: dir }, job); } catch (e) { return { ...ready, problem: (e as Error).message }; }
@@ -319,7 +319,7 @@ export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
 // Without waiting for its day. Its turn comes like that of the others.
 export async function drillNow(id: string, pick: Pick = {}) {
   checkDrillRemoval(id);
-  if (starting.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
+  if (starting.has(id)) throw new Error("이미 테스트 중이거나 차례를 기다리는 중");
   const request = requestDrill(id, pick);
   starting.set(id, request);
   try { await request; } finally { starting.delete(id); }
@@ -328,14 +328,14 @@ async function requestDrill(id: string, pick: Pick) {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
-  if (now?.id === id || asked.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
+  if (now?.id === id || asked.has(id)) throw new Error("이미 테스트 중이거나 차례를 기다리는 중");
   drillOf({ drillDir: homeOf(job) }, job); // the usual folder too must not lie around the original or the backups
   const { files } = await kept(job), file = pick.at ? files.find((f) => f.at === pick.at) : files[0];
-  if (!file) throw new Error("훈련할 백업 파일 없음");
+  if (!file) throw new Error("테스트할 백업 파일 없음");
   await update((d) => {
     const mine = d.jobs.find((j) => j.id === id);
     if (!mine) throw new Error("없는 백업");
-    if (now?.id === id || asked.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
+    if (now?.id === id || asked.has(id)) throw new Error("이미 테스트 중이거나 차례를 기다리는 중");
     delete mine.drillRemoved;
     addAct(d, mine, "지금 훈련 누름");
   });

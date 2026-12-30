@@ -81,3 +81,14 @@ export function translator(...from: Texts[]): (text: string) => string {
     return before + (known(middle) ?? middle) + after;
   };
 }
+
+// Only for program messages, never names, paths or the values stored in history.
+// Older PCs and the activity log still use the original wording.
+export function restoreText(text: string): string {
+  if (!text.includes("훈련")) return text;
+  if (text.startsWith("설정 변경 (")) return text.replace("복원 훈련", "복원 테스트");
+  const result = /^(복원 훈련 (?:실패|건너뜀) )(.+)$/.exec(text);
+  if (result) return result[1].replace("훈련", "테스트") + restoreText(result[2]);
+  return text.replace(/^훈련이 꺼졌거나/, "테스트가 꺼졌거나")
+    .replace(/^(복원 |지금 |동기화 백업에는 복원 |이미 )?훈련(?= |$|할)/, (_, prefix = "") => prefix + "테스트");
+}

@@ -101,7 +101,7 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
     if (enabled !== undefined) change(id, { enabled, next: enabled ? next(job.time ?? "02:00") : null });
     else if (rename !== undefined) change(id, { name: rename });
     else if (drill !== undefined && Object.keys(body as object).every((key) => key.startsWith("drill")) && (!drill || job.pc)) {
-      if (!drill) stopDrill(id, "훈련이 꺼졌거나 백업이 삭제되어 중단");
+      if (!drill) stopDrill(id, "테스트가 꺼졌거나 백업이 삭제되어 중단");
       change(id, { ...(drill && { drillRemoved: undefined }), drill: drill ? { days: Number((body as { drillDays?: string }).drillDays) || 30, dir: "", since: new Date().toISOString() } : undefined, drillHome: HOME });
     } else throw new Error("가상 백업 카드는 설정 저장 안 됨");
   } else throw new Error("가상 백업 카드에서는 안 됨");

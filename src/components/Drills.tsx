@@ -1,3 +1,4 @@
+import { restoreText } from "@/lib/words";
 import Tip, { TipButton } from "./Tip";
 import { buttonState } from "./explain";
 import { useRef, useState } from "react";
@@ -34,20 +35,20 @@ function Told({ job, pc }: { job: JobView; pc?: string }) {
   const [said, setSaid] = useState("");
   const { drill, drilled } = job;
   const rows: [string, string][] = [
-    ["지난 훈련", drilled ? `${time(drilled.at)} ${WORD[drilled.result]}` : ""],
+    ["지난 테스트", drilled ? `${time(drilled.at)} ${WORD[drilled.result]}` : ""],
     ...(drilled?.result === "ok" ? [["확인한 백업", drilled.file ?? ""], ["풀어 본 파일", `${(drilled.files ?? 0).toLocaleString(language)}개, ${bytes(drilled.size ?? 0)}`], ["걸린 시간", took(drilled.durationMs)]] as [string, string][] : []),
-    ...(drilled?.message ? [["이유", drilled.message]] as [string, string][] : []),
-    ["다음 훈련", nextOf(job)],
-    ["훈련 주기", `${drill!.days}일마다`],
+    ...(drilled?.message ? [["이유", restoreText(drilled.message)]] as [string, string][] : []),
+    ["다음 테스트", nextOf(job)],
+    ["테스트 주기", `${drill!.days}일마다`],
     ...backupFacts(job),
-    ["훈련 폴더", drill!.dir || job.drillHome || ""],
+    ["테스트 폴더", drill!.dir || job.drillHome || ""],
   ];
   return (
     <div className={styles.about} data-kind={job.type}>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : ""}</strong></header>
       <dl>{rows.map(([name, value]) => <div key={name} className={styles.pair}><dt>{name}</dt><dd>{value || "\u00a0"}</dd></div>)}</dl>
       <footer>
-        {may("edit") && <button type="button" {...buttonState(busy && "진행 중", "busy")} onClick={() => { setBusy(true); setSaid(""); ask(`/api/jobs/${job.id}`, "PUT", { drill: false }).catch((e: Error) => { setSaid(e.message); setBusy(false); }); }}><Sign of="stop" />복원 훈련 취소</button>}
+        {may("edit") && <button type="button" {...buttonState(busy && "진행 중", "busy")} onClick={() => { setBusy(true); setSaid(""); ask(`/api/jobs/${job.id}`, "PUT", { drill: false }).catch((e: Error) => { setSaid(restoreText(e.message)); setBusy(false); }); }}><Sign of="stop" />복원 테스트 취소</button>}
         {said && <span>{said}</span>}
       </footer>
     </div>
@@ -60,7 +61,7 @@ export function Mark({ job }: { job: JobView }) {
   const frame = useRef<HTMLSpanElement>(null);
   return (
     <span ref={frame} className={styles.mark}>
-      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 훈련<Fresh job={job} /></button>
+      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 테스트<Fresh job={job} /></button>
       {open && <Bubble frame={frame} onClose={() => setOpen(false)}><Told job={job} /></Bubble>}
     </span>
   );
@@ -76,12 +77,12 @@ export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: J
   if (!all.length) return null;
   return (
     <div className={`${styles.going} ${styles.drills}`} ref={frame} data-drills>
-      <span>복원 훈련</span>
+      <span>복원 테스트</span>
       <b className={styles.on}>켜짐</b>
       <div className={styles.strip}>
         <div className={styles.group}>
           {all.slice(0, most).map((job) => {
-            const name = [tr(job.drilling ? "훈련 중" : job.drilled ? WORD[job.drilled.result] : "복원 훈련"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
+            const name = [tr(job.drilling ? "복원 테스트 중" : job.drilled ? WORD[job.drilled.result] : "복원 테스트"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
             return <TipButton key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} head={name} at={job.drilling ? job.drilling.at : job.drilled?.at} tone={job.drilling ? undefined : job.drilled?.result} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></TipButton>;
           })}
           {all.length > most && <More key={most} onMore={() => setMost(most + SOME)} />}

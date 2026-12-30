@@ -80,7 +80,7 @@ export default function Fixed() {
       ["저장 위치 개수", String(HIGHEST.places)],
       ["기록 보관 햇수", `${YEARS}년`],
       ["백업 주기", span(MOST.days * 86_400_000)],
-      ["복원 훈련 주기", span(MOST.drillDays * 86_400_000)],
+      ["복원 테스트 주기", span(MOST.drillDays * 86_400_000)],
       ["다시 할 간격", span(MOST.retryMinutes * 60_000)],
       ["지운 파일 보관 기간", span(MOST.goneDays * 86_400_000)],
       ["압축 파일 하나당 용량", `${MOST.splitGb}GB`],

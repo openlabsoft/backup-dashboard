@@ -1,3 +1,4 @@
+import { restoreText } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
@@ -24,7 +25,7 @@ type Left = { job: string; bytes: number }; // what drills left behind on the di
 const WORD: Record<Result, string> = { ok: "성공", failed: "실패", skipped: "건너뜀", stopped: "중단" };
 const DID: Record<Result, string> = { ok: "성공했음", failed: "실패했음", skipped: "건너뛰었음", stopped: "중단했음" };
 const RESULTS = Object.keys(WORD) as Result[];
-const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["clear", "훈련 파일 삭제"]];
+const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["clear", "테스트 파일 삭제"]];
 const DOTS = 8; // the last ones on a card: as many as its column has room for
 const FEW = 5; // in a narrower window
 const LINES = 6; // backups in the list of the regular drills, until all are asked for
@@ -76,7 +77,7 @@ function useRecords(list: PcView[], jobs: JobView[]) {
         if (!online) throw new Error();
         for (;;) {
           const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[] }>(at(id, `/api/drills?from=${records.length}`));
-          records.push(...some.records.map((r) => ({ ...r, pc: id })));
+          records.push(...some.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id })));
           rest = some.left ?? rest;
           if (!some.more || !some.records.length || left) return { records, waits: some.waits, left: rest, missing: [] };
         }
@@ -115,11 +116,11 @@ const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drillin
 };
 
 const titled = (job: JobView, id?: string) => { const p = placesOf(job).find((one) => one.id === id); return p ? job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest) : ""; };
-const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 훈련 없음" : job.draft ? "설정에 빈칸이 있음" : !job.lastSuccess ? "백업 파일 없음" : "");
+const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 복원 테스트 없음" : job.draft ? "설정에 빈칸이 있음" : !job.lastSuccess ? "백업 파일 없음" : "");
 
 const readyOf = (pc: string | undefined, id: string, file = "") => ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${new URLSearchParams({ at: file })}`));
 // Why it cannot begin. One whose room is only reckoned may: it is looked at again on the way.
-const hinders = ({ problem, exact, free, need }: DrillReady) => problem || (exact && free !== undefined && need !== undefined && free < need ? "훈련 폴더의 빈 용량이 모자람" : "");
+const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(problem ?? "") || (exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
 function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
@@ -140,7 +141,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   useEffect(() => {
     if (!id || why || !idle) return;
     let left = false;
-    readyOf(pc, id, file).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: e.message }); });
+    readyOf(pc, id, file).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: restoreText(e.message) }); });
     return () => { left = true; };
   }, [id, pc, why, idle, file]);
   const known = idle ? ready : null, where = live?.where ?? done?.where ?? (job && ready?.place ? titled(job, ready.place) : "");
@@ -148,13 +149,13 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   // eslint-disable-next-line react-hooks/purity -- a clock
   const gone = live?.at ? Date.now() - Date.parse(live.at) : 0;
   const left = live && live.share > 0.05 && live.share < 1 && gone > 5000 ? (gone / live.share) * (1 - live.share) : 0;
-  const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
+  const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(restoreText(e.message))).finally(() => setBusy(false)); };
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
   const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && hinders(known)));
-  const active = live ? "훈련 중" : waits ? "차례 기다림" : "";
-  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (ready.problem || "훈련할 백업 파일 없음")));
-  const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
+  const active = live ? "테스트 중" : waits ? "차례 기다림" : "";
+  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (restoreText(ready.problem ?? "") || "테스트할 백업 파일 없음")));
+  const word = live ? "테스트 중단" : waits ? "대기 취소" : done ? "다시 테스트" : "테스트 시작";
   // At once. Only when it cannot be, the button says why.
   const start = async () => {
     const last = records[0]?.id ?? "", hinder = hinders(known ?? await readyOf(pc, id!, file));
@@ -171,14 +172,14 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
     go(live || waits ? onStop : start);
   };
   const facts: [string, string][] = done
-    ? [["훈련에 쓴 공간", done.most ? bytes(done.most) : ""], ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], ["저장 위치", done.where ?? ""]]
+    ? [["테스트에 쓴 공간", done.most ? bytes(done.most) : ""], ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], ["저장 위치", done.where ?? ""]]
     : live
       ? [["백업 파일", live.packed ? bytes(live.packed) : ""], ["저장 위치", live.where ?? ""], ["지난 시간", gone > 0 ? took(gone) : ""], ["남은 시간", left ? `약 ${took(left)}` : ""]]
       : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)]];
   return (
-    <section className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 훈련">
+    <section className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 테스트">
       <header>
-        <h2><Sign of="restore" />지금 훈련</h2>
+        <h2><Sign of="restore" />지금 테스트</h2>
       </header>
       <div className={styles.picks}>
         <label><small>백업 카드</small>
@@ -201,24 +202,24 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
       <div className={styles.body}>
         {done
           ? <Tip {...told(done)} className={styles.ring} data-end={done.result} style={{ "--p": 100 } as React.CSSProperties}><b><Mark of={done.result} /></b><small>{WORD[done.result]}</small></Tip>
-          : <div className={styles.ring} style={{ "--p": live ? share : 0 } as React.CSSProperties}><b>{live ? `${share}%` : job ? <Icon type={job.type} /> : null}</b><small>{live ? "훈련 중" : waits ? "대기" : problem || !known ? NONE : "준비"}</small></div>}
+          : <div className={styles.ring} style={{ "--p": live ? share : 0 } as React.CSSProperties}><b>{live ? `${share}%` : job ? <Icon type={job.type} /> : null}</b><small>{live ? "테스트 중" : waits ? "대기" : problem || !known ? NONE : "준비"}</small></div>}
         <div>
           <Stepper steps={live?.steps ?? done?.steps} live={live} />
           <dl style={{ "--n": facts.length } as React.CSSProperties}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
         </div>
         <div className={styles.press}>
-          <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["훈련 시작", "훈련 중단", "대기 취소", "다시 훈련"]} now={word} /></button>
-          <button type="button" className={styles.tell} {...block(!done && (active || "훈련 기록 없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
+          <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["테스트 시작", "테스트 중단", "대기 취소", "다시 테스트"]} now={word} /></button>
+          <button type="button" className={styles.tell} {...block(!done && (active || "테스트 기록 없음"), !!active)} onClick={() => done && onTell(done.id)}>기록 자세히</button>
         </div>
       </div>
-      <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
+      <p className={styles.where}><small>테스트 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
       <p className={styles.said} role="status" data-bad>{problem || (done && done.result !== "ok" && done.message) || NONE}</p>
     </section>
   );
 }
 
-const Recent = () => <><span>{`최근 훈련 ${DOTS}번`}</span><span>{`최근 훈련 ${FEW}번`}</span></>; // the page shows the one that fits
-const locations = "저장 위치, 최종 훈련일";
+const Recent = () => <><span>{`최근 테스트 ${DOTS}번`}</span><span>{`최근 테스트 ${FEW}번`}</span></>; // the page shows the one that fits
+const locations = "저장 위치, 최종 테스트일";
 
 // Slide and fade first, then close the gap. A replacement below the visible limit grows in the same interval.
 function moveRow(box: HTMLElement, shift: number, entering = false) {
@@ -263,10 +264,10 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
   const remove = async (button: HTMLButtonElement) => {
     setBusy(true);
     try { await onRemove(); }
-    catch (e) { explain(button, (e as Error).message); }
+    catch (e) { explain(button, restoreText((e as Error).message)); }
     finally { setBusy(false); }
   };
-  const active = job.drilling ? "훈련 중" : waits ? "차례 기다림" : "";
+  const active = job.drilling ? "테스트 중" : waits ? "차례 기다림" : "";
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
     <li ref={row} inert={leaving} data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
@@ -283,16 +284,16 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
         <span className={styles.places}>{places.map((p) => {
           const last = records.find((r) => (r.place ?? (places.length === 1 ? FIRST_PLACE : "")) === p.id && (r.result === "ok" || r.result === "failed"));
           const name = titled(job, p.id);
-          return <Tip key={p.id} head={name} sub={last && time(last.at)} rows={last && [["훈련 결과", WORD[last.result]]]} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
+          return <Tip key={p.id} head={name} sub={last && time(last.at)} rows={last && [["테스트 결과", WORD[last.result]]]} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
         })}</span>
       </span>
-      <span className={styles.plan}><small>훈련 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
-      <span className={styles.next}><small>다음 훈련</small><span data-why={!!why || undefined}>{job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE)}</span></span>
+      <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
+      <span className={styles.next}><small>다음 테스트</small><span data-why={!!why || undefined}>{job.drilling ? `테스트 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE)}</span></span>
       <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
       {may("edit") && <span className={styles.acts}>
         <button type="button" {...buttonState(busy ? "진행 중" : active || why, busy || active ? "busy" : "unavailable", !busy && !!active)}
-          onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button>
-        <button type="button" {...block(busy && "진행 중", busy)} aria-label={`${nameOf(job)} 복원 훈련 제거`}
+          onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 테스트</button>
+        <button type="button" {...block(busy && "진행 중", busy)} aria-label={`${nameOf(job)} 복원 테스트 제거`}
           onClick={(e) => { if (e.detail < 2) void remove(e.currentTarget); }}>제거</button>
       </span>}
     </li>
@@ -307,14 +308,14 @@ function notes(r: Rec, s: DrillStep): string[] {
   if (s.id === "fetch") return s.result === "none" ? ["저장 위치에서 바로 읽음"] : s.result === "ok" ? [`받은 용량 ${bytes(r.packed ?? 0)}`, "크기 일치"] : [...stuck, ...(s.result === "skipped" ? room : [])];
   if (s.id === "room") return [...stuck, ...room];
   if (s.id === "unpack") return s.result === "ok" ? [`파일 ${n(r.files ?? 0)}개`, r.folder ? "파일마다 크기 일치" : "파일마다 검사 값 일치"] : [...stuck, ...(r.last ? [`마지막으로 푼 파일 ${r.last}`] : [])];
-  return s.result === "ok" ? ["훈련 폴더 비움", ...(r.most ? [`비운 용량 ${bytes(r.most)}`] : [])] : stuck;
+  return s.result === "ok" ? ["테스트 폴더 비움", ...(r.most ? [`비운 용량 ${bytes(r.most)}`] : [])] : stuck;
 }
 
 function Detail({ r, pc }: { r: Rec; pc?: string }) {
   const top = Math.max(r.packed ?? 0, r.size ?? 0, r.most ?? 0, 1);
-  const room: [string, number | undefined, string, Told["rows"]?][] = [["백업 파일", r.packed, "packed", r.where ? [["저장 위치", r.where]] : []], ["푼 파일", r.size, "size"], ["훈련 중 최대", r.most, "most"]];
+  const room: [string, number | undefined, string, Told["rows"]?][] = [["백업 파일", r.packed, "packed", r.where ? [["저장 위치", r.where]] : []], ["푼 파일", r.size, "size"], ["테스트 중 최대", r.most, "most"]];
   const rows: [string, string][] = [
-    ["백업 파일", r.file ?? ""], ["저장 위치", r.where ?? ""], ...(pc ? [["PC", pc]] as [string, string][] : []), ["훈련 폴더", r.dir ?? ""],
+    ["백업 파일", r.file ?? ""], ["저장 위치", r.where ?? ""], ...(pc ? [["PC", pc]] as [string, string][] : []), ["테스트 폴더", r.dir ?? ""],
     ["시작", `${day(r.at)} ${exact(r.at)}`], ["끝", r.durationMs ? `${day(r.at)} ${exact(new Date(Date.parse(r.at) + r.durationMs).toISOString())}` : ""],
     ["푼 파일 개수", r.files === undefined ? "" : n(r.files)], ["시작한 사람", r.by ?? "자동"],
   ];
@@ -334,9 +335,9 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
         })}</ol>
       </section>
       <section>
-        <h4>훈련에 쓴 공간</h4>
+        <h4>테스트에 쓴 공간</h4>
         <div className={styles.room}>{room.map(([name, size, id, rows]) => <div key={id}><span>{name}</span><Tip head={name} sub={size === undefined ? undefined : rows ? bytes(size) : onDrive(r, size)} rows={rows} className={styles.track}><i data-of={id} style={{ width: `${((size ?? 0) / top) * 100}%` }} /></Tip><b>{size === undefined ? NONE : bytes(size)}</b></div>)}</div>
-        <h4>훈련 정보</h4>
+        <h4>테스트 정보</h4>
         <dl>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
       </section>
     </div>
@@ -352,7 +353,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
         <Kind type={r.type} />
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span>{r.where || NONE}</span></small></span>
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} inside head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
-        <span className={styles.much}><b>{spent(r) || NONE}</b><small>훈련에 쓴 공간</small></span>
+        <span className={styles.much}><b>{spent(r) || NONE}</b><small>테스트에 쓴 공간</small></span>
         <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small>{clock(r.at)}</small></span>
         <Arrow open={open} />
       </button>
@@ -423,7 +424,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         setBegun(({ n }) => ({ id: job.id, n: n + 1, last }));
       }
       setPicked(job.id);
-    } catch (e) { return explain(button, (e as Error).message); } finally { starting.current.delete(job.id); }
+    } catch (e) { return explain(button, restoreText((e as Error).message)); } finally { starting.current.delete(job.id); }
     top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   const tell = (id: string) => { setResult(""); setOf(""); setRows((most) => Math.max(most, records.findIndex((r) => r.id === id) + 1)); setOpen((ids) => (ids.includes(id) ? ids : [...ids, id])); setTimeout(() => document.getElementById(`drill-${id}`)?.scrollIntoView({ block: "center" }), 60); };
@@ -444,27 +445,27 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
       <div ref={top}>{panel}</div>
 
       {visible.length > 0 && <>
-      <h2 ref={lines.length ? undefined : leaveHeading} className={styles.lower}>자동 복원 훈련
+      <h2 ref={lines.length ? undefined : leaveHeading} className={styles.lower}>자동 복원 테스트
         <span className={styles.legend}>
           {RESULTS.map((result) => <span key={result}><span className={styles.mark} data-r={result} aria-hidden="true"><i><Mark of={result} /></i></span>{WORD[result]}</span>)}
         </span>
       </h2>
       <div className={styles.regular} data-edit={may("edit") || undefined}>
         <div ref={lines.length ? undefined : leaveHeading} className={styles.columns}>
-          <span>백업 카드</span><span className={styles.recent}><Recent /></span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span><span>남은 파일</span>
+          <span>백업 카드</span><span className={styles.recent}><Recent /></span><span>{locations}</span><span>테스트 주기</span><span>다음 테스트</span><span>남은 파일</span>
         </div>
         <ul>{visible.map((job) => <Regular key={job.id} job={job} filling={!all && visible.length > LINES} leaving={!!known.get(job.id)?.drillRemoved} onGone={() => setPrevious((rows) => rows.filter((r) => r.id !== job.id))} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
           {more > 0 && <li ref={extra ? undefined : leaveHeading} inert={!extra} className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(more)}개 남음)`}</button></li>}
         </ul>
       </div></>}
 
-      <h2 className={styles.head}>훈련 기록
-        <span role="group" aria-label="훈련 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
+      <h2 className={styles.head}>테스트 기록
+        <span role="group" aria-label="테스트 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
         <CardPicker className={styles.filter} cards={choices} value={chosen} empty="전체 백업 카드" onPick={(next) => pick(() => setOf(next))} />
       </h2>
       <dl className={styles.sums}>
-        <div className={styles.rate}><dt>성공</dt><dd><Tip head="훈련 횟수" sub={n(records.length)} rows={RESULTS.map((which) => [WORD[which], n(sums[which])])} style={{ "--slices": slices.length ? slices.join(", ") : "var(--line) 0 100%" } as React.CSSProperties}><b>{loaded ? <>{n(sums.ok)}<small>/{n(records.length)}</small></> : NONE}</b></Tip></dd></div>
-        <div><dt>훈련 횟수</dt><dd><b>{loaded ? n(records.length) : NONE}</b><small>{records.length ? `마지막: ${day(records[0].at)}` : NONE}</small></dd></div>
+        <div className={styles.rate}><dt>성공</dt><dd><Tip head="테스트 횟수" sub={n(records.length)} rows={RESULTS.map((which) => [WORD[which], n(sums[which])])} style={{ "--slices": slices.length ? slices.join(", ") : "var(--line) 0 100%" } as React.CSSProperties}><b>{loaded ? <>{n(sums.ok)}<small>/{n(records.length)}</small></> : NONE}</b></Tip></dd></div>
+        <div><dt>테스트 횟수</dt><dd><b>{loaded ? n(records.length) : NONE}</b><small>{records.length ? `마지막: ${day(records[0].at)}` : NONE}</small></dd></div>
         {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt><i aria-hidden="true" />{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
       <p className={styles.note} role="status" data-bad={missing.length > 0 || undefined}>{missing.length ? `기록을 받지 못한 PC: ${missing.join(", ")}` : NONE}</p>

@@ -1,10 +1,11 @@
+import { restoreText } from "./words";
 import { FIXED } from "./fixed";
 import { placesOf } from "./places";
 import { cloudName, fileOf, stepText } from "./steps";
 import type { DrillRecord, JobStatus, JobView, LogEntry } from "./types";
 
 // The report of one day: what is told in it. The page and the program make the same words from the same figures. Nothing here may need Node.
-export const DAILY_PARTS = [["failed", "실패한 백업과 이유"], ["less", "용량이 크게 줄어든 백업"], ["short", "용량 부족한 곳"], ["away", "연결 끊긴 PC"], ["old", "오래된 백업"], ["cut", "곧 끊기는 클라우드 연결"], ["drills", "복원 훈련 결과"], ["plan", "오늘 예정된 백업"]] as const; // besides how many went well or not and the room left, which are always there
+export const DAILY_PARTS = [["failed", "실패한 백업과 이유"], ["less", "용량이 크게 줄어든 백업"], ["short", "용량 부족한 곳"], ["away", "연결 끊긴 PC"], ["old", "오래된 백업"], ["cut", "곧 끊기는 클라우드 연결"], ["drills", "복원 테스트 결과"], ["plan", "오늘 예정된 백업"]] as const; // besides how many went well or not and the room left, which are always there
 export type DailyPart = (typeof DAILY_PARTS)[number][0];
 export type DailySettings = { on: boolean; time: string; ways?: string[]; skip?: boolean; parts: DailyPart[] }; // ways: none chosen yet means those that are on; skip: not sent about a day on which nothing was wrong
 // Parts that came later are in it for who chose before there were any, until that is chosen again. seen: those there were then.
@@ -102,7 +103,7 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, unread, nameOf, 
     ...pcs.filter((p) => !p.online || unread.includes(p.id)).map((p): Need => ({ key: `pc ${p.id}`, of: "away", on: "pc", name: p.name, pc: "", word: p.online ? "기록 못 읽음" : "PC 연결 끊김", why: "이날 기록이 빠질 수 있음" })),
     ...rows.filter((r) => r.less).map((r) => card(r.job, "less", "용량 줄어듦", `${size(r.last.size! - r.by!, language)} → ${size(r.last.size!, language)}`)),
     ...spaces.filter((x) => x.short && !x.told).map((x): Need => ({ key: `room ${x.key}`, of: "short", on: x.cloud ? "cloud" : "disk", name: x.name, pc: x.pc, space: x, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: [`${size(x.free ?? 0, language)} 남음`, x.more ? `약 ${size(x.more, language)} 더 필요` : ""].filter(Boolean).join(", "), ...(x.short === 1 && { soon: true }) })),
-    ...drilled.filter((r) => r.result === "failed").map((r): Need => ({ key: `drill ${r.id}`, of: "drills", on: "job", type: r.type, name: r.name, pc: pcs.length > 1 ? pcs.find((p) => p.id === (r.pc ?? ""))?.name ?? "" : "", word: "훈련 실패", why: r.message })),
+    ...drilled.filter((r) => r.result === "failed").map((r): Need => ({ key: `drill ${r.id}`, of: "drills", on: "job", type: r.type, name: r.name, pc: pcs.length > 1 ? pcs.find((p) => p.id === (r.pc ?? ""))?.name ?? "" : "", word: "복원 테스트 실패", why: restoreText(r.message) })),
     ...ends.values(),
     ...old.map((job): Need => ({ ...card(job, "old", "오래된 백업", job.lastSuccess ? `마지막 성공 ${when(job.lastSuccess)}` : "성공한 백업 없음"), soon: true })),
   ];
@@ -172,7 +173,7 @@ export function dailyWords(d: DailyFigures, parts: DailyPart[], tr: (text: strin
   const part = (name: string, lines: string[]) => { if (lines.length) long.push("", `[${tr(name)}]`, ...lines); };
   part("문제", [...told.map(line), ...(rest ? [`- ${tr(`보고서에서 뺀 내용 ${rest}개`)}`] : [])]);
   if (d.times) part("백업 결과", [`- ${tr(`${d.times}번`)}, ${lasted(d.ms, language)}`]);
-  if (has("drills") && d.drills.ok + d.drills.bad) part("복원 훈련", [`- ${tr(`성공 ${d.drills.ok}, 실패 ${d.drills.bad}`)}`]);
+  if (has("drills") && d.drills.ok + d.drills.bad) part("복원 테스트", [`- ${tr(`성공 ${d.drills.ok}, 실패 ${d.drills.bad}`)}`]);
   if (has("plan")) part("다음 예정", d.plan.map((p) => `- ${new Date(p.at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} ${p.name}`));
   if (least) part("가장 적게 남은 곳", [`- ${room(least)}`]);
   // As many lines as there is room for. What is alike comes together.

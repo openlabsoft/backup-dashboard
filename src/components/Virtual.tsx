@@ -102,7 +102,7 @@ export default function Virtual() {
             <Choice name="카드마다 백업 횟수" of={RUNS} now={scene.runs} onPick={(runs) => choose({ runs })} />
             <Choice name="카드마다 백업 파일" of={FILES.map((n) => [n, `${n}개`])} now={scene.files} onPick={(files) => choose({ files })} />
             <div className={styles.choice}><b>문제 상황</b><div className={styles.checks}>{TROUBLES.map(([id, name]) => <label key={id}><input type="checkbox" checked={scene.troubles.includes(id)} onChange={(e) => trouble(id, e.target.checked)} />{name}</label>)}</div></div>
-            <div className={styles.checks}><label><input type="checkbox" checked={scene.drills} onChange={(e) => choose({ drills: e.target.checked })} />복원 훈련 기록</label></div>
+            <div className={styles.checks}><label><input type="checkbox" checked={scene.drills} onChange={(e) => choose({ drills: e.target.checked })} />복원 테스트 기록</label></div>
             <button type="button" className={styles.run} onClick={() => make(scene)}><Sign of="cards" />상황 만들기</button>
           </div>
           <div data-off={tab !== "by hand" || undefined} inert={tab !== "by hand"}>

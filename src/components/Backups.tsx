@@ -330,7 +330,7 @@ export default function Backups() {
       {jobs && view === "daily" && <Daily notify={notify} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} />}
-      {jobs && view === "drills" && <DrillLog list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 훈련" />}
+      {jobs && view === "drills" && <DrillLog list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 테스트" />}
       {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
       {jobs && view === "disks" && <Disks management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
@@ -379,8 +379,8 @@ export default function Backups() {
         {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
         <div className={styles.actions}><button type="button" onClick={() => setNotice(null)}>닫기</button></div>
       </Popup>}
-      {notice?.file !== undefined && target && <Popup wide title="복원 훈련" sign="restore" onClose={() => setNotice(null)}>
-        <DrillLog list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} jobs={[target]} pcOf={several ? pcName : undefined} file={notice.file} label="복원 훈련" />
+      {notice?.file !== undefined && target && <Popup wide title="복원 테스트" sign="restore" onClose={() => setNotice(null)}>
+        <DrillLog list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} jobs={[target]} pcOf={several ? pcName : undefined} file={notice.file} label="복원 테스트" />
       </Popup>}
       {told && telling.what === "log" && <All job={told} onClose={close} />}
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}

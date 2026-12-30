@@ -1,3 +1,4 @@
+import { restoreText } from "./words";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { lasted } from "./daily";
@@ -58,8 +59,9 @@ export async function composeCut(cloud: string, ends: string | undefined, names:
 export async function composeDrill(name: string, why: string, durationMs: number, language = "ko"): Promise<Words> {
   const tr = await speaker(language);
   const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, Math.max(0, most - 1))}…` : s);
-  const title = `🔴 ${tr("복원 훈련 실패")}: ${name}`;
-  const all = (head: string, why: string) => [head, why, `${tr("걸린 시간")}: ${lasted(durationMs, language)}`, `${tr("다음 훈련")}: ${tr("다음 백업 뒤")}`].join("\n");
+  why = restoreText(why);
+  const title = `🔴 ${tr("복원 테스트 실패")}: ${name}`;
+  const all = (head: string, why: string) => [head, why, `${tr("걸린 시간")}: ${lasted(durationMs, language)}`, `${tr("다음 테스트")}: ${tr("다음 백업 뒤")}`].join("\n");
   const head = cut(title, 60);
   return { name, ok: false, title, long: all(title, tr(why)), short: all(head, cut(tr(why), LONGEST - all(head, "").length)) };
 }
