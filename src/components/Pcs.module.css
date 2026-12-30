@@ -182,20 +182,22 @@ html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
 @media (max-width: 600px) { .halves { grid-template-columns: 1fr; } .halves section > div { height: auto; max-height: 230px; } }
 /* Under the name on a card of another PC. */
 .line:has(.open) { container: pc-line / inline-size; flex-wrap: wrap; row-gap: 5px; }
-.tight .pair:has(.open) { display: contents; }
+.line .pair:has(.open) { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 5px; max-width: 100%; }
 .pair:has(.open) .on > [aria-pressed] { flex: none; max-width: 100%; }
 .pair:has(.open) .on { flex: none; max-width: 100%; }
 .pair:has(.open) .on > span[data-keep] { white-space: normal; overflow-wrap: anywhere; }
-.line button.open.open { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 4px 10px; font-size: 0.8rem; line-height: 1.35; white-space: normal; }
+.line button.open.open { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 4px 0; font-size: 0.8rem; line-height: 1.35; white-space: normal; }
 .line .pair button.open[data-open-pc]:enabled { background: transparent; border: 0; border-radius: 0; box-shadow: none; transform: none; }
 .open:is(:hover, :focus-visible) span { text-decoration: underline; text-underline-offset: 0.18em; }
 @media (any-pointer: coarse), (max-width: 640px) {
   .line button.open { min-height: 44px; }
 }
-.line button.small.small { padding-inline: 7px; }
+@container pc-line (max-width: 256px) {
+  .line button.open.open { font-size: 0.75rem; }
+  .line button.small.small:lang(ko) { letter-spacing: -0.02em; }
+}
 .open span { min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 @container pc-line (max-width: 245px) {
-  .line button.open.open { padding-inline: 7px; }
   .line:not(.tight) .pair:has(.open) .both, .tight .pair:has(.open) .both:has(.state:not([data-online])) { display: grid; grid-template-columns: 13px minmax(0, auto); row-gap: 2px; }
   .pair:has(.open) .on > [aria-pressed], .pair:has(.open) .on .state { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
 }
