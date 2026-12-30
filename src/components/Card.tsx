@@ -61,13 +61,15 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
   const status = (!job.draft || wrong) && (short || job.status === "running" || job.status === "queued") && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>;
   return (
     <>
-      <span className={styles.icon}>
-        <Icon type={job.type} />
-        {wrong && <Tip head="설정 잘못됨" tone="failed" className={styles.warn}>!</Tip>}
-      </span>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
-        {beside ? <div className={styles.caption}><Name job={job} />{status}</div> : <Name job={job} />}
         <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={look.pair}><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && (short ? <Tip inside head={online ? "연결됨" : "연결 끊김"}><State online={online} /></Tip> : <State online={online} />)}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}</span>{job.drill && <Mark job={job} />}</div>
+        <div className={styles.nameRow}>
+          <span className={styles.icon}>
+            <Icon type={job.type} />
+            {wrong && <Tip head="설정 잘못됨" tone="failed" className={styles.warn}>!</Tip>}
+          </span>
+          <div className={beside ? styles.caption : undefined}><Name job={job} />{beside && status}</div>
+        </div>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. */}
       {!beside && status}

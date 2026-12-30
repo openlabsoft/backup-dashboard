@@ -121,22 +121,17 @@ html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
 .here span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .here svg { flex: none; width: 20px; height: 20px; }
 /* On a card, beside its kind. */
-.line { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0; container: pc-line / inline-size; }
+.line > span:first-child { overflow-wrap: anywhere; }
 .on { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink); font-weight: 600; vertical-align: bottom; }
-.pair { display: contents; }
-.tight .pair { display: flex; flex: 0 1 auto; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.pair { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-width: 0; max-width: 100%; }
 /* The PC and whether it is there belong together. */
 .both { gap: 6px; padding: 2px 10px 2px 8px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--wash) 9%, transparent); }
 /* The name of the PC is never cut off: the badge goes to a line of its own, and a name longer than that to the next. */
-.line.tight { flex-wrap: wrap; gap: 4px 5px; }
-.tight .on { flex: 0 1 auto; }
+.line.tight { column-gap: 5px; }
 /* That it is there says the dot, as the title right above says it in words; that it is away is said here too. */
 .tight .state[data-online] > :last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tight .on > span[data-keep] { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
-/* Keep the connection inside the PC badge. Wrap whole badges together. */
-html:is(:lang(en), :lang(de)) .line { flex-wrap: wrap; row-gap: 4px; }
-html:is(:lang(en), :lang(de)) .line .on { flex: none; max-width: 100%; }
-html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
+.line .on > span[data-keep] { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 .tight .both { gap: 4px; padding: 2px 7px; }
 .on .state { overflow: visible; margin-inline-start: 3px; }
 .on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -181,25 +176,22 @@ html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
 .half .state { margin-inline-start: auto; }
 @media (max-width: 600px) { .halves { grid-template-columns: 1fr; } .halves section > div { height: auto; max-height: 230px; } }
 /* Under the name on a card of another PC. */
-.line:has(.open) { container: pc-line / inline-size; flex-wrap: wrap; row-gap: 5px; }
-.line .pair:has(.open) { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 5px; max-width: 100%; }
-.pair:has(.open) .on > [aria-pressed] { flex: none; max-width: 100%; }
-.pair:has(.open) .on { flex: none; max-width: 100%; }
-.pair:has(.open) .on > span[data-keep] { white-space: normal; overflow-wrap: anywhere; }
+.pair .on, .pair .on > [aria-pressed] { flex: none; max-width: 100%; }
 .line button.open.open { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 4px 0; font-size: 0.8rem; line-height: 1.35; white-space: normal; }
 .line .pair button.open[data-open-pc]:enabled { background: transparent; border: 0; border-radius: 0; box-shadow: none; transform: none; }
 .open:is(:hover, :focus-visible) span { text-decoration: underline; text-underline-offset: 0.18em; }
 @media (any-pointer: coarse), (max-width: 640px) {
   .line button.open { min-height: 44px; }
 }
-@container pc-line (max-width: 256px) {
+.open span { min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+@container pc-line (max-width: 310px) {
   .line button.open.open { font-size: 0.75rem; }
   .line button.small.small:lang(ko) { letter-spacing: -0.02em; }
+  .line:not(.tight) .both, .tight .both:has(.state:not([data-online])) { display: grid; grid-template-columns: 13px minmax(0, auto); row-gap: 2px; }
+  .pair .on > [aria-pressed], .pair .on .state { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
 }
-.open span { min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
-@container pc-line (max-width: 245px) {
-  .line:not(.tight) .pair:has(.open) .both, .tight .pair:has(.open) .both:has(.state:not([data-online])) { display: grid; grid-template-columns: 13px minmax(0, auto); row-gap: 2px; }
-  .pair:has(.open) .on > [aria-pressed], .pair:has(.open) .on .state { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+@container pc-line (max-width: 210px) {
+  .line .pair:has(.open) { display: contents; }
 }
 /* The kinds of backups, in groups. The window keeps its height, whatever is searched for. */
 .uneven { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }

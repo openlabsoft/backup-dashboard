@@ -263,17 +263,17 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 /* A band over the whole width, in the colour of the kind. */
 .job { --py: 16px; --px: 20px; padding: 0; }
 .body { padding: 0 var(--px) var(--py); }
-.title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; padding: 3px var(--px) 4px; border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
 .job:not(.wrong, .unset) .title .icon { background: var(--own); color: var(--solid); }
 /* A card in one line. */
 /* Red until it works again. */
 .trouble > .title { --own: var(--failed); --kind: var(--failed); --wash-kind: var(--failed); }
 .trouble { outline: 2px solid var(--failed); outline-offset: -1px; }
 .title.line { flex-wrap: nowrap; }
-.line .name { flex: 0 1 190px; }
-.line .name.wide { flex-basis: 256px; }
-.line .name h2 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title.line { padding: 11.6px 20px 11.6px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
+.line .name { flex: 0 1 244px; }
+.line .name.wide { flex-basis: 310px; }
+.line .name h2 { font-size: 1.05rem; }
+.title.line { padding: 5px 20px 5px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
 .brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 12px; font-size: 0.86rem; }
 .brief dt { color: var(--soft); font-size: 0.76rem; white-space: nowrap; }
 .brief dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -315,16 +315,18 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .away { display: flex; justify-content: flex-end; margin: 10px 0 -6px; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); color: var(--accent); flex: none; }
 .name { min-width: 0; }
-/* Progress shares the name row so the PC details and controls stay in place. */
-.title:not(.line) > .name:has(.caption) { flex: 1 1 0; }
+.title > .name { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+.nameRow { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; column-gap: 14px; }
+.nameRow .naming input { max-width: calc(100% + 8px); }
 @media (min-width: 521px) {
-  .title:not(.line) > .name:has([data-open-pc]) { flex: 1 1 100px; }
+  .title:not(.line) > .name { flex: 1 1 160px; }
 }
 .caption { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 28px; }
+.nameRow .caption { align-items: center; }
 .caption h2 { min-width: 0; max-width: 100%; }
 .caption .pill { font-size: 0.8rem; }
-.main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 16px); margin: -3px -8px; padding: 3px 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
-.rename span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 8px); margin: -3px 0; margin-inline-start: -8px; padding: 3px 0; padding-inline-start: 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
+.rename span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .main .title .rename:hover:enabled { background: color-mix(in srgb, currentColor 11%, transparent); }
 .naming input { box-sizing: border-box; width: min(300px, 60vw); height: calc(1.35em + 6px); margin: -3px 0 -3px -8px; padding: 0 6px; border: 2px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--ink); font: inherit; }
 .title h2 { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
@@ -643,6 +645,18 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .title.line > :is(.pill, .once) { order: 2; }
   .title.line > .once { margin-inline-start: auto; }
   .main .brief { flex: 1 1 100%; order: 3; justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .main .title .setup { max-width: 32%; white-space: normal; text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
+}
+@media (max-width: 400px) {
+  .title:has(.setup) { column-gap: 5px; }
+  .title:has(.setup) .nameRow { column-gap: 8px; }
+  .main .title .setup { font-size: 0.75rem; }
+}
+@media (max-width: 460px) {
+  .main dl.brief { flex-wrap: wrap; }
+  .main dl.brief > div { width: auto; }
 }
 
 /* Hidden like a password, but not a password field: the browser would offer to make up or save one. */
