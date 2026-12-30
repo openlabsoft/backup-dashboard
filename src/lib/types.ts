@@ -189,10 +189,13 @@ export type MailWay = { on: boolean; user: string; password: string; to: string;
 type HookWay = { on: boolean; url: string };
 export type TelegramWay = { on: boolean; token: string; chat: string };
 export type HookName = "slack" | "discord" | "teams" | "webhook";
-export type NotifySettings = { language?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay; daily?: DailyKept } & Partial<Record<HookName, HookWay>>;
+// language: none to follow the operating system; chosen: picked by hand, also when it is the same one; os: the last one of the operating system that was found for sure.
+export type NotifySettings = { language?: string; chosen?: boolean; os?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay; daily?: DailyKept } & Partial<Record<HookName, HookWay>>;
 export type NotifyView = {
   daily: DailySettings;
-  language: string;
+  language: string; // what the notices are written in
+  os: string; // the language of the operating system
+  chosen: boolean; // picked by hand, and not that of the operating system
   telegram: { on: boolean; hasToken: boolean; chat: string };
   kakao: { on: boolean; restKey: string; hasSecret: boolean; connection: "none" | "ok" | "expired"; redirect: string };
   mail: { on: boolean; user: string; hasPassword: boolean; to: string; host: string };

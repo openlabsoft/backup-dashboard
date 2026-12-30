@@ -527,6 +527,8 @@
  "{0} 알림": "{0} bildirişləri",
  "웹훅 주소": "Webhook ünvanı",
  "알림 언어": "Bildirişlərin dili",
+ "현재 OS 언어": "Cari ƏS dili",
+ "현재 OS 언어 ({0})": "Cari ƏS dili ({0})",
  "연결 끊김": "Bağlantı kəsildi",
  "연결 끊음": "Bağlantı kəsildi",
  "대시보드 열기": "Paneli aç",

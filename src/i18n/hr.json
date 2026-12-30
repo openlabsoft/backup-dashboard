@@ -519,6 +519,8 @@
  "{0} 알림": "Obavijesti {0}",
  "웹훅 주소": "Webhook adresa",
  "알림 언어": "Jezik obavijesti",
+ "현재 OS 언어": "Trenutačni jezik sustava",
+ "현재 OS 언어 ({0})": "Trenutačni jezik sustava ({0})",
  "연결 끊김": "Veza prekinuta",
  "대시보드 열기": "Otvori pregled",
  "대상 폴더 위치": "Mapa za kopiranje",

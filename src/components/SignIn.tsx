@@ -1,6 +1,5 @@
 import { invalid, buttonState } from "./explain";
 import { useEffect, useState } from "react";
-import { language } from "@/i18n";
 import styles from "./Backups.module.css";
 import { ask } from "./ask";
 import { me } from "./me";
@@ -43,7 +42,7 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
     setSaid("");
     try {
       const { stay, ...values } = Object.fromEntries(new FormData(form));
-      const { waits } = await ask<{ waits?: boolean }>(state === "out" ? "/api/login" : "/api/signup", "POST", { ...values, language });
+      const { waits } = await ask<{ waits?: boolean }>(state === "out" ? "/api/login" : "/api/signup", "POST", values);
       me.stay = !!stay;
       setState(waits ? "wait" : await look());
     } catch (e) {

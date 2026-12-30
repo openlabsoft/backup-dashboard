@@ -10,3 +10,6 @@
 .parts legend { margin-bottom: 4px; font-size: 0.86rem; font-weight: 600; }
 .parts label { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 500; }
 .parts input { width: 17px; height: 17px; accent-color: var(--accent); }
+/* Where notices go, and the settings of the one that is looked at. */
+.ways { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); margin: -8px -17px; padding: 8px 17px; } /* room for the shadow while it moves */
+.ways > form { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--solid); box-shadow: var(--rise); }

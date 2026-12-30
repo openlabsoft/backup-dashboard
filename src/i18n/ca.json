@@ -519,6 +519,8 @@
  "{0} 알림": "Avisos de {0}",
  "웹훅 주소": "Adreça del webhook",
  "알림 언어": "Idioma dels avisos",
+ "현재 OS 언어": "Idioma actual del sistema",
+ "현재 OS 언어 ({0})": "Idioma actual del sistema ({0})",
  "연결 끊김": "Desconnectat",
  "대시보드 열기": "Obre el tauler",
  "대상 폴더 위치": "Carpeta que es copia",

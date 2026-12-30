@@ -180,7 +180,7 @@
 ## Notifications
 
 - **Events:** backup success and failure, failed restore test, daily report
-- **Settings:** **Dashboard settings > Notices**, with a separate language setting
+- **Settings:** **Dashboard settings > Notices**, with a separate language setting. At first the notices are in the language of the operating system of the PC the program runs on, or in English when there is no translation for it
 - **Daily report:** a summary of the day before, once a day. Off at first, time 08:00. When the dashboard was off at that time, it is sent 2 minutes after the start on the same day
 - **Settings of the daily report:** time, where it is sent (every notice that is set up, also one that is off for single backups), what is in it, skipping quiet days. Number of successes and failures and the room left are always in it. KakaoTalk takes 200 letters: the most important comes first. With several PCs the managing PC sends one report for all
 

@@ -478,6 +478,8 @@
  "{0} 알림": "Mga abiso sa {0}",
  "웹훅 주소": "Address ng webhook",
  "알림 언어": "Wika ng mga abiso",
+ "현재 OS 언어": "Kasalukuyang wika ng OS",
+ "현재 OS 언어 ({0})": "Kasalukuyang wika ng OS ({0})",
  "연결 끊김": "Nadiskonekta",
  "대시보드 열기": "Buksan ang dashboard",
  "모두 테스트": "Subukan lahat",

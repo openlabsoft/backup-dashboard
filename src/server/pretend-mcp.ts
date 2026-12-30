@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { WebSocket } from "ws";
 import * as z from "zod";
+import { noticeLanguage } from "../lib/notify";
 import { speaker } from "../lib/notify-words";
 import { read } from "../lib/store";
 
@@ -66,7 +67,7 @@ const which = z.string().max(200).describe("Name or id of a virtual backup, as i
 export function addVirtual(server: McpServer) {
   const tool = <S extends z.ZodObject>(what: string, about: string, inputSchema: S, readOnlyHint = false) =>
     server.registerTool(`virtual_${what}`, { description: `Developer mode, only drawn on the open page, nothing real: ${about}`, inputSchema, annotations: { readOnlyHint, destructiveHint: false, openWorldHint: false } }, (async (input: z.infer<S>) => {
-      const say = await speaker((await read()).notify?.language);
+      const say = await speaker(noticeLanguage((await read()).notify));
       try {
         return { content: [{ type: "text" as const, text: JSON.stringify({ virtual: true, note: say("가상 자료. 실제 백업 아님"), ...inWords(say, await order(what, input)) as object }, null, 1) }] };
       } catch (e) {

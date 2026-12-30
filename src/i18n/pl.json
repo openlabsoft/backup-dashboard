@@ -478,6 +478,8 @@
  "{0} 알림": "Powiadomienia {0}",
  "웹훅 주소": "Adres webhooka",
  "알림 언어": "Język powiadomień",
+ "현재 OS 언어": "Bieżący język systemu",
+ "현재 OS 언어 ({0})": "Bieżący język systemu ({0})",
  "연결 끊김": "Rozłączono",
  "대시보드 열기": "Otwórz panel",
  "모두 테스트": "Testuj wszystko",

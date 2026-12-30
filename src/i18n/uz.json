@@ -527,6 +527,8 @@
  "{0} 알림": "{0} bildirishnomalari",
  "웹훅 주소": "Webhook manzili",
  "알림 언어": "Bildirishnomalar tili",
+ "현재 OS 언어": "OTning joriy tili",
+ "현재 OS 언어 ({0})": "OTning joriy tili ({0})",
  "연결 끊김": "Uzilgan",
  "연결 끊음": "Uzilgan",
  "대시보드 열기": "Panelni ochish",

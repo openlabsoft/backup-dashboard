@@ -527,6 +527,8 @@
  "{0} 알림": "{0}-értesítések",
  "웹훅 주소": "Webhook címe",
  "알림 언어": "Értesítések nyelve",
+ "현재 OS 언어": "Az operációs rendszer jelenlegi nyelve",
+ "현재 OS 언어 ({0})": "Az operációs rendszer jelenlegi nyelve ({0})",
  "연결 끊김": "Leválasztva",
  "연결 끊음": "Leválasztva",
  "대시보드 열기": "Felület megnyitása",

@@ -8,6 +8,7 @@ import * as z from "zod";
 import { list } from "../lib/engine";
 import { keyOf } from "../lib/login";
 import { as } from "../lib/actor";
+import { noticeLanguage } from "../lib/notify";
 import { speaker } from "../lib/notify-words";
 import { placesOf } from "../lib/places";
 import { cloudName, offOf, stepEntry, steps } from "../lib/steps";
@@ -51,7 +52,7 @@ function build(level: "view" | "edit", virtual = false) {
   });
   const tool = <S extends z.ZodObject>(name: string, description: string, inputSchema: S, annotations: Record<string, boolean>, work: (input: z.infer<S>, say: Say) => Promise<unknown>) =>
     server.registerTool(name, { description, inputSchema, annotations }, (async (input: z.infer<S>) => {
-      const say = await speaker((await read()).notify?.language);
+      const say = await speaker(noticeLanguage((await read()).notify));
       try {
         return { content: [{ type: "text" as const, text: JSON.stringify(await work(input, say), null, 1) }] };
       } catch (e) {

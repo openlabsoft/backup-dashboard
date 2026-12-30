@@ -527,6 +527,8 @@
  "{0} 알림": "Notificări {0}",
  "웹훅 주소": "Adresă webhook",
  "알림 언어": "Limba notificărilor",
+ "현재 OS 언어": "Limba actuală a sistemului",
+ "현재 OS 언어 ({0})": "Limba actuală a sistemului ({0})",
  "연결 끊김": "Deconectat",
  "연결 끊음": "Deconectat",
  "대시보드 열기": "Deschide panoul",

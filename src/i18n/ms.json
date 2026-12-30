@@ -478,6 +478,8 @@
  "{0} 알림": "Pemberitahuan {0}",
  "웹훅 주소": "Alamat webhook",
  "알림 언어": "Bahasa pemberitahuan",
+ "현재 OS 언어": "Bahasa OS semasa",
+ "현재 OS 언어 ({0})": "Bahasa OS semasa ({0})",
  "연결 끊김": "Terputus",
  "대시보드 열기": "Buka papan pemuka",
  "모두 테스트": "Uji semua",

@@ -1,3 +1,4 @@
+import { osLanguage } from "./languages";
 import { placesOf } from "./places";
 import type { Act, Depot, Drive, DrillRecord, Job, JobType, NotifySettings } from "./types";
 
@@ -123,7 +124,8 @@ export function settingsOf(d: Settings): Known {
     put("", `depot ${id}`, copy ? `공용 복사 저장소 ${i + 1} 위치` : `공용 백업 저장소 ${i + 1} 위치`, drive ? cloud(drive) : dest);
     if (drive) put("", `depot ${id} keys`, `공용 백업 저장소 ${i + 1} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""].filter(Boolean), true);
   });
-  put("", "language", "알림 언어", d.notify?.language);
+  const { language, chosen } = d.notify ?? {};
+  put("", "language", "알림 언어", !language || (!chosen && language === osLanguage()) ? "현재 OS 언어" : language);
   for (const [way, name] of Object.entries(WAYS)) {
     const its = (d.notify as Record<string, Record<string, unknown> | undefined> | undefined)?.[way];
     put("", `notify ${way}`, `${name} 알림`, YES(its?.on));

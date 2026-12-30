@@ -7,6 +7,8 @@ import { isHook, readHook, sendHook } from "./notify-hooks";
 import { kakaoReturn, sendKakao } from "./notify-kakao";
 import { MAIL_HOST, sendMail } from "./notify-mail";
 import { readTelegram, sendTelegram } from "./notify-telegram";
+import { osLanguage, setOsLanguage } from "./languages";
+import { readOsLanguage } from "./os-language";
 import { addAct, read, shared, update } from "./store";
 import type { HookName, Job, KakaoWay, NotifySettings, NotifyView } from "./types";
 import { text } from "./validate";
@@ -18,11 +20,36 @@ const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
 const connection = (k?: KakaoWay): NotifyView["kakao"]["connection"] => (!k?.refreshToken ? "none" : k.expired ? "expired" : "ok");
 
+// The language of the notices. One that was saved before there was a choice, and is that of the operating system, follows it.
+const follows = ({ language, chosen }: NotifySettings = {}) => !language || (!chosen && language === osLanguage());
+export const noticeLanguage = (notify?: NotifySettings) => notify?.language ?? osLanguage();
+
+// Looks again now and then: the program can run for months. While nobody is signed in, what was found last counts.
+const LOOKS = 10 * 60 * 1000;
+let looked: { at: number; done: Promise<void> } | undefined;
+export function lookOsLanguage(): Promise<void> {
+  if (looked && Date.now() - looked.at < LOOKS) return looked.done;
+  const done = (async () => {
+    const { id, sure } = await readOsLanguage(), { notify } = await read();
+    setOsLanguage(sure ? id : notify?.os ?? id);
+    if (!sure || (notify?.os === id && !(notify.language && follows(notify)))) return;
+    await update((d) => {
+      const all = (d.notify ??= {});
+      all.os = id;
+      if (follows(all)) delete all.language;
+    });
+  })().catch((e) => warn("language of the operating system not found:", (e as Error).message));
+  looked = { at: Date.now(), done };
+  return done;
+}
+
 // What the page gets: never a secret.
-export function notifyView({ language = "ko", kakao, mail, telegram, daily, ...hooks }: NotifySettings = {}): NotifyView {
+export function notifyView(notify: NotifySettings = {}): NotifyView {
+  const { kakao, mail, telegram, daily, ...hooks } = notify;
+  void lookOsLanguage();
   const hook = (name: HookName) => ({ on: !!hooks[name]?.on, hasUrl: !!hooks[name]?.url });
   return {
-    language, daily: { ...DAILY, ...daily, parts: partsOf(daily), last: undefined, seen: undefined } as NotifyView["daily"], // the last two are of no use there
+    language: noticeLanguage(notify), os: osLanguage(), chosen: !follows(notify), daily: { ...DAILY, ...daily, parts: partsOf(daily), last: undefined, seen: undefined } as NotifyView["daily"], // the last two are of no use there
     slack: hook("slack"), discord: hook("discord"), teams: hook("teams"), webhook: hook("webhook"),
     telegram: { on: !!telegram?.on, hasToken: !!telegram?.token, chat: telegram?.chat ?? "" },
     kakao: { on: !!kakao?.on, restKey: kakao?.restKey ?? "", hasSecret: !!kakao?.clientSecret, connection: connection(kakao), redirect: kakaoReturn() },
@@ -30,10 +57,12 @@ export function notifyView({ language = "ko", kakao, mail, telegram, daily, ...h
   };
 }
 
+// None: that of the operating system.
 export async function saveNotifyLanguage(value: unknown) {
+  if (value === null) return update((d) => { delete d.notify?.language; delete d.notify?.chosen; });
   const language = text(value);
   if (!/^[a-zA-Z-]{2,8}$/.test(language) || (language !== "ko" && !Object.keys(await dictionary(language)).length)) throw new Error("없는 언어");
-  await update((d) => { (d.notify ??= {}).language = language; });
+  await update((d) => { Object.assign(d.notify ??= {}, { language, chosen: true }); });
 }
 
 // The settings of one way, or only { on } to switch it.
@@ -130,10 +159,11 @@ export async function deliverNow(ways: Way[], words: Words) {
 }
 
 // Returns at once. Nothing that goes wrong here reaches the backup.
-function spread(about: Pick<Job, "id" | "name">, make: (language?: string) => Promise<Words>) {
+function spread(about: Pick<Job, "id" | "name">, make: (language: string) => Promise<Words>) {
   void (async () => {
+    await lookOsLanguage();
     const { notify } = await read();
-    const words = await make(notify?.language);
+    const words = await make(noticeLanguage(notify));
     await Promise.all(WAYS.filter((way) => notify?.[way]?.on && (way !== "kakao" || notify.kakao?.refreshToken)).map((way) => persist(way, words, about)));
   })().catch((e) => console.error("not told", (e as Error).message));
 }
@@ -149,7 +179,9 @@ export const tellPcs = (names: string[], back: boolean, since: number) => spread
 export async function testNotify(way: Way): Promise<string> {
   const { notify } = await read();
   if (!notify?.[way]) throw new Error("저장 후 사용 가능");
-  const example = await compose((await speaker(notify.language))("시험"), { ok: true, message: "알림 시험 전송. 실제 백업 아님", size: 1.5 * 1024 ** 3, durationMs: 95000 }, Date.now() + DAY, notify.language);
+  await lookOsLanguage();
+  const language = noticeLanguage(notify);
+  const example = await compose((await speaker(language))("시험"), { ok: true, message: "알림 시험 전송. 실제 백업 아님", size: 1.5 * 1024 ** 3, durationMs: 95000 }, Date.now() + DAY, language);
   await send(way, example);
   return way === "kakao" ? "전송 완료. 카카오톡의 나와의 채팅에 있음" : way === "mail" ? "전송 완료. 받은 편지함 또는 스팸함에 있음" : `전송 완료. ${NAME[way]}에서 확인 가능`;
 }

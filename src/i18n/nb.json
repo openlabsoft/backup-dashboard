@@ -527,6 +527,8 @@
  "{0} 알림": "{0}-varsler",
  "웹훅 주소": "Webhook-adresse",
  "알림 언어": "Språk i varslene",
+ "현재 OS 언어": "Gjeldende systemspråk",
+ "현재 OS 언어 ({0})": "Gjeldende systemspråk ({0})",
  "연결 끊김": "Frakoblet",
  "연결 끊음": "Frakoblet",
  "대시보드 열기": "Åpne oversikten",

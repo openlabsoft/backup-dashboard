@@ -1,12 +1,13 @@
 import { invalid, block, explain, missing, buttonState } from "./explain";
 import { useState } from "react";
-import { LANGUAGES } from "@/i18n/languages";
 import { DAILY_PARTS, type DailySettings } from "@/lib/daily";
 import type { HookName, NotifyView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Caption from "./Caption";
 import look from "./Daily.module.css";
+import { Languages } from "./Language";
+import { resize } from "./resize";
 
 const GMAIL = "smtp.gmail.com";
 const KAKAO_APPS = "https://developers.kakao.com/console/app";
@@ -133,9 +134,9 @@ function Settings({ view }: { view: NotifyView }) {
     }
   }
   return (
-    <>
+    <div data-box className={look.ways}>
       <div className={styles.tabs} role="group" aria-label="알림 종류">
-        {(Object.keys(NAMES) as WayName[]).map((w) => <button key={w} type="button" aria-pressed={part === w} onClick={() => setPart(w)}>{NAMES[w]}{view[w].on && <span aria-label="켜짐"> ✓</span>}</button>)}
+        {(Object.keys(NAMES) as WayName[]).map((w) => <button key={w} type="button" aria-pressed={part === w} onClick={(e) => { if (w !== part) resize(e.currentTarget, () => setPart(w)); }}>{NAMES[w]}{view[w].on && <span aria-label="켜짐"> ✓</span>}</button>)}
       </div>
       <Way way="mail" hidden={part !== "mail"} title="메일 알림" on={mail.on} saved={!!mail.user}>
         <Field required name="user" text="보내는 메일 주소" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
@@ -161,7 +162,7 @@ function Settings({ view }: { view: NotifyView }) {
           <Field required={!view[w].hasUrl} name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음" : ""} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w] && <Source url={HOOKS[w]} of="웹훅 주소" />}</Field>
         </Way>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -202,16 +203,16 @@ function DailyReport({ view }: { view: NotifyView }) {
 // Something is on that cannot send.
 export const unheard = ({ kakao }: NotifyView) => kakao.on && kakao.connection !== "ok";
 
-// Notices are written by the program, which does not know the language of a browser.
-function Speech({ language }: { language: string }) {
+// Notices are written by the program, which does not know the language of a browser: they come in that of the operating system, or in one that is picked.
+function Speech({ view }: { view: NotifyView }) {
   const [said, setSaid] = useState("");
+  const now = view.chosen ? view.language : null;
+  const [mine, setMine] = useState<string | null>(); // shown at once, until the program has it too
+  if (mine === now) setMine(undefined);
+  const save = (next: string | null) => { setSaid(""); setMine(next); call("PUT", "language", { language: next }).catch((e: Error) => { setMine(undefined); setSaid(e.message); }); };
   return (
     <div className={styles.group}>
-      <label>알림 언어
-        <select value={language} onChange={(e) => { setSaid(""); call("PUT", "language", { language: e.target.value }).catch((e: Error) => setSaid(e.message)); }}>
-          {LANGUAGES.map(([id, name]) => <option key={id} value={id} lang={id}>{name}</option>)}
-        </select>
-      </label>
+      <Languages name="알림 언어" os={view.os} value={mine === undefined ? now : mine} onPick={save} />
       {said && <p className={styles.failed} role="alert">{said}</p>}
     </div>
   );
@@ -221,9 +222,9 @@ function Speech({ language }: { language: string }) {
 export default function Notify({ view }: { view: NotifyView }) {
   return (
     <>
-      <Speech language={view.language} />
-      <DailyReport view={view} />
       <Settings view={view} />
+      <Speech view={view} />
+      <DailyReport view={view} />
     </>
   );
 }

@@ -3,7 +3,7 @@ import { DAILY, DAILY_PARTS, DAILY_WAIT, type DailySettings, dailyWords, dayBegi
 import { readDrills } from "./drill-log";
 import { list } from "./engine";
 import { mask, warn } from "./log";
-import { dailyWays, deliver, deliverNow } from "./notify";
+import { dailyWays, deliver, deliverNow, lookOsLanguage, noticeLanguage } from "./notify";
 import { NAME, WAYS } from "./notify-base";
 import { speaker, type Words } from "./notify-words";
 import { pcsView, through, together } from "./pcs";
@@ -50,7 +50,8 @@ export async function composeDaily(day: number): Promise<Words> {
     logs.set(job.id, log ?? job.log);
   }));
   const drills = (await Promise.all(pcs.map(async (p) => (!p.id ? await readDrills() : p.online ? await farDrills(p.id, day) ?? (unread.add(p.id), []) : []).map((r) => ({ ...r, pc: p.id }))))).flat();
-  const language = data.notify?.language ?? "ko", tr = await speaker(language);
+  await lookOsLanguage();
+  const language = noticeLanguage(data.notify), tr = await speaker(language);
   const figures = figuresOf({
     day, now: Date.now(), jobs, logOf: (job) => logs.get(job.id)!, drills, pcs, unread: [...unread], language,
     nameOf: (job) => job.name || tr("이름 없는 백업"), pcOf: (job) => (pcs.length > 1 ? pcs.find((p) => p.id === (job.pc ?? ""))?.name ?? "" : ""),

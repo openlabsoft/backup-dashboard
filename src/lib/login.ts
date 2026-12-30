@@ -149,9 +149,6 @@ export async function signUp(req: IncomingMessage, body: Record<string, unknown>
   if ((login?.members.length ?? 0) >= MOST) throw new Error("가입 인원 초과");
   const id = randomUUID();
   await change((l) => l.members.push({ id, name, ...made, level: first ? "admin" : "view", ...(!first && { waits: true }), at: new Date().toISOString() }), first ? "관리자 등록" : `${name} 가입 신청`, "did", name);
-  // Notices start in the language the dashboard was set up in.
-  const { language } = body;
-  if (first && typeof language === "string" && /^[a-zA-Z-]{2,8}$/.test(language)) await update((d) => { (d.notify ??= {}).language ??= language; });
   return first ? cookieFor(id) : null;
 }
 

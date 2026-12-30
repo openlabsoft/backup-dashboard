@@ -10,6 +10,7 @@ import "reflect-metadata";
 import { as } from "../lib/actor";
 import { atLeast, isHere, isOpen, isOwn, loadLogin, member, needs } from "../lib/login";
 import { keepLog, log, warn } from "../lib/log";
+import { lookOsLanguage } from "../lib/notify";
 import { shared } from "../lib/store";
 import { running } from "../lib/version";
 import { AppModule } from "./app.module";
@@ -70,6 +71,7 @@ async function main() {
       });
     });
   // Without waiting for the open connections: the one that asks for this is one of them.
+  await lookOsLanguage();
   let open = await loadLogin();
   shared.reach = async (next) => {
     if (next === open) return;

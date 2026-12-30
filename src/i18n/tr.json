@@ -478,6 +478,8 @@
  "{0} 알림": "{0} bildirimi",
  "웹훅 주소": "Web kancası adresi",
  "알림 언어": "Bildirim dili",
+ "현재 OS 언어": "Geçerli işletim sistemi dili",
+ "현재 OS 언어 ({0})": "Geçerli işletim sistemi dili ({0})",
  "연결 끊김": "Bağlantı kesildi",
  "대시보드 열기": "Paneli aç",
  "모두 테스트": "Tümünü sına",

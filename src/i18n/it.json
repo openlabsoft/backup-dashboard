@@ -478,6 +478,8 @@
  "{0} 알림": "Notifiche via {0}",
  "웹훅 주소": "Indirizzo del webhook",
  "알림 언어": "Lingua delle notifiche",
+ "현재 OS 언어": "Lingua attuale del sistema",
+ "현재 OS 언어 ({0})": "Lingua attuale del sistema ({0})",
  "연결 끊김": "Disconnesso",
  "대시보드 열기": "Apri il pannello",
  "모두 테스트": "Prova tutto",
