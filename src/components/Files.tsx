@@ -512,7 +512,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>
-        {view === "files" ? <div ref={lists} className={styles.lists} data-switching={switching || undefined}>
+        {view === "files" ? (results.length > 0 || switching) && <div ref={lists} className={styles.lists} data-switching={switching || undefined}>
           {(look === "full" || switching) && <div inert={look !== "full"} className={styles.stack}>{(detailed ? sorted : outgoing).map(detail)}</div>}
           {(look === "brief" || switching) && <div inert={look !== "brief"}>{results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={detailed ? outgoing : sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />}</div>}
         </div> : byPc ? list.map((pc) => {
