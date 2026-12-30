@@ -65,7 +65,7 @@
 .group > h3 svg { flex: none; }
 
 /* All of them in numbers. */
-.files .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.files .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 58px; }
 .files .controls button:active:enabled { transform: none; }
 .lists { position: relative; }
 .lists[data-switching] { overflow: clip; overflow-clip-margin: var(--apart); }
@@ -211,7 +211,7 @@
   .sums > svg { width: 54px; height: 46px; }
   .sums p b, .sums p span { font-size: 1.05rem; }
   .files .views.views button { font-size: 0.82rem; line-height: 1.35; padding-inline: 2px; }
-  .views:not(.controls) svg { display: none; }
+  .views svg { display: none; }
   .tools label { flex-basis: 100%; }
   .files .tools select { flex: 1 1 136px; }
   .stage[data-open] > header .mini { display: none; }

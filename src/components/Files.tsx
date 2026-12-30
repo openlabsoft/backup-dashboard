@@ -502,13 +502,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
       <Fold open={management} lazy>
         <Retention list={list} jobs={jobs} listed={management ? listed : []} loaded={loaded} again={again} />
       </Fold>
-      {view === "files" && <div className={`${base.tabs} ${styles.views} ${styles.controls}`} role="group" aria-label="보기" onKeyDown={(e) => {
-        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-        e.preventDefault();
-        const next = e.currentTarget.querySelector<HTMLButtonElement>("button:not(:focus)");
-        next?.focus({ preventScroll: true });
-        next?.click();
-      }}>
+      {view === "files" && <div className={`${base.tabs} ${styles.views} ${styles.controls}`} role="group" aria-label="보기">
         {LOOKS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => chooseLook(id)}><Sign of={sign} />{title}</button>)}
       </div>}
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
