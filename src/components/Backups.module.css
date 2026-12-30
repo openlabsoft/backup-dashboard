@@ -90,6 +90,7 @@
 .tune { display: inline-grid; cursor: default; }
 .tune[data-press] { cursor: pointer; }
 .tune > b, .tune > i[data-room] { grid-area: 1 / 1; font: inherit; white-space: nowrap; }
+.runs > b { justify-self: center; }
 .tune > i[data-room]::before { content: attr(data-room); visibility: hidden; }
 /* Only while it is marked: see now-and-then.ts. */
 .tune span { display: inline-block; animation: none, none; animation-duration: 1s, 4.1s; animation-timing-function: ease-in-out; animation-delay: calc(var(--i) * 0.11s), calc(var(--i) * 0.13s); }

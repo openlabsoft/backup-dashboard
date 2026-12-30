@@ -8,3 +8,6 @@ export const Flow = () => <i className={`${styles.fill} ${styles.box}`} aria-hid
 export default function Ring() {
   return <><i className={styles.fill} aria-hidden="true" /><i className={styles.ring} aria-hidden="true" /></>;
 }
+
+// A plain line in the colour of the theme round something while a backup runs.
+export const Edge = ({ wide }: { wide?: boolean }) => <i className={`${styles.edge} ${wide ? styles.wide : ""}`} aria-hidden="true" />;

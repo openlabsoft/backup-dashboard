@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { tr } from "@/i18n";
 import styles from "./Backups.module.css";
 import { useNowAndThen } from "./now-and-then";
+import { Edge } from "./Ring";
 
 const big = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
@@ -16,9 +17,10 @@ export default function Title({ busy, dev, onPress }: { busy?: boolean; dev?: bo
   useNowAndThen(() => (busy ? [] : it()), "tint", () => ({ first: 9000, every: 17000, lasts: 4100 + text.length * 130 }), text);
   return (
     <div className={styles.named}>
-    <h1 ref={title} className={styles.tune} aria-label={text} onClick={onPress} data-press={!!onPress || undefined}>
+    <h1 ref={title} className={`${styles.tune} ${busy ? styles.runs : ""}`} aria-label={text} onClick={onPress} data-press={!!onPress || undefined}>
       <b aria-hidden="true">{[...text].map((letter, i) => <span key={`${text} ${i}`} style={{ "--i": i } as React.CSSProperties}>{letter === " " ? "\u00a0" : letter}</span>)}</b>
       {[name, runs].map((one) => <i key={one} aria-hidden="true" data-room={one} />)}
+      {busy && <Edge wide />}
     </h1>
     {dev && <small>개발 모드</small>}
     </div>
