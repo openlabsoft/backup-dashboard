@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
 import { fileOf, stepText } from "@/lib/steps";
@@ -42,8 +42,8 @@ function begin(unit: Unit, now: number, away = 0) {
 const say = (at: number, how: Intl.DateTimeFormatOptions) => new Date(at).toLocaleDateString(language, how);
 const between = (from: number, to: number, how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(language, how).formatRange(from, to - 1);
 const whole = (unit: Unit, { from, to }: Span) => (unit === "day" ? say(from, { year: "numeric", month: "long", day: "numeric", weekday: "short" }) : unit === "week" ? between(from, to, { year: "numeric", month: "long", day: "numeric" }) : unit === "month" ? say(from, { year: "numeric", month: "long" }) : say(from, { year: "numeric" }));
-const short = (unit: Unit, { from }: Span) => (unit === "day" || unit === "week" ? say(from, { month: "numeric", day: "numeric" }).replace(/\.$/, "") : unit === "month" ? say(from, { month: "short" }) : String(new Date(from).getFullYear()));
-const EVERY: Record<Unit, number> = { day: 5, week: 4, month: 1, year: 1 }; // which ones have their name under them, counted from the newest
+const short = (unit: Unit, { from }: Span) => (unit === "day" || unit === "week" ? say(from, { month: "short", day: "numeric" }) : unit === "month" ? say(from, { month: "short" }) : String(new Date(from).getFullYear()));
+const EVERY: Record<Unit, number> = { day: 5, week: 4, month: 1, year: 1 }; // which ones have their name under them, counted from the newest, when there is room for it
 
 // A backup that is kept equal to the original is one folder. Every run tells how big all of it is, but only what it grew by is new.
 const isSync = (job: JobView, e: LogEntry) => job.method === "sync" && !fileOf(e.message);
@@ -88,6 +88,24 @@ function useLogs(jobs: JobView[]) {
     return () => { left = true; };
   }, [newest]);
   return logs;
+}
+
+// How many spans apart the names under a chart have to be, so that they never touch: `names` is the line of them, `ruler` as wide as the widest.
+function useApart(many: number, every: number) {
+  const names = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ line: 0, name: 0 });
+  useLayoutEffect(() => {
+    const look = () => setSize({ line: names.current!.offsetWidth, name: ruler.current!.offsetWidth });
+    look();
+    const seen = new ResizeObserver(look);
+    seen.observe(names.current!);
+    seen.observe(ruler.current!); // another language, theme or unit
+    return () => seen.disconnect();
+  }, []);
+  const each = size.line / many;
+  let apart = every;
+  while (each && apart < many && apart * each < size.name * 1.5 - each / 2 + 8) apart += every; // the last one ends at the edge, so it comes nearer to the one before it
+  return { names, ruler, apart };
 }
 
 const add = (runs: Run[]) => {
@@ -136,6 +154,7 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
   const logOf = (job: JobView) => logs?.[job.id]?.log ?? job.log;
   const all = seen.flatMap((job) => runsOf(job, logOf(job)));
   const [, , many, latest] = UNITS.find(([id]) => id === unit)!;
+  const { names, ruler, apart } = useApart(many, EVERY[unit]);
   const spans: Span[] = Array.from({ length: many }, (_, i) => {
     const back = i - many + 1 - away * many, from = begin(unit, now, back), to = begin(unit, now, back + 1);
     return { from, to, runs: all.filter((r) => r.at >= from && r.at < to) };
@@ -157,9 +176,9 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
   const timed = sums.flatMap(({ ms }, i) => (ms ? [{ x: ((i + 0.5) / many) * 100, y: 100 - (ms / most.time) * 100 }] : []));
 
   const any = (row: "count" | "size" | "time") => sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : s.ms)); // without anything drawn there is no scale
-  const chart = (row: "count" | "size" | "time", title: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
-    <figure className={styles.chart} data-row={row}>
-      <figcaption><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over])}</span><strong>{tells(over)}</strong></>}</output></figcaption>
+  const chart = (row: "count" | "size" | "time", title: string, note: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
+    <figure className={`${styles.box} ${styles.chart}`} data-row={row}>
+      <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over])}</span><strong>{tells(over)}</strong></>}</output></figcaption>
       <div className={styles.scale} aria-hidden="true">{[top, top / 2, 0].map((n) => <span key={n}>{!n ? "0" : any(row) ? name(n) : NONE}</span>)}</div>
       <div className={styles.plot}>
         {behind}
@@ -169,13 +188,15 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
             onClick={() => setOpen(open?.row === row && open.at === i ? null : { row, at: i })}>{drawn(i)}</button>
         ))}
       </div>
-      <div className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(many - 1 - i) % EVERY[unit] === 0 && <i>{short(unit, span)}</i>}</span>)}</div>
+      <div ref={row === "count" ? names : undefined} className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(many - 1 - i) % apart === 0 && <i>{short(unit, span)}</i>}</span>)}</div>
+      <p className={styles.note}>{note}</p>
     </figure>
   );
   const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${sum.n.toLocaleString(language)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span><span>{`실패 ${sum.bad}`}</span></> : NONE} />;
 
   return (
     <section className={styles.stats} aria-label={label} aria-busy={!logs}>
+      <div className={styles.box}>
       <header className={styles.band}>
         <div className={styles.units} role="group" aria-label="기간 단위">{UNITS.map(([id, name]) => <button key={id} type="button" aria-pressed={unit === id} onClick={() => turn(id)}>{name}</button>)}</div>
         <select className={shared.choose} aria-label="백업 카드" value={one ? of : ""} onChange={(e) => { go(0); setOf(e.target.value); }}>
@@ -187,7 +208,7 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
           <button type="button" disabled={!away} onClick={() => go(0)}>{latest}</button>
           <button type="button" aria-label="다음 기간" title="다음 기간" disabled={!away} onClick={() => go(away - 1)}>›</button>
         </div>
-        <h2>{range}</h2></div>
+        <h2>{range}</h2><p className={styles.part} role="status" data-none={!part || undefined}>{part ? `연결 끊긴 PC의 백업 카드 ${part}개는 최근 기록만 포함` : NONE}</p></div>
       </header>
       <dl className={styles.tiles}>
         {tile("이번 주", since("week"))}
@@ -196,27 +217,26 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
         <Tile name="지금 차지하는 용량" big={room.size ? bytes(room.size) : NONE} small={room.sure ? "남아 있는 백업 파일" : "크기를 모르는 백업 제외"} />
         <Tile name="지금까지 백업한 용량" big={all.some((r) => r.size) ? bytes(all.reduce((n, r) => n + r.size, 0)) : NONE} small="지운 백업 파일 포함" />
       </dl>
+      </div>
       <div ref={frame} className={styles.charts}>
-        {chart("count", "백업한 횟수", most.count, (n) => n.toLocaleString(language), (i) => `성공 ${sums[i].ok}, 실패 ${sums[i].bad}`, (i) => <>
+        <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span) => <i key={span.from}>{short(unit, span)}</i>)}</div>
+        {chart("count", "백업한 횟수", "취소한 백업 제외", most.count, (n) => n.toLocaleString(language), (i) => `성공 ${sums[i].ok}, 실패 ${sums[i].bad}`, (i) => <>
           {sums[i].bad > 0 && <i className={styles.failed} style={{ height: `${(sums[i].bad / most.count) * 100}%` }} />}
           {sums[i].ok > 0 && <i className={styles.ok} style={{ height: `${(sums[i].ok / most.count) * 100}%` }} />}
         </>)}
-        {chart("size", "백업한 용량", most.size, bytes, (i) => bytes(sums[i].size), (i) => sums[i].size > 0 && <i className={styles.size} style={{ height: `${(sums[i].size / most.size) * 100}%` }} />)}
-        {chart("time", "평균 걸린 시간", most.time, roughly, (i) => (sums[i].ms ? took(sums[i].ms) : NONE), (i) => sums[i].ms > 0 && <em style={{ bottom: `${(sums[i].ms / most.time) * 100}%` }} />,
+        {chart("size", "백업한 용량", "저장 위치마다 더함. 동기화 백업은 늘어난 만큼만 더함", most.size, bytes, (i) => bytes(sums[i].size), (i) => sums[i].size > 0 && <i className={styles.size} style={{ height: `${(sums[i].size / most.size) * 100}%` }} />)}
+        {chart("time", "평균 걸린 시간", "성공한 백업만 계산", most.time, roughly, (i) => (sums[i].ms ? took(sums[i].ms) : NONE), (i) => sums[i].ms > 0 && <em style={{ bottom: `${(sums[i].ms / most.time) * 100}%` }} />,
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={timed.map(({ x, y }) => `${x},${y}`).join(" ")} /></svg>)}
       </div>
-      <p className={styles.note}>취소한 백업 제외. 용량은 저장 위치마다 더함. 동기화 백업은 늘어난 만큼만 더함. 걸린 시간은 성공한 백업만</p>
-      <p className={`${styles.note} ${styles.part}`} role="status">{part ? `연결 끊긴 PC의 백업 카드 ${part}개는 최근 기록만 포함` : NONE}</p>
 
-      <div className={styles.tables}>
-        <section>
-          <h3>백업 카드별<small>{range}</small></h3>
+        <section className={`${styles.box} ${styles.cards}`}>
+          <h3 className={styles.title}><b>백업 카드별</b><small>{range}</small></h3>
           <div className={styles.wide}><table>
             <colgroup><col style={{ width: "26%" }} /><col /><col /><col style={{ width: "11%" }} /><col style={{ width: "8%" }} /><col /><col /><col style={{ width: "15%" }} /></colgroup>
             <thead><tr><th>백업 카드</th><th>백업한 횟수</th><th>실패한 횟수</th><th colSpan={2}>성공률</th><th>평균 걸린 시간</th><th>백업한 용량</th><th>지금 차지하는 용량</th></tr></thead>
             <tbody>{cards.map(({ job, sum, room }) => (
               <tr key={job.id} data-kind={job.type}>
-                <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pcOf && <small>{pcOf(job)}</small>}</button></th>
+                <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><span><Icon type={job.type} /></span><b title={nameOf(job)}>{nameOf(job)}</b>{pcOf && <small title={pcOf(job)}>{pcOf(job)}</small>}</button></th>
                 <td>{sum.n || NONE}</td><td data-bad={sum.bad > 0 || undefined}>{sum.n ? sum.bad : NONE}</td>
                 <td className={styles.share}><span data-none={!sum.n || undefined}><i style={{ width: `${sum.n ? (sum.ok / sum.n) * 100 : 0}%` }} /></span></td><td>{rate(sum)}</td>
                 <td>{sum.ms ? took(sum.ms) : NONE}</td><td>{sum.size ? bytes(sum.size) : NONE}</td><td>{room.size ? (room.sure ? bytes(room.size) : `${bytes(room.size)} 이상`) : NONE}</td>
@@ -224,12 +244,10 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
             ))}</tbody>
           </table></div>
         </section>
-        <section>
-          <h3>실패 이유<small>{range}</small></h3>
-          <ol className={styles.why}>{Array.from({ length: REASONS }, (_, i) => why[i]).map((w, i) => <li key={i}>{w ? <><b>{`${w.n}번`}</b><p title={w.message}><Why {...w} /></p></> : NONE}</li>)}</ol>
-          <p className={styles.note}>{why.length > REASONS ? `많은 것부터 ${REASONS}개 표시. 나머지 ${why.length - REASONS}개` : NONE}</p>
+        <section className={styles.box}>
+          <h3 className={styles.title}><b>실패 이유</b><small>{range}</small><span className={styles.rest}>{why.length > REASONS ? `많은 것부터 ${REASONS}개 표시. 나머지 ${why.length - REASONS}개` : NONE}</span></h3>
+          <ol className={styles.why} style={{ minHeight: 12 + REASONS * 34 }}>{why.slice(0, REASONS).map((w) => <li key={w.key}><b>{`${w.n}번`}</b><p title={w.message}><Why {...w} /></p></li>)}</ol>
         </section>
-      </div>
 
       {told && open && <Bubble key={`${open.row} ${told.span.from}`} frame={frame} onClose={() => setOpen(null)}>
         <div className={styles.told}>

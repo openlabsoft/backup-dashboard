@@ -1,5 +1,10 @@
 /* What was backed up. Everything has its place from the start: another span or another backup card moves nothing. */
-.stats { margin-bottom: 20px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; }
+.stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 20px; }
+/* Each thing in a box of its own, with what it is called at the top, as on the other tabs. */
+.box { min-width: 0; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; }
+.title { display: flex; align-items: center; gap: 14px; min-height: 42px; padding: 6px 16px; background: color-mix(in srgb, var(--wash) 20%, var(--solid)); font-size: 0.92rem; font-weight: 500; white-space: nowrap; }
+.title > b { color: var(--accent-strong); font-size: 1rem; font-weight: 700; }
+.title small { min-width: 0; overflow: hidden; color: var(--soft); font-size: 0.82rem; text-overflow: ellipsis; }
 .band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
 .when { display: flex; flex-basis: 100%; align-items: center; gap: 14px; }
 .band h2 { font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -18,16 +23,16 @@
 .tiles small { display: flex; gap: 10px; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
 
 /* The three charts stand over each other with the same spans, so that one can be read down. */
-.charts { padding: 14px 16px 0; }
-.chart { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 8px; margin-bottom: 12px; }
-.chart figcaption { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; height: 30px; margin-bottom: 7px; font-size: 0.92rem; white-space: nowrap; }
+.charts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.chart { display: grid; grid-template-columns: 78px minmax(0, 1fr); column-gap: 8px; padding-bottom: 9px; }
+.chart figcaption { grid-column: 1 / -1; margin-bottom: 18px; }
 .chart output { display: flex; gap: 10px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .chart output strong { color: var(--ink); }
 .legend { display: flex; align-items: center; gap: 5px; color: var(--soft); font-size: 0.82rem; }
 .legend i { width: 12px; height: 12px; border-radius: 4px; }
 .legend i:not(:first-child) { margin-inline-start: 8px; }
 .scale { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0; color: var(--soft); font-size: 0.74rem; line-height: 16px; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
-.plot { position: relative; display: flex; height: 110px; border-bottom: 1px solid var(--field); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.plot { margin-inline-end: 16px; position: relative; display: flex; height: 110px; border-bottom: 1px solid var(--field); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
 [data-row="count"] .plot { height: 170px; }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .plot polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -42,37 +47,38 @@
 /* Told apart by its stripes too, not only by its colour. */
 .failed { background: repeating-linear-gradient(135deg, var(--failed) 0 4px, color-mix(in srgb, var(--failed) 55%, var(--solid)) 4px 6px); }
 .size { background: color-mix(in srgb, var(--accent) 72%, var(--solid)); }
-.names { grid-column: 2; display: flex; height: 20px; color: var(--soft); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.names { grid-column: 2; margin-inline-end: 16px; display: flex; height: 20px; color: var(--soft); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
 .names span { display: flex; flex: 1 1 0; justify-content: center; min-width: 0; }
 .names span:last-child { justify-content: flex-end; }
+.names span:last-child { justify-content: flex-end; }
+.ruler { position: absolute; visibility: hidden; width: max-content; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.ruler i { display: block; height: 0; font-style: normal; white-space: nowrap; }
 .names i { font-style: normal; line-height: 20px; white-space: nowrap; }
-.note { min-height: 1.6em; padding: 0 16px; color: var(--soft); font-size: 0.8rem; }
+.note { grid-column: 1 / -1; min-height: 1.6em; margin-top: 7px; padding: 7px 16px 0; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8rem; }
+.part { min-width: 0; margin-inline-start: auto; color: var(--failed); font-size: 0.82rem; font-weight: 600; text-align: end; }
+.rest { margin-inline-start: auto; color: var(--soft); font-size: 0.8rem; }
 
-.part { color: var(--failed); font-weight: 600; }
-
-.tables { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; padding: 16px 0 10px; border-top: 1px solid var(--line); }
-.tables h3 { display: flex; align-items: baseline; gap: 10px; padding: 0 16px 6px; font-size: 0.95rem; }
-.tables h3 small { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
 .wide { overflow-x: auto; }
-.tables table { width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
-.tables :is(td, thead th) { padding: 6px 10px; text-align: end; white-space: nowrap; }
-.tables thead th { color: var(--soft); font-size: 0.78rem; font-weight: 600; }
-.tables :is(td, thead th):last-child { padding-inline-end: 16px; }
-.tables thead th:first-child { padding-inline-start: 16px; text-align: start; }
-.tables tbody tr { border-top: 1px solid var(--line); }
-.tables tbody th { padding: 3px 8px; text-align: start; }
+.cards table { width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.cards :is(td, thead th) { padding: 6px 10px; text-align: end; white-space: nowrap; }
+.cards thead th { color: var(--soft); font-size: 0.78rem; font-weight: 600; }
+.cards :is(td, thead th):last-child { padding-inline-end: 16px; }
+.cards thead th:first-child { padding-inline-start: 16px; text-align: start; }
+.cards tbody tr { border-top: 1px solid var(--line); }
+.cards tbody th { padding: 3px 8px; text-align: start; }
 .stats tbody button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 4px 8px; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; }
 .stats tbody button:hover:enabled { background: var(--tint); }
-.tables tbody button > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
-.tables tbody button svg { width: 14px; height: 14px; }
-.tables tbody b { overflow: hidden; text-overflow: ellipsis; }
-.tables tbody small { flex: none; margin-inline-start: auto; color: var(--soft); font-weight: 500; }
+.cards tbody button > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
+.cards tbody button svg { width: 14px; height: 14px; }
+.cards tbody b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cards tbody small { flex: 0 6 auto; min-width: 58px; overflow: hidden; text-overflow: ellipsis; text-align: end; margin-inline-start: auto; color: var(--soft); font-weight: 500; }
 .stats [data-bad] { color: var(--failed); font-weight: 700; }
 .share span { display: block; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--failed) 60%, var(--solid)); overflow: hidden; }
 .share span[data-none] { background: var(--line); }
 .share i { display: block; height: 100%; background: var(--ok); }
-.why { padding: 0 16px; list-style: none; font-size: 0.88rem; }
-.why li { display: flex; gap: 12px; height: 32px; border-top: 1px solid var(--line); line-height: 31px; }
+.why { padding: 4px 16px; list-style: none; font-size: 0.88rem; }
+.why li { display: flex; gap: 12px; height: 34px; line-height: 34px; }
+.why li + li { border-top: 1px solid var(--line); }
 .why b { flex: none; min-width: 3.4em; color: var(--failed); font-variant-numeric: tabular-nums; }
 .why p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -90,7 +96,14 @@
   .when { flex-wrap: wrap; }
   .band h2 { flex-basis: 100%; white-space: normal; }
   .band select { width: 100%; }
+  .part[data-none] { display: none; }
   .chart output span { display: none; }
-  .charts { padding-inline: 10px; }
-  .chart { grid-template-columns: 48px minmax(0, 1fr); }
+  .when { flex-wrap: wrap; }
+  .band h2, .part { flex-basis: 100%; white-space: normal; text-align: start; }
+  .band select { width: 100%; }
+  .part[data-none] { display: none; }
+  .tiles > :last-child { grid-column: 1 / -1; }
+  .title { flex-wrap: wrap; gap: 0 10px; padding-inline: 12px; }
+  .plot, .names { margin-inline-end: 12px; }
+  .chart { grid-template-columns: 54px minmax(0, 1fr); }
 }
