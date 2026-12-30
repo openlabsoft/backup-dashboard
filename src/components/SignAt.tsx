@@ -68,8 +68,8 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
         </ol>
       )}
       <div className={styles.connect} data-off={state !== "ok" || undefined}>
-        <button type="button" onClick={begin}>{`${name} 연결`}</button>
         <p className={state === "ok" ? styles.ok : state === "expired" ? styles.failed : styles.off}>{state === "ok" ? "연결됨" : state === "expired" ? "다시 연결 필요" : "연결 안 됨"}</p>
+        <button type="button" onClick={begin}>{`${name} 연결`}</button>
         {said && <p className={styles.example} role="status">{said}</p>}
       </div>
     </div>

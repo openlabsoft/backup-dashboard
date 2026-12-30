@@ -72,7 +72,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
             <option value="split">분할 zip</option>
           </select>
         </label>
-        <Dim off={!split}><label>파일당 최대 용량(GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
+        <Dim off={!split} why="분할 zip에서 사용"><label>파일당 최대 용량(GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
       {(drive || kind) && <HowTo of={kind ? CLOUDS[kind] : "구글 드라이브 API"} url={kind ? BUCKETS[kind].guide : GOOGLE.guide} />}

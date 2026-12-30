@@ -229,6 +229,7 @@
  "백업 파일 이동": "Backup file move",
  "통 zip": "Single zip",
  "분할 zip": "Split zip",
+ "분할 zip에서 사용": "Used with split zip",
  "분할 zip 001 ~ {0}": "Split zip 001 ~ {0}",
  "{0}.zip 파일을 3개로 나눠 {1}에 저장 완료": "{0}.zip saved to {1} in 3 parts",
  "{0}.zip 파일을 {1}에 저장 완료": "{0}.zip saved to {1}",

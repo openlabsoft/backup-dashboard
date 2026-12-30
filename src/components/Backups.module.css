@@ -530,7 +530,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .settings :is(.fields, .pair) { row-gap: 23px; }
 .page { display: contents; }
 .storeDivider { width: 100%; margin: 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--line) 65%, var(--soft)); }
-.dim { opacity: 0.4; }
+.dim { transition: opacity var(--slide); }
+.dim[data-off] { opacity: 0.4; }
+@media (prefers-reduced-motion: reduce) { .dim { transition: none; } }
 [data-box] { align-content: start; } /* its lines keep their height while it grows or shrinks */
 .form .ways label { display: flex; align-items: center; min-height: 44px; gap: 10px; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--solid); color: var(--soft); font-size: 0.82rem; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
 .form .ways label:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
@@ -653,7 +655,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .members time { color: var(--soft); font-size: 0.8rem; }
 .guide a { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px; border-radius: 8px; background: var(--tint); color: var(--accent-strong); font-size: 0.8rem; font-weight: 700; text-decoration: none; }
 .guide { text-align: end; }
-.form form [data-storage] .connect { justify-content: flex-start; }
+.form form [data-storage] .connect > .example { flex: 1 1 100%; text-align: end; }
 .guide a:hover { background: color-mix(in srgb, var(--wash) 24%, var(--panel)); }
 .sweep { align-items: center; justify-content: flex-end; margin: 0; font-size: 0.88rem; }
 .sweep [role="alert"] { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
