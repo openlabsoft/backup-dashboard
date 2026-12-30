@@ -51,7 +51,7 @@
 @media (prefers-reduced-motion: reduce) { .eggs .egg, .eggs .spark, .eggs .flash, .eggs .fresh { animation: none !important; } }
 
 /* In the speech bubble: a band with the mark, when it was made, the facts, and the buttons below a line. */
-.told { min-width: min(405px, calc(100vw - 72px)); margin: -12px -16px; }
+.told { max-height: calc(100dvh - 36px); overflow: auto; overscroll-behavior: contain; border-radius: 12px; min-width: min(405px, calc(100vw - 72px)); margin: -12px -16px; }
 .told header { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--wash) 12%, var(--solid)); }
 .told header svg { flex: none; }
 .eggs .told p { margin: 0; padding: 12px 16px 10px; color: var(--ink); font-size: 0.95rem; font-weight: 700; }
@@ -61,12 +61,14 @@
 .told footer:empty, .told footer[hidden] { display: none; }
 /* Two columns of the same width, so that they line up in every row. The last one takes a whole row when it would be alone in it. */
 .told footer:not(.ask, [hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.eggs .told footer:not(.ask) :is(a, button) { justify-content: center; white-space: normal; }
+.eggs .told footer:not(.ask) :is(a, button) { min-width: 0; align-self: stretch; justify-content: center; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.eggs .told footer:not(.ask) :is(a, button) svg { flex: none; }
 .eggs .told footer:not(.ask) :nth-last-child(1 of :is(a, button)):nth-child(odd), .told footer:not(.ask) > span { grid-column: 1 / -1; }
 /* Two that belong together have a row of their own, and what would be alone before them takes a whole one. */
 .eggs .told footer:not(.ask) [data-pair][data-pair][data-pair] { grid-column: 2; }
 .eggs .told footer:not(.ask) [data-pair="first"][data-pair][data-pair] { grid-column: 1; }
 .eggs .told footer:not(.ask) :is(a, button):nth-child(odd):has(+ [data-pair="first"]) { grid-column: 1 / -1; }
+.eggs .told footer:not(.ask) [data-pair="second"] + button + button:last-of-type { grid-column: 2; }
 /* What kind of file, with its egg. */
 .kind { display: flex; align-items: center; gap: 7px; }
 .kind small { color: var(--soft); font-weight: 500; }
@@ -82,7 +84,7 @@
 .eggs .told .ask p { flex: 1; padding: 0; color: var(--soft); font-size: 0.82rem; font-weight: 500; }
 .told footer > span { flex: 1 0 100%; }
 .told footer:has(> span), .told .ask { flex-wrap: wrap; }
-@media (max-width: 480px) { .told footer { flex-wrap: wrap; } .told { width: calc(100vw - 72px); min-width: 0; } .eggs .told dl { grid-template-columns: auto minmax(0, 1fr); } .eggs .told dd { overflow-wrap: anywhere; } }
+@media (max-width: 480px) { .told footer { flex-wrap: wrap; } .told { width: min(405px, calc(100vw - 28px)); min-width: 0; } .eggs .told dl { grid-template-columns: auto minmax(0, 1fr); } .eggs .told dd { overflow-wrap: anywhere; } }
 .eggs .told footer :is(a, button) { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-weight: 600; text-decoration: none; }
 /* The first is what one mostly wants. */
 .eggs .told footer :is(a, button):first-child { background: var(--accent); color: var(--solid); }

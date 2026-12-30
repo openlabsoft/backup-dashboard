@@ -100,6 +100,17 @@ function shelfAgain(job: JobView, view: DisksView, kept: KeptView[], log: LogEnt
   return shelf;
 }
 
+// Only the selected card needs an inventory. Use the same verified files and move restrictions as the file tab.
+export async function cardFile(job: JobView, entry: LogEntry) {
+  const view = await ask<DisksView>(at(job.pc, "/api/disks"));
+  if (!view.kept) throw new Error("이 PC의 대시보드 버전이 낮아 백업 파일을 볼 수 없음");
+  const failed = view.cards.find((card) => card.id === job.id)?.places.filter((place) => place.problem) ?? [];
+  const files = view.kept.filter((file) => file.job === job.id && !failed.some((place) => place.id === file.place));
+  const egg = shelfOf(job, view, files, [entry]).eggs.find((one) => one.main === fileOf(entry.message) && one.spots.some((spot) => !spot.copy));
+  if (!egg && failed.length) throw new Error(failed[0].problem);
+  return egg;
+}
+
 function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[]): Shelf {
   const now = Date.now(), card = view.cards.find((c) => c.id === job.id), places = placesOf(job);
   const sync = card?.sync ?? job.method === "sync";

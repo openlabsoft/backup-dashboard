@@ -1,16 +1,18 @@
 import { buttonState } from "./explain";
-import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
 import { type Form, formAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
-import Bubble from "./Bubble";
+import Bubble, { settle } from "./Bubble";
 import { check } from "./check";
 import { copy } from "./copy";
 import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import Carry, { BACKING_UP, holds, stays, type Way } from "./Carry";
+import { cardFile, type Egg } from "./files-of";
 import Copies from "./Copies";
 import { calledIn, Kinds, Marks, Shell } from "./Egg";
 import Mark from "./Mark";
@@ -73,17 +75,43 @@ export function Kept({ job, id }: { job: JobView; id: string }) {
   return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} last={made(job, log, id)[0]} />}</>}</p>;
 }
 
+// Never infer a source or a deletion permission from the card's count.
+function Transfers({ job, entry, frame, onCarry }: { frame: React.RefObject<HTMLElement | null>; job: JobView; entry: LogEntry; onCarry: (egg: Egg, way: Way) => void }) {
+  const [found, setFound] = useState<{ egg?: Egg; error?: string }>();
+  // The parent keys this lookup by the file. Live progress still updates the guards below.
+  const [source] = useState(() => ({ job, entry }));
+  useEffect(() => {
+    let left = false;
+    cardFile(source.job, source.entry).then((egg) => { if (!left) setFound({ egg }); }, (e: Error) => { if (!left) setFound({ error: e.message }); });
+    return () => { left = true; };
+  }, [source]);
+  const first = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const bubble = first.current?.closest<HTMLElement>("[popover]");
+    if (bubble) settle(bubble, frame.current, '[aria-expanded="true"]');
+  }, [found, frame]);
+  const egg = found?.egg;
+  if (!found || (!egg && !found.error)) return null;
+  const no = !may("edit") ? "권한 없음" : egg ? holds(egg, job) : found.error || "";
+  const fixed = no || (!may("delete") ? "권한 없음" : egg?.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
+  return <>
+    <button ref={first} type="button" data-pair="first" {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+    <button type="button" data-pair="second" {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+  </>;
+}
+
 // The list and file timelines share the same details and permission checks.
 // Only a name verified by the backup log can be used for a download or deletion.
 type EggDetailsProps = {
   allowDelete?: boolean;
+  transfers?: React.ReactNode;
   more?: React.ReactNode; // buttons below the others: two that belong together
   job: JobView; i: number; count: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
   spots: { id: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string) => void;
 };
-export function EggDetails({ allowDelete = true, more, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+export function EggDetails({ allowDelete = true, transfers, more, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const noEdit = !may("edit") && "권한 없음";
@@ -139,6 +167,7 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
         {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>
           : dest && <button key={id} type="button" className={noOpen ? styles.unavailable : undefined} {...buttonState(noOpen, "unavailable")} onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
         {!many && spots[0]?.at && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
+        {transfers}
         {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
         {allowDelete && main && <button type="button" className={noDrop ? styles.unavailable : styles.drop} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
         {more}
@@ -150,6 +179,7 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
 
 // The backups that are kept, as eggs, the newest first: one for each, wherever it was saved. Its marks say where; a press tells the rest.
 export default function Eggs({ job }: { job: JobView }) {
+  const [carried, setCarried] = useState<{ egg: Egg; way: Way } | null>(null);
   const [picked, pick] = useState<{ i: number; at: string } | null>(null); // at: the place it is shown under in the popup; empty on the card
   const [all, setAll] = useState(false); // every one of them, in a popup
   const [asked, setAsked] = useState(""); // the place whose line it was opened from
@@ -174,10 +204,13 @@ export default function Eggs({ job }: { job: JobView }) {
   const laid = `${count} ${job.keep} ${job.draft} ${newest}`;
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.egg), "stir", (i) => ({ first: 3000 + i * 3600, every: 18000, lasts: 720 }), laid);
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.fresh), "blink", () => ({ first: 1400, every: 9000, lasts: 3600 }), laid);
-  if (count === null || job.draft) return null;
+  const carry = carried && <Carry {...carried} live={job} onClose={() => setCarried(null)} onDone={() => {
+    if (carried.way === "move") void ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`).then(({ log }) => { if (log) setLog(() => log); }).catch(() => { /* The next press asks again. */ });
+  }} />;
+  if (count === null || job.draft) return carry;
   const sync = job.method === "sync";
   const eggs = Math.min(mostOf(job), count);
-  if (!eggs) return null;
+  if (!eggs) return carry;
   const ones = made(job, log);
   const fresh = ones[0] && now - Date.parse(ones[0].at) - ones[0].durationMs < DAY; // the newest one is marked for a day
   const kept = places.map(({ id }) => keptAt(job, log, id));
@@ -200,6 +233,8 @@ export default function Eggs({ job }: { job: JobView }) {
       <EggDetails job={job} i={i} count={count} many={many} spots={spots}
         drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive}
         name={name} main={sync ? undefined : name} size={one?.size} at={one?.at} durationMs={one?.durationMs}
+        transfers={!sync && one && name && <Transfers frame={frame} key={`${job.pc} ${job.id} ${one.at} ${name}`} job={job} entry={one}
+          onCarry={(egg, way) => { pick(null); setCarried({ egg, way }); }} />}
         onDeleted={(removed) => {
           setLog((all) => all.map((e) => (fileOf(e.message) === removed ? { ...e, gone: true } : e)));
           pick(null);
@@ -243,6 +278,7 @@ export default function Eggs({ job }: { job: JobView }) {
       <b className={styles.label}>{"백업 파일"}{job.keep > 0 && !sync && <small>{count ? `${count} / ${job.keep}개` : `최대 ${job.keep}개`}</small>}<small className={styles.total} title={many ? "모든 저장 위치의 합계" : undefined}>{total || "\u00a0"}</small></b>
       <div className={styles.few}>{Array.from({ length: Math.min(MOST, eggs) }, (_, i) => egg(i))}</div>
       {eggs > MOST && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAsked(""); setAll(true); }}>모두 보기</button>}
+      {carry}
       {!all && bubble}
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
