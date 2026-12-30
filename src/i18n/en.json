@@ -661,6 +661,7 @@
  "팀시티가 지원하는 maintainDB. 그동안 팀시티 정지": "maintainDB, the official method of TeamCity. TeamCity is stopped meanwhile",
  "젠킨스 홈 폴더를 압축 파일 하나로 만듦. 그동안 젠킨스 정지": "The home folder of Jenkins in one compressed file. Jenkins is stopped meanwhile",
  "\"하나만 두고 맞추기\"는 폴더 그대로만 지원": "With \"One that follows the original\", only the folder as it is",
+ "백업 폴더 안에 직접 넣은 파일은 오래된 백업을 지울 때 함께 삭제될 수 있음": "Files you put into a backup folder yourself can be deleted together with an old backup",
  "권장": "recommended",
  "지원 안 함": "not supported",
  "보관 방식": "How it is kept",

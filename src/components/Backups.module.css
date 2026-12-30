@@ -520,6 +520,8 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .ways [data-can="false"] b { color: var(--soft); }
 .ways em { padding: 0 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; font-style: normal; }
 .ways small { padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; font-size: 0.72rem; font-weight: 600; }
+.ways p { grid-column: 1 / -1; color: var(--soft); font-size: 0.82rem; line-height: 1.5; }
+.ways [data-on="false"] { visibility: hidden; }
 /* What is chosen from a list looks different from what is typed: tinted, with an arrow of its own. */
 .main .form select, .choose { padding-inline-end: 38px; appearance: none; border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--field)); background: linear-gradient(45deg, transparent 50%, var(--accent-strong) 50%) calc(100% - 20px) 55% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--accent-strong) 50%) calc(100% - 14px) 55% / 6px 6px no-repeat, color-mix(in srgb, var(--accent) 17%, var(--solid)); color: var(--accent-strong); font-weight: 700; cursor: pointer; }
 [dir="rtl"] :is(.main .form select, .choose) { background-position: 14px 55%, 20px 55%, 0 0; }

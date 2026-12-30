@@ -66,6 +66,8 @@ export function Form({ type, form, one, onForm }: { type: JobType; form?: string
         const off = one && i !== 2;
         return <Card key={FORMS[i]} group="form" name={FORMS[i]} about={off && c.way ? ONE_ONLY : c.about} best={type !== "folder" && i === best(type) && !one} can={!off && !!(c.way || c.own)} checked={one ? i === 2 : c.own || (!!c.way && c.way === form)} onPick={() => c.way && onForm(c.way)} />;
       })}
+      {/* Its place is kept, so that nothing moves when another form is chosen. */}
+      {CHOICES[type][2] && <p data-on={!one && form === CHOICES[type][2].way}>백업 폴더 안에 직접 넣은 파일은 오래된 백업을 지울 때 함께 삭제될 수 있음</p>}
     </div>
   );
 }
