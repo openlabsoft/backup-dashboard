@@ -11,8 +11,8 @@ import { ask } from "./ask";
 import { connection, type Tool } from "./mcp-command";
 
 const TOOLS = {
-  Claude: { name: "클로드", paste: "클로드 코드 앱에 붙여 넣기" },
-  Codex: { name: "코덱스", paste: "코덱스 앱에 붙여 넣기" },
+  Claude: { name: "클로드", paste: "클로드 코드 앱 채팅창에 붙여 넣기" },
+  Codex: { name: "코덱스", paste: "코덱스 앱 채팅창에 붙여 넣기" },
 };
 
 // Connects Claude or Codex: one button that makes a key and copies all that is to be pasted there.
