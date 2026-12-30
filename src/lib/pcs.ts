@@ -9,6 +9,7 @@ import { type Limits, limitsNow } from "./limits";
 import { INSIDE, isOpen, isOwn, reachView } from "./login";
 import { tellPcs } from "./notify";
 import { system } from "./platform";
+import { bitOf, type Bit, PARTS, withBit } from "./news";
 import { addAct, read, shared, update } from "./store";
 import type { DepotView, JobView, Level, PcView, PcsView, System, TrashView } from "./types";
 import { seal, type Sealed } from "./sealed";
@@ -37,9 +38,13 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 // ---- The PC that looks after others ----
 
 type Page = { port: number; open: boolean }; // of a dashboard, and whether other devices get to it
-type Line = { from: string; socket: WebSocket; way: Sealed; alive: boolean; waits: Map<number, { done: (answer: { status: number; body: unknown }) => void; no: (e: Error) => void }> };
+type Line = { from: string; socket: WebSocket; way: Sealed; alive: boolean; at?: number; asked?: boolean; waits: Map<number, { done: (answer: { status: number; body: unknown }) => void; no: (e: Error) => void }> };
+// at: the number of the last thing it told, when it tells only what has changed; asked: for everything again
 const lines = new Map<string, Line>();
 const states = new Map<string, State>(); // what each said last, also of one that is away
+export const stirred = new Set<string>(); // those that said something, came or went since the page was last told: see board.ts
+export const stateOf = (id: string) => states.get(id);
+const stir = (id: string) => { stirred.add(id); shared.changed?.(); };
 const versions = new Map<string, number | null>();
 const pages = new Map<string, Page>();
 let watched = false;
@@ -69,7 +74,10 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello, from: strin
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id) || typeof secret !== "string" || secret.length < 20) return refuse("연결 정보가 올바르지 않음");
   const name = String(hello.name ?? "").trim().slice(0, 60) || "PC";
   const kind = (["windows", "mac", "linux"] as const).find((one) => one === hello.system) ?? "linux";
-  const why = await update((d) => {
+  // One that is known and as before needs no new settings file: after a restart here thousands come back at once.
+  const before = (await read()).pcs, old = before?.list.find((p) => p.id === id);
+  const asBefore = !!old && !before!.gone?.includes(id) && old.name === name && old.system === kind && same(old.hash, hashOf(secret));
+  const why = asBefore ? undefined : await update((d) => {
     const { pcs } = d;
     if (!pcs) return "연결 정보가 올바르지 않음";
     if (pcs.gone?.includes(id)) return "gone";
@@ -97,20 +105,36 @@ async function welcome(socket: WebSocket, way: Sealed, hello: Hello, from: strin
     clearInterval(beat);
     if (lines.get(id) === line) lines.delete(id);
     for (const { no } of line.waits.values()) no(new Error("PC와 연결이 끊김"));
-    shared.changed?.();
+    stir(id);
   });
   log(`the PC "${name}" is connected, from ${from}`);
-  way.say({ ok: os.hostname(), watch: watched });
-  shared.changed?.();
+  way.say({ ok: os.hostname(), watch: watched, parts: PARTS });
+  stir(id);
   return id;
+}
+
+type StatePart = Omit<State, "jobs"> & { jobs?: Bit<JobView> };
+function withPart(before: State | undefined, { jobs: bit, ...rest }: StatePart): State | null {
+  if (!before) return null;
+  const jobs = bit ? withBit(before.jobs ?? [], bit) : before.jobs;
+  return jobs === null ? null : { ...before, ...rest, jobs };
 }
 
 function listen(id: string, news: Record<string, unknown>) {
   if (news.state) {
-    states.set(id, news.state as State);
-    versions.set(id, (news.version as number | null) ?? null);
+    const line = lines.get(id), whole = typeof news.part !== "number";
+    const state = whole ? news.state as State : line?.at !== undefined && news.part === line.at + 1 ? withPart(states.get(id), news.state as StatePart) : null;
+    // Something is missing in between. What comes until it told everything again is of no use.
+    if (!state) {
+      if (line && !line.asked) { line.asked = true; line.way.say({ whole: true }); }
+      if (line) line.at = undefined;
+      return;
+    }
+    if (line) Object.assign(line, { at: whole ? news.at : news.part, asked: false });
+    states.set(id, state);
+    if (whole || news.version !== undefined) versions.set(id, (news.version as number | null) ?? null);
     if (news.page) pages.set(id, news.page as Page);
-    return shared.changed?.();
+    return stir(id);
   }
   if (news.bye) return void forget(id, false).catch(console.error);
   const line = lines.get(id);
@@ -240,7 +264,7 @@ export async function forget(id: string, tell = true) {
   states.delete(id);
   versions.delete(id);
   pages.delete(id);
-  shared.changed?.();
+  stir(id);
 }
 
 const BAD = ["failed", "retry", "late", "disconnected", "space"];
@@ -251,21 +275,18 @@ function sum(jobs: JobView[] = []) {
 }
 
 // How all of them stand, this one first.
-export function pcsView(known: Known | undefined, bosses: Boss[] = [], own: JobView[] | undefined): PcsView {
-  const list = known?.list ?? [];
-  const here: PcView = { id: "", name: os.hostname(), system, online: true, version: null, limits: limitsNow(), ...sum(own) };
-  return {
-    list: [here, ...list.map(({ id, name, system: kind }): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) }))],
-    bosses: bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line })),
-  };
-}
+export const hereView = (own: JobView[] | undefined): PcView => ({ id: "", name: os.hostname(), system, online: true, version: null, limits: { ...limitsNow() }, ...sum(own) });
+export const farView = ({ id, name, system: kind }: Pick<Known["list"][number], "id" | "name" | "system">): PcView => ({ id, name, system: kind, online: lines.has(id), version: versions.get(id) ?? null, limits: states.get(id)?.limits, ...sum(states.get(id)?.jobs) });
+export const bossesView = (bosses: Boss[] = []): PcsView["bosses"] => bosses.map(({ id, name }) => ({ id, name, online: !!links.get(id)?.line }));
+export const pcsView = (known: Known | undefined, bosses: Boss[] | undefined, own: JobView[] | undefined): PcsView => ({ list: [hereView(own), ...(known?.list ?? []).map(farView)], bosses: bossesView(bosses) });
 
 // ---- A PC that is looked after ----
 
 // One for each PC that looks after this one, by the id this one has there. line: once that has said yes; eager: somebody looks there; open: what was told of how this one is opened.
-type Link = { why?: string; open?: boolean; line: Sealed | null; eager: boolean; told: number; before: string; tries: number; again?: NodeJS.Timeout; over: boolean }; // why: the last problem, logged once
+type Link = { why?: string; open?: boolean; line: Sealed | null; eager: boolean; told: number; before: string; parts?: boolean; sent?: Sent; at: number; tries: number; again?: NodeJS.Timeout; over: boolean }; // why: the last problem, logged once; parts: it takes only what has changed; sent: what it has, at: the number of that
+type Sent = { jobs: JobView[]; trash: string; depots: string; limits: string; version: string; page: string };
 const links = new Map<string, Link>();
-const linkOf = (): Link => ({ line: null, eager: false, told: 0, before: "", tries: 0, over: false });
+const linkOf = (): Link => ({ line: null, eager: false, told: 0, before: "", at: 0, tries: 0, over: false });
 
 // There, but it does not have the same key, or is too old for a private connection.
 class Sealless extends Error {
@@ -283,13 +304,27 @@ export async function report({ jobs, trash, depots }: State) {
   const number = await version(false).then((v) => v.number, () => null);
   const news = { state: { jobs, trash, depots, limits: limitsNow() }, version: number, page: { port: Number(process.env.PORT), open: isOpen() } satisfies Page };
   const text = JSON.stringify(news);
+  // As it is now, once and for all: some of it goes on changing while a backup runs.
+  const kept = JSON.parse(text) as typeof news & { state: { jobs: JobView[] } };
+  const now = (): Sent => ({ jobs: [...kept.state.jobs], trash: JSON.stringify(trash), depots: JSON.stringify(depots), limits: JSON.stringify(kept.state.limits), version: JSON.stringify(number), page: JSON.stringify(kept.page) });
   for (const link of links.values()) {
     if (!due(link)) continue;
     link.told = Date.now();
     link.open = isOpen();
     if (text === link.before) continue;
     link.before = text;
-    link.line!.say(news);
+    if (!link.parts) { link.line!.say(news); continue; }
+    const { sent } = link, next = now();
+    link.sent = next;
+    if (!sent) { link.line!.say({ ...news, at: ++link.at }); continue; }
+    const changed = (key: Exclude<keyof Sent, "jobs">) => sent[key] !== next[key];
+    const bit = bitOf(sent.jobs, next.jobs);
+    link.line!.say({
+      part: ++link.at,
+      state: { ...(bit && { jobs: bit }), ...(changed("trash") && { trash }), ...(changed("depots") && { depots }), ...(changed("limits") && { limits: kept.state.limits }) },
+      ...(changed("version") && { version: number }),
+      ...(changed("page") && { page: kept.page }),
+    });
   }
 }
 
@@ -337,10 +372,11 @@ function dial(address: string, { key, id, secret }: Pick<Boss, "key" | "id" | "s
           if (typeof news.ok === "string") {
             if (link.over) return way.end();
             log(`connected to the main PC "${news.ok}" at ${address}`);
-            Object.assign(link, { line: way, tries: 0, before: "", told: 0, why: "" });
+            Object.assign(link, { line: way, tries: 0, before: "", told: 0, why: "", parts: news.parts === PARTS, sent: undefined, at: 0 });
             done(news.ok);
           }
           if (typeof news.watch === "boolean") link.eager = news.watch;
+          if (news.whole && link.line === way) { Object.assign(link, { sent: undefined, before: "", told: 0 }); return shared.changed?.(); }
           if (news.ok || news.watch) return shared.changed?.();
           if (link.line === way && typeof news.do === "number") void obey(way, news as unknown as Order);
         });
