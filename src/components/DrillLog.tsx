@@ -116,7 +116,7 @@ const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drillin
 };
 
 const titled = (job: JobView, id?: string) => { const p = placesOf(job).find((one) => one.id === id); return p ? job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest) : ""; };
-const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 복원 테스트 없음" : job.draft ? "설정에 빈칸이 있음" : !job.lastSuccess ? "백업 파일 없음" : "");
+const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 복원 테스트 없음" : job.draft ? "설정 필요" : !job.lastSuccess ? "백업 파일 없음" : "");
 
 const bubbleReason = (text: string) => text === "PC와 연결이 끊김" ? "지금 연결되지 않음" : restoreText(text);
 const readyOf = (pc: string | undefined, id: string, file = "") => ask<DrillReady>(at(pc, `/api/drills/${id}/ready?${new URLSearchParams({ at: file })}`));

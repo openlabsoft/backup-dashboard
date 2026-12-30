@@ -176,7 +176,7 @@ export async function start(id: string, auto = false): Promise<boolean> {
       list = steps(job);
       current.progress.began = current.progress.since = began;
       current.tell = () => shared.changed?.();
-      if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정에 빈칸이 있음"); // saved while it waited
+      if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정 필요"); // saved while it waited
       const { size, count, same, names, ...done } = await within(current, () => run(job, phase, auto));
       const message = [done.message, ...current.notes].join(". ");
       const saved = isMany(job) ? (await read()).state[id]?.saved : undefined, kinds = kindsOf(job, { message, names, size }, saved), parts = partsOf(job, { message, names, size }, saved);

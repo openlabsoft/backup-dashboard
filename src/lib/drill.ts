@@ -270,7 +270,7 @@ export function drillLater(id: string, only = false) { // only: not when it was 
 
 // What a drill could be held with, newest first. A kept backup is in the log until it is deleted; how many are kept at each place is known from the list.
 async function kept(job: Job) {
-  if (job.draft) throw new Error("설정에 빈칸이 있음");
+  if (job.draft) throw new Error("설정 필요");
   if (job.method === "sync") throw new Error("동기화 백업에는 복원 테스트 없음");
   const places = placesOf(job), many = new Map(places.map((p) => [p.id, 0]));
   const files: DrillReady["files"] = [];

@@ -47,7 +47,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const [show] = useShow(job.id);
   const busy = job.status === "running" || job.status === "queued";
   const activity = job.status === "queued" ? "차례 기다림" : busy ? job.trying ? "백업 테스트 중" : "백업 중" : "";
-  const start = block(activity || (job.draft && (job.wrong?.length ? "잘못된 설정" : "설정에 빈칸이 있음")), busy);
+  const start = block(activity || (job.draft && (job.wrong?.length ? "잘못된 설정" : "설정 필요")), busy);
   const settings = buttonState(job.status === "running" && !job.trying ? "백업 중 (다음 백업부터 적용)" : activity, "busy", true);
   const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
   const bad = problems.length > 0;

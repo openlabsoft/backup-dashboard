@@ -489,7 +489,7 @@ export function lacking(depot: Depot): string {
   } catch (e) {
     return (e as Error).message;
   }
-  if (gaps.found) return "설정에 빈칸이 있음";
+  if (gaps.found) return "설정 필요";
   if (!drive || (drive.s3 && !signsIn(drive.s3))) return "";
   const ends = drive.s3 ? !drive.s3.secretKey || drive.s3.expired : !drive.refreshToken || drive.expired;
   return ends ? "연결 필요" : "";

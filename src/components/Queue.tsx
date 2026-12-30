@@ -69,7 +69,7 @@ function planned(jobs: JobView[], now: number, days: Date[]) {
 // The queue of all backups, of every PC whatever is shown below: a line of the coming days at the top, and in a popup what comes after.
 export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onAll?: () => void; ready: number }) {
   const running = !ready && jobs.length > 0 && jobs.every((j) => j.status === "running" || j.status === "queued");
-  const none = ready ? "" : !jobs.length ? "등록된 백업 없음" : jobs.every((j) => j.draft) ? "설정에 빈칸이 있음"
+  const none = ready ? "" : !jobs.length ? "등록된 백업 없음" : jobs.every((j) => j.draft) ? "설정 필요"
     : running ? "이미 백업 중이거나 차례를 기다리는 중" : `백업 카드 ${ready}개를 차례로 백업`;
   const [asks, setAsks] = useState(false); // before all of them begin
   const every = useRef<HTMLSpanElement>(null);
