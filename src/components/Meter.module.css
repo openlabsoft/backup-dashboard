@@ -1,12 +1,17 @@
-.meter { display: grid; grid-template-columns: 110px minmax(200px, auto) minmax(0, 1fr); align-items: center; gap: 3px 10px; margin: 1px 0 3px; color: var(--soft); font-size: 0.8rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; }
+/* What the backups need stands on a line of its own where the place for all three is too narrow; how wide the window is does not tell. */
+.meter { display: block; container-type: inline-size; margin: 1px 0 3px; color: var(--soft); font-size: 0.8rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.line { display: grid; grid-template-columns: 110px minmax(200px, auto) minmax(0, 1fr); align-items: center; gap: 3px 10px; }
 .bar { height: 8px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--soft) 22%, transparent); }
 .bar[data-none] { opacity: 0.4; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 .left { color: var(--ink); white-space: nowrap; }
 .meter[data-short] .need, .meter[data-short] .left { font-weight: 700; }
-.meter .need b { margin-inline-end: 7px; padding: 1px 9px; border-radius: 99px; background: #a34a00; color: #fff; font-size: 0.76rem; }
+.meter .need b { padding: 1px 9px; border-radius: 99px; background: #a34a00; color: #fff; font-size: 0.76rem; }
 .meter[data-short="1"] .bar i { background: #d97a00; }
 .meter[data-short="2"] .bar i { background: var(--failed); }
 .meter[data-short="2"] :is(.need, .left) { color: var(--failed); }
 .meter[data-short="2"] .need b { background: #c62f27; }
-@media (max-width: 700px) { .meter { grid-template-columns: 90px minmax(0, 1fr); } .left { white-space: normal; } .need { grid-column: 1 / -1; } }
+/* Its parts go to the next line whole, not word by word. */
+.need { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; min-width: 0; }
+.meter .need :is(b, small) { margin: 0; }
+@container (max-width: 540px) { .line { grid-template-columns: 90px minmax(0, 1fr); } .left { white-space: normal; } .need { grid-column: 1 / -1; } }

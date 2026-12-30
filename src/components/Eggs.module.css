@@ -68,6 +68,8 @@
 .few { display: flex; }
 .eggs .every { min-width: 80px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .eggs .sum { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
+/* On a phone the eggs stand on a line of their own, below the words and the button. */
+@media (max-width: 520px) { .eggs { flex-wrap: wrap; width: 100%; gap: 8px 12px; margin-block: 0; } .eggs .every { margin-inline-start: auto; } .few { flex-wrap: wrap; order: 1; flex: 1 0 100%; min-width: 0; } }
 /* All of them, in the popup: a box for each place. */
 .places { display: grid; gap: 14px; }
 .sum + .places { margin-top: 12px; }

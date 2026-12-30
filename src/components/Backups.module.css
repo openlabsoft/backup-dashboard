@@ -184,7 +184,7 @@
 .plan dt { color: var(--soft); }
 .plan dd { color: var(--ink); overflow-wrap: anywhere; }
 .trial { margin-left: 10px; padding: 2px 10px; border: 1.5px dashed var(--accent); border-radius: 99px; font-size: 0.8rem; }
-.views { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.views { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; gap: 6px 12px; margin-inline-start: auto; }
 .view { display: flex; align-items: center; gap: 5px; color: var(--soft); font-size: 0.8rem; cursor: pointer; }
 .view input { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
 .more { margin-top: 8px; color: var(--soft); font-size: 0.86rem; }
@@ -326,7 +326,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 
 .toggle input:disabled { opacity: 0.45; cursor: default; }
 /* Everything there is to press, in one frame: what it does stands in front of each line. */
-.corner { display: grid; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.corner { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; padding: 9px 14px; }
 .row + .row { border-top: 1px solid var(--line); }
 .title .toggle { width: auto; margin: 0; margin-inline-start: auto; color: var(--ink); }
@@ -346,6 +346,8 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .set button.go:hover:enabled { background: var(--accent-strong); }
 .main .log .head button { display: inline-flex; align-items: center; gap: 4px; font-size: 0.79rem; }
 .corner svg, .log .head svg { flex: none; }
+/* On a phone the buttons fill the width, so that none is cut off or leaves a hole. */
+@media (max-width: 520px) { .sets, .set { width: 100%; } .set > * { flex: 1 1 auto; justify-content: center; } }
 
 .result { justify-content: flex-start; min-height: 2.5rem; color: var(--soft); font-size: 0.85rem; overflow-wrap: anywhere; }
 .result p { flex: 0 1 auto; min-width: 0; }

@@ -242,13 +242,8 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
   const several = list.length > 1;
   const pcName = (id: string) => list.find((p) => p.id === id)?.name ?? "";
 
-  // The page has to show the backups of that PC first.
-  function show(job: JobView) {
-    onPick(pcOf(job));
-    let left = 40;
-    const go = () => { if (document.getElementById(job.id)?.offsetParent) showCard(job.id); else if (left--) setTimeout(go, 50); };
-    setTimeout(go, 100);
-  }
+  // The page shows the card by itself, and leaves the PCs that are looked at as they are.
+  const show = (job: JobView) => showCard(job.id);
   function again(job: JobView, it: Todo) {
     setSaid((all) => ({ ...all, [job.id]: "" }));
     setPressed((all) => ({ ...all, [job.id]: { todo: it, at: job.log[0]?.at } }));

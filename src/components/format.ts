@@ -12,7 +12,8 @@ export const time = (iso: string) => new Date(iso).toLocaleString(language, { mo
 export function bytes(n: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
-  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  // From where it would be rounded to 1,024: that is one of the next unit.
+  while (n >= 1023.5 && i < units.length - 1) { n /= 1024; i++; }
   return `${n.toLocaleString(language, { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })}${units[i]}`;
 }
 
