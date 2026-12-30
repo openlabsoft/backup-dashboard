@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "tsc --noEmit && eslint .",
+    "check": "node scripts/check-text.mjs && tsc --noEmit && eslint .",
     "build": "tsc --noEmit && swc src/server src/lib --out-dir dist --strip-leading-paths --delete-dir-on-start && vite build",
     "dev": "vite",
     "start": "node start.mjs"

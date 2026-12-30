@@ -1,6 +1,8 @@
 // Looks a Korean text up in the texts of another language: used by the page (src/i18n) and for notices.
 export type Texts = Record<string, string>;
 type Pattern = { find: RegExp; text: string; weak: boolean };
+// Kept for messages from older releases.
+const legacyBreak = /(\s*·\s*)/;
 const KOREAN = /[가-힣]/;
 
 // Later ones win over earlier ones. What is found nowhere comes back as it is.
@@ -46,7 +48,7 @@ export function translator(...from: Texts[]): (text: string) => string {
       const head = look(text.slice(0, index), deep + 1), tail = head === undefined ? undefined : look(text.slice(index + gap.length), deep + 1);
       if (head !== undefined && tail !== undefined && !KOREAN.test(head + tail)) return head + gap + tail;
     }
-    for (const cut of [/(\.\s+)/, /(?<=[.!?]["')]?)(\s+)/, /(\s*·\s*)/, /(,\s+)/, /(:\s+)/]) {
+    for (const cut of [/(\.\s+)/, /(?<=[.!?]["')]?)(\s+)/, legacyBreak, /(,\s+)/, /(:\s+)/]) {
       const pieces = text.split(cut);
       if (pieces.length < 2) continue;
       const got = pieces.map((p) => inner(p));

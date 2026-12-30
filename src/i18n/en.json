@@ -1,5 +1,7 @@
 {
  "훈련 기록 없음": "No drill history",
+ "{0}단계 {1}": "Step {0} {1}",
+ "이전 기간 기록 없음": "No records for the previous period",
  "백업 중 (다음 백업부터 적용)": "Backup running (applies from the next backup)",
  "활동 없음": "No activity",
  "백업 중": "backing up",
