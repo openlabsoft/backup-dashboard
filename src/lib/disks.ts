@@ -797,5 +797,5 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
     if (!move) return "백업 파일 복사 완료";
     await finishMove(id, from, name, !!place);
     return "백업 파일 이동 완료";
-  }, move ? "백업 파일 이동" : "백업 파일 복사");
+  }, move ? "백업 파일 이동" : "백업 파일 복사", name);
 }

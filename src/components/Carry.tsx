@@ -18,6 +18,7 @@ import Popup from "./Popup";
 import { OURS, useVirtual } from "./pretend-state";
 import { simulate, stopBringing } from "./pretend-stores";
 import { storeFolder } from "./Shared";
+import { activeShip, useTransferDialog } from "./transfers";
 import Steady from "./Steady";
 
 // Copies one backup file to a copy store, or moves it there. Nothing begins before it is chosen here and pressed.
@@ -44,9 +45,18 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     return pc.ships && list.find((item) => item.id === from)?.ships ? "" : "프로그램 버전업 필요";
   };
   const job = drawn ?? live ?? egg.job, all = useContext(Depots), home = job.pc ?? "", several = list.length > 1;
-  const [goes, setGoes] = useState<Way>("copy"), [said, setSaid] = useState(""), [began, setBegan] = useState<string | null>(drawn?.copying && !drawn.copying.ended ? "" : null); // the end of the one before it, while this one goes
+  // Reopen only the file and action in this dialog, never a batch or another file of the card.
+  const [resume] = useState(() => {
+    const same = (copying: Copying) => !copying.ended && (!way || way === copying.kind) && egg.spots.some((spot) => spot.file.name === copying.file);
+    const ship = activeShip(job.id);
+    if (ship && same(ship.copying)) return { pc: ship.pc, now: ship.copying };
+    return job.copying && same(job.copying) ? { now: job.copying } : null;
+  });
+  const [goes, setGoes] = useState<Way>(resume?.now.kind ?? (way || "copy")), [said, setSaid] = useState("");
+  const [began, setBegan] = useState<string | null>(resume && resume.pc === undefined ? "" : null);
+  const [file, setFile] = useState(resume?.now.file ?? egg.name);
   const [picked, setPicked] = useState(put ? `${there} ${put}` : ""), [place, setPlace] = useState("");
-  const [sent, setSent] = useState<{ starting?: boolean; now?: Copying } | null>(null); // it goes to another PC or into a cloud: which PC does that, and how far it is
+  const [sent, setSent] = useState<{ pc: string; starting?: boolean; now?: Copying } | null>(resume?.pc !== undefined ? { pc: resume.pc, now: resume.now } : null);
   const here = new Set(egg.spots.map((s) => `${s.pc} ${s.file.depot}`)), moves = way === "move";
   // The stores for all, then those of this backup alone.
   const stores = [
@@ -79,21 +89,28 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     return holds(egg, job);
   };
   const going = sent ? sent.now : job.copying, ended = going?.ended, over = sent ? ended : began !== null && ended && ended.at !== began ? ended : undefined, under = (!!sent || began !== null) && !over;
+  const source = anchor ? null : sent ? "ship" : began === null ? null : virtual ? "virtual" : "card";
+  useTransferDialog(source, job.id, sent?.pc ?? home, goes, file, over?.at);
   // Closed and opened again: one that is still on its way is shown.
   useEffect(() => {
-    if (virtual) return;
+    if (virtual || sent || began !== null) return;
     let left = false;
-    ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => { if (!left && copying && !copying.ended) setSent((was) => was ?? { now: copying }); }, () => { /* nothing is */ });
+    ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => {
+      if (left || !copying || copying.ended || (way && way !== copying.kind)) return;
+      const spot = egg.spots.find((s) => s.file.name === copying.file);
+      if (spot) { setFile(spot.file.name); setGoes(copying.kind); setSent({ pc: spot.pc, now: copying }); }
+    }, () => { /* nothing is */ });
     return () => { left = true; };
-  }, [job.id, virtual]);
+  }, [job.id, virtual, sent, began, egg, way]);
+  const origin = sent?.pc;
   const runs = !virtual && !!sent && !sent.starting && !sent.now?.ended;
   useEffect(() => {
     if (!runs) return;
     let left = false;
-    const look = () => ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => { if (!left) setSent({ now: copying ?? { kind: "copy", to: "", nth: 1, of: 1, share: 0, waiting: false, ended: { good: false, text: "대시보드가 다시 켜져 중단", at: "" } } }); }, () => { /* asked again */ });
+    const look = () => ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => { if (!left) setSent({ pc: origin!, now: copying ?? { kind: "copy", to: "", nth: 1, of: 1, share: 0, waiting: false, ended: { good: false, text: "대시보드가 다시 켜져 중단", at: "" } } }); }, () => { /* asked again */ });
     const timer = setInterval(() => void look(), 500);
     return () => { left = true; clearInterval(timer); };
-  }, [runs, job.id]);
+  }, [runs, job.id, origin]);
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => { if (over) done.current(); }, [over]);
@@ -102,15 +119,16 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     if (!store || !spot || no(one)) return;
     setSaid("");
     setGoes(one);
+    setFile(spot.file.name);
     const ship = !!store.drive || spot.pc !== store.pc || !!spot.file.guest;
     setSent(null);
     setBegan(ship && !virtual ? null : job.copying?.ended?.at ?? "");
     try {
       if (virtual) return simulate(job.id, spot, store.pc, store.depot, one === "move");
       if (ship) {
-        setSent({ starting: true });
+        setSent({ pc: spot.pc, starting: true });
         await ask(`/api/ship/${one}`, "POST", { id: job.id, from: spot.id, name: spot.file.name, pc: spot.pc, to: store.pc, depot: store.depot });
-        setSent({});
+        setSent({ pc: spot.pc });
         return;
       }
       const body = { id: job.id, from: spot.id, name: spot.file.name, ...store.body };

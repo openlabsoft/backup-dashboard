@@ -32,7 +32,7 @@ const going = new Map<string, Under>();
 export function copyView(id: string): Copying | null {
   const one = going.get(id);
   if (!one) return null;
-  const { run, half, kind, to, nth, of, share, waiting, ended } = one, view: Copying = { kind, to, nth, of, share, waiting, ended }, { done, total } = run.progress;
+  const { run, half, kind, to, nth, of, share, waiting, ended } = one, view: Copying = { file: one.file, kind, to, nth, of, share, waiting, ended }, { done, total } = run.progress;
   if (view.ended || view.waiting) return view;
   return { ...view, share: Math.min(1, (view.nth - 1 + half + (done && total ? Math.min(1, done / total) / 2 : 0)) / Math.max(1, view.of)) };
 }
@@ -52,14 +52,14 @@ export function stopCopy(id: string) {
 // `work` gives back what is said when it went well.
 // `facts` are kept with how it went.
 // `word`: what the activity calls it.
-export function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>, word = kind === "copy" ? "백업 파일 복사" : "저장 위치 변경") {
+export function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>, word = kind === "copy" ? "백업 파일 복사" : "저장 위치 변경", file?: string) {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중. 끝난 뒤 가능");
   shared.active.add(id);
   const run = newRun();
   run.tell = () => shared.changed?.();
-  const one: Under = { kind, to, nth: 1, of: 1, share: 0, waiting: true, run, half: 0, files: 0, size: 0 }, by = actor();
+  const one: Under = { file, kind, to, nth: 1, of: 1, share: 0, waiting: true, run, half: 0, files: 0, size: 0 }, by = actor();
   let began = Date.now();
   going.set(id, one);
   shared.changed?.();

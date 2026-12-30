@@ -162,7 +162,7 @@ export type DrillRecord = {
 export type DrillReady = { files: { at: string; name: string; size?: number; places: string[] }[]; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
 
 // Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends. away: it waits for a PC that is not connected.
-export type Copying = { kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; away?: boolean; ended?: { good: boolean; text: string; at: string } };
+export type Copying = { file?: string; kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; away?: boolean; ended?: { good: boolean; text: string; at: string } };
 // A backup file in a copy store that came from another PC, or lies in a cloud. The backup it belongs to can be on another PC, so all that is known of it is kept with it.
 // root: which store, by what it is and not by its id; sub: the folder in it; address: of that folder in Google Drive; set: what the backup is marked with in a cloud; came: when it was complete there; made: when the backup was made.
 export type Guest = { id: string; root: string; sub: string; address?: string; set?: string; job: { id: string; name: string; type: JobType; pc: string }; name: string; folder: boolean; parts?: number; bytes: number; made?: string; came: string };

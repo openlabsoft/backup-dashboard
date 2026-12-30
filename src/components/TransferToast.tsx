@@ -6,7 +6,7 @@ import { ask } from "./ask";
 import { explain } from "./explain";
 import { at, may, pcNameOf } from "./me";
 import { stopBringing } from "./pretend-stores";
-import { dismiss, type Transfer, useTransfers } from "./transfers";
+import { dismiss, type Transfer, useToasts } from "./transfers";
 import styles from "./TransferToast.module.css";
 
 const LIMIT = 3;
@@ -118,13 +118,13 @@ function Stack({ rows, leaving }: { rows: Transfer[]; leaving: boolean }) {
 }
 
 export default function TransferToast() {
-  const rows = useTransfers();
+  const { rows, hidden } = useToasts();
   const [previous, setPrevious] = useState(rows);
   useEffect(() => {
     if (rows.length || !previous.length) return;
     const timer = setTimeout(() => setPrevious(rows), 230);
     return () => clearTimeout(timer);
   }, [rows, previous]);
-  if (rows.length && rows !== previous) setPrevious(rows);
+  if ((rows.length || hidden) && rows !== previous) setPrevious(rows);
   return previous.length ? <Stack rows={previous} leaving={!rows.length} /> : null;
 }

@@ -25,7 +25,7 @@ let queue: Promise<unknown> = Promise.resolve();
 export const shipping = () => starting.size > 0 || [...all.values()].some((one) => !one.ended);
 export const shipView = (id: string): Copying | null => {
   const one = all.get(id);
-  return one ? { kind: one.kind, to: one.to, nth: one.nth, of: one.of, share: (one.nth - 1 + one.share) / one.of, waiting: one.waiting, away: one.away, ended: one.ended } : null;
+  return one ? { file: one.file, kind: one.kind, to: one.to, nth: one.nth, of: one.of, share: (one.nth - 1 + one.share) / one.of, waiting: one.waiting, away: one.away, ended: one.ended } : null;
 };
 export function stopShip(id: string) {
   const one = all.get(id);
@@ -150,7 +150,7 @@ async function start(wish: Wish, level: Level, move: boolean) {
     throw e;
   }
   const title = [list.length ? named(to) : "", into.title].filter(Boolean).join("\u2002");
-  const one: Going = { job: id, kind: move ? "move" : "copy", to: title, nth: 1, of: 1, share: 0, waiting: true, stop: new AbortController(), final: false };
+  const one: Going = { job: id, file: name, kind: move ? "move" : "copy", to: title, nth: 1, of: 1, share: 0, waiting: true, stop: new AbortController(), final: false };
   all.set(id, one);
   const item = { id, name: what.job.name, type: what.job.type, pc };
   visible.set(id, item);
