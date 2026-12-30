@@ -10,7 +10,7 @@ import { type Part, PARTS, type Whole } from "../lib/news";
 import { notifyView } from "../lib/notify";
 import { report, wanted, watch } from "../lib/pcs";
 import { read, shared, trashView } from "../lib/store";
-import type { Level } from "../lib/types";
+import type { Level, UpdateView } from "../lib/types";
 import { attend } from "./pretend-mcp";
 
 const SOON = 50; // ms: changes that come together are sent together
@@ -62,10 +62,10 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
 
   private async now() {
     const data = await read();
-    const { acts = [], trash, notify, pcs, bosses } = data;
+    const { acts = [], trash, notify, pcs, bosses, reserve } = data;
     // As it is now: some of it goes on changing while a backup runs.
     const own = JSON.parse(JSON.stringify({ jobs: await list(data), trash: trashView(trash), depots: depotViews(data) }));
-    return { own, pcs, bosses, acts, notify: notifyView(notify), waiting: waiting() };
+    return { own, pcs, bosses, acts, notify: notifyView(notify), waiting: waiting(), update: { reserve: reserve ?? null, going: !!shared.versioning } satisfies UpdateView };
   }
   // Only the administrator sees where notices go and who wants to join.
   private text(what: Whole | Part, all: boolean) {

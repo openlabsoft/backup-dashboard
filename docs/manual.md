@@ -228,6 +228,7 @@
 
 - **New version:** shaking **Update** button at the top right
 - **Duration:** about one minute. Settings and backups are kept
+- **While something runs:** a dot on the button. A press books the update, another press calls that off. It begins by itself when backups, tests, restore drills, copies and deletions have ended, also with no page open. Nothing is cut off. Backups and drills that wait go on after the update. Who booked it is in the history
 - **Failed build:** automatic return to the previous version
 - **Requirement:** installation with `git clone`. No update button for a downloaded ZIP file
 - **Fork:** updates come from the fork. Order: **Sync fork** on GitHub, then **Update** in the dashboard

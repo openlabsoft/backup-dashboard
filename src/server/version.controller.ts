@@ -1,6 +1,7 @@
-import { Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
+import { Controller, Delete, Get, HttpCode, Post, Query } from "@nestjs/common";
 import { addAct, update as save } from "../lib/store";
-import { update, version } from "../lib/version";
+import { cancelReserve, press } from "../lib/reserve";
+import { version } from "../lib/version";
 
 @Controller("api/version")
 export class VersionController {
@@ -13,8 +14,15 @@ export class VersionController {
   @Post()
   @HttpCode(200)
   async update() {
-    await update();
-    await save((d) => addAct(d, null, "버전업 누름")).catch(console.error); // the program ends right after this
+    const { reserved } = await press();
+    if (!reserved) await save((d) => addAct(d, null, "버전업 누름")).catch(console.error); // the program ends right after this
+    return { ok: true, reserved };
+  }
+
+  // Not after all, when it only waits.
+  @Delete()
+  async cancel() {
+    await cancelReserve();
     return { ok: true };
   }
 }

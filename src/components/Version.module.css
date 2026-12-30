@@ -1,0 +1,18 @@
+/* The button of an update that waits: as big as the one before it, for both texts have their place in it. */
+.both { display: inline-grid; }
+.both > span { display: inline-flex; grid-area: 1 / 1; align-items: center; justify-content: center; gap: 6px; }
+.both > [data-now="false"] { visibility: hidden; }
+.both svg { flex: none; }
+button.booked.booked.booked { position: relative; background: color-mix(in srgb, var(--running) 16%, var(--panel)); box-shadow: inset 0 0 0 1.5px var(--running); color: var(--running); }
+button.booked.booked.booked:hover { background: color-mix(in srgb, var(--running) 26%, var(--panel)); }
+/* Something runs: a press books it. */
+.dot { position: absolute; top: -3px; inset-inline-end: -3px; width: 11px; height: 11px; border: 2px solid var(--panel); border-radius: 50%; background: var(--running); }
+
+.says { display: grid; gap: 4px; min-width: 200px; }
+.says > p { margin: 0; color: var(--soft); font-size: 0.84rem; }
+.says ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.says li { display: flex; align-items: baseline; gap: 6px; font-size: 0.84rem; }
+.says li b { min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.says li span { flex: none; color: var(--soft); }
+.says li span:first-child { color: var(--running); font-weight: 600; }
+.says li em { flex: none; min-width: 3ch; margin-inline-start: auto; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }

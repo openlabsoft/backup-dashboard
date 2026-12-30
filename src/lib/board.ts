@@ -1,19 +1,19 @@
 import { alike, bitOf, type News, type Part, type Whole } from "./news";
 import { bossesView, farView, hereView, stateOf, stirred, type Boss, type Known } from "./pcs";
-import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView } from "./types";
+import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView, UpdateView } from "./types";
 
 // What all open pages show, kept from one look to the next, so that only the PCs that said something are looked at. Out of that comes what has changed: see news.ts.
 // It is the same as `together` and `pcsView` in pcs.ts give, only step by step.
 type Piece = { view: PcView; jobs: JobView[]; trash: TrashView[]; depots: DepotView[] | null; ids: string[] }; // ids: of all it told, also of those that count for another PC
 type Own = { jobs: JobView[]; trash: TrashView[]; depots: DepotView[] };
-type Now = { own: Own; pcs?: Known; bosses?: Boss[]; acts: Act[]; notify: NotifyView; waiting: number };
+type Now = { own: Own; pcs?: Known; bosses?: Boss[]; acts: Act[]; notify: NotifyView; waiting: number; update: UpdateView };
 
 let at = 0;
 let order: string[] = [];
 let pieces = new Map<string, Piece>();
 const told = new Map<string, number>(); // how many PCs tell of an id: only one counts
 let doubles = 0;
-let bosses: PcsView["bosses"] = [], acts: Act[] = [], notify: NotifyView | undefined, waiting = 0;
+let bosses: PcsView["bosses"] = [], acts: Act[] = [], notify: NotifyView | undefined, waiting = 0, update: UpdateView | undefined;
 
 function count(ids: string[], by: 1 | -1) {
   for (const id of ids) {
@@ -83,11 +83,12 @@ export function look({ own, pcs, bosses: all, ...rest }: Now, must = false): { p
   if (pcsBit || !sameBosses) part.pcs = { set: [], ...pcsBit, ...(!sameBosses && { bosses: nowBosses }) };
   if (!alike(acts, rest.acts)) part.acts = rest.acts;
   if (!alike(notify, rest.notify)) part.notify = rest.notify;
+  if (!alike(update, rest.update)) part.update = rest.update;
   if (waiting !== rest.waiting) changed = true;
   pieces = next;
   order = nextOrder;
   bosses = nowBosses;
-  ({ acts, notify, waiting } = rest);
+  ({ acts, notify, waiting, update } = rest);
   if (Object.keys(part).length > 1) changed = true;
   if (!changed) return { part: null, cards: 0 };
   at++;
@@ -106,6 +107,7 @@ export function everything(): Whole & News {
     depots: Object.fromEntries([...pieces].flatMap(([id, { depots }]) => (depots ? [[id, depots]] : []))),
     notify,
     waiting,
+    update,
   };
 }
 export const number = () => at;

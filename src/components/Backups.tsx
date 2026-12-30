@@ -66,7 +66,7 @@ const saved = <T,>(key: string, read: (text: string) => T, or: T): T => { try { 
 const keep = (key: string, text: string) => { try { localStorage.setItem(key, text); } catch { /* until the page closes */ } };
 
 export default function Backups() {
-  const { pcs: real, jobs: known, depots: stores, acts, trash, notify, waiting, problem } = useLive();
+  const { pcs: real, jobs: known, depots: stores, acts, trash, notify, waiting, update, problem } = useLive();
   const dev = useDev();
   const { list, jobs, depots } = useWith(real.list, known, stores);
   const pcs = { ...real, list };
@@ -292,7 +292,7 @@ export default function Backups() {
           {jobs && <Activity jobs={jobs} acts={acts} pcName={pcName} />}
         </div>
         <Together notify={notify}>
-          <Version busy={!!jobs?.some((j) => !j.pc && running(j.status))} updating={updating} onUpdating={setUpdating} />
+          <Version jobs={known?.filter((j) => !j.pc) ?? []} pc={real.list[0]?.name ?? ""} update={update} updating={updating} onUpdating={setUpdating} />
         </Together>
         <div className={styles.tools}>
           <div className={styles.bar}>

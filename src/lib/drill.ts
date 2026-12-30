@@ -42,6 +42,14 @@ export const drillView = (id: string) => {
   return { share: progress.share ?? 0, at, where, dir, steps, packed, done: progress.done, total: progress.total };
 };
 export const waitingDrills = () => [...asked.keys()];
+export const drilling = () => !!now;
+// Those that wait, to go on after an update: what a person asked for, and those whose day had come.
+const lined = new Set<string>();
+export const drillsLeft = () => [...lined].map((id) => ({ id, ...(asked.has(id) && { at: asked.get(id)!.at ?? "", by: asked.get(id)!.by }) }));
+export function drillAgain(id: string, at?: string) {
+  if (at !== undefined) asked.set(id, { ...(at && { at }), by: actor() });
+  drillLater(id, at !== undefined);
+}
 
 // Ends the one that is under way, or only that of one backup, and waits until its files are gone.
 export async function stopDrill(id?: string, why?: string) {
@@ -186,8 +194,9 @@ async function drill(id: string): Promise<boolean> {
   const { jobs, state } = await read();
   const job = jobs.find((j) => j.id === id), wish = asked.get(id), by = wish?.by;
   if (!job || shared.updating || (wish ? job.draft || job.method === "sync" : !drillDue(job, state[id]))) { asked.delete(id); return true; }
-  if (shared.active.size) return false;
+  if (shared.active.size || shared.reserved) return false;
   asked.delete(id);
+  lined.delete(id);
   const run = newRun(), began = Date.now();
   run.name = `${job.name || id} (restore drill)`;
   run.tell = () => shared.changed?.();
@@ -241,10 +250,12 @@ async function drill(id: string): Promise<boolean> {
 
 // As soon as no backup runs, one after the other.
 export function drillLater(id: string, only = false) { // only: not when it was called off while it waited
+  lined.add(id);
   line = line.then(async () => {
-    do while (shared.active.size) await new Promise((done) => setTimeout(done, 1000));
+    do while (shared.active.size || shared.reserved) await new Promise((done) => setTimeout(done, 1000));
     while (!(only && !asked.has(id)) && !(await drill(id)));
-  }).catch((e) => { asked.delete(id); console.error("restore drill", id, e); });
+    lined.delete(id);
+  }).catch((e) => { lined.delete(id); asked.delete(id); console.error("restore drill", id, e); });
 }
 
 // What a drill could be held with, newest first. A kept backup is in the log until it is deleted; how many are kept at each place is known from the list.

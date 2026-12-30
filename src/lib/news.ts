@@ -1,14 +1,14 @@
-import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView } from "./types";
+import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView, UpdateView } from "./types";
 
 // What an open page is told: everything once, and after that only what has changed. Both ends count along. Whoever missed something asks for everything again.
 // Nothing in here knows where it runs: the page takes its news with this file too.
 export const PARTS = 1; // how the parts look; an end that says another number, or none, gets everything each time
 
-export type News = { pcs?: PcsView; jobs?: JobView[]; depots?: Record<string, DepotView[]>; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; error?: string };
+export type News = { pcs?: PcsView; jobs?: JobView[]; depots?: Record<string, DepotView[]>; acts?: Act[]; trash?: TrashView[]; notify?: NotifyView; waiting?: number; update?: UpdateView; error?: string };
 // Of a list: those that are new or different, and, when others are in it or in another order, the ids of all.
 export type Bit<T> = { set: T[]; ids?: string[] };
 // jobs, trash and depots are by the id of their PC, empty for the one that is asked. depots: null when that PC tells of none.
-export type Part = { part: number; pcs?: Bit<PcView> & { bosses?: PcsView["bosses"] }; jobs?: Record<string, Bit<JobView>>; trash?: Record<string, TrashView[]>; depots?: Record<string, DepotView[] | null>; acts?: Act[]; notify?: NotifyView; waiting?: number };
+export type Part = { part: number; pcs?: Bit<PcView> & { bosses?: PcsView["bosses"] }; jobs?: Record<string, Bit<JobView>>; trash?: Record<string, TrashView[]>; depots?: Record<string, DepotView[] | null>; acts?: Act[]; notify?: NotifyView; waiting?: number; update?: UpdateView };
 export type Whole = News & { at?: number }; // at: the number that the next part comes after; none from an older version
 
 // The same as text. A value that is undefined is not sent, so it is as if it were not there.
@@ -68,7 +68,7 @@ export function take(model: Model | null, message: Whole | Part): { model: Model
   }
   if (!model || message.part !== model.at + 1) return null;
   const next: Model = { ...model, at: message.part };
-  const news: News = { acts: message.acts, notify: message.notify, waiting: message.waiting };
+  const news: News = { acts: message.acts, notify: message.notify, waiting: message.waiting, update: message.update };
   if (message.pcs) {
     const list = withBit(model.pcs, message.pcs);
     if (!list) return null;

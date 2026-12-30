@@ -17,6 +17,7 @@ export async function stop(from = "the page") {
     setTimeout(() => process.exit(0), 500); // after the answer has reached the page
   } catch (e) {
     shared.updating = false;
+    if (!shared.reserved) for (const line of shared.parked.splice(0)) line(); // had their turn meanwhile
     throw e;
   }
 }

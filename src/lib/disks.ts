@@ -430,6 +430,7 @@ async function look(id: string, name: string, strict = true): Promise<{ entry: L
 let task: TaskView | undefined;
 export const taskView = (id: string) => { if (task?.id !== id) throw new Error("없는 작업"); return task; };
 
+export const deleting = () => !!task && !task.over;
 function begin(rows: Row[], work: (row: Row) => Promise<void>) {
   if (task && !task.over) throw new Error("다른 백업 파일 삭제 중. 끝난 뒤 가능");
   const now: TaskView = { id: short(`${Date.now()} ${Math.random()}`), over: false, rows };

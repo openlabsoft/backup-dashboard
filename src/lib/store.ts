@@ -25,7 +25,9 @@ export function tempOf(job: Pick<Job, "tempDir" | "source" | "also" | "dest">) {
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
-type Data = { records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; depots?: Depot[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; told?: string; cuts?: Record<string, 1 | 2> }; // depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
+export type Reserve = { by: string; at: string }; // an update that begins when nothing runs any more: see reserve.ts
+export type Resume = { runs: { id: string; auto?: boolean; trial?: boolean; by?: string }[]; drills: { id: string; at?: string; by?: string }[] }; // what was waiting for its turn when an update began, and goes on after it
+type Data = { records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; depots?: Depot[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; reserve?: Reserve; resume?: Resume; told?: string; cuts?: Record<string, 1 | 2> }; // depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has them all
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
@@ -153,10 +155,10 @@ export async function emptyTrash() {
 }
 type GoogleLogin = { jobId: string; place?: string; clientId: string; fresh?: { clientId: string; clientSecret: string }; verifier: string; by: string; redirect: string; at: number };
 type Kakao = { looked: number; login?: { state: string; restKey: string; at: number }; access?: { token: string; until: number } };
-type Shared = { reach?: (open: boolean) => Promise<void>; kakao: Kakao; started: number; changed?: () => void; updating?: boolean; version?: { at: number; value: Promise<Pick<VersionView, "number" | "date" | "behind" | "commits" | "error">> }; logins: Map<string, GoogleLogin>; access: Map<string, { token: string; until: number }>; lock: Promise<unknown>; queue: Promise<unknown>; active: Set<string>; runs: Map<string, Run>; probes: Map<string, { place: string; at: number; busy: boolean; value: Probe | null }>; timer?: NodeJS.Timeout };
+type Shared = { reach?: (open: boolean) => Promise<void>; kakao: Kakao; started: number; changed?: () => void; updating?: boolean; versioning?: boolean; reserved?: boolean; parked: (() => void)[]; version?: { at: number; value: Promise<Pick<VersionView, "number" | "date" | "behind" | "commits" | "error">> }; logins: Map<string, GoogleLogin>; access: Map<string, { token: string; until: number }>; lock: Promise<unknown>; queue: Promise<unknown>; active: Set<string>; runs: Map<string, Run>; probes: Map<string, { place: string; at: number; busy: boolean; value: Probe | null }>; timer?: NodeJS.Timeout };
 
-// What is only known while the program runs.
-export const shared: Shared = { kakao: { looked: 0 }, started: Date.now(), lock: Promise.resolve(), queue: Promise.resolve(), active: new Set(), runs: new Map(), logins: new Map(), access: new Map(), probes: new Map() };
+// What is only known while the program runs. versioning: an update is under way; reserved: one waits, so no backup begins; parked: brings those back that had their turn meanwhile.
+export const shared: Shared = { kakao: { looked: 0 }, started: Date.now(), lock: Promise.resolve(), queue: Promise.resolve(), active: new Set(), parked: [], runs: new Map(), logins: new Map(), access: new Map(), probes: new Map() };
 
 export async function read(): Promise<Data> {
   let text: string;

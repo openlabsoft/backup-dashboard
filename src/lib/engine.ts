@@ -1,10 +1,10 @@
-import { actor } from "./actor";
+import { actor, as } from "./actor";
 import { log, warn } from "./log";
 import { limitsNow } from "./limits";
 import { kindsOf, partsOf } from "./file-kind";
 import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
-import { Cancelled, check, enter, isCancel, newRun, watch, within } from "./cancel";
+import { Cancelled, check, enter, isCancel, newRun, type Run, watch, within } from "./cancel";
 import { type Done, type Mark, type Phase, ranOut, startContainers } from "./fill";
 import { starts } from "./filename";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
@@ -26,7 +26,7 @@ import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
 import { copyView } from "./copies";
-import { drillHome, drillLater, drillView, stopDrill, tidyDrills } from "./drill";
+import { drillAgain, drillHome, drillLater, drillView, stopDrill, tidyDrills } from "./drill";
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
@@ -124,12 +124,26 @@ export async function cancel(id: string) {
 
 let ticked = Date.now();
 
+// One after the other. While an update waits or is under way none begins: it steps aside, so that what is behind it can end, and gets its turn again after that.
+function inTurn(current: Run, work: () => Promise<void>) {
+  const turn = async () => {
+    await settled(current.abort.signal);
+    if (current.abort.signal.aborted) return; // cancelled while it waited
+    if (shared.reserved || shared.updating) return void shared.parked.push(line);
+    await work();
+  };
+  const by = current.by = actor();
+  const line = () => as(by, () => { shared.queue = shared.queue.then(turn); });
+  line();
+}
+
 // `auto`: its time had come, nobody asked for it.
 export async function start(id: string, auto = false): Promise<boolean> {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (shared.active.has(id)) return false;
   shared.active.add(id);
   const current = newRun();
+  current.auto = auto;
   shared.runs.set(id, current);
   const startedAt = new Date().toISOString();
   try {
@@ -139,9 +153,7 @@ export async function start(id: string, auto = false): Promise<boolean> {
     shared.runs.delete(id);
     throw e;
   }
-  shared.queue = shared.queue.then(async () => {
-    await settled(current.abort.signal);
-    if (current.abort.signal.aborted) return; // cancelled while it waited
+  inTurn(current, async () => {
     current.begun = true;
     const began = Date.now(), unwatch = watch(current, limitsNow().hours);
     await stopDrill(id); // it reads the files of this very backup
@@ -206,9 +218,7 @@ export function tryOut(id: string): boolean {
   current.tell = () => shared.changed?.();
   shared.runs.set(id, current);
   shared.changed?.();
-  shared.queue = shared.queue.then(async () => {
-    await settled(current.abort.signal);
-    if (current.abort.signal.aborted) return; // cancelled while it waited
+  inTurn(current, async () => {
     current.begun = true;
     current.progress.began = current.progress.since = Date.now();
     current.progress.skipped = [];
@@ -401,12 +411,15 @@ export async function startScheduler() {
   await switchOnAgain();
   await tidyDrills();
   // A backup that was running when the program closed did not finish.
-  const { state } = await read(), ran = Object.values(state).flatMap((s) => (s.status === "running" && s.ran) || []);
+  const { state, resume, reserve } = await read(), ran = Object.values(state).flatMap((s) => (s.status === "running" && s.ran) || []);
+  // What only waited for its turn when an update began, or while one was booked, goes on now.
+  const waited = (id: string) => state[id]?.status === "running" && state[id].phase === QUEUED && (!!reserve || !!resume?.runs.some((r) => r.id === id));
+  const again = [...(resume?.runs ?? []), ...Object.keys(state).filter((id) => waited(id) && !resume?.runs.some((r) => r.id === id)).map((id) => ({ id, auto: true, by: "", trial: false }))];
   if (Object.values(state).some((s) => s.status === "running")) {
     const cut = await update((d) => {
       const cut: [string, LogEntry][] = [];
       for (const [id, s] of Object.entries(d.state)) {
-        if (s.status !== "running") continue;
+        if (s.status !== "running" || waited(id)) continue;
         const message = "프로그램이 꺼져서 중간에 멈춤";
         Object.assign(s, { status: "failed", phase: undefined, noSpace: false, message, finishedAt: new Date().toISOString() });
         const job = s.ran ?? d.jobs.find((j) => j.id === id);
@@ -419,5 +432,8 @@ export async function startScheduler() {
     });
     for (const [id, entry] of cut) await report(id, entry);
   }
+  for (const { id, auto, trial, by = "" } of again) if ((await read()).jobs.some((j) => j.id === id)) await as(by, async () => { if (trial) tryOut(id); else await start(id, auto); }).catch((e) => console.error("did not go on after the update", id, e));
+  for (const { id, at, by = "" } of resume?.drills ?? []) as(by, () => drillAgain(id, at));
+  if (resume) await update((d) => { delete d.resume; });
   void tidyFailed(ran).catch((e) => console.error("unfinished backups not tidied", e));
 }

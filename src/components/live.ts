@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Model, PARTS, type Part, take, type Whole } from "@/lib/news";
-import type { Act, DepotView, JobView, NotifyView, PcsView, TrashView } from "@/lib/types";
+import type { Act, DepotView, JobView, NotifyView, PcsView, TrashView, UpdateView } from "@/lib/types";
 import { learn } from "./me";
 import { attend } from "./pretend-mcp";
 
@@ -15,6 +15,7 @@ export function useLive() {
   const [trash, setTrash] = useState<TrashView[]>([]);
   const [notify, setNotify] = useState<NotifyView>();
   const [waiting, setWaiting] = useState(0); // people who want to join; only the administrator is told
+  const [update, setUpdate] = useState<UpdateView>({ reserve: null, going: false });
   const [problem, setProblem] = useState("");
   useEffect(() => {
     let socket: WebSocket;
@@ -48,6 +49,7 @@ export function useLive() {
         if (news.acts) setActs(news.acts);
         if (news.trash) setTrash(news.trash);
         if (news.notify) setNotify(news.notify);
+        if (news.update) setUpdate(news.update);
         setWaiting(news.waiting ?? 0);
         setProblem(news.error ?? "");
       };
@@ -65,5 +67,5 @@ export function useLive() {
       socket.close();
     };
   }, []);
-  return { pcs, jobs, depots, acts, trash, notify, waiting, problem };
+  return { pcs, jobs, depots, acts, trash, notify, waiting, update, problem };
 }

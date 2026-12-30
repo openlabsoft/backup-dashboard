@@ -206,6 +206,8 @@ export type VersionView = { every: number; // ms until the page asks again
   failed: string | null; // why the last update was taken back
 };
 
+export type UpdateView = { reserve: { by: string; at: string } | null; going: boolean }; // reserve: who booked one that waits, and when; going: it is under way
+
 // What was last seen of the folders.
 export type Probe = { missing?: string; // the folder to be backed up that cannot be opened
   destOk: boolean; count: number | null };

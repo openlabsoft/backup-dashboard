@@ -7,7 +7,6 @@ import { promisify } from "node:util";
 import { actor } from "./actor";
 import { limitsNow } from "./limits";
 import { windows } from "./platform";
-import { stopDrill } from "./drill";
 import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
 
@@ -120,21 +119,25 @@ export async function version(now = false): Promise<VersionView> {
   return { every: pace, ...(await shared.version.value), started: shared.started, failed: last?.ok === false ? last.message ?? "" : null };
 }
 
-// Takes the new code, then ends the program; run.mjs builds it and starts again.
-export async function update() {
+export function canUpdate() {
   if (process.env.BACKUP_RESTART !== "yes") throw new Error(`${windows ? "start.bat" : "start.sh"}로 켠 프로그램에서만 버전업 가능`);
   if (shared.updating) throw new Error("이미 버전업 중");
-  shared.updating = true; // no backup begins from here on
+}
+
+// Takes the new code, then ends the program; run.mjs builds it and starts again. `busy`: something runs that must not be cut off. `last`: what is written down before the end. `booked`: nobody is there to be told why it failed.
+export async function update(busy: () => Promise<boolean>, last: () => Promise<unknown>, booked = false) {
+  canUpdate();
+  shared.updating = shared.versioning = true; // nothing begins from here on
   const own: Update = { from: "", at: new Date().toISOString(), by: actor(), was: (await running)?.number };
   try {
-    // A service that a backup switched off would stay off.
-    await stopDrill();
-    if (shared.active.size || Object.values((await read()).state).some((s) => s.stoppedService)) throw new Error("백업 중에는 버전업 불가. 끝난 뒤 가능");
+    if (await busy()) throw new Error("백업 중에는 버전업 불가. 끝난 뒤 가능");
+    shared.changed?.();
     const { behind, error } = await version(true);
     if (error) throw new Error(error);
     if (!behind) throw new Error("이미 최신 버전");
     const from = await git("rev-parse", "HEAD");
     Object.assign(own, { from, to: await numberOf("@{u}").catch(() => undefined) });
+    await last();
     const before = await fs.readFile(file, "utf8").catch(() => null);
     await fs.mkdir(dataDir, { recursive: true });
     await fs.writeFile(file, JSON.stringify(own));
@@ -147,9 +150,12 @@ export async function update() {
     log(`update: ${from.slice(0, 7)} → ${(await git("rev-parse", "HEAD")).slice(0, 7)}, starting again`);
     setTimeout(() => process.exit(AGAIN), 500); // after the answer has reached the page
   } catch (e) {
-    shared.updating = false;
+    shared.updating = shared.versioning = false;
     fail("update failed", e);
-    if (own.from) await save((d) => kept(d, own, (e as Error).message)).catch(console.error);
+    const { message } = e as Error;
+    if (own.from || booked) await save((d) => kept(d, own, message)).catch(console.error);
+    if (booked) await fs.writeFile(file, JSON.stringify({ ...own, ok: false, message, told: true })).catch(console.error); // the page tells it from here
+    shared.changed?.();
     throw e;
   }
 }
