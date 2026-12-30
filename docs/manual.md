@@ -121,9 +121,18 @@
 - **Next 24 hours:** on the board, a line for each PC with the planned backups and their times. The length of a bar is the time the backup took last time. A press on a backup shows its time, how long it took last time, the backups at the same time, and a link to the card
 - **At the same time:** backups that overlap are red, with their number, also when they are on different PCs. A press on the number lists them. Calculated from the time each took last time, or one minute when that is not known
 - **Old backup:** no success for longer than the interval that was set
+- **Backups:** the backup cards. Search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
+- **Order of the backups:** urgent first (default), name, next backup or size, remembered by the browser. Urgent first: failed, set up needed, backing up, all in order, automatic off. Cards keep their place while the page is open, until another order is chosen
+- **Choose several:** **Back up now**, **Automatic on** or **Automatic off** for all chosen backup cards, after the number was confirmed. Needs the right to change settings. Without the backups of PCs that are away
+- **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
+- **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
 - **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days
-- **Clean up backups:** deletes the oldest ones, or chosen ones, after a list of files and sizes was confirmed. Cannot be undone. Never deleted: files that this program did not make, backups that were changed since, the newest backup at each location
+- **Backup files on the disks:** their number for each disk and cloud account. Unfolded: name, date, size and state of every file, also of those in copy stores
+- **State of a file:** OK, last success, differs from what was backed up, not known, result of the restore drill. Checked when the list is unfolded, and again after 6 hours
+- **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete
+- **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash. The last successful backup can be deleted at one location only while the same backup is in order at another
+- **Clean up backups:** deletes the oldest ones, or chosen ones, after a list of files and sizes was confirmed. Cannot be undone. Never deleted by the cleaning: files that this program did not make, backups that were changed since, the newest backup at each location
 - **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted
 - **History:** what was done, for administrators only. Nine topics to tick: backups, restore drills, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. A press on a line shows the details
 - **Changed settings in the history:** value before, value after, and who changed it. For passwords and keys only that they were changed

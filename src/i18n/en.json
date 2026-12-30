@@ -215,7 +215,6 @@
  ". {0}개는 이미 있음": ". {0} were already there",
  "폴더인 저장 위치만 변경 가능": "Only a location that is a folder can be changed",
  "그 사이에 저장 위치가 바뀜": "The location was changed in the meantime",
- "저장 위치 변경 · {0} → {1}": "Location changed · {0} → {1}",
  "백업 파일이 저장 위치에 없음: {0}": "Backup file is not at its location: {0}",
  "백업 파일 {0}개": "{0} backup files",
  "{0} 복사하고 저장 위치 변경 완료": "{0} copied and location changed",
