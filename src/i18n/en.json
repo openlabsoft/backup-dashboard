@@ -1144,6 +1144,8 @@
  "폴더를 통째로 내려받기. 파일이 많으면 Cyberduck이나 S3 Browser 같은 프로그램이 편리. 빈 폴더도 만들어 주는 프로그램 필요. 아래의 백업은 이렇게 받은 폴더": "Download the whole folder. With many files a program such as Cyberduck or S3 Browser is convenient; it has to create empty folders too. The backup in the steps below is this folder",
  "번호가 붙은 파일(.001, .002 …)이면 모두 한 폴더에 내려받기": "Numbered files (.001, .002 …): all of them into one folder",
  "그 파일 내려받기": "Download that file",
+ "관리": "Manage",
+ "디스크 확인 불가": "Cannot verify disk",
  "디스크 관리": "Disks",
  "다음 백업부터 적용": "From the next backup on",
  "백업 파일 정리 중. 끝난 뒤 가능": "Backup files are being deleted. Possible when it is done",

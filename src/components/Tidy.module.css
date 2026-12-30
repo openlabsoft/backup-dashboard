@@ -5,11 +5,12 @@
 .sum { margin: 0; overflow: hidden; color: var(--soft); font-variant-numeric: tabular-nums; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
 .sum b { color: var(--ink); font-weight: 700; }
 .acts { display: flex; justify-content: flex-end; gap: 6px; }
-.pane .acts button { flex: 1; min-height: 38px; padding: 7px 8px; font-size: 0.88rem; }
+.pane .acts button, .manage .acts button { flex: 1; min-height: 38px; padding: 7px 8px; font-size: 0.88rem; }
 .pane .acts .drop { flex: 0 1 84px; }
 .pane footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; min-height: 36px; }
 .pane footer p { flex: 1 1 0; min-width: 0; margin: 0; color: var(--failed); font-size: 0.82rem; overflow-wrap: anywhere; }
 .group { display: grid; gap: 8px; padding-block: 12px; grid-template-columns: minmax(0, 1fr); }
+.group.manage { padding: 0; font-size: .94rem; }
 .storeName { color: var(--accent-strong); font-size: .84rem; font-weight: 650; }
 .storeName > span { display: inline-block; min-width: 6ch; vertical-align: top; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .group > p, .line > span { margin: 0; color: var(--soft); font-size: .86rem; overflow-wrap: anywhere; }

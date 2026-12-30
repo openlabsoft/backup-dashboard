@@ -14,7 +14,7 @@ import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import { at, may } from "./me";
 import State from "./Online";
-import Tidy from "./Tidy";
+import Tidy, { ManageDisk } from "./Tidy";
 
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const NONE = "\u00a0";
@@ -24,7 +24,7 @@ const LOW = ["", "용량 얼마 안 남음", "용량 부족"];
 
 let last: Record<string, Known> = {}; // what was said before, to begin with when somebody comes back to this tab
 // What each PC says of its disks. One that cannot be asked keeps what it said last.
-function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<string, Known>, () => void] {
+function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<string, Known>, () => void, number] {
   const [known, setKnown] = useState(last);
   const [turn, setTurn] = useState(0);
   const pcs = list.filter((p) => p.online).map((p) => p.id).join();
@@ -46,7 +46,7 @@ function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<stri
     void look();
     return () => { left = true; clearTimeout(timer); };
   }, [pcs, newest, turn, wanted, some]);
-  return [known, useCallback(() => setTurn((n) => n + 1), [])];
+  return [known, useCallback(() => setTurn((n) => n + 1), []), turn];
 }
 
 // Not among the signs that all share.
@@ -80,7 +80,9 @@ function File({ file, ...props }: Omit<React.ComponentProps<typeof DisksDrop>, "
 
 // One disk or account: how full it is and with what, and below it every backup that is there.
 type Opened = [string[], (keys: string[]) => void]; // the backups of which every file is shown
-const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOpen], onDone }: { view: DisksView; spot: SpotView; jobs: JobView[]; on: string; pc?: string; opened: Opened; onDone: () => void }) {
+const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, setOpen], onDone }: { view: DisksView; spot: SpotView; jobs: JobView[]; owner: PcView; pc?: string; opened: Opened; onDone: () => void }) {
+  const on = owner.id;
+  const [manage, setManage] = useState(false);
   const uses = usesOf(view, spot), others = othersOf(view, spot);
   const ours = sumOf([...uses.map((u) => u.place), ...others]);
   const { total, free } = spot, { low, more } = lowOf(view, spot);
@@ -105,9 +107,16 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
       {summary && <div className={styles.sum}>
         <span>백업 파일<b>{`${count}개`}</b></span>
+        <button type="button" className={styles.manage} aria-haspopup="dialog" onClick={() => setManage(true)}>관리</button>
         {hidden && <em title={hidden.place.problem}>목록 확인 불가</em>}
         <Arrow open={expanded} name="백업 파일" onTurn={() => setExpanded(!expanded)} />
       </div>}
+      {manage && <ManageDisk pc={owner} jobs={jobs} title={spot.name} onDone={onDone} onClose={() => setManage(false)}
+        disk={{ spot: spot.id, listed: uses.flatMap(({ card, place }) => {
+          if (card.trashed || card.sync || place.problem) return [];
+          const names = files.filter((k) => !k.guest && !k.no && k.job === card.id && k.place === place.id).map((k) => k.name);
+          return names.length ? [{ job: card.id, place: place.id, names }] : [];
+        }) }} />}
       {uses.length + others.length > 0 && (
         <Fold open={!summary || expanded} lazy><ul className={styles.cards}>
           {uses.map(({ card, place }) => {
@@ -141,13 +150,13 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
 // How much room the backups take, on every PC and in every cloud. Only files that this program made are ever listed or deleted here.
 export default function Disks({ management, list, jobs, pcOf, label }: { management: boolean; list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
   const opened = useState<string[]>([]);
-  const [known, again] = useDisks(list, jobs, opened[0]);
+  const [known, again, turn] = useDisks(list, jobs, opened[0]);
   const several = !!pcOf;
   const seen = list.flatMap((pc) => { const view = known[pc.id]?.view; return view ? [{ pc, view }] : []; });
   const clouds = seen.flatMap(({ pc, view }) => view.spots.filter((s) => s.cloud).map((spot) => ({ pc, view, spot })));
   return (
     <>
-    <Fold open={management} lazy><Tidy list={list} jobs={jobs} again={again} /></Fold>
+    <Fold open={management} lazy><Tidy list={list} jobs={jobs} again={again} turn={turn} /></Fold>
     <section className={styles.disks} aria-label={label}>
       {list.map((pc) => {
         const { view, problem } = known[pc.id] ?? {};
@@ -157,14 +166,14 @@ export default function Disks({ management, list, jobs, pcOf, label }: { managem
           <section key={pc.id} className={styles.group} data-away={!pc.online || undefined}>
             <h2><Sign of="pc" /><span title={pc.name}>{pc.name}</span>{several && <State online={pc.online} />}<em>백업 전체<b>{typeof all?.bytes === "number" ? (all.more ? `${bytes(all.bytes)} 이상` : bytes(all.bytes)) : NONE}</b></em></h2>
             {problem && <p role="alert">{problem}</p>}
-            <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} />)}</div>
+            <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} owner={pc} opened={opened} onDone={again} />)}</div>
           </section>
         );
       })}
       {clouds.length > 0 && (
         <section className={styles.group}>
           <h2><Sign of="up" /><span>클라우드</span></h2>
-          <div className={styles.spots}>{clouds.map(({ pc, view, spot }) => <Spot key={`${pc.id} ${spot.id}`} view={view} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} pc={several ? pc.name : undefined} />)}</div>
+          <div className={styles.spots}>{clouds.map(({ pc, view, spot }) => <Spot key={`${pc.id} ${spot.id}`} view={view} spot={spot} jobs={jobs} owner={pc} opened={opened} onDone={again} pc={several ? pc.name : undefined} />)}</div>
         </section>
       )}
     </section>

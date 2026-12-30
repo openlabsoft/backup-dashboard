@@ -102,7 +102,7 @@ export class PcsController {
     if (retention) {
       const where = whereOf(req.body?.where);
       // File management supplies its own explicit list. Disk cleanup requires a store-specific ticket.
-      if (retention[1].toLowerCase() === "apply" && !Array.isArray(req.body.listed) && !scoped(req.body.token, where)) throw new Error(tooOld);
+      if (retention[1].toLowerCase() === "apply" && (where === "spot" || !Array.isArray(req.body.listed)) && !scoped(req.body.token, where)) throw new Error(tooOld);
     }
     const taken = req.method === "GET" && /^\/api\/jobs\/download\/([\w-]+)$/.exec(url)?.[1];
     if (taken) return this.pass(res, id, level, taken);

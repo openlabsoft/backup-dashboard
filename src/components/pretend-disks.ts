@@ -83,15 +83,17 @@ function begin(pc: string, rows: Row[], work: (row: Row) => void) {
 
 // What goes of each card, as in retention.ts: at the place of the backups, or in each of the copy stores.
 const plans = new Map<string, { pc: string; plan: Preview }>();
-function preview(pc: Pc, rule: Rule, copies: boolean, free: boolean, listed?: Listed[]): Preview {
+function preview(pc: Pc, rule: Rule, copies: boolean, free: boolean, listed?: Listed[], spot?: string): Preview {
   const cards = now.jobs.filter((j) => j.pc === pc.id).flatMap((job): (Pick<Card, "id" | "name" | "store" | "reason"> & { files: { name: string; at: string; place?: string; bytes: number }[] })[] => {
     const its = { id: job.id, name: job.name };
+    if (spot && !copies && diskOf(job) !== spot) return [];
     if (copies) return copiesOf(job).filter(({ files }) => files.length).map(({ store, place, files }) => ({ ...its, store: store.title, files: files.map((e) => ({ name: fileOf(e.message)!, at: e.at, place, bytes: e.size ?? 0 })) }));
     return [{ ...its, ...(isLost(job) ? { reason: "저장 위치나 백업 파일 확인 불가. 정리 제외", files: [] } : { files: keptOf(job).map((e) => ({ name: fileOf(e.message)!, at: e.at, bytes: e.size ?? 0 })) }) }];
   });
   const shown = listed && new Map(listed.map((one) => [`${one.job} ${one.place}`, new Set(one.names)]));
   if (shown) for (const card of cards) card.files = card.files.filter((f) => shown.get(`${card.id} ${f.place ?? FIRST_PLACE}`)?.has(f.name));
-  const plan: Preview = { token: `${copies ? "copies" : "main"}:virtual-plan-${++made}`, where: copies ? "copies" : "main", ...(free && { free }), ...(listed && { listed: true }), cards: cards.filter(({ files }) => !listed || files.length).map(({ files, ...card }) => ({ ...card, keep: files.filter((f, i) => !goes(f.at, i, rule)), remove: files.filter((f, i) => goes(f.at, i, rule)) })) };
+  const where = spot ? "spot" : copies ? "copies" : "main";
+  const plan: Preview = { token: `${where}:virtual-plan-${++made}`, where, spot, ...(free && { free }), ...(listed && { listed: true }), cards: cards.filter(({ files }) => !listed || files.length).map(({ files, ...card }) => ({ ...card, keep: files.filter((f, i) => !goes(f.at, i, rule)), remove: files.filter((f, i) => goes(f.at, i, rule)) })) };
   if (plans.size >= 64) plans.delete(plans.keys().next().value!);
   plans.set(plan.token, { pc: pc.id, plan });
   return plan;
@@ -102,12 +104,19 @@ export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   if (/^\/api\/disks(\?|$)/.test(url)) return disksView(pc);
   const known = (id: string) => { const it = tasks.get(pc.id)?.task; if (!it || it.id !== id) throw new Error("없는 작업"); return it; };
   if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
-  if (url === "/api/disks/retention/preview") { const { n, before, where, free, listed } = body as { n: number; before?: string; where?: string; free?: boolean; listed?: Listed[] }; return preview(pc, before ? { before } : { n }, whereOf(where) === "copies", !!free, listed); }
+  if (url === "/api/disks/retention/preview") {
+    const { n, before, where, free, listed, spot } = body as { n: number; before?: string; where?: string; free?: boolean; listed?: Listed[]; spot?: string };
+    if (whereOf(where) === "spot") {
+      if (!spot || !pc.disks.some((d) => d.id === spot) || !listed?.length || !before || !free) throw new Error("디스크 확인 불가");
+      return preview(pc, { before }, spot === COPIES, true, listed, spot);
+    }
+    return preview(pc, before ? { before } : { n }, where === "copies", !!free, listed);
+  }
   if (url === "/api/disks/retention/apply") {
-    const { token, where, confirmed } = body as { token: string; where: unknown; confirmed: boolean };
+    const { token, where, spot, confirmed } = body as { spot?: string; token: string; where: unknown; confirmed: boolean };
     const ticket = plans.get(token);
     plans.delete(token);
-    if (!ticket || ticket.pc !== pc.id || ticket.plan.where !== whereOf(where) || confirmed !== true) throw new Error("백업이나 선택 범위가 변경됨. 다시 확인 필요");
+    if (!ticket || ticket.pc !== pc.id || ticket.plan.where !== whereOf(where) || ticket.plan.spot !== spot || confirmed !== true) throw new Error("백업이나 선택 범위가 변경됨. 다시 확인 필요");
     return begin(pc.id, ticket.plan.cards.flatMap(({ id: job, remove }) => remove.map(({ name, place }) => ({ job, name, ...(place && { place }), bytes: 0, state: "waits" as const }))), gone);
   }
   const id = /^\/api\/disks\/task\/([\w-]+)$/.exec(url)?.[1];

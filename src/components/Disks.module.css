@@ -53,8 +53,9 @@
 .size small { color: var(--soft); font-weight: 500; }
 
 /* Every file of a backup, below its line. */
-.sum { display: flex; align-items: center; justify-content: space-between; padding: 5px 20px 5px 14px; border-top: 1px solid var(--line); font-size: 0.84rem; }
-.sum em { margin-inline: 12px auto; color: var(--failed); font-size: 0.78rem; font-style: normal; font-weight: 700; }
+.sum { display: flex; align-items: center; padding: 5px 20px 5px 14px; border-top: 1px solid var(--line); font-size: 0.84rem; }
+.sum button.manage { margin-inline: 9px auto; padding: 4px 10px; font-size: .81rem; }
+.sum em { margin-inline: 8px; color: var(--failed); font-size: 0.78rem; font-style: normal; font-weight: 700; }
 .spot .name .problem { color: var(--failed); }
 .sum b { margin-inline-start: 8px; font-variant-numeric: tabular-nums; }
 .spot .inside { border-top: 1px solid var(--line); background: var(--well); }

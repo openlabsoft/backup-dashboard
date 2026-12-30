@@ -1,0 +1,71 @@
+// Run after build. All three locations and the settings live under one temporary test directory.
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+
+test("disk cleanup binds confirmation to the disk and to the displayed files", async (t) => {
+  const root = await mkdtemp(join(import.meta.dirname, "fake-disk-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  process.env.BACKUP_DATA_DIR = join(root, "settings");
+  const first = join(root, "first"), other = join(root, "other"), shelf = join(root, "copies"), copy = join(shelf, "sample");
+  // Stand in for the operating system's volume mapping, without mounting anything.
+  const require = createRequire(import.meta.url);
+  const platform = require("../dist/lib/platform.js");
+  const diskOf = (p) => p === other ? other : p === first || p === shelf ? first : platform.diskOf(p);
+  require.cache[require.resolve("../dist/lib/platform.js")].exports = { ...platform, windows: true, diskOf };
+  const machine = require.resolve("../dist/lib/machine.js");
+  require.cache[machine] = { loaded: true, exports: { machine: async () => ({ disks: [] }) } };
+  const { update, addAct, addLog, dataDir } = require("../dist/lib/store.js");
+  assert.equal(dataDir, process.env.BACKUP_DATA_DIR);
+  const { retention, taskView } = require("../dist/lib/disks.js");
+  const { MARKER } = require("../dist/lib/status.js");
+  const job = { id: "sample", name: "sample", type: "folder", source: join(root, "source"), dest: first,
+    more: [{ id: "second", dest: other }], stores: [{ id: "one", name: "copy", dest: shelf }] };
+  const files = ["test-20000101-000000.zip", "test-20000102-000000.zip"], extra = "test-19990101-000000.zip";
+  for (const dir of [first, other, copy]) {
+    await mkdir(dir, { recursive: true });
+    for (const name of [...files, extra]) await writeFile(join(dir, name), "fake");
+    if (dir !== copy) await writeFile(join(dir, MARKER), JSON.stringify({ jobId: job.id, type: job.type, source: job.source, snapshots: files }));
+  }
+  const now = Date.now();
+  await update((d) => {
+    d.jobs.push(job);
+    files.forEach((name, i) => addLog(d, job.id, { ok: true, message: name, names: { first: name, second: name }, size: 4, at: new Date(now + i * 1000).toISOString(), durationMs: 1 }));
+    addAct(d, job, "백업 파일 복사 완료");
+  });
+  const year = 365 * 86400000;
+  t.mock.timers.enable({ apis: ["Date"], now: now + 4 * year });
+  const listed = (place, name) => ({ job: job.id, place, names: [name] });
+  const body = { ids: [job.id], where: "spot", free: true, before: new Date(now + year).toISOString(), spot: first, listed: [listed("first", files[0])] };
+  for (const spot of [undefined, "", "unknown", other]) await assert.rejects(retention({ ...body, spot }, false), /디스크 확인 불가/);
+  await assert.rejects(retention({ ...body, listed: [] }, false));
+  await assert.rejects(retention({ ...body, listed: [listed("first", extra)] }, false));
+  await assert.rejects(retention({ ...body, listed: [...body.listed, listed("second", files[0])] }, false), /디스크 확인 불가/);
+  const plan = await retention(body, false);
+  await assert.rejects(retention({ ...body, token: plan.token, confirmed: false }, true));
+  await assert.rejects(retention({ ...body, token: plan.token, confirmed: true, spot: "unknown" }, true), /디스크 확인 불가/);
+  assert.equal(plan.spot, body.spot);
+  assert.deepEqual(plan.cards.flatMap((card) => card.remove.map((f) => f.name)), [files[0]], JSON.stringify(plan));
+  await assert.rejects(retention({ ...body, confirmed: true, token: plan.token, spot: other, listed: [listed("second", files[0])] }, true));
+  const clear = async (listed) => {
+    const request = { ...body, listed };
+    const { token } = await retention(request, false);
+    const task = await retention({ ...request, token, confirmed: true }, true);
+    for (let i = 0; i < 200 && !taskView(task.id).over; i++) await wait(25);
+    const rows = taskView(task.id).rows;
+    assert.deepEqual(rows.map((r) => r.state), ["gone"], JSON.stringify(rows));
+  };
+  await clear(body.listed);
+  await assert.rejects(readFile(join(first, files[0])), { code: "ENOENT" });
+  const stays = async (dir, name) => assert.equal(await readFile(join(dir, name), "utf8"), "fake");
+  await stays(copy, files[0]);
+  await clear([listed("store one sample", files[1])]);
+  await assert.rejects(readFile(join(copy, files[1])), { code: "ENOENT" });
+  await stays(first, files[1]);
+  await stays(copy, files[0]);
+  for (const name of files) await stays(other, name);
+  for (const dir of [first, other, copy]) await stays(dir, extra);
+});

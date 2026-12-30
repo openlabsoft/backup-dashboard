@@ -16,10 +16,10 @@ import { whereOf } from "./keep";
 import { GUEST, dropGuest, guestsNow, guestAt } from "./guests";
 import { machine } from "./machine";
 import { readDest } from "./marker";
-import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
+import { FIRST_PLACE, isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
-import { type Card, confirmPlan, digest, plan, preview, ruleOf, scope, verifyRemaining, listedIn, narrow, onlyListed } from "./retention";
+import { type Card, type Listed, confirmPlan, digest, plan, preview, ruleOf, scope, verifyRemaining, listedIn, narrow, onlyListed } from "./retention";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
@@ -186,6 +186,20 @@ async function devOf(at: string): Promise<number | undefined> {
   }
 }
 
+async function localDisks() {
+  if (!looked || Date.now() - looked.at > FIXED.disk) looked = { at: Date.now(), value: disksHere() };
+  return looked.value;
+}
+
+async function diskId(dest: string, drive?: Drive) {
+  if (drive) return `cloud ${accountOf(drive)}`;
+  const here = await localDisks();
+  const name = letter(dest);
+  if (windows) return here.find((d) => d.name === name.toUpperCase())?.name ?? name;
+  const dev = await devOf(dest);
+  return here.find((d) => d.dev === dev)?.name ?? name;
+}
+
 export async function view(open = false): Promise<DisksView> {
   const { jobs, state, trash = [], depots = [] } = await read();
   // A failed or still pending scan cannot establish that a registered store is empty.
@@ -195,13 +209,10 @@ export async function view(open = false): Promise<DisksView> {
   }));
   let actsKnown = true;
   const [drills, acts] = await Promise.all([readDrills().catch(() => []), [...jobs, ...trash.map((t) => t.job)].some((j) => j.stores?.length) ? readActs().catch(() => { actsKnown = false; return []; }) : []]);
-  if (!looked || Date.now() - looked.at > FIXED.disk) looked = { at: Date.now(), value: disksHere() };
-  const here = await looked.value;
+  const here = await localDisks();
   const spots = new Map<string, SpotView>(here.map(({ name, total, free }) => [name, { id: name, name, total, free, days: null }]));
   const spotOf = async (at: string, room?: RoomView) => {
-    const name = windows ? letter(at).toUpperCase() : undefined;
-    const known = name && spots.has(name) ? name : windows ? undefined : await devOf(at).then((dev) => here.find((d) => d.dev === dev)?.name);
-    const id = known ?? letter(at);
+    const id = await diskId(at);
     if (!spots.has(id)) spots.set(id, { id, name: id, total: null, free: null, days: null });
     const spot = spots.get(id)!;
     if (spot.total === null && room?.known) Object.assign(spot, { total: room.total, free: room.free });
@@ -221,7 +232,7 @@ export async function view(open = false): Promise<DisksView> {
       let spot: string;
       if (!drive) spot = await spotOf(dest, room);
       else {
-        spot = `cloud ${accountOf(drive)}`;
+        spot = await diskId(dest, drive);
         const { s3 } = drive;
         if (!spots.has(spot)) spots.set(spot, { id: spot, name: cloudName(drive), cloud: s3 ? { s3: { kind: s3.kind } } : {}, ...(s3 && !signsIn(s3) && { about: s3.bucket }), total: null, free: null, days: null });
         if (room?.total) Object.assign(spots.get(spot)!, { total: room.total, free: room.free });
@@ -266,7 +277,7 @@ export async function view(open = false): Promise<DisksView> {
     if (!depot.drive) spot = await spotOf(depot.dest);
     else {
       const { s3 } = depot.drive;
-      spot = `cloud ${accountOf(depot.drive)}`;
+      spot = await diskId(depot.dest, depot.drive);
       if (!spots.has(spot)) spots.set(spot, { id: spot, name: cloudName(depot.drive), cloud: s3 ? { s3: { kind: s3.kind } } : {}, ...(s3 && !signsIn(s3) && { about: s3.bucket }), total: null, free: null, days: null });
     }
     const state = stateOf({ name: one.name, bytes: one.bytes, ...how }, open);
@@ -523,17 +534,43 @@ async function copied(job: Job, store: StoreView, locked = false, apart = false)
   }
 }
 
+// The browser supplies file names, never the path or the account to delete from.
+async function checkDisk(spot: string, job: Job, id: string) {
+  const store = id.startsWith(STORE) ? storesOf(job.stores).find((s) => id.startsWith(`${STORE}${s.id} `)) : undefined;
+  const place = store ? undefined : placesOf(job).find((p) => p.id === id);
+  const dest = store?.dest ?? place?.dest;
+  if (dest === undefined || await diskId(dest, place?.drive) !== spot) throw new Error("디스크 확인 불가");
+  return store;
+}
+
+async function diskCards(jobs: Job[], spot: string, listed: Listed[]) {
+  if (!listed?.length) throw new Error("디스크 확인 불가");
+  const main = new Set<Job>(), copies = new Map<string, { store: StoreView; job: Job }>();
+  for (const { job: id, place } of listed) {
+    const job = jobs.find((one) => one.id === id);
+    if (!job) throw new Error("디스크 확인 불가");
+    const store = await checkDisk(spot, job, place);
+    if (store) copies.set(`${id} ${store.id}`, { store, job });
+    else main.add(job);
+  }
+  const cards = await Promise.all([...main].map((job) => inventory(job, false, true)));
+  const stores = await Promise.all([...copies.values()].map(({ store, job }) => copied(job, store, false, true)));
+  return [...cards.flat(), ...stores];
+}
+
 // `where` is mandatory, even for a preview. `free`: by a rule of the page for the disks, which spares nothing.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
   const where = whereOf(body?.where);
   const jobs = (await read()).jobs.filter((j) => !j.draft);
   const ids = jobs.map((j) => j.id), free = body.free === true, listed = listedIn(body.listed), n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
-  const cards = onlyListed(where === "copies"
+  const spot = typeof body.spot === "string" ? body.spot : undefined;
+  if (where === "spot" ? !spot || !free || !body.before : body.spot !== undefined) throw new Error("디스크 확인 불가");
+  const cards = onlyListed(where === "spot" ? await diskCards(jobs, spot!, body.listed as Listed[]) : where === "copies"
     ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store, false, free))))).filter((c) => c.files.length || c.reason)
     : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat(), listed);
-  if (!apply) return { ...preview(actor(), cards, n, where), where, ...(free && { free }), ...(listed && { listed: true }) };
-  const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed, where);
-  if (targets.some(({ place }) => !!place?.startsWith(STORE) !== (where === "copies"))) throw new Error("저장소 선택 필요");
+  if (!apply) return { ...preview(actor(), cards, n, where, spot), where, ...(spot && { spot }), ...(free && { free }), ...(listed && { listed: true }) };
+  const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed, where, spot);
+  if (!spot && targets.some(({ place }) => !!place?.startsWith(STORE) !== (where === "copies"))) throw new Error("저장소 선택 필요");
   if (free) targets.reverse(); // the oldest first
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
   const stopped = new Set<Card>();
@@ -542,17 +579,21 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
     if (stopped.has(card)) throw new Error("앞선 삭제 실패로 정리 중단");
     try {
       if (place?.startsWith(STORE)) {
-        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => verifyRemaining(card, narrow(await copied(job, store, true, free), listed), n, row.name));
+        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => {
+          if (spot) await checkDisk(spot, job, place);
+          verifyRemaining(card, narrow(await copied(job, store, true, free), listed), n, row.name);
+        });
         card.files = card.files.filter((f) => f.name !== row.name);
         row.state = "gone";
         return;
       }
       const before = async (job: Job) => {
+        if (spot) await checkDisk(spot, job, place ?? FIRST_PLACE);
         const now = (await inventory(job, true, free)).find((one) => one.config === card.config);
         verifyRemaining(card, now ? narrow(now, listed) : { ...card, files: [] }, n, row.name);
       };
       let bytes: number;
-      if (place) bytes = await dropAt(row.job, place, row.name, false, false, before);
+      if (place || spot) bytes = await dropAt(row.job, place ?? FIRST_PLACE, row.name, false, false, before);
       else {
         const it = await look(row.job, row.name, !free);
         await removeFile(row.job, it.entry, row.name, before);
