@@ -359,7 +359,7 @@ function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => voi
         setWrong(deletionError(error, true));
         again();
         setBusy(false);
-        return;
+        return false;
       }
     }
     // A PC with no deletion plan is skipped, not a successful deletion.
@@ -373,6 +373,7 @@ function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => voi
     if (bad.length && verify) setWrong(results.includes("") ? `일부 실패 · ${bad[0]}` : bad[0]);
     else if (bad.length) setWrong(bad.join(" · "));
     else onClose?.();
+    return !bad.length;
   };
   return { busy, wrong, go, reset: () => setWrong("") };
 }
@@ -416,6 +417,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   const [pending, setPending] = useState<Rule | null>(null);
   const [notice, setNotice] = useState<Rule | null>(null);
   const [attempted, setAttempted] = useState(false);
+  const [deleted, setDeleted] = useState<number | null>(null);
   const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
   const failure = wrong || (attempted && !complete ? "삭제 대상 확인 불가" : "");
   const hint = useId();
@@ -443,6 +445,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   };
   const cancel = () => {
     setAttempted(false);
+    setDeleted(null);
     setNotice(null);
     setPending(null);
     reset();
@@ -468,22 +471,27 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         document.getElementById(hint + rule)?.querySelector("input")?.focus();
       } else if (!complete) setAttempted(true);
       else if (amount) setPending(rule);
+      else setDeleted(0);
     };
     const confirm = async () => {
       if (busy || !complete || !asking || invalid || !amount) return;
       setPending(null);
       let plans: Awaited<ReturnType<typeof checkSelection>>;
       setAttempted(true);
-      await go(async (id) => {
+      // The refreshed total may also include new records. Only count confirmed removals.
+      let removed = 0;
+      const success = await go(async (id) => {
         const plan = plans.get(id);
         if (!plan) return false;
         const answer = await ask<{ gone: number }>(at(id, "/api/logs/clear-selection"), "POST", { revision: plan.revision, keep: plan.keep });
         if (answer?.gone !== plan.gone) throw new Error("삭제 대상 확인 불가");
+        removed += answer.gone;
         return true;
       }, async () => {
         plans = await checkSelection(pcs, rows, kept);
         return current.current === source;
       });
+      if (success) setDeleted(removed);
       setNow(Date.now());
     };
     return (
@@ -500,6 +508,9 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
       </div>
     );
   };
+  const summary = !complete ? "기록 조회 불가" : deleted === null || busy
+    ? `기록 ${many(rows.length)}`
+    : `${many(rows.length)} 남음 · ${many(deleted)} 삭제됨`;
   return (
     <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
       <div className={styles.clear} data-removal aria-busy={busy}>
@@ -510,7 +521,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         </div>
         <div className={styles.finish}>
           <span role="status" aria-atomic="true" className={failure ? styles.bad : undefined}>
-            {failure || <>남은 기록 <b>{complete ? many(rows.length) : "—"}</b></>}
+            {failure || summary}
           </span>
           <button type="button" onClick={onClose}>닫기</button>
         </div>
