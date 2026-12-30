@@ -79,7 +79,7 @@
 .act { display: flex; justify-content: flex-end; gap: 8px; }
 .logs .act button { min-width: 86px; }
 
-.lines { flex: 1; min-height: 0; overflow: hidden scroll; overflow-anchor: none; overscroll-behavior: contain; scroll-padding-top: 36px; }
+.lines { flex: 1; min-height: 0; overflow: hidden scroll; overflow-anchor: none; overscroll-behavior: contain; }
 .lines:focus-visible { outline-offset: -2px; }
 .lines ol { position: relative; display: flex; flex-direction: column; list-style: none; }
 .lines li { flex: none; min-width: 0; }
@@ -98,11 +98,6 @@
 .panel[inert] { grid-template-rows: 0fr; }
 .panel > div { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
-.day { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px; background: color-mix(in srgb, var(--accent) 26%, var(--solid)); color: var(--ink); font-size: 0.86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.day b { font-size: 1rem; font-weight: 800; }
-.day i { padding: 1px 9px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.76rem; font-style: normal; font-weight: 700; }
-.day small { margin-inline-start: auto; font-size: 0.8rem; font-weight: 600; }
-.held { position: sticky; z-index: 1; top: 0; margin-bottom: -36px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
 .lines em { overflow: hidden; text-overflow: ellipsis; font-style: normal; font-weight: 700; color: var(--ok); }
 .lines em[data-end="failed"], .lines li:has([data-end="failed"]) .what { color: var(--failed); }
 .lines em:is([data-end="off"], [data-end="skipped"], [data-end="stopped"]) { color: var(--off); }
@@ -161,12 +156,4 @@
   .told :is(th, td) { padding: 5px; }
   .room { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; }
   .room div { grid-column: 1 / -1; }
-}
-@media (max-width: 420px) {
-  .day { gap: 5px; padding-inline: 10px; }
-  .day b { font-size: .9rem; }
-  .day i { padding-inline: 6px; }
-}
-@media (max-width: 360px) {
-  .day > span { font-size: .75rem; overflow: hidden; text-overflow: ellipsis; }
 }

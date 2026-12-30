@@ -17,8 +17,7 @@ import styles from "./Logs.module.css";
 import tidy from "./Tidy.module.css";
 import { OURS, useVirtual } from "./pretend-state";
 
-type Head = { head: string; rec: Rec; many: number }; // before the lines of a day
-type Row = { rec: Rec; pc: string; on: string; day: string; what: string; text: string }; // on: the id of that PC; day: on the clock of this browser; what: said in the line; text: all that is looked through
+type Row = { rec: Rec; pc: string; on: string; what: string; text: string }; // on: the id of that PC; what: said in the line; text: all that is looked through
 const ROW = 36, MORE = 12; // px of a line, and how many are drawn above and below those that are seen
 const CHECKED = "backup-records-kinds";
 const NAMES = Object.fromEntries(KINDS) as Record<Kind, string>;
@@ -35,10 +34,6 @@ const timestamp = (iso: string) => {
   return `${date} ${hour(iso)}`;
 };
 const clock = (iso: string) => `${dayOf(iso)} ${hour(iso)}`;
-const weekday = (iso: string) => new Date(iso).toLocaleDateString(language, { weekday: "long" });
-const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
-// Today and yesterday by their names.
-const called = (key: string) => { const n = [0, 1].find((n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d.toISOString()) === key; }); return n === undefined ? "" : near.format(-n, "day"); };
 const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
 const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 ${text}` : text);
 
@@ -120,21 +115,13 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
       facts: raw.facts?.map(([label, value]) => [restoreText(label), value]),
     };
     const day = dayKey(rec.at), what = lineOf(rec);
-    return { rec, pc: name, on: id, day, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
+    return { rec, pc: name, on: id, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
   })).sort((a, b) => newest(a.rec, b.rec, a.on, b.on)), [names, all, keeps, results]);
   const rows = useMemo(() => place === "all" ? allRows : allRows.filter((r) => r.on === place), [allRows, place]);
   const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
   const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
   const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
 
-  const items: (Row | Head)[] = [];
-  for (const r of shown) {
-    const last = items.at(-1);
-    if (!last || !("day" in last) || last.day !== r.day) items.push({ head: r.day, rec: r.rec, many: 0 });
-    items.push(r);
-  }
-  let head: Head | undefined;
-  for (const one of items) if ("head" in one) head = one; else if (head) head.many++;
   // Retention settings follow the PC selector. One-time deletion always spans all connected PCs.
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
@@ -173,7 +160,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
           <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
-      <Lines key={JSON.stringify([off, place, card, bad, word])} items={items} several={several} />
+      <Lines key={JSON.stringify([off, place, card, bad, word])} items={shown} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
       {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
       {clearing && <Clear of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setClearing(false)} />}
@@ -183,9 +170,9 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
 
 const idOf = (row: Row) => JSON.stringify([row.on, row.rec.id]);
 
-// All headings and summaries are one ROW. Keep open and closing rows mounted even when
+// All summaries are one ROW. Keep open and closing rows mounted even when
 // scrolled out of view. Normal flow moves their neighbours as the detail grids animate.
-function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) {
+function Lines({ items, several }: { items: Row[]; several: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0), [high, setHigh] = useState(0);
   const [open, setOpen] = useState("");
@@ -195,11 +182,11 @@ function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) 
   const pinned = useMemo(() => {
     if (!open && !closing.length) return [];
     const ids = new Set([...closing, open]);
-    return items.flatMap((item, i) => "day" in item && ids.has(idOf(item)) ? [i] : []);
+    return items.flatMap((item, i) => ids.has(idOf(item)) ? [i] : []);
   }, [items, open, closing]);
 
   // Subtract only the extra height above the viewport. Inside a tall panel the
-  // first visible record is still its owner, including for the sticky day label.
+  // first visible record is still its owner.
   const locate = () => {
     const inner = box.current!;
     let offset = inner.scrollTop;
@@ -262,18 +249,14 @@ function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) 
     setClosing(leaving);
     setOpen(next);
   };
-  const first = items[Math.min(top, items.length - 1)], key = first && ("head" in first ? first.head : first.day);
-  const now = items.find((one): one is Head => "head" in one && one.head === key);
   const from = Math.max(0, Math.min(top, items.length) - MORE);
   const to = Math.min(items.length, top + Math.ceil(high / ROW) + MORE);
   const indices = [...pinned.filter((i) => i < from), ...Array.from({ length: to - from }, (_, i) => from + i), ...pinned.filter((i) => i >= to)];
   return (
     <div ref={box} className={styles.lines} tabIndex={0} onScroll={locate} onWheel={release} onTouchStart={release} onKeyDown={release}>
-      {now && <Day head={now} held />}
       <ol data-pcs={several || undefined} style={{ paddingBottom: (items.length - (indices.at(-1) ?? -1) - 1) * ROW }}>
         {indices.map((index, i) => {
           const r = items[index], marginTop = (index - (indices[i - 1] ?? -1) - 1) * ROW;
-          if ("head" in r) return <li key={r.head} style={{ marginTop }}><Day head={r} /></li>;
           const { rec } = r, sign = SIGNS[rec.kinds[0]], id = idOf(r), expanded = open === id;
           const panel = `${prefix}-${index}`, mounted = expanded || closing.includes(id);
           return (
@@ -306,14 +289,6 @@ function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) 
     </div>
   );
 }
-
-// The band over the lines of one day. The one that is held stays at the top while they go by.
-const Day = ({ head: { head, rec, many }, held }: { head: Head; held?: boolean }) => (
-  <div className={`${styles.day} ${held ? styles.held : ""}`} aria-hidden={held || undefined}>
-    <b>{dayOf(rec.at)}</b><span>{weekday(rec.at)}</span>{called(head) && <i>{called(head)}</i>}
-    <small>{`${many.toLocaleString(language)}개`}</small>
-  </div>
-);
 
 // All that is known of one of them.
 function Told({ row: { rec, pc } }: { row: Row }) {
