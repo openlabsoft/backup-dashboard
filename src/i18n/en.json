@@ -995,6 +995,7 @@
  "도커 컨테이너 {0}": "Docker container {0}",
  "이 PC": "This PC",
  "저장 위치 {0}": "Place {0}",
+ "저장 위치 {0}곳": "{0} places",
  "저장 위치": "Backup location",
  "{0} (백업 후 자동 삭제)": "{0} (emptied after the backup)",
  "백업 방식": "Backup method",

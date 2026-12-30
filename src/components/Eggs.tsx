@@ -67,7 +67,7 @@ function Marks({ places }: { places: Place[] }) {
 
 // The backups that are kept, as eggs, the newest first: one for each, wherever it was saved. Its marks say where; a press tells the rest.
 export default function Eggs({ job }: { job: JobView }) {
-  const [picked, pick] = useState<number | null>(null);
+  const [picked, pick] = useState<{ i: number; at: string } | null>(null); // at: the place it is shown under in the popup; empty on the card
   const [all, setAll] = useState(false); // every one of them, in a popup
   const [ticked, setTicked] = useState<string[]>([]); // to be copied, by their names
   const [said, setSaid] = useState("");
@@ -91,8 +91,9 @@ export default function Eggs({ job }: { job: JobView }) {
   const fresh = ones[0] && now - Date.parse(ones[0].at) - ones[0].durationMs < DAY; // the newest one is marked for a day
   const kept = places.map(({ id }) => keptAt(job, log, id));
   const total = sumText({ sum: kept.reduce((n, one) => n + one.sum, 0), exact: kept.every((one) => one.exact) });
-  const having = (e?: LogEntry) => (many && e && !sync ? places.filter(({ id }) => calledAt(e, id)) : places);
-  const press = (i: number) => { setSaid(""); setSure(""); pick(picked === i ? null : i); };
+  const having = (e?: LogEntry, at = "") => (many && !sync && (e || at) ? places.filter(({ id }) => (e ? calledAt(e, id) : id === at)) : places);
+  const isPicked = (i: number, at: string) => picked?.i === i && picked.at === at;
+  const press = (i: number, at: string) => { setSaid(""); setSure(""); pick(isPicked(i, at) ? null : { i, at }); };
   const wordOf = ({ dest, drive }: Place) => (drive ? cloudName(drive) : dest);
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
@@ -120,12 +121,12 @@ export default function Eggs({ job }: { job: JobView }) {
     setSure("");
   };
 
-  const tell = (i: number) => {
+  const tell = (i: number, at: string) => {
     const one = ones[i];
     const name = one && (sync ? "동기화" : fileOf(one.message));
     const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
-    const spots = having(one).map((place) => {
+    const spots = having(one, at).map((place) => {
       const called = one && !sync ? calledAt(one, place.id) : undefined, { dest, drive } = place;
       const web = drive?.folder.startsWith("https://") ? drive.folder : "";
       return { id: place.id, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
@@ -159,31 +160,37 @@ export default function Eggs({ job }: { job: JobView }) {
     );
   };
 
-  const egg = (i: number) => (
+  // `at`: under that place, so only its mark is in it.
+  const egg = (i: number, at = "") => (
     <svg key={i} viewBox="0 0 36 40" width="45" height="50">
-      <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={picked === i} aria-label={`백업 알 ${i + 1}`}
-        onClick={() => press(i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i); } }}>
+      <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={isPicked(i, at)} aria-label={`백업 알 ${i + 1}`}
+        onClick={() => press(i, at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i, at); } }}>
         {/* A new key for a new backup: it is laid again. */}
         <g key={ones[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
           <path className={styles.shell} d={EGG} />
           <path className={styles.shine} d="M-7-5C-6-9.5-4-12-1.5-13.2" />
-          <Marks places={having(ones[i])} />
+          <Marks places={at ? places.filter(({ id }) => id === at) : having(ones[i])} />
           {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
         </g>
-        <circle className={styles.dot} cx="13" cy="14" r="5.5" /><text className={styles.number} x="13" y="17">{i + 1}</text>
+        <circle className={styles.dot} cx="13" cy="14" r={4 + String(i + 1).length * 1.5} /><text className={styles.number} x="13" y="17">{i + 1}</text>
         {i === 0 && fresh && <g key={`new ${ones[0].at}`} className={styles.fresh}><rect x="-15" y="-21" width="22" height="10" rx="5" /><text x="-4" y="-13.4">NEW</text></g>}
         <path key={`flash ${ones[i]?.at}`} className={styles.flash} style={{ "--i": Math.min(i, 12) } as CSSProperties} d="M0-24V-31M12-19 17-24M17-6H24M-12-19-17-24M-17-6H-24" />
         <path className={styles.spark} style={{ "--i": Math.min(i, 12) } as CSSProperties} d="M11-19l1.3 3.2 3.2 1.3-3.2 1.3L11-10l-1.3-3.2-3.2-1.3 3.2-1.3z" />
       </g>
     </svg>
   );
-  const shownOnes = ones.slice(0, eggs), names = shownOnes.flatMap((e) => fileOf(e.message) ?? []), taken = names.filter((name) => ticked.includes(name));
+  // Under each place what is there, the newest first. A backup has the same number wherever it is. One that is there but not in the log comes last.
+  const groups = places.map((place, n) => {
+    const its = Math.min(mostOf(job), kept[n].count ?? 0), known = made(job, log, many ? place.id : undefined).slice(0, its).map((e) => ones.indexOf(e));
+    return { place, kept: kept[n], list: [...known, ...Array.from({ length: its - known.length }, (_, k) => ones.length + k)] };
+  });
+  const names = ones.filter((_, i) => groups.some(({ list }) => list.includes(i))).flatMap((e) => fileOf(e.message) ?? []), taken = names.filter((name) => ticked.includes(name));
   const tick = (i: number) => {
     const name = ones[i] && fileOf(ones[i].message);
     return copies && name && <input type="checkbox" aria-label={`복사할 백업 ${i + 1}`} checked={ticked.includes(name)} onChange={(e) => setTicked(e.target.checked ? [...ticked, name] : ticked.filter((one) => one !== name))} />;
   };
   const copies = !sync && may("edit");
-  const bubble = picked !== null && picked < eggs && <Bubble key={picked} frame={frame} onClose={() => pick(null)}>{tell(picked)}</Bubble>;
+  const bubble = picked && (all || picked.i < eggs) && <Bubble key={`${picked.at} ${picked.i}`} frame={frame} onClose={() => pick(null)}>{tell(picked.i, picked.at)}</Bubble>;
 
   return (
     <div className={styles.eggs} ref={all ? undefined : frame}>
@@ -193,9 +200,19 @@ export default function Eggs({ job }: { job: JobView }) {
       {!all && bubble}
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
-          <p className={styles.sum}><b>{`${count} / ${job.keep}개`}</b>{total}</p>
-          <div className={styles.all} ref={frame}>
-            {Array.from({ length: eggs }, (_, i) => <figure key={i}>{egg(i)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}
+          {many && <p className={styles.sum}><b>{`저장 위치 ${places.length}곳`}</b>{total}</p>}
+          <div className={styles.places} ref={frame}>
+            {groups.map(({ place: { id, dest, drive }, kept: its, list }) => (
+              <section key={id} aria-label={titleOf(job, id)}>
+                <header>
+                  <Mark drive={drive} size={22} />
+                  <h3>{titleOf(job, id)}<small>{drive ? cloudName(drive) : "폴더"}</small></h3>
+                  <p className={styles.sum}><b>{its.count === null ? "\u00a0" : `${its.count} / ${job.keep}개`}</b>{sumText(its)}</p>
+                  {(!drive || drive.s3) && <p className={styles.at}>{drive ? drive.folder : dest}</p>}
+                </header>
+                <div className={styles.all}>{list.map((i) => <figure key={i}>{egg(i, id)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}</figcaption></figure>)}</div>
+              </section>
+            ))}
             {bubble}
           </div>
           {copies && <Copies job={job} names={taken} all={names.length > 0 && taken.length === names.length} onAll={(on) => setTicked(on ? names : [])} />}
