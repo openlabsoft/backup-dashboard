@@ -172,8 +172,11 @@ function Firewall() {
   );
 }
 
+const COPIED = "복사 완료: 컨트롤할 다른 PC의 백업 대시보드 PC 연결 일꾼에 붙여 넣기";
+
 // Gives out the text that connects another PC, and takes in the one of another PC. A PC can do both.
 export default function Pcs({ pcs }: { pcs: PcsView }) {
+  const [copied, setCopied] = useState(false);
   const [said, setSaid] = useState<{ at: "give" | "take" | "list"; text: string; good: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState("");
@@ -183,6 +186,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
     try {
       setSaid({ at, text: await work(), good: true });
     } catch (e) {
+      if (at === "give") setCopied(false);
       setSaid({ at, text: (e as Error).message, good: false });
     }
     setBusy(false);
@@ -192,8 +196,10 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
     const made = (await ask<{ text: string }>("/api/pcs/invite", "POST")).text;
     setText(made);
     if (!(await copy(made))) throw new Error("자동 복사 실패");
-    return "복사 완료";
+    setCopied(true);
+    return COPIED;
   });
+  const failed = said?.at === "give" && !said.good ? said.text : "";
   const connection = useRef<HTMLInputElement>(null);
   const take = () => !typed.trim() ? missing(connection.current) : run("take", async () => { await ask("/api/pcs/join", "POST", { text: typed }); setTyped(""); return "연결 완료"; });
   const drop = (url: string, at: "list" | "take") => void run(at, async () => { await ask(url, "DELETE"); return "연결 끊음"; });
@@ -207,8 +213,14 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
       <div className={styles.group}>
         <h3>본부 (다른 PC 관리)</h3>
         <Firewall />
-        <div className={look.act}><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>{note("give")}</div>
-        {text && <input readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />}
+        <div className={look.act}>
+          <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={give}><Sign of="copy" />연결 정보 복사</button>
+          <p className={failed ? styles.failed : styles.ok} role="status">
+            <span aria-hidden="true">{COPIED}</span>
+            <span>{failed || (copied ? COPIED : "")}</span>
+          </p>
+        </div>
+        <input className={text ? undefined : look.reserved} readOnly aria-label="복사할 연결 정보" value={text} onFocus={(e) => e.target.select()} />
       </div>
       <div className={styles.group}>
         <h3>일꾼 (본부 연결)</h3>
