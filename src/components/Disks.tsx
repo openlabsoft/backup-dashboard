@@ -1,5 +1,5 @@
 import { block } from "./explain";
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { CardView, DisksView, KeptView, PlaceView, SpotView } from "@/lib/disks";
 import type { JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
@@ -62,14 +62,17 @@ const STATE: Record<NonNullable<KeptView["state"]>, string> = { looks: "확인 �
 const DRILL: Record<NonNullable<KeptView["drill"]>, string> = { ok: "복원 훈련 성공", failed: "복원 훈련 실패", skipped: "복원 훈련 건너뜀" };
 
 // One kept backup in the box of its disk.
-function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
+function File({ file, ...props }: Omit<React.ComponentProps<typeof DisksDrop>, "frame" | "onClose" | "at">) {
+  const frame = useRef<HTMLLIElement>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <li className={styles.file}>
+    <li ref={frame} className={styles.file}>
       <span className={styles.name}><b title={file.name}>{file.name}</b>
         <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">가장 최근</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
       </span>
       <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
-      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} {...block(file.no || (file.state === "looks" && "확인 중"), !file.no && file.state === "looks")} onClick={onDrop}><Sign of="remove" />삭제</button>}
+      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} {...block(file.no || (file.state === "looks" && "확인 중"), !file.no && file.state === "looks")} aria-expanded={open || undefined} onClick={() => setOpen(!open)}><Sign of="remove" />삭제</button>}
+      {open && may("delete") && <DisksDrop {...props} file={file} frame={frame} onClose={() => setOpen(false)} />}
     </li>
   );
 }
@@ -82,7 +85,6 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
   const { total, free } = spot, { low, more } = lowOf(view, spot);
   const rest = total !== null && free !== null && ours !== null ? Math.max(0, total - free - ours) : null;
   const part = (n: number | null) => ({ width: `${total && n ? Math.min(100, Math.max(0.6, (n / total) * 100)) : 0}%` });
-  const [drop, setDrop] = useState<KeptView | null>(null);
   const files = view.kept?.filter((k) => k.spot === spot.id) ?? [];
   const keys = uses.map(({ card, place }) => `${on} ${card.id} ${place.id}`);
   // From the same numbers as the lines below. Of a place that cannot be reached there is only how many there were.
@@ -106,6 +108,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
         <ul>
           {uses.map(({ card, place }) => {
             const key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
+            const title = nameAt(card.id);
             const its = files.filter((k) => k.job === card.id && k.place === place.id);
             return (
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
@@ -114,7 +117,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
                 <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
                 <Arrow open={shown} off={!its.length} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />
-              </div><Fold open={shown} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} onDrop={() => setDrop(file)} />)}</ul></Fold></li>
+              </div><Fold open={shown} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
             );
           })}
           {others.map((o) => (
@@ -127,7 +130,6 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
           ))}
         </ul>
       )}
-      {drop && <DisksDrop file={drop} spot={spot} type={view.cards.find((c) => c.id === drop.job)!.type} card={nameAt(drop.job)} on={on} onDone={onDone} onClose={() => setDrop(null)} />}
     </article>
   );
 });

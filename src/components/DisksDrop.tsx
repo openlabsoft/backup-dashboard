@@ -8,6 +8,7 @@ import styles from "./Disks.module.css";
 import { bytes, time } from "./format";
 import Icon from "./Icon";
 import { at } from "./me";
+import Bubble from "./Bubble";
 import Popup from "./Popup";
 import Steady from "./Steady";
 
@@ -16,7 +17,7 @@ const POLL = 500;
 // Asks once more before one kept backup is deleted, and where.
 // `at`: all the places it is at, to choose from; without them it is only asked whether it goes from the others too.
 type At = { file: KeptView; name: string; pc?: string }; // pc: where it is, when that is not `on`
-export default function DisksDrop({ file: first, spot, at: spots, type, card, on, onDone, onClose }: { file: KeptView; spot?: SpotView; at?: At[]; type: JobType; card: string; on: string; onDone: () => void; onClose: () => void }) {
+export default function DisksDrop({ frame, file: first, spot, at: spots, type, card, on, onDone, onClose }: { frame?: React.RefObject<HTMLElement | null>; file: KeptView; spot?: SpotView; at?: At[]; type: JobType; card: string; on: string; onDone: () => void; onClose: () => void }) {
   const [file, setFile] = useState(first), pcOf = (one: KeptView) => (spots?.find((s) => s.file === one)?.pc ?? on);
   const [every, setEvery] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,8 +43,7 @@ export default function DisksDrop({ file: first, spot, at: spots, type, card, on
       setBusy(false);
     }
   };
-  return (
-    <Popup kept title="백업 파일 삭제 확인" sign="remove" onClose={onClose}>
+  const content = (
       <div className={styles.ask}>
         <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join("\u2002")}</small></span></div>
         {spots && spots.length > 1 && <fieldset disabled={busy}><legend>삭제할 곳</legend>
@@ -56,6 +56,11 @@ export default function DisksDrop({ file: first, spot, at: spots, type, card, on
         </fieldset>}
         <footer><p role="status">{error ? <em>{error}</em> : "\u00a0"}</p><button type="button" {...buttonState(busy && "삭제 중", "busy")} onClick={onClose}>취소</button><button type="button" className={base.primary} {...buttonState(busy && "삭제 중", "busy")} onClick={go}><Steady of={["삭제", "삭제 중"]} now={busy ? "삭제 중" : "삭제"} /></button></footer>
       </div>
-    </Popup>
   );
+  const title = "백업 파일 삭제 확인";
+  return frame ? (
+    <Bubble frame={frame} onClose={onClose}>
+      <div className={styles.confirm}><strong>{title}</strong>{content}</div>
+    </Bubble>
+  ) : <Popup kept title={title} sign="remove" onClose={onClose}>{content}</Popup>;
 }

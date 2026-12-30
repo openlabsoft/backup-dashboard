@@ -71,6 +71,11 @@
 .drop svg { width: 14px; height: 14px; }
 
 /* Before one is deleted. */
+.confirm { width: min(350px, calc(100vw - 68px)); max-height: calc(100dvh - 56px); overflow: auto; }
+.confirm .ask { margin-top: 9px; gap: 9px; grid-template-columns: minmax(0, 1fr); }
+.confirm .which { padding: 8px 10px; }
+.confirm .ask fieldset label { padding: 7px 9px; }
+.confirm .ask footer em { color: var(--ink); }
 .ask { display: grid; gap: 13px; }
 .which { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); }
 .which b { font-size: 0.95rem; }
