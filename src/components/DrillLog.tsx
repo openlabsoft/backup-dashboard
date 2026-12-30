@@ -14,6 +14,7 @@ import Fold from "./Fold";
 import { bytes, time, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
 import { how, still } from "./slide";
 import Steady from "./Steady";
@@ -286,7 +287,13 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
         <span className={styles.places}>{places.map((p) => {
           const last = records.find((r) => (r.place ?? (places.length === 1 ? FIRST_PLACE : "")) === p.id && (r.result === "ok" || r.result === "failed"));
           const name = titled(job, p.id);
-          return <Tip key={p.id} head={name} sub={last && time(last.at)} rows={last && [["테스트 결과", WORD[last.result]]]} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
+          // Without saved Google folder names only a shortened link is known.
+          const path = p.drive && !p.drive.s3 && !p.drive.way ? undefined : pathOf(filledOf(p), p.drive?.way);
+          const full = path && wholeOf(path);
+          const rows: Told["rows"] = [];
+          if (full && full !== name) rows.push(["경로", full]);
+          if (last) rows.push(["테스트 결과", WORD[last.result]]);
+          return <Tip key={p.id} pin head={name} sub={last && time(last.at)} rows={rows} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
         })}</span>
       </span>
       <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
