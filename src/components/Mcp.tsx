@@ -10,8 +10,8 @@ import { ask } from "./ask";
 import { connection, type Tool } from "./mcp-command";
 
 const TOOLS = {
-  Claude: { name: "클로드", paste: "클로드 채팅창에 붙여 넣기" },
-  Codex: { name: "코덱스", paste: "코덱스 채팅창에 붙여 넣기" },
+  Claude: { name: "클로드", app: "클로드 코드 앱 전용", paste: "클로드 채팅창에 붙여 넣기" },
+  Codex: { name: "코덱스", app: "코덱스 앱 전용", paste: "코덱스 채팅창에 붙여 넣기" },
 };
 
 // Connects Claude or Codex: one button that makes a key and copies all that is to be pasted there.
@@ -56,6 +56,7 @@ export default function Mcp() {
         </div>
         <div className={own.way}>
           <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={(e) => void give(e.currentTarget)}>MCP 연결 명령어 복사</button>
+          <small className={own.scope}><span>{TOOLS[tool].app}</span> <span>웹 채팅 불가</span></small>
         </div>
         {said && <p className={styles.failed} role="status">{said}</p>}
       </div>

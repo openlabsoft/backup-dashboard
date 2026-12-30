@@ -1,5 +1,12 @@
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tools.tools button { padding: 13px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); color: var(--ink); font-size: 1.02rem; font-weight: 700; }
 .tools.tools button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--wash) 16%, var(--solid)); color: var(--accent-strong); }
-.way { display: flex; justify-content: flex-start; }
-.way.way button { padding: 11px 24px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 0.98rem; }
+.way { container-type: inline-size; display: flex; align-items: center; gap: min(12px, 3%); }
+.way.way button { flex: none; padding: 11px 24px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 0.98rem; }
+.scope { display: inline-flex; align-items: center; gap: 0.5em; color: var(--soft); font-size: 0.82rem; white-space: nowrap; }
+.scope::before { content: ""; order: 1; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.scope span:last-child { order: 2; }
+@container (max-width: 430px) {
+  .way.way button { padding-inline: 2cqi; font-size: min(0.94rem, 4cqi); }
+  .scope { gap: 0.3em; font-size: min(0.82rem, 4cqi); }
+}
