@@ -132,7 +132,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
             </button>;
           })}
         </div>
-        <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+        <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소에 복사</button>
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
         <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 테스트</button>
@@ -161,7 +161,7 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   return (
     <EggDetails transfers={<>
-      <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+      <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소에 복사</button>
       <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
     </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}

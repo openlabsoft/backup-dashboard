@@ -146,7 +146,7 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     return <button type="button" className={under || reason ? shell.unavailable : one === (way || "copy") ? base.primary : undefined} {...buttonState(under ? "진행 중" : reason, under || reason === BACKING_UP ? "busy" : "unavailable")} onClick={(e) => void go(one, e.currentTarget)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && (now?.kind ?? goes) === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
   };
   return (
-    <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
+    <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소에 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>
         <div className={styles.which}><Tiny of={egg.shapes[0]} /><b title={egg.name}>{egg.name}</b><small>{[nameOf(job), pc, egg.at && time(egg.at), typeof egg.size === "number" && bytes(egg.size)].filter(Boolean).join("\u2002")}</small></div>
         <fieldset disabled={under}>
