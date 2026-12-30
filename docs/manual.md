@@ -2,7 +2,7 @@
 
 [Back](../README.md)
 
-**Help** — Getting started, Eggs, Storage, Restore · **Show me around**
+**Help** lets you browse categories or search names and meanings. **Show me around** starts the guided tour.
 
 ## Start
 

@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { SHAPES } from "@/lib/file-kind";
-import { Tiny } from "./Egg";
+import { useRef, useState } from "react";
+import { tr } from "@/i18n";
+import { Shell, Tiny } from "./Egg";
 import FileEgg from "./FileEgg";
+import { HELP, type Picture } from "./help-data";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
 import Steady from "./Steady";
@@ -9,45 +10,65 @@ import type { TourName } from "./Tour";
 import styles from "./Backups.module.css";
 import own from "./Guide.module.css";
 
-const START = [["add", "백업 추가"], ["settings", "설정"], ["try", "테스트"], ["run", "지금 백업"]] as const;
+function SymbolFor({ of }: { of: Picture }) {
+  if (of === "shapes") return <><Tiny of="whole" /><Tiny of="split" /><Tiny of="folder" /></>;
+  if (of === "mixed") return <svg width="22" height="28" viewBox="-15 -21.5 31 39.5"><Shell of={["whole", "split"]} /></svg>;
+  if (of === "sample") return (
+    <svg width="42" height="50" viewBox="-19 -22 38 45">
+      <FileEgg shapes={["whole"]} places={[{ id: "local" }]} size={8 * 1024 ** 2} nth={1} fresh drill="ok" />
+    </svg>
+  );
+  return <Sign of={of} />;
+}
+
+const compact = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s/g, "");
 
 function Help({ onStart }: { onStart: () => void }) {
+  const [topic, select] = useState(HELP[0]);
+  const [query, search] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const term = compact(query);
+  const words = query.trim().split(/\s+/).map(compact);
+  const results = term ? HELP.map(({ title, items }) => ({
+    title,
+    items: items.filter(([, name, meaning]) => {
+      const text = compact([title, name, meaning].map(tr).join(" "));
+      return words.every((word) => text.includes(word));
+    }),
+  })).filter(({ items }) => items.length) : [topic];
+
   return (
     <div className={own.guide}>
-      <section>
-        <h3>처음 시작</h3>
-        <ol className={own.steps}>
-          {START.map(([sign, name]) => <li key={sign}><Sign of={sign} />{name}</li>)}
-        </ol>
-      </section>
-      <section>
-        <h3>알</h3>
-        <div className={own.shapes}>
-          {SHAPES.map(([shape, name]) => <span key={shape}><Tiny of={shape} />{name}</span>)}
-        </div>
-        <div className={own.marks}>
-          <svg width="56" height="66" viewBox="-19 -22 38 45" aria-hidden="true">
-            <FileEgg shapes={["whole"]} places={[{ id: "local" }]} size={8 * 1024 ** 2} nth={1} fresh drill="ok" />
-          </svg>
-          <dl>
-            <dt><span className={own.rank}>1</span></dt><dd>최신순</dd>
-            <dt><span className={own.tick}>✓</span></dt><dd>복원 훈련 성공</dd>
-            <dt>NEW</dt><dd>24시간 내 최신 백업</dd>
-            <dt>DISK FULL</dt><dd>디스크 공간 부족</dd>
-          </dl>
-        </div>
-      </section>
-      <section>
-        <h3>저장소</h3>
-        <dl>
-          <dt><Sign of="folder" />백업 저장소</dt><dd>백업 파일 저장</dd>
-          <dt><Sign of="copy" />복사 저장소</dt><dd>복사본 추가 보관</dd>
-        </dl>
-      </section>
-      <section>
-        <h3>되살리기</h3>
-        <div className={own.path}><Sign of="cards" />백업 카드<span aria-hidden="true">→</span><Sign of="restore" />복원 방법</div>
-      </section>
+      <div className={own.search}>
+        <Sign of="search" />
+        <input type="search" ref={field} value={query} placeholder="도움말 찾기" aria-label="도움말 찾기" onChange={(e) => search(e.target.value)} />
+        {query && <button type="button" aria-label="검색어 지우기" onClick={() => { search(""); field.current?.focus(); }}><Sign of="close" /></button>}
+      </div>
+      <div className={own.menu} role="group" aria-label="도움말 분류">
+        {HELP.map((item) => (
+          <button type="button" key={item.title} aria-pressed={!term && item === topic} onClick={(e) => {
+            select(item);
+            search("");
+            e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}><Sign of={item.icon} />{item.title}</button>
+        ))}
+      </div>
+      <div className={own.page} key={term ? query : topic.title} tabIndex={0}>
+        {!results.length && <p role="status" className={own.empty}>검색 결과 없음</p>}
+        {results.map(({ title, items }) => (
+          <section key={title}>
+            <h3>{title}</h3>
+            <ul className={items.length > 6 ? own.dense : undefined}>
+              {items.map(([picture, name, meaning]) => (
+                <li key={name}>
+                  <span className={own.icon} data-art={["shapes", "mixed", "sample"].includes(picture) || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
+                  <div><b>{name}</b><p>{meaning}</p></div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
       <footer><button type="button" className={styles.primary} onClick={onStart}><Sign of="run" />튜토리얼 보기</button></footer>
     </div>
   );
@@ -59,7 +80,7 @@ export default function Guide({ onTour }: { onTour: (names: TourName[]) => void 
     <>
       <button type="button" data-tour="guide" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="help" /><Steady of={["사용법", "도움말"]} now="도움말" /></button>
       {open && (
-        <Popup title="도움말" sign="help" onClose={() => setOpen(false)}>
+        <Popup broad title="도움말" sign="help" onClose={() => setOpen(false)}>
           <Help onStart={() => { setOpen(false); onTour(["start", "card"]); }} />
         </Popup>
       )}
