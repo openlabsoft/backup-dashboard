@@ -202,7 +202,7 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
       <header data-shape={lies[0]?.form.shape}>
         {lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}
         <b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째 백업`}</b>
-        {done && <time>{`백업 날짜: ${done}`}</time>}
+        {done && <time>{done}</time>}
       </header>
       <dl>
         {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd className={styles.at}><Mark drive={s.drive ?? (many ? undefined : drive)} size={15} />{s.word}</dd></Fragment>)}
