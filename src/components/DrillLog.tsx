@@ -126,7 +126,7 @@ const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(prob
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
 function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onNow, onStop, onTell }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string }) => Promise<void>; onStop: () => Promise<void>; onTell: (id: string) => void }) {
   const [file, setFile] = useState(first);
-  const [ready, setReady] = useState<DrillReady | null>(null);
+  const [loaded, setReady] = useState<DrillReady | null>(null);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState("");
   const [before, setBefore] = useState<string | null>(begun ?? null); // the newest record when it was started: another one is its result
   const live = job?.drilling, id = job?.id, pc = job?.pc, why = job ? cannot(job) : "";
@@ -145,6 +145,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
     readyOf(pc, id, file).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: restoreText(e.message) }); });
     return () => { left = true; };
   }, [id, pc, why, idle, file]);
+  const ready = why ? null : loaded;
   const known = idle ? ready : null, where = live?.where ?? done?.where ?? (job && ready?.place ? titled(job, ready.place) : "");
   const share = live ? Math.min(99, Math.floor(live.share * 100)) : 0;
   // eslint-disable-next-line react-hooks/purity -- a clock
@@ -152,7 +153,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
   const left = live && live.share > 0.05 && live.share < 1 && gone > 5000 ? (gone / live.share) * (1 - live.share) : 0;
   const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(restoreText(e.message))).finally(() => setBusy(false)); };
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
-  const problem = said || (job ? why : "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
+  const problem = said || (!job && "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
   const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && bubbleReason(hinders(known))));
   const active = live ? "테스트 중" : waits ? "차례 기다림" : "";
   const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (bubbleReason(ready.problem ?? "") || "테스트할 백업 파일 없음")));
@@ -185,7 +186,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
       <div className={styles.picks}>
         <label><small>백업 카드</small>
           <CardPicker quiet className={styles.target} value={id ?? ""} empty={job ? undefined : NONE}
-            cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j), reason: cannot(j) }))}
+            cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) }))}
             onPick={(next) => change(() => { setFile(""); onPick(next); })} />
         </label>
         <label><small>백업 파일</small><select value={file}
@@ -197,7 +198,7 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
               explain(e.currentTarget, fileReason);
             }
           }}
-          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join("\u2002")}</option>)}</select></label>
+          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}><option value="">{why ? NONE : "최신 백업"}</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join("\u2002")}</option>)}</select></label>
         <div><small>저장 위치</small><p>{where || NONE}</p></div>
       </div>
       <div className={styles.body}>
@@ -379,7 +380,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const [all, setAll] = useState(false);
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
-  const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] ?? jobs[0] : undefined); // the last: it says why there can be none
+  const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] ?? jobs[0] : undefined);
   const known = new Map(jobs.map((job) => [job.id, job]));
   const lefts = new Map(left.map(({ job, bytes }) => [job, bytes]));
   const has = (job: JobView) => !!job.drill || lefts.has(job.id);
