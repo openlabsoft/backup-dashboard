@@ -7,7 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { actor, as } from "./actor";
 import { always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
 import { inside } from "./depot-place";
-import { type Bit, locate, type Located, onDisk } from "./download";
+import { type Bit, locate, type Located, onDisk as located } from "./download";
 import { copyChecked } from "./gitea";
 import { limitsNow } from "./limits";
 import { log } from "./log";
@@ -25,7 +25,7 @@ import { checkPlace } from "./validate";
 
 // Kept backups that are copied to a copy store, which is only somewhere else to have them, or that go along when a backup gets another place.
 // Both take their turn with the backups, and nothing can be changed at that backup meanwhile. What is not finished has another name until it is.
-type Under = Copying & { run: Run; half: number; files: number; size: number }; // files, size: what was brought, for the records
+export type Under = Copying & { run: Run; half: number; files: number; size: number }; // files, size: what was brought, for the records
 const going = new Map<string, Under>();
 export function copyView(id: string): Copying | null {
   const one = going.get(id);
@@ -49,7 +49,8 @@ export function stopCopy(id: string) {
 
 // `work` gives back what is said when it went well.
 // `facts` are kept with how it went.
-function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>) {
+// `word`: what the activity calls it.
+export function begin(id: string, kind: Copying["kind"], to: string, facts: [string, string][], work: (one: Under) => Promise<string>, word = kind === "copy" ? "백업 파일 복사" : "저장 위치 변경") {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중. 끝난 뒤 가능");
@@ -80,7 +81,7 @@ function begin(id: string, kind: Copying["kind"], to: string, facts: [string, st
       const cancelled = !good && text === "취소됨";
       await update((d) => {
         const job = d.jobs.find((j) => j.id === id);
-        if (job) addAct(d, job, `${kind === "copy" ? "백업 파일 복사" : "저장 위치 변경"} ${good ? "완료" : cancelled ? "취소" : "실패"} · ${to}${good || cancelled ? "" : ` · ${text}`}`, good ? "ok" : cancelled ? "off" : "failed", by, { kind, facts: [...facts, ["백업 파일", `${one.files}개`], [good || cancelled ? "내용" : "이유", text]], size: one.size, ms: Date.now() - began });
+        if (job) addAct(d, job, `${word} ${good ? "완료" : cancelled ? "취소" : "실패"} · ${to}${good || cancelled ? "" : ` · ${text}`}`, good ? "ok" : cancelled ? "off" : "failed", by, { kind, facts: [...facts, ["백업 파일", `${one.files}개`], [good || cancelled ? "내용" : "이유", text]], size: one.size, ms: Date.now() - began });
       }).catch(console.error);
       shared.active.delete(id);
       for (const key of shared.probes.keys()) if (key.startsWith(id)) shared.probes.delete(key);
@@ -102,7 +103,7 @@ async function hashOf(at: string) {
 }
 
 // One backup to a name that is not there yet: beside it first, and compared with the original before it gets its name.
-async function bring(job: Job, found: Located, target: string, one: Under) {
+export async function bring(job: Job, found: Located, target: string, one: Under) {
   const work = `${target}.copying`;
   const wipe = () => always(() => fs.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const own = !job.drive && path.join(job.dest, found.name);
@@ -146,6 +147,33 @@ async function bring(job: Job, found: Located, target: string, one: Under) {
     await wipe().catch(console.error);
     throw e;
   }
+}
+
+// Whether all that is in the original is in the new one as well, byte for byte, and nothing else. The original is read anew, from a cloud too.
+export async function sameAs(found: Located, target: string, one: Under): Promise<boolean> {
+  const flat = (name: string) => name.replace(/\\/g, "/").replace(/\/$/, "");
+  const there = await located(target, found.name);
+  if (there.folder !== found.folder) return false;
+  if (!found.folder) return await hashOfBits(found.files.flatMap(({ bit }) => bit ?? []), one) === await hashOf(target);
+  const names = new Map(there.files.map((f) => [flat(f.name), f]));
+  if (found.files.filter(({ bit }) => bit).length !== there.files.filter(({ bit }) => bit).length) return false;
+  for (const { name, bit } of found.files) {
+    check();
+    const its = names.get(flat(name));
+    if (!its || !bit !== !its.bit || bit?.size !== its.bit?.size) return false;
+    if (bit && await hashOfBits([bit], one) !== await hashOf(path.join(target, its.name))) return false;
+  }
+  return true;
+}
+async function hashOfBits(bits: Bit[], one: Under) {
+  const hash = createHash("sha256");
+  for (const bit of bits) {
+    check();
+    let size = 0;
+    for await (const chunk of await bit.open() as AsyncIterable<Buffer>) { check(); hash.update(chunk); size += chunk.length; }
+    if (size !== bit.size) return `${one.to} short`; // broken off on the way: like nothing else
+  }
+  return hash.digest("hex");
 }
 
 // ---- Copy stores
@@ -344,7 +372,7 @@ export async function changeStore(id: string, store: string, root: string, files
     for (const [i, name] of names.entries()) {
       one.nth = i + 1;
       check();
-      if (!existsSync(path.join(to, name))) await bring({ ...job, drive: undefined, dest: from }, await onDisk(path.join(from, name), name), path.join(to, name), one);
+      if (!existsSync(path.join(to, name))) await bring({ ...job, drive: undefined, dest: from }, await located(path.join(from, name), name), path.join(to, name), one);
     }
     check();
     one.run.final = true;

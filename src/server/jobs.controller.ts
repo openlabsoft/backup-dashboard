@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
 import { changePlace, copyFiles, notCopying, stopCopy, storesOf, storesView } from "../lib/copies";
 import { asJob, depotOf } from "../lib/depot-place";
+import { carry } from "../lib/disks";
 import { refresh, sharedFor } from "../lib/depots";
 import { stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
@@ -18,6 +19,7 @@ import { placed, placesOf, titleOf } from "../lib/places";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
 import { asDownload } from "./as-download";
+import { wordsOf } from "./words-of";
 import { drillOf, checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 // A backup is added first and filled in later. The name each kind starts with.
@@ -219,6 +221,14 @@ export class JobsController {
   @HttpCode(200)
   async copy(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     await copyFiles(id, Array.isArray(body.names) ? body.names.map(text).filter(Boolean) : [], text(body.store));
+    return OK;
+  }
+
+  // One of them from the very place where it is, to any copy store. To move it see disks.controller.ts.
+  @Post(":id/copies/one")
+  @HttpCode(200)
+  async copyOne(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    await carry(id, wordsOf(body), false);
     return OK;
   }
 

@@ -21,7 +21,12 @@ export const startOver = () => { made = madePcs = 0; };
 
 const no2 = (n: number) => String(n).padStart(2, "0");
 const nameAt = (type: string, at: Date) => `${type}-${at.getFullYear()}${no2(at.getMonth() + 1)}${no2(at.getDate())}-${no2(at.getHours())}${no2(at.getMinutes())}${no2(at.getSeconds())}`;
-export const good = (job: JobView, at: Date) => `${nameAt(job.prefix!, at)} 폴더에 저장 완료`;
+const LOOSE: JobType[] = ["folder", "docker", "jenkins", "svn"]; // kept as folders on a disk
+export function good(job: JobView, at: Date) {
+  const name = nameAt(job.prefix!, at), { drive } = job;
+  if (drive) return drive.s3 ? `${name}.zip 파일을 3개로 나눠 ${cloudName(drive)}에 저장 완료` : `${name}.zip 파일을 ${cloudName(drive)}에 저장 완료`;
+  return LOOSE.includes(job.type) ? `${name} 폴더에 저장 완료` : `${name}.zip 파일로 저장 완료`;
+}
 export const next = (time: string) => { const at = new Date(); at.setHours(Number(time.slice(0, 2)), Number(time.slice(3)), 0, 0); if (at.getTime() < Date.now()) at.setDate(at.getDate() + 1); return at.toISOString(); };
 
 // Why a backup can fail, in the words of the real ones, and at which step.

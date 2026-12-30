@@ -4,6 +4,7 @@ import type { Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
 import { ask } from "./ask";
+import Arrow from "./Arrow";
 import base from "./Backups.module.css";
 import Fold from "./Fold";
 import { time } from "./format";
@@ -12,7 +13,6 @@ import { at, may } from "./me";
 import Popup from "./Popup";
 import { OURS } from "./pretend-state";
 import styles from "./Retention.module.css";
-import ShelfTurn from "./ShelfTurn";
 import Steady from "./Steady";
 
 // Keeps the newest files of every card and deletes the rest: of the places of the backups and of the copy stores, each by itself.
@@ -47,7 +47,7 @@ function CardLine({ card, job, pc, rows, open, onTurn }: { card: Card; job?: Job
         <i>{job && <Icon type={job.type} />}</i>
         <div><b title={card.name}>{card.name}</b>{(card.store || pc) && <small>{[card.store, pc].filter(Boolean).join(" · ")}</small>}</div>
         {card.reason ? <em title={card.reason}>{card.reason}</em> : <p><span>{`보관 ${n(card.keep.length)}`}</span><span data-goes={card.remove.length > 0 || undefined}>{`삭제 ${n(card.remove.length)}`}</span></p>}
-        {files.length > 0 ? <ShelfTurn open={open} onTurn={onTurn} /> : <s />}
+        {files.length > 0 ? <Arrow open={open} name={card.name} onTurn={onTurn} /> : <s />}
       </header>
       {bad && <p role="alert">{bad.why}</p>}
       <Fold open={open} lazy><ol>{files.map((f) => { const state = rowOf(f)?.state; return <li key={`${f.place} ${f.name}`} data-goes={f.goes || undefined}><em>{!f.goes ? "보관" : state === "gone" ? "삭제됨" : state === "failed" ? "실패" : "삭제"}</em><span>{time(f.at)}</span><b title={f.name}>{f.name}</b></li>; })}</ol></Fold>
@@ -127,7 +127,6 @@ function Side({ where, list, jobs, again }: { where: Where; list: PcView[]; jobs
       {confirm && <Popup kept title={`${title} 백업 파일 삭제 확인`} sign="remove" danger onClose={() => setConfirm(false)}>
         <div className={styles.confirm}>
           <b>{`백업 파일 ${n(total)}개 영구 삭제. 되돌릴 수 없음`}</b>
-          <p>{copies ? "복사 저장소의 파일만 삭제. 백업 저장소의 파일은 유지" : "백업 저장소의 파일만 삭제. 복사 저장소의 파일은 유지"}</p>
           <ul>{reviews.filter(count).map((r) => <li key={r.pc.id}><Sign of="pc" /><span>{label(r.pc)}</span><b>{`${n(count(r))}개`}</b></li>)}</ul>
           <footer><button type="button" onClick={() => setConfirm(false)}>취소</button><button type="button" className={base.danger} onClick={apply}>영구 삭제</button></footer>
         </div>

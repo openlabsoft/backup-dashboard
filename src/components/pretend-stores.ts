@@ -1,7 +1,7 @@
 import { STORE_PLACE } from "@/lib/places";
 import { cloudName, fileOf } from "@/lib/steps";
 import type { DepotView, Drive, JobView, LogEntry, StoreView } from "@/lib/types";
-import { change, type Disk, diskOf, freeOf, isBusy, keepLog, keptOf, logs, OURS, type Pc, set } from "./pretend-state";
+import { change, type Disk, diskOf, freeOf, isBusy, keepLog, keptOf, logs, now, OURS, type Pc, set } from "./pretend-state";
 
 // The stores of PCs that are only drawn, what was copied there, and copying and moving. Nothing of it is anywhere but on this page.
 export const COPIES = "E:"; // the disk both copy stores are on
@@ -67,6 +67,15 @@ export function bring(job: JobView, names: string[], store: string, over?: () =>
     set({});
   }, TICK));
   change(job.id, { copying: { ...view, nth: 1, share: 0 } });
+}
+// One backup file from where it is, to a store. A move takes it away there as soon as it has arrived.
+export function carry(job: JobView, { from, name, store, depot }: { from: string; name: string; store?: string; depot?: string }, move: boolean) {
+  const to = job.stores?.find((s) => (depot ? s.depot?.id === depot : s.id === store))?.id;
+  if (!to) throw new Error("없는 복사 저장소");
+  if (copiesOf(job).some((one) => one.store.id === to && one.place === from)) throw new Error("이미 그 저장소에 있음");
+  const main = !from.startsWith(STORE_PLACE);
+  if (move && main && fileOf(keptOf(job)[0]?.message ?? "") === name) throw new Error("마지막 성공 백업은 이동 불가. 복사는 가능");
+  bring(job, [name], to, move ? () => (main ? removeKept(now.jobs.find((j) => j.id === job.id)!, name) : removeCopy(job, from, name)) : undefined);
 }
 export function stopBringing(id: string) {
   if (!timers.has(id)) throw new Error("복사 중이 아님");

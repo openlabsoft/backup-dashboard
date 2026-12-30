@@ -3,7 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { actor } from "./actor";
 import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
-import { notCopying, storesOf } from "./copies";
+import { begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
+import { titled } from "./depot-place";
+import { type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
 import { readDrills } from "./drill-log";
 import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
@@ -12,7 +14,7 @@ import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { machine } from "./machine";
 import { readDest } from "./marker";
-import { only, type Place, placesOf, STORE_PLACE, storeSub } from "./places";
+import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
 import { type Card, confirmPlan, digest, plan, preview, scope, verifyRemaining } from "./retention";
@@ -22,7 +24,7 @@ import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } 
 import { GONE, MIRROR } from "./sync";
 import type { More } from "./records";
 import type { Act, Job, JobType, LogEntry, RoomView, S3, StoreView } from "./types";
-import { driveFolderId } from "./validate";
+import { driveFolderId, storeFields } from "./validate";
 
 // How much room the backups take, and the deleting of old ones. Only what this program made is looked at one by one: of everything else only the sum is told, never a name.
 // Nothing is deleted here itself. That is done by remove-file.ts, and only after another look at whether everything in it is as the backup left it.
@@ -36,8 +38,8 @@ export type CardView = { id: string; name: string; type: JobType; keep: number; 
 type FileView = { job: string; name: string; at: string; places: { id: string; bytes: number | null }[]; last: boolean }; // last: the newest one at some place, which stays
 export type OtherView = { what: "temp" | "drill"; job: string; spot: string; at: string; bytes: number | null; short: 0 | 1 | 2; more: number };
 // One backup file or folder at one place. state: ok when it is as the log says; other: something in it is not as the backup left it; unknown: that cannot be told; looks: it is being looked at. None for a folder that is kept equal.
-// last: the newest one of its card. others: at how many other places the same backup is. no: why it cannot be deleted here.
-export type KeptView = { depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; drill?: "ok" | "failed" | "skipped"; no?: string };
+// last: the newest one of its card. parts: in how many files it lies there, when it is more than one. others: at how many other places the same backup is. no: why it cannot be deleted here.
+export type KeptView = { depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; parts?: number; drill?: "ok" | "failed" | "skipped"; no?: string };
 type State = "ok" | "other" | "unknown" | "looks";
 export type DisksView = { checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: never[]; others: OtherView[] }; // files: nothing any more, but a page of an older version on another PC still goes through it
 export type Row = { job: string; name: string; place?: string; bytes: number; state: "waits" | "gone" | "failed"; why?: string };
@@ -45,7 +47,7 @@ export type TaskView = { id: string; over: boolean; rows: Row[] };
 
 // ---- What is there ----
 
-type Kept = { stamp?: string; name: string; bytes: number | null; sync?: boolean; whole?: boolean; look?: () => Promise<unknown>; key?: string }; // whole: known at once; look: how to find out, once for each key
+type Kept = { stamp?: string; parts?: number; name: string; bytes: number | null; sync?: boolean; whole?: boolean; look?: () => Promise<unknown>; key?: string }; // whole: known at once; look: how to find out, once for each key
 type Seen = { kept: Kept[]; problem?: string };
 const seen = new Map<string, { key: string; at: number; busy: boolean; value?: Seen }>();
 const sizes = new Map<string, number | null>(); // of what was measured. null: it is being measured, or waits for it
@@ -95,14 +97,14 @@ async function inCloud(job: Job, place: string, one: boolean, log: LogEntry[], s
     if (strict && !done) throw new Error("백업 파일 확인 불가");
     return done;
   };
-  if (drive!.s3) return (await inBucket(job)).filter((b) => complete(b.done)).map((b) => ({ ...(strict && { stamp: digest([b.set, b.files]) }), name: b.name, bytes: sent(b), ...(b.sync ? { sync: true } : { key: `${job.id} ${b.set}`, look: () => sentOnly(job, b) }) }));
+  if (drive!.s3) return (await inBucket(job)).filter((b) => complete(b.done)).map((b) => ({ ...(strict && { stamp: digest([b.set, b.files]) }), name: b.name, bytes: sent(b), ...(b.parts && { parts: b.parts }), ...(b.sync ? { sync: true } : { key: `${job.id} ${b.set}`, look: () => sentOnly(job, b) }) }));
   const kept: Kept[] = [];
   for (const b of await inDrive(job, driveFolderId(drive!.folder))) {
     if (!complete(b.done)) continue;
     const [{ id, name: first }] = b.files, name = b.files.length > 1 ? first.replace(/\.\d{3}$/, "") : first;
     const told = one ? (b.sync ? size : madeBy(log, place, name)?.size) : undefined;
     const bytes = b.folder ? told ?? [...(await tree(job, b.set, id)).found.values()].reduce((n, i) => n + Number(i.size ?? 0), 0) : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0);
-    kept.push({ name, bytes, ...(strict && { stamp: digest([b.set, b.files]) }), ...(b.sync ? { sync: true } : b.folder && b.whole ? { key: `${job.id} ${b.set}`, look: () => onlyOurs(job, b.set, id) } : { whole: b.whole }) });
+    kept.push({ name, bytes, ...(!b.folder && b.files.length > 1 && { parts: b.files.length }), ...(strict && { stamp: digest([b.set, b.files]) }), ...(b.sync ? { sync: true } : b.folder && b.whole ? { key: `${job.id} ${b.set}`, look: () => onlyOurs(job, b.set, id) } : { whole: b.whole }) });
   }
   return kept;
 }
@@ -128,7 +130,7 @@ async function inStore(job: Job, dest: string, names: string[], log: LogEntry[],
   }));
 }
 // What the activity tells of a backup: what it was called, and when copying ended.
-const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => a.text.startsWith("백업 파일 복사 ") || (a as Act & More).facts?.[0]?.[0] === "복사 저장소").map((a) => Date.parse(a.at)) }; };
+const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => isCopied(a.text) || (a as Act & More).facts?.[0]?.[0] === "복사 저장소").map((a) => Date.parse(a.at)) }; };
 
 const ready = ({ drive }: Pick<Job, "drive">) => !drive || (drive.s3 ? !!drive.s3.secretKey && !drive.s3.expired : connection(drive) === "ok");
 
@@ -231,7 +233,7 @@ export async function view(open = false): Promise<DisksView> {
         const state = k.sync ? undefined : stateOf(k, open), elsewhere = place.startsWith(STORE) ? [] : besides(job, log, found, place, k.name), last = !place.startsWith(STORE) && isLast(job, log, found, place, k.name);
         const drill = drills.find((d) => d.job === job.id && d.file === k.name && d.place === place && d.result !== "stopped")?.result;
         const no = k.sync ? "동기화 백업은 삭제 불가" : trashed ? "휴지통에 있는 백업 카드의 파일은 삭제 불가" : state === "unknown" || !entry ? "백업 기록으로 확인할 수 없어 삭제 불가" : state === "other" ? "백업할 때와 내용이 달라 삭제 불가" : undefined;
-        kept.push({ ...(depot && { depot }), spot, job: job.id, place, name: k.name, ...(entry && { at: entry.at }), bytes: k.bytes, state, last, others: elsewhere.length, ...(drill && drill !== "stopped" && { drill }), ...(no && { no }) });
+        kept.push({ ...(depot && { depot }), spot, job: job.id, place, name: k.name, ...(entry && { at: entry.at }), bytes: k.bytes, state, last, others: elsewhere.length, ...(k.parts && { parts: k.parts }), ...(drill && drill !== "stopped" && { drill }), ...(no && { no }) });
       }
     };
     places.forEach(({ id, depot }, i) => {
@@ -463,7 +465,7 @@ async function inventory(job: Job, locked = false): Promise<Card> {
       const stamps = places.map(({ id }, i) => {
         const called = nameAt(entries[0], id);
         if (entries.some((e) => nameAt(e, id) !== called)) throw new Error(incomplete);
-        if (!called && !saved.some((s) => s.id === id)) return null;
+        if (!saved.some((s) => s.id === id)) return null; // taken away there, or never brought: the list of the place is whole, so it is known
         const stamp = called && remaining[i].get(called);
         if (!stamp || !called || !remaining[i].delete(called)) throw new Error(incomplete);
         return [id, called, stamp];
@@ -546,11 +548,12 @@ export async function drop(id: string, place: string, name: string, every: boole
   });
 }
 
-async function dropAt(id: string, at: string, name: string, every: boolean): Promise<number> {
+// `held`: by a move, which has the backup for itself already.
+async function dropAt(id: string, at: string, name: string, every: boolean, held = false): Promise<number> {
   const job = (await read()).jobs.find((j) => j.id === id), place = job && placesOf(job).find((p) => p.id === at);
   if (!place || job.method === "sync") throw new Error("없는 백업 파일");
-  notCopying(id);
-  if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
+  if (!held) notCopying(id);
+  if (!held && shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   const log = await readHistory(id), found = await afresh(job, log);
   // As it is called in the log, where it goes by its name at the first place that got it.
   const entry = log.find((e) => e.ok && !e.gone && nameAt(e, at) === name && fileOf(e.message)), main = entry && fileOf(entry.message)!;
@@ -559,31 +562,97 @@ async function dropAt(id: string, at: string, name: string, every: boolean): Pro
   if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
   const bytes = await verify(job, place, name, log);
   // Only at this place: the entry in the log stays as long as the backup is somewhere.
-  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`);
-  else await removeFile(id, { ...entry, names: { [at]: name } }, name);
+  if (others.length) await removeFile(id, { ...entry, message: "", names: { [at]: name } }, `${name} · ${placeName(job, at)}`, undefined, held);
+  else await removeFile(id, { ...entry, names: { [at]: name } }, name, undefined, held);
   return bytes;
 }
 
+// A file in a copy store, when it is one of ours and as it was copied.
+async function copyThere(job: Job, store: StoreView, at: string, name: string) {
+  const past = pastOf(job, await readActs());
+  const its = (await inStore(job, store.dest, [storeSub(job, store), ...past.names], await readHistory(job.id), past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
+  if (!one) throw new Error("없는 백업 파일");
+  if (one.whole === undefined && !one.look) throw new Error("백업 기록으로 확인할 수 없어 삭제 불가");
+  if (one.whole === false) throw new Other();
+  return { file: path.join(its!.dir, name), bytes: one.look ? Number(await one.look()) : one.bytes ?? 0 };
+}
+
 // What was copied to a copy store. remove-file.ts knows only the places of a backup.
-async function dropCopy(id: string, at: string, name: string, before?: (job: Job, store: StoreView) => Promise<void>): Promise<number> {
+async function dropCopy(id: string, at: string, name: string, before?: (job: Job, store: StoreView) => Promise<void>, held = false): Promise<number> {
   const { jobs } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(job?.stores).find((s) => at.startsWith(`${STORE}${s.id} `));
   if (!job || !store) throw new Error("없는 백업 파일");
-  notCopying(id);
-  if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
+  if (!held) notCopying(id);
+  if (!held && shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // nothing is copied there meanwhile
   try {
     await before?.(job, store);
-    const log = await readHistory(id), past = pastOf(job, await readActs());
-    const its = (await inStore(job, store.dest, [storeSub(job, store), ...past.names], log, past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
-    if (!one) throw new Error("없는 백업 파일");
-    if (one.whole === undefined && !one.look) throw new Error("백업 기록으로 확인할 수 없어 삭제 불가");
-    if (one.whole === false) throw new Other();
-    const bytes = one.look ? Number(await one.look()) : one.bytes ?? 0;
-    await fs.rm(path.join(its!.dir, name), { recursive: true, force: true, maxRetries: 3 });
+    const { file, bytes } = await copyThere(job, store, at, name);
+    await fs.rm(file, { recursive: true, force: true, maxRetries: 3 });
     await update((d) => addAct(d, job, `백업 파일 삭제 · ${name} · ${store.title}`));
     return bytes;
   } finally {
-    shared.active.delete(id);
+    if (!held) shared.active.delete(id);
     shared.changed?.();
   }
+}
+
+// Copies one backup file from where it is, a place of the backup or a copy store, to a copy store, or moves it there. It takes its turn with the backups, and the page follows it as any copying.
+// Moved means: copied, then compared with the original byte for byte, and only then the original is deleted, in the same way and under the same rules as by hand. Whatever goes wrong before, the original stays.
+// `depot`: a store for all that this backup did not use yet. It gets a folder of its own there, once something has arrived.
+export async function carry(id: string, { from = "", name = "", store: wanted = "", depot: shelf = "" }: Record<string, string>, move: boolean) {
+  const { jobs, depots = [], trash = [] } = await read(), job = jobs.find((j) => j.id === id);
+  if (!job) throw new Error("없는 백업");
+  if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
+  const depot = depots.find((d) => d.id === shelf);
+  if (shelf && !depot) throw new Error("없는 공용 저장소");
+  if (depot && !depot.copy) throw new Error("복사 저장소로만 복사와 이동 가능");
+  let stores = job.stores ?? [];
+  const known = stores.find((s) => (shelf ? s.depot?.id === shelf : s.id === wanted));
+  if (!known) {
+    if (!depot) throw new Error("없는 복사 저장소");
+    stores = storeFields([...stores.map((s) => ({ id: s.id, ...(s.depot ? { share: "yes", depot: s.depot.id } : { dest: s.dest }) })), { share: "yes", depot: shelf }], job, jobs.filter((j) => j.id !== id), { depots, gone: trash.map((t) => t.job), job }, stores);
+  }
+  const to = storesOf(stores).find((s) => (known ? s.id === known.id : s.depot?.id === shelf))!, title = depot ? titled(depots, depot) : to.title;
+  const source = storesOf(job.stores).find((s) => from.startsWith(`${STORE}${s.id} `)), place = placesOf(job).find((p) => p.id === from);
+  if (!source && !place) throw new Error("없는 백업 파일");
+  if (source?.id === to.id) throw new Error("이미 그 저장소에 있음");
+  const log = await readHistory(id);
+  if (place) {
+    if (!log.some((e) => e.ok && !e.gone && nameAt(e, from) === name && fileOf(e.message))) throw new Error("없는 백업 파일");
+    if (move) {
+      const found = await afresh(job, log);
+      if (isLast(job, log, found, from, name) && !besides(job, log, found, from, name).length) throw new Error("마지막 성공 백업은 이동 불가. 복사는 가능");
+    }
+  }
+  const facts: [string, string][] = [["파일", name], ["원래 위치", place ? place.drive ? `${cloudName(place.drive)} ${place.drive.folder}` : place.dest : source!.title], [move ? "옮긴 곳" : "복사한 곳", `${title} ${storeDir(job, to)}`]];
+  start(id, "copy", title, facts, async (one) => {
+    if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+    let found: Located | undefined, at: Job;
+    if (place) {
+      if (move) await verify(job, place, name, log);
+      at = only(job, place);
+      found = await locate(at, name);
+    } else {
+      const { file } = await copyThere(job, source!, from, name);
+      at = { ...job, dest: path.dirname(file), drive: undefined };
+      found = await located(file, name);
+    }
+    if (!found) throw new Error("백업 파일이 저장 위치에 없음");
+    const target = path.join(storeDir(job, to), name), there = (await fs.stat(target).catch(() => null)) !== null;
+    if (!there) await bring(at, found, target, one);
+    if (move && !(await sameAs(found, target, one))) {
+      if (there) throw new Error("같은 이름의 다른 파일이 이미 있어 이동 안 함. 원본 유지");
+      await fs.rm(target, { recursive: true, force: true, maxRetries: 3 });
+      throw new Error("복사한 파일이 원본과 달라 이동 안 함. 원본 유지");
+    }
+    if (!known) await update((d) => {
+      const mine = d.jobs.find((j) => j.id === id);
+      if (!mine || !d.depots?.some((one) => one.id === shelf)) throw new Error("그 사이에 공용 저장소가 바뀜");
+      if (!mine.stores?.some((s) => s.depot?.id === shelf)) mine.stores = [...(mine.stores ?? []), stores.find((s) => s.depot?.id === shelf)!];
+    });
+    if (!move) return there ? "이미 있음" : "백업 파일 복사 완료";
+    one.run.final = true; // from here on it is not cancelled any more
+    await (place ? dropAt(id, from, name, false, true) : dropCopy(id, from, name, undefined, true)).catch((e: Error) => { throw new Error(`복사 완료. 원본은 삭제 안 함: ${e.message}`); }).finally(() => seen.clear());
+    return "백업 파일 이동 완료";
+  }, move ? "백업 파일 이동" : "백업 파일 복사");
 }

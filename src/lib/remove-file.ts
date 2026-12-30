@@ -34,9 +34,9 @@ async function away(job: Job, name: string): Promise<boolean> {
   return found.length > 0;
 }
 
-export async function removeFile(id: string, entry: LogEntry, name: string, before?: (job: Job) => Promise<void>) {
-  notCopying(id);
-  if (shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
+export async function removeFile(id: string, entry: LogEntry, name: string, before?: (job: Job) => Promise<void>, held = false) { // held: by a move, which goes on
+  if (!held) notCopying(id);
+  if (!held && shared.active.has(id)) throw new Error("백업 중에는 백업 파일 삭제 불가");
   shared.active.add(id); // no backup of it begins meanwhile
   try {
     await stopDrill(id);
@@ -72,7 +72,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
     await forgetFile(id, entry.message);
     await update((d) => addAct(d, job, gone ? `백업 파일 삭제 · ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 · ${name}`));
   } finally {
-    shared.active.delete(id);
+    if (!held) shared.active.delete(id);
     for (const [key, seen] of shared.probes) if (key.startsWith(id)) seen.at = 0; // looked at again, with the old answer until then
     lookAgain();
     shared.changed?.();

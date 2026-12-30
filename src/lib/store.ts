@@ -10,6 +10,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Run } from "./cancel";
+import { isCopied } from "./places";
 import { stepText } from "./steps";
 import type { Act, Depot, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Trial, VersionView } from "./types";
 
@@ -69,7 +70,7 @@ export function forgetRecords(before: number, all: boolean) {
       if (!known.has(act.job)) return false;
       const name = `${act.job} ${act.name}`, first = !names.has(name);
       names.add(name);
-      return first || act.text.startsWith("백업 파일 복사 ");
+      return first || isCopied(act.text);
     };
     const stays = (act: Act) => { const need = needed(act); return need || Date.parse(act.at) >= before || (!all && !kindsOf(act).length); };
     const acts = await readActs(), kept = acts.filter(stays);

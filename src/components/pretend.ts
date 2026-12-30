@@ -5,7 +5,7 @@ import type { DepotView, JobType, JobView, LogEntry, PcView, StepId } from "@/li
 import { disksAnswer, removeFile, stopTasks } from "./pretend-disks";
 import { drillsAnswer, drillsOn, drillTick, forgetDrill, forgetDrills, HOME, stopDrill } from "./pretend-drills";
 import { build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
-import { bring, depotsOf, forgetStores, stopBringing, storesAnswer } from "./pretend-stores";
+import { bring, carry, depotsOf, forgetStores, stopBringing, storesAnswer } from "./pretend-stores";
 import { between, change, type Ends, isBusy, keepLog, logs, now, OURS, set, useVirtual, withRooms } from "./pretend-state";
 
 // Developer mode: PCs, backup cards, disks and drills that are only drawn, and what becomes of them while the page is open. See pretend-state.ts for where they live.
@@ -92,6 +92,7 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
   else if (what === "/cancel") change(id, job.status === "queued" ? { status: logs.get(id)?.[0]?.ok === false ? "failed" : "ok", cancel: null, trying: false } : { cancel: "going" });
   else if (what === "/copies" && method === "GET") return storesAnswer(job);
   else if (what === "/copies") { const { names, store } = body as { names: string[]; store: string }; bring(job, names, store); }
+  else if (what === "/copies/one") carry(job, body as Parameters<typeof carry>[1], false);
   else if (what === "/copies/stop") stopBringing(id);
   else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name);
   else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
@@ -127,6 +128,10 @@ function aboutPc(id: string, url: string, method: string, body?: unknown): unkno
     return { id: made.id };
   }
   if (url === "/api/logs/records") return { records: now.jobs.filter((j) => j.pc === id).flatMap(recordsOf).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) };
+  if (url === "/api/disks/move") {
+    carry(now.jobs.find((j) => j.id === (body as { id: string }).id)!, body as Parameters<typeof carry>[1], true);
+    return { ok: true };
+  }
   const said = disksAnswer(pc, url, body) ?? drillsAnswer(pc, url, body);
   if (!said) throw new Error("가상 PC에서는 안 됨");
   go();

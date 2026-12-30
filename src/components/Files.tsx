@@ -1,21 +1,25 @@
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { titleOf } from "@/lib/places";
-import { FILE_KINDS } from "@/lib/file-kind";
+import { SHAPES, wordOf } from "@/lib/file-kind";
 import { cloudName } from "@/lib/steps";
-import type { FileKind, JobView, PcView } from "@/lib/types";
+import type { JobView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
+import Arrow from "./Arrow";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
+import Carry, { holds, stays, type Way } from "./Carry";
 import { check } from "./check";
 import Copies from "./Copies";
 import { copy, paste } from "./copy";
-import { Depots, isCopy } from "./depots";
+import { Depots, isCopy, kindOf, whereIs } from "./depots";
+import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { EggDetails } from "./Eggs";
-import { Marks, Shell, Tiny } from "./Egg";
+import { calledIn, Kinds, type Lies, Marks, Shell, Tiny } from "./Egg";
 import shell from "./Eggs.module.css";
-import { type Egg, OLD, type Shelf, type Spot, useFiles } from "./files-of";
+import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
 import Fold from "./Fold";
 import { brief, bytes, time } from "./format";
@@ -26,7 +30,6 @@ import { at as via, may, opens, systemOf } from "./me";
 import Popup from "./Popup";
 import Retention from "./Retention";
 import { TIME } from "./slide";
-import ShelfTurn from "./ShelfTurn";
 
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
@@ -34,7 +37,7 @@ type View = (typeof VIEWS)[number][0];
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
-const KIND = Object.fromEntries(FILE_KINDS) as Record<FileKind, string>;
+const OLD = 30; // days
 const PERIODS: [string, string, (days: number) => boolean][] = [["", "전체 기간", () => true], ["7", "최근 7일", (d) => d <= 7], ["30", "최근 30일", (d) => d <= 30], ["old", `${OLD}일 지남`, (d) => d > OLD]];
 const n = (many: number) => many.toLocaleString(language);
 const DRILL = { ok: "성공", failed: "실패", skipped: "건너뜀" };
@@ -49,9 +52,9 @@ const short = (at: string) => formOf("short", { month: "numeric", day: "numeric"
 const long = (at: string) => formOf("long", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const texts = new WeakMap<Egg, string>();
 const wordsOf = (egg: Egg, pc: string) => { let text = texts.get(egg); if (text === undefined) texts.set(egg, text = allOf(egg, pc)); return text; };
-const allOf = ({ job, at, name, spots, kinds }: Egg, pc: string) => {
+const allOf = ({ job, at, name, spots }: Egg, pc: string) => {
   const d = at ? new Date(at) : undefined, two = (i: number) => String(i).padStart(2, "0");
-  return [name, ...spots.flatMap((s) => [s.file.name, s.name]), job.name, TYPE_NAME[job.type], job.type, pc, ...kinds.map((k) => KIND[k]), ...(d ? [long(at!), `${d.getMonth() + 1}월 ${d.getDate()}일`, `${d.getMonth() + 1}.${d.getDate()}`, `${d.getMonth() + 1}/${d.getDate()}`, `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`] : [])].join(" ").normalize("NFC").toLowerCase();
+  return [name, ...spots.flatMap((s) => [s.file.name, s.name]), job.name, TYPE_NAME[job.type], job.type, pc, ...spots.map((s) => wordOf(s.form)), ...(d ? [long(at!), `${d.getMonth() + 1}월 ${d.getDate()}일`, `${d.getMonth() + 1}.${d.getDate()}`, `${d.getMonth() + 1}/${d.getDate()}`, `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`] : [])].join(" ").normalize("NFC").toLowerCase();
 };
 
 function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; big?: boolean; picked?: boolean; onPick?: () => void }) {
@@ -61,7 +64,7 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
         <g className={big ? shell.egg : styles.body}>
-          <Shell kinds={egg.kinds} old={egg.old} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}
+          <Shell of={egg.shapes} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}
         </g>
         {drill && drill !== "skipped" && <g className={styles.drill} data-r={drill}><circle cx="-12" cy="17" r="4.8" /><path d={drill === "ok" ? "M-14.2 17.2l1.6 1.6 2.9-3.3" : "M-13.8 15.2l3.6 3.6M-10.2 15.2l-3.6 3.6"} /></g>}
         {nth > 0 && <g className={styles.nth}><circle className={shell.dot} cx="14" cy="16" r={4 + String(nth).length * 1.5} /><text className={shell.number} x="14" y="19">{nth}</text></g>}
@@ -75,12 +78,14 @@ function Who({ job }: { job: JobView }) {
   return <h3 className={styles.who} data-kind={job.type}><i><Icon type={job.type} /></i><b>{nameOf(job)}</b></h3>;
 }
 
+const liesOf = ({ spots, job }: Egg): Lies[] => spots.map((s) => ({ id: s.id, title: s.copy ? "복사본" : titleOf(job, s.id), form: s.form }));
+
 // One detailed card per file in the file view.
 function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; names: string[]; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
   const [popup, setPopup] = useState<"" | "copy" | "drop">("");
   const [all, setAll] = useState(false); // every file of the card is to be copied
-  const { spots, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), sync = egg.kinds[0] === "sync";
+  const { spots, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
   const open = async (s: Spot) => {
@@ -110,10 +115,10 @@ function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: Job
     drop: !may("delete") ? lacks : stays ?? (busy ? "백업 중에는 백업 파일 삭제 불가" : ""),
   };
   const facts: [string, React.ReactNode, string?][] = [
-    ["파일 이름", egg.name, egg.name],
+    ["파일 이름", calledIn(egg.name, liesOf(egg)), calledIn(egg.name, liesOf(egg))],
     ["백업 날짜", egg.at && time(egg.at)],
     ["용량", egg.size === null || egg.size === undefined ? "" : bytes(egg.size)],
-    ["파일 종류", egg.kinds.map((k) => <span key={k}><Tiny kind={k} />{KIND[k]}</span>)],
+    ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
     ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} · ${web(s) || canOpen(s) ? "열기" : "주소 복사"}`} onClick={() => void open(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
     ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
@@ -132,45 +137,48 @@ function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: Job
         <button type="button" className={styles.drop} disabled={!!not.drop} title={not.drop} onClick={() => setPopup("drop")}><Sign of="remove" />삭제</button>
         <p role="status">{said || not.drop || NONE}</p>
       </div>
-      {popup === "copy" && main && <Popup kept title={`${nameOf(job)} 백업 파일 복사`} sign="copy" onClose={() => setPopup("")}><p className={styles.what}><Tiny kind={egg.kinds[0]} />{all ? `백업 파일 ${n(names.length)}개` : egg.name}</p><Copies job={job} names={all ? names : [main]} all={all} onAll={setAll} /></Popup>}
-      {popup === "drop" && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} copies={spots.filter((s) => s.copy).length} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup("")} />}
+      {popup === "copy" && main && <Popup kept title={`${nameOf(job)} 백업 파일 복사`} sign="copy" onClose={() => setPopup("")}><p className={styles.what}><Tiny of={egg.shapes[0]} />{all ? `백업 파일 ${n(names.length)}개` : egg.name}</p><Copies job={job} names={all ? names : [main]} all={all} onAll={setAll} /></Popup>}
+      {popup === "drop" && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} · 복사본` : s.name })) : undefined} copies={spots.filter((s) => s.copy).length} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup("")} />}
     </section>
   );
 }
 
 // Use the exact files on this shelf, even when the log has gaps or the search hides newer backups.
-function TimelineDetails({ egg, count, onDeleted, stored }: { egg: Egg; stored: boolean; count: number; onDeleted: () => void }) {
+function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg; stored: boolean; count: number; onDeleted: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const { job } = egg;
   const spots = egg.spots.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
-    return { id: s.id, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
+    return { id: s.id, form: s.form, drive: s.drive, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
       web, dest: s.drive ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s, job)) };
   });
-  const sync = egg.kinds.includes("sync");
+  const { sync } = egg, no = holds(egg, job), fixed = no || (!may("delete") ? "권한 없음" : egg.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
   return (
-    <EggDetails allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+    <EggDetails more={<>
+      <button type="button" data-pair="first" disabled={!!no} title={no || undefined} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+      <button type="button" data-pair="second" disabled={!!fixed} title={fixed || undefined} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+    </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );
 }
 
 // The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which can be folded away.
-const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc, picked, open, onOpen, onPick, onGone }: { rowId: string; shelf: Shelf; eggs: Egg[]; line: number; pc?: string; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void }) {
+const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc, picked, open, onOpen, onPick, onGone, onCarry }: { rowId: string; shelf: Shelf; eggs: Egg[]; line: number; pc?: string; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
   const frame = useRef<HTMLElement>(null);
   const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
-  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
+  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
   return (
     <li className={styles.shelf}>
       <div className={styles.first}>
         <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(eggs.length)}개`}</b><span>{bytes(sumOf(eggs))}</span></p></div>
-        {more > 0 && <div className={styles.end}><ShelfTurn open={open} onTurn={() => onOpen(rowId)} /><small aria-hidden={open}>{`+${n(more)}개`}</small></div>}
+        {more > 0 && <div className={styles.end}><Arrow open={open} name={nameOf(job)} onTurn={() => onOpen(rowId)} /><small aria-hidden={open}>{`+${n(more)}개`}</small></div>}
         {board(eggs.slice(0, line))}
       </div>
       <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
       {selected && <div className={shell.eggs} style={{ display: "contents" }}>
         <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
-          <TimelineDetails stored={rowId !== job.id} egg={selected} count={all.length} onDeleted={() => { onPick(null); onGone(); }} />
+          <TimelineDetails stored={rowId !== job.id} egg={selected} count={all.length} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
         </Bubble>
       </div>}
     </li>
@@ -213,7 +221,7 @@ function byStore(rows: TimelineRow[], selected: (spot: Spot, job: JobView) => bo
       if (!local.has(key)) local.set(key, []);
       local.get(key)!.push({
         ...egg, id: JSON.stringify([key, egg.id, spot.id, file.name]), spots: [spot],
-        name: file.name, size: file.bytes, drill: file.drill, kinds: spot.kind ? [spot.kind] : egg.kinds,
+        name: file.name, size: file.bytes, drill: file.drill, shapes: [spot.form.shape],
         // The shared bubble's file actions operate across all primary destinations.
         main: !spot.copy && !shelf.job.more?.length ? egg.main : undefined,
       });
@@ -229,6 +237,7 @@ function byStore(rows: TimelineRow[], selected: (spot: Spot, job: JobView) => bo
 export default function Files({ management, tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again, checked } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
+  const [carried, setCarried] = useState<{ egg: Egg; way: Way | ""; to?: string } | null>(null); // is being copied or moved
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
   useEffect(() => {
     if (filtering) return;
@@ -263,6 +272,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const results = rows.flatMap((row) => row.eggs);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
+  const carry = useCallback((egg: Egg, way: Way) => { setPicked(""); setCarried({ egg, way }); }, []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const depots = useContext(Depots);
   const stores = view === "stores" ? byStore(rows, (spot, job) => !place || placeOf(job, spot) === place) : undefined;
@@ -279,6 +289,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
     setPicked("");
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
+  const looksLike = new Set(visible.flatMap(({ eggs }) => eggs.flatMap((egg) => egg.shapes))), seen = SHAPES.filter(([shape]) => looksLike.has(shape)); // what the colours mean, only of those that are there
   // Copying all files still uses the entire backup card, regardless of the active filters.
   const live = new Map(jobs.map((job) => [job.id, job]));
   const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
@@ -290,26 +301,50 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const timeline = (group: TimelineRow[], pc?: string) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
       <Row key={id} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
-        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(id)} onOpen={turn} onPick={pick} onGone={again} />
+        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(id)} onOpen={turn} onPick={pick} onGone={again} onCarry={carry} />
     ))}</ul>
   );
-  const storeView = () => <div className={styles.stack}>
+  // Only from store to store, on the same PC.
+  const wall = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
+  const eggOf = (id: string) => visible.flatMap((row) => row.eggs).find((egg) => egg.id === id);
+  const refuses = (egg: Egg, id: string) => {
+    const to = registered.find((one) => one.id === id), [spot] = egg.spots;
+    return !to || to.store.id === spot.file.depot ? "지금 있는 저장소" : !isCopy(to.store) ? "백업 저장소에는 놓을 수 없음" : to.pc.id !== spot.pc ? "다른 PC의 저장소에는 놓을 수 없음" : to.group ? "" : "조회 불가";
+  };
+  const drag = useDrag(wall, ghost, view === "stores" && may("edit"), (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store) => {
+    const egg = eggOf(id);
+    if (egg && !refuses(egg, store)) { setPicked(""); setCarried({ egg, way: "", to: registered.find((one) => one.id === store)!.store.id }); }
+  });
+  const dragged = drag ? eggOf(drag.id) : undefined, takers = dragged ? registered.filter(({ id }) => !refuses(dragged, id)) : [];
+  const dropOf = (id: string) => (!dragged || !drag ? undefined : refuses(dragged, id) ? "no" : drag.over === id ? "over" : "yes");
+  const storeView = () => <div className={styles.stack} ref={wall}>
     {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} · 조회 불가</p>)}
     {[false, true].map((copy) => {
-      const group = registered.filter(({ store }) => isCopy(store) === copy);
+      const group = registered.filter(({ store }) => isCopy(store) === copy), sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
       return <section key={String(copy)} className={styles.stores}>
-        <h3>{copy ? "복사 저장소" : "백업 저장소"}</h3>
+        <h3><Sign of={copy ? "copy" : "disk"} />{copy ? "복사 저장소" : "백업 저장소"}{group.length > 0 && <small>{`${n(group.length)}곳 · 백업 파일 ${n(sum)}개`}</small>}</h3>
         {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
         {group.map(({ id, pc, store, group: cards }) => {
-          const same = group.filter((item) => item.store.title === store.title);
-          const suffix = same.length < 2 ? "" : same.filter((item) => item.pc.name === pc.name).length > 1 ? pc.id || "이 PC" : pc.name || "이 PC";
-          return <section key={id}>
-            <h4><span>{store.title}{suffix && " · " + suffix}</span><b>{cards ? `${n(cards.reduce((sum, row) => sum + row.eggs.length, 0))}개` : "조회 불가"}</b></h4>
-            {!!cards?.length && timeline(cards, pc.name || "이 PC")}
+          const eggs = cards?.flatMap((row) => row.eggs) ?? [], { room } = store;
+          return <section key={id} className={styles.store} data-store={id} data-drop={dropOf(id)} aria-label={[store.title, several && pc.name].filter(Boolean).join(" · ")}>
+            <header>
+              <Mark drive={store.drive} size={24} />
+              <div><h4>{store.title}{several && <i><Sign of="pc" />{pc.name || "이 PC"}</i>}</h4>{(!store.drive || kindOf(store) !== store.title) && <p title={whereIs(store)}>{store.drive ? kindOf(store) : whereIs(store)}</p>}</div>
+              <dl>
+                <div><dt>백업 파일</dt><dd>{cards ? `${n(eggs.length)}개` : "조회 불가"}</dd></div>
+                <div><dt>용량</dt><dd>{cards ? bytes(sumOf(eggs)) : NONE}</dd></div>
+                <div><dt>남은 용량</dt><dd>{room?.total ? bytes(room.free!) : NONE}</dd></div>
+              </dl>
+            </header>
+            {cards?.length ? timeline(cards, "") : <div className={styles.bare} aria-hidden="true"><div className={styles.board} /></div>}
           </section>;
         })}
       </section>;
     })}
+    {dragged && drag && createPortal(<>
+      <div ref={ghost} className={styles.ghost}><OneEgg egg={dragged} wide={52} big />{drag.over && refuses(dragged, drag.over) && <span>{refuses(dragged, drag.over)}</span>}</div>
+      <div className={styles.dock} data-dock="yes"><b>복사 저장소</b>{takers.length ? takers.map(({ id, store }) => <span key={id} data-store={id} data-drop={drag.over === id ? "over" : "yes"}><Mark drive={store.drive} size={18} />{store.title}</span>) : <small>놓을 수 있는 저장소 없음</small>}</div>
+    </>, document.body)}
   </div>;
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
@@ -326,7 +361,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
       )}
       <Fold open={summary} lazy>
         <section className={styles.sums} aria-labelledby="files-summary">
-          <svg viewBox="-22 -20 44 34" width="92" height="71" aria-hidden="true">{[[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]].map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.72)`}><Shell kinds={[(["dump", "folder", "zip"] as const)[i]]} /></g>)}</svg>
+          <svg viewBox="-22 -20 44 34" width="92" height="71" aria-hidden="true">{[[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]].map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.72)`}><Shell of={[(["split", "folder", "whole"] as const)[i]]} /></g>)}</svg>
           <div>
             <h3 id="files-summary">전체 요약</h3>
             <p><small>백업 파일 총</small><b>{loaded ? `${n(files.length)}개` : NONE}</b>{loaded && <span>· {measuring ? "용량 재는 중" : bytes(sumOf(files))}</span>}</p>
@@ -350,6 +385,10 @@ export default function Files({ management, tools, summary, filtering, filterPan
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {view !== "stores" && loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
+      {seen.length > 0 && <div className={styles.legend}>
+        <ul aria-label="알 색">{seen.map(([shape, name]) => <li key={shape}><Tiny of={shape} />{name}</li>)}</ul>
+        {view === "stores" && may("edit") && registered.some(({ store }) => isCopy(store)) && <p className={styles.hint}><Sign of="copy" />알 끌기: 복사, 이동</p>}
+      </div>}
       {view === "stores" ? storeView() : view === "files" ? (
         <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
       ) : byPc ? list.map((pc) => {
@@ -359,6 +398,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
           {timeline(group)}
         </section>;
       }) : rows.length > 0 && timeline(rows)}
+      {carried && <Carry {...carried} live={live.get(carried.egg.job.id)} pc={pcOf?.(carried.egg.job)} onDone={again} onClose={() => setCarried(null)} />}
     </section>
   );
 }

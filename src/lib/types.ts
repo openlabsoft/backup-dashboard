@@ -165,11 +165,12 @@ export type StoreView = Store & { title: string; has?: string[] }; // has: which
 // How the last trial went: every step was looked at without saving anything.
 export type Trial = { ok: boolean; at: string; message: string; step?: StepId; skipped?: StepId[] }; // step: where it failed
 
+// parts: in how many files it was sent to each place, when it was split.
 // split: one compressed file in parts; dump: made by the server itself; sync: a single one that follows the original. See file-kind.ts.
 export type FileKind = "zip" | "split" | "dump" | "folder" | "sync";
 
 // One finished backup, for the log on the card.
-export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number; names?: Record<string, string>; kinds?: Record<string, FileKind>; gone?: boolean }; // names: what it is called at each of several places; kinds: what kind of file it is at each place, none in an older entry; gone: its files were deleted by hand; at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
+export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number; names?: Record<string, string>; kinds?: Record<string, FileKind>; parts?: Record<string, number>; gone?: boolean }; // names: what it is called at each of several places; kinds: what kind of file it is at each place, none in an older entry; gone: its files were deleted by hand; at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
 
 // One thing that happened, for the line of recent activity: what was done on the page, and how a backup ended.
 export type Act = { id: string; job: string; name: string; text: string; tone: "did" | "ok" | "failed" | "off"; by?: string; at: string }; // job: empty for the program itself; by: the member who did it, or empty when the program did it by itself. None from an older version

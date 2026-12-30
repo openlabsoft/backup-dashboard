@@ -2,6 +2,8 @@ import type { Depot, Drive, In, Job, Store } from "./types";
 
 // A backup can go to several places. The first one is in the job itself, the others are in `more`. Nothing here may need Node.
 export const FIRST_PLACE = "first";
+// What the activity says when kept files were copied or moved by hand. The time of it tells which files in a copy store were there then.
+export const isCopied = (text: string) => /^백업 파일 (복사|이동) /.test(text);
 export const STORE_PLACE = "store "; // before the id of a copy store, where something lies in one
 export type Place = { id: string; dest: string; drive?: Drive; depot?: In };
 type Placed = Pick<Job, "dest" | "drive" | "depot" | "more"> & Partial<Pick<Job, "called">>;

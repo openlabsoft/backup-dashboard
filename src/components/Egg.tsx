@@ -1,4 +1,4 @@
-import type { FileKind } from "@/lib/types";
+import { filesIn, type Form, type Shape, wordOf } from "@/lib/file-kind";
 import styles from "./Eggs.module.css";
 import Mark from "./Mark";
 
@@ -6,12 +6,12 @@ import Mark from "./Mark";
 const MARKS = 3; // places in an egg, before the rest are only counted
 export const EGG = "M0-17C9-17 13-3.5 13 4A13 12.5 0 0 1-13 4C-13-3.5-9-17 0-17Z";
 
-// The shell, in the colour of the kind of file. Of two kinds when the same backup is kept in two ways: then half of it in each. `old`: pale.
-export function Shell({ kinds = ["zip"], old }: { kinds?: FileKind[]; old?: boolean }) {
-  const [one, two] = new Set(kinds);
+// The shell. Its colour says what the file is and nothing else: whole, in parts or a folder. Of two kinds when the same backup lies in two ways at its places: then half of it in each.
+export function Shell({ of = ["whole"] }: { of?: Shape[] }) {
+  const [one, two] = new Set(of);
   return (
     <>
-      <g className={styles.paint} data-old={old || undefined}>
+      <g className={styles.paint}>
         <path className={styles.shell} data-egg={one} data-rim={two ? undefined : true} d={EGG} />
         {two && <path className={styles.half} data-egg={two} d="M12.2-2.2C12.75 0 13 2.2 13 4A13 12.5 0 0 1-11.3 9.9Z" />}
         {two && <path className={styles.rim} data-egg={one} data-rim d={EGG} />}
@@ -32,7 +32,15 @@ export const Broken = () => (
 );
 
 // Small ones, for the words that say what a colour or a shape means.
-export const Tiny = ({ kind, old, broken }: { kind?: FileKind; old?: boolean; broken?: boolean }) => <svg className={styles.tiny} viewBox="-15 -21.5 31 39.5" width="15" height="19" aria-hidden="true">{broken ? <Broken /> : <Shell kinds={[kind ?? "zip"]} old={old} />}</svg>;
+export const Tiny = ({ of, broken }: { of?: Shape; broken?: boolean }) => <svg className={styles.tiny} viewBox="-15 -21.5 31 39.5" width="15" height="19" aria-hidden="true">{broken ? <Broken /> : <Shell of={[of ?? "whole"]} />}</svg>;
+
+// What kind of file it is, in words, with the egg of its colour. Told for each place only where they differ.
+export type Lies = { id: string; title: string; form: Form };
+export function Kinds({ lies, big }: { lies: Lies[]; big?: boolean }) {
+  const same = new Set(lies.map(({ form }) => wordOf(form))).size < 2;
+  return <>{(same ? lies.slice(0, 1) : lies).map(({ id, title, form }) => <span key={id} className={styles.kind} data-big={big || undefined}><Tiny of={form.shape} />{wordOf(form)}{!same && <small>{title}</small>}</span>)}</>;
+}
+export const calledIn = (name: string, lies: Lies[]) => (new Set(lies.map(({ form }) => filesIn(name, form))).size === 1 ? filesIn(name, lies[0].form) : name);
 
 // The marks of the places that have it, together in the middle of the egg.
 export function Marks({ places }: { places: { id: string; drive?: React.ComponentProps<typeof Mark>["drive"] }[] }) {

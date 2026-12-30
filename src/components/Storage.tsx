@@ -66,8 +66,8 @@ export function PlaceFields({ job, place, lender, method, connection: known, roo
       <div className={styles.pair} hidden={!!only || (!drive && !kind)}>
         <label>올리는 방법
           <select name="upload" value={chosen} disabled={!!only} onChange={(e) => setChosen(e.target.value)}>
-            <option value="whole">ZIP 파일 하나</option>
-            <option value="split">ZIP 파일 분할</option>
+            <option value="whole">통 zip</option>
+            <option value="split">분할 zip</option>
           </select>
         </label>
         <Dim off={!split}><label>{`압축 파일 하나당 최대 용량 (GB, 1~${MOST.splitGb})`}<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>

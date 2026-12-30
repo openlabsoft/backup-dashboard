@@ -1,7 +1,7 @@
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
-import { kindAt } from "@/lib/file-kind";
+import { type Form, formAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
@@ -11,7 +11,7 @@ import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import Copies from "./Copies";
-import { Marks, Shell } from "./Egg";
+import { calledIn, Kinds, Marks, Shell } from "./Egg";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf, to } from "./me";
 import Popup from "./Popup";
@@ -54,12 +54,12 @@ function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEn
 // Said by the line of a place: the popup with all of them opens, at that place.
 const SHOW = "backup-eggs";
 const GROUP = [[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]]; // where each egg of the picture lies, and how it leans; the last one is in front
-function Nest({ job, id }: { job: JobView; id: string }) {
-  const text = `${titleOf(job, id)} 백업 파일 보기`;
+function Nest({ job, id, last }: { job: JobView; id: string; last?: LogEntry }) {
+  const text = `${titleOf(job, id)} 백업 파일 보기`, place = placesOf(job).find((p) => p.id === id), shape = last && place && formAt(job, last, place).shape;
   return (
     <button type="button" className={styles.nest} aria-haspopup="dialog" aria-label={text} title={text} onClick={() => window.dispatchEvent(new CustomEvent(SHOW, { detail: { job: job.id, id } }))}>
       <svg viewBox="-20 -13.5 40 27" width="37" height="25" aria-hidden="true">
-        {GROUP.map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.68)`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><Shell /></g></g>)}
+        {GROUP.map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.68)`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><Shell of={shape && [shape]} /></g></g>)}
       </svg>
     </button>
   );
@@ -69,22 +69,24 @@ function Nest({ job, id }: { job: JobView; id: string }) {
 export function Kept({ job, id }: { job: JobView; id: string }) {
   const [log] = useLog(job, false);
   const all = keptAt(job, log, id);
-  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} />}</>}</p>;
+  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} last={made(job, log, id)[0]} />}</>}</p>;
 }
 
 // The list and file timelines share the same details and permission checks.
 // Only a name verified by the backup log can be used for a download or deletion.
 type EggDetailsProps = {
   allowDelete?: boolean;
+  more?: React.ReactNode; // buttons below the others: two that belong together
   job: JobView; i: number; count: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
-  spots: { id: string; title: string; word: string; web: string; dest: string; at: string }[];
+  spots: { id: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string) => void;
 };
-export function EggDetails({ allowDelete = true, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+export function EggDetails({ allowDelete = true, more, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const file = !!name?.endsWith(".zip");
+  const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
@@ -112,11 +114,11 @@ export function EggDetails({ allowDelete = true, job, i, count, many, drive, spo
   };
   return (
     <div className={styles.told}>
-      <header><Mark drive={drive} size={18} /><b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
+      <header data-shape={lies[0]?.form.shape}>{lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}<b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
       {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있음. 만든 날짜 기록은 없음</p>}
       <dl>
-        {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd>{s.word}</dd></Fragment>)}
-        {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{name}</dd></>}
+        {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd className={styles.at}><Mark drive={s.drive ?? (many ? undefined : drive)} size={15} />{s.word}</dd></Fragment>)}
+        {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{calledIn(name, lies)}</dd></>}
         {size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(size)}</dd></>}
         {durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(durationMs)}</dd></>}
       </dl>
@@ -132,6 +134,7 @@ export function EggDetails({ allowDelete = true, job, i, count, many, drive, spo
         {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
         {main && may("admin") && <button type="button" onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
         {allowDelete && main && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
+        {more}
         {said && <span>{said}</span>}
       </footer>
     </div>
@@ -173,7 +176,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const kept = places.map(({ id }) => keptAt(job, log, id));
   const total = sumText({ sum: kept.reduce((n, one) => n + one.sum, 0), exact: kept.every((one) => one.exact) });
   const having = (e?: LogEntry, at = "") => (many && !sync && (e || at) ? places.filter(({ id }) => (e ? calledAt(e, id) : id === at)) : places);
-  const kindsOf = (e?: LogEntry, at = "") => (e ? (at ? places.filter(({ id }) => id === at) : having(e)).map((place) => kindAt(job, e, place)) : places.slice(0, 1).map((place) => kindAt(job, { message: "" }, place)));
+  const shapesOf = (e: LogEntry, at = "") => (at ? places.filter(({ id }) => id === at) : having(e)).map((place) => formAt(job, e, place).shape);
   const isPicked = (i: number, at: string) => picked?.i === i && picked.at === at;
   const press = (i: number, at: string) => { pick(isPicked(i, at) ? null : { i, at }); };
   const wordOf = ({ dest, drive }: Place) => (drive ? cloudName(drive) : dest);
@@ -184,7 +187,7 @@ export default function Eggs({ job }: { job: JobView }) {
     const spots = having(one, at).map((place) => {
       const called = one && !sync ? calledAt(one, place.id) : undefined, { dest, drive } = place;
       const web = drive?.folder.startsWith("https://") ? drive.folder : "";
-      return { id: place.id, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
+      return { id: place.id, ...(one && { form: formAt(job, one, place) }), drive, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
     });
     return (
       <EggDetails job={job} i={i} count={count} many={many} spots={spots}
@@ -204,7 +207,7 @@ export default function Eggs({ job }: { job: JobView }) {
         onClick={() => press(i, at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i, at); } }}>
         {/* A new key for a new backup: it is laid again. */}
         <g key={ones[i]?.at ?? "egg"} className={styles.egg} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
-          <Shell kinds={kindsOf(ones[i], at)} />
+          <Shell of={ones[i] ? shapesOf(ones[i], at) : undefined} />
           <Marks places={at ? places.filter(({ id }) => id === at) : having(ones[i])} />
           {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
         </g>

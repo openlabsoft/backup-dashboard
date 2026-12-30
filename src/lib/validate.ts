@@ -392,7 +392,7 @@ export function checkPlace(job: Job, id: string, wanted: unknown, others: Job[])
 }
 
 // The copy stores of a backup, as they are entered. One without a folder is left out. What is wrong is told at once and nothing is saved: a copy store must never keep a backup from running.
-function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "dest" | "more" | "tempDir">, others: Job[], { depots, gone = [], job: self }: Choice, old: Store[] = []): Store[] {
+export function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "dest" | "more" | "tempDir">, others: Job[], { depots, gone = [], job: self }: Pick<Choice, "depots" | "gone" | "job">, old: Store[] = []): Store[] {
   if (!Array.isArray(sent)) throw new Error("복사 저장소 목록 필요");
   const of = (j: Pick<Job, "source" | "also" | "dest" | "more">) => [j.source, ...(j.also ?? []), j.dest, ...(j.more ?? []).map((p) => p.dest)];
   const all = (sent as Record<string, unknown>[]).filter((one) => (one?.share === "yes" ? text(one.depot) : text(one?.dest))).map((one): Store => {

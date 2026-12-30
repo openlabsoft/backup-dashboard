@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DisksView, KeptView, SpotView } from "@/lib/disks";
-import { kindAt } from "@/lib/file-kind";
-import { type Place, placesOf } from "@/lib/places";
+import { type Form, formAt, type Shape } from "@/lib/file-kind";
+import { placesOf } from "@/lib/places";
 import { cloudName, fileOf } from "@/lib/steps";
-import type { Drive, FileKind, JobView, LogEntry, PcView } from "@/lib/types";
+import type { Drive, JobView, LogEntry, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import { at } from "./me";
 
 // The backup files of every card, put together from what is really there (see lib/disks.ts) with the log used only to describe files found in storage.
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const DAY = 24 * 60 * 60 * 1000;
-export const OLD = 30; // days, then an egg is pale
 
-export type Spot = { kind?: FileKind; pc: string; id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
-export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean };
+export type Spot = { form: Form; pc: string; id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
+export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; shapes: Shape[]; sync: boolean; spots: Spot[]; drill?: KeptView["drill"]; fresh: boolean };
 export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
 
@@ -103,10 +102,11 @@ function shelfAgain(job: JobView, view: DisksView, kept: KeptView[], log: LogEnt
 
 function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[]): Shelf {
   const now = Date.now(), card = view.cards.find((c) => c.id === job.id), places = placesOf(job);
+  const sync = card?.sync ?? job.method === "sync";
   const placeOf = (id: string) => places.find((p) => p.id === id);
-  const spotOf = (file: KeptView): Spot => {
+  const spotOf = (file: KeptView, entry?: LogEntry): Spot => {
     const place = placeOf(file.place), there = card?.places.find((p) => p.id === file.place), dir = there?.at ?? place?.dest ?? "";
-    return { pc: job.pc ?? "", id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, spot: view.spots.find((s) => s.id === file.spot)! };
+    return { pc: job.pc ?? "", id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, form: formAt(job, { ...(entry ?? {}), message: place && entry ? entry.message : file.name, ...(sync && !file.state && { kinds: { [file.place]: "sync" as const } }) }, place ?? { id: "" }, { parts: file.parts, copy: !place && !(sync && !file.state) }), spot: view.spots.find((s) => s.id === file.spot)! };
   };
   const order = (file: KeptView) => { const i = places.findIndex((p) => p.id === file.place); return i < 0 ? places.length : i; };
   // Which entry of the log made it: the first one that gave it that name. A later one can name it again when nothing had changed.
@@ -118,7 +118,6 @@ function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[
     for (const [id, name] of [...names, ...names.map(([, name]) => ["", name] as const), ...(main ? [["", main] as const] : [])]) if (!made.has(`${id} ${name}`)) made.set(`${id} ${name}`, older);
   }
   const groups = new Map<unknown, KeptView[]>();
-  const sync = card?.sync ?? job.method === "sync";
   for (const file of kept) {
     const by = sync && !file.state ? "sync" : made.get(`${placeOf(file.place) ? file.place : ""} ${file.name}`) ?? made.get(` ${file.name}`) ?? `${file.place} ${file.name}`;
     groups.set(by, [...(groups.get(by) ?? []), file]);
@@ -127,13 +126,12 @@ function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[
     const entry = typeof by === "string" ? undefined : by as LogEntry, alike = by === "sync";
     // Of a synced one there can be two folders at a place: itself, and what was deleted from the original.
     const own = alike ? [...Map.groupBy(files, (f) => f.place).values()].map((all): KeptView => ({ ...all[0], bytes: all.some((f) => f.bytes === null) ? null : all.reduce((n, f) => n + f.bytes!, 0) })) : files;
-    const spots = own.toSorted((a, b) => order(a) - order(b)).map(spotOf), [first] = spots;
-    for (const spot of spots) if (!alike) spot.kind = kindAt(job, entry ?? { message: spot.file.name }, placeOf(spot.id) ?? { id: "" });
-    const from: Pick<Place, "id" | "drive">[] = spots.flatMap((s) => placeOf(s.id) ?? []);
-    const at = alike ? job.lastSuccess ?? undefined : entry?.at ?? first.file.at, kinds: FileKind[] = alike ? ["sync"] : (from.length ? from : [{ id: "" }]).map((p) => kindAt(job, entry ?? { message: first.file.name }, p));
+    const spots = own.toSorted((a, b) => order(a) - order(b)).map((file) => spotOf(file, entry)), [first] = spots;
+    const originals = spots.some((s) => !s.copy) ? spots.filter((s) => !s.copy) : spots;
+    const at = alike ? job.lastSuccess ?? undefined : entry?.at ?? first.file.at;
     return {
-      id: `${job.id} ${entry?.at ?? `${first.id} ${first.file.name}`}`, job, nth: 0, at, durationMs: entry?.durationMs, name: first.file.name, main: entry && fileOf(entry.message), size: entry?.size ?? first.file.bytes, kinds: [...new Set(kinds)], spots,
-      drill: spots.map((s) => s.file.drill).find(Boolean), old: !!at && !alike && now - Date.parse(at) > OLD * DAY, fresh: false,
+      id: `${job.id} ${entry?.at ?? `${first.id} ${first.file.name}`}`, job, nth: 0, at, durationMs: entry?.durationMs, name: first.file.name, main: entry && fileOf(entry.message), size: entry?.size ?? first.file.bytes, shapes: [...new Set(originals.map((s) => s.form.shape))], sync: alike, spots,
+      drill: spots.map((s) => s.file.drill).find(Boolean), fresh: false,
     };
   }).sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1));
   eggs.forEach((egg, i) => { egg.nth = i + 1; });

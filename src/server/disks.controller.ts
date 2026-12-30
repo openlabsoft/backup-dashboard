@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query } from "@nestjs/common";
-import { drop, retention, taskView, view } from "../lib/disks";
+import { carry, drop, retention, taskView, view } from "../lib/disks";
 import { read } from "../lib/store";
+import { wordsOf } from "./words-of";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -27,6 +28,14 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   @HttpCode(200)
   drop(@Body() body: Record<string, unknown> = {}) {
     return drop(String(body.id ?? ""), String(body.place ?? ""), String(body.name ?? ""), body.every === true);
+  }
+
+  // Copies one backup file to a copy store and then deletes the original. Copying alone takes less, see jobs.controller.ts.
+  @Post("move")
+  @HttpCode(200)
+  async move(@Body() body: Record<string, unknown> = {}) {
+    await carry(String(body.id ?? ""), wordsOf(body), true);
+    return { ok: true };
   }
 
   @Post("retention/preview")

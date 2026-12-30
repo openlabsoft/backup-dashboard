@@ -24,7 +24,7 @@ export const isGone = ({ at, ms = 0, kinds }: Pick<Rec, "at" | "ms" | "kinds">, 
 
 const PATTERNS: [RegExp, Kind[]][] = [
   [/^저장 위치 변경 /, ["move"]],
-  [/^백업 파일 복사 /, ["copy"]],
+  [/^백업 파일 (복사|이동) /, ["copy"]],
   [/ PC 연결( 끊음)?$|^본부 PC(에 연결|와 연결 끊음) \(/, ["pc"]],
   [/^새로 추가$/, ["job"]],
   [/^삭제해서 휴지통으로 이동$/, ["job", "trash"]],
