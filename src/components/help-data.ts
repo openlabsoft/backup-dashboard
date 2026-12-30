@@ -14,20 +14,7 @@ const restore = {
   ],
 };
 
-type Illustration = [kind: "tab" | "copy" | "field" | "paste" | "button" | "pc", text: string];
-export type Walkthrough = { intro: string; steps: { title: string; picture: Illustration[] }[] };
-
-const hub = "모아서 볼 PC (본부)";
-const computers: Walkthrough = {
-  intro: "다른 PC와 연결해서 그 PC의 백업까지 이 화면에서 보고 관리하는 기능",
-  steps: [
-    { title: hub, picture: [["tab", "PC 연결"], ["copy", "연결 정보 복사"]] },
-    { title: "연결할 PC (일꾼)", picture: [["tab", "PC 연결"], ["field", "본부 연결 정보"], ["paste", "붙여 넣기"], ["button", "연결"]] },
-    { title: hub, picture: [["pc", "내 PC"], ["pc", "회사 PC"], ["pc", "서버 PC"]] },
-  ],
-};
-
-type Topic = { walkthrough?: Walkthrough; icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
+type Topic = { intro?: string; icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
@@ -76,7 +63,10 @@ export const HELP: Topic[] = [
     ["remove", "기록 삭제", "복구 불가 (백업 파일과 다른 화면의 백업 및 복원 테스트 집계 유지)"],
   ] },
   { icon: "restore", title: "복원 방법", items: [], restore },
-  { icon: "pc", title: "여러 PC", items: [], walkthrough: computers },
+  { icon: "pc", title: "여러 PC", intro: "다른 PC와 연결해서 그 PC의 백업까지 이 화면에서 보고 관리하는 기능", items: [
+    ["pc", "본부", "연결된 PC들을 모아서 보고 관리하는 PC"],
+    ["link", "일꾼", "본부에 연결되어 관리받는 PC"],
+  ] },
   { icon: "bell", title: "알림과 로그인", items: [
     ["bell", "알림", "대시보드 설정 → 알림 → 메일, 슬랙 등으로 백업 결과 수신"],
     ["tell", "텔레그램 알림", "대화방 번호가 비면 저장할 때 봇에 마지막으로 메시지를 보낸 대화방 자동 선택"],
