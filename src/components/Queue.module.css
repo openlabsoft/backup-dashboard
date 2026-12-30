@@ -6,13 +6,12 @@
 .band h2 { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
 .band p { flex: 1; min-width: 0; padding-inline-start: 12px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 40%, var(--solid)); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band p b { color: var(--accent-strong); font-weight: 700; }
-.queue .band .more { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
-.queue .band .size { margin-inline-start: auto; padding: 6px 13px; background: var(--solid); font-size: 0.82rem; }
+.queue .band :is(.more, .size) { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
 .all { margin-inline-start: auto; }
-.queue .band .all .size { display: inline-flex; align-items: center; gap: 6px; }
+.queue .band .all .size { padding-inline: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .all .size svg { width: 13px; height: 13px; }
 .queue .band .all + .more { margin-inline-start: 0; }
-.queue .band .more:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.queue .band :is(.more, .size):hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 /* Where the buttons need a line of their own, the arrow stays at the end of the first one. */
 @media (max-width: 520px) {
   .band > [data-arrow] { order: 1; margin-inline-start: auto; }
