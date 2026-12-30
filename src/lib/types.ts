@@ -31,6 +31,7 @@ export type Drive = {
   refreshToken?: string; // the connection to Google; kept on this PC, never sent to the page
   scope?: string; // what the connection may do; an older, narrower one does not count
   expired?: boolean; // Google no longer accepts it
+  joined?: string; // when it was connected last
   ends?: string; // when Google will end the connection by itself: an app that is still being tested gets seven days
   connection?: "none" | "ok" | "expired"; // only in what the page gets
 };

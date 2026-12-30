@@ -27,9 +27,11 @@ export type Begin = { current: (() => Promise<string>) | null }; // connects, fo
 export function Connect({ job, place = FIRST_PLACE, saved, lent, connection, beginRef }: Props & { beginRef: Begin }) {
   const keep = useContext(Keep), live = useContext(Live);
   const near = useRef<HTMLDivElement>(null);
-  const [said, setSaid] = useState({ text: "", at: connection });
-  const setNote = (text: string) => { setSaid({ text, at: connection }); return text; };
-  const note = said.at === connection ? said.text : ""; // out of date once the connection changes
+  // Out of date once it is connected, also when it was so before and is connected again.
+  const stands = `${connection ?? "none"} ${saved?.joined ?? ""}`;
+  const [said, setSaid] = useState({ text: "", at: stands });
+  const setNote = (text: string) => { setSaid({ text, at: stands }); return text; };
+  const note = said.at === stands ? said.text : "";
 
   async function connect() {
     const value = (name: string) => beside(near.current!, name).value.trim();

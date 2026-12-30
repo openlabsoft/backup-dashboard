@@ -526,8 +526,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .ways [data-on="false"] { visibility: hidden; }
 /* What is chosen from a list looks different from what is typed: tinted, with an arrow of its own. */
 .main .form select, .choose { padding-inline-end: 38px; appearance: none; border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--field)); background: linear-gradient(45deg, transparent 50%, var(--accent-strong) 50%) calc(100% - 20px) 55% / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--accent-strong) 50%) calc(100% - 14px) 55% / 6px 6px no-repeat, color-mix(in srgb, var(--accent) 17%, var(--solid)); color: var(--accent-strong); font-weight: 700; cursor: pointer; }
+.main .form select { background-color: var(--panel); } /* as the fields to type in: its border and arrow tell it from those */
 [dir="rtl"] :is(.main .form select, .choose) { background-position: 14px 55%, 20px 55%, 0 0; }
-.main .form select:hover:enabled { background-color: color-mix(in srgb, var(--accent) 26%, var(--solid)); }
+.main .form select:hover:enabled { background-color: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
 .main .form select option { background: var(--solid); color: var(--ink); font-weight: 500; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
 .either { display: grid; }

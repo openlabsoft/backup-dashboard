@@ -114,7 +114,7 @@ function driveFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old:
   // The connection stays as long as the client stays.
   const same = old?.clientId === clientId && old.refreshToken;
   const from = same ? old : lender?.clientSecret === clientSecret ? lender : undefined;
-  const kept = { clientId, clientSecret, ...(from?.refreshToken && { refreshToken: from.refreshToken, scope: from.scope, expired: from.expired, ...(from.ends && { ends: from.ends }) }) };
+  const kept = { clientId, clientSecret, ...(from?.refreshToken && { refreshToken: from.refreshToken, scope: from.scope, expired: from.expired, ...(from.joined && { joined: from.joined }), ...(from.ends && { ends: from.ends }) }) };
   const folder = text(b.driveFolder);
   if (!folder) gaps.found = true;
   else gaps.ask(() => driveFolderId(folder), undefined);

@@ -26,7 +26,7 @@ const whereOf = ({ dest, drive }: Pick<Depot, "dest" | "drive">) => (drive ? [dr
 const trashed = (d: Data) => (d.trash ?? []).map((t) => t.job);
 
 // Without what has to stay on this PC. Also of a place of a backup.
-export const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, connection: connection(drive) });
+export const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, joined: drive.joined, connection: connection(drive) });
 
 export const depotViews = ({ depots = [], jobs }: Data): DepotView[] => depots.map((depot) => ({
   id: depot.id, name: depot.name, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive) }), title: titled(depots, depot), lacks: lacking(depot),
@@ -57,8 +57,8 @@ function free(uses: Use[]) {
   }
 }
 
-// Saved as it was entered. While no backup uses it, it can have blanks. `failed`: backups that could not go along, which keep the old place for themselves alone.
-export async function saveDepot(id: string, body: Record<string, unknown>): Promise<{ wrong?: string[]; failed?: string[] }> {
+// Saved as it was entered. While no backup uses it, it can have blanks. `lacks`: what is still to be done then. `failed`: backups that could not go along, which keep the old place for themselves alone.
+export async function saveDepot(id: string, body: Record<string, unknown>): Promise<{ wrong?: string[]; failed?: string[]; lacks?: string }> {
   if (!/^[a-z0-9-]{8,36}$/.test(id)) throw new Error("없는 공용 저장소");
   const d = await read(), old = d.depots?.find((one) => one.id === id), uses = usesOf(id, d.jobs);
   const { depot, wrong } = parseDepot(body, id, d.jobs, d.depots ?? [], old);
@@ -76,7 +76,7 @@ export async function saveDepot(id: string, body: Record<string, unknown>): Prom
     for (const { job, place, sub } of usesOf(id, [...d.jobs, ...trashed(d)])) if (place) putPlace(job, place, { ...inside(now, sub, filesOf(job), placeAt(job, place)!.drive?.folder), depot: placeAt(job, place)!.depot });
     if (at < 0 || JSON.stringify(old) !== JSON.stringify(now)) addAct(d, null, at < 0 ? `공용 저장소 등록 · ${titled(d.depots!, now)}` : `공용 저장소 변경 · ${titled(d.depots!, now)}`);
   });
-  return { ...(wrong.length && { wrong }) };
+  return { ...(wrong.length ? { wrong } : lacking(depot) && { lacks: lacking(depot) }) };
 }
 
 // Another folder for a store and for all that lie in it. Until a backup has arrived there it keeps the old place for itself alone: whatever breaks off, it goes on as before.

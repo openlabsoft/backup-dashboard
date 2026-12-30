@@ -4,7 +4,10 @@
 .pc[data-away] { opacity: 0.55; }
 .stack { display: grid; gap: 18px; }
 .all form { display: grid; grid-template-columns: minmax(0, 1fr); }
-.empty { min-height: 60px; color: var(--soft); line-height: 60px; text-align: center; }
+.rows { margin-top: -23px; } /* the first box brings the room above it, as every one does */
+.row { padding-top: 23px; }
+.line { height: 3px; margin: 23px 0 0; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 42%, var(--solid)); }
+.empty { padding-top: 23px; color: var(--soft); line-height: 60px; text-align: center; }
 .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0; }
 .name > svg { flex: none; }
 .name.name > button { width: auto; max-width: min(100%, 420px); }

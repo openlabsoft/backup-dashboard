@@ -101,11 +101,12 @@ export async function finishLogin(query: URLSearchParams) {
     const why = await about.text().catch(() => "");
     throw new Error(/accessNotConfigured|SERVICE_DISABLED/.test(why) ? "구글 프로젝트에서 Google Drive API가 꺼져 있음. 켠 뒤 다시 연결 필요" : `구글 드라이브를 열 수 없음. (${about.status})`);
   }
+  const joined = new Date().toISOString();
   await update((d) => {
     const drive = find(d), { clientSecret } = drive;
     // Others that used the same connection, or have the same client and none yet, use this one too.
-    for (const other of drivesIn(d)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
-    Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, ends: endOf(tokens) });
+    for (const other of drivesIn(d)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, joined, ends: endOf(tokens) });
+    Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, joined, ends: endOf(tokens) });
     const depot = depotOf(d.depots, login.jobId);
     addAct(d, depot ? { id: "", name: titled(d.depots!, depot) } : d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
   });

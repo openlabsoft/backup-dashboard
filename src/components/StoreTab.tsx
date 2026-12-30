@@ -1,10 +1,11 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DepotView, Job, JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
 import { Depots, join, Pc } from "./depots";
+import Fold from "./Fold";
 import Icon, { Sign } from "./Icon";
 import { Keep } from "./keep";
 import Label from "./Label";
@@ -12,13 +13,15 @@ import Mark from "./Mark";
 import { at, belongs, may, visit, visited } from "./me";
 import Meter from "./Meter";
 import State from "./Online";
-import { close, open, resize } from "./resize";
+import { resize } from "./resize";
+import { TIME } from "./slide";
 import { PlaceFields } from "./Storage";
 import look from "./StoreTab.module.css";
 import { travel } from "./travel";
 import { valuesIn } from "./values";
 
 const NONE = "\u00a0";
+const LONG = 14; // letters of a name in a button
 const HOW = [["move", "백업 파일 옮기기", "새 위치로 옮기고 원래 위치에서 삭제"], ["copy", "백업 파일 복사하기", "새 위치로 복사하고 원래 위치에도 유지"], ["leave", "백업 파일 안 옮기기", "새 위치에서 처음부터 시작"]] as const;
 type Way = (typeof HOW)[number][0];
 type Along = DepotView["uses"][number] & { to: string };
@@ -41,17 +44,17 @@ function One({ id, pc, depot, title, jobs, lender, onGone, onShow }: { id: strin
   const values = () => valuesIn(form.current!, form.current!.querySelector("[data-place]"));
   const rest = () => { const now = values(); before.current = { all: JSON.stringify(now), spot: spot(now) }; setState({ dirty: false, moved: false, dest: "" }); };
   useEffect(() => { const now = valuesIn(form.current!, form.current!.querySelector("[data-place]")); before.current = { all: JSON.stringify(now), spot: spot(now) }; }, []);
-  const look_ = () => { const now = values(), next = { dirty: JSON.stringify(now) !== before.current.all, moved: spot(now) !== before.current.spot, dest: now.storage === "folder" ? String(now.dest ?? "").trim() : "" }; if (JSON.stringify(next) !== JSON.stringify(state)) { if (next.moved !== state.moved && uses.length) resize(form.current!.querySelector<HTMLElement>("[data-more]")!, () => setState(next)); else setState(next); } };
+  const look_ = () => { setSaid((was) => (was && !was.good ? null : was)); const now = values(), next = { dirty: JSON.stringify(now) !== before.current.all, moved: spot(now) !== before.current.spot, dest: now.storage === "folder" ? String(now.dest ?? "").trim() : "" }; if (JSON.stringify(next) !== JSON.stringify(state)) { if (next.moved !== state.moved && uses.length) resize(form.current!.querySelector<HTMLElement>("[data-more]")!, () => setState(next)); else setState(next); } };
   const cloud = !!depot?.drive, moves = state.moved && uses.length > 0;
   const along: Along[] = uses.map((u) => ({ ...u, to: state.dest ? join(state.dest, u.at.split(/[\\/]/).pop()!, pc) : "" }));
 
   async function save() {
     const list = moves && !cloud ? along : [];
-    const { wrong, failed } = await ask<{ wrong?: string[]; failed?: string[] }>(at(pc, `/api/depots/${id}`), "PUT", { ...values(), ...(moves && { files: cloud ? "leave" : how }) });
+    const { wrong, failed, lacks } = await ask<{ wrong?: string[]; failed?: string[]; lacks?: string }>(at(pc, `/api/depots/${id}`), "PUT", { ...values(), ...(moves && { files: cloud ? "leave" : how }) });
     for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey]")) box.value = ""; // saved, and never shown again
     rest();
     if (how !== "leave") setGoing(list);
-    setSaid(wrong ? { text: wrong.join(". "), good: false } : failed ? { text: failed.join(". "), good: false } : { text: "저장 완료", good: true });
+    setSaid(wrong ? { text: wrong.join(". "), good: false } : failed ? { text: failed.join(". "), good: false } : { text: lacks ? `저장 완료. ${lacks}` : "저장 완료", good: true });
   }
   async function run(what: () => Promise<unknown>) {
     setBusy(true);
@@ -59,7 +62,7 @@ function One({ id, pc, depot, title, jobs, lender, onGone, onShow }: { id: strin
     await what().catch((e: Error) => setSaid({ text: e.message, good: false }));
     setBusy(false);
   }
-  const gone = async () => { setSure(false); if (depot) await ask(at(pc, `/api/depots/${id}`), "DELETE"); await close(form.current!.querySelector<HTMLElement>("[data-place]")!); onGone(); };
+  const gone = async () => { setSure(false); if (depot) await ask(at(pc, `/api/depots/${id}`), "DELETE"); else onGone(); }; // a saved one goes when the program says so
   const rows = going.length ? going : moves && !cloud ? along : [];
   const word = !depot ? "" : depot.lacks === "연결 필요" ? "연결 필요" : depot.lacks ? "설정 필요" : depot.drive && depot.drive.connection ? "연결됨" : "사용 가능";
 
@@ -88,25 +91,40 @@ function One({ id, pc, depot, title, jobs, lender, onGone, onShow }: { id: strin
               : <><div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name, about]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b>{about}</span></label>)}</div><p className={styles.soft}>백업 하나씩 차례로 진행. 실패한 백업은 원래 위치를 개별로 계속 사용</p></>)}
           </div>
         </fieldset>
-        {admin && <footer className={look.foot}><p className={said?.good ? styles.ok : styles.failed} role="status">{said?.text ?? NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} disabled={busy || (!!depot && !state.dirty)}>저장</button></footer>}
+        {admin && <footer className={look.foot}><p className={state.dirty && said?.good !== false ? styles.soft : said?.good ? styles.ok : styles.failed} role="status">{(said?.good === false && said.text) || (state.dirty ? "저장하지 않은 내용 있음" : said?.text) || NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} title={title} disabled={busy || (!!depot && !state.dirty)}>{`${title.length > LONG ? `${title.slice(0, LONG).trimEnd()}…` : title} 저장`}</button></footer>}
       </section>
     </form>
   );
 }
 
+// What stands in the list. gone: it is folding away; enter: it came while the list was there, so it unfolds.
+type Row = { id: string; depot?: DepotView; gone?: true; enter?: true };
+const merge = (rows: Row[], depots: DepotView[]): Row[] => [
+  ...rows.map((row): Row => { const depot = depots.find((d) => d.id === row.id); return depot && !row.gone ? { ...row, depot } : row.depot ? { ...row, gone: true } : row; }),
+  ...depots.filter((d) => !rows.some((row) => row.id === d.id)).map((depot): Row => ({ id: depot.id, depot, enter: true })),
+];
+
 // The stores of one PC, in the frame that the settings of a card have.
 function Group({ pc, several, jobs, onShow }: { pc: PcView; several: boolean; jobs: JobView[]; onShow: (job: JobView) => void }) {
-  const told = useContext(Depots)[pc.id], depots = told ?? [], mine = jobs.filter((j) => (j.pc ?? "") === pc.id);
-  const [fresh, setFresh] = useState<string[]>([]); // only on the page yet
+  const told = useContext(Depots)[pc.id], mine = jobs.filter((j) => (j.pc ?? "") === pc.id);
+  const [rows, setRows] = useState<Row[]>(() => (told ?? []).map((depot) => ({ id: depot.id, depot })));
+  const [last, setLast] = useState(told);
+  if (told !== last) { setLast(told); setRows(merge(rows, told ?? [])); }
   const all = useRef<HTMLDivElement>(null);
-  const known = depots.map((d) => d.id), ids = [...known, ...fresh.filter((id) => !known.includes(id))];
-  const lender = [...mine, ...depots].map((one) => one.drive).filter((d) => d?.hasSecret && !d.s3).sort((a, b) => Number(b!.connection === "ok") - Number(a!.connection === "ok"))[0];
+  const stay = rows.filter((row) => !row.gone), going = rows.length > stay.length;
+  // Out of the page once it has folded away: then it takes no room any more, so nothing moves.
+  useEffect(() => {
+    if (!going) return;
+    const timer = setTimeout(() => setRows((now) => now.filter((row) => !row.gone)), TIME * 2);
+    return () => clearTimeout(timer);
+  }, [going, rows]);
+  const lender = [...mine, ...(told ?? [])].map((one) => one.drive).filter((d) => d?.hasSecret && !d.s3).sort((a, b) => Number(b!.connection === "ok") - Number(a!.connection === "ok"))[0];
   function add() {
     const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8);
     belongs(`depot-${id}`, pc.id);
-    flushSync(() => setFresh([...fresh, id]));
+    flushSync(() => setRows([...rows, { id, enter: true }]));
     const box = all.current?.querySelector<HTMLElement>(`[data-place="${id}"]`);
-    if (box) { open(box); travel(box); }
+    if (box) travel(box);
   }
   const here = () => visit(pc.id);
   return (
@@ -116,9 +134,18 @@ function Group({ pc, several, jobs, onShow }: { pc: PcView; several: boolean; jo
           <div className={look.stack}>
             <header className={styles.cap}><Sign of={several ? "pc" : "folder"} /><h2>{several ? pc.name : "공용 저장소"}</h2><p>등록한 저장소는 모두 공용. 같은 PC의 모든 백업에서 선택 가능</p>{several && <State online={pc.online} />}</header>
             <div className={styles.group} data-storage data-box ref={all}>
-              <div className={styles.heading}><h3>저장소 설정</h3>{may("admin") && <button type="button" disabled={!told} onClick={add}><Sign of="add" />{`저장소 추가 (${ids.length}개)`}</button>}</div>
-              {ids.length === 0 && <p className={look.empty}>{told ? "등록된 공용 저장소 없음" : pc.online ? "이 PC의 프로그램 버전업 필요" : "\u00a0"}</p>}
-              {ids.map((id, i) => { const depot = depots.find((d) => d.id === id); return <One key={id} id={id} pc={pc.id} depot={depot} title={depot?.title ?? `저장소 ${i + 1}`} jobs={mine} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setFresh((now) => now.filter((one) => one !== id))} onShow={onShow} />; })}
+              <div className={styles.heading}><h3>저장소 설정</h3>{may("admin") && <button type="button" disabled={!told} onClick={add}><Sign of="add" />{`저장소 추가 (${stay.length}개)`}</button>}</div>
+              {/* The room between the boxes is inside of what folds, so that it goes with them. */}
+              <div className={look.rows}>
+                <Fold open={!stay.length}><p className={look.empty}>{told ? "등록된 공용 저장소 없음" : pc.online ? "이 PC의 프로그램 버전업 필요" : NONE}</p></Fold>
+                {rows.map(({ id, depot, gone, enter }) => (
+                  <Fragment key={id}>
+                    {/* A line between two of them. The one over the first box goes when that box has become the first. */}
+                    <Fold open={!gone && stay[0]?.id !== id} enter={enter}><hr className={look.line} /></Fold>
+                    <Fold open={!gone} enter={enter}><div className={look.row}><One id={id} pc={pc.id} depot={depot} title={depot?.title ?? `저장소 ${stay.findIndex((row) => row.id === id) + 1 || rows.length}`} jobs={mine} lender={lender !== depot?.drive ? lender : undefined} onGone={() => setRows((now) => now.map((row) => (row.id === id ? { ...row, gone: true } : row)))} onShow={onShow} /></div></Fold>
+                  </Fragment>
+                ))}
+              </div>
             </div>
           </div>
         </section>
