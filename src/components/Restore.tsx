@@ -67,8 +67,8 @@ const GUIDES: Record<string, Guide> = {
     url: "https://cassandra.apache.org/doc/latest/cassandra/managing/operating/backups.html",
   },
   docker: {
-    steps: ["백업 폴더에서 명령 프롬프트나 터미널 열기", "같은 이름의 컨테이너가 남아 있으면 이름 변경. 예: docker rename 이름 이름-old", "restore.txt에 있는 명령을 위에서부터 차례로 실행. #으로 시작하는 줄은 설명"],
-    note: "restore.txt에는 이 컨테이너에 맞는 이미지, 볼륨, 포트 명령이 모두 들어 있음. data로 시작하는 압축 파일은 볼륨 하나씩, container.json은 컨테이너의 모든 설정",
+    steps: ["백업 폴더에서 명령 프롬프트나 터미널 열기", "원래 컨테이너가 켜져 있고 같은 포트를 쓰면 끄기. 예: docker stop 이름", "restore.txt에 있는 명령을 위에서부터 차례로 실행. 컨테이너, 볼륨, 폴더가 모두 이름에 restored와 날짜가 붙은 새것으로 만들어짐", "내용을 확인한 뒤, 원래 이름으로 쓰려면 restore.txt 맨 아래 두 줄을 # 없이 실행"],
+    note: "명령에 restored가 없으면 예전 버전으로 만든 백업이라 원래 볼륨과 폴더에 덮어씀. 그대로 실행하지 말고 -v 뒤의 볼륨 이름과 폴더를 새 이름으로 바꾼 뒤 실행. data로 시작하는 압축 파일은 볼륨 하나씩, container.json은 컨테이너의 모든 설정",
   },
   teamcity: {
     steps: ["같은 버전이거나 더 새로운 팀시티 설치. 켜지 않은 상태", "빈 데이터 폴더와 빈 데이터베이스 준비", "팀시티 프로그램의 bin 폴더에서 아래 명령 실행. 다른 데이터베이스를 쓰면 뒤에 -T database.properties 위치 추가", "artifacts 파일이 있으면 압축을 풀어 데이터 폴더의 system 폴더 안에 artifacts로 넣기", "팀시티 켜기"],

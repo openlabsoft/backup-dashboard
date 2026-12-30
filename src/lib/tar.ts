@@ -24,6 +24,7 @@ function isRight(b: Buffer) {
 export class Tar extends Transform {
   files = 0;
   bytes = 0;
+  first = ""; // what kind the first one is: "5" is a folder
   readonly top = new Set<string>(); // the names of what is at the top, or in the only folder there
   private rest = Buffer.alloc(0);
   private body = 0; // of the current entry, with what fills up its last block
@@ -70,6 +71,7 @@ export class Tar extends Transform {
         if (!this.body) this.meta = null;
         continue;
       }
+      this.first ||= kind;
       const prefix = text(head, 257, 5) === "ustar" && head[262] === 0 ? text(head, 345, 155) : "";
       const name = (this.name || (prefix ? `${prefix}/` : "") + text(head, 0, 100)).replace(/^(\.\/)+/, "");
       const size = kind === "1" || kind === "2" || kind === "5" ? 0 : this.size ?? sizeOf(head);

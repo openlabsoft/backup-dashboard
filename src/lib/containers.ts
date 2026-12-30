@@ -3,7 +3,7 @@ import path from "node:path";
 import { createGzip } from "node:zlib";
 import { ask, fetchTo, greet } from "./call";
 import { always } from "./cancel";
-import type { Phase } from "./fill";
+import { type Phase, zipStamp } from "./fill";
 import { jenkinsLeft, viaOf } from "./held";
 import { windows } from "./platform";
 import { inWsl, quote } from "./docker";
@@ -23,6 +23,7 @@ type Inside = {
 };
 const pack = () => createGzip({ level: 1 });
 const raw = { raw: true };
+const no2 = (n: number) => String(n).padStart(2, "0");
 
 export async function inspect(job: Job): Promise<{ all: Inside; text: string }> {
   const text = await ask(job, ["inspect", "--type", "container", job.container!], "컨테이너의 설정을 읽을 수 없음.", raw);
@@ -57,11 +58,21 @@ export const isOn = async (job: Job) => (await inspect(job)).all.State.Running;
 
 const parent = (at: string) => path.posix.dirname(at.replace(/\/+$/, "") || "/");
 
-// How to make it again, to be copied line by line.
-function recipe(job: Job, all: Inside, image: string | undefined, files: { mount: Mount; file: string }[]) {
+// How to make it again, to be copied line by line. The container, its volumes and its folders all get new names, so that nothing is written over what is still there.
+type Saved = { mount: Mount; file: string; single: boolean }; // single: one file of the computer, not a folder
+function recipe(job: Job, all: Inside, image: string | undefined, files: Saved[]) {
   const q = windows && viaOf(job) === "docker" && !inWsl() ? (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : `"${s.replace(/(["\\])/g, "\\$1")}"`) : (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : quote(s));
-  const { Config: c, HostConfig: h } = all, name = all.Name.slice(1), from = image ?? c.Image;
-  const at = (m: Mount, free: boolean) => ["-v", q(`${m.Type === "volume" ? m.Name : m.Source}:${m.Destination}${m.RW || free ? "" : ":ro"}`)];
+  const { Config: c, HostConfig: h } = all, old = all.Name.slice(1), from = image ?? c.Image;
+  const mark = `-restored-${zipStamp()}`, name = `${old}${mark}`;
+  const fresh = (m: Mount) => (m.Type === "volume" ? `${m.Name}${mark}` : `${m.Source.replace(/[\\/]+$/, "").replace(/^([A-Za-z]:)$/, "$1\\data")}${mark}`);
+  // Docker makes a folder of what is not there yet, so a single file comes back inside of one.
+  const source = (m: Mount) => {
+    const one = files.find(({ mount }) => mount === m);
+    if (!one) return m.Type === "volume" ? m.Name : m.Source; // a part of the computer itself
+    return one.single ? `${fresh(m)}${/^([A-Za-z]:)?\\/.test(m.Source) ? "\\" : "/"}${path.posix.basename(m.Destination)}` : fresh(m);
+  };
+  const at = (m: Mount) => ["-v", q(`${source(m)}:${m.Destination}${m.RW ? "" : ":ro"}`)];
+  const inside = (i: number) => `/restore-${no2(i + 1)}`;
   const net = h.NetworkMode && !["default", "bridge"].includes(h.NetworkMode) ? h.NetworkMode : "";
   const ports = Object.entries(h.PortBindings ?? {}).flatMap(([inside, all]) => (all ?? []).flatMap(({ HostIp, HostPort }) => ["-p", q(`${HostIp ? `${HostIp}:` : ""}${HostPort}:${inside}`)]));
   const [entry, ...words] = c.Entrypoint ?? [];
@@ -69,16 +80,18 @@ function recipe(job: Job, all: Inside, image: string | undefined, files: { mount
   const run = image ? [] : [...words, ...(c.Cmd ?? [])].map(q);
   const restart = h.RestartPolicy?.Name && h.RestartPolicy.Name !== "no" ? ["--restart", h.RestartPolicy.Name + (h.RestartPolicy.MaximumRetryCount ? `:${h.RestartPolicy.MaximumRetryCount}` : "")] : [];
   const compose = c.Labels?.["com.docker.compose.project.config_files"];
-  const helper = `${name}-restore`;
+  const helper = `${name}-copy`;
   return [
-    `# ${name}`,
+    `# ${old}`,
     ...(compose ? [`# docker compose: ${compose}`] : []),
     ...(image ? ["docker load -i image.tar.gz"] : []),
-    ...(files.length ? [["docker create --name", q(helper), ...files.flatMap(({ mount }) => at(mount, true)), q(from)].join(" "),
-      ...files.map(({ mount, file }) => `docker cp - ${q(`${helper}:${parent(mount.Destination)}`)} < ${file}`), `docker rm ${q(helper)}`] : []),
+    ...(files.length ? [["docker create --name", q(helper), ...files.flatMap(({ mount, single }, i) => ["-v", q(`${fresh(mount)}:${single ? inside(i) : mount.Destination}`)]), q(from)].join(" "),
+      ...files.map(({ mount, file, single }, i) => `docker cp - ${q(`${helper}:${single ? inside(i) : parent(mount.Destination)}`)} < ${file}`), `docker rm ${q(helper)}`] : []),
     ...(net && !["host", "none"].includes(net) && !net.startsWith("container:") ? [`docker network create ${q(net)}`] : []),
-    ["docker create --name", q(name), ...restart, ...(net ? ["--network", q(net)] : []), ...(h.Privileged ? ["--privileged"] : []), ...(h.CapAdd ?? []).flatMap((one) => ["--cap-add", one]), ...ports, ...all.Mounts.filter((m) => m.Type === "volume" || m.Type === "bind").flatMap((m) => at(m, false)), ...set, q(from), ...run].join(" "),
-    `docker start ${q(name)}`, "",
+    ["docker create --name", q(name), ...restart, ...(net ? ["--network", q(net)] : []), ...(h.Privileged ? ["--privileged"] : []), ...(h.CapAdd ?? []).flatMap((one) => ["--cap-add", one]), ...ports, ...all.Mounts.filter((m) => m.Type === "volume" || m.Type === "bind").flatMap(at), ...set, q(from), ...run].join(" "),
+    `docker start ${q(name)}`,
+    `# docker rename ${q(old)} ${q(`${old}-old`)}`,
+    `# docker rename ${q(name)} ${q(old)}`, "",
   ].join("\n");
 }
 
@@ -87,7 +100,7 @@ export async function fillContainer(job: Job, dir: string, id: string, phase: Ph
   const { all, text } = await inspect(job);
   const wanted = job.extras?.includes("image"), mounts = all.Mounts.filter(own), others = await sharing(job, all);
   const image = `backup-dashboard/${all.Name.slice(1).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "container"}:${id}`;
-  const files = mounts.map((mount, i) => ({ mount, file: `data-${String(i + 1).padStart(2, "0")}.tar.gz` }));
+  const files = mounts.map((mount, i) => ({ mount, file: `data-${no2(i + 1)}.tar.gz` }));
   const tars = new Map<string, Tar>();
   const tidy = () => ask(job, ["image", "rm", image], "", raw).then(() => {}, () => {}); // only its name and what is in no other image
   const work = async () => {
@@ -113,7 +126,7 @@ export async function fillContainer(job: Job, dir: string, id: string, phase: Ph
     await always(tidy);
   }
   await fs.writeFile(path.join(dir, "container.json"), text);
-  await fs.writeFile(path.join(dir, "restore.txt"), recipe(job, all, wanted ? image : undefined, files));
+  await fs.writeFile(path.join(dir, "restore.txt"), recipe(job, all, wanted ? image : undefined, files.map((one) => ({ ...one, single: tars.get(one.file)!.first !== "5" }))));
   await phase("verify");
   for (const [file, tar] of tars) await readTar(path.join(dir, file), tar);
 }
