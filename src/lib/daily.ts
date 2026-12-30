@@ -13,7 +13,7 @@ const AT_FIRST = ["failed", "less", "short", "away", "drills", "plan"];
 export const partsOf = ({ parts, seen = AT_FIRST }: DailyKept = {}): DailyPart[] => DAILY_PARTS.map(([id]) => id).filter((id) => !parts || parts.includes(id) || !seen.includes(id));
 export const DAILY: DailySettings = { on: false, time: "08:00", parts: DAILY_PARTS.map(([id]) => id) };
 
-export type Space = { key: string; name: string; pc: string; free: number | null; total: number | null; short: 0 | 1 | 2; more: number; cloud: boolean; told: boolean }; // told: a card that has no room there says so already, or its PC is away and that is told
+export type Space = { key: string; name: string; pc: string; free: number | null; total: number | null; short: 0 | 1 | 2; more: number; cloud: boolean; told: boolean; by: string[] }; // told: a card that has no room there says so already, or its PC is away and that is told; by: the cards it is short for
 export const DAILY_WAIT = 2 * 60 * 1000; // ms after the program started or the PC woke up: the other PCs connect first
 const LESS = 0.5; // a backup smaller than this share of the one before wants to be looked at
 
@@ -28,7 +28,7 @@ function added(job: JobView, e: LogEntry, before?: LogEntry) {
 
 // How one backup card did on that day. A cancelled run does not count, as in the statistics. log: newest first; by: how much bigger the last one is than the good one before it.
 export type DailyRow = { job: JobView; runs: LogEntry[]; last: LogEntry; bad: number; size: number; by: number | null; less: boolean };
-export function rowOf(job: JobView, log: LogEntry[], from: number, to: number): DailyRow | null {
+function rowOf(job: JobView, log: LogEntry[], from: number, to: number): DailyRow | null {
   const all = log.filter((e) => !e.cancelled), runs = all.filter((e) => { const when = Date.parse(e.at); return when >= from && when < to; });
   if (!runs.length) return null;
   const beforeOf = (e: LogEntry) => all.slice(all.indexOf(e) + 1).find((o) => o.ok && o.size !== undefined);
@@ -57,34 +57,34 @@ function overdue(job: JobView, now: number) {
   return days > pause(job) ? days : 0;
 }
 
-// One thing that wants to be looked at. word and why: in Korean, looked up when they are shown. soon: not wrong yet.
-export type Need = { key: string; of: DailyPart; on: "job" | "pc" | "disk" | "cloud"; job?: JobView; type?: JobView["type"]; name: string; pc: string; word: string; why: string; soon?: true };
+// One thing to see to. word and why: in Korean, looked up when they are shown. days: for so long there was no good backup; space: the place that is short; soon: not wrong yet.
+export type Need = { key: string; of: DailyPart; on: "job" | "pc" | "disk" | "cloud"; type?: JobView["type"]; name: string; pc: string; word: string; why: string; days?: number; space?: Space; soon?: true };
 export type DailyFigures = {
-  day: number; ok: number; bad: number; space: number; cut: number; // backup cards, each counted once: how the last try of the day ended, and what cannot back up now
+  day: number; today: boolean; ok: number; bad: number; // backup cards, each counted once: how the last try of the day ended
+  times: number; size: number; ms: number; // of all runs of that day
   needs: Need[]; spaces: Space[];
   drills: { ok: number; bad: number };
   plan: { at: number; name: string }[];
 };
 export type Asked = {
-  day: number; now: number; jobs: JobView[]; logOf: (job: JobView) => LogEntry[]; drills: (DrillRecord & { pc?: string })[]; pcs: { id: string; name: string; online: boolean }[];
+  day: number; now: number; jobs: JobView[]; logOf: (job: JobView) => LogEntry[]; drills: (DrillRecord & { pc?: string })[]; pcs: { id: string; name: string; online: boolean }[]; unread: string[]; // unread: PCs whose records of that day could not be read
   nameOf: (job: JobView) => string; pcOf: (job: JobView) => string; language: string;
 };
-export function figuresOf({ day, now, jobs, logOf, drills, pcs, nameOf, pcOf, language }: Asked) {
+export function figuresOf({ day, now, jobs, logOf, drills, pcs, unread, nameOf, pcOf, language }: Asked) {
   const end = dayBegin(day, 1), today = dayBegin(now), isNew = day >= dayBegin(now, -1); // how things stand now is told with today and the day before only
   const online = (job: JobView) => pcs.find((p) => p.id === (job.pc ?? ""))?.online ?? true;
   const when = (at: number | string) => new Date(at).toLocaleString(language, { month: language === "ko" ? "long" : "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const rows = jobs.flatMap((job) => rowOf(job, logOf(job), day, end) ?? []).sort((a, b) => Date.parse(a.last.at) - Date.parse(b.last.at));
   const drilled = drills.filter((r) => { const at = Date.parse(r.at); return at >= day && at < end; }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
-  const stands = isNew ? jobs.filter((job) => standOf(job)) : [], failed = rows.filter((r) => !r.last.ok);
+  const stands = isNew ? jobs.filter((job) => online(job) && standOf(job)) : [], failed = rows.filter((r) => !r.last.ok);
   // It failed on an earlier day, and nothing was better since.
   const still = stands.flatMap((job) => { const last = logOf(job).find((e) => !e.cancelled && Date.parse(e.at) < end); return standOf(job) === "failed" && last && !last.ok && Date.parse(last.at) < day ? [{ job, last }] : []; });
 
   // What cannot back up now. Also where the try that failed came after that day and is not told of in it.
   const stuck = stands.filter((job) => STAND[job.status] !== "failed" && (standOf(job) !== "failed" || ![...failed, ...still].some((r) => r.job === job)));
   const reason = (e: LogEntry) => [stepText(e), e.message].filter(Boolean).join(": ");
-  const long = (job: JobView, why: string) => { const days = isNew ? overdue(job, now) : 0; return [why, days ? `${days}일째 성공 없음` : ""].filter(Boolean).join(" · "); };
-  const card = (job: JobView, of: DailyPart, word: string, why: string): Need => ({ key: `${of} ${job.id}`, of, on: "job", job, type: job.type, name: nameOf(job), pc: pcOf(job), word, why });
+  const card = (job: JobView, of: DailyPart, word: string, why: string): Need => ({ key: `${of} ${job.id}`, of, on: "job", type: job.type, name: nameOf(job), pc: pcOf(job), word, why, days: of === "less" || of === "cut" || !isNew ? 0 : overdue(job, now) });
   const told = new Set([...failed, ...still].map((r) => r.job).concat(stuck));
   const old = isNew ? jobs.filter((job) => online(job) && !told.has(job) && overdue(job, now)) : [];
   const ends = new Map<string, Need>();
@@ -95,24 +95,33 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, nameOf, pcOf, la
   }
   const spaces = isNew ? spacesOf(jobs, pcOf, online) : []; // how much was left on an earlier day was not written down
   const needs: Need[] = [
-    ...failed.map(({ job, runs, last }) => card(job, "failed", runs.length > 1 ? `실패 ${runs.length}번` : "실패", long(job, reason(last)))),
-    ...still.map(({ job, last }) => card(job, "failed", "실패", long(job, `${when(last.at)} · ${reason(last)}`))),
-    ...stuck.map((job): Need => ({ ...card(job, "failed", STAND_WORD[STAND[job.status]!], long(job, job.detail || (job.next ? `예정 시각 ${when(job.next)}` : ""))), key: `stuck ${job.id}` })),
-    ...(isNew ? pcs.filter((p) => !p.online).map((p): Need => ({ key: `pc ${p.id}`, of: "away", on: "pc", name: p.name, pc: "", word: "PC 연결 끊김", why: "끊긴 동안의 백업 상태는 알 수 없음" })) : []),
+    ...failed.map(({ job, runs, last }) => card(job, "failed", runs.length > 1 ? `실패 ${runs.length}번` : "실패", reason(last))),
+    ...still.map(({ job, last }) => card(job, "failed", "실패", `${when(last.at)} · ${reason(last)}`)),
+    ...stuck.map((job): Need => ({ ...card(job, "failed", STAND_WORD[STAND[job.status]!], job.detail || (job.next ? `예정 시각 ${when(job.next)}` : "")), key: `stuck ${job.id}`, space: spaces.find((x) => x.short && x.by.includes(job.id)) })),
+    // Without them nobody can say that all went well.
+    ...pcs.filter((p) => !p.online || unread.includes(p.id)).map((p): Need => ({ key: `pc ${p.id}`, of: "away", on: "pc", name: p.name, pc: "", word: p.online ? "기록 못 읽음" : "PC 연결 끊김", why: "이날 기록이 빠질 수 있음" })),
     ...rows.filter((r) => r.less).map((r) => card(r.job, "less", "용량 줄어듦", `${size(r.last.size! - r.by!, language)} → ${size(r.last.size!, language)}`)),
-    ...spaces.filter((x) => x.short && !x.told).map((x): Need => ({ key: `room ${x.key}`, of: "short", on: x.cloud ? "cloud" : "disk", name: x.name, pc: x.pc, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: [`${size(x.free ?? 0, language)} 남음`, x.more ? `약 ${size(x.more, language)} 더 필요` : ""].filter(Boolean).join(" · "), ...(x.short === 1 && { soon: true }) })),
-    ...drilled.filter((r) => r.result === "failed").map((r): Need => ({ key: `drill ${r.id}`, of: "drills", on: "job", job: jobs.find((j) => j.id === r.job), type: r.type, name: r.name, pc: pcs.length > 1 ? pcs.find((p) => p.id === (r.pc ?? ""))?.name ?? "" : "", word: "훈련 실패", why: r.message })),
+    ...spaces.filter((x) => x.short && !x.told).map((x): Need => ({ key: `room ${x.key}`, of: "short", on: x.cloud ? "cloud" : "disk", name: x.name, pc: x.pc, space: x, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: [`${size(x.free ?? 0, language)} 남음`, x.more ? `약 ${size(x.more, language)} 더 필요` : ""].filter(Boolean).join(" · "), ...(x.short === 1 && { soon: true }) })),
+    ...drilled.filter((r) => r.result === "failed").map((r): Need => ({ key: `drill ${r.id}`, of: "drills", on: "job", type: r.type, name: r.name, pc: pcs.length > 1 ? pcs.find((p) => p.id === (r.pc ?? ""))?.name ?? "" : "", word: "훈련 실패", why: r.message })),
     ...ends.values(),
-    ...old.map((job): Need => ({ ...card(job, "old", "오래된 백업", long(job, job.lastSuccess ? `마지막 성공 ${when(job.lastSuccess)}` : "성공한 백업 없음")), soon: true })),
+    ...old.map((job): Need => ({ ...card(job, "old", "오래된 백업", job.lastSuccess ? `마지막 성공 ${when(job.lastSuccess)}` : "성공한 백업 없음"), soon: true })),
   ];
-  const count = (as: Stand) => stuck.filter((job) => STAND[job.status] === as).length;
+  const rank = ({ of, key, soon }: Need) => (soon ? 2 : of === "failed" && !key.startsWith("stuck ") ? 0 : 1); // as on the board
   const figures: DailyFigures = {
-    day, needs: needs.sort((a, b) => Number(!!a.soon) - Number(!!b.soon)), spaces,
-    ok: rows.filter((r) => r.last.ok).length, bad: failed.length + still.length, space: count("space"), cut: count("cut"),
+    day, today: day === today, needs: needs.sort((a, b) => rank(a) - rank(b)), spaces,
+    ok: rows.filter((r) => r.last.ok).length, bad: failed.length + still.length,
+    times: rows.reduce((n, r) => n + r.runs.length, 0), size: rows.reduce((n, r) => n + r.size, 0), ms: rows.reduce((n, r) => n + r.runs.reduce((ms, e) => ms + e.durationMs, 0), 0),
     drills: { ok: drilled.filter((r) => r.result === "ok").length, bad: drilled.filter((r) => r.result === "failed").length },
     plan: isNew ? jobs.flatMap((job) => { const at = job.enabled && !job.draft && job.next ? Math.max(Date.parse(job.next), now) : 0; return at && at < dayBegin(today, 1) ? [{ at, name: nameOf(job) }] : []; }).sort((a, b) => a.at - b.at) : [],
   };
-  return { ...figures, rows, drilled, before: still.length };
+  return { ...figures, rows, drilled };
+}
+
+// All of it in one line. none: there was no backup, so nothing can be said to have gone well.
+export type Verdict = { tone: "bad" | "warn" | "ok" | "none"; text: string };
+export function verdictOf({ needs, ok, bad, today }: DailyFigures): Verdict {
+  if (needs.length) return { tone: bad ? "bad" : "warn", text: `문제 ${needs.length}개` };
+  return ok ? { tone: "ok", text: "모두 정상" } : { tone: "none", text: today ? "오늘 한 백업 없음" : "백업 없던 날" };
 }
 
 const diskOf = (dir: string) => /^[a-z]:/i.exec(dir)?.[0].toUpperCase() ?? /^(\\\\[^\\]+\\[^\\]+|\/(Volumes|mnt)\/[^/]+|\/(run\/)?media\/[^/]+\/[^/]+)/.exec(dir)?.[0] ?? "/";
@@ -122,9 +131,9 @@ export function spacesOf(jobs: JobView[], pcOf: (job: JobView) => string, online
   for (const job of jobs) for (const { id, dest, drive } of [...placesOf(job), { id: "temp", dest: job.tempDir ?? "", drive: undefined }]) {
     const room = job.rooms?.[id], short = job.enabled && !job.draft ? room?.short ?? 0 : 0;
     if (!room?.known || (!drive && !dest) || (id === "temp" && !short)) continue;
-    const name = drive ? cloudName(drive) : diskOf(dest), key = `${job.pc ?? ""} ${room.disk ?? name}`, before = all.get(key), told = !!before?.told || !online(job) || (short > 0 && job.status === "space");
-    if (!before || short > before.short || (short === before.short && room.more > before.more)) all.set(key, { key, name, pc: pcOf(job), free: room.free, total: room.total, short, more: room.more, cloud: !!drive, told });
-    else before.told = told;
+    const name = drive ? cloudName(drive) : diskOf(dest), key = `${job.pc ?? ""} ${room.disk ?? name}`, before = all.get(key), by = [...(before?.by ?? []), ...(short ? [job.id] : [])], told = !!before?.told || !online(job) || (short > 0 && job.status === "space");
+    if (!before || short > before.short || (short === before.short && room.more > before.more)) all.set(key, { key, name, pc: pcOf(job), free: room.free, total: room.total, short, more: room.more, cloud: !!drive, told, by });
+    else Object.assign(before, { told, by });
   }
   const left = ({ free, total }: Space) => (total && free !== null ? free / total : 1);
   return [...all.values()].sort((a, b) => b.short - a.short || left(a) - left(b));
@@ -139,38 +148,37 @@ export function size(n: number, language: string) {
   return `${n.toLocaleString(language, { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })}${units[i]}`;
 }
 
-// title: of a mail. long: all of it. short: for Kakao.
+export function lasted(ms: number, language: string) {
+  const s = Math.max(1, Math.round(ms / 1000)), m = Math.floor(s / 60);
+  if (language === "ko") return s < 60 ? `${s}초` : m < 60 ? `${m}분 ${s % 60}초` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
+  const part = (n: number, unit: string) => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short" }).format(n);
+  return s < 60 ? part(s, "second") : m < 60 ? `${part(m, "minute")} ${part(s % 60, "second")}` : `${part(Math.floor(m / 60), "hour")} ${part(m % 60, "minute")}`;
+}
+
+const MARK: Record<Verdict["tone"], string> = { bad: "🔴", warn: "🟠", ok: "✅", none: "⚪" };
+// title: of a mail. long: all of it. short: for Kakao. In the same order as on the page: how it went, what to see to and why, the results, what comes next.
 export function dailyWords(d: DailyFigures, parts: DailyPart[], tr: (text: string) => string, language: string, pc = ""): { ok: boolean; title: string; long: string; short: string } {
   const day = new Date(d.day).toLocaleDateString(language, { month: "long", day: "numeric", weekday: "short" });
   const has = (part: DailyPart) => parts.includes(part);
-  const ok = !d.needs.length; // also what is not told in it
-  const of = (part: DailyPart) => (has(part) ? d.needs.filter((x) => x.of === part) : []);
-  const failed = of("failed").filter((x) => !x.key.startsWith("stuck ")), stuck = of("failed").filter((x) => x.key.startsWith("stuck "));
-  const title = `${ok ? "✅" : "🔴"} ${tr("백업 일일 보고서")}: ${day}`;
-  const sums = [tr(`성공 ${d.ok}, 실패 ${d.bad}`), d.space && `${tr(STAND_WORD.space)} ${d.space}`, d.cut && `${tr(STAND_WORD.cut)} ${d.cut}`].filter(Boolean).join(", ");
-  const count = [pc, sums].filter(Boolean).join(" · "); // pc: when there is only one
+  const { tone, text } = verdictOf(d), head = `${MARK[tone]} ${tr(text)}`;
+  const about = [tr("백업 일일 보고서"), day, pc].filter(Boolean).join(" · "); // pc: when there is only one
+  const sums = [tr(`성공 ${d.ok}, 실패 ${d.bad}`), d.size ? `${tr("백업한 용량")} ${size(d.size, language)}` : ""].filter(Boolean).join(", ");
+  const told = d.needs.filter((x) => has(x.of)), rest = d.needs.length - told.length;
+  const why = (x: Need) => [tr(x.why), x.days ? tr(`${x.days}일째 성공 없음`) : ""].filter(Boolean).join(" · ");
+  const line = (x: Need) => `- ${tr(x.word)}: ${tr(x.name)}${x.pc ? ` (${x.pc})` : ""}${why(x) ? `. ${why(x)}` : ""}`;
   const room = (s: Space) => `${[s.pc, tr(s.name)].filter(Boolean).join(" ")} ${s.free === null ? "" : `${size(s.free, language)}${s.total ? ` / ${size(s.total, language)}` : ""}`}`.trim();
-  const mark = (s: Space) => (has("short") && s.short ? ` (${tr(s.short === 2 ? "용량 부족" : "용량 얼마 안 남음")})` : "");
-  const long = [title, count];
+  const least = told.some((x) => x.space) ? undefined : d.spaces.find((s) => s.free !== null);
+  const long = [head, about, sums];
   const part = (name: string, lines: string[]) => { if (lines.length) long.push("", `[${tr(name)}]`, ...lines); };
-  const told = (x: Need) => `- ${x.name}${x.pc ? ` (${x.pc})` : ""}: ${tr(x.why)}`;
-  part("실패한 백업", failed.map(told));
-  part("지금 백업할 수 없음", stuck.map((x) => `- ${x.name}${x.pc ? ` (${x.pc})` : ""}: ${[tr(x.word), tr(x.why)].filter(Boolean).join(". ")}`));
-  part("용량이 크게 줄어든 백업", of("less").map(told));
-  part("연결 끊긴 PC", of("away").map((x) => `- ${x.name}`));
-  part("곧 끊기는 클라우드 연결", of("cut").map(told));
-  part("오래된 백업", of("old").map(told));
-  part("남은 용량", d.spaces.map((s) => `- ${room(s)}${mark(s)}`));
+  part("문제", [...told.map(line), ...(rest ? [`- ${tr(`보고서에서 뺀 내용 ${rest}개`)}`] : [])]);
+  if (d.times) part("백업 결과", [`- ${tr(`${d.times}번`)}, ${lasted(d.ms, language)}`]);
   if (has("drills") && d.drills.ok + d.drills.bad) part("복원 훈련", [`- ${tr(`성공 ${d.drills.ok}, 실패 ${d.drills.bad}`)}`]);
-  if (has("plan")) part("오늘 예정된 백업", d.plan.map((p) => `- ${new Date(p.at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} ${p.name}`));
-  // What matters most comes first, as many lines as there is room for.
-  const small = [title, count];
-  const names = (word: string, its: Need[], most: number) => (its.length ? `${tr(word)}: ${cut([...new Set(its.map((x) => x.name))].join(", "), most)}` : false);
-  const more = [
-    names("실패", failed, 60), names("지금 백업할 수 없음", stuck, 40), names("용량 줄어듦", of("less"), 30), names("연결 끊긴 PC", of("away"), 30), names("곧 연결 끊김", of("cut"), 30), names("오래된 백업", of("old"), 30),
-    has("drills") && d.drills.bad && `${tr("복원 훈련")}: ${tr(`성공 ${d.drills.ok}, 실패 ${d.drills.bad}`)}`,
-    d.spaces.length && `${tr("남은 용량")}: ${d.spaces.map(room).join(", ")}`,
-  ].filter((line) => typeof line === "string");
-  for (const line of more) { const left = SHORT - small.join("\n").length - 1; if (left > 12) small.push(cut(line, left)); }
-  return { ok, title, long: long.join("\n"), short: small.join("\n") };
+  if (has("plan")) part("다음 예정", d.plan.map((p) => `- ${new Date(p.at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} ${p.name}`));
+  if (least) part("가장 적게 남은 곳", [`- ${room(least)}`]);
+  // As many lines as there is room for. What is alike comes together.
+  const small = [head, about, sums], kinds = new Map<string, string[]>();
+  for (const x of told) { const word = tr(x.word.replace(/ \d+번$/, "")); kinds.set(word, [...new Set([...(kinds.get(word) ?? []), tr(x.name)])]); }
+  const more = [...[...kinds].map(([word, names]) => `${word}: ${cut(names.join(", "), 50)}`), ...(least ? [`${tr("가장 적게 남은 곳")}: ${room(least)}`] : [])];
+  for (const one of more) { const left = SHORT - small.join("\n").length - 1; if (left > 12) small.push(cut(one, left)); }
+  return { ok: !d.needs.length, title: `${head} · ${tr("백업 일일 보고서")} ${day}`, long: long.join("\n"), short: small.join("\n") };
 }

@@ -31,7 +31,8 @@ async function farDrills(pc: string, from: number) {
   const records: DrillRecord[] = [];
   for (let i = 0; i < PAGE; i++) {
     const some = await far<{ records: DrillRecord[]; more: boolean }>(pc, `/api/drills?from=${records.length}`);
-    if (!some?.records?.length) break;
+    if (!some) return null;
+    if (!some.records?.length) break;
     records.push(...some.records);
     if (!some.more || Date.parse(records.at(-1)!.at) < from) break;
   }
@@ -42,14 +43,16 @@ export async function composeDaily(day: number): Promise<Words> {
   const data = await read(), own = await list(data);
   const { list: pcs } = pcsView(data.pcs, data.bosses, own), { jobs } = together(data.pcs, { jobs: own, trash: [], depots: [] });
   const logs = new Map<string, LogEntry[]>(), online = new Set(pcs.filter((p) => p.online).map((p) => p.id));
+  const unread = new Set<string>();
   await Promise.all(jobs.map(async (job) => {
     const log = !job.pc ? await readHistory(job.id) : online.has(job.pc) ? (await far<{ log: LogEntry[] }>(job.pc, `/api/jobs/${job.id}/log`))?.log : undefined;
+    if (!log) unread.add(job.pc!);
     logs.set(job.id, log ?? job.log);
   }));
-  const drills = (await Promise.all(pcs.map(async (p) => (!p.id ? await readDrills() : p.online ? await farDrills(p.id, day) : []).map((r) => ({ ...r, pc: p.id }))))).flat();
+  const drills = (await Promise.all(pcs.map(async (p) => (!p.id ? await readDrills() : p.online ? await farDrills(p.id, day) ?? (unread.add(p.id), []) : []).map((r) => ({ ...r, pc: p.id }))))).flat();
   const language = data.notify?.language ?? "ko", tr = await speaker(language);
   const figures = figuresOf({
-    day, now: Date.now(), jobs, logOf: (job) => logs.get(job.id)!, drills, pcs, language,
+    day, now: Date.now(), jobs, logOf: (job) => logs.get(job.id)!, drills, pcs, unread: [...unread], language,
     nameOf: (job) => job.name || tr("이름 없는 백업"), pcOf: (job) => (pcs.length > 1 ? pcs.find((p) => p.id === (job.pc ?? ""))?.name ?? "" : ""),
   });
   const { ok, title, long, short } = dailyWords(figures, partsOf(data.notify?.daily), tr, language, pcs.length > 1 ? "" : os.hostname());

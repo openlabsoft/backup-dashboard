@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LANGUAGES } from "@/i18n/languages";
-import { DAILY_PARTS, DAILY_WAIT, type DailySettings } from "@/lib/daily";
+import { DAILY_PARTS, type DailySettings } from "@/lib/daily";
 import type { HookName, NotifyView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
@@ -192,14 +192,12 @@ function DailyReport({ view }: { view: NotifyView }) {
         <h3>일일 보고서 받기</h3>
         <label className={styles.toggle}><input type="checkbox" role="switch" aria-label="일일 보고서" checked={on} onChange={(e) => save({ on: e.target.checked })} />{on ? "켜짐" : "꺼짐"}</label>
       </div>
-      <p className={styles.soft}>하루 한 번, 전날 백업의 성공 개수, 실패 개수, 남은 용량 전송. 연결된 PC는 하나로 묶어서 전송</p>
-      <p className={styles.soft}>{`받을 시각에 대시보드가 꺼져 있었으면 그날 켜진 뒤 ${DAILY_WAIT / 60_000}분 후 전송`}</p>
       <div className={look.set}>
         <label>받을 시각<input type="time" value={time} onChange={(e) => e.target.value && save({ time: e.target.value })} /></label>
-        <label className={look.skip}><input type="checkbox" checked={!!skip} onChange={(e) => save({ skip: e.target.checked })} /><span>아무 일 없는 날은 건너뛰기<small>확인 필요한 것이 하나도 없는 날</small><small>켜면 보고서가 안 온 날이 정상인지, 대시보드가 꺼진 것인지 구분 안 됨. 건너뛴 날은 최근 활동에 표시</small></span></label>
+        <label className={look.skip}><input type="checkbox" checked={!!skip} onChange={(e) => save({ skip: e.target.checked })} /><span>아무 일 없는 날은 건너뛰기</span></label>
       </div>
       <fieldset className={look.parts}>
-        <legend>받을 곳 <small>아래에서 설정을 마친 알림만 선택 가능</small></legend>
+        <legend>받을 곳</legend>
         {(Object.keys(NAMES) as WayName[]).map((w) => <label key={w} data-off={!isSet(view, w) || undefined}><input type="checkbox" checked={ways.includes(w)} disabled={!isSet(view, w)} onChange={(e) => save({ ways: e.target.checked ? [...ways, w] : ways.filter((one) => one !== w) })} />{NAMES[w]}</label>)}
       </fieldset>
       <fieldset className={look.parts}>

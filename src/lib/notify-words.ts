@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { lasted } from "./daily";
 import { stepText } from "./steps";
 import type { LogEntry, RoomView } from "./types";
 import { type Texts, translator } from "./words";
@@ -26,12 +27,6 @@ function size(n: number, language: string) {
   return `${n.toLocaleString(language, { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })}${language === "ko" ? "" : " "}${units[i]}`;
 }
 
-function took(ms: number, language: string) {
-  const s = Math.max(1, Math.round(ms / 1000)), m = Math.floor(s / 60);
-  if (language === "ko") return s < 60 ? `${s}초` : m < 60 ? `${m}분 ${s % 60}초` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
-  const part = (n: number, unit: string) => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short" }).format(n);
-  return s < 60 ? part(s, "second") : m < 60 ? `${part(m, "minute")} ${part(s % 60, "second")}` : `${part(Math.floor(m / 60), "hour")} ${part(m % 60, "minute")}`;
-}
 
 export type Ended = Pick<LogEntry, "ok" | "message" | "size" | "step" | "stepNo" | "stepOf"> & { durationMs?: number };
 
@@ -64,7 +59,7 @@ export async function composeDrill(name: string, why: string, durationMs: number
   const tr = await speaker(language);
   const cut = (s: string, most: number) => (s.length > most ? `${s.slice(0, Math.max(0, most - 1))}…` : s);
   const title = `🔴 ${tr("복원 훈련 실패")}: ${name}`;
-  const all = (head: string, why: string) => [head, why, `${tr("걸린 시간")}: ${took(durationMs, language)}`, `${tr("다음 훈련")}: ${tr("다음 백업 뒤")}`].join("\n");
+  const all = (head: string, why: string) => [head, why, `${tr("걸린 시간")}: ${lasted(durationMs, language)}`, `${tr("다음 훈련")}: ${tr("다음 백업 뒤")}`].join("\n");
   const head = cut(title, 60);
   return { name, ok: false, title, long: all(title, tr(why)), short: all(head, cut(tr(why), LONGEST - all(head, "").length)) };
 }
@@ -86,7 +81,7 @@ export async function compose(name: string, entry: Ended, next: number | null, l
   const soon = next !== null && next <= Date.now() + 60000;
   const rest = [
     ...(entry.ok && entry.size !== undefined ? [`${tr("용량")}: ${size(entry.size, language)}`] : []),
-    ...(entry.durationMs ? [`${tr("걸린 시간")}: ${took(entry.durationMs, language)}`] : []),
+    ...(entry.durationMs ? [`${tr("걸린 시간")}: ${lasted(entry.durationMs, language)}`] : []),
     `${tr(entry.ok ? "다음 백업" : "다시 백업")}: ${next === null ? tr("없음 (자동 백업 꺼짐)") : soon ? tr("곧 시작") : when(next, language)}`,
   ];
   const where = entry.step ? [tr(`${stepText(entry)}에서 멈춤${entry.stepOf ? ` (모두 ${entry.stepOf}단계)` : ""}`)] : [];
