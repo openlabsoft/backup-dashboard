@@ -4,7 +4,7 @@ import Steady from "./Steady";
 
 type Toggle = { on: boolean; onChange: (on: boolean) => void };
 export default function Sift({ on = false, brief, onChange, onBrief, schedule, summary, management, barRef }: { on?: boolean; summary?: Toggle; management?: Toggle & { disks?: boolean }; barRef?: React.Ref<HTMLDivElement>; brief?: boolean; schedule?: Toggle; onChange?: (on: boolean) => void; onBrief?: () => void }) {
-  const sifts = !!onChange, name = "파일 관리";
+  const sifts = !!onChange, name = management?.disks ? "파일 정리" : "파일 관리";
   return (
     <div ref={barRef} className={styles.sift} role="group" aria-label={onBrief ? "백업 카드 보기" : sifts ? "백업 파일" : "디스크"} data-sift="yes">
       {onBrief && <button type="button" aria-label={brief ? "카드 펼치기" : "카드 접기"} aria-pressed={brief} title={brief ? "카드 펼치기" : "카드 접기"} onClick={onBrief}><Sign of={brief ? "cards" : "lines"} /><span data-word="yes"><Steady of={["카드 접기", "카드 펼치기"]} now={brief ? "카드 펼치기" : "카드 접기"} /></span></button>}
