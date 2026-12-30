@@ -20,8 +20,8 @@
 .views svg { flex: none; }
 .stack { display: grid; gap: var(--apart); grid-template-columns: minmax(0, 1fr); }
 .group + .group { margin-top: var(--apart); }
-.group h3 { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--accent-strong); font-size: 1rem; overflow-wrap: anywhere; }
-.group h3 svg { flex: none; }
+.group > h3 { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--accent-strong); font-size: 1rem; overflow-wrap: anywhere; }
+.group > h3 svg { flex: none; }
 
 /* All of them in numbers. */
 .sums, .shelves { border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
@@ -83,7 +83,6 @@
 .who i { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--own, var(--accent)); color: var(--solid); }
 .who svg { width: 17px; height: 17px; }
 .who b { overflow: hidden; font-size: 0.98rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-button.who:hover b { text-decoration: underline; text-underline-offset: 3px; }
 
 /* A shelf for each card: its name, twelve eggs at most, and the button for the rest. */
 .shelves { --name: 204px; padding: 4px 18px 14px; list-style: none; }

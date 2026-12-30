@@ -197,7 +197,6 @@
  "PC별 보기": "By PC",
  "전체 기간": "Any time",
  "{0}일 지남": "Over {0} days old",
- "{0} · 백업 카드로 이동": "{0} · go to the backup card",
  "동기화 백업은 내려받기 없음": "A synced backup cannot be downloaded",
  "백업 기록으로 확인할 수 없음": "Not found in the backup log",
  "동기화 백업은 복사 없음": "A synced backup cannot be copied",

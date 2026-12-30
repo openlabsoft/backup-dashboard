@@ -70,10 +70,8 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
   );
 }
 
-function Who({ job, onShow }: { job: JobView; onShow?: () => void }) {
-  const name = <><i><Icon type={job.type} /></i><b>{nameOf(job)}</b></>;
-  if (!onShow) return <h3 className={styles.who} data-kind={job.type}>{name}</h3>;
-  return <button type="button" className={styles.who} title={`${nameOf(job)} · 백업 카드로 이동`} data-kind={job.type} onClick={onShow}>{name}</button>;
+function Who({ job }: { job: JobView }) {
+  return <h3 className={styles.who} data-kind={job.type}><i><Icon type={job.type} /></i><b>{nameOf(job)}</b></h3>;
 }
 
 // One detailed card per file in the file view.
@@ -167,7 +165,7 @@ function TimelineDetails({ egg, count, onDeleted }: { egg: Egg; count: number; o
 }
 
 // The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which are folded away.
-const Row = memo(function Row({ shelf: { job, problem, eggs: all }, eggs, line, pc, away, picked, open, onOpen, onPick, onShow, onGone }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; away: boolean; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onShow: (job: JobView) => void; onGone: () => void }) {
+const Row = memo(function Row({ shelf: { job, problem, eggs: all }, eggs, line, pc, away, picked, open, onOpen, onPick, onGone }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; away: boolean; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void }) {
   const files = eggs.filter(isFile), more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
   const frame = useRef<HTMLElement>(null);
   const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
@@ -175,7 +173,7 @@ const Row = memo(function Row({ shelf: { job, problem, eggs: all }, eggs, line, 
   return (
     <li className={styles.shelf} data-away={away || undefined}>
       <div className={styles.first}>
-        <div className={styles.name}><Who job={job} onShow={() => onShow(job)} /><p>{pc && <span>{pc}</span>}<b>{`${n(files.length)}개`}</b><span>{files.length ? bytes(sumOf(files)) : NONE}</span></p>{problem && <p className={styles.problem} title={problem}>{problem}</p>}</div>
+        <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(files.length)}개`}</b><span>{files.length ? bytes(sumOf(files)) : NONE}</span></p>{problem && <p className={styles.problem} title={problem}>{problem}</p>}</div>
         {board(eggs.slice(0, line))}
         {more > 0 && <button type="button" className={styles.more} aria-expanded={open} aria-label={open ? "접기" : `${n(more)}개 더 보기`} onClick={() => onOpen(job.id)}><Steady of={[`+${n(more)}개`, "접기"]} now={open ? "접기" : `+${n(more)}개`} /></button>}
       </div>
@@ -203,7 +201,7 @@ function Shelves({ children }: { children: (line: number) => React.ReactNode }) 
 }
 
 // Every backup file as an egg: a shelf for each backup card.
-export default function Files({ summary, filtering, filterPane, list, jobs, pcOf, onShow, onLog, onDrill, label }: { summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onShow: (job: JobView) => void; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ summary, filtering, filterPane, list, jobs, pcOf, onLog, onDrill, label }: { summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
@@ -240,9 +238,6 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const online = new Set(list.filter((p) => p.online).map((p) => p.id));
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
   const turn = useCallback((id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
-  const showing = useRef(onShow);
-  useEffect(() => { showing.current = onShow; });
-  const show = useCallback((job: JobView) => showing.current(job), []);
   // Copying all files still uses the entire backup card, regardless of the active filters.
   const live = new Map(jobs.map((job) => [job.id, job]));
   const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
@@ -254,7 +249,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const timeline = (group: typeof rows) => (
     <Shelves>{(line) => group.map(({ shelf, eggs }) => (
       <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")}
-        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} onGone={again} />
+        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onGone={again} />
     ))}</Shelves>
   );
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
