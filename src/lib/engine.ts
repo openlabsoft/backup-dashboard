@@ -294,6 +294,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       calm: !job.draft && !run?.begun && Date.now() < quietUntil() ? new Date(quietUntil()).toISOString() : null,
       lastSuccess: s?.lastSuccess ?? null,
       count: job.drive ? s?.count ?? null : seen?.destOk ? seen.count : null,
+      ...(isMany(full) && { counts: Object.fromEntries(placesOf(full).map(({ id, drive }, i) => [id, drive || each[i]?.destOk ? counts[i] : null])) }),
       size: s?.size ?? null,
       durationMs: s?.durationMs ?? null,
       progress: run?.begun && (run.trial || s?.status === "running") ? run.progress : null,

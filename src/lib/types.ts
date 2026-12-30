@@ -194,6 +194,7 @@ export type JobView = Job & {
   next: string | null;
   lastSuccess: string | null;
   count: number | null;
+  counts?: Record<string, number | null>; // the same for each place, when there are several; none from a PC with an older version
   size: number | null;
   durationMs: number | null;
   progress: Progress | null; // while it runs
