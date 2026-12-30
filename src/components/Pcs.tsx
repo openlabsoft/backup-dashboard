@@ -5,7 +5,9 @@ import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import Fold from "./Fold";
 import Machine from "./Machine";
+import { time } from "./format";
 import { Sign } from "./Icon";
+import list from "./ListBar.module.css";
 import { may, me } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
@@ -81,8 +83,18 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
   );
 }
 
-// The title over the backups of one PC.
-export const Group = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Machine pc={pc.id} name={pc.name} className={look.rest}><Sign of="pc" />{pc.name}<State online={pc.online} /></Machine></h2>;
+// The title over the backups of one PC: how they stand, and a button that folds them away.
+export const Group = ({ pc, open, onFold }: { pc: PcView; open: boolean; onFold: () => void }) => (
+  <div className={list.group}>
+    <Named pc={pc} />
+    <span>성공 <b>{pc.ok}</b></span>
+    <span className={pc.bad ? list.bad : undefined}>실패 <b>{pc.bad}</b></span>
+    <span>백업 중 <b>{pc.busy}</b></span>
+    <span className={list.next}>다음 백업 <b>{pc.next ? time(pc.next) : "\u00a0"}</b></span>
+    <button type="button" className={list.fold} aria-expanded={open} aria-label={open ? "접기" : "펼치기"} title={open ? "접기" : "펼치기"} onClick={onFold}><Sign of="down" /></button>
+  </div>
+);
+const Named = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Machine pc={pc.id} name={pc.name} className={look.rest}><Sign of="pc" />{pc.name}<State online={pc.online} /></Machine></h2>;
 
 // The other PCs come in through one port of this one. Whether Windows lets them, and a button that sees to it, on this PC itself.
 function Firewall() {

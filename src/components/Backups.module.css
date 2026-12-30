@@ -130,6 +130,8 @@
 .job, .form { padding: 16px 20px; background: var(--panel); border-radius: 14px; box-shadow: 0 1px 2px rgb(8 40 34 / 0.06), 0 6px 20px rgb(8 40 34 / 0.05); }
 
 .job { position: relative; box-shadow: var(--lift); }
+.job[hidden] { display: none; }
+.list[data-brief] { gap: 10px; }
 /* A line round the whole card while its backup runs: it is seen on a folded card too. */
 .round { position: absolute; inset: -3px; border: 3px solid var(--accent); border-radius: 17px; pointer-events: none; }
 /* A card that was just added: it pops up, then its mark does. */

@@ -5,6 +5,7 @@ import { type Checked, Checkup, Faults, Todo } from "./Checkup";
 import Eggs from "./Eggs";
 import Fold from "./Fold";
 import { Sign } from "./Icon";
+import list from "./ListBar.module.css";
 import { Ends } from "./Keys";
 import { nameOf } from "./kinds";
 import Log from "./Log";
@@ -32,6 +33,8 @@ type Props = {
   added: boolean;
   popping: boolean;
   leaving: boolean;
+  hidden: boolean; // not looked for just now: it stays in the page, so that open settings keep what was typed
+  tick?: { on: boolean; onTick: (on: boolean) => void }; // while several are chosen
   onAct: (method: string, what: string, body?: unknown) => void; // asks the server for something about this backup
   onChecked: (id: string, checked: Checked) => void;
   onSettings: () => void;
@@ -43,7 +46,7 @@ type Props = {
 };
 
 // The card of one backup.
-export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
+export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, tick, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
   const [show] = useShow(job.id);
   const busy = job.status === "running" || job.status === "queued";
   const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
@@ -53,7 +56,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
   const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
   return (
-    <li id={job.id} data-kind={job.type} className={card} inert={leaving}>
+    <li id={job.id} data-kind={job.type} className={card} inert={leaving} hidden={hidden}>
       {job.status === "running" && <span className={styles.round} aria-hidden="true" />}
       <div className={styles.badges}>
         {added && <span className={styles.new}>NEW</span>}
@@ -66,7 +69,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
       <div className={`${styles.title} ${short ? styles.line : ""} ${job.status === "running" ? styles.lively : ""}`}>
         {job.status === "running" && <Flow />}
-        <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
+        <Heading job={job} pc={pc} online={online} wrong={bad} short={short} tick={tick && <label className={list.tick}><input type="checkbox" aria-label={nameOf(job)} checked={tick.on} onChange={(e) => tick.onTick(e.target.checked)} /></label>} />
         {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}

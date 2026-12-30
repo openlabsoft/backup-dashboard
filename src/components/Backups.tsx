@@ -15,6 +15,9 @@ import { Sign } from "./Icon";
 import JobCard, { type Hint, type Telling } from "./JobCard";
 import JobForm from "./JobForm";
 import { Live } from "./keep";
+import { finds, isA, ONLY, type Only, type Order, ORDERS, sorted } from "./list-order";
+import ListBar, { ListPicked, type ManyAct } from "./ListBar";
+import bar from "./ListBar.module.css";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import { All, History } from "./Log";
@@ -37,7 +40,7 @@ import Title from "./Title";
 import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
-import { showCard } from "./show-card";
+import { REVEAL, showCard } from "./show-card";
 import { TRAVEL } from "./travel";
 import Version from "./Version";
 import Virtual, { useDev } from "./Virtual";
@@ -46,11 +49,16 @@ import type { Place } from "./Where";
 
 const POP = 900; // ms, a little longer than .pop in the styles
 const BRIEF = "backup-brief";
+const ORDER = "backup-list-order";
+const AWAY = "backup-list-folded"; // the PCs whose cards are folded away
 const ISSUES = "https://github.com/openlabsoft/backup-dashboard/issues/new";
 const HINT = 8000; // ms
 const LEAVE = 650; // ms, the same as .leaving in the styles
 const UNFOLD = 300; // ms, the same as .unfold in the styles
 const FOLD = 1400; // ms, the same as .fold there and data-slow in globals.css
+
+const saved = <T,>(key: string, read: (text: string) => T, or: T): T => { try { const text = localStorage.getItem(key); return text === null ? or : read(text); } catch { return or; } };
+const keep = (key: string, text: string) => { try { localStorage.setItem(key, text); } catch { /* until the page closes */ } };
 
 export default function Backups() {
   const { pcs: real, jobs: known, acts, trash, notify, waiting, problem } = useLive();
@@ -107,6 +115,25 @@ export default function Backups() {
   const [brief, setBrief] = useState(() => localStorage.getItem(BRIEF) === "yes"); // one line for each card
   const [turned, setTurned] = useState<string[]>([]); // the ones that are the other way than the rest
   const [telling, setTelling] = useState<{ what: Telling; job: JobView } | null>(null); // the popup of a card
+  const [checks, setChecks] = useState<Record<string, Checked>>({});
+  // Which cards of the list are looked for. They do not jump while one looks: their order is made when the page opens, or when it is chosen, and one that has turned into something else stays until something else is looked for.
+  const wrongOne = (id: string) => !!checks[id]?.problems?.length;
+  const [typed, setTyped] = useState("");
+  const [only, setOnly] = useState<Only>("all");
+  const [met, setMet] = useState<string[]>([]);
+  const [order, setOrder] = useState<Order>(() => saved(ORDER, (text) => ORDERS.find(([id]) => id === text)?.[0] ?? "urgent", "urgent"));
+  const [row, setRow] = useState<string[]>([]);
+  const strange = jobs?.filter((j) => !row.includes(j.id)) ?? []; // new ones go to the end
+  if (strange.length) setRow([...row, ...sorted(strange, order, wrongOne).map((j) => j.id)]);
+  const lined = [...(jobs ?? [])].sort((a, b) => row.indexOf(a.id) - row.indexOf(b.id));
+  const newly = only === "all" ? [] : lined.filter((j) => isA(j, only, wrongOne(j.id)) && !met.includes(j.id));
+  if (newly.length) setMet([...met, ...newly.map((j) => j.id)]);
+  const [tucks, setTucks] = useState<string[]>(() => saved(AWAY, (text) => JSON.parse(text) as string[], []));
+  const tuck = (next: string[]) => { setTucks(next); keep(AWAY, JSON.stringify(next)); };
+  const found = (job: JobView) => finds(job, typed, pcName(job)) && (only === "all" || met.includes(job.id) || isA(job, only, wrongOne(job.id)));
+  const sift = (next: Only) => { setMet([]); setOnly(next); };
+  const [ticked, setTicked] = useState<string[] | null>(null); // null: none are being chosen
+
   // Lets a card be one line, or all of it again. Open settings go out of sight with it and stay as they are.
   const fold = (id: string, here: boolean, pressed: HTMLElement) => morph(() => {
     setHint(null);
@@ -141,6 +168,9 @@ export default function Backups() {
   async function add(type: JobType, onto: string) {
     show(null);
     setError("");
+    setTyped("");
+    sift("all");
+    if (tucks.includes(onto)) tuck(tucks.filter((id) => id !== onto));
     try {
       const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
       setView("all"); // from whatever tab, and with its PC among those that are shown
@@ -166,7 +196,6 @@ export default function Backups() {
     if (!(await act("DELETE", `/api/jobs/${id}`))) setLeaving((ids) => ids.filter((one) => one !== id));
   }
 
-  const [checks, setChecks] = useState<Record<string, Checked>>({});
   const onChecked = useCallback((id: string, checked: Checked) => {
     setChecks((all) => ({ ...all, [id]: checked }));
   }, []);
@@ -200,7 +229,35 @@ export default function Backups() {
   const ready = jobs?.filter((j) => !j.draft && !running(j.status) && !leaving.includes(j.id) && pcs.list.some((p) => p.id === (j.pc ?? "") && p.online)) ?? [];
   // For the tabs that tell of the backups in another way.
   const seenJobs = jobs?.filter((j) => !leaving.includes(j.id) && shown(j.pc)) ?? [];
-  const toCard = (job: JobView) => { setView("all"); setTimeout(() => showCard(job.id), 100); };
+  const toCard = (job: JobView) => showCard(job.id);
+  // A card that has to be seen comes out from wherever it is.
+  const reveal = useRef<(id: string) => void>(() => {});
+  useEffect(() => {
+    reveal.current = (id) => {
+      const job = jobs?.find((j) => j.id === id), pc = job?.pc ?? "";
+      if (!job) return;
+      setView("all");
+      if (!shown(pc)) setWhich({ one: null, off: which.off.filter((one) => one !== pc) });
+      if (!found(job)) { setTyped(""); sift("all"); }
+      if (tucks.includes(pc)) tuck(tucks.filter((one) => one !== pc));
+    };
+  });
+  useEffect(() => {
+    const on = (e: Event) => reveal.current((e as CustomEvent<string>).detail);
+    window.addEventListener(REVEAL, on);
+    return () => window.removeEventListener(REVEAL, on);
+  }, []);
+  // Several at once: only those that are seen, on a PC that is there.
+  const listed = seenJobs.filter((j) => finds(j, typed, pcName(j)));
+  const counts = Object.fromEntries(ONLY.map(([id]) => [id, listed.filter((j) => isA(j, id, wrongOne(j.id))).length])) as Record<Only, number>;
+  const tickable = listed.filter((j) => found(j) && !(several && tucks.includes(j.pc ?? "")) && pcs.list.some((p) => p.id === (j.pc ?? "") && p.online));
+  const chosenOnes = tickable.filter((j) => ticked?.includes(j.id));
+  const able: Record<ManyAct, JobView[]> = { run: chosenOnes.filter((j) => ready.some((r) => r.id === j.id)), on: chosenOnes.filter((j) => !j.enabled), off: chosenOnes.filter((j) => j.enabled) };
+  const doMany = async (what: ManyAct) => {
+    setTicked(null);
+    setError("");
+    for (const j of able[what]) await (what === "run" ? ask(`/api/jobs/${j.id}/run`, "POST") : ask(`/api/jobs/${j.id}`, "PUT", { enabled: what === "on" })).catch((e: Error) => wrong(new Error(`${nameOf(j)}: ${e.message}`)));
+  };
   const editingNow = jobs?.find((j) => j.id === editing?.id);
   const form = editing && (
     <Live.Provider value={editingNow}>
@@ -255,27 +312,23 @@ export default function Backups() {
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} dev={dev} onView={(next) => morph(() => setView(next))} />
       {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
-      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); })} />}
+      {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
 
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
-      {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={(job) => {
-        const go = () => showCard(job.id);
-        if (shown(job.pc)) return go();
-        setWhich({ one: null, off: which.off.filter((id) => id !== (job.pc ?? "")) });
-        setTimeout(go, 100);
-      }} />}
+      {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={toCard} />}
+      {view === "all" && !!jobs?.length && <ListBar typed={typed} only={only} order={order} counts={counts} picking={!!ticked} onType={setTyped} onOnly={(next) => morph(() => sift(next))} onOrder={(next) => { keep(ORDER, next); morph(() => { setOrder(next); setRow(sorted(jobs, next, wrongOne).map((j) => j.id)); }); }} onPick={() => setTicked(ticked ? null : [])} />}
       {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
-      {pcs.list.map((one) => { const seen = view === "all" && shown(one.id); return (
+      {pcs.list.map((one) => { const mine = lined.filter((job) => (job.pc ?? "") === one.id), here = view === "all" && shown(one.id) && ((!typed.trim() && only === "all") || mine.some(found)), folded = several && tucks.includes(one.id), seen = here && !folded; return (
       <Fragment key={one.id}>
-      {several && seen && <Group pc={one} />}
-      {several && seen && jobs?.every((job) => (job.pc ?? "") !== one.id) && <p className={styles.empty}>등록된 백업 없음</p>}
-      <ul className={`${styles.list} ${one.online ? "" : look.away}`} inert={!one.online} hidden={!seen}>
-        {jobs?.filter((job) => (job.pc ?? "") === one.id).map((job) => {
+      {several && here && <Group pc={one} open={!folded} onFold={() => morph(() => tuck(folded ? tucks.filter((id) => id !== one.id) : [...tucks, one.id]))} />}
+      {several && seen && jobs && !mine.length && <p className={styles.empty}>등록된 백업 없음</p>}
+      <ul className={`${styles.list} ${one.online ? "" : look.away}`} inert={!one.online} hidden={!seen} data-brief={brief || undefined}>
+        {mine.map((job) => {
           const here = editing?.id === job.id;
           return (
             <JobCard
@@ -291,6 +344,8 @@ export default function Backups() {
               added={added.includes(job.id)}
               popping={popping === job.id}
               leaving={leaving.includes(job.id)}
+              hidden={!found(job)}
+              tick={ticked && one.online ? { on: ticked.includes(job.id), onTick: (on) => setTicked((ids) => (on ? [...(ids ?? []), job.id] : (ids ?? []).filter((id) => id !== job.id))) } : undefined}
               onAct={(method, what, body) => void act(method, `/api/jobs/${job.id}${what}`, body)}
               onChecked={onChecked}
               onSettings={() => show(here ? editing : job)}
@@ -305,6 +360,7 @@ export default function Backups() {
       </ul>
       </Fragment>
       ); })}
+      {ticked && view === "all" && <><div className={bar.room} /><ListPicked chosen={chosenOnes.length} all={tickable.length} able={{ run: able.run.length, on: able.on.length, off: able.off.length }} onAll={() => setTicked(chosenOnes.length === tickable.length ? [] : tickable.map((j) => j.id))} onAct={(what) => void doMany(what)} onClose={() => setTicked(null)} /></>}
       {mistakes && (
         <Popup title="잘못된 설정" sign="settings" onClose={() => setMistakes(null)}>
           <div className={styles.stack}>
