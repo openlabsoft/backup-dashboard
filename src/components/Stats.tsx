@@ -5,7 +5,7 @@ import { fileOf, stepText } from "@/lib/steps";
 import type { JobView, LogEntry, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import CardPicker from "./CardPicker";
-import { block } from "./explain";
+import { explain } from "./explain";
 import period from "./Period.module.css";
 import Bubble from "./Bubble";
 import { bytes, took } from "./format";
@@ -43,8 +43,8 @@ function begin(unit: Unit, now: number, away = 0) {
 
 const say = (at: number, how: Intl.DateTimeFormatOptions) => new Date(at).toLocaleDateString(language, how);
 const between = (from: number, to: number, how: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(language, how).formatRange(from, to - 1);
-const whole = (unit: Unit, { from, to }: Span) => (unit === "day" ? say(from, { year: "numeric", month: "long", day: "numeric", weekday: "short" }) : unit === "week" ? between(from, to, { year: "numeric", month: "long", day: "numeric" }) : unit === "month" ? say(from, { year: "numeric", month: "long" }) : say(from, { year: "numeric" }));
-const short = (unit: Unit, { from }: Span) => (unit === "day" || unit === "week" ? say(from, { month: "short", day: "numeric" }) : unit === "month" ? say(from, { month: "short" }) : String(new Date(from).getFullYear()));
+const whole = (unit: Unit, { from, to }: Span, now: number) => (unit === "day" ? say(from, { year: "numeric", month: "long", day: "numeric", weekday: "short" }) : unit === "week" ? between(from, Math.min(to, now + 1), { year: "numeric", month: "long", day: "numeric" }) : unit === "month" ? say(from, { year: "numeric", month: "long" }) : say(from, { year: "numeric" }));
+const short = (unit: Unit, { from }: Span) => (unit === "day" || unit === "week" ? say(from, { month: "short", day: "numeric" }) : unit === "month" ? say(from, { month: "short" }) : say(from, { year: "numeric" }));
 const EVERY: Record<Unit, number> = { day: 5, week: 4, month: 1, year: 1 }; // which ones have their name under them, counted from the newest, when there is room for it
 
 // A backup that is kept equal to the original is one folder. Every run tells how big all of it is, but only what it grew by is new.
@@ -93,22 +93,47 @@ function useLogs(jobs: JobView[]) {
   return logs;
 }
 
-// How many spans apart the names under a chart have to be, so that they never touch: `names` is the line of them, `ruler` as wide as the widest.
-function useApart(many: number, every: number) {
+// The current week ends on screen at today, not at the next weekend.
+function labelsFor(unit: Unit, spans: Span[], now: number) {
+  const start = spans[0].from, end = Math.min(now, spans[spans.length - 1].to - 1);
+  const year = new Date(start).getFullYear(), same = year === new Date(end).getFullYear();
+  const dates: Intl.DateTimeFormatOptions = unit === "year" ? {} : {
+    month: language === "ko" ? "long" : "short",
+    day: unit === "month" ? undefined : "numeric",
+  };
+  const currentWeeks = unit === "week" && same && year === new Date(now).getFullYear();
+  const left = say(start, { ...dates, year: currentWeeks ? undefined : "numeric" });
+  const right = say(end, { ...dates, year: currentWeeks || (language === "ko" && same && unit !== "year") ? undefined : "numeric" });
+  return spans.map((span, i) => i === 0 ? left : i === spans.length - 1 ? right : short(unit, span));
+}
+
+// Reserve both endpoints first. Only the inner ticks are optional.
+function useTicks(labels: string[], every: number) {
   const names = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ line: 0, name: 0 });
+  const [ticks, setTicks] = useState<number[]>([]);
+  const key = labels.join("\n");
   useLayoutEffect(() => {
-    const look = () => setSize({ line: names.current!.offsetWidth, name: ruler.current!.offsetWidth });
+    const line = names.current!, measure = ruler.current!;
+    const look = () => {
+      const widths = Array.from(measure.children, (node) => node.getBoundingClientRect().width);
+      const last = widths.length - 1, step = line.clientWidth / widths.length;
+      let edge = line.clientWidth - widths[last];
+      const inner = [];
+      for (let i = last - every; i > 0; i -= every) {
+        const x = (i + 0.5) * step, half = widths[i] / 2;
+        if (x - half < widths[0] + 8 || x + half > edge - 8) continue;
+        inner.push(i);
+        edge = x - half;
+      }
+      setTicks(inner);
+    };
     look();
     const seen = new ResizeObserver(look);
-    seen.observe(names.current!);
-    seen.observe(ruler.current!); // another language, theme or unit
+    seen.observe(line);
+    seen.observe(measure);
     return () => seen.disconnect();
-  }, []);
-  const each = size.line / many;
-  let apart = every;
-  while (each && apart < many && apart * each < size.name * 1.5 - each / 2 + 8) apart += every; // the last one ends at the edge, so it comes nearer to the one before it
-  return { names, ruler, apart };
+  }, [key, every]);
+  return { names, ruler, ticks };
 }
 
 const add = (runs: Run[]) => {
@@ -164,6 +189,17 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const [over, setOver] = useState<number | null>(null); // the span the pointer is on
   const [open, setOpen] = useState<{ row: string; at: number } | null>(null); // the bar that was pressed
   const frame = useRef<HTMLDivElement>(null);
+  const previous = useRef({ away, unit, of });
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { away, unit, of };
+    if (away === last.away || unit !== last.unit || of !== last.of || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const offset = (away > last.away ? 20 : -20) * (document.dir === "rtl" ? -1 : 1);
+    const animations = Array.from(frame.current!.querySelectorAll(`.${styles.plot}, .${styles.names}`), (node) =>
+      node.animate([{ transform: `translateX(${offset}px)`, opacity: 0.35 }, { transform: "translateX(0)", opacity: 1 }],
+        { duration: 260, easing: "cubic-bezier(.22,.68,.3,1)" }));
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [away, unit, of]);
   const logs = useLogs(jobs);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -175,7 +211,6 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const logOf = (job: JobView) => logs?.[job.id]?.log ?? job.log;
   const all = seen.flatMap((job) => runsOf(job, logOf(job)));
   const [, , many, latest] = UNITS.find(([id]) => id === unit)!;
-  const { names, ruler, apart } = useApart(many, EVERY[unit]);
   const spans: Span[] = Array.from({ length: many }, (_, i) => {
     const back = i - many + 1 - away * many, from = begin(unit, now, back), to = begin(unit, now, back + 1);
     return { from, to, runs: all.filter((r) => r.at >= from && r.at < to) };
@@ -183,8 +218,10 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const sums = spans.map((s) => add(s.runs));
   const here = spans.flatMap((s) => s.runs);
   const first = all.reduce((n, r) => Math.min(n, r.at), Infinity);
-  const range = unit === "year" ? `${new Date(spans[0].from).getFullYear()} – ${new Date(spans[many - 1].from).getFullYear()}` : between(spans[0].from, spans[many - 1].to, unit === "month" ? { year: "numeric", month: "short" } : { year: "numeric", month: "short", day: "numeric" });
-  const compactDate = (at: number) => say(at, { year: "2-digit", month: "numeric", ...(unit !== "month" && { day: "numeric" }) });
+  const earliest = first >= spans[0].from;
+  const labels = labelsFor(unit, spans, now);
+  const { names, ruler, ticks } = useTicks(labels, EVERY[unit]);
+  const range = `${labels[0]} – ${labels[many - 1]}`;
   const since = (u: Unit) => add(all.filter((r) => r.at >= begin(u, now)));
   const room = seen.map((job) => taken(job, logOf(job))).reduce((a, b) => ({ size: a.size + b.size, sure: a.sure && b.sure }), { size: 0, sure: true });
   const partial = seen.filter((job) => logs?.[job.id]?.part);
@@ -200,17 +237,17 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const any = (row: "count" | "size" | "time") => sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : s.ms)); // without anything drawn there is no scale
   const chart = (row: "count" | "size" | "time", title: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
     <figure className={styles.chart} data-row={row}>
-      <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over])}</span><strong>{tells(over)}</strong></>}</output></figcaption>
+      <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over], now)}</span><strong>{tells(over)}</strong></>}</output></figcaption>
       <div className={styles.scale} aria-hidden="true">{[top, top / 2, 0].map((n) => <span key={n}>{!n ? "0" : any(row) ? name(n) : NONE}</span>)}</div>
       <div className={styles.plot}>
         {behind}
         {spans.map((span, i) => (
-          <button key={span.from} type="button" className={styles.bar} data-over={over === i || undefined} aria-label={`${whole(unit, span)}: ${tells(i)}`} aria-expanded={open?.row === row && open.at === i}
+          <button key={span.from} type="button" className={styles.bar} data-over={over === i || undefined} aria-label={`${whole(unit, span, now)}: ${tells(i)}`} aria-expanded={open?.row === row && open.at === i}
             onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(i)} onBlur={() => setOver(null)}
             onClick={() => setOpen(open?.row === row && open.at === i ? null : { row, at: i })}>{drawn(i)}</button>
         ))}
       </div>
-      <div ref={row === "count" ? names : undefined} className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(many - 1 - i) % apart === 0 && <i>{short(unit, span)}</i>}</span>)}</div>
+      <div ref={row === "count" ? names : undefined} className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(i === 0 || i === many - 1 || ticks.includes(i)) && <i>{labels[i]}</i>}</span>)}</div>
     </figure>
   );
   const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${no(sum.n)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span>{sum.bad > 0 && <span>{`실패 ${no(sum.bad)}`}</span>}</> : NONE} />;
@@ -236,15 +273,15 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
             {UNITS.map(([id, name]) => <button key={id} type="button" aria-pressed={unit === id} onClick={() => turn(id)}>{name}</button>)}
           </div>
           <div className={`${period.move} ${styles.move}`}>
-            <button type="button" aria-label="이전 기간" title="이전 기간" {...block(first >= spans[0].from && (logs ? "이전 기간 기록 없음" : "기록 조회 중"))} onClick={() => go(away + 1)}>‹</button>
-            <button type="button" title={latest} {...block(!away && "최신 기간 표시 중")} onClick={() => go(0)}>{unit === "year" ? range : <>
-              <span className={styles.full}>{range}</span>
-              <span className={styles.short}>{compactDate(spans[0].from)} –<br />{compactDate(spans[many - 1].to - 1)}</span>
-            </>}</button>
-            <button type="button" aria-label="다음 기간" title="다음 기간" {...block(!away && "최신 기간 표시 중")} onClick={() => go(away - 1)}>›</button>
+            <button type="button" aria-label="이전 기간" title="이전 기간" data-edge={earliest || undefined} onClick={(e) => earliest ? explain(e.currentTarget, logs ? "이전 기간 기록 없음" : "기록 조회 중") : go(away + 1)}>‹</button>
+            <button type="button" title={away ? latest : undefined} onClick={(e) => away ? go(0) : explain(e.currentTarget, "최신 기간 표시 중")}>
+              <span>{labels[0]} – </span><span>{labels[many - 1]}</span>
+              {away > 0 && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-4" /></svg>}
+            </button>
+            <button type="button" aria-label="다음 기간" title="다음 기간" data-edge={!away || undefined} onClick={(e) => away ? go(away - 1) : explain(e.currentTarget, "최신 기간 표시 중")}>›</button>
           </div>
         </header>
-        <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span) => <i key={span.from}>{short(unit, span)}</i>)}</div>
+        <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span, i) => <i key={span.from}>{labels[i]}</i>)}</div>
         {chart("count", "백업한 횟수", most.count, no, (i) => `성공 ${no(sums[i].ok)}, 실패 ${no(sums[i].bad)}`, (i) => <>
           {sums[i].bad > 0 && <i className={styles.failed} style={{ height: `${(sums[i].bad / most.count) * 100}%` }} />}
           {sums[i].ok > 0 && <i className={styles.ok} style={{ height: `${(sums[i].ok / most.count) * 100}%` }} />}
@@ -276,7 +313,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
 
       {told && open && <Bubble key={`${open.row} ${told.span.from}`} frame={frame} onClose={() => setOpen(null)}>
         <div className={styles.told}>
-          <h3>{whole(unit, told.span)}</h3>
+          <h3>{whole(unit, told.span, now)}</h3>
           <dl>
             <dt>백업한 횟수</dt><dd>{`${no(told.sum.n)}번`}</dd>
             <dt>성공</dt><dd>{`${no(told.sum.ok)}번`}</dd>
