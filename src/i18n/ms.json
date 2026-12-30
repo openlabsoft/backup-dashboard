@@ -1882,6 +1882,7 @@
  "테스트 중단": "Henti ujian",
  "다시 테스트": "Uji semula",
  "자동 복원 테스트": "Ujian pemulihan automatik",
+ "(백업 용량의 약 {0}배 필요)": "(Memerlukan ruang kira-kira {0} kali saiz sandaran)",
  "테스트 기록": "Sejarah ujian",
  "복원 테스트 성공": "Ujian pemulihan berjaya",
  "복원 테스트 건너뜀": "Ujian pemulihan dilangkau",

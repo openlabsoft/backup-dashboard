@@ -2026,6 +2026,7 @@
  "동기화 백업은 복원 테스트 없음": "Kein Wiederherstellungstest bei Synchronisation",
  "테스트 폴더의 빈 용량이 모자람": "Zu wenig Platz im Testordner",
  "자동 복원 테스트": "Automatische Wiederherstellungstests",
+ "(백업 용량의 약 {0}배 필요)": "(Benötigt etwa das {0}‑Fache der Sicherungsgröße)",
  "최근 테스트 {0}번": "Letzte {0} Tests",
  "저장 위치, 최종 테스트일": "Speicherort, letzter Test",
  "테스트 기록": "Testverlauf",

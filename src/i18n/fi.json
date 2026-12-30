@@ -1885,6 +1885,7 @@
  "테스트 중단": "Pysäytä testi",
  "다시 테스트": "Testaa uudelleen",
  "자동 복원 테스트": "Automaattinen palautustesti",
+ "(백업 용량의 약 {0}배 필요)": "(Tilaa tarvitaan noin {0} kertaa varmuuskopion koko)",
  "테스트 기록": "Testihistoria",
  "복원 테스트 성공": "Palautustesti onnistui",
  "복원 테스트 건너뜀": "Palautustesti ohitettu",

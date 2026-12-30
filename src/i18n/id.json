@@ -1879,6 +1879,7 @@
  "테스트 중단": "Hentikan uji",
  "다시 테스트": "Uji lagi",
  "자동 복원 테스트": "Uji pemulihan otomatis",
+ "(백업 용량의 약 {0}배 필요)": "(Perlu ruang sekitar {0} kali ukuran cadangan)",
  "테스트 기록": "Riwayat uji",
  "복원 테스트 성공": "Uji pemulihan berhasil",
  "복원 테스트 건너뜀": "Uji pemulihan dilewati",

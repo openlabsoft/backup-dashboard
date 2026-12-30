@@ -1882,6 +1882,7 @@
  "테스트 중단": "Stop test",
  "다시 테스트": "Test igen",
  "자동 복원 테스트": "Automatisk gendannelsestest",
+ "(백업 용량의 약 {0}배 필요)": "(Kræver ca. {0} gange sikkerhedskopiens størrelse)",
  "테스트 기록": "Testhistorik",
  "복원 테스트 성공": "Gendannelsestest OK",
  "복원 테스트 건너뜀": "Gendannelsestest sprunget over",

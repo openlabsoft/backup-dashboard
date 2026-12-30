@@ -2555,6 +2555,7 @@
  "대기": "Waiting",
  "기록 자세히": "Full record",
  "자동 복원 테스트": "Automatic restore tests",
+ "(백업 용량의 약 {0}배 필요)": "(Requires about {0}× the backup size)",
  "최근 테스트 {0}번": "Last {0} tests",
  "저장 위치, 최종 테스트일": "Location, Last test date",
  "테스트 기록": "Test records",

@@ -1885,6 +1885,7 @@
  "테스트 중단": "Simamisha",
  "다시 테스트": "Jaribu tena",
  "자동 복원 테스트": "Jaribio la kurejesha kiotomatiki",
+ "(백업 용량의 약 {0}배 필요)": "(Inahitaji nafasi takriban mara {0} ya ukubwa wa nakala rudufu)",
  "테스트 기록": "Historia ya majaribio",
  "복원 테스트 성공": "Jaribio la kurejesha limefaulu",
  "복원 테스트 건너뜀": "Jaribio la kurejesha limeachwa",

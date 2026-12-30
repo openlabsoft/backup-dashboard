@@ -1882,6 +1882,7 @@
  "테스트 중단": "Stoppa test",
  "다시 테스트": "Testa igen",
  "자동 복원 테스트": "Automatiskt återställningstest",
+ "(백업 용량의 약 {0}배 필요)": "(Kräver cirka {0} gånger säkerhetskopians storlek)",
  "테스트 기록": "Testhistorik",
  "복원 테스트 성공": "Återställningstest OK",
  "복원 테스트 건너뜀": "Återställningstest överhoppat",

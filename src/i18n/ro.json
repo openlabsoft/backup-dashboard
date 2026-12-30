@@ -1885,6 +1885,7 @@
  "테스트 중단": "Oprește testul",
  "다시 테스트": "Repetă testul",
  "자동 복원 테스트": "Test automat de restaurare",
+ "(백업 용량의 약 {0}배 필요)": "(Necesită de circa {0} ori dimensiunea copiei)",
  "테스트 기록": "Istoric teste",
  "복원 테스트 성공": "Test de restaurare reușit",
  "복원 테스트 건너뜀": "Test de restaurare omis",

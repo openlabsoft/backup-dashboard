@@ -1879,6 +1879,7 @@
  "테스트 중단": "Atura la prova",
  "다시 테스트": "Torna a provar",
  "자동 복원 테스트": "Proves de recuperació automàtiques",
+ "(백업 용량의 약 {0}배 필요)": "(Cal unes {0} vegades la mida de la còpia)",
  "테스트 기록": "Historial de proves",
  "복원 테스트 성공": "Prova de recuperació correcta",
  "복원 테스트 건너뜀": "Prova de recuperació omesa",

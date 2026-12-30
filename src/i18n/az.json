@@ -1885,6 +1885,7 @@
  "테스트 중단": "Testi dayandır",
  "다시 테스트": "Yenidən yoxla",
  "자동 복원 테스트": "Avtomatik bərpa testi",
+ "(백업 용량의 약 {0}배 필요)": "(Ehtiyat nüsxənin həcmindən təxminən {0} dəfə çox yer lazımdır)",
  "테스트 기록": "Test tarixçəsi",
  "복원 테스트 성공": "Bərpa testi uğurlu",
  "복원 테스트 건너뜀": "Bərpa testi ötürüldü",

@@ -1879,6 +1879,7 @@
  "테스트 중단": "Dừng kiểm thử",
  "다시 테스트": "Thử lại",
  "자동 복원 테스트": "Kiểm thử khôi phục tự động",
+ "(백업 용량의 약 {0}배 필요)": "(Cần dung lượng gấp khoảng {0} lần kích thước bản sao lưu)",
  "테스트 기록": "Lịch sử kiểm thử",
  "복원 테스트 성공": "Kiểm thử khôi phục thành công",
  "복원 테스트 건너뜀": "Đã bỏ qua kiểm thử khôi phục",

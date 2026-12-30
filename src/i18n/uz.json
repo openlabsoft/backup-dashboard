@@ -1885,6 +1885,7 @@
  "테스트 중단": "Testni to‘xtatish",
  "다시 테스트": "Qayta sinash",
  "자동 복원 테스트": "Avtomatik tiklash testi",
+ "(백업 용량의 약 {0}배 필요)": "(Zaxira nusxasi hajmidan taxminan {0} baravar koʻp joy kerak)",
  "테스트 기록": "Test tarixi",
  "복원 테스트 성공": "Tiklash testi muvaffaqiyatli",
  "복원 테스트 건너뜀": "Tiklash testi o‘tkazib yuborildi",

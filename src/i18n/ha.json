@@ -1885,6 +1885,7 @@
  "테스트 중단": "Dakatar da gwaji",
  "다시 테스트": "Sake gwadawa",
  "자동 복원 테스트": "Gwajin maidowa ta atomatik",
+ "(백업 용량의 약 {0}배 필요)": "(Ana buƙatar sarari kusan sau {0} na girman madadin)",
  "테스트 기록": "Tarihin gwaji",
  "복원 테스트 성공": "Gwajin maidowa ya yi nasara",
  "복원 테스트 건너뜀": "An tsallake gwajin maidowa",

@@ -1879,6 +1879,7 @@
  "테스트 중단": "Ferma test",
  "다시 테스트": "Ripeti test",
  "자동 복원 테스트": "Test di ripristino automatici",
+ "(백업 용량의 약 {0}배 필요)": "(Serve circa {0} volte la dimensione del backup)",
  "테스트 기록": "Cronologia test",
  "복원 테스트 성공": "Test di ripristino riuscito",
  "복원 테스트 건너뜀": "Test di ripristino saltato",

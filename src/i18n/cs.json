@@ -1882,6 +1882,7 @@
  "테스트 중단": "Zastavit test",
  "다시 테스트": "Opakovat test",
  "자동 복원 테스트": "Automatický test obnovy",
+ "(백업 용량의 약 {0}배 필요)": "(Je potřeba asi {0}× velikost zálohy)",
  "테스트 기록": "Historie testů",
  "복원 테스트 성공": "Testovací obnova v pořádku",
  "복원 테스트 건너뜀": "Testovací obnova vynechána",

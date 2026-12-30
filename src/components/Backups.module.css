@@ -420,6 +420,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .away button.remove:hover:enabled { background: color-mix(in srgb, var(--failed) 12%, var(--panel)); }
 .sure { width: 290px; font-size: 0.86rem; }
 .sure b { color: var(--ink); font-size: 0.93rem; }
+.sure:has(> .drillTitle) { width: min(290px, calc(100vw - 72px)); }
+.sure .drillTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.drillTitle small { color: var(--soft); font-size: 0.8rem; font-weight: 400; }
 .sure > p { color: var(--soft); font-size: 0.82rem; }
 .main .sure button.danger.danger { background: var(--accent); }
 .sure > div { display: flex; justify-content: flex-end; gap: 7px; margin-top: 9px; }

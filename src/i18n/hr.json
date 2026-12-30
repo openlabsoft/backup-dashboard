@@ -1879,6 +1879,7 @@
  "테스트 중단": "Zaustavi test",
  "다시 테스트": "Ponovi test",
  "자동 복원 테스트": "Automatski test vraćanja",
+ "(백업 용량의 약 {0}배 필요)": "(Potrebno je oko {0} puta više prostora od veličine kopije)",
  "테스트 기록": "Povijest testova",
  "복원 테스트 성공": "Proba vraćanja uspjela",
  "복원 테스트 건너뜀": "Proba vraćanja preskočena",

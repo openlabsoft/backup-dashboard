@@ -1879,6 +1879,7 @@
  "테스트 중단": "Ndalo testin",
  "다시 테스트": "Ritesto",
  "자동 복원 테스트": "Test automatik i rikthimit",
+ "(백업 용량의 약 {0}배 필요)": "(Nevojitet hapësirë rreth {0} herë sa madhësia e kopjes)",
  "테스트 기록": "Historiku i testeve",
  "복원 테스트 성공": "Prova e rikthimit doli mirë",
  "복원 테스트 건너뜀": "Prova e rikthimit u anashkalua",

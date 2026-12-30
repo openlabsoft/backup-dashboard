@@ -1885,6 +1885,7 @@
  "테스트 중단": "Teszt leállítása",
  "다시 테스트": "Új teszt",
  "자동 복원 테스트": "Automatikus visszaállítási teszt",
+ "(백업 용량의 약 {0}배 필요)": "(A mentés méretének kb. {0}‑szöröse szükséges)",
  "테스트 기록": "Tesztnapló",
  "복원 테스트 성공": "Sikeres visszaállítási teszt",
  "복원 테스트 건너뜀": "Kihagyott visszaállítási teszt",

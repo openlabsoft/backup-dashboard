@@ -1879,6 +1879,7 @@
  "테스트 중단": "Detener prueba",
  "다시 테스트": "Repetir prueba",
  "자동 복원 테스트": "Pruebas automáticas de restauración",
+ "(백업 용량의 약 {0}배 필요)": "(Se necesita unas {0} veces el tamaño de la copia)",
  "테스트 기록": "Historial de pruebas",
  "복원 테스트 성공": "Prueba de restauración correcta",
  "복원 테스트 건너뜀": "Prueba de restauración omitida",

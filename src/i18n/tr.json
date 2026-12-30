@@ -1879,6 +1879,7 @@
  "테스트 중단": "Testi durdur",
  "다시 테스트": "Tekrar test et",
  "자동 복원 테스트": "Otomatik geri yükleme testi",
+ "(백업 용량의 약 {0}배 필요)": "(Yedek boyutunun yaklaşık {0} katı alan gerekir)",
  "테스트 기록": "Test geçmişi",
  "복원 테스트 성공": "Geri yükleme testi başarılı",
  "복원 테스트 건너뜀": "Geri yükleme testi atlandı",

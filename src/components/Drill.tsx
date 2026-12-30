@@ -40,7 +40,7 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
         <label className={styles.toggle} aria-expanded={asks}><input type="checkbox" role="switch" checked={on} onChange={(e) => (e.target.checked ? setAsks(true) : setOn(false))} />{on ? "켜짐" : "꺼짐"}</label>
         {asks && <Bubble frame={frame} below onClose={() => setAsks(false)}>
           <div className={styles.sure}>
-            <b>자동 복원 테스트</b>
+            <b className={styles.drillTitle}>자동 복원 테스트<small>{`(백업 용량의 약 ${MORE}배 필요)`}</small></b>
             {!!size && <p>마지막 백업 용량 <b>{bytes(size)}</b></p>}
             {need && <p>예상 필요 용량 <b>{need}</b></p>}
             <div>

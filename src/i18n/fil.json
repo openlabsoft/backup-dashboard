@@ -1882,6 +1882,7 @@
  "테스트 중단": "Itigil ang test",
  "다시 테스트": "Subukang muli",
  "자동 복원 테스트": "Awtomatikong pagsubok sa pag-restore",
+ "(백업 용량의 약 {0}배 필요)": "(Kailangan ng espasyong mga {0} beses ng laki ng backup)",
  "테스트 기록": "Kasaysayan ng pagsubok",
  "복원 테스트 성공": "Matagumpay ang pagsubok sa pag-restore",
  "복원 테스트 건너뜀": "Nilaktawan ang pagsubok sa pag-restore",

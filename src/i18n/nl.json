@@ -1882,6 +1882,7 @@
  "테스트 중단": "Test stoppen",
  "다시 테스트": "Opnieuw testen",
  "자동 복원 테스트": "Automatische hersteltest",
+ "(백업 용량의 약 {0}배 필요)": "(Ongeveer {0} keer de grootte van de back-up nodig)",
  "테스트 기록": "Testgeschiedenis",
  "복원 테스트 성공": "Hersteltest gelukt",
  "복원 테스트 건너뜀": "Hersteltest overgeslagen",

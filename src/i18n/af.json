@@ -1879,6 +1879,7 @@
  "테스트 중단": "Stop toets",
  "다시 테스트": "Toets weer",
  "자동 복원 테스트": "Outomatiese hersteltoetse",
+ "(백업 용량의 약 {0}배 필요)": "(Ongeveer {0} keer die rugsteungrootte nodig)",
  "테스트 기록": "Toetsgeskiedenis",
  "복원 테스트 성공": "Hersteltoets geslaag",
  "복원 테스트 건너뜀": "Hersteltoets oorgeslaan",
