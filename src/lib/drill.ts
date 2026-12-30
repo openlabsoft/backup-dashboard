@@ -1,4 +1,4 @@
-import { drillDate, nextDrill, nextTime } from "./schedule";
+import { nextDrill, timedDrill } from "./schedule";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
@@ -23,7 +23,6 @@ import { readZip, sizeInZip, walk } from "./zip";
 // The restore drill: every so many days the newest backup is unpacked into a folder of its own, to see that it can be, and taken away again at once.
 // Nothing is ever put back to where it came from. It is not a backup: it waits until none runs, and gives way to the next one of the same.
 // With several places it goes to one after the other: each time to the one that was not looked at for the longest. Every drill is written down, see drill-log.ts.
-const DAY = 24 * 60 * 60 * 1000;
 export const drillHome = path.resolve(dataDir, "restore-drill"); // when nobody chose another folder
 const homeOf = (job: Job) => job.drill?.dir || drillHome;
 const ownOf = (job: Job) => path.join(homeOf(job), `restore-drill-${job.id}`); // only this one is ever taken away
@@ -31,6 +30,7 @@ const GROWS = 4; // how much bigger a backup is reckoned to get when it is unpac
 const NO_ROOM = "훈련 폴더의 빈 용량이 모자라 건너뜀";
 
 class Little extends Error {}
+class NoBackup extends Error {}
 type Now = { id: string; run: Run; record: DrillRecord; asked: boolean; why?: string; ended: Promise<void> };
 let now: Now | undefined;
 let line: Promise<unknown> = Promise.resolve();
@@ -68,13 +68,21 @@ export async function stopDrill(id?: string, why?: string) {
   await now.ended;
 }
 
-// Half a day less, so that a backup that ran a little earlier than the last time is not passed over. One that failed is tried again after the next backup.
-export const drillDue = (job: Job, state: RunState | undefined, at = Date.now()) =>
-  !!job.drill && !job.draft && job.method !== "sync" && (job.drill.time ? (nextDrill(job, state, at) ?? Infinity) <= at : overdue(job.drill.days, state?.drill, at));
-function overdue(days: number, drill: Drilled | undefined, at: number) {
-  const last = drill?.regular === undefined ? drill : drill.regular;
-  return !last || last.result === "failed" || at - Date.parse(last.at) >= (days - 0.5) * DAY;
+export async function migrateDrills(at = Date.now()) {
+  const { jobs, trash } = await read();
+  const needsTime = (job: Job) => job.drill && !job.drill.time;
+  if (!jobs.some(needsTime) && !trash?.some((item) => needsTime(item.job))) return;
+  await update((d) => {
+    const migrate = (job: Job, state?: RunState) => {
+      if (job.drill) job.drill = timedDrill(job, job.drill, state?.drill?.at, at);
+    };
+    for (const job of d.jobs) migrate(job, d.state[job.id]);
+    for (const item of d.trash ?? []) migrate(item.job, item.state);
+  });
 }
+
+export const drillDue = (job: Job, state: RunState | undefined, at = Date.now()) =>
+  (nextDrill(job, state) ?? Infinity) <= at;
 
 // How far it is, for the case that the program is cut off. One after the other, or an older one could be written last.
 let marking: Promise<unknown> = Promise.resolve();
@@ -111,23 +119,26 @@ async function inTurn(job: Job) {
   return places.toSorted((a, b) => (last.get(a.id) ?? 0) - (last.get(b.id) ?? 0));
 }
 
-// The newest backup that is still kept, at the place whose turn it is. When it cannot be had there the drill has failed: another place would only hide that.
+// Scheduled tests use the newest remaining backup. A manual selection must never be substituted.
 async function newest(job: Job, pick: Pick) {
+  const places = await inTurn(job);
   for (const entry of await readHistory(job.id)) {
     if (pick.at && entry.at !== pick.at) continue;
     const name = entry.ok && !entry.gone && fileOf(entry.message);
     if (!name && !(entry.ok && !entry.gone && entry.names)) continue;
-    for (const place of await inTurn(job)) {
+    for (const place of places) {
       const called = entry.names ? entry.names[place.id] : name;
       if (!called) continue;
-      Object.assign(now!.record, { place: place.id, where: job.called?.[place.id] || (place.drive ? cloudName(place.drive) : place.dest), file: called });
+      check();
       const found = await locate(only(job, place), called);
+      if (!found && !now!.asked) continue;
+      Object.assign(now!.record, { place: place.id, where: job.called?.[place.id] || (place.drive ? cloudName(place.drive) : place.dest), file: called });
       if (!found) throw new Error("백업 파일이 저장 위치에 없음");
       return found;
     }
-    break; // an older one would only hide that the newest cannot be found
+    if (now!.asked) break;
   }
-  throw new Error("백업 파일이 저장 위치에 없음");
+  throw new NoBackup("테스트할 백업 파일 없음");
 }
 
 async function unpack(job: Job, pick: Pick) {
@@ -227,11 +238,12 @@ async function drill(id: string): Promise<boolean> {
     await within(run, () => unpack(job, wish ?? {}));
     record.result = "ok";
   } catch (e) {
+    const empty = !wish && e instanceof NoBackup;
     const little = e instanceof Little || (e as NodeJS.ErrnoException).code === "ENOSPC";
     if (run.abort.signal.aborted && !run.late) Object.assign(record, { result: "stopped", message: mine.why ?? "" });
-    else Object.assign(record, { result: little ? "skipped" : "failed", message: run.late ? "최대 시간을 넘어서 중단" : little ? NO_ROOM : (e as Error).message });
+    else Object.assign(record, { result: little || empty ? "skipped" : "failed", message: run.late ? "최대 시간을 넘어서 중단" : little ? NO_ROOM : (e as Error).message });
     if (record.result === "stopped") log(`${run.name}: stopped`);
-    else console.error("restore drill", record.result, run.name, e);
+    else if (!empty) console.error("restore drill", record.result, run.name, e);
     close(record.result);
     Object.assign(record, await measure(own).catch(() => ({})));
   } finally {
@@ -245,10 +257,14 @@ async function drill(id: string): Promise<boolean> {
     let next: number | null = null;
     if (result !== "stopped") await update((d) => {
       const its = d.jobs.find((j) => j.id === id);
-      if (!its || !d.state[id]) return;
-      const before = d.state[id].drill;
-      d.state[id].drill = { result, at, message, durationMs, ...(wish && { regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null }), ...(result === "ok" && { file, files, size }) } satisfies Drilled;
-      if (result === "failed") next = drillDate(its, d.state[id], nextTime(its, d.state[id]));
+      if (!its) return;
+      const before = d.state[id]?.drill;
+      const tested = { result, at, message, durationMs, ...(wish && { regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null }), ...(result === "ok" && { file, files, size }) } satisfies Drilled;
+      if (d.state[id]) d.state[id].drill = tested;
+      next = nextDrill(its, { drill: tested });
+      // A card without its first backup has no run state. Consume the empty slot
+      // without inventing a backup result or overwriting a schedule just edited.
+      if (!d.state[id] && !wish && its.drill && its.drill.from === job.drill?.from && next) its.drill.from = new Date(next).toISOString();
       addAct(d, its, result === "ok" ? `복원 훈련 성공 ${file}` : result === "skipped" ? `복원 훈련 건너뜀 ${message}` : `복원 훈련 실패 ${message}`, result === "ok" ? "ok" : result === "failed" ? "failed" : "off", "");
     }).catch(console.error);
     if (result === "failed") tellDrill(job, message, durationMs, next);
@@ -268,7 +284,7 @@ export function scheduleDrills(jobs: Job[], state: Record<string, RunState>, at 
 }
 
 // As soon as no backup runs, one after the other.
-export function drillLater(id: string, only = false) { // only: not when it was called off while it waited
+function drillLater(id: string, only = false) { // only: not when it was called off while it waited
   lined.add(id);
   line = line.then(async () => {
     do while (shared.active.size || shared.reserved) await new Promise((done) => setTimeout(done, 1000));

@@ -1,3 +1,4 @@
+import { timedDrill } from "@/lib/schedule";
 import { FIRST_PLACE } from "@/lib/places";
 import { cloudName, fileOf } from "@/lib/steps";
 import type { Drilled, DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, LogEntry } from "@/lib/types";
@@ -63,7 +64,7 @@ export function pastDrills(job: JobView, days: number): Partial<JobView> {
   }
   add(job.pc!, all);
   const last = all.find((r) => r.result !== "stopped");
-  return { drill: { days, dir: "" }, drillHome: HOME, drilled: last ? drilled(last) : null };
+  return { drill: timedDrill(job, { days, dir: "" }, last?.at), drillHome: HOME, drilled: last ? drilled(last) : null };
 }
 
 const roomOf = (job: JobView) => { const pc = now.pcs.find((p) => p.id === job.pc)!; return freeOf(pc.disks.find((d) => d.id === MAKES)!, now.jobs.filter((j) => j.pc === pc.id)); };

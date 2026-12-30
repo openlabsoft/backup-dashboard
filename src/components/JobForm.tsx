@@ -42,16 +42,10 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
   }
   const [saving, setSaving] = useState(false);
 
-  const editedDrill = useRef(false);
-  function values(submit = false) {
+  function values() {
     const { current } = form;
     const more = [...current!.querySelectorAll<HTMLElement>("[data-place]")].map((box) => ({ id: box.dataset.place, ...valuesIn(current!, box) }));
     const fields = valuesIn(current!, null);
-    // Leave an existing backup-triggered test alone on unrelated saves.
-    if (job.drill && !job.drill.time && !editedDrill.current && !(submit && current!.querySelector("[data-drill]:not([data-shut])"))) {
-      delete fields.drillRepeat;
-      delete fields.drillTime;
-    }
     if (fields.drillRepeat === "weekdays") fields.drillWeekdays = new FormData(current!).getAll("drillWeekdays");
     else delete fields.drillWeekdays;
     return { ...fields, weekdays: new FormData(current!).getAll("weekdays"), extras: new FormData(current!).getAll("extras"), more, ...(!sync && { stores: storesIn(current!) }) };
@@ -67,7 +61,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
     setSaving(true);
     setError("");
     try {
-      await onSave(values(true));
+      await onSave(values());
     } catch (problem) {
       setError((problem as Error).message);
       const at = about(form.current!, (problem as Error).message);
@@ -98,7 +92,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
   return (
     <section className={styles.form} aria-labelledby="form-title">
       {/* Enter in a field does not save and close: only the button does. */}
-      <form noValidate onChangeCapture={(e) => { if ((e.target as Element).closest("[data-drill]")) editedDrill.current = true; }} onSubmit={submit} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }} ref={form}>
+      <form noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }} ref={form}>
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
           <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>

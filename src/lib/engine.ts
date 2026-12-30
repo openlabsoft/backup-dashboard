@@ -17,7 +17,7 @@ import { lookAgain, roomsOf, shortOnes, together } from "./room";
 import { rehearse } from "./rehearse";
 import { fetchLatest } from "./latest";
 import { REMOTE, startRemote } from "./remote";
-import { drillDate, nextTime, quietUntil, settled, wokeUp } from "./schedule";
+import { nextDrill, nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { alsoOf, placeName, stepEntry, steps, stepText } from "./steps";
 import { addAct, addLog, emptyTrash, read, shared, tempOf, tidyActs, update } from "./store";
@@ -26,7 +26,7 @@ import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
 import { copyView } from "./copies";
-import { drillAgain, drillHome, drillLater, drillView, scheduleDrills, stopDrill, tidyDrills } from "./drill";
+import { drillAgain, drillHome, drillView, migrateDrills, scheduleDrills, stopDrill, tidyDrills } from "./drill";
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
@@ -202,7 +202,6 @@ export async function start(id: string, auto = false): Promise<boolean> {
       lookAgain();
       roomsTold = 0;
       shared.changed?.();
-      if (ended?.ok) drillLater(id);
       if (ended?.ok) void learnWays((one) => one.id === id);
       if (ended) void report(id, ended).catch((e) => console.error("not told", e));
     }
@@ -340,7 +339,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
       saved: isMany(job) ? s?.saved ?? {} : null,
-      drillNext: drillDate(job, s, due),
+      drillNext: nextDrill(job, s),
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),
       drillHome,
@@ -389,6 +388,7 @@ function planned(job: Job, state: RunState | undefined, next: number | null) {
 
 export async function startScheduler() {
   if (shared.timer) return;
+  await migrateDrills();
   const tick = async () => {
     if (Date.now() - ticked > TICK + 3 * 60 * 1000) { // the clock stood still: the PC slept
       warn(`the PC slept, or the program stood still, for ${Math.round((Date.now() - ticked) / 60000)} min`);

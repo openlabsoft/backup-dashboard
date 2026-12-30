@@ -1,3 +1,4 @@
+import { drillTime, START } from "./limits";
 import { FIXED } from "./fixed";
 import type { Job, RunState } from "./types";
 
@@ -28,37 +29,27 @@ function atTime(from: number, days: number, time: string): number {
 
 type Period = Pick<Job, "time" | "days" | "weekdays" | "scheduledFrom">;
 
-// Count only automatic tests. A missed slot stays due until there is a new backup.
-// Taking the actual start as the last run consumes all missed slots in one go.
-export function nextDrill(job: Job, state?: Pick<RunState, "lastSuccess" | "drill">, at = Date.now()): number | null {
+// Pin the first slot once when upgrading a test that used to follow backups.
+// A past first date starts at the next clock time, not immediately on upgrade.
+export function timedDrill(job: Job, plan: NonNullable<Job["drill"]>, last?: string, at = Date.now()) {
+  if (plan.time) return plan;
+  const time = drillTime(job.time), days = plan.days || START.drillDays;
+  const due = last ? atTime(Date.parse(last), days, time) : 0;
+  return { ...plan, days, time, from: new Date(due > at ? due : at).toISOString() };
+}
+
+// Advance on the original calendar even when a busy PC ran a slot late.
+// Manual tests leave the regular slot alone. Failed and skipped slots count.
+export function nextDrill(job: Job, state?: Pick<RunState, "drill">): number | null {
   const plan = job.drill;
   if (!plan?.time || job.draft || job.method === "sync") return null;
   const last = state?.drill?.regular === undefined ? state?.drill : state.drill.regular;
-  const next = dueTime({ ...plan, scheduledFrom: plan.from }, { lastSuccessStart: last?.at });
-  if (next <= at && (!state?.lastSuccess || (last && Date.parse(state.lastSuccess) <= Date.parse(last.at)))) return null;
-  return next;
-}
-
-// A forecast only. Keep legacy execution tied to successful backups and leave
-// the queue's catch-up and new-file checks in nextDrill unchanged.
-export function drillDate(job: Job, state: Pick<RunState, "drill" | "lastSuccess"> | undefined, backup: number | null, at = Date.now()): number | null {
-  const plan = job.drill;
-  if (!plan || !job.enabled || job.draft || job.method === "sync") return null;
-  const last = state?.drill?.regular === undefined ? state?.drill : state.drill.regular;
-  if (plan.time) {
-    const due = nextDrill(job, state, at);
-    if (due !== null) return due;
-    // No new file at the missed slot: show the next calendar slot.
-    const slot = dueTime({ ...plan, scheduledFrom: plan.from }, { lastSuccessStart: last?.at });
-    return following(plan, slot, at);
-  }
-  if (!backup || !Number.isFinite(backup)) return null;
-  const threshold = last && last.result !== "failed" ? Date.parse(last.at) + plan.days * DAY : 0;
-  const start = Math.max(at, threshold);
-  if (backup >= start) return backup;
-  if (!job.time) return job.days > 0 ? backup + Math.ceil((start - backup) / (job.days * DAY)) * job.days * DAY : null;
-  if (job.weekdays && !job.weekdays.length) return null;
-  return following(job, backup, start - 1);
+  const from = plan.from ?? plan.since ?? last?.at;
+  if (!from || (plan.weekdays && !plan.weekdays.length)) return null;
+  const first = plan.weekdays
+    ? following(plan, atTime(Date.parse(from), -1, plan.time), Date.parse(from) - 1)
+    : dueTime({ ...plan, scheduledFrom: from });
+  return last ? following(plan, first, Date.parse(last.at)) : first;
 }
 
 function dueTime(job: Period, state?: Partial<RunState>): number {

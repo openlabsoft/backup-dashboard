@@ -12,8 +12,8 @@ process.env.BACKUP_DATA_DIR = home;
 const require = createRequire(import.meta.url);
 const { shared, update, read, addLog, dataDir } = require("../dist/lib/store.js");
 assert.equal(dataDir, home);
-const { drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
-const { drillDate, nextDrill } = require("../dist/lib/schedule.js");
+const { migrateDrills, drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
+const { nextDrill } = require("../dist/lib/schedule.js");
 const { drillOf } = require("../dist/lib/validate.js");
 const { drillTime } = require("../dist/lib/limits.js");
 const at = (day, hour = 9) => +new Date(2026, 0, day, hour);
@@ -23,42 +23,44 @@ const job = { id: "mock", name: "mock", type: "folder", method: "copy", source: 
 const state = { lastSuccess: iso(5, 7) };
 const done = { at: iso(5), result: "ok" };
 
-test("interval, midnight, no new backup, manual and legacy tests", () => {
+test("interval, midnight, repeated files, manual tests and failures", () => {
   assert.equal(drillTime("23:15"), "01:15");
   assert.equal(drillDue(job, state, at(5, 8)), false);
   assert.equal(drillDue(job, state, at(5)), true);
-  assert.equal(nextDrill(job, { ...state, drill: done }, at(12)), null);
-  const newer = { lastSuccess: iso(6), drill: { at: iso(10), regular: done } };
-  assert.equal(nextDrill(job, newer, at(11)), at(12));
-  const old = { ...job, drill: { days: 7 } };
-  assert.equal(drillDue(old, newer, at(11)), false);
-  assert.equal(drillDue(old, newer, at(12, 1)), true);
+  assert.equal(nextDrill(job, { ...state, drill: done }), at(12));
+  assert.equal(drillDue(job, { ...state, drill: done }, at(12)), true);
+  assert.equal(nextDrill(job, { drill: { at: iso(10), regular: done } }), at(12));
+  const failed = { lastSuccess: iso(6), drill: { at: iso(5), result: "failed" } };
+  assert.equal(drillDue(job, failed, at(6)), false);
+  assert.equal(nextDrill(job, failed), at(12));
+  assert.equal(nextDrill(job, { drill: { at: iso(13), result: "skipped" } }), at(19));
+  assert.equal(nextDrill({ ...job, drill: undefined }, state), null);
 });
 
 test("weekdays and a single catch-up after several missed days", () => {
   const weekly = { ...job, drill: { ...plan, weekdays: [1, 3, 5] } };
-  const newer = { lastSuccess: iso(6), drill: done };
-  assert.equal(nextDrill(weekly, newer, at(6)), at(7));
-  assert.equal(drillDue(weekly, newer, at(17)), true);
-  newer.drill = { at: iso(17), result: "ok" };
-  assert.equal(nextDrill(weekly, newer, at(17)), at(19));
-  assert.equal(drillDue(weekly, newer, at(17)), false);
+  assert.equal(nextDrill(weekly, { drill: done }), at(7));
+  assert.equal(drillDue(weekly, { drill: done }, at(17)), true);
+  const woke = { drill: { at: iso(17), result: "ok" } };
+  assert.equal(nextDrill(weekly, woke), at(19));
+  assert.equal(drillDue(weekly, woke, at(17)), false);
 });
 
-test("the next date follows the saved clock or the first eligible legacy backup", () => {
-  const old = { ...job, enabled: true, days: 3, time: "04:00", drill: { days: 7 } };
-  const previous = { drill: done };
-  const now = at(6, 1);
-  assert.equal(drillDate(old, previous, at(6, 4), now), at(15, 4));
-  assert.equal(drillDate({ ...old, weekdays: [2, 5] }, previous, at(6, 4), now), at(13, 4));
-  assert.equal(drillDate(old, {}, at(6, 4), now), at(6, 4));
-  assert.equal(drillDate(old, previous, null, now), null);
-  assert.equal(drillDate({ ...old, enabled: false }, previous, at(6, 4), now), null);
-  assert.equal(drillDate({ ...old, drill: undefined }, previous, at(6, 4), now), null);
-  const timed = { ...job, enabled: true };
-  assert.equal(drillDate(timed, previous, null, now), at(12));
-  assert.equal(drillDate(timed, previous, null, at(12, 10)), at(19));
-  assert.equal(drillDate({ ...timed, drill: { ...plan, weekdays: [3, 5] } }, previous, null, now), at(7));
+test("migration keeps the interval and pins future, overdue and never-tested first dates once", async () => {
+  const old = { ...job, time: "23:00", drill: { days: 7, dir: plan.dir } };
+  await update((d) => {
+    for (const id of ["future", "past", "first"]) d.jobs.push({ ...old, id });
+    d.state.future = { drill: { at: iso(5), result: "failed" } };
+    d.state.past = { drill: { at: iso(1), result: "ok" } };
+  });
+  await migrateDrills(at(10, 12));
+  await migrateDrills(at(15));
+  const data = await read();
+  for (const saved of data.jobs) {
+    assert.equal(saved.drill.time, "01:00");
+    assert.equal(saved.drill.days, 7);
+    assert.equal(nextDrill(saved, data.state[saved.id]), at(saved.id === "future" ? 12 : 11, 1));
+  }
 });
 
 test("invalid times, weekdays and intervals are rejected, unchanged schedules keep their anchor", () => {
@@ -94,4 +96,26 @@ test("a busy backup delays one queued test which reads the latest file after rel
   assert.equal(result?.result, "ok", result?.message);
   assert.equal(result.file, "mock-20260119-090000");
   assert.equal(drillDue(job, (await read()).state.mock), false);
+  t.mock.timers.setTime(at(26));
+  const again = await read();
+  scheduleDrills([job], again.state);
+  for (let i = 0; i < 100 && (drillsLeft().length || drilling()); i++) await wait(50);
+  const repeated = (await read()).state.mock.drill;
+  assert.equal(repeated.at, iso(26));
+  assert.equal(repeated.file, result.file);
+  assert.equal(repeated.result, "ok");
+});
+
+test("no backup file consumes the slot without creating a backup state", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: at(5) });
+  const empty = { ...job, id: "empty", drill: { ...plan, weekdays: [1, 3] } };
+  await update((d) => d.jobs.push(empty));
+  scheduleDrills([empty], {});
+  for (let i = 0; i < 100 && (drillsLeft().length || drilling()); i++) await wait(50);
+  const { readDrills } = require("../dist/lib/drill-log.js");
+  const [record] = (await readDrills()).filter((r) => r.job === empty.id);
+  assert.equal(record.result, "skipped");
+  const data = await read();
+  assert.equal(data.state.empty, undefined);
+  assert.equal(nextDrill(data.jobs.find((j) => j.id === empty.id)), at(7));
 });

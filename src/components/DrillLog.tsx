@@ -300,7 +300,7 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
         })}</span>
       </span>
       <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? testPeriod(job.drill) : "꺼짐"}</b></span>
-      <span className={styles.next}><small>다음 테스트</small><span>{job.drilling && job.enabled && job.drill ? `테스트 중 ${Math.floor(job.drilling.share * 100)}%` : nextOf(job) || NONE}</span></span>
+      <span className={styles.next}><small>다음 테스트</small><span>{job.drilling && job.drill ? `테스트 중 ${Math.floor(job.drilling.share * 100)}%` : nextOf(job) || NONE}</span></span>
       <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
       {may("edit") && <span className={styles.acts}>
         <button type="button" {...buttonState(busy ? "진행 중" : active || why, busy || active ? "busy" : "unavailable", !busy && !!active)}

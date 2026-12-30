@@ -140,7 +140,7 @@ export type RunState = {
   ran?: Job; // the settings of the backup that runs, when others were saved meanwhile
 };
 
-// How the last restore drill went. skipped: there was no room for it.
+// How the last restore drill went. skipped: no backup file or insufficient space.
 export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number; regular?: { at: string; result: string } | null }; // regular: this one was asked for by a person; the next regular one is counted from that one, or null: from none
 
 // One restore drill as it is kept for good, see drill-log.ts. Its steps, in order: the ones it came to.

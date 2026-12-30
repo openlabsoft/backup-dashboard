@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
+import { drillTime, HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
 import { asJob, freeSub, inside, titled, within } from "./depot-place";
 import { drivesOf, FIRST_PLACE, folderIn, type Place, placesOf, storeSub } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
@@ -224,7 +224,8 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   }
   // An older client editing another setting cannot erase the clock or weekdays.
   if (previous?.time) return { drill: { ...previous, dir } };
-  return { drill: { days: gaps.fill(b.drillDays, 0, () => whole(b.drillDays, "복원 테스트 주기", MOST.drillDays)), dir } };
+  const days = whole(text(b.drillDays ?? START.drillDays), "복원 테스트 주기", MOST.drillDays);
+  return { drill: { days, dir, time: drillTime(text(b.time) || old?.time), from: new Date().toISOString() } };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.
