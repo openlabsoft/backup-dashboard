@@ -2235,5 +2235,7 @@
  "월별 계획 보기": "Monthly plan",
  "켜기": "Turn on",
  "복원 훈련 실패": "Restore drill failed",
- "복원 훈련은 실패만 전송": "Of the restore drills, only failed ones are sent"
+ "복원 훈련은 실패만 전송": "Of the restore drills, only failed ones are sent",
+ "(훈련 시 용량을 많이 차지할 수 있음. 백업 용량의 약 {0}배 필요)": "(a drill can take up a lot of space: about {0} times the size of the backup)",
+ "훈련에 필요한 예상 여분 용량": "Expected free space needed for a drill"
 }

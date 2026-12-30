@@ -644,3 +644,8 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .log li[role="button"]:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--wash) 11%, transparent); box-shadow: -16px 0 0 color-mix(in srgb, var(--wash) 11%, transparent), 16px 0 0 color-mix(in srgb, var(--wash) 11%, transparent); }
 [data-dim="true"] { opacity: 0.45; }
 .main .group > .heading .sure .turn { background: var(--accent); color: var(--on-accent); }
+/* The parts of the settings are numbered in the order they are in. */
+.lock { counter-reset: part; }
+.lock > .group, .lock > .page > .group { counter-increment: part; }
+.lock > .group > h3::before, .lock > .group > .heading > h3::before, .lock > .page > .group > h3::before, .lock > .page > .group > .heading > h3::before { content: counter(part); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-inline-end: 9px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.82rem; font-weight: 700; line-height: 1; vertical-align: 2px; }
+.heading > h3 small { margin-inline-start: 4px; color: var(--ink); font-size: 0.84rem; font-weight: 500; }

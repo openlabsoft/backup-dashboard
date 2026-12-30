@@ -8,16 +8,19 @@ import CheckField from "./CheckField";
 import { bytes } from "./format";
 import { forPc } from "./me";
 
+const ROOM = 5; // times the size of the backup: only told, generous for what is packed tightly or comes from a cloud first. Whether there is enough is measured before each drill.
+
 // The part of the form about the restore drill. It can need a lot of room, so that is said before it is switched on.
 export default function Drill({ job }: { job: Job }) {
   const { drillHome, size } = job as Partial<JobView>;
+  const need = size ? `약 ${bytes(size * ROOM)}` : "";
   const [on, setOn] = useState(!!job.drill);
   const [asks, setAsks] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   return (
     <div className={styles.group} data-box data-drill>
       <div className={styles.heading} ref={frame}>
-        <h3>복원 훈련</h3>
+        <h3>복원 훈련 <small>{`(훈련 시 용량을 많이 차지할 수 있음. 백업 용량의 약 ${ROOM}배 필요)`}</small></h3>
         <label className={styles.toggle} aria-expanded={asks}><input type="checkbox" role="switch" checked={on} onChange={(e) => (e.target.checked ? setAsks(true) : setOn(false))} />{on ? "켜짐" : "꺼짐"}</label>
         {asks && <Bubble frame={frame} below onClose={() => setAsks(false)}>
           <div className={styles.sure}>
@@ -25,6 +28,7 @@ export default function Drill({ job }: { job: Job }) {
             <p>훈련할 때마다 백업 파일 하나를 모두 풀어 봄. 백업이 몇 테라바이트면 빈 용량도 그만큼 필요</p>
             <p>클라우드의 백업은 인터넷으로 모두 내려받음</p>
             {!!size && <p>마지막 백업 용량 <b>{bytes(size)}</b></p>}
+            {need && <p>훈련에 필요한 예상 여분 용량 <b>{need}</b></p>}
             <div>
               <button type="button" onClick={() => setAsks(false)}>취소</button>
               <button type="button" className={styles.turn} onClick={() => { setAsks(false); setOn(true); }}>켜기</button>
@@ -34,6 +38,7 @@ export default function Drill({ job }: { job: Job }) {
       </div>
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       <p className={styles.soft}>최신 백업 파일을 훈련 폴더에 풀어 보고 확인한 뒤 바로 삭제. 원본에는 복원하지 않음</p>
+      <p>훈련에 필요한 예상 여분 용량 <b>{need || "\u00a0"}</b></p>
       <div className={styles.across} inert={!on} data-dim={!on}>
         <label>{`며칠마다 (일, 1~${MOST.drillDays})`}<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} disabled={!on} /></label>
       </div>
