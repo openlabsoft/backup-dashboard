@@ -1,17 +1,18 @@
 import { FIRST_PLACE } from "@/lib/places";
 import { cloudName, fileOf } from "@/lib/steps";
-import type { Drilled, DrillRecord, DrillStep, DrillStepId, JobView, LogEntry } from "@/lib/types";
+import type { Drilled, DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, LogEntry } from "@/lib/types";
 import { me } from "./me";
-import { change, isBusy, isLost, keptOf, logs, lostText, MAKES, now, one, OURS, type Pc } from "./pretend-state";
+import { change, freeOf, isBusy, isLost, keptOf, logs, lostText, MAKES, now, one, OURS, type Pc } from "./pretend-state";
 
 // Restore drills that are only drawn: those there were, and one right now. Nothing is unpacked anywhere.
 type Result = DrillRecord["result"];
 type End = { result: Result; message: string; at?: DrillStepId }; // at: the step it ends at
 const PACE: Record<DrillStepId, number> = { find: 700, fetch: 4000, room: 700, unpack: 6000, clear: 700 }; // ms for a step of one that is drawn right now
 export const HOME = `${MAKES}\\virtual\\drill`;
+const GROWS = 2.4, SPARE = 1.2; // how much bigger one is when it is unpacked, and what is wanted besides
 const OK: End = { result: "ok", message: "" };
 const records = new Map<string, DrillRecord[]>(); // by the PC, the newest first
-const waits = new Set<string>();
+const waits = new Map<string, string | undefined>(); // and which kept backup, by when it was made: else the newest one
 const live = new Map<string, { plan: DrillRecord; began: number; since: number; i: number; steps: DrillStep[] }>(); // by the backup
 let made = 0;
 
@@ -25,7 +26,7 @@ const stopped = (): End => ({ result: "stopped", message: one(["같은 백업이
 
 // All there is to tell about one, from its beginning to its end.
 function record(job: JobView, entry: LogEntry | undefined, began: number, { result, message, at: stop }: End, by?: string): DrillRecord {
-  const packed = entry?.size ?? 0, size = Math.round(packed * 2.4), files = Math.max(1, Math.round(size / 2.5e6)), cloud = !!job.drive, need = Math.round(size * 1.2);
+  const packed = entry?.size ?? 0, size = Math.round(packed * GROWS), files = Math.max(1, Math.round(size / 2.5e6)), cloud = !!job.drive, need = Math.round(size * SPARE);
   const took: Record<DrillStepId, number> = { find: 900, fetch: cloud ? packed / 4e4 : 0, room: 400, unpack: size / 2.5e5, clear: 1500 };
   const steps: DrillStep[] = [];
   let at = began, over = false;
@@ -63,18 +64,25 @@ export function pastDrills(job: JobView, days: number): Partial<JobView> {
   return { drill: { days, dir: "" }, drillHome: HOME, drilled: last ? drilled(last) : null };
 }
 
+const roomOf = (job: JobView) => { const pc = now.pcs.find((p) => p.id === job.pc)!; return freeOf(pc.disks.find((d) => d.id === MAKES)!, now.jobs.filter((j) => j.pc === pc.id)); };
+const pick = (job: JobView, at?: string) => { const kept = keptOf(job); return kept.find((e) => e.at === at) ?? kept[0]; };
+function needOf(job: JobView, entry: LogEntry) { const packed = entry.size ?? 0; return Math.round(packed * GROWS * SPARE + (job.drive ? packed : 0)); }
+
 function begin(job: JobView) {
+  const entry = pick(job, waits.get(job.id));
   waits.delete(job.id);
+  if (!entry) return; // deleted meanwhile
+  const little = roomOf(job) < needOf(job, entry);
   const lost = isLost(job), chance = Math.random();
-  const end: End = lost ? { result: "failed", message: lostText(job), at: "find" } : now.ends === "ok" ? OK : now.ends === "failed" || chance < 0.2 ? failure(job) : chance < 0.3 ? SKIPPED : OK;
+  const end: End = lost ? { result: "failed", message: lostText(job), at: "find" } : little ? SKIPPED : now.ends === "ok" ? OK : now.ends === "failed" || chance < 0.2 ? failure(job) : chance < 0.3 ? SKIPPED : OK;
   const at = Date.now();
-  live.set(job.id, { plan: record(job, keptOf(job)[0], at, end, me.name), began: at, since: at, i: -1, steps: [] });
+  live.set(job.id, { plan: record(job, entry, at, end, me.name), began: at, since: at, i: -1, steps: [] });
 }
 
 // One more moment of all that run. On every PC one at a time, and only while no backup runs there.
 export function drillTick() {
   const at = Date.now();
-  for (const id of [...waits]) {
+  for (const id of [...waits.keys()]) {
     const job = now.jobs.find((j) => j.id === id);
     if (!job) waits.delete(id);
     else if (!now.jobs.some((j) => j.pc === job.pc && (isBusy(j) || live.has(j.id)))) begin(job);
@@ -91,16 +99,18 @@ export function drillTick() {
       if (!next) { finish(job, { ...plan, durationMs: at - it.began, steps: it.steps }); continue; }
       it.steps.push({ id: next.id, at: new Date(at).toISOString(), ms: 0, result: next.result === "none" ? "none" : "ok" });
     }
-    const step = plan.steps[it.i], part = Math.min(1, (at - it.since) / PACE[step.id]), packed = plan.packed ?? 0, whole = packed * 2.4;
+    const step = plan.steps[it.i], part = Math.min(1, (at - it.since) / PACE[step.id]), packed = plan.packed ?? 0, whole = packed * GROWS;
     const cloud = !!job.drive, from = cloud ? 0.5 : 0, moves = step.id === "fetch" && cloud ? packed : step.id === "unpack" ? whole : 0;
     const share = step.id === "find" ? 0 : step.id === "fetch" ? part * from : step.id === "room" ? from : step.id === "unpack" ? from + part * (1 - from) : 1;
     change(id, { drilling: { share, at: plan.at, where: plan.where, steps: structuredClone(it.steps), packed, done: moves * part, total: moves } });
   }
 }
+// The next regular one is not counted from this one, which a person asked for: as in drill.ts.
 function finish(job: JobView, record: DrillRecord) {
+  const before = job.drilled;
   live.delete(job.id);
   add(job.pc!, [record]);
-  change(job.id, { drilling: null, ...(record.result !== "stopped" && { drilled: drilled(record) }) });
+  change(job.id, { drilling: null, ...(record.result !== "stopped" && { drilled: { ...drilled(record), regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null } }) });
 }
 // Also when its own backup begins: that comes first.
 export function stopDrill(id: string, message = "훈련 중단 누름") {
@@ -114,15 +124,22 @@ export function stopDrill(id: string, message = "훈련 중단 누름") {
 }
 
 // What the page for the drills asks. Undefined: it asked for something else.
-export function drillsAnswer(pc: Pc | undefined, url: string): unknown {
+export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): unknown {
   if (pc && /^\/api\/drills(\?|$)/.test(url)) return { records: records.get(pc.id) ?? [], more: false, waits: now.jobs.filter((j) => j.pc === pc.id && waits.has(j.id)).map((j) => j.id) };
-  const [, id, what] = /^\/api\/drills\/([\w-]+)\/(now|stop)$/.exec(url) ?? [];
+  const [, id, what, query] = /^\/api\/drills\/([\w-]+)\/(now|stop|ready)(?:\?(.*))?$/.exec(url) ?? [];
   if (!id) return;
   const job = now.jobs.find((j) => j.id === id);
   if (!job) throw new Error("백업을 찾을 수 없음");
+  if (!job.pc) throw new Error("가상 백업 카드에서는 안 됨");
+  if (what === "ready") {
+    const entry = pick(job, new URLSearchParams(query).get("at") ?? undefined), files = keptOf(job).map((e) => ({ at: e.at, name: fileOf(e.message)!, size: e.size, places: [FIRST_PLACE] }));
+    if (!entry) return { files, dir: HOME, problem: "훈련할 백업 파일 없음" } satisfies DrillReady;
+    const ready: DrillReady = { files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
+    return isLost(job) ? { ...ready, problem: lostText(job) } : { ...ready, packed: entry.size, need: needOf(job, entry), exact: !job.drive };
+  }
   if (what === "stop") stopDrill(id);
-  else if (!job.drill || !job.pc) throw new Error("가상 백업 카드에서는 안 됨");
+  else if (live.has(id) || waits.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
   else if (!keptOf(job).length) throw new Error("훈련할 백업 파일 없음");
-  else if (!live.has(id)) waits.add(id);
+  else waits.set(id, (body as { at?: string } | undefined)?.at);
   return { ok: true };
 }

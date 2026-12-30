@@ -123,7 +123,7 @@ function aboutPc(id: string, url: string, method: string, body?: unknown): unkno
     return { id: made.id };
   }
   if (url === "/api/logs/records") return { records: now.jobs.filter((j) => j.pc === id).flatMap(recordsOf).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) };
-  const said = disksAnswer(pc, url, body) ?? drillsAnswer(pc, url);
+  const said = disksAnswer(pc, url, body) ?? drillsAnswer(pc, url, body);
   if (!said) throw new Error("가상 PC에서는 안 됨");
   go();
   return said;
