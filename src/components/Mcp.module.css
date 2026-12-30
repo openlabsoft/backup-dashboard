@@ -3,3 +3,12 @@
 .tools.tools button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--wash) 16%, var(--solid)); color: var(--accent-strong); }
 .way { display: flex; justify-content: flex-start; }
 .way.way button { padding: 11px 24px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 0.98rem; }
+.result { min-width: 0; }
+.result pre { margin: 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--well); color: var(--ink); font: 0.82rem/1.65 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; text-align: start; }
+.hint { display: flex; align-items: center; gap: 0.5em; margin-top: 6px; color: var(--soft); font-size: 0.84rem; }
+.hint::before { content: ""; order: 1; flex: none; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.hint span:last-child { order: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .result { animation: reveal 180ms ease-out; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+}

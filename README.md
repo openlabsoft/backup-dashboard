@@ -124,7 +124,7 @@ http://localhost:3011
 
 ## Claude and Codex connection (MCP)
 
-- **Connect MCP** > **Claude** or **Codex** > **Copy MCP connection command** — a chat request and a one-line command. The key downloads separately. See [MCP setup](docs/manual.md#mcp).
+- **Connect MCP** > **Claude** or **Codex** > **Copy MCP connection command** — a Claude Code command or Codex configuration with a private key for access. See [MCP setup](docs/manual.md#mcp).
 - **Example requests:** "Set up a Perforce backup", "Start the backup"
 
 ## License

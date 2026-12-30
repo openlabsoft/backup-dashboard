@@ -187,9 +187,9 @@
 
 ## MCP
 
-**Connect MCP** → **Claude** or **Codex** → **Copy MCP connection command**. Paste both lines into the selected chat or just the second line into a terminal.
+**Connect MCP** → **Claude** or **Codex** → **Copy MCP connection command**. Paste the copied text into the Claude Code or Codex app. For manual setup, omit the first line. Run the Claude command in a terminal or add the Codex section to `config.toml`.
 
-The key downloads separately. Keep its original name in `Downloads` under your home directory on the same PC. The command requires Node.js and the selected CLI. It deletes the file after registration. If you skip setup or it fails, delete the leftover file. Never attach the key file to a chat.
+The preview and clipboard include the API key. The dashboard logs the key name only. Chat and terminal histories may retain the key.
 
 | Request | Example |
 |---|---|

@@ -1,4 +1,4 @@
-import { buttonState, explain } from "./explain";
+import { buttonState } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { KeyView } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -19,10 +19,10 @@ const TOOLS = {
 export default function Mcp() {
   const [keys, setKeys] = useState<KeyView[]>([]);
   const [tool, setTool] = useState<Tool>("Claude");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<Tool>();
   const reset = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(reset.current), []);
-  const made = useRef<Partial<Record<Tool, { key: string; id?: string }>>>({});
+  const [made, setMade] = useState<Partial<Record<Tool, { text: string; id?: string }>>>({});
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { ask<KeyView[]>("/api/keys").then(setKeys, (e: Error) => setSaid(e.message)); }, []);
@@ -33,41 +33,48 @@ export default function Mcp() {
     setBusy(false);
   }
   const give = (button: HTMLButtonElement) => run(async () => {
-    setCopied(false);
-    let key = made.current[tool]?.key;
-    if (!key) {
+    setCopied(undefined);
+    let setup = made[tool];
+    if (!setup) {
       const answer = await ask<{ key: string; keys: KeyView[] }>("/api/keys", "POST", { name: tool, level: may("edit") ? "edit" : "view" });
-      key = answer.key;
       setKeys(answer.keys);
-      made.current[tool] = { key, id: answer.keys.find((item) => item.name === tool && !keys.some((old) => old.id === item.id))?.id };
+      const id = answer.keys.find((item) => item.name === tool && !keys.some((old) => old.id === item.id))?.id;
+      setup = { text: connection(tool, answer.key), id };
+      setMade((all) => ({ ...all, [tool]: setup }));
     }
     if (!button.isConnected) return;
-    const setup = connection(tool, key);
     if (!(await copy(setup.text))) return setSaid("자동 복사 실패");
-    setup.download();
     if (!button.isConnected) return;
     window.clearTimeout(reset.current);
-    setCopied(true);
-    reset.current = window.setTimeout(() => setCopied(false), 4000);
-    explain(button, [TOOLS[tool].paste, "웹은 안 됨"].join("\n"), 4000);
+    setCopied(tool);
+    reset.current = window.setTimeout(() => setCopied(undefined), 4000);
   });
   const cut = (id: string) => run(async () => {
     setKeys((await ask<{ keys: KeyView[] }>(`/api/keys/${id}`, "DELETE")).keys);
-    for (const one of Object.keys(made.current) as Tool[]) {
-      if (made.current[one]?.id === id) delete made.current[one];
+    const remaining = { ...made };
+    for (const one of Object.keys(remaining) as Tool[]) {
+      if (remaining[one]?.id === id) delete remaining[one];
     }
+    setMade(remaining);
+    if (!remaining[tool]) setCopied(undefined);
   });
   return (
     <>
       <div className={styles.group}>
         <div className={own.tools} role="group" aria-label="연결할 곳">
-          {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setCopied(false); setSaid(""); }}>{TOOLS[one].name}</button>)}
+          {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setCopied(undefined); setSaid(""); }}>{TOOLS[one].name}</button>)}
         </div>
         <div className={own.way}>
           <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={(e) => void give(e.currentTarget)}>
-            <Steady of={["MCP 연결 명령어 복사", "복사됨"]} now={copied ? "복사됨" : "MCP 연결 명령어 복사"} />
+            <Steady of={["MCP 연결 명령어 복사", "복사됨"]} now={copied === tool ? "복사됨" : "MCP 연결 명령어 복사"} />
           </button>
         </div>
+        {made[tool] && (
+          <div key={tool} className={own.result}>
+            <pre data-keep dir="ltr">{made[tool].text}</pre>
+            <div className={own.hint}><span>{TOOLS[tool].paste}</span> <span>웹은 안 됨</span></div>
+          </div>
+        )}
         {said && <p className={styles.failed} role="status">{said}</p>}
       </div>
       {keys.length > 0 && (
