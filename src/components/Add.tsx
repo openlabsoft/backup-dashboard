@@ -1,4 +1,4 @@
-import { block } from "./explain";
+import { block, explain } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { JobType, PcView } from "@/lib/types";
 import { ask } from "./ask";
@@ -37,7 +37,11 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
       {groups.map(({ name, types }) => (
         <section key={name} aria-label={name}>
           <h4>{name}</h4>
-          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} {...block(!on && (pc === null ? "백업할 PC" : "연결 끊김"))} onClick={() => { setOpen(false); onPick(type, on!.id); }}><Icon type={type} /><b>{TYPE_NAME[type]}</b>{on && there[on.id]?.includes(type) && <em>설치되어 있음</em>}</button>)}</div>
+          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} onClick={(e) => {
+            if (!on) return explain(e.currentTarget, pc === null ? "PC 선택 필요" : "연결 끊김");
+            setOpen(false);
+            onPick(type, on.id);
+          }}><Icon type={type} /><b>{TYPE_NAME[type]}</b>{on && there[on.id]?.includes(type) && <em>설치되어 있음</em>}</button>)}</div>
         </section>
       ))}
       {!groups.length && <p className={styles.soft}>검색 결과 없음</p>}

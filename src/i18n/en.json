@@ -882,6 +882,7 @@
  "연결된 본부 {0}": "Managed from {0}",
  "전체 PC": "All PCs",
  "{0} (이 PC)": "{0} (this PC)",
+ "PC 선택 필요": "PC selection required",
  "전체 PC 선택": "Select all PCs",
  "{0}대 중 {1}대 표시. {2}": "{1} of {0} shown. {2}",
  "{0}대 중 {1}대 표시": "{1} of {0} shown",
