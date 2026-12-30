@@ -36,8 +36,6 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .pane { display: grid; margin-bottom: var(--apart); padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
 .pick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .toolbar { container: picker / inline-size; display: flex; flex: 1 1 440px; min-width: 0; align-items: flex-start; gap: 8px; min-height: 38px; }
-.scope { display: flex; min-height: 38px; align-items: center; gap: 8px; min-width: 0; padding-inline: 6px; color: var(--accent-strong); }
-.scope svg { flex: none; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }
 .pick :is(label, input) { cursor: pointer; }
 .pick .one:has(:checked) { border-color: var(--accent); }

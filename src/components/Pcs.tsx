@@ -67,22 +67,25 @@ type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one:
 export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
   const choose = !fixed && list.length > 1;
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
-  const checks = list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>);
-  const shown = list.filter((p) => !off.includes(p.id)).length;
+  if (!choose && !sift) return null;
+  const checks = choose && one === null && list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>);
+  const shown = checks ? list.filter((p) => !off.includes(p.id)).length : 0;
   return (
     <div className={`${look.pane} ${look.pick}`}>
-      <div className={look.toolbar}>
-        {choose ? <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
-          <option value="all">전체 PC</option>
-          {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
-        </select> : <span className={look.scope}><Sign of="pc" /><b>{list.length > 1 ? "전체 PC" : list[0]?.name || "PC"}</b></span>}
-        {choose && one === null && (
-          <div className={look.list}>
-            <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><span className={look.count}>{shown}/{list.length}</span><Arrow open={!folded} /></button></div>
-            <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
-          </div>
-        )}
-      </div>
+      {choose && (
+        <div className={look.toolbar}>
+          <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
+            <option value="all">전체 PC</option>
+            {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
+          </select>
+          {checks && (
+            <div className={look.list}>
+              <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><span className={look.count}>{shown}/{list.length}</span><Arrow open={!folded} /></button></div>
+              <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
+            </div>
+          )}
+        </div>
+      )}
       {sift}
     </div>
   );
