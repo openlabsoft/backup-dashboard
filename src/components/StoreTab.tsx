@@ -163,6 +163,7 @@ function Group({ pc, several, jobs }: { pc: PcView; several: boolean; jobs: JobV
         <Guard reason={!pc.online && "연결 끊김"}><section className={styles.form} aria-label={pc.name}>
           <header className={styles.cap}><Sign of={several ? "pc" : "folder"} /><h2>{several ? pc.name : "공용 저장소"}</h2>{several && <State online={pc.online} />}</header>
           <Side copy={false} {...its} />
+          <hr className={styles.storeDivider} />
           <Side copy {...its} />
         </section></Guard>
       </div>

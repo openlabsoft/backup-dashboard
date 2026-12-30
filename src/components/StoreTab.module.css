@@ -3,7 +3,7 @@
 .all .pc { margin-top: 0; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); box-shadow: var(--lift); }
 .pc[data-away] { opacity: 0.55; }
 /* The title of a list is only text on the page; the title lines of its stores are tinted. So neither looks like the other, nor like the bar of the PC. */
-.side + .side { margin-top: 34px; }
+.side + hr { margin-block: 18px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; margin-top: 18px; }
 .top h3 { display: flex; flex: 1; align-items: center; gap: 9px; color: var(--ink); font-size: 1.14rem; font-weight: 800; }
 .top h3 svg { width: 21px; height: 21px; color: var(--accent-strong); }

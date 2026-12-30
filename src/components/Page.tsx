@@ -102,6 +102,7 @@ export default function Page({ job, lender, method, untouched, begun, connection
         )}
       </Numbered>
       <Storage begun={begun} job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
+      <hr className={styles.storeDivider} />
       <CopyStores begun={begun} job={job} sync={method === "sync"} />
     </div>
   );
