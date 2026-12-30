@@ -3,6 +3,8 @@ import { language } from "@/i18n";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
+import { block } from "./explain";
+import period from "./Period.module.css";
 import { took } from "./format";
 import { About, backupFacts } from "./Going";
 import look from "./Going.module.css";
@@ -160,10 +162,10 @@ export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: Jo
       })}</dl>
       <section className={styles.month} aria-labelledby="month-title" data-month>
         <header className={styles.band}>
-          <div className={styles.modes} role="group" aria-label="달력 보기">{MODES.map(([id, name]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => turn(id)}>{name}</button>)}</div>
-          <div className={styles.move}>
+          <div className={period.units} role="group" aria-label="달력 보기">{MODES.map(([id, name]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => turn(id)}>{name}</button>)}</div>
+          <div className={period.move}>
             <button type="button" aria-label={back} title={back} onClick={() => go(away - step)}>‹</button>
-            <button type="button" onClick={() => go(0)}>오늘</button>
+            <button type="button" {...block(!away && "오늘 표시 중")} onClick={() => go(0)}>오늘</button>
             <button type="button" aria-label={on} title={on} onClick={() => go(away + step)}>›</button>
           </div>
           <h2 id="month-title">{month.toLocaleDateString(language, mode === "month" ? { year: "numeric", month: "long" } : { year: "numeric" })}</h2>

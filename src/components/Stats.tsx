@@ -4,7 +4,9 @@ import { FIRST_PLACE, placesOf } from "@/lib/places";
 import { fileOf, stepText } from "@/lib/steps";
 import type { JobView, LogEntry, PcView } from "@/lib/types";
 import { ask } from "./ask";
-import shared from "./Backups.module.css";
+import CardPicker from "./CardPicker";
+import { block } from "./explain";
+import period from "./Period.module.css";
 import Bubble from "./Bubble";
 import { bytes, took } from "./format";
 import Icon from "./Icon";
@@ -134,6 +136,23 @@ const topTime = (most: number) => TIMES.find((t) => t >= most) ?? Math.ceil(most
 const inUnit = (n: number, unit: string) => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(n);
 const roughly = (ms: number) => (ms < MINUTE ? inUnit(ms / 1000, "second") : ms < HOUR ? inUnit(ms / MINUTE, "minute") : inUnit(ms / HOUR, "hour"));
 
+// Failed requests fall back to the short log already on the card.
+function Partial({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [show, setShow] = useState<"hover" | "pinned" | null>(null);
+  return (
+    <div ref={frame} onPointerLeave={() => setShow((was) => was === "hover" ? null : was)}>
+      <button type="button" className={styles.dot} aria-label="전체 기록 조회 불가" aria-expanded={!!show}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") setShow((was) => was ?? "hover"); }}
+        onClick={() => setShow(show === "pinned" ? null : "pinned")} />
+      {show && <Bubble frame={frame} below onClose={() => setShow(null)}>
+        <b>전체 기록 조회 불가 · 최근 기록만 포함</b>
+        <ul className={styles.missing}>{jobs.map((job) => <li key={job.id}>{nameOf(job)}{pcOf && <small> [{pcOf(job)}]</small>}</li>)}</ul>
+      </Bubble>}
+    </div>
+  );
+}
+
 // One tile at the top.
 const Tile = ({ name, big, small }: { name: string; big: string; small: React.ReactNode }) => <div><dt>{name}</dt><dd><b>{big}</b><small>{small}</small></dd></div>;
 
@@ -165,11 +184,10 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const here = spans.flatMap((s) => s.runs);
   const first = all.reduce((n, r) => Math.min(n, r.at), Infinity);
   const range = unit === "year" ? `${new Date(spans[0].from).getFullYear()} – ${new Date(spans[many - 1].from).getFullYear()}` : between(spans[0].from, spans[many - 1].to, unit === "month" ? { year: "numeric", month: "short" } : { year: "numeric", month: "short", day: "numeric" });
+  const compactDate = (at: number) => say(at, { year: "2-digit", month: "numeric", ...(unit !== "month" && { day: "numeric" }) });
   const since = (u: Unit) => add(all.filter((r) => r.at >= begin(u, now)));
   const room = seen.map((job) => taken(job, logOf(job))).reduce((a, b) => ({ size: a.size + b.size, sure: a.sure && b.sure }), { size: 0, sure: true });
-  // Reserve the warning's height when switching between cards with and without full history.
-  const partial = jobs.filter((job) => logs?.[job.id]?.part);
-  const part = one ? partial.filter((job) => job === one).length : partial.length;
+  const partial = seen.filter((job) => logs?.[job.id]?.part);
   const why = reasons(here);
   const cards = seen.map((job) => ({ job, sum: add(here.filter((r) => r.job === job)), room: taken(job, logOf(job)) })).sort((a, b) => b.sum.bad / (b.sum.n || 1) - a.sum.bad / (a.sum.n || 1) || b.sum.bad - a.sum.bad || b.sum.n - a.sum.n);
 
@@ -181,7 +199,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
 
   const any = (row: "count" | "size" | "time") => sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : s.ms)); // without anything drawn there is no scale
   const chart = (row: "count" | "size" | "time", title: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
-    <figure className={`${styles.box} ${styles.chart}`} data-row={row}>
+    <figure className={styles.chart} data-row={row}>
       <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over])}</span><strong>{tells(over)}</strong></>}</output></figcaption>
       <div className={styles.scale} aria-hidden="true">{[top, top / 2, 0].map((n) => <span key={n}>{!n ? "0" : any(row) ? name(n) : NONE}</span>)}</div>
       <div className={styles.plot}>
@@ -195,37 +213,37 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
       <div ref={row === "count" ? names : undefined} className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(many - 1 - i) % apart === 0 && <i>{short(unit, span)}</i>}</span>)}</div>
     </figure>
   );
-  const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${no(sum.n)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span><span>{`실패 ${no(sum.bad)}`}</span></> : NONE} />;
+  const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${no(sum.n)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span>{sum.bad > 0 && <span>{`실패 ${no(sum.bad)}`}</span>}</> : NONE} />;
 
   return (
     <section className={styles.stats} aria-label={label} aria-busy={!logs}>
       <div className={styles.box}>
-      <header className={styles.band}>
-        <div className={styles.units} role="group" aria-label="기간 단위">{UNITS.map(([id, name]) => <button key={id} type="button" aria-pressed={unit === id} onClick={() => turn(id)}>{name}</button>)}</div>
-        <select className={shared.choose} aria-label="백업 카드" value={one ? of : ""} onChange={(e) => { go(0); setOf(e.target.value); }}>
-          <option value="">전체 백업 카드</option>
-          {jobs.map((job) => <option key={job.id} value={job.id}>{[nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ")}</option>)}
-        </select>
-        <div className={styles.when}><div className={styles.move}>
-          <button type="button" aria-label="이전 기간" title="이전 기간" onClick={() => first < spans[0].from && go(away + 1)}>‹</button>
-          <button type="button" onClick={() => go(0)}>{latest}</button>
-          <button type="button" aria-label="다음 기간" title="다음 기간" onClick={() => go(Math.max(0, away - 1))}>›</button>
-        </div>
-          <h2>{range}</h2>
-          <p className={styles.part} role="status" data-none={!partial.length || undefined} aria-hidden={!part || undefined}>
-            {partial.length ? `기록 조회가 안 된 백업 카드 ${no(part || partial.length)}개는 최근 기록만 포함` : NONE}
-          </p>
-        </div>
-      </header>
-      <dl className={styles.tiles}>
-        {tile("이번 주", since("week"))}
-        {tile("이번 달", since("month"))}
-        {tile("올해", since("year"))}
-        <Tile name="지금 차지하는 용량" big={room.size ? bytes(room.size) : NONE} small={room.sure ? NONE : "일부 용량 미확인"} />
-        <Tile name="지금까지 백업한 용량" big={all.some((r) => r.size) ? bytes(all.reduce((n, r) => n + r.size, 0)) : NONE} small={NONE} />
-      </dl>
+        <header className={styles.pick}>
+          <CardPicker cards={jobs.map((job) => ({ id: job.id, name: nameOf(job), pc: job.pc, pcName: pcOf?.(job) }))} empty="전체 백업 카드" value={one?.id ?? ""} onPick={(id) => { go(0); setOf(id); }} />
+          {partial.length > 0 && <Partial key={one?.id ?? ""} jobs={partial} pcOf={pcOf} />}
+        </header>
+        <dl className={styles.tiles}>
+          {tile("이번 주", since("week"))}
+          {tile("이번 달", since("month"))}
+          {tile("올해", since("year"))}
+          <Tile name="지금 차지하는 용량" big={room.size ? bytes(room.size) : NONE} small={room.sure ? NONE : "일부 용량 미확인"} />
+          <Tile name="지금까지 백업한 용량" big={all.some((r) => r.size) ? bytes(all.reduce((n, r) => n + r.size, 0)) : NONE} small={NONE} />
+        </dl>
       </div>
-      <div ref={frame} className={styles.charts}>
+      <div ref={frame} className={`${styles.box} ${styles.charts}`}>
+        <header className={styles.band}>
+          <div className={period.units} role="group" aria-label="기간 단위">
+            {UNITS.map(([id, name]) => <button key={id} type="button" aria-pressed={unit === id} onClick={() => turn(id)}>{name}</button>)}
+          </div>
+          <div className={`${period.move} ${styles.move}`}>
+            <button type="button" aria-label="이전 기간" title="이전 기간" {...block(first >= spans[0].from && (logs ? "이전 기간 기록 없음" : "기록 조회 중"))} onClick={() => go(away + 1)}>‹</button>
+            <button type="button" title={latest} {...block(!away && "최신 기간 표시 중")} onClick={() => go(0)}>{unit === "year" ? range : <>
+              <span className={styles.full}>{range}</span>
+              <span className={styles.short}>{compactDate(spans[0].from)} –<br />{compactDate(spans[many - 1].to - 1)}</span>
+            </>}</button>
+            <button type="button" aria-label="다음 기간" title="다음 기간" {...block(!away && "최신 기간 표시 중")} onClick={() => go(away - 1)}>›</button>
+          </div>
+        </header>
         <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span) => <i key={span.from}>{short(unit, span)}</i>)}</div>
         {chart("count", "백업한 횟수", most.count, no, (i) => `성공 ${no(sums[i].ok)}, 실패 ${no(sums[i].bad)}`, (i) => <>
           {sums[i].bad > 0 && <i className={styles.failed} style={{ height: `${(sums[i].bad / most.count) * 100}%` }} />}

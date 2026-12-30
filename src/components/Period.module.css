@@ -1,0 +1,13 @@
+.units, .move { display: inline-flex; flex: none; align-items: stretch; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.units { gap: 2px; }
+.units.units button, .move.move button { height: 32px; padding: 0 14px; border-radius: 8px; background: transparent; box-shadow: none; color: var(--ink); font-size: 0.88rem; line-height: 1.15; }
+.units.units button:hover:enabled, .move.move button:hover:enabled { background: var(--tint); color: var(--accent-strong); }
+.units.units button[aria-pressed="true"]:enabled { background: var(--accent); color: var(--on-accent); }
+.move.move button:nth-child(2) { position: relative; padding-inline: 12px; font-variant-numeric: tabular-nums; }
+.move button:nth-child(2)::before, .move button:nth-child(2)::after { content: ""; position: absolute; top: 7px; bottom: 7px; inset-inline-start: 0; width: 1px; background: var(--line); }
+.move button:nth-child(2)::after { inset-inline: auto 0; }
+.move.move button:is(:first-child, :last-child) { display: grid; place-items: center; width: 34px; padding: 0 0 3px; color: var(--accent-strong); font-size: 1.35rem; }
+[dir="rtl"] .move button:is(:first-child, :last-child) { transform: scaleX(-1); }
+@media (max-width: 860px) {
+  .units.units button { padding-inline: 9px; }
+}
