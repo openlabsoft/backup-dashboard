@@ -72,7 +72,7 @@ export default function Mcp() {
         {made[tool] && (
           <div key={tool} className={own.result}>
             <pre data-keep dir="ltr">{made[tool].text}</pre>
-            <div className={own.hint}><span>{TOOLS[tool].paste}</span> <span>웹은 안 됨</span></div>
+            <div className={own.hint}><span>{TOOLS[tool].paste}</span> <span>(<span>웹은 안 됨</span>)</span></div>
           </div>
         )}
         {said && <p className={styles.failed} role="status">{said}</p>}
