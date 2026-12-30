@@ -2,7 +2,7 @@
   display: grid;
   grid-template: "search search" auto "menu page" minmax(0, 1fr) "foot foot" auto / 200px minmax(0, 1fr);
   gap: 14px 22px;
-  height: min(620px, calc(100dvh - 144px));
+  height: min(536px, calc(100dvh - 144px));
   min-height: 230px;
   line-height: 1.45;
   word-break: keep-all;
@@ -56,12 +56,15 @@
 .guide footer { grid-area: foot; display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
 .guide footer button { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 680px) {
-  .guide { grid-template: "search" auto "menu" auto "page" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 9px; }
+  .guide { height: min(584px, calc(100dvh - 144px)); grid-template: "search" auto "menu" auto "page" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 9px; }
   .guide .search input[type="search"] { font-size: 16px; }
   .menu { flex-direction: row; padding: 4px; gap: 2px; scrollbar-width: thin; }
   .guide .menu button { min-height: 38px; font-size: 0.82rem; padding: 6px 10px; gap: 6px; white-space: nowrap; }
   .menu svg { width: 16px; height: 16px; }
   .page { padding-inline-end: 2px; }
+  .step { margin-top: 10px; }
+  .step > div { gap: 0 12px; padding-block: 2px; }
+  .restore a { padding-block: 2px; }
   .page li { gap: 8px; padding-block: 8px; }
   .guide footer { padding-top: 8px; }
 }
