@@ -78,7 +78,7 @@
   - **Copy:** existing backup files are copied and stay at the old location too
   - **Do not move:** only the location changes. Existing files stay where they are, the next backup goes to the new one
 - **Name of a location:** changed by a press on it. Left empty: the original name
-- **Copy stores:** folders for an extra copy of chosen backup files, registered in **Dashboard settings > Copy stores**. Files are ticked and copied from the button beside the backup files on the card, into a folder named after the backup. Files that are there already are skipped. No automatic copies, and copies are never deleted. Not for synced backups
+- **Copy stores:** folders for an extra copy of chosen backup files, registered in **Dashboard settings > Copy stores**. Files are ticked and copied in **Show all** on the backup card, which is there with more than five backup files, into a folder named after the backup. Files that are there already are skipped. No automatic copies, and copies are never deleted automatically. Not for synced backups
 - **Required room:** the size of the last backup and 20%, for as many backups as are kept. Backups on the same disk or cloud account are added up, without those whose automatic backup is off
 
 ## Schedule

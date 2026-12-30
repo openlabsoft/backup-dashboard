@@ -189,7 +189,7 @@ export default function Eggs({ job }: { job: JobView }) {
     <div className={styles.eggs} ref={all ? undefined : frame}>
       <b className={styles.label}>{"백업 파일"}{job.keep > 0 && !sync && <small>{count ? `${count} / ${job.keep}개` : `최대 ${job.keep}개`}</small>}<small className={styles.total} title={many ? "모든 저장 위치의 합계" : undefined}>{total || "\u00a0"}</small></b>
       <div className={styles.few}>{Array.from({ length: Math.min(MOST, eggs) }, (_, i) => egg(i))}</div>
-      {(eggs > MOST || copies) && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAll(true); }}>{eggs > MOST ? "모두 보기" : "파일 복사"}</button>}
+      {eggs > MOST && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAll(true); }}>모두 보기</button>}
       {!all && bubble}
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
