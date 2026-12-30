@@ -36,10 +36,6 @@ export const HELP: Topic[] = [
     ["disk", "백업 저장소", "백업 파일이 처음 저장되는 곳"],
     ["copy", "복사 저장소", "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳"],
   ] },
-  { icon: "remove", title: "정리와 삭제", items: [
-    ["cards", "백업 카드 삭제", "카드를 지워도 백업 파일은 남음"],
-    ["remove", "백업 파일과 기록 삭제", "지우면 되돌릴 수 없음"],
-  ] },
   { icon: "restore", title: "복원 방법", items: [], restore },
   { icon: "pc", title: "여러 PC", intro: "다른 PC와 연결해서 그 PC의 백업까지 이 화면에서 보고 관리하는 기능", items: [
     ["pc", "본부", "연결된 PC들을 모아서 보고 관리하는 PC"],
