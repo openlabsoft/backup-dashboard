@@ -24,6 +24,8 @@ import { still, TIME } from "./slide";
 import Steady from "./Steady";
 
 const NONE = "\u00a0";
+const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
+type View = (typeof VIEWS)[number][0];
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50, BUTTON = 74; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
@@ -72,11 +74,10 @@ function Who({ job, onShow }: { job: JobView; onShow?: () => void }) {
 }
 
 // The picked one, large, with all there is to do with it. It keeps its size whatever is picked, and stays in sight where there is room for it.
-function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg?: Egg; live?: JobView; pc?: string; names: string[]; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+function Stage({ egg, listed, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; listed: boolean; live?: JobView; pc?: string; names: string[]; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
   const [popup, setPopup] = useState<"" | "copy" | "drop">("");
   const [all, setAll] = useState(false); // every file of the card is to be copied
-  if (!egg) return <section className={styles.stage} aria-label="고른 백업 파일" />;
   const { spots, fails, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), sync = egg.kinds[0] === "sync";
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
@@ -117,7 +118,7 @@ function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg?: Egg; li
       ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
     ];
   return (
-    <section className={styles.stage} data-kind={job.type} aria-label="고른 백업 파일">
+    <section className={styles.stage} data-kind={job.type} aria-label={listed ? [pc, nameOf(job), egg.name].filter(Boolean).join(" · ") : "고른 백업 파일"}>
       <div className={styles.hero}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
       <div className={styles.about}>
         <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{fails ? "실패한 백업" : egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
@@ -156,7 +157,7 @@ const Row = memo(function Row({ shelf: { job, problem }, eggs, line, pc, away, p
 });
 
 // How many eggs stand next to each other: as many as fit, twelve at most.
-function useLine(): [React.RefObject<HTMLUListElement | null>, number] {
+function Shelves({ children }: { children: (line: number) => React.ReactNode }) {
   const frame = useRef<HTMLUListElement>(null);
   const [line, setLine] = useState(LINE);
   useEffect(() => {
@@ -165,7 +166,7 @@ function useLine(): [React.RefObject<HTMLUListElement | null>, number] {
     seen.observe(at);
     return () => seen.disconnect();
   }, []);
-  return [frame, line];
+  return <ul className={styles.shelves} ref={frame}>{children(line)}</ul>;
 }
 
 // Every backup file as an egg: a shelf for each backup card.
@@ -182,7 +183,7 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
   const [open, setOpen] = useState<string[]>([]);
   const [now] = useState(Date.now);
   const top = useRef<HTMLDivElement>(null);
-  const [frame, line] = useLine();
+  const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
   const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${job.pc ?? ""} ${s.spot.id}`);
   const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join(" · ") : [s.spot.name, pcOf?.(job)].filter(Boolean).join(" · ")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
@@ -201,21 +202,39 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
     return shelves.map((shelf) => ({ shelf, eggs: looks ? shelf.eggs.filter(isIt) : shelf.eggs })).filter(({ eggs }) => !looks || eggs.length);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the names of the PCs come with their shelves
   }, [shelves, wanted, place, within, looks, now]);
-  const every = shelves.flatMap((s) => s.eggs), files = every.filter(isFile), found = rows.reduce((all, row) => all + row.eggs.filter(isFile).length, 0);
+  const files = shelves.flatMap((shelf) => shelf.eggs.filter(isFile));
+  const matches = rows.flatMap((row) => row.eggs), results = matches.filter(isFile);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
-  const shownFiles = rows.flatMap((r) => r.eggs), egg = shownFiles.find((one) => one.id === picked) ?? newest(shownFiles.filter(isFile)) ?? newest(shownFiles) ?? every.find((one) => one.id === picked) ?? newest(files);
+  const egg = matches.find((one) => one.id === picked) ?? newest(results) ?? newest(matches);
   const online = new Set(list.filter((p) => p.online).map((p) => p.id));
   const pick = useCallback((one: Egg) => { setPicked(one.id); top.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); }, []);
   const turn = useCallback((id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const showing = useRef(onShow);
   useEffect(() => { showing.current = onShow; });
   const show = useCallback((job: JobView) => showing.current(job), []);
+  // Copying all files still uses the entire backup card, regardless of the active filters.
+  const live = new Map(jobs.map((job) => [job.id, job]));
+  const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
+  const detail = (one: Egg) => (
+    <Stage key={one.id} egg={one} listed={view === "files"} live={live.get(one.job.id)} pc={pcOf?.(one.job)} names={names.get(one.job.id) ?? []}
+      onLog={onLog} onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
+  );
+  const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
+  const timeline = (group: typeof rows) => (
+    <Shelves>{(line) => group.map(({ shelf, eggs }) => (
+      <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")}
+        picked={egg?.job.id === shelf.job.id ? egg.id : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} />
+    ))}</Shelves>
+  );
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
     <section className={styles.files} aria-label={label} aria-busy={!loaded}>
+      <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
+        {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}><Sign of={sign} />{title}</button>)}
+      </div>
       {filterPane(
         <div className={styles.tools}>
-          <label data-looks={showCount || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{showCount ? `${n(found)}개 찾음` : NONE}</span></label>
+          <label data-looks={showCount || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{showCount ? `${n(results.length)}개 찾음` : NONE}</span></label>
           {several && <select className={base.choose} aria-label="저장 위치" value={place} onChange={(e) => setWhere(e.target.value)}><option value="">전체 저장 위치</option>{placed.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
           {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
         </div>
@@ -233,10 +252,19 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
         </dl>
       </section>
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
-      <div className={styles.top} ref={top}><Stage key={egg?.id ?? ""} egg={egg} live={egg && jobs.find((job) => job.id === egg.job.id)} pc={egg && pcOf?.(egg.job)} names={egg ? every.filter((one) => one.job.id === egg.job.id && one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!) : []} onLog={onLog} onDrill={onDrill} onGone={() => { setPicked(""); again(); }} /></div>
-      <ul className={styles.shelves} ref={frame}>
-        {rows.map(({ shelf, eggs }) => <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")} picked={egg?.job.id === shelf.job.id ? egg.id : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} />)}
-      </ul>
+      {loaded && !(view === "files" ? results : matches).length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
+      {view === "files" ? (
+        <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
+      ) : <>
+        {egg && <div className={styles.top} ref={top}>{detail(egg)}</div>}
+        {byPc ? list.map((pc) => {
+          const group = byPc.get(pc.id);
+          return group && <section className={styles.group} key={pc.id}>
+            <h3><Sign of="pc" />{pc.name || "이 PC"}</h3>
+            {timeline(group)}
+          </section>;
+        }) : rows.length > 0 && timeline(rows)}
+      </>}
     </section>
   );
 }
