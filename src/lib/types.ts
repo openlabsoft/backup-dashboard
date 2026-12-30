@@ -1,4 +1,4 @@
-import type { DailySettings } from "./daily";
+import type { DailyKept, DailySettings } from "./daily";
 import type { Extra, Held } from "./held";
 import type { Limits } from "./limits";
 // What a test button looks at: a folder read from or written to, a file, a service, a server or web address, the Google client, a Drive folder.
@@ -166,7 +166,7 @@ export type MailWay = { on: boolean; user: string; password: string; to: string;
 type HookWay = { on: boolean; url: string };
 export type TelegramWay = { on: boolean; token: string; chat: string };
 export type HookName = "slack" | "discord" | "teams" | "webhook";
-export type NotifySettings = { language?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay; daily?: Partial<DailySettings> & { last?: string } } & Partial<Record<HookName, HookWay>>;
+export type NotifySettings = { language?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay; daily?: DailyKept } & Partial<Record<HookName, HookWay>>;
 export type NotifyView = {
   daily: DailySettings;
   language: string;

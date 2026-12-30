@@ -1,5 +1,5 @@
 import os from "node:os";
-import { DAILY, DAILY_PARTS, DAILY_WAIT, type DailySettings, dailyWords, dayBegin, figuresOf } from "./daily";
+import { DAILY, DAILY_PARTS, DAILY_WAIT, type DailySettings, dailyWords, dayBegin, type DailyKept, figuresOf, partsOf } from "./daily";
 import { readDrills } from "./drill-log";
 import { list } from "./engine";
 import { mask, warn } from "./log";
@@ -46,13 +46,13 @@ export async function composeDaily(day: number): Promise<Words> {
     const log = !job.pc ? await readHistory(job.id) : online.has(job.pc) ? (await far<{ log: LogEntry[] }>(job.pc, `/api/jobs/${job.id}/log`))?.log : undefined;
     logs.set(job.id, log ?? job.log);
   }));
-  const drills = (await Promise.all(pcs.map((p) => (!p.id ? readDrills() : p.online ? farDrills(p.id, day) : [])))).flat();
-  const language = data.notify?.language ?? "ko", tr = await speaker(language), { parts } = { ...DAILY, ...data.notify?.daily };
+  const drills = (await Promise.all(pcs.map(async (p) => (!p.id ? await readDrills() : p.online ? await farDrills(p.id, day) : []).map((r) => ({ ...r, pc: p.id }))))).flat();
+  const language = data.notify?.language ?? "ko", tr = await speaker(language);
   const figures = figuresOf({
-    day, now: Date.now(), jobs, logOf: (job) => logs.get(job.id)!, drills, away: pcs.filter((p) => !p.online).map((p) => p.name), tr, language,
+    day, now: Date.now(), jobs, logOf: (job) => logs.get(job.id)!, drills, pcs, language,
     nameOf: (job) => job.name || tr("이름 없는 백업"), pcOf: (job) => (pcs.length > 1 ? pcs.find((p) => p.id === (job.pc ?? ""))?.name ?? "" : ""),
   });
-  const { ok, title, long, short } = dailyWords(figures, parts, tr, language, pcs.length > 1 ? "" : os.hostname());
+  const { ok, title, long, short } = dailyWords(figures, partsOf(data.notify?.daily), tr, language, pcs.length > 1 ? "" : os.hostname());
   return { name: tr("일일 보고서"), ok, title, long: mask(long), short: mask(short) };
 }
 
@@ -94,11 +94,11 @@ export async function saveDaily(body: Record<string, unknown>) {
     next.time = body.time;
   }
   await update((d) => {
-    const all = (d.notify ??= {}), before = { ...DAILY, ...all.daily, ways: dailyWays(all) as string[] }, now = { ...before, ...next };
+    const all = (d.notify ??= {}), before = { ...DAILY, ...all.daily, parts: partsOf(all.daily), ways: dailyWays(all) as string[] }, now = { ...before, ...next };
     const word = (on?: boolean) => (on ? "켜짐" : "꺼짐"), names = (ways: string[]) => WAYS.filter((w) => ways.includes(w)).map((w) => NAME[w]).join(", ");
     const parts = (of: string[]) => DAILY_PARTS.filter(([id]) => of.includes(id)).map(([, name]) => name).join(", ");
     const diff = ([["일일 보고서 받기", word(before.on), word(now.on)], ["일일 보고서 받을 시각", before.time, now.time], ["일일 보고서 받을 곳", names(before.ways), names(now.ways)], ["아무 일 없는 날은 건너뛰기", word(before.skip), word(now.skip)], ["일일 보고서에 넣을 내용", parts(before.parts), parts(now.parts)]] satisfies Diff[]).filter(([, was, is]) => was !== is);
-    all.daily = { ...all.daily, ...next };
+    all.daily = { ...all.daily, ...next, ...(next.parts && { seen: PARTS }) };
     // Today's is only sent when its time is still to come.
     if (next.on || next.time) all.daily.last = Date.now() >= timeOn(Date.now(), now.time) ? dateOf(Date.now()) : undefined;
     if (diff.length) addAct(d, null, "일일 보고서 설정 저장", "did", undefined, { kind: "settings", diff });
@@ -111,7 +111,7 @@ async function look() {
   if (now - ticked > TICK * 3) awake = now; // the PC slept: the other PCs get their time to come back
   ticked = now;
   if (busy || shared.updating || now - awake < DAILY_WAIT) return;
-  const due = (its?: Partial<DailySettings> & { last?: string }) => !!its?.on && now >= timeOn(now, its.time ?? DAILY.time) && its.last !== dateOf(now);
+  const due = (its?: DailyKept) => !!its?.on && now >= timeOn(now, its.time ?? DAILY.time) && its.last !== dateOf(now);
   if (!due((await read()).notify?.daily)) return;
   busy = true;
   try {

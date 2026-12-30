@@ -1,4 +1,4 @@
-import { DAILY } from "./daily";
+import { DAILY, partsOf } from "./daily";
 import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { dictionary, compose, composeCut, composeDrill, composePcs, composeRoom, type Ended, type Short, speaker, type Words } from "./notify-words";
@@ -22,7 +22,7 @@ const connection = (k?: KakaoWay): NotifyView["kakao"]["connection"] => (!k?.ref
 export function notifyView({ language = "ko", kakao, mail, telegram, daily, ...hooks }: NotifySettings = {}): NotifyView {
   const hook = (name: HookName) => ({ on: !!hooks[name]?.on, hasUrl: !!hooks[name]?.url });
   return {
-    language, daily: { ...DAILY, ...daily, last: undefined } as NotifyView["daily"], // when it was last sent is of no use there
+    language, daily: { ...DAILY, ...daily, parts: partsOf(daily), last: undefined, seen: undefined } as NotifyView["daily"], // the last two are of no use there
     slack: hook("slack"), discord: hook("discord"), teams: hook("teams"), webhook: hook("webhook"),
     telegram: { on: !!telegram?.on, hasToken: !!telegram?.token, chat: telegram?.chat ?? "" },
     kakao: { on: !!kakao?.on, restKey: kakao?.restKey ?? "", hasSecret: !!kakao?.clientSecret, connection: connection(kakao), redirect: kakaoReturn() },

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
-import { DAILY_PARTS, type DailyRow as Row, dailyWords, dayBegin as begin, figuresOf, rowOf } from "@/lib/daily";
+import { DAILY_PARTS, type DailyRow as Row, dailyWords, dayBegin as begin, figuresOf, type Need, rowOf, STAND_WORD } from "@/lib/daily";
 import type { DrillRecord, JobView, LogEntry, NotifyView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import shared from "./Backups.module.css";
@@ -70,7 +70,8 @@ function useDrills(list: PcView[], jobs: JobView[], from: number) {
 }
 
 const left = ({ free, total }: { free: number | null; total: number | null }) => (free === null ? NONE : total ? `${bytes(free)} / ${bytes(total)}` : bytes(free));
-type Need = { key: string; job?: JobView; name: string; pc: string; word: string; why: string };
+
+const Cloud = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 18.500a4.300 4.300 0 0 1-.5-8.600 5.800 5.800 0 0 1 11.200 1.400 3.700 3.700 0 0 1-.4 7.200z" /></svg>;
 
 // Just as it is sent: written by the program, in the language of the notices.
 function Look({ day, ways, onClose }: { day: string; ways: string[]; onClose: () => void }) {
@@ -118,24 +119,15 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
   const logs = useLogs(jobs), drills = useDrills(list, jobs, day);
   const logOf = (job: JobView) => logs?.[job.id]?.log ?? job.log;
   const pcName = (job: JobView) => pcOf?.(job) ?? "";
-  const figures = figuresOf({ day, now, jobs, logOf, drills: drills?.records ?? [], away: list.filter((p) => !p.online).map((p) => p.name), nameOf, pcOf: pcName, tr, language });
-  const { rows, spaces, stuckJobs } = figures, drilled = figures.drilled as Drill[];
+  const figures = figuresOf({ day, now, jobs, logOf, drills: drills?.records ?? [], pcs: list, nameOf, pcOf: pcName, language });
+  const { rows, spaces, needs, other } = figures, drilled = figures.drilled as Drill[];
   const before = jobs.flatMap((job) => rowOf(job, logOf(job), begin(day, -1), day) ?? []);
   const first = begin(jobs.reduce((min, job) => Math.min(min, Date.parse(logOf(job).at(-1)?.at ?? "") || min), today));
-  const sum = (all: Row[]) => ({ ok: all.filter((r) => r.last.ok).length, off: all.filter((r) => !r.last.ok).length, n: all.reduce((s, r) => s + r.runs.length, 0), bad: all.reduce((s, r) => s + r.bad, 0), size: all.reduce((s, r) => s + r.size, 0), ms: all.reduce((s, r) => s + r.runs.reduce((ms, e) => ms + e.durationMs, 0), 0) });
+  const sum = (all: Row[]) => ({ ok: all.filter((r) => r.last.ok).length, n: all.reduce((s, r) => s + r.runs.length, 0), off: all.filter((r) => !r.last.ok).length, bad: all.reduce((s, r) => s + (other.has(r.job) ? 0 : r.bad), 0), size: all.reduce((s, r) => s + r.size, 0), ms: all.reduce((s, r) => s + r.runs.reduce((ms, e) => ms + e.durationMs, 0), 0) });
   const is = sum(rows), was = sum(before);
   const plan = isNew ? jobs.flatMap((job) => turns(job, now, begin(today, isToday ? 2 : 1) - 1)).filter((t) => t.at < begin(today, isToday ? 2 : 1)).sort((a, b) => a.at - b.at) : [];
   const cut = [...new Set([...jobs.filter((job) => logs?.[job.id]?.part).map((job) => list.find((p) => p.id === (job.pc ?? ""))?.name ?? ""), ...(drills?.missing ?? [])])].filter(Boolean);
 
-  const failed = rows.filter((r) => !r.last.ok), less = rows.filter((r) => r.less);
-  const needs: Need[] = [
-    ...failed.map(({ job, runs }, i) => ({ key: job.id, job, ...figures.failed[i], word: runs.length > 1 ? `실패 ${runs.length}번` : "실패" })),
-    ...stuckJobs.map((job, i) => ({ key: job.id, job, ...figures.stuck[i], word: "백업할 수 없음" })),
-    ...figures.away.map((name) => ({ key: `pc ${name}`, name, pc: "", word: "연결 끊김", why: "" })),
-    ...less.map(({ job }, i) => ({ key: `${job.id} less`, job, ...figures.less[i], word: "용량 줄어듦" })),
-    ...spaces.filter((x) => x.short).map((x) => ({ key: `room ${x.key}`, name: x.name, pc: x.pc, word: x.short === 2 ? "용량 부족" : "용량 얼마 안 남음", why: left(x) })),
-    ...drilled.filter((r) => r.result === "failed").map((r) => ({ key: r.id, job: jobs.find((j) => j.id === r.job), name: r.name, pc: pcOf ? list.find((p) => p.id === r.pc)?.name ?? "" : "", word: "훈련 실패", why: tr(r.message) })),
-  ];
   const ready = !!logs && !!drills;
   const state = !ready ? undefined : needs.length ? "bad" : rows.length || drilled.length ? "ok" : undefined;
   const verdict = state === "bad" ? `확인 필요 ${needs.length}개` : state === "ok" ? "모두 정상" : NONE;
@@ -143,8 +135,12 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
   const settings = notify?.daily, ways = notify ? dailyWays(notify) : [];
   const words = () => dailyWords(figures, DAILY_PARTS.map(([id]) => id), tr, language, pcOf ? "" : list[0]?.name).long;
 
-  const card = (job: JobView | undefined, name: string, pc?: string) => <button type="button" className={styles.name} title="백업 카드로 이동" disabled={!job} data-kind={job?.type} onClick={() => job && onShow(job)}>{job && <span><Icon type={job.type} /></span>}<b>{name}</b>{pc && <small>{pc}</small>}</button>;
-  const pill = (tone: "ok" | "bad" | "off", word: string) => <span className={styles.pill} data-tone={tone}>{word}</span>;
+  // A name with its picture: a backup card, which can be gone to, or a PC, a disk, a cloud, or a card that is gone.
+  const card = (job: JobView | undefined, name: string, pc?: string, type = job?.type, on: Need["on"] = "job") => {
+    const inside = <><span data-on={on}>{on === "pc" ? <Sign of="pc" /> : on === "disk" ? <Sign of="disk" /> : on === "cloud" ? <Cloud /> : type && <Icon type={type} />}</span><b title={name}>{name}</b>{pc && <small title={pc}>{pc}</small>}</>;
+    return job ? <button type="button" className={styles.name} title="백업 카드로 이동" data-kind={type} onClick={() => onShow(job)}>{inside}</button> : <div className={styles.name} data-kind={on === "job" ? type : undefined}>{inside}</div>;
+  };
+  const pill = (tone: "ok" | "bad" | "soon" | "off", word: string) => <span className={styles.pill} data-tone={tone} title={word}>{word}</span>;
   const tile = (name: string, big: string, small: string, bad?: boolean) => <div data-bad={bad || undefined}><dt>{name}</dt><dd><b>{ready ? big : NONE}</b><small title={ready ? small : undefined}>{ready ? small : NONE}</small></dd></div>;
   const groups = pcOf ? list.map((pc) => ({ pc, rows: rows.filter((r) => (r.job.pc ?? "") === pc.id) })).filter((g) => g.rows.length) : [{ pc: undefined, rows }];
 
@@ -175,7 +171,9 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
       </div>
       <dl className={styles.tiles}>
         {tile("성공", n(is.ok), `전날 ${n(was.ok)}`)}
-        {tile("실패", n(is.off), `전날 ${n(was.off)}`, is.off > 0)}
+        {tile("실패", n(figures.bad), figures.before ? `전부터 ${n(figures.before)}개` : `전날 ${n(was.off)}`, figures.bad > 0)}
+        {tile("공간 부족", isNew ? n(figures.space) : NONE, isNew ? "지금" : NONE, figures.space > 0)}
+        {tile("연결 안 됨", isNew ? n(figures.cut) : NONE, isNew ? "지금" : NONE, figures.cut > 0)}
         {tile("백업한 횟수", `${n(is.n)}번`, is.bad ? `실패 ${n(is.bad)}번 포함` : NONE)}
         {tile("백업한 용량", is.size ? bytes(is.size) : NONE, was.size ? `전날 ${bytes(was.size)}` : NONE)}
         {tile("걸린 시간 합계", is.ms ? took(is.ms) : NONE, was.ms ? `전날 ${took(was.ms)}` : NONE)}
@@ -185,7 +183,7 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
 
       <section className={styles.part} data-bad={needs.length > 0 || undefined}>
         <h3>확인 필요<b>{needs.length ? `${needs.length}개` : NONE}</b></h3>
-        <ul>{needs.map((x) => <li key={x.key} className={styles.need}>{card(x.job, x.name, x.pc)}{pill("bad", x.word)}<p>{x.why || NONE}</p></li>)}</ul>
+        <ul>{needs.map((x) => <li key={x.key} className={styles.need}>{card(x.job, x.name, x.pc, x.type, x.on)}{pill(x.soon ? "soon" : "bad", x.word)}<p>{x.why || NONE}</p></li>)}</ul>
       </section>
 
       <section className={styles.part}>
@@ -200,7 +198,7 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
                 <tr key={job.id}>
                   <td>{hour(last.at)}</td>
                   <th scope="row">{card(job, nameOf(job))}</th>
-                  <td><div>{pill(last.ok ? "ok" : "bad", last.ok ? "성공" : "실패")}<small>{runs.length > 1 ? (bad ? `${runs.length}번 중 ${bad}번 실패` : `${runs.length}번`) : NONE}</small></div></td>
+                  <td><div>{pill(last.ok ? "ok" : "bad", last.ok ? "성공" : STAND_WORD[other.get(job) ?? "failed"])}<small>{runs.length > 1 ? (bad && !other.has(job) ? `${runs.length}번 중 ${bad}번 실패` : `${runs.length}번`) : NONE}</small></div></td>
                   <td>{last.ok && last.size !== undefined ? bytes(last.size) : NONE}</td>
                   <td data-bad={less || undefined}>{by === null ? NONE : change(by)}</td>
                   <td>{took(last.durationMs)}</td>
@@ -218,14 +216,14 @@ export default function Daily({ notify, list, jobs, pcOf, onShow, label }: { not
 
       <section className={styles.part}>
         <h3>복원 훈련<b>{drilled.length ? `${drilled.length}번` : NONE}</b></h3>
-        <ul>{drilled.map((r) => <li key={r.id} className={styles.line}><time>{hour(r.at)}</time>{card(jobs.find((j) => j.id === r.job), r.name, pcOf && list.find((p) => p.id === r.pc)?.name)}{pill(r.result === "ok" ? "ok" : r.result === "failed" ? "bad" : "off", DRILL[r.result])}<span>{took(r.durationMs)}</span></li>)}</ul>
+        <ul>{drilled.map((r) => <li key={r.id} className={styles.line}><time>{hour(r.at)}</time>{card(jobs.find((j) => j.id === r.job), r.name, pcOf && list.find((p) => p.id === r.pc)?.name, r.type)}{pill(r.result === "ok" ? "ok" : r.result === "failed" ? "bad" : "off", DRILL[r.result])}<span>{took(r.durationMs)}</span></li>)}</ul>
       </section>
 
       {isNew && <section className={styles.part}>
         <h3>다음 예정<b>{isToday ? "오늘, 내일" : "오늘"}</b></h3>
         <ul>{plan.map((t) => <li key={`${t.job.id} ${t.at} ${t.state}`} className={styles.line}><time>{hour(t.at)}</time>{card(t.job, nameOf(t.job), pcOf && pcName(t.job))}{pill("off", t.state === "running" ? "백업 중" : t.state === "queued" ? "차례 기다림" : t.at < begin(today, 1) ? "오늘" : "내일")}<span>{t.state === "next" && t.job.durationMs ? `지난번 ${took(t.job.durationMs)}` : NONE}</span></li>)}</ul>
       </section>}
-      <p className={styles.note}>백업을 시작한 날짜 기준. 성공과 실패는 백업 카드마다 그날 마지막 결과. 취소한 백업 제외. 백업한 용량은 저장 위치마다 더함. 동기화 백업은 늘어난 만큼만 더함. 지난번의 절반보다 작아진 백업은 "용량 줄어듦"</p>
+      <p className={styles.note}>백업을 시작한 날짜 기준. 성공과 실패는 백업 카드마다 그날 마지막 결과. 실패는 백업을 해 보고 실패한 것만. 공간 부족과 연결 안 됨은 지금 상태로 따로 셈. 취소한 백업 제외. 백업한 용량은 저장 위치마다 더함. 동기화 백업은 늘어난 만큼만 더함. 지난번의 절반보다 작아진 백업은 "용량 줄어듦"</p>
       {open === "look" && <Look day={forInput(day)} ways={ways} onClose={() => setOpen(null)} />}
       {open === "notify" && notify && <Popup wide title="알림 받기" sign="bell" onClose={() => setOpen(null)}><div className={shared.stack}><Notify view={notify} /></div></Popup>}
     </section>
