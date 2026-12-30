@@ -59,7 +59,7 @@ function told(r: DrillRecord): Told {
 }
 
 // A drill as a picture: the how manyth of its backup it was, on the colour of how it ended, with the sign of that in the corner.
-const Drilled = ({ r, nth, inside }: { r: DrillRecord; nth: number; inside?: boolean }) => <Tip {...told(r)} inside={inside} className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
+const Drilled = ({ r, nth, inside }: { r: DrillRecord; nth: number; inside?: boolean }) => <Tip {...told(r)} pin inside={inside} className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
 
 // Every drill on the PCs that are shown, read anew when one begins or ends.
 function useRecords(list: PcView[], jobs: JobView[]) {

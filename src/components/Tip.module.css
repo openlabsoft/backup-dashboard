@@ -3,6 +3,8 @@
 
 /* The bubble of Bubble.tsx: first what it was, then when, then the facts. */
 .told { --tint: var(--accent); box-sizing: border-box; min-width: min(150px, calc(100vw - 16px)); max-width: min(340px, calc(100vw - 16px)); padding: 11px 16px 12px; border-color: var(--tint); pointer-events: none; font-variant-numeric: tabular-nums; }
+.tip[aria-pressed] { cursor: pointer; }
+.told[data-held] { pointer-events: auto; }
 .told::after { border-color: var(--tint); }
 .told[data-tone="ok"] { --tint: var(--ok); }
 .told[data-tone="failed"] { --tint: var(--failed); }
