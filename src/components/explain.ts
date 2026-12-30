@@ -5,18 +5,19 @@ import { tr } from "@/i18n";
 let close: (() => void) | undefined;
 
 // A short message in the top layer, including inside a modal. It takes no space in the form.
-export function explain(at: HTMLElement, reason: string, duration = 2000, maxWidth?: number) {
-  explainText(at, reason.split("\n").map(tr).join("\n"), duration, maxWidth);
+export function explain(at: HTMLElement, reason: string, duration = 2000, maxWidth?: number, failed = false) {
+  explainText(at, reason.split("\n").map(tr).join("\n"), duration, maxWidth, failed);
 }
 
 // Use for a localized message containing a literal name that must not be translated.
-export function explainText(at: HTMLElement, text: string, duration = 2000, maxWidth?: number) {
+export function explainText(at: HTMLElement, text: string, duration = 2000, maxWidth?: number, failed = false) {
   close?.();
   const note = document.createElement("div");
   note.setAttribute("role", "alert");
   note.popover = "manual";
   (at.closest("dialog") ?? document.body).append(note);
   note.textContent = text;
+  if (failed) note.style.color = "var(--failed)";
   if (text.includes("\n")) note.style.whiteSpace = "pre-line";
   if (maxWidth) {
     const room = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right);

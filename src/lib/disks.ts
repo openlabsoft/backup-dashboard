@@ -3,8 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { actor } from "./actor";
 import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
-import { again, check, commit } from "./cancel";
-import { type Under, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
+import { commit } from "./cancel";
+import { type Under, alreadyThere, batch, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
 import { titled } from "./depot-place";
 import { type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
@@ -695,16 +695,16 @@ async function deliver(job: Job, from: string, name: string, to: StoreView, one:
   if (place && move) await verify(job, place, name, log);
   const { found, at } = await lies(job, from, name);
   if (!found) throw new Error("백업 파일이 저장 위치에 없음");
-  const target = path.join(storeDir(job, to), name), there = (await fs.stat(target).catch(() => null)) !== null;
-  if (!there) await bring(at, found, target, one);
+  const target = path.join(storeDir(job, to), name);
+  if (await alreadyThere(found, target, one)) return true;
+  await bring(at, found, target, one);
   // An alias of the original is not an independent copy.
   if (move && !at.drive && await fs.realpath(target) === await fs.realpath(path.join(at.dest, name))) throw new Error("이미 그 저장소에 있음");
   if (move && !(await sameAs(found, target, one))) {
-    if (there) throw new Error("같은 이름의 다른 파일이 이미 있어 이동 안 함. 원본 유지");
     await fs.rm(target, { recursive: true, force: true, maxRetries: 3 });
     throw new Error("복사한 파일이 원본과 달라 이동 안 함. 원본 유지");
   }
-  return there;
+  return false;
 }
 
 async function finishMove(id: string, from: string, name: string, place: boolean) {
@@ -722,29 +722,21 @@ export async function moveFiles(id: string, names: string[], store: string) {
   if (!to) throw new Error("없는 복사 저장소");
   if (!names.length) throw new Error("이동할 백업 파일 선택 필요");
   const log = await readHistory(id);
-  const entries = [...new Set(names)].map((name) => {
-    const entry = log.find((e) => e.ok && !e.gone && fileOf(e.message) === name);
-    if (!entry) throw new Error("없는 백업 파일");
-    return entry;
-  });
+  const selected = [...new Set(names)];
   start(id, "move", to.title, [["옮긴 곳", `${to.title} ${storeDir(job, to)}`]], async (one) => {
-    one.of = entries.length;
     if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
     const places = placesOf(job), found = await afresh(job, log);
     const kept = found.map((p) => new Set(p.kept.filter((f) => !f.sync).map((f) => f.name)));
-    for (const [i, entry] of entries.entries()) {
-      check();
-      one.nth = i + 1;
-      one.half = 0;
-      one.run.tell?.();
+    return batch(one, selected, async (main) => {
+      const entry = log.find((e) => e.ok && !e.gone && fileOf(e.message) === main);
+      if (!entry) throw new Error("없는 백업 파일");
       const place = places.find((p, j) => kept[j].has(nameAt(entry, p.id) ?? ""));
       if (!place) throw new Error("백업 파일이 저장 위치에 없음");
       const name = nameAt(entry, place.id)!;
-      await deliver(job, place.id, name, to, one, log, true, place);
+      if (await deliver(job, place.id, name, to, one, log, true, place)) return "present";
       await finishMove(id, place.id, name, true);
-      if (i + 1 < entries.length) again();
-    }
-    return "백업 파일 이동 완료";
+      return "done";
+    });
   }, "백업 파일 이동");
 }
 
@@ -779,7 +771,8 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
       if (!mine || !d.depots?.some((one) => one.id === shelf)) throw new Error("그 사이에 공용 저장소가 바뀜");
       if (!mine.stores?.some((s) => s.depot?.id === shelf)) mine.stores = [...(mine.stores ?? []), stores.find((s) => s.depot?.id === shelf)!];
     });
-    if (!move) return there ? "이미 있음" : "백업 파일 복사 완료";
+    if (there) return "이미 있음";
+    if (!move) return "백업 파일 복사 완료";
     await finishMove(id, from, name, !!place);
     return "백업 파일 이동 완료";
   }, move ? "백업 파일 이동" : "백업 파일 복사");

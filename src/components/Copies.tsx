@@ -33,7 +33,7 @@ export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"
   const done = ended && (!said || said.good) ? ended : said;
   return (
     <div className={look.going}>
-      <p className={under ? undefined : done?.good ? styles.ok : styles.failed} role="status">{under ? (now.waiting ? "앞의 백업이 끝나기를 기다리는 중" : `${now.nth} / ${now.of}  ${Math.floor(now.share * 100)}%`) : (sure || done?.text) ?? "\u00a0"}</p>
+      <p className={under || !done || done.text === "취소됨" ? undefined : done.good ? styles.ok : styles.failed} role="status">{under ? (now.waiting ? "앞의 백업이 끝나기를 기다리는 중" : `${now.nth} / ${now.of}  ${Math.floor(now.share * 100)}%`) : (sure || done?.text) ?? "\u00a0"}</p>
       <div className={styles.whole}><span style={{ width: `${under ? now.share * 100 : 0}%` }} /></div>
       <button type="button" {...buttonState(under ? activity(job) : "복사 중이 아님", under ? "busy" : "unavailable", under)} onClick={() => { setSure(""); ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSure(e.message)); }}>취소</button>
     </div>
@@ -77,7 +77,10 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
     setStopping(false);
     if (moving && good) onAll(false);
     const button = moving ? move.current : copy.current;
-    if (button) requestAnimationFrame(() => { if (button.isConnected) explain(button, text); });
+    if (button) requestAnimationFrame(() => {
+      const failed = !good && text !== "취소됨" && text !== "이미 있음";
+      if (button.isConnected) explain(button, text, failed ? 3500 : 2000, 560, failed);
+    });
   }
   const report = useEffectEvent(finish);
   useEffect(() => {

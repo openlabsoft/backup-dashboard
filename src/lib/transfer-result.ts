@@ -1,0 +1,21 @@
+// Shared by real and simulated copy stores. A duplicate is a successful no-op.
+export class TransferResult {
+  done = 0;
+  present = 0;
+  failed = 0;
+  private readonly reasons = new Set<string>();
+
+  fail(error: unknown) {
+    this.failed++;
+    this.reasons.add((error instanceof Error ? error.message : String(error)).replace(/\s+/g, " ").trim() || "처리 실패");
+  }
+
+  text(move: boolean) {
+    if (!this.done && !this.failed) return "이미 있음";
+    return [
+      this.done && (move ? `${this.done}개 이동` : `${this.done}개 복사`),
+      this.present && `${this.present}개 이미 있음`,
+      this.failed && `${this.failed}개 실패 (${[...this.reasons].join(", ")})`,
+    ].filter(Boolean).join(", ");
+  }
+}

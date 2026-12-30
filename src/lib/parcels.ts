@@ -176,7 +176,11 @@ export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Pr
   if (lacking(depot)) throw new Error(`"${titled(depots, depot)}" 사용 불가. ${lacking(depot)}`);
   if (!isText(name) || proper(name).includes("/") || !isText(job?.id, 60) || !/^[\w-]+$/.test(job.id) || !isText(job.name) || !isText(job.type, 30) || typeof job.pc !== "string" || !Number.isInteger(count) || count < 0 || !Number.isSafeInteger(bytes) || bytes < 0 || (made !== undefined && Number.isNaN(Date.parse(made)))) throw new Error("백업 파일 정보가 올바르지 않음");
   const root = rootOf(depot), mine = guests.filter((g) => g.root === root), pass = randomUUID();
-  if (mine.some((g) => g.job.id === job.id && g.name === name)) throw new Error("이미 그 저장소에 있음");
+  const existing = mine.find((g) => g.job.id === job.id && g.name === name);
+  if (existing) {
+    if (existing.folder !== folder || existing.bytes !== bytes || (made && existing.made && made !== existing.made)) throw new Error("같은 이름의 다른 파일");
+    throw new Error("이미 그 저장소에 있음");
+  }
   if ([...ins.values()].some((o) => o.root === root && o.job.id === job.id && o.name === name && !["failed", "done"].includes(o.now.step))) throw new Error("이미 그 저장소로 보내는 중");
   // A folder of its own, with the name of its PC, so that it is never mixed up with a backup of this one.
   let sub = mine.find((g) => g.job.id === job.id)?.sub, address = mine.find((g) => g.job.id === job.id)?.address;

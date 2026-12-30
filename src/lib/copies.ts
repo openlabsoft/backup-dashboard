@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { actor, as } from "./actor";
-import { always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
+import { TransferResult } from "./transfer-result";
+import { again, always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
 import { inside } from "./depot-place";
 import { type Bit, locate, type Located, onDisk as located } from "./download";
 import { copyChecked } from "./gitea";
@@ -189,7 +190,12 @@ export async function storesView(job: Job): Promise<StoreView[]> {
   const kept = (await readHistory(job.id)).filter((e) => e.ok && !e.gone);
   return storesOf(job.stores).map((store) => ({ ...store, has: diskThere(store.dest) ? kept.flatMap((e) => {
     const name = fileOf(e.message);
-    return name && [name, ...Object.values(e.names ?? {})].some((one) => existsSync(path.join(storeDir(job, store), one))) ? [name] : [];
+    return name && [name, ...Object.values(e.names ?? {})].some((one) => {
+      try {
+        const file = statSync(path.join(storeDir(job, store), one), { throwIfNoEntry: false });
+        return file && (file.isDirectory() || e.size === undefined || file.size === e.size);
+      } catch { return false; }
+    }) ? [name] : [];
   }) : [] }));
 }
 
@@ -206,6 +212,42 @@ export async function moveStores() {
   });
 }
 
+// Return true only for an identical file in this card's destination folder.
+export async function alreadyThere(found: Located, target: string, one: Under) {
+  const stat = await fs.lstat(target).catch((e: NodeJS.ErrnoException) => {
+    if (e.code !== "ENOENT") throw e;
+    return null;
+  });
+  if (!stat) return false;
+  if (stat.isSymbolicLink() || stat.isDirectory() !== found.folder ||
+      (!found.folder && stat.size !== found.files.reduce((total, f) => total + (f.bit?.size ?? 0), 0)) ||
+      !await sameAs(found, target, one)) throw new Error("같은 이름의 다른 파일");
+  return true;
+}
+
+// Each item can finish, stay in place or fail. Only cancellation ends the whole batch early.
+export async function batch(one: Under, names: string[], work: (name: string) => Promise<"done" | "present">) {
+  const result = new TransferResult();
+  one.of = names.length;
+  for (const [i, name] of names.entries()) {
+    if (i) again();
+    check();
+    one.nth = i + 1;
+    one.half = 0;
+    one.run.tell?.();
+    try {
+      const outcome = await work(name);
+      result[outcome]++;
+    } catch (e) {
+      if (isCancel(e)) throw e;
+      result.fail(e);
+    }
+  }
+  const text = result.text(one.kind === "move");
+  if (result.failed) throw new Error(text);
+  return text;
+}
+
 export async function copyFiles(id: string, names: string[], store: string) {
   const { jobs } = await read();
   const job = jobs.find((j) => j.id === id), to = storesOf(job?.stores).find((s) => s.id === store);
@@ -213,41 +255,32 @@ export async function copyFiles(id: string, names: string[], store: string) {
   if (!to) throw new Error("없는 복사 저장소");
   if (job.method === "sync") throw new Error("동기화 백업은 복사 저장소로 복사 불가");
   const history = await readHistory(id);
-  const chosen = [...new Set(names)].map((name) => {
-    const entry = history.find((e) => e.ok && !e.gone && fileOf(e.message) === name);
-    if (!entry) throw new Error("없는 백업 파일");
-    return { name, entry };
-  });
+  const chosen = [...new Set(names)];
   if (!chosen.length) throw new Error("복사할 백업 파일 선택 필요");
   begin(id, "copy", to.title, [["원래 위치", placesOf(job).map(called).join(", ")], ["복사한 곳", `${to.title} ${storeDir(job, to)}`]], async (one) => {
     if (!diskThere(to.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-    one.of = chosen.length;
-    let there = 0;
-    for (const [i, { name, entry }] of chosen.entries()) {
-      one.nth = i + 1;
-      const failed: string[] = [];
-      let good = false;
+    return batch(one, chosen, async (name) => {
+      const entry = history.find((e) => e.ok && !e.gone && fileOf(e.message) === name);
+      if (!entry) throw new Error("없는 백업 파일");
+      let reason = "백업 파일이 저장 위치에 없음";
       for (const place of placesOf(job)) {
         const called = entry.names ? entry.names[place.id] : name;
         if (!called) continue;
         check();
         const target = path.join(storeDir(job, to), called);
-        if (existsSync(target)) { there++; good = true; break; }
         try {
           const from = only(job, place), found = await locate(from, called);
           if (!found) continue;
+          if (await alreadyThere(found, target, one)) return "present";
           await bring(from, found, target, one);
-          good = true;
-          break;
+          return "done";
         } catch (e) {
           if (isCancel(e)) throw e;
-          failed.push(`${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
+          reason = (e as Error).message;
         }
       }
-      if (!good) throw new Error(`${name} 복사 실패. ${failed.join(". ") || "백업 파일이 저장 위치에 없음"}`);
-    }
-    const made = chosen.length - there;
-    return `백업 파일 ${made}개 복사 완료${there ? `. ${there}개는 이미 있음` : ""}`;
+      throw new Error(reason);
+    });
   });
 }
 

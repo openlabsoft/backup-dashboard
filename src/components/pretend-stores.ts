@@ -1,3 +1,4 @@
+import { TransferResult } from "@/lib/transfer-result";
 import { forPc } from "./me";
 import { tr } from "@/i18n";
 import type { Rec } from "@/lib/records";
@@ -14,7 +15,7 @@ const TICK = 80, LASTS = [500, 1500]; // ms: for each file, and at least
 const SHELVES = [["copy", "외장 하드", "E:\\copy"], ["archive", "보관함", "E:\\archive"]] as const;
 const idOf = (pc: string, which: string) => `${OURS}store-${pc.slice(OURS.length)}-${which.replace(/\W+/g, "-")}`;
 
-const copied = new Map<string, Record<string, string[]>>(); // by the card and the store: the names, the newest first
+const copied = new Map<string, Record<string, LogEntry[]>>(); // by the card and the store: snapshots, the newest first
 let sequence = 0;
 export function forgetStores() { for (const { timer } of routes.values()) clearInterval(timer); machines.clear(); copied.clear(); routes.clear(); guests.clear(); targets.clear(); }
 
@@ -25,19 +26,18 @@ export const linksOf = (pc: string, name: string, drive?: Drive): Pick<JobView, 
 });
 // Some of the newest ones are there already.
 export function fill(job: JobView, nth: number) {
-  const names = keptOf(job).map((e) => fileOf(e.message)!);
+  const names = keptOf(job).map((e) => ({ ...e }));
   copied.set(job.id, { copy: names.slice(0, 2 + (nth % 3)), ...(nth % 2 === 0 && { archive: names.slice(1, 3) }) });
 }
 
-const entryOf = (job: JobView, name: string) => logs.get(job.id)?.find((e) => e.ok && fileOf(e.message) === name);
 export const copiesOf = (job: JobView): { store: StoreView; place: string; files: LogEntry[] }[] => (job.stores ?? []).map((store) => ({
   store: { ...store, title: SHELVES.find(([which]) => which === store.id)![1] }, place: `${STORE_PLACE}${store.id} ${job.depot?.sub ?? ""}`,
-  files: (copied.get(job.id)?.[store.id] ?? []).flatMap((name) => entryOf(job, name) ?? []),
+  files: copied.get(job.id)?.[store.id] ?? [],
 }));
 export function removeCopy(job: JobView, place: string, name: string) {
   const its = copiesOf(job).find((one) => one.place === place), all = copied.get(job.id);
   if (!its?.files.some((e) => fileOf(e.message) === name)) throw new Error("없는 백업 파일");
-  copied.set(job.id, { ...all, [its.store.id]: all![its.store.id].filter((one) => one !== name) });
+  copied.set(job.id, { ...all, [its.store.id]: all![its.store.id].filter((one) => fileOf(one.message) !== name) });
 }
 
 export function depotsOf(pc: Pc, jobs: JobView[]): DepotView[] {
@@ -170,8 +170,10 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     set({ transfers: [{ pc: home, act, rec }, ...now.transfers] });
     return at;
   };
-  // Validate the whole set before changing either end, including when the timer finishes.
-  const check = () => {
+  // Recheck the live source and destination for each file, including after a move.
+  const result = new TransferResult();
+  let size = 0, next = 0;
+  const send = (name: string) => {
     const live = now.jobs.find((j) => j.id === id), target = targets.get(key);
     if (!live) throw new Error("없는 백업");
     if (live.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
@@ -182,23 +184,37 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     const local = copiesOf(live), foreign = [...guests];
     const linked = home === pc && local.find((one) => one.store.depot?.id === depot);
     const files = primary ? keptOf(live) : local.find((one) => one.place === from)?.files;
-    const items = names.map((name) => {
-      const guest = foreign.find((g) => g.id === id && g.place === from && g.pc === origin && g.name === name);
-      if (guest) {
-        const originStore = targets.get(keyOf(guest.pc, guest.depot));
-        if (!originStore || originStore.lacks) throw new Error(originStore?.lacks || "조회 불가");
-      }
-      const entry = guest ? { size: guest.bytes, at: guest.at } : origin === home && files?.find((e) => fileOf(e.message) === name);
-      if (!entry || (primary && isLost(live)) || (spot && entry.at !== spot.file.at)) throw new Error("없는 백업 파일");
-      if ((linked && linked.files.some((e) => fileOf(e.message) === name)) || foreign.some((g) => g.id === id && g.pc === pc && g.depot === depot && g.name === name)) throw new Error("이미 있음");
-      return { name, guest, bytes: entry.size ?? 0, at: entry.at };
-    });
-    const disk = keyOf(pc, target.room?.disk || depot), size = items.reduce((n, it) => n + it.bytes, 0);
+    const guest = foreign.find((g) => g.id === id && g.place === from && g.pc === origin && g.name === name);
+    if (guest) {
+      const originStore = targets.get(keyOf(guest.pc, guest.depot));
+      if (!originStore || originStore.lacks) throw new Error(originStore?.lacks || "조회 불가");
+    }
+    const entry = guest ? { size: guest.bytes, at: guest.at } : origin === home && files?.find((e) => fileOf(e.message) === name);
+    if (!entry || (primary && isLost(live)) || (spot && entry.at !== spot.file.at)) throw new Error("없는 백업 파일");
+    const bytes = entry.size ?? 0, at = entry.at;
+    const other = linked && linked.files.find((e) => fileOf(e.message) === name);
+    const there = other ? { bytes: other.size ?? 0, at: other.at } : foreign.find((g) => g.id === id && g.pc === pc && g.depot === depot && g.name === name);
+    if (there) {
+      if (there.bytes !== bytes || there.at !== at) throw new Error("같은 이름의 다른 파일");
+      result.present++;
+      return;
+    }
+    const disk = keyOf(pc, target.room?.disk || depot);
     const used = foreign.reduce((n, g) => g.disk === disk ? n + g.bytes : n, 0);
-    if (target.room?.free != null && size + used > target.room.free) throw new Error("용량 부족");
-    return { live, linked, disk, items, size };
+    if (target.room?.free != null && bytes + used + (linked ? size : 0) > target.room.free) throw new Error("용량 부족");
+    if (linked) {
+      const all = copied.get(id) ?? {}, store = linked.store.id;
+      const saved = { ...entry, ok: true, message: name, durationMs: "durationMs" in entry ? entry.durationMs : 0 };
+      copied.set(id, { ...all, [store]: [saved, ...(all[store] ?? [])] });
+    } else guests.add({ id, pc, depot, disk, place: `${STORE_PLACE}${OURS}${key}`, name, bytes, at });
+    if (move) {
+      if (guest) guests.delete(guest);
+      else if (primary) removeKept(live, name);
+      else removeCopy(live, from, name);
+    }
+    result.done++;
+    size += bytes;
   };
-  try { check(); } catch (e) { note("failed", (e as Error).message); throw e; }
   const lasts = Math.max(LASTS[1], names.length * LASTS[0]);
   const finish = (tone: "ok" | "off" | "failed", text: string, size?: number) => {
     clearInterval(timer);
@@ -209,21 +225,13 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
   const timer = setInterval(() => {
     if (routes.get(id)?.timer !== timer) return;
     const share = Math.min(1, (Date.now() - began) / lasts);
-    view.nth = Math.min(names.length, Math.floor(share * names.length) + 1);
+    while (next < Math.floor(share * names.length)) {
+      try { send(names[next]); } catch (e) { result.fail(e); }
+      next++;
+    }
+    view.nth = Math.min(names.length, next + 1);
     if (share < 1) return change(id, { copying: { ...view, share } });
-    try {
-      const { live, linked, disk, items, size } = check();
-      if (linked) {
-        const all = copied.get(id) ?? {}, store = linked.store.id;
-        copied.set(id, { ...all, [store]: [...names, ...(all[store] ?? [])] });
-      } else for (const { name, bytes, at } of items) guests.add({ id, pc, depot, disk, place: `${STORE_PLACE}${OURS}${key}`, name, bytes, at });
-      if (move) for (const [i, { guest, name }] of items.entries()) {
-        if (guest) guests.delete(guest);
-        else if (primary) removeKept({ ...live, count: (live.count ?? items.length) - i }, name);
-        else removeCopy(live, from, name);
-      }
-      finish("ok", move ? "백업 파일 이동 완료" : `백업 파일 ${names.length}개 복사 완료`, size);
-    } catch (e) { finish("failed", (e as Error).message); }
+    finish(result.failed ? "failed" : "ok", result.text(move), size);
   }, TICK);
   routes.set(id, { from: origin, to: pc, timer, stop: () => finish("off", "취소됨") });
   change(id, { copying: { ...view, share: 0 } });
