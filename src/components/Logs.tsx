@@ -12,7 +12,6 @@ import { bytes, date, dayKey, hour, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Bubble from "./Bubble";
-import Popup from "./Popup";
 import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
 import tidy from "./Tidy.module.css";
@@ -96,8 +95,10 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [of, setOf] = useState("");
   const [bad, setBad] = useState(false);
   const [find, setFind] = useState("");
-  const clearFrame = useRef<HTMLDivElement>(null);
-  const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const [opened, setOpened] = useState<"clear" | "keep" | null>(null);
+  const clearing = opened === "clear", keeping = opened === "keep";
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
   const { transfers } = useVirtual();
@@ -127,6 +128,11 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const complete = connected.every(({ id }) => verified.has(`${id} records`) && verified.has(`${id} drills`));
   const scope: Reach = { rows: clearing ? allRows.filter((r) => stored(r) && ids.has(r.on)) : [], pcs: connected, out: list.filter((p) => !p.online && !p.id.startsWith(OURS)), several };
   const removal = useEach(scope, again);
+  const saving = useEach(mine, again, () => {
+    setOpened(null);
+    if (keepButton.current) explain(keepButton.current, "저장됨");
+  });
+  const working = saving.busy ? "저장하는 중" : removal.busy && "삭제 중";
   const kept = [...new Set(mine.pcs.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
   return (
@@ -149,15 +155,15 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
       </div>
       <div className={`${styles.band} ${styles.room}`}>
         <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
-        <div ref={clearFrame}>
-          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 기간 설정</button>
-          <button type="button" aria-haspopup="dialog" aria-expanded={clearing} {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { if (!clearing) removal.reset(); setClearing(!clearing); }}><Sign of="remove" />기록 지우기</button>
+        <div ref={frame}>
+          <button type="button" ref={keepButton} aria-haspopup="dialog" aria-expanded={keeping} {...block(working || (!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨"), !!working || !done)} onClick={() => { saving.reset(); setOpened(keeping ? null : "keep"); }}><Sign of="settings" />보관 기간 설정</button>
+          <button type="button" aria-haspopup="dialog" aria-expanded={clearing} {...block(working || (!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음"), !!working || !done)} onClick={() => { if (!clearing) removal.reset(); setOpened(clearing ? null : "clear"); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
       <Lines key={JSON.stringify([off, place, card, bad, word])} items={shown} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
-      {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
-      {clearing && <Clear frame={clearFrame} of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setClearing(false)} />}
+      {keeping && <Keep frame={frame} of={mine} was={keepNow} saving={saving} onClose={() => setOpened(null)} />}
+      {clearing && <Clear frame={frame} of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setOpened(null)} />}
     </section>
   );
 }
@@ -392,6 +398,26 @@ async function checkSelection(pcs: PcView[], rows: Row[], retain: number) {
   return plans;
 }
 
+function usePanel(frame: RefObject<HTMLDivElement | null>, panel: RefObject<HTMLDivElement | null>) {
+  // Keep the tail clear of the button even when the confirmation is taller than either side.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const anchor = frame.current?.querySelector('[aria-expanded="true"]')?.getBoundingClientRect();
+      const box = panel.current;
+      if (!anchor || !box) return;
+      const room = Math.max(anchor.top, window.innerHeight - anchor.bottom);
+      box.style.setProperty("max-height", `${Math.max(0, Math.min(window.innerHeight, room) - 52)}px`);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    document.addEventListener("scroll", fit, true);
+    return () => {
+      window.removeEventListener("resize", fit);
+      document.removeEventListener("scroll", fit, true);
+    };
+  }, [frame, panel]);
+}
+
 function Clear({ frame, of, complete, removal, refreshing, onClose }: {
   frame: RefObject<HTMLDivElement | null>;
   of: Reach; complete: boolean; removal: ReturnType<typeof useEach>; refreshing: boolean; onClose: () => void;
@@ -505,23 +531,7 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
   };
   const offline = !busy && deleted?.offline;
   const panel = useRef<HTMLDivElement>(null);
-  // Keep the tail clear of the button even when the confirmation is taller than either side.
-  useLayoutEffect(() => {
-    const fit = () => {
-      const anchor = frame.current?.querySelector('[aria-expanded="true"]')?.getBoundingClientRect();
-      const box = panel.current;
-      if (!anchor || !box) return;
-      const room = Math.max(anchor.top, window.innerHeight - anchor.bottom);
-      box.style.maxHeight = `${Math.max(0, Math.min(window.innerHeight, room) - 52)}px`;
-    };
-    fit();
-    window.addEventListener("resize", fit);
-    document.addEventListener("scroll", fit, true);
-    return () => {
-      window.removeEventListener("resize", fit);
-      document.removeEventListener("scroll", fit, true);
-    };
-  }, [frame]);
+  usePanel(frame, panel);
   useLayoutEffect(() => {
     const box = panel.current, row = box?.querySelector("[data-asking]");
     if (box && row) box.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom);
@@ -561,12 +571,17 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
 }
 
 // For good, or for how many years from now on. was: null where the PCs do not have the same.
-function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; again: () => void; onClose: () => void }) {
+function Keep({ frame, of, was, saving, onClose }: {
+  frame: RefObject<HTMLDivElement | null>; of: Reach; was: number | null; saving: ReturnType<typeof useEach>; onClose: () => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  usePanel(frame, panel);
+  const title = useId();
   const { rows } = of;
   const [some, setSome] = useState(was === null ? null : was > 0);
   const [years, setYears] = useState(String(was || 3));
   const [now] = useState(Date.now);
-  const { busy, wrong, go } = useEach(of, again, onClose);
+  const { busy, wrong, go } = saving;
   const choice = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null);
   const n = some === false ? 0 : some ? wholeNumber(years, YEARS) : null;
   const invalid = some === null ? "설정 필요" : !years ? "빈칸" : `햇수는 1에서 ${YEARS} 사이`;
@@ -582,14 +597,20 @@ function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; agai
   };
   const [before, after] = (years === "1" ? tr("1년까지 보관").replace("1", "{0}") : tr("{0}년까지 보관")).split("{0}");
   const gone = n ? rows.filter((r) => isGone(r.rec, yearsAgo(n, now), now)) : [];
+  const dismiss = () => {
+    if (busy) return;
+    if (field.current === document.activeElement) field.current?.blur();
+    else onClose();
+  };
   return (
-    <Popup title={
-      <span className={styles.clearTitle}>
-        기록 보관 기간 설정
-        <span className={styles.remaining} role="status" aria-atomic="true">보관 기록 <b>{many(rows.length - gone.length)}</b></span>
-      </span>
-    } sign="settings" kept onClose={onClose}>
-      <div className={styles.clear}>
+    <Bubble frame={frame} followSize onClose={dismiss}>
+      <div ref={panel} className={`${tidy.group} ${tidy.manage} ${styles.clear}`} role="dialog" aria-labelledby={title} aria-busy={busy}>
+        <header className={styles.clearHead}>
+          <Sign of="settings" />
+          <strong id={title}>기록 보관 기간 설정</strong>
+          <span className={styles.remaining} role="status" aria-atomic="true">보관 기록 <b>{many(rows.length - gone.length)}</b></span>
+          <button type="button" className={form.quiet} aria-label="닫기" title="닫기" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}><Sign of="close" /></button>
+        </header>
         <Whose of={of} />
         <div className={styles.ways} role="radiogroup" aria-label="기록 보관 기간 설정">
           <label><input ref={choice} type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b></label>
@@ -602,6 +623,6 @@ function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; agai
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
         <div className={styles.act}><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
       </div>
-    </Popup>
+    </Bubble>
   );
 }

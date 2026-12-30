@@ -21,7 +21,7 @@
 .room svg { width: 15px; height: 15px; }
 
 .clear { display: grid; gap: 15px; font-size: 0.92rem; }
-.whose { display: grid; gap: 4px; }
+.logs .whose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .whose div { display: flex; gap: 14px; }
 .whose dt { flex: none; }
 .whose dd { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
@@ -39,7 +39,6 @@
 .clearHead strong { font-size: 1rem; }
 .logs .clearHead button { display: grid; place-items: center; margin-inline-start: auto; padding: 5px; }
 .clearHead button svg { width: 16px; height: 16px; }
-.clearTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .remaining { display: flex; align-items: baseline; gap: 7px; color: var(--soft); font-size: .88rem; font-weight: 600; }
 .remaining b { color: var(--accent-strong); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .finish { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
@@ -78,8 +77,8 @@
   .logs .ways > label { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
   .clear .act { flex-wrap: wrap; }
 }
-.act { display: flex; justify-content: flex-end; gap: 8px; }
-.logs .act button { min-width: 86px; }
+.act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.logs .act button { min-width: 86px; max-width: 100%; white-space: normal; }
 
 .lines { flex: 1; min-height: 0; overflow: hidden scroll; overflow-anchor: none; overscroll-behavior: contain; }
 .lines:focus-visible { outline-offset: -2px; }
