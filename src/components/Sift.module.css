@@ -7,17 +7,17 @@
 .sift.sift.sift.sift > :hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .sift.sift.sift.sift > :is([aria-pressed="true"], :has(:checked)) { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
 .sift.sift > :is(:focus-visible, :has(:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* As high as the tabs, so that these stay as high as they were. */
-.sift.sift[data-tabs] { align-self: stretch; min-height: 32px; border-radius: 9px; }
-.sift.sift[data-away] { visibility: hidden; }
-/* Only the pictures: on a filled ground while they are on. */
-.sift.sift.sift.sift:not([data-fit="full"]) > * { width: 40.5px; overflow: hidden; padding: 0; }
-.sift:not([data-fit="full"]) :is([data-word], input) { position: absolute; }
-.sift:not([data-fit="full"]) [data-word] { visibility: hidden; }
-.sift.sift:not([data-fit="full"]) input { inset: 0; width: 100%; height: 100%; opacity: 0; }
-.sift.sift:not([data-fit="full"]) svg { width: 18px; height: 18px; }
-.sift.sift.sift.sift:not([data-fit="full"]) > :is([aria-pressed="true"], :has(:checked)) { background: var(--accent); }
-.sift.sift:not([data-fit="full"]) > :is([aria-pressed="true"], :has(:checked)) svg { color: var(--on-accent); }
-.sift.sift:not([data-fit="full"]) > :has(:checked) svg { fill: currentColor; }
-/* Leave room for both controls beside the tabs. */
-:has(> .sift.sift.sift.sift[data-fit="tight"]) > span > button { gap: 3px; padding-inline: 3px; font-size: 0.875rem; }
+/* Keep labels on computers, even when the PC selector shares the row. */
+@media (max-width: 900px) {
+  .sift.sift.sift.sift > * { gap: 4px; padding-inline: 6px; font-size: 0.8125rem; }
+}
+@media (max-width: 760px) {
+  .sift.sift input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .sift.sift.sift.sift > :is([aria-pressed="true"], :has(:checked)) { background: var(--accent); color: var(--on-accent); }
+  .sift.sift > :is([aria-pressed="true"], :has(:checked)) svg { color: var(--on-accent); }
+}
+@media (max-width: 640px) {
+  .sift.sift.sift.sift > * { width: clamp(34px, 10vw, 42px); padding: 0; }
+  .sift [data-word] { display: none; }
+  .sift.sift svg { width: 18px; height: 18px; }
+}

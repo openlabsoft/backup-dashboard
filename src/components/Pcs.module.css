@@ -11,32 +11,22 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 [data-theme="retro"] .views > span { gap: 0; }
 [data-theme="retro"] .views > span::before { inset-inline-start: -6px; }
 [data-theme="retro"] .top .views button { gap: 4px; padding-inline: 5px; }
-/* Reserve the same space for the tab groups with two or four view controls. */
-.top .views:has(> [data-tabs]) > span > button { font-size: 0.8125rem; padding-inline: 3px; gap: 3px; }
-@container navigation (width >= 880px) {
-  html:is(:lang(en), :lang(de)) .top .views:has(> [data-tabs]) > span > button > svg { display: none; }
+/* Keep all ten names on desktop. On phones the buttons keep their accessible names. */
+@media (min-width: 641px) {
+  @container navigation (width < 950px) {
+    .top .views.views { gap: 7px; }
+    .top .views.views > span { flex: auto; gap: 0; }
+    .top .views > span + span::before { inset-inline-start: -3px; }
+    .top .views.views > span > button { flex: auto; justify-content: center; letter-spacing: -0.02em; font-size: clamp(0.71875rem, 1.85cqi, 0.84375rem); padding-inline: clamp(1px, 2cqi - 11px, 5px); }
+    .top .views > span > button > svg { display: none; }
+  }
 }
-@container navigation (880px <= width < 960px) {
-  .top .views.views { gap: 7px; }
-  .top .views.views > span { gap: 0; }
-  .top .views > span + span::before { inset-inline-start: -3px; }
-  .top .views.views > span > button { font-size: 0.8125rem; padding-inline: 3px; }
-  .top .views.views > span > button > svg { display: none; }
-}
-@container navigation (width < 880px) {
-  .top .views.views { --tool: min(40.5px, 6.6cqi); --tools: 0px; gap: 2px; padding-inline: 2px; }
-  .top .views:has(> [data-tabs]) { --tools: calc(4 * var(--tool) + 2px); }
-  .top .views.views > span { gap: 0; }
-  .top .views > span + span::before { display: none; }
-  /* Ten tabs, four group gaps and the frame. Fixed widths keep the controls
-     from claiming the space for their labels while Sift measures the row. */
-  .top .views.views > span > button { width: calc((100cqi - var(--tools) - 14px) / 10); justify-content: center; padding-inline: 0; min-height: 32px; }
-  .top .views .tabName { display: none; }
-  .top .views > span > button > svg { width: min(18px, 5cqi); height: min(18px, 5cqi); }
-  .top .views > [data-tabs][data-fit]:not([data-fit="full"]) > :is(label, button) { width: var(--tool); }
-  .top .views > [data-tabs][data-fit] svg { width: min(18px, 5cqi); height: min(18px, 5cqi); }
-}
-@container navigation (width < 660px) {
+@media (max-width: 640px) {
+  .top .views.views { gap: 2px; padding-inline: 2px; }
+  .top .views.views > span { display: contents; }
+  .top .views > span + span::before, .top .views .tabName { display: none; }
+  .top .views.views > span > button { flex: 1 1 0; min-width: 0; justify-content: center; padding-inline: 0; min-height: 34px; }
+  .top .views > span > button > svg { width: min(18px, 6cqi); height: min(18px, 6cqi); }
   .top .views button > span:not(.tabName) { width: 8px; height: 8px; padding: 0; font-size: 0; inset-inline-end: 1px; top: -4px; }
 }
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin-bottom: 20px; }
@@ -44,17 +34,16 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .all .pc:hover { border-color: var(--field); }
 /* Which PCs, and which of their backup cards: one box, a line for each. */
 .pane { display: grid; margin-bottom: var(--apart); padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
-.pick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-/* The line below it brings its own distance along, so that nothing jumps when it folds. */
-.under > div > div { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pick { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.toolbar { display: flex; align-items: center; gap: 8px; min-height: 38px; }
+.scope { display: flex; align-items: center; gap: 8px; min-width: 0; padding-inline: 6px; color: var(--accent-strong); }
+.scope svg { flex: none; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }
 .pick :is(label, input) { cursor: pointer; }
 .pick .one:has(:checked) { border-color: var(--accent); }
 .boss > span { display: inline-flex; align-items: center; gap: 6px; }
 /* More of them than fit in one line. */
-.pick[data-long] { flex-wrap: nowrap; align-items: flex-start; }
-.pick[data-long] select { flex: none; }
-.list { flex: 1; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.list { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .rows { max-height: 232px; overflow-y: auto; }
 .pick .list :is(label, .one) { display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; max-width: none; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 0; background: none; }
 .pick .list .one > :last-child { grid-column: 2 / -1; }
@@ -66,8 +55,7 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .pick .every button { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; min-height: 38px; padding: 0 20px 0 4px; border-radius: 0; background: none; color: inherit; font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pick .every button:focus-visible { outline-offset: -3px; }
 .every button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 780px) { .pick[data-long] { flex-wrap: wrap; } .list { flex-basis: 100%; order: 1; } }
-.pick select { min-width: 190px; padding: 7px 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
+.pick select { width: 190px; min-width: 0; height: 38px; text-overflow: ellipsis; padding: 0 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
 .pick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .pick b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick .one > span { flex: none; }

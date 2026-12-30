@@ -286,15 +286,11 @@ export default function Backups() {
   const [fileManage, setFileManage] = useState(false);
   const [fileTools, setFileTools] = useState(false);
   const [diskManage, setDiskManage] = useState(false);
-  const siftBox = (tabs?: boolean) => view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} tabs={tabs} /> : view === "files"
-    ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} tools={{ on: fileTools, onChange: setFileTools }} tabs={tabs} />
-    : !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={setLooking} />;
+  const siftBox = view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} /> : view === "files"
+    ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} tools={{ on: fileTools, onChange: setFileTools }} />
+    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
-  const filterPane = (bar: React.ReactNode) => several ? (
-    <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={(view === "all" || view === "files" || view === "disks") && siftBox()}>
-      <Fold open={siftOpen} lazy className={look.under}><div>{bar}</div></Fold>
-    </Pick>
-  ) : <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
+  const filterPane = (bar: React.ReactNode) => <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
 
   return (
@@ -326,7 +322,8 @@ export default function Backups() {
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
       {dev && <Virtual />}
-      <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
+      <Tabs pcs={pcs} view={view} dev={dev} news={news} full={full} onView={(next) => morph(() => setView(next))} />
+      <Pick list={pcs.list} fixed={view === "board" || view === "logs"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={siftBox} />
       {view !== "board" && view !== "logs" && view !== "files" && filterPane(siftBar)}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} />}
 

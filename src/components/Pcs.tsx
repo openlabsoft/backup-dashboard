@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
 import { ask } from "./ask";
@@ -50,54 +50,39 @@ export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin"
 
 // Above the backups. A PC that is looked after says from where.
 // news: the tabs with something new; full: the disks and clouds without enough room, one line for each.
-export function Tabs({ pcs: { bosses }, view, dev, onView, sift, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; sift?: React.ReactNode; news: string[]; full: string[] }) {
+export function Tabs({ pcs: { bosses }, view, dev, onView, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
   useWaves(news, full.length > 0);
   const short = language === "de" ? SHORT : undefined;
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}{sift}</div>
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );
 }
 
-// All PCs or one of them. Of all, those that are checked are shown: beside the choice, or in a list below it when they do not fit in one line.
-type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; sift?: React.ReactNode; children?: React.ReactNode }; // sift: stands at the end of the line; children: another line, in the same box
-export const Pick = (its: Picking) => <Picks key={its.list.map((p) => `${p.id} ${p.name}`).join()} {...its} />; // another list is measured anew
-function Picks({ list, one, off, onOne, onOff, sift, children }: Picking) {
-  const frame = useRef<HTMLDivElement>(null);
-  const need = useRef(0); // how wide it all is in one line
-  const [long, setLong] = useState(false);
-  const sifts = !!sift;
+// Keep the PC and view controls in one row, independent of the selected tab.
+type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; fixed: boolean; sift: React.ReactNode };
+export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
+  const choose = !fixed && list.length > 1;
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
-  useEffect(() => {
-    const at = frame.current!;
-    const seen = new ResizeObserver(() => {
-      const all = [...at.children] as HTMLElement[], parts = all.filter((part) => !part.dataset.sift), more = all.find((part) => part.dataset.sift);
-      if (parts.length > 1 && !at.dataset.long) need.current = parts.reduce((sum, part) => sum + part.offsetWidth + 8, -8);
-      setLong(need.current + (more ? more.offsetWidth + 8 : 0) > at.clientWidth);
-    });
-    seen.observe(at);
-    return () => seen.disconnect();
-  }, [one, sifts]);
   const checks = list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>);
   const shown = list.filter((p) => !off.includes(p.id)).length;
   return (
-    <div className={look.pane}>
-    <div ref={frame} className={look.pick} data-long={(long && one === null) || undefined}>
-      <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
-        <option value="all">전체 PC</option>
-        {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
-      </select>
-      {one === null && (long ? (
+    <div className={`${look.pane} ${look.pick}`}>
+      <div className={look.toolbar}>
+        {choose ? <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
+          <option value="all">전체 PC</option>
+          {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
+        </select> : <span className={look.scope}><Sign of="pc" /><b>{list.length > 1 ? "전체 PC" : list[0]?.name || "PC"}</b></span>}
+        {sift}
+      </div>
+      {choose && one === null && (
         <div className={look.list}>
           <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><Arrow open={!folded} /></button></div>
           <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
         </div>
-      ) : checks)}
-      {sift}
-    </div>
-    {children}
+      )}
     </div>
   );
 }
