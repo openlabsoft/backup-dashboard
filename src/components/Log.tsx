@@ -7,6 +7,7 @@ import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import { bytes, time, took } from "./format";
 import Bubble from "./Bubble";
+import Fold from "./Fold";
 import Icon, { Sign } from "./Icon";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
@@ -78,6 +79,7 @@ function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; 
   const [day, setDay] = useState("");
   const [of, setOf] = useState("");
   const [most, setMost] = useState(FIRST);
+  const [offs, setOffs] = useState(""); // the day of which the cancelled ones are shown
   const newest = jobs.map((job) => `${job.id} ${job.log[0]?.at ?? ""}`).join();
   const now = useRef(jobs);
   useEffect(() => { now.current = jobs; });
@@ -130,10 +132,10 @@ function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; 
             ))}
           </ol>
           {chosen && chosen.its.length > most && <p className={look.more}><button type="button" onClick={() => setMost(most + FIRST)}>{`더보기 (${most}/${chosen.its.length})`}</button></p>}
-          {!!chosen?.off.length && <details className={look.off}>
-            <summary>{`취소 ${chosen.off.length}번`}</summary>
-            <ul>{chosen.off.map((e) => <li key={`${e.job.id} ${e.at}`}><time dateTime={e.at}>{clockOf(e.at)}</time>{many ? name(e) : <span>{e.message}</span>}</li>)}</ul>
-          </details>}
+          {!!chosen?.off.length && <div className={look.off}>
+            <button type="button" className={look.turn} aria-expanded={offs === chosen.key} onClick={() => setOffs(offs === chosen.key ? "" : chosen.key)}><Sign of="down" />{`취소 ${chosen.off.length}번`}</button>
+            <Fold open={offs === chosen.key} lazy>            <ul>{chosen.off.map((e) => <li key={`${e.job.id} ${e.at}`}><time dateTime={e.at}>{clockOf(e.at)}</time>{many ? name(e) : <span>{e.message}</span>}</li>)}</ul></Fold>
+          </div>}
         </div>
       </div>}
     </Popup>

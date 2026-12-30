@@ -1,8 +1,5 @@
 import { flushSync } from "react-dom";
-
-const TIME = 320; // ms
-const how = { duration: TIME, easing: "cubic-bezier(0.3, 0, 0.2, 1)" };
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { how, still } from "./slide";
 
 // Makes a change with `held`, a field in a box that grows or shrinks smoothly at its lower end. What lies above stays where it is: see still.ts.
 export function resize(held: HTMLElement, change: () => void) {

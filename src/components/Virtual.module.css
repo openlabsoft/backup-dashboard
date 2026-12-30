@@ -4,7 +4,7 @@
 .bar button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 9px; font-size: 0.82rem; }
 .bar > header > button { padding: 6px; border: 0; background: none; color: inherit; }
 .bar svg { flex: none; width: 14px; height: 14px; }
-.bar header svg { transition: transform 0.2s; }
+.bar header svg { transition: transform var(--slide); }
 .bar [aria-expanded="true"] svg { transform: rotate(180deg); }
 .bar :is(p, label) { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 0; border-bottom: 1px solid var(--line); }
 .bar label input { flex: none; width: 36px; height: 21px; }

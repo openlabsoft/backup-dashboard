@@ -36,7 +36,7 @@ type Props = {
   onAct: (method: string, what: string, body?: unknown) => void; // asks the server for something about this backup
   onChecked: (id: string, checked: Checked) => void;
   onSettings: () => void;
-  onFold: (pressed: HTMLElement) => void;
+  onFold: () => void;
   onNeeds: (what: string) => void;
   onPlace: (which: Place, at: string) => void;
   onTell: (what: Telling) => void;
@@ -72,9 +72,10 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} disabled={busy} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
         {!short && may("edit") && <button data-settings data-tour="settings" disabled={busy && !open} aria-expanded={open} className={(job.draft || bad) && !open ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
-        <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={(e) => onFold(e.currentTarget)}><Sign of="down" /></button>
+        <button type="button" className={`${styles.quiet} ${styles.spread}`} aria-expanded={!short} aria-label={short ? "펼치기" : "접기"} title={short ? "펼치기" : "접기"} onClick={onFold}><Sign of="down" /></button>
       </div>
-      {!short && <>
+      {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
+      <Fold open={!short} lazy={!form}><div className={styles.body}>
       {/* Everything there is to press stands here; what comes below is only to look at. */}
       <div className={styles.corner}>
         <News job={job} hint={hint && (!hint.draft || (job.draft && !open)) ? hint.text : undefined} hidden={job.status === "disconnected" && !!checked?.problems?.length} />
@@ -101,9 +102,9 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
       {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Fold open={show.log}><Log job={job} onAll={() => onTell("log")} /></Fold>}
-      </>}
-      {form && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} hidden={short} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
-      {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
+      {form && <Fold open={open} enter><div className={styles.settings} data-form>{form}</div></Fold>}
+      {may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
+      </div></Fold>
     </li>
   );
 }

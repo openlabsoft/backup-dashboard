@@ -43,6 +43,8 @@ import Title from "./Title";
 import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
 import Trash from "./Trash";
+import { TIME } from "./slide";
+import Fold from "./Fold";
 import { REVEAL, showCard } from "./show-card";
 import { TRAVEL } from "./travel";
 import Version from "./Version";
@@ -56,8 +58,7 @@ const AWAY = "backup-list-folded"; // the PCs whose cards are folded away
 const ISSUES = "https://github.com/openlabsoft/backup-dashboard/issues/new";
 const HINT = 8000; // ms
 const LEAVE = 650; // ms, the same as .leaving in the styles
-const UNFOLD = 300; // ms, the same as .unfold in the styles
-const FOLD = 1400; // ms, the same as .fold there and data-slow in globals.css
+const UNFOLD = TIME + 120, FOLD = TIME + 120; // ms, a little longer than the settings take to open and close
 
 const saved = <T,>(key: string, read: (text: string) => T, or: T): T => { try { const text = localStorage.getItem(key); return text === null ? or : read(text); } catch { return or; } };
 const keep = (key: string, text: string) => { try { localStorage.setItem(key, text); } catch { /* until the page closes */ } };
@@ -106,7 +107,7 @@ export default function Backups() {
   function hide() {
     const card = editing && document.getElementById(editing.id);
     hold();
-    if (card && !tucked && card.querySelector("[data-form]")!.getBoundingClientRect().top < 0) return morph(() => show(null), () => card.getBoundingClientRect().bottom, true);
+    if (card && !tucked && card.querySelector("[data-form]")!.getBoundingClientRect().top < 0) return morph(() => show(null), () => card.getBoundingClientRect().bottom);
     if (!editing || matchMedia("(prefers-reduced-motion: reduce)").matches) return show(null);
     clearTimeout(foldTimer.current);
     setFolding(true);
@@ -121,6 +122,8 @@ export default function Backups() {
   // Which cards of the list are looked for. They do not jump while one looks: one that has turned into something else stays until something else is looked for.
   const wrongOne = (id: string) => !!checks[id]?.problems?.length;
   const [sifting, setSifting] = useState(false); // whether what looks for them is shown; without it nothing is looked for
+  const siftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(siftTimer.current), []);
   const [typed, setTyped] = useState("");
   const [only, setOnly] = useState<Only>("all");
   const [met, setMet] = useState<string[]>([]);
@@ -132,11 +135,11 @@ export default function Backups() {
   const sift = (next: Only) => { setMet([]); setOnly(next); };
 
   // Lets a card be one line, or all of it again. Open settings go out of sight with it and stay as they are.
-  const fold = (id: string, here: boolean, pressed: HTMLElement) => morph(() => {
+  const fold = (id: string, here: boolean) => {
     setHint(null);
     if (here) setTucked(!tucked);
     else setTurned((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id]));
-  }, () => pressed.getBoundingClientRect().top);
+  };
 
   const [updating, setUpdating] = useState(false);
   // The first time in this browser, only the guide and the button to add a backup are pointed at.
@@ -268,8 +271,15 @@ export default function Backups() {
     </Live.Provider>
   );
 
-  const siftBox = (tabs?: boolean) => !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { morph(() => { setBrief(!brief); setTurned([]); }); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={(on) => morph(() => { setSifting(on); if (!on) { setTyped(""); sift("all"); } })} />;
-  const siftBar = sifting && view === "all" && !!jobs?.length && <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
+  // First the line folds away, then the cards that were not looked for come back.
+  const setLooking = (on: boolean) => {
+    clearTimeout(siftTimer.current);
+    setSifting(on);
+    if (!on && (typed.trim() || only !== "all")) siftTimer.current = setTimeout(() => morph(() => { setTyped(""); sift("all"); }), TIME);
+  };
+  const siftBox = (tabs?: boolean) => !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={setLooking} />;
+  const siftOpen = sifting && view === "all" && !!jobs?.length;
+  const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
 
   return (
     <Depots.Provider value={depots}>
@@ -301,8 +311,8 @@ export default function Backups() {
       {may("admin") && <Stay />}
       {dev && <Virtual />}
       <Tabs pcs={pcs} view={view} dev={dev} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
-      {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={view === "all" && siftBox()}>{siftBar}</Pick>}
-      {!several && siftBar && <div className={look.pane}>{siftBar}</div>}
+      {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={view === "all" && siftBox()}><Fold open={siftOpen} lazy className={look.under}><div>{siftBar}</div></Fold></Pick>}
+      {!several && <Fold open={siftOpen} lazy><div className={look.pane}>{siftBar}</div></Fold>}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
 
       {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="일일 보고서" />}
@@ -315,11 +325,12 @@ export default function Backups() {
       {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={toCard} />}
       {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
-      {pcs.list.map((one) => { const mine = jobs?.filter((job) => (job.pc ?? "") === one.id) ?? [], here = view === "all" && shown(one.id) && ((!typed.trim() && only === "all") || mine.some(found)), folded = several && tucks.includes(one.id), seen = here && !folded; return (
+      {pcs.list.map((one) => { const mine = jobs?.filter((job) => (job.pc ?? "") === one.id) ?? [], here = view === "all" && shown(one.id) && ((!typed.trim() && only === "all") || mine.some(found)), folded = several && tucks.includes(one.id); return (
       <Fragment key={one.id}>
-      {several && here && <Group pc={one} open={!folded} onFold={() => morph(() => tuck(folded ? tucks.filter((id) => id !== one.id) : [...tucks, one.id]))} />}
-      {several && seen && jobs && !mine.length && <p className={styles.empty}>등록된 백업 없음</p>}
-      <ul className={`${styles.list} ${one.online ? "" : look.away}`} inert={!one.online} hidden={!seen} data-brief={brief || undefined}>
+      {several && here && <Group pc={one} open={!folded} onFold={() => tuck(folded ? tucks.filter((id) => id !== one.id) : [...tucks, one.id])} />}
+      {several && here && !folded && jobs && !mine.length && <p className={styles.empty}>등록된 백업 없음</p>}
+      <Fold open={!folded}>
+      <ul className={`${styles.list} ${one.online ? "" : look.away}`} inert={!one.online} hidden={!here} data-brief={brief || undefined}>
         {mine.map((job) => {
           const here = editing?.id === job.id;
           return (
@@ -340,7 +351,7 @@ export default function Backups() {
               onAct={(method, what, body) => void act(method, `/api/jobs/${job.id}${what}`, body)}
               onChecked={onChecked}
               onSettings={() => show(here ? editing : job)}
-              onFold={(pressed) => fold(job.id, here, pressed)}
+              onFold={() => fold(job.id, here)}
               onNeeds={(what) => setHint({ id: job.id, text: `${job.wrong?.length ? "잘못된 설정이 있어서" : "설정에 빈칸이 있어서"} ${what} 수 없음`, draft: true })}
               onPlace={(which, at) => void openPlace(job, which, at)}
               onTell={(what) => setTelling({ what, job })}
@@ -349,6 +360,7 @@ export default function Backups() {
           );
         })}
       </ul>
+      </Fold>
       </Fragment>
       ); })}
       {mistakes && (

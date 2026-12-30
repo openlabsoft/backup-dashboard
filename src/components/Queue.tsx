@@ -9,6 +9,7 @@ import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
 import Going, { About, Done } from "./Going";
 import Drills from "./Drills";
+import Fold from "./Fold";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
@@ -105,7 +106,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
       <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, e) => <Told job={job} pc={pcOf?.(job)} onShow={() => onShow(job)} facts={[["결과", e.ok ? "성공" : "실패"], ["시작 시각", time(e.at)], ["걸린 시간", took(e.durationMs)], ...(e.ok ? [] : [["이유", e.message] as [string, string]])]} />} />
       <Drills jobs={jobs} pcOf={pcOf} onShow={onShow} />
       {!line.length && <div className={brief ? styles.little : styles.none} />}
-      {line.length > 0 && brief && <ol ref={small} className={styles.brief}>
+      {line.length > 0 && <Fold open={brief} lazy><ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (
           <li key={day.toDateString()}>
             <button type="button" className={i === 0 ? styles.near : undefined} aria-expanded={whole === day.toDateString()} onClick={() => setWhole(whole === day.toDateString() ? null : day.toDateString())}>
@@ -114,8 +115,8 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
             </button>
           </li>
         ))}
-      </ol>}
-      {line.length > 0 && !brief && <div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
+      </ol></Fold>}
+      {line.length > 0 && <Fold open={!brief} lazy><div className={styles.frame}><ol ref={row} className={styles.days} style={{ "--days": line.length } as CSSProperties}>
         {line.map(({ day, n, list: unsorted }, i) => {
           const list = sorted(unsorted);
           return (
@@ -130,7 +131,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
             </li>
           );
         })}
-      </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div>}
+      </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div></Fold>}
       {day && <Bubble key={whole} frame={brief ? small : row} onClose={() => setWhole(null)}>
         <div className={styles.whole}>
           <h3>{label(day.day, day.n)}<strong>{day.list.length}개</strong></h3>

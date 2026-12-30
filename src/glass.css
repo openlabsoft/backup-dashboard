@@ -1,10 +1,10 @@
 /* The liquid glass theme. What lies on the page is a thick pane: it blurs the colours behind it, is lit from above and has a bright rim.
    What opens over the page (popups, menus) stays solid, so that it can be read. */
-[data-theme="glass"] main > ul > li {
+[data-theme="glass"] main > :where([data-open]) > :where(div) > ul > li {
   --panel: rgb(255 255 255 / 0.6); --well: rgb(255 255 255 / 0.4); --tint: rgb(208 230 255 / 0.74); --line: rgb(60 100 150 / 0.26);
 }
-[data-theme="glass"] main > ul { gap: var(--apart); }
-[data-theme="glass"] main > ul > li {
+[data-theme="glass"] main > :where([data-open]) > :where(div) > ul { gap: var(--apart); }
+[data-theme="glass"] main > :where([data-open]) > :where(div) > ul > li {
   border-radius: 26px;
   background: linear-gradient(165deg, rgb(255 255 255 / 0.74), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0.62));
   backdrop-filter: blur(16px) saturate(1.8) brightness(1.06);
@@ -20,20 +20,20 @@
   background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.06) 38%, transparent 60%);
   box-shadow: inset 0 2px 1px rgb(255 255 255 / 0.85), inset 0 -4px 8px rgb(15 60 120 / 0.13), 0 2px 3px rgb(15 45 90 / 0.12), 0 9px 18px rgb(15 45 90 / 0.17);
 }
-[data-theme="glass"] main button:not([role="switch"]), [data-theme="glass"] main > ul a[href] { border-radius: 99px; }
-[data-theme="glass"] main > header [data-tour="add"], [data-theme="glass"] main > ul > li button:enabled:not([role="switch"]), [data-theme="glass"] main > ul a[target="_blank"] {
+[data-theme="glass"] main button:not([role="switch"]), [data-theme="glass"] main > :where([data-open]) > :where(div) > ul a[href] { border-radius: 99px; }
+[data-theme="glass"] main > header [data-tour="add"], [data-theme="glass"] main > :where([data-open]) > :where(div) > ul > li button:enabled:not([role="switch"]), [data-theme="glass"] main > :where([data-open]) > :where(div) > ul a[target="_blank"] {
   box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.85), inset 0 -3px 6px rgb(15 60 120 / 0.12), 0 1px 2px rgb(15 45 90 / 0.12), 0 5px 12px rgb(15 45 90 / 0.14);
 }
-[data-theme="glass"] main > ul > li button:active:enabled { transform: translateY(1px) scale(0.98); }
+[data-theme="glass"] main > :where([data-open]) > :where(div) > ul > li button:active:enabled { transform: translateY(1px) scale(0.98); }
 
 /* The 3D themes: the same panes, of dark glass. */
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li {
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li {
   --panel: rgb(16 23 52 / 0.72); --well: rgb(20 28 62 / 0.6); --tint: rgb(44 96 140 / 0.62); --line: rgb(160 185 255 / 0.24);
 }
 :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) body { background: none; }
 :root:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) { background: var(--bg); }
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul { gap: var(--apart); }
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li {
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul { gap: var(--apart); }
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li {
   border-radius: 24px;
   background: linear-gradient(165deg, rgb(26 34 74 / 0.8), rgb(10 15 38 / 0.74));
   backdrop-filter: blur(9px) saturate(1.5);
@@ -47,13 +47,13 @@
   background: linear-gradient(180deg, rgb(255 255 255 / 0.13), transparent 45%);
   box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.35), inset 0 -4px 7px rgb(0 0 0 / 0.28), 0 4px 0 rgb(4 8 24 / 0.75), 0 12px 20px rgb(0 0 0 / 0.4);
 }
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li button:enabled:not([role="switch"]), :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul a[target="_blank"], :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > header [data-tour="add"] {
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li button:enabled:not([role="switch"]), :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul a[target="_blank"], :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > header [data-tour="add"] {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 3px 0 rgb(4 8 24 / 0.7), 0 7px 12px rgb(0 0 0 / 0.35);
 }
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li button:active:enabled { transform: translateY(2px); }
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li button:active:enabled { transform: translateY(2px); }
 
-[data-theme="space"] main > ul > li { --panel: rgb(24 20 58 / 0.7); --well: rgb(30 25 72 / 0.58); --tint: rgb(78 62 160 / 0.5); background: linear-gradient(165deg, rgb(38 30 88 / 0.8), rgb(12 9 34 / 0.76)); }
-[data-theme="neon"] main > ul > li {
+[data-theme="space"] main > :where([data-open]) > :where(div) > ul > li { --panel: rgb(24 20 58 / 0.7); --well: rgb(30 25 72 / 0.58); --tint: rgb(78 62 160 / 0.5); background: linear-gradient(165deg, rgb(38 30 88 / 0.8), rgb(12 9 34 / 0.76)); }
+[data-theme="neon"] main > :where([data-open]) > :where(div) > ul > li {
   --panel: rgb(26 8 52 / 0.74); --well: rgb(40 14 76 / 0.6); --tint: rgb(122 32 130 / 0.46);
   border-radius: 6px;
   background: linear-gradient(165deg, rgb(44 12 82 / 0.84), rgb(14 4 34 / 0.84));
@@ -71,16 +71,16 @@
 [data-theme="retro"] body::after { content: ""; position: fixed; z-index: 90; inset: 0; pointer-events: none; background: repeating-linear-gradient(rgb(0 0 0 / 0.16) 0 1px, transparent 1px 4px); }
 [data-theme="retro"] main > header::before { border-bottom: 4px solid var(--line); background: var(--panel); }
 [data-theme="retro"] h1 { color: var(--accent); text-shadow: 3px 3px 0 #b3261e; }
-[data-theme="retro"] main > ul { gap: 28px; margin-top: calc(var(--apart) + 12px); } /* its frames are 12px thick and lie outside of the cards */
-[data-theme="retro"] main > ul > li { box-shadow: 0 0 0 4px #0b0726, 0 0 0 8px #ffffff, 0 0 0 12px #0b0726; }
+[data-theme="retro"] main > :where([data-open]) > :where(div) > ul { gap: 28px; margin-top: 12px; } /* its frames are 12px thick and lie outside of the cards */
+[data-theme="retro"] main > :where([data-open]) > :where(div) > ul > li { box-shadow: 0 0 0 4px #0b0726, 0 0 0 8px #ffffff, 0 0 0 12px #0b0726; }
 [data-theme="retro"] main ol > li > div { border-width: 3px; box-shadow: 4px 4px 0 #0b0726; }
 [data-theme="retro"] main ol > li[aria-current] > div { animation: retro-blink 0.9s steps(2, jump-none) infinite; }
 @keyframes retro-blink { to { filter: brightness(1.35) saturate(0.7); } }
-[data-theme="retro"] main button:enabled:not([role="switch"], [class*="quiet"]), [data-theme="retro"] main > ul a[target="_blank"] { box-shadow: inset -3px -3px 0 rgb(0 0 0 / 0.35), inset 3px 3px 0 rgb(255 255 255 / 0.28), 0 0 0 2px #0b0726; }
+[data-theme="retro"] main button:enabled:not([role="switch"], [class*="quiet"]), [data-theme="retro"] main > :where([data-open]) > :where(div) > ul a[target="_blank"] { box-shadow: inset -3px -3px 0 rgb(0 0 0 / 0.35), inset 3px 3px 0 rgb(255 255 255 / 0.28), 0 0 0 2px #0b0726; }
 [data-theme="retro"] main button:active:enabled { transform: translate(2px, 2px); }
 @media (prefers-reduced-motion: reduce) { [data-theme="retro"] main ol > li[aria-current] > div { animation: none; } }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-theme="glass"] main > ul > li, :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li { background: #f6faff; backdrop-filter: none; }
-  :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li { background: #141b38; }
+  [data-theme="glass"] main > :where([data-open]) > :where(div) > ul > li, :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li { background: #f6faff; backdrop-filter: none; }
+  :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > :where([data-open]) > :where(div) > ul > li { background: #141b38; }
 }

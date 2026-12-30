@@ -79,7 +79,7 @@
 .disks :is(.sum button, .unfold):hover:enabled { background: var(--tint); }
 .disks .unfold:disabled { opacity: 1; color: var(--soft); }
 .unfold:disabled svg { visibility: hidden; }
-:is(.sum button, .unfold) svg { width: 14px; height: 14px; transition: transform 0.2s; }
+:is(.sum button, .unfold) svg { width: 14px; height: 14px; transition: transform var(--slide); }
 :is(.sum button, .unfold)[aria-expanded="true"] svg { transform: rotate(180deg); }
 .spot .inside { border-top: 1px solid var(--line); background: var(--well); }
 .file { content-visibility: auto; contain-intrinsic-size: auto 54px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 54px; padding: 6px 14px 6px 24px; font-size: 0.84rem; }

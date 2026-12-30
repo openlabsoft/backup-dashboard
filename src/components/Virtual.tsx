@@ -3,6 +3,7 @@ import type { VersionView } from "@/lib/types";
 import { ask } from "./ask";
 import { Sign } from "./Icon";
 import { may } from "./me";
+import { slide } from "./slide";
 import { offer } from "./pretend-mcp";
 import { PACE } from "./Version";
 import { addCards, addPcs, CARDS, clear, connect, type Ends, learnVersion, make, runAll, type Scene, setEnds, type Trouble, TROUBLES, useVirtual } from "./pretend";
@@ -42,6 +43,8 @@ export default function Virtual() {
   const [stored] = useState(kept);
   const place = useRef<Place>(stored);
   const [folded, setFolded] = useState(!!stored.folded);
+  const [inside, setInside] = useState(!stored.folded); // still there until it has folded
+  const inner = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("scene");
   const [scene, setScene] = useState<Scene>({ pcs: 3, runs: 30, files: 30, drills: true, troubles: [] });
   const choose = (part: Partial<Scene>) => setScene({ ...scene, ...part });
@@ -58,7 +61,14 @@ export default function Virtual() {
   }, []);
   useEffect(() => { void ask<VersionView>("/api/version").then(({ number }) => learnVersion(number), () => {}); }, []);
   useEffect(offer, []);
-  useLayoutEffect(put, [put, folded]);
+  const was = useRef(folded);
+  useLayoutEffect(() => {
+    put(); // where there is room for all of it
+    if (was.current === folded) return;
+    was.current = folded;
+    slide(inner.current!, !folded, () => { if (folded) setInside(false); });
+  }, [put, folded]);
+  useLayoutEffect(() => { if (!inside) put(); }, [put, inside]);
   useEffect(() => {
     window.addEventListener("resize", put);
     return () => window.removeEventListener("resize", put);
@@ -80,8 +90,8 @@ export default function Virtual() {
 
   return (
     <section ref={box} className={styles.bar} aria-label="개발 모드">
-      <header onPointerDown={grab}><b>개발 모드</b><button type="button" aria-expanded={!folded} aria-label={folded ? "펼치기" : "접기"} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); keep({ folded: !folded }); }}><Sign of="down" /></button></header>
-      {!folded && <div>
+      <header onPointerDown={grab}><b>개발 모드</b><button type="button" aria-expanded={!folded} aria-label={folded ? "펼치기" : "접기"} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); setInside(true); keep({ folded: !folded }); }}><Sign of="down" /></button></header>
+      {inside && <div ref={inner} inert={folded}>
         <div className={styles.tabs} role="group" aria-label="방법">{TABS.map(([id, name]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
         {/* Both lie in the same place, so that nothing below them moves when the other one is chosen. */}
         <div className={styles.pages}>

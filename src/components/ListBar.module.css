@@ -1,6 +1,5 @@
 /* Under the PCs. All of it is there from the start and keeps its size. */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-* + .bar { padding-top: 10px; border-top: 1px solid var(--line); }
 .find { position: relative; display: block; flex: 999 1 190px; min-width: 0; margin: 0; } /* all the room there is; on a line of its own the choice fills that one too */
 .find svg { position: absolute; top: 11px; inset-inline-start: 11px; color: var(--soft); pointer-events: none; }
 .bar .find input { width: 100%; height: 38px; margin: 0; padding: 0 10px 0 34px; border: 1px solid var(--field); border-radius: 9px; background: var(--solid); color: var(--ink); font: inherit; font-size: 0.88rem; }
@@ -22,7 +21,7 @@
 .group .bad, .group .bad b { color: var(--failed); }
 .group .next { margin-inline-start: auto; }
 .group .fold.fold { display: grid; place-items: center; flex: none; width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); color: var(--soft); }
-.fold svg { width: 16px; height: 16px; transition: transform 0.2s; }
+.fold svg { width: 16px; height: 16px; transition: transform var(--slide); }
 .fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 @media (max-width: 700px) {

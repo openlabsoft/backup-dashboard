@@ -8,6 +8,7 @@ import shared from "./Backups.module.css";
 import Bubble from "./Bubble";
 import styles from "./DrillLog.module.css";
 import { nextOf } from "./Drills";
+import Fold from "./Fold";
 import { bytes, time, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -252,7 +253,7 @@ function Row({ r, name, pc, open, onOpen }: { r: Rec; name: string; pc?: string;
         <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small>{clock(r.at)}</small></span>
         <Sign of="down" />
       </button>
-      {open && <Detail r={r} pc={pc} />}
+      <Fold open={open} lazy><Detail r={r} pc={pc} /></Fold>
     </li>
   );
 }

@@ -15,7 +15,7 @@ function lean() {
   let card: HTMLElement | null = null;
   const flat = () => { card?.style.removeProperty("--lean"); card = null; };
   const follow = (e: PointerEvent) => {
-    const at = e.pointerType === "mouse" && e.target instanceof Element ? e.target.closest<HTMLElement>("main > ul > li") : null;
+    const at = e.pointerType === "mouse" && e.target instanceof Element ? e.target.closest<HTMLElement>("main > :where([data-open]) > :where(div) > ul > li") : null;
     if (at !== card) flat();
     if (!at || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     card = at;

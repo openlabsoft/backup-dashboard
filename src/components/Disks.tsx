@@ -75,19 +75,6 @@ function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
   );
 }
 
-// The files of one backup. They are only made while they are shown, or on their way out: with many PCs there are thousands of them.
-const OUT = 400; // ms, a little longer than Fold takes to close
-function Files({ open, files, onDrop }: { open: boolean; files: KeptView[]; onDrop: (file: KeptView) => void }) {
-  const [here, setHere] = useState(open);
-  if (open && !here) setHere(true);
-  useEffect(() => {
-    if (open || !here) return;
-    const timer = setTimeout(() => setHere(false), OUT);
-    return () => clearTimeout(timer);
-  }, [open, here]);
-  return <Fold open={open}>{here && <ul className={styles.inside}>{files.map((file) => <File key={file.name} file={file} onDrop={() => onDrop(file)} />)}</ul>}</Fold>;
-}
-
 // One disk or account: how full it is and with what, and below it every backup that is there.
 type Opened = [string[], (keys: string[]) => void]; // the backups of which every file is shown
 const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOpen], onDone, onShow }: { view: DisksView; spot: SpotView; jobs: JobView[]; on: string; pc?: string; opened: Opened; onDone: () => void; onShow: (job: JobView) => void }) {
@@ -127,7 +114,7 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
                 <span className={styles.name}>{job ? <button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}>{nameOf(card)}</button> : <b>{nameOf(card)}</b>}{place.problem ? <small className={styles.problem} title={`${place.problem} · ${place.at}`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} · ${place.at}` : place.at}</small>}</span>
                 <button type="button" className={styles.unfold} aria-expanded={shown} disabled={!its.length} title={!its.length ? undefined : shown ? "접기" : "펼치기"} onClick={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}<Sign of="down" /></button>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
-              </div><Files open={shown} files={its} onDrop={setDrop} /></li>
+              </div><Fold open={shown} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} file={file} onDrop={() => setDrop(file)} />)}</ul></Fold></li>
             );
           })}
           {others.map((o) => (

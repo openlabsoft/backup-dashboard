@@ -9,7 +9,7 @@
 .main .must .unfolds:hover:enabled { background: var(--tint); }
 .unfolds span { flex: 1; min-width: 0; }
 .unfolds small { flex: none; color: var(--soft); font-size: 0.8rem; font-weight: 600; }
-.unfolds svg { flex: none; width: 17px; height: 17px; transition: transform 0.2s; }
+.unfolds svg { flex: none; width: 17px; height: 17px; transition: transform var(--slide); }
 .unfolds[aria-expanded="true"] svg { transform: rotate(180deg); }
 .told { display: grid; gap: 12px; padding: 4px 15px 15px; line-height: 1.6; }
 .told section { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--solid); }
@@ -258,8 +258,9 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .locked { color: var(--running); font-weight: 600; }
 
 /* A band over the whole width, in the colour of the kind. */
-.job { --py: 16px; --px: 20px; }
-.title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: calc(-1 * var(--py)) calc(-1 * var(--px)) 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
+.job { --py: 16px; --px: 20px; padding: 0; }
+.body { padding: 0 var(--px) var(--py); }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0; padding: 10px var(--px); border-bottom: 2px solid color-mix(in srgb, var(--kind) 55%, var(--solid)); border-radius: inherit; border-end-start-radius: 0; border-end-end-radius: 0; background: color-mix(in srgb, var(--wash-kind, var(--kind)) 20%, var(--solid)); }
 .job:not(.wrong, .unset) .title .icon { background: var(--own); color: var(--solid); }
 /* While its backup runs, its band is blue and violet: see Ring.tsx. */
 .lively { position: relative; isolation: isolate; --kind: var(--live); --ok: light-dark(#1550ad, #a9cdff); --own: var(--live); --accent: var(--live); --accent-strong: light-dark(#1550ad, #a9cdff); --on-accent: var(--on-live); --running: light-dark(#1550ad, #a9cdff); --tint: color-mix(in srgb, var(--solid) 72%, transparent); --wash: var(--live); }
@@ -272,7 +273,6 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .line .name { flex: 0 1 190px; }
 .line .name.wide { flex-basis: 256px; }
 .line .name h2 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.job:has(> .line) { --py: 0px; --px: 0px; padding: 0; }
 .title.line { padding: 11.6px 20px 11.6px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
 .brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 12px; font-size: 0.86rem; }
 .brief dt { color: var(--soft); font-size: 0.76rem; white-space: nowrap; }
@@ -291,7 +291,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .brief .going { color: var(--running); }
 .brief .whole { display: block; margin-top: 4px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
-.main .title button.spread svg { width: 18px; height: 18px; transition: transform 0.2s; }
+.main .title button.spread svg { width: 18px; height: 18px; transition: transform var(--slide); }
 .title button.spread[aria-expanded="true"] svg { transform: rotate(180deg); }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
 .main .title button[data-settings]:hover:enabled { background: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
@@ -559,15 +559,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .explain ol { display: grid; gap: 4px; padding-left: 1.6em; }
 .settings > .form { box-shadow: none; font-size: 0.9rem; }
 .settings > .form h2 { font-size: 1.08rem; }
-.unfold { display: grid; animation: unfold 0.3s ease-out; }
 .steps ~ ul { display: grid; gap: 5px; margin: 6px 0 14px; padding-inline-start: 1.3em; font-size: 0.86rem; }
-.unfold[hidden] { display: none; }
-.unfold.fold { animation: fold 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
-/* A little wider than what it holds, so the ring around a focused field is not cut off. */
-.unfold > div { min-height: 0; margin: 0 -6px -6px; padding: 0 6px 6px; overflow: hidden; }
-@keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
-@keyframes fold { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .unfold, .unfold.fold { animation: none; } }
 /* A box of its own, with a dark title and another background, so that it is not taken for more of the card above it. */
 .settings { scroll-margin-top: 12px; margin-top: 24px; padding: 0 16px 16px; border: 2px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 17%, var(--solid)); overflow: hidden; }
 .settings > .form { padding: 0; border-radius: 0; background: none; }
@@ -603,7 +595,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .header .recent { order: 1; flex: 1 0 100%; min-width: 0; }
   .list[hidden] { display: none; }
 .job, .form { padding: 18px; }
-  .job { --py: 18px; --px: 18px; }
+  .job { --py: 18px; --px: 18px; padding: 0; }
   .info { grid-template-columns: 1fr 1fr; }
   .where { display: block; }
   .ways, .three { grid-template-columns: minmax(0, 1fr); }
