@@ -9,9 +9,11 @@ import { backupFacts } from "./Going";
 import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import More from "./More";
 import { may } from "./me";
 
 const DAY = 86_400_000;
+const SOME = 60; // in the page at first, and as many more whenever the end of the line is reached
 const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 
 // One that was switched on today has the same N as the button of the recent backups.
@@ -67,6 +69,7 @@ export function Mark({ job }: { job: JobView }) {
 export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const [most, setMost] = useState(SOME);
   const all = jobs.filter((job) => job.drill);
   const told = all.find((job) => job.id === picked);
   if (!all.length) return null;
@@ -76,10 +79,11 @@ export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: J
       <b className={styles.on}>켜짐</b>
       <div className={styles.strip}>
         <div className={styles.group}>
-          {all.map((job) => {
+          {all.slice(0, most).map((job) => {
             const name = [nameOf(job), pcOf?.(job), job.drilling ? "훈련 중" : job.drilled ? WORD[job.drilled.result] : ""].filter(Boolean).join(" · ");
             return <button key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></button>;
           })}
+          {all.length > most && <More key={most} onMore={() => setMost(most + SOME)} />}
         </div>
       </div>
       {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><Told job={told} pc={pcOf?.(told)} /></Bubble>}

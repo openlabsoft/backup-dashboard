@@ -7,21 +7,24 @@ const before = (n: number, of: Intl.RelativeTimeFormatUnit) => new Intl.Relative
 // A day with the name of its month, so that it reads as a date: 12월 28일, Dec 28. A language that the browser has no names of months for gets the English ones. Without the "de" between them, as Spanish has it.
 const months = /M\d/.test(new Date(2026, 11, 1).toLocaleDateString(language, { month: "short", day: "numeric" })) ? "en" : language;
 export const date = (at: number | Date, year = false) => new Date(at).toLocaleDateString(months, { year: year ? "numeric" : undefined, month: "short", day: "numeric" }).replace(/ del? /g, " ");
-export const time = (iso: string) => new Date(iso).toLocaleString(language, { month: language === "ko" ? "long" : "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// Made once: a card has many of them.
+const times = new Intl.DateTimeFormat(language, { month: language === "ko" ? "long" : "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const time = (iso: string) => { const at = new Date(iso); return isNaN(at.getTime()) ? String(at) : times.format(at); };
+const numbers = [0, 1].map((digits) => new Intl.NumberFormat(language, { maximumFractionDigits: digits }));
 
 export function bytes(n: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
   // From where it would be rounded to 1,024: that is one of the next unit.
   while (n >= 1023.5 && i < units.length - 1) { n /= 1024; i++; }
-  return `${n.toLocaleString(language, { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 })}${units[i]}`;
+  return `${numbers[n < 10 && i > 0 ? 1 : 0].format(n)}${units[i]}`;
 }
 
 // Three digits at most, "10G", "350M".
 export function brief(n: number) {
   let i = 0;
   while (n >= 999.5 && i < 4) { n /= 1024; i++; }
-  return `${n.toLocaleString(language, { maximumFractionDigits: n < 9.95 && i > 0 ? 1 : 0 })}${"BKMGT"[i]}`;
+  return `${numbers[n < 9.95 && i > 0 ? 1 : 0].format(n)}${"BKMGT"[i]}`;
 }
 
 export function took(ms: number) {

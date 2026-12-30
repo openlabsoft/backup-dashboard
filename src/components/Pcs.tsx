@@ -1,5 +1,5 @@
 import { block, missing, buttonState } from "./explain";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
 import { ask } from "./ask";
@@ -62,14 +62,36 @@ export function Tabs({ pcs: { bosses }, view, dev, onView, news, full }: { pcs: 
   );
 }
 
+// A line for each PC, all as high as the first. When there are many, only those near what is seen are in the page.
+const SPARE = 12, FEW = 60; // lines above and below; as many are always there
+function Rows({ list, row }: { list: PcView[]; row: (pc: PcView) => React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [high, setHigh] = useState(39); // px
+  const [at, setAt] = useState(0); // the first line that is seen
+  const few = list.length <= FEW, from = few ? 0 : Math.max(0, Math.min(at, list.length - 1) - SPARE), to = few ? list.length : Math.min(list.length, at + SPARE * 2);
+  useLayoutEffect(() => {
+    const [one, two] = box.current!.querySelectorAll<HTMLElement>(":scope > [title]");
+    const its = one && two ? two.getBoundingClientRect().bottom - one.getBoundingClientRect().bottom : 0;
+    if (its > 0 && Math.abs(its - high) > 0.1) setHigh(its);
+  }, [high, from, to]);
+  return (
+    <div ref={box} className={look.rows} onScroll={(e) => { const next = Math.floor(e.currentTarget.scrollTop / high); if (Math.abs(next - at) >= SPARE / 2 || next < SPARE / 2) setAt(next); }}>
+      {from > 0 && <div key="before" style={{ height: from * high }} />}
+      {list.slice(from, to).map(row)}
+      {to < list.length && <div key="after" style={{ height: (list.length - to) * high }} />}
+    </div>
+  );
+}
+
 // Keep the PC and view controls in one row, independent of the selected tab.
 type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; fixed: boolean; sift: React.ReactNode };
 export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
   const choose = !fixed && list.length > 1;
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
   if (!choose && !sift) return null;
-  const checks = choose && one === null && list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>);
-  const shown = checks ? list.filter((p) => !off.includes(p.id)).length : 0;
+  const listed = choose && one === null, hidden = new Set(off);
+  const row = (pc: PcView) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!hidden.has(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>;
+  const shown = listed ? list.filter((p) => !hidden.has(p.id)).length : 0;
   return (
     <div className={`${look.pane} ${look.pick}`}>
       <div className={look.controls}>
@@ -79,7 +101,7 @@ export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
               <option value="all">전체 PC</option>
               {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
             </select>
-            {checks && (
+            {listed && (
               <div className={look.list}>
                 <div className={look.every}>
                   <label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label>
@@ -99,14 +121,14 @@ export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
         )}
         {sift}
       </div>
-      {checks && <Fold open={!folded}><div className={look.list}><div className={look.rows}>{checks}</div></div></Fold>}
+      {listed && <Fold open={!folded}><div className={look.list}><Rows list={list} row={row} /></div></Fold>}
     </div>
   );
 }
 
 // The title over the backups of one PC: how they stand, and a button that folds them away.
 export const Group = ({ pc, open, onFold }: { pc: PcView; open: boolean; onFold: () => void }) => (
-  <div className={list.group}>
+  <div className={list.group} data-pc={pc.id}>
     <Named pc={pc} />
     <span>성공 <b>{pc.ok}</b></span>
     <span className={pc.bad ? list.bad : undefined}>실패 <b>{pc.bad}</b></span>

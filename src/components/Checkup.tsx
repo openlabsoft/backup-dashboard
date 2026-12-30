@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { placesOf } from "@/lib/places";
 import { isAway, isBuilder, isHeld, viaOf } from "@/lib/held";
@@ -74,29 +74,69 @@ function missing(job: JobView): string[] {
 }
 
 const AGAIN = 10_000;
+const STAYS = 250; // ms a card has to be in the page: not for those that are only scrolled past
 const CUT = "PC와 연결이 끊김"; // what another PC that cannot be reached is answered for
 
-// Tests the saved settings once when the page opens, and again only when they change. Waits for a running backup, which keeps the server off, and for a PC that is away.
-export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean; onChecked: (id: string, checked: Checked) => void }) {
-  const now = JSON.stringify([settings(job), placesOf(job).map((p) => p.drive?.connection ?? null)]);
-  const asked = useRef("");
+// The settings of each backup that were tested last, whether its card is in the page or not.
+const asked = new Map<string, string>();
+const wrongs = new Set<string>(); // those that something was wrong with: only then it has to be told that nothing is
+type Tell = (checked: Record<string, Checked>) => void;
+const textOf = (job: JobView) => JSON.stringify([settings(job), placesOf(job).map((p) => p.drive?.connection ?? null)]);
+async function test(id: string, now: string, onChecked: Tell, onAgain?: () => void) {
+  asked.set(id, now);
+  const [list] = JSON.parse(now) as [ReturnType<typeof settings>];
+  const had = wrongs.has(id);
+  const tell = (problems: string[]) => { if (problems.length) wrongs.add(id); else wrongs.delete(id); if (had || problems.length) onChecked({ [id]: { of: now, problems } }); };
+  if (!list.length) return tell([]);
+  if (had) onChecked({ [id]: { of: now, problems: null } });
+  const found = await Promise.all(list.map(async ({ text, use, value, place }) => {
+    const { good, text: said } = await check({ value, use, job: id, place, clientId: use === "client" ? value : undefined });
+    return good ? [] : [`${text}: ${said}`];
+  }));
+  if (asked.get(id) !== now) return;
+  const wrong = found.flat(), cut = wrong.some((one) => one.endsWith(CUT));
+  tell(wrong.filter((one) => !one.endsWith(CUT))); // that says nothing about the settings
+  if (cut) setTimeout(() => { if (asked.get(id) === now) { asked.delete(id); onAgain?.(); } }, AGAIN);
+}
+
+// Tests the saved settings once when the card comes into the page, and again only when they change. Waits for a running backup, which keeps the server off, and for a PC that is away.
+export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean; onChecked: Tell }) {
+  const now = textOf(job);
   const [round, setRound] = useState(0);
   useEffect(() => {
-    if (busy || asked.current === now) return;
-    asked.current = now;
-    const [list] = JSON.parse(now) as [ReturnType<typeof settings>];
-    if (!list.length) return onChecked(job.id, { of: "", problems: [] });
-    onChecked(job.id, { of: now, problems: null });
-    Promise.all(list.map(async ({ text, use, value, place }) => {
-      const { good, text: said } = await check({ value, use, job: job.id, place, clientId: use === "client" ? value : undefined });
-      return good ? [] : [`${text}: ${said}`];
-    })).then((found) => {
-      if (asked.current !== now) return;
-      const wrong = found.flat(), cut = wrong.some((one) => one.endsWith(CUT));
-      onChecked(job.id, { of: now, problems: wrong.filter((one) => !one.endsWith(CUT)) }); // that says nothing about the settings
-      if (cut) setTimeout(() => { if (asked.current === now) { asked.current = ""; setRound((n) => n + 1); } }, AGAIN);
-    });
+    if (busy || asked.get(job.id) === now) return;
+    const timer = setTimeout(() => { if (asked.get(job.id) !== now) void test(job.id, now, onChecked, () => setRound((n) => n + 1)); }, STAYS);
+    return () => clearTimeout(timer);
   }, [now, busy, round, job.id, onChecked]);
+  return null;
+}
+
+// The same for those whose cards are not in the page, a few at a time, so that neither the page nor the program has to do all of them at once.
+const TOGETHER = 4, WORK = 6, REST = 40; // tests; ms before the page gets its turn; ms between two of them
+const TOLD = 500; // ms: what was found is told together
+export function Checks({ jobs, online, onChecked }: { jobs: JobView[]; online: (job: JobView) => boolean; onChecked: Tell }) {
+  useEffect(() => {
+    let left = false, at = 0, running = 0, timer: ReturnType<typeof setTimeout> | undefined, telling: ReturnType<typeof setTimeout> | undefined;
+    let found: Record<string, Checked> = {};
+    const tell: Tell = (more) => {
+      Object.assign(found, more);
+      telling ??= setTimeout(() => { telling = undefined; const all = found; found = {}; onChecked(all); }, TOLD);
+    };
+    const go = () => {
+      timer = undefined;
+      for (const until = performance.now() + WORK; !left && running < TOGETHER && at < jobs.length; at++) {
+        if (performance.now() > until) return void (timer = setTimeout(go));
+        const job = jobs[at];
+        if (job.status === "running" || job.status === "queued" || !online(job)) continue;
+        const now = textOf(job);
+        if (asked.get(job.id) === now) continue;
+        running++;
+        void test(job.id, now, (its) => { if (its[job.id].problems) tell(its); }).finally(() => setTimeout(() => { running--; timer ??= setTimeout(go); }, REST));
+      }
+    };
+    timer = setTimeout(go, TOLD); // the cards in the page come first
+    return () => { left = true; clearTimeout(timer); };
+  }, [jobs, online, onChecked]);
   return null;
 }
 

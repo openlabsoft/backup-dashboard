@@ -34,7 +34,7 @@ type Props = {
   leaving: boolean;
   hidden: boolean; // not looked for just now: it stays in the page, so that open settings keep what was typed
   onAct: (method: string, what: string, body?: unknown) => void; // asks the server for something about this backup
-  onChecked: (id: string, checked: Checked) => void;
+  onChecked: (checked: Record<string, Checked>) => void;
   onSettings: () => void;
   onFold: () => void;
   onNeeds: (what: string) => void;
@@ -54,7 +54,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
   const cancel = job.cancel && may("edit") && <button disabled={job.cancel === "going"} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
   return (
-    <li id={job.id} data-kind={job.type} className={card} inert={leaving} hidden={hidden}>
+    <li id={job.id} data-kind={job.type} data-line={short || undefined} className={card} inert={leaving} hidden={hidden}>
       <div className={styles.badges}>
         {added && <span className={styles.new}>NEW</span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}

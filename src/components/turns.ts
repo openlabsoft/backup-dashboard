@@ -12,12 +12,30 @@ export function turns(job: JobView, now: number, until: number): Turn[] {
   if (!job.enabled || !job.next) return all;
   const first = Date.parse(job.next);
   if (!busy || first > now) all.push({ job, at: Math.max(first, now), state: "next" });
-  const [hour, minute] = (job.time ?? "").split(":").map(Number);
-  for (let n = 1; ; n++) {
-    const day = new Date(first);
-    day.setDate(day.getDate() + n);
-    if (job.time) day.setHours(hour, minute, 0, 0);
-    if (day.getTime() > until) return all;
-    if (day.getTime() > now && (job.weekdays?.length ? job.weekdays.includes(day.getDay()) : n % Math.max(1, job.days) === 0)) all.push({ job, at: day.getTime(), state: "next" });
+  const days = daysFrom(first, job.time, until);
+  for (let n = 1; n < days.length; n++) {
+    const { at, weekday } = days[n];
+    if (at > until) return all;
+    if (at > now && (job.weekdays?.length ? job.weekdays.includes(weekday) : n % Math.max(1, job.days) === 0)) all.push({ job, at, state: "next" });
   }
+  return all;
+}
+
+// The same time on each day from the first one on. Most backups share their time with others, so it is worked out once for all of them.
+type Day = { at: number; weekday: number };
+const known = new Map<string, Day[]>();
+const MOST = 5000; // before it starts over
+function daysFrom(first: number, time: string | undefined, until: number): Day[] {
+  const begin = new Date(first), [hour, minute] = (time ?? "").split(":").map(Number);
+  const key = time ? `${begin.toDateString()} ${time}` : `${first}`;
+  if (known.size > MOST) known.clear();
+  let days = known.get(key);
+  if (!days) known.set(key, days = [{ at: first, weekday: begin.getDay() }]);
+  while (days.length < 2 || days[days.length - 1].at <= until) {
+    const day = new Date(first);
+    day.setDate(day.getDate() + days.length);
+    if (time) day.setHours(hour, minute, 0, 0);
+    days.push({ at: day.getTime(), weekday: day.getDay() });
+  }
+  return days;
 }

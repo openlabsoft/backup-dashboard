@@ -140,6 +140,8 @@
 
 .list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); }
 .list[hidden] { display: none; }
+/* As high as the cards that are not in the page: see CardList.tsx. */
+.room { overflow-anchor: none; pointer-events: none; }
 .job, .form { padding: 16px 20px; background: var(--panel); border-radius: 14px; box-shadow: 0 1px 2px rgb(8 40 34 / 0.06), 0 6px 20px rgb(8 40 34 / 0.05); }
 
 .job { position: relative; box-shadow: var(--lift); }
@@ -614,6 +616,12 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .where dd { grid-row: 2; grid-column: 1 / -1; }
   .toggle { margin-left: 0; width: 100%; }
   .title { padding-inline-end: 20px; }
+  .log li { grid-template-columns: auto 1fr auto; }
+  .log li p { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+}
+
+/* A folded card in two lines, where one has no room for the names in it. */
+@media (max-width: 900px) {
   .title.line { flex-wrap: wrap; }
   .title.line > .name { flex: 1 1 0; }
   .title.line > [data-arrow] { order: 1; margin-inline-start: auto; }
@@ -621,8 +629,6 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .title.line > :is(.pill, .once) { order: 2; }
   .title.line > .once { margin-inline-start: auto; }
   .main .brief { flex: 1 1 100%; order: 3; justify-content: flex-start; }
-  .log li { grid-template-columns: auto 1fr auto; }
-  .log li p { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
 }
 
 /* Hidden like a password, but not a password field: the browser would offer to make up or save one. */

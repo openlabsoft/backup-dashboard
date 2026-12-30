@@ -13,6 +13,8 @@ export function calmly(change: () => void) {
 }
 
 const running = new Map<HTMLElement, Animation>();
+// Whether something in it is just opening or closing.
+export const moving = (at: Element) => [...running.keys()].some((box) => at.contains(box));
 // Lets a box grow to its height, or shrink to nothing, and says when that is over. What lies below is pushed along. Pressed again on the way, it turns round from where it is.
 // Only what can be seen moves: a box longer than the window grows as far as its end and has the rest at once, and one that is out of sight changes at once. So it takes no longer with thousands of lines in it.
 export function slide(box: HTMLElement, open: boolean, over?: () => void) {

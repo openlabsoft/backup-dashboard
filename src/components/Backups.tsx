@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JobStatus, JobType, JobView } from "@/lib/types";
 import Activity from "./Activity";
 import Add from "./Add";
@@ -6,8 +6,9 @@ import { ask, Unreachable } from "./ask";
 import { placesOf } from "@/lib/places";
 import styles from "./Backups.module.css";
 import Board from "./Board";
+import CardList from "./CardList";
 import { check } from "./check";
-import type { Checked } from "./Checkup";
+import { type Checked, Checks } from "./Checkup";
 import Daily from "./Daily";
 import { Depots } from "./depots";
 import Disks from "./Disks";
@@ -26,7 +27,7 @@ import { All, History } from "./Log";
 import Logs from "./Logs";
 import Machine from "./Machine";
 import { at, may, visit } from "./me";
-import Pcs, { canView, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
+import Pcs, { canView, Pick, Tabs, useView, useWhich } from "./Pcs";
 import look from "./Pcs.module.css";
 import Month from "./Month";
 import { morph } from "./morph";
@@ -65,6 +66,8 @@ const UNFOLD = TIME + 120, FOLD = TIME + 120; // ms, a little longer than the se
 const saved = <T,>(key: string, read: (text: string) => T, or: T): T => { try { const text = localStorage.getItem(key); return text === null ? or : read(text); } catch { return or; } };
 const keep = (key: string, text: string) => { try { localStorage.setItem(key, text); } catch { /* until the page closes */ } };
 
+const isRunning = (status?: JobStatus) => status === "running" || status === "queued";
+
 export default function Backups() {
   const { pcs: real, jobs: known, depots: stores, acts, trash, notify, waiting, update, problem } = useLive();
   const dev = useDev();
@@ -82,9 +85,12 @@ export default function Backups() {
   const [chosen, setView] = useView();
   const view = canView(chosen, dev) ? chosen : "all";
   const [which, setWhich] = useWhich();
-  const one = pcs.list.some((p) => p.id === which.one) ? which.one : null; // null: all of them
-  const shown = (id = "") => !several || (one === null ? !which.off.includes(id) : id === one);
-  const pcName = (of: { pc?: string }) => pcs.list.find((p) => p.id === (of.pc ?? ""))?.name ?? "";
+  const byId = useMemo(() => new Map(list.map((p) => [p.id, p])), [list]);
+  const one = which.one !== null && byId.has(which.one) ? which.one : null; // null: all of them
+  const off = useMemo(() => new Set(which.off), [which.off]);
+  const shown = useCallback((id = "") => !several || (one === null ? !off.has(id) : id === one), [several, one, off]);
+  const pcName = useCallback((of: { pc?: string }) => byId.get(of.pc ?? "")?.name ?? "", [byId]);
+  const shownPcs = useMemo(() => list.filter((p) => shown(p.id)), [list, shown]);
   const [editing, setEditing] = useState<JobView | null>(null); // its form is open at the bottom of its card
   const [folding, setFolding] = useState(false); // settings on their way out: still there until folded
   const [tucked, setTucked] = useState(false); // the card with the open settings is folded: they stay as they are, out of sight
@@ -122,19 +128,19 @@ export default function Backups() {
   const [telling, setTelling] = useState<{ what: Telling; job: JobView } | null>(null); // the popup of a card
   const [checks, setChecks] = useState<Record<string, Checked>>({});
   // Which cards of the list are looked for. They do not jump while one looks: one that has turned into something else stays until something else is looked for.
-  const wrongOne = (id: string) => !!checks[id]?.problems?.length;
+  const wrongOne = useCallback((id: string) => !!checks[id]?.problems?.length, [checks]);
   const [sifting, setSifting] = useState(false); // whether what looks for them is shown; without it nothing is looked for
   const siftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(siftTimer.current), []);
   const [typed, setTyped] = useState("");
   const [only, setOnly] = useState<Only>("all");
-  const [met, setMet] = useState<string[]>([]);
-  const newly = only === "all" ? [] : (jobs ?? []).filter((j) => isA(j, only, wrongOne(j.id)) && !met.includes(j.id));
-  if (newly.length) setMet([...met, ...newly.map((j) => j.id)]);
+  const [met, setMet] = useState(() => new Set<string>());
+  const newly = only === "all" ? [] : (jobs ?? []).filter((j) => isA(j, only, wrongOne(j.id)) && !met.has(j.id));
+  if (newly.length) setMet(new Set([...met, ...newly.map((j) => j.id)]));
   const [tucks, setTucks] = useState<string[]>(() => saved(AWAY, (text) => JSON.parse(text) as string[], []));
   const tuck = (next: string[]) => { setTucks(next); keep(AWAY, JSON.stringify(next)); };
-  const found = (job: JobView) => finds(job, typed, pcName(job)) && (only === "all" || met.includes(job.id) || isA(job, only, wrongOne(job.id)));
-  const sift = (next: Only) => { setMet([]); setOnly(next); };
+  const found = useCallback((job: JobView) => finds(job, typed, pcName(job)) && (only === "all" || met.has(job.id) || isA(job, only, wrongOne(job.id))), [typed, pcName, only, met, wrongOne]);
+  const sift = (next: Only) => { setMet(new Set()); setOnly(next); };
 
   // Lets a card be one line, or all of it again. Open settings go out of sight with it and stay as they are.
   const fold = (id: string, here: boolean) => {
@@ -205,9 +211,7 @@ export default function Backups() {
     if (!(await act("DELETE", `/api/jobs/${id}`))) setLeaving((ids) => ids.filter((one) => one !== id));
   }
 
-  const onChecked = useCallback((id: string, checked: Checked) => {
-    setChecks((all) => ({ ...all, [id]: checked }));
-  }, []);
+  const onChecked = useCallback((all: Record<string, Checked>) => setChecks((had) => ({ ...had, ...all })), []);
 
   // Something was pressed on a card that still has empty settings.
   const [hint, setHint] = useState<(Hint & { id: string }) | null>(null);
@@ -231,17 +235,27 @@ export default function Backups() {
     if (there) showCard(popping);
   }, [there, popping]);
 
-  const running = (status?: JobStatus) => status === "running" || status === "queued";
   const told = telling && (jobs?.find((j) => j.id === telling.job.id) ?? (telling.what === "log" ? undefined : telling.job)); // as it is now
   const close = () => setTelling(null);
   // What can be backed up right now, on every PC that is there.
-  const ready = jobs?.filter((j) => !j.draft && !running(j.status) && !leaving.includes(j.id) && pcs.list.some((p) => p.id === (j.pc ?? "") && p.online)) ?? [];
+  const ready = useMemo(() => jobs?.filter((j) => !j.draft && !isRunning(j.status) && !leaving.includes(j.id) && byId.get(j.pc ?? "")?.online) ?? [], [jobs, leaving, byId]);
   // For the tabs that tell of the backups in another way.
-  const seenJobs = jobs?.filter((j) => !leaving.includes(j.id) && shown(j.pc)) ?? [];
+  const stayed = useMemo(() => (leaving.length ? jobs?.filter((j) => !leaving.includes(j.id)) : jobs) ?? [], [jobs, leaving]);
+  const seenJobs = useMemo(() => stayed.filter((j) => shown(j.pc)), [stayed, shown]);
 
-  const news = useNews({ list: pcs.list, jobs, acts, view }), full = useFull(pcs.list.filter((p) => shown(p.id)), seenJobs);
-  const listed = seenJobs.filter((j) => finds(j, typed, pcName(j)));
-  const counts = Object.fromEntries(ONLY.map(([id]) => [id, listed.filter((j) => isA(j, id, wrongOne(j.id))).length])) as Record<Only, number>;
+  const news = useNews({ list: pcs.list, jobs, acts, view }), full = useFull(shownPcs, seenJobs);
+  const counts = useMemo(() => {
+    const listed = seenJobs.filter((j) => finds(j, typed, pcName(j)));
+    return Object.fromEntries(ONLY.map(([id]) => [id, listed.filter((j) => isA(j, id, wrongOne(j.id))).length])) as Record<Only, number>;
+  }, [seenJobs, typed, pcName, wrongOne]);
+  const sections = useMemo(() => {
+    if (!jobs) return [];
+    const on = Map.groupBy(jobs, (job) => job.pc ?? ""), all = !typed.trim() && only === "all";
+    return list.map((pc) => { const mine = on.get(pc.id) ?? []; return { pc, jobs: mine, here: view === "all" && shown(pc.id) && (all || mine.some(found)), folded: several && tucks.includes(pc.id) }; });
+  }, [list, jobs, typed, only, view, shown, found, several, tucks]);
+  const isShort = useCallback((job: JobView) => (editing?.id === job.id ? tucked : brief !== turned.includes(job.id) && hint?.id !== job.id), [editing, tucked, brief, turned, hint]);
+  const isOnline = useCallback((job: JobView) => !several || !!byId.get(job.pc ?? "")?.online, [several, byId]);
+  const stays = [editing?.id ?? "", popping, ...leaving].filter(Boolean);
   const editingNow = jobs?.find((j) => j.id === editing?.id);
   const form = editing && (
     <Live.Provider value={editingNow}>
@@ -316,55 +330,46 @@ export default function Backups() {
       {view !== "board" && view !== "logs" && view !== "files" && filterPane(siftBar)}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} />}
 
-      {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
+      {jobs && view === "daily" && <Daily notify={notify} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} />}
-      {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 훈련" />}
-      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
-      {jobs && view === "disks" && <Disks management={diskManage} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
-      {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
+      {jobs && view === "drills" && <DrillLog list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 훈련" />}
+      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
+      {jobs && view === "disks" && <Disks management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
+      {jobs && view === "stats" && <Stats list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
-      {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} />}
+      {jobs && view === "all" && <Queue jobs={stayed} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} />}
       {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
-      {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
-      {pcs.list.map((one) => { const mine = jobs?.filter((job) => (job.pc ?? "") === one.id) ?? [], here = view === "all" && shown(one.id) && ((!typed.trim() && only === "all") || mine.some(found)), folded = several && tucks.includes(one.id); return (
-      <Fragment key={one.id}>
-      {several && here && <Group pc={one} open={!folded} onFold={() => tuck(folded ? tucks.filter((id) => id !== one.id) : [...tucks, one.id])} />}
-      {several && here && !folded && jobs && !mine.length && <p className={styles.empty}>등록된 백업 없음</p>}
-      <Fold open={!folded}>
-      <ul className={`${styles.list} ${one.online ? "" : look.away}`} inert={!one.online} hidden={!here} data-brief={brief || undefined}>
-        {mine.map((job) => {
-          const here = editing?.id === job.id;
-          return (
-            <JobCard
-              key={job.id}
-              job={job}
-              pc={one.name}
-              online={several ? one.online : undefined}
-              checked={checks[job.id]}
-              hint={hint?.id === job.id ? hint : undefined}
-              form={here && form}
-              open={here && !folding}
-              short={here ? tucked : brief !== turned.includes(job.id) && hint?.id !== job.id}
-              added={added.includes(job.id)}
-              popping={popping === job.id}
-              leaving={leaving.includes(job.id)}
-              hidden={!found(job)}
-              onAct={(method, what, body) => void act(method, `/api/jobs/${job.id}${what}`, body)}
-              onChecked={onChecked}
-              onSettings={() => show(here ? editing : job)}
-              onFold={() => fold(job.id, here)}
-              onNeeds={(what) => setHint({ id: job.id, text: `${job.wrong?.length ? "잘못된 설정이 있어서" : "설정에 빈칸이 있어서"} ${what} 수 없음`, draft: true })}
-              onPlace={(which, at) => void openPlace(job, which, at)}
-              onTell={(what) => setTelling({ what, job })}
-              onRemove={() => void remove(job.id)}
-            />
-          );
-        })}
-      </ul>
-      </Fold>
-      </Fragment>
-      ); })}
+      {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those that are not shown are not in the page, but open settings always are and keep what was typed. */}
+      {jobs && may("edit") && <Checks jobs={jobs} online={isOnline} onChecked={onChecked} />}
+      <CardList sections={sections} several={several} brief={brief} isFound={found} isShort={isShort} stays={stays} onTuck={(id, folded) => tuck(folded ? [...tucks, id] : tucks.filter((one) => one !== id))} card={(job, pc, isFound) => {
+        const here = editing?.id === job.id;
+        return (
+          <JobCard
+            key={job.id}
+            job={job}
+            pc={pc.name}
+            online={several ? pc.online : undefined}
+            checked={checks[job.id]}
+            hint={hint?.id === job.id ? hint : undefined}
+            form={here && form}
+            open={here && !folding}
+            short={isShort(job)}
+            added={added.includes(job.id)}
+            popping={popping === job.id}
+            leaving={leaving.includes(job.id)}
+            hidden={!isFound}
+            onAct={(method, what, body) => void act(method, `/api/jobs/${job.id}${what}`, body)}
+            onChecked={onChecked}
+            onSettings={() => show(here ? editing : job)}
+            onFold={() => fold(job.id, here)}
+            onNeeds={(what) => setHint({ id: job.id, text: `${job.wrong?.length ? "잘못된 설정이 있어서" : "설정에 빈칸이 있어서"} ${what} 수 없음`, draft: true })}
+            onPlace={(which, at) => void openPlace(job, which, at)}
+            onTell={(what) => setTelling({ what, job })}
+            onRemove={() => void remove(job.id)}
+          />
+        );
+      }} />
       {mistakes && (
         <Popup title="잘못된 설정" sign="settings" onClose={() => setMistakes(null)}>
           <div className={styles.stack}>

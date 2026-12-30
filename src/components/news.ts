@@ -44,11 +44,12 @@ const dayOf = (at: number | string) => new Date(at).toDateString();
 function signsOf({ list, jobs, acts }: Input, now: number): Sign[] {
   const all: Sign[] = [];
   const byMe = (job: string, text: string, end: number, after = 0) => acts.some((a) => a.job === job && a.text === text && a.by === me.name && Date.parse(a.at) <= end && Date.parse(a.at) > after);
+  const on = Map.groupBy(jobs!, (job) => job.pc ?? "");
   for (const { id: pc } of list) {
     const { online, at } = since.get(pc)!;
     if (online || now - at >= AWAY) all.push({ tab: "board", key: `away ${pc}`, pc, value: online ? "0" : "1", state: true });
     if (!online) continue; // how things stand there is not known
-    const own = jobs!.filter((job) => (job.pc ?? "") === pc), yesterday = dayOf(new Date(now).setHours(-12));
+    const own = on.get(pc) ?? [], yesterday = dayOf(new Date(now).setHours(-12));
     let report = false;
     for (const job of own) {
       const runs = job.log.filter((e) => !e.cancelled), [last, before] = runs, end = last ? Date.parse(last.at) + last.durationMs : 0;
@@ -85,7 +86,8 @@ function look() {
     } else fresh.add(tab);
   }
   // Of a PC that is seen for the first time all there is counts as seen, once it has told of its backups.
-  for (const { id, online } of list) if (online && !known.has(id) && (!id || jobs!.some((job) => job.pc === id) || now - since.get(id)!.at >= AWAY)) seen.pcs.push(id);
+  const having = new Set(jobs.map((job) => job.pc));
+  for (const { id, online } of list) if (online && !known.has(id) && (!id || having.has(id) || now - since.get(id)!.at >= AWAY)) seen.pcs.push(id);
   keep(seen);
   const next = [...fresh].filter((tab) => tab !== view).sort().join();
   if (next === tabs) return;

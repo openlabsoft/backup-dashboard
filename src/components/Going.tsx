@@ -1,5 +1,5 @@
 import { buttonState } from "./explain";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { placesOf } from "@/lib/places";
 import { cloudName, outlook, steps } from "@/lib/steps";
@@ -112,7 +112,7 @@ function drag(e: React.PointerEvent<HTMLElement>) {
 export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; pcOf?: (job: JobView) => string; tell: (job: JobView, entry: LogEntry) => React.ReactNode }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const all = jobs.flatMap((job) => job.log.filter((e) => !e.cancelled).map((e) => ({ job, entry: e, ok: e.ok, at: Date.parse(e.at), key: `${job.id} ${e.at}` }))).sort((a, b) => b.at - a.at).slice(0, PAST);
+  const all = useMemo(() => jobs.flatMap((job) => job.log.filter((e) => !e.cancelled).map((e) => ({ job, entry: e, ok: e.ok, at: Date.parse(e.at), key: `${job.id} ${e.at}` }))).sort((a, b) => b.at - a.at).slice(0, PAST), [jobs]);
   const days = [...new Set(all.map((one) => nightOf(one.at)))];
   const told = all.find((one) => one.key === picked);
   const today = nightOf(now);

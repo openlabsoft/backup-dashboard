@@ -49,7 +49,7 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .rows { max-height: 232px; overflow-y: auto; }
 .pick .list :is(label, .one) { display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; max-width: none; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 0; background: none; }
 .pick .list .one > :last-child { grid-column: 2 / -1; }
-.pick .rows .one + .one { border-top: 1px solid var(--line); }
+.pick .rows * + .one { border-top: 1px solid var(--line); }
 .pick .list label:hover { background: color-mix(in srgb, var(--wash) 9%, transparent); }
 .every { position: relative; z-index: 1; display: flex; align-items: center; color: var(--accent-strong); }
 .pick .list .every label { min-height: 36px; max-width: 55%; }
@@ -58,7 +58,7 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .pick .every button:focus { outline: none; }
 .every:has(button:focus-visible:not([data-pointer])) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: inherit; }
 .every button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pick select { width: clamp(90px, 100cqi - 330px, 190px); min-width: 0; height: 38px; text-overflow: ellipsis; padding: 0 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
+.pick select { width: clamp(90px, 100cqi - 330px, 240px); min-width: 0; height: 38px; text-overflow: ellipsis; padding: 0 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
 .count { display: none; }
 @container picker (width < 560px) {
   .pick .list .every label { padding-inline: 8px; }
@@ -111,13 +111,20 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 /* On a card, beside its kind. */
 .line { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
 .on { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink); font-weight: 600; vertical-align: bottom; }
+.pair { display: contents; }
+.tight .pair { display: flex; flex: 0 1 auto; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
 /* The PC and whether it is there belong together. */
 .both { gap: 6px; padding: 2px 10px 2px 8px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--wash) 9%, transparent); }
-.line.tight { gap: 5px; }
+/* The name of the PC is never cut off: the badge goes to a line of its own, and a name longer than that to the next. */
+.line.tight { flex-wrap: wrap; gap: 4px 5px; }
+.tight .on { flex: 0 1 auto; }
+/* That it is there says the dot, as the title right above says it in words; that it is away is said here too. */
+.tight .state[data-online] > :last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tight .on > span[data-keep] { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 /* Keep the connection inside the PC badge. Wrap whole badges together. */
 html:is(:lang(en), :lang(de)) .line { flex-wrap: wrap; row-gap: 4px; }
 html:is(:lang(en), :lang(de)) .line .on { flex: none; max-width: 100%; }
-html:is(:lang(en), :lang(de)) .tight > :is(.on, .open) { order: -1; }
+html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
 .tight .both { gap: 4px; padding: 2px 7px; }
 .on .state { overflow: visible; margin-inline-start: 3px; }
 .on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
