@@ -10,7 +10,7 @@ import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
-import Ring from "./Ring";
+import { Edge } from "./Ring";
 
 const PAST = FIXED.done; // of those that are done
 const MOST = FIXED.going; // of those that run or wait, before the rest are only three dots
@@ -69,7 +69,7 @@ export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[];
   return (
     <div className={styles.going} ref={frame} data-going>
       <div className={styles.group}>
-      <span className={styles.count}>{runs && <Ring />}<span>진행 중</span>{busy.length > 0 && <b>{busy.length}</b>}</span>
+      <span className={styles.count}>{runs && <Edge />}<span>진행 중</span>{busy.length > 0 && <b>{busy.length}</b>}</span>
       {shown.map((job) => {
         const name = [nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ");
         return <button key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} title={name} aria-label={name} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{`${percentOf(job, at)}%`}</em></button>;

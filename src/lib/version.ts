@@ -64,8 +64,8 @@ async function announce(head: string) {
 type Own = { head: string; number: number; date: string };
 async function find(): Promise<Own> {
   const head = await git("rev-parse", "HEAD");
-  // The public repository has one commit for each version it got, named after it; a fork can have its own on top. Elsewhere the commits are counted.
-  const named = /^Version (\d+)$/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+$", "--format=%s", head));
+  // The public repository has one commit for each version it got, named after it ("Version 214: what was done"); a fork can have its own on top. Elsewhere the commits are counted.
+  const named = /^Version (\d+)\b/.exec(await git("log", "-1", "-E", "--grep=^Version [0-9]+(:|$)", "--format=%s", head));
   return { head, number: Number(named?.[1] ?? await git("rev-list", "--count", head)), date: await git("log", "-1", "--format=%cI", head) };
 }
 export const running = find().catch(() => null); // looked up at once, before anybody can change the folder

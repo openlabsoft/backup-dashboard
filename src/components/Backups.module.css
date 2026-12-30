@@ -130,11 +130,8 @@
 .job, .form { padding: 16px 20px; background: var(--panel); border-radius: 14px; box-shadow: 0 1px 2px rgb(8 40 34 / 0.06), 0 6px 20px rgb(8 40 34 / 0.05); }
 
 .job { position: relative; box-shadow: var(--lift); }
-/* A light that goes round the whole card while its backup runs: it is seen on a folded card too. */
-.round { container-type: size; position: absolute; inset: -3px; padding: 4px; overflow: hidden; border-radius: 17px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
-.round::before { content: ""; position: absolute; left: 50%; top: 50%; width: 145cqmax; aspect-ratio: 1; background: conic-gradient(var(--live), var(--live-pale) 25%, var(--live-violet) 50%, var(--live-pale) 75%, var(--live)); translate: -50% -50%; animation: spin 5s linear infinite; }
-@keyframes spin { to { rotate: 1turn; } }
-@media (prefers-reduced-motion: reduce) { .round::before { animation: none; } }
+/* A line round the whole card while its backup runs: it is seen on a folded card too. */
+.round { position: absolute; inset: -3px; border: 3px solid var(--accent); border-radius: 17px; pointer-events: none; }
 /* A card that was just added: it pops up, then its mark does. */
 .badges { position: absolute; z-index: 2; top: -14px; left: -10px; display: flex; gap: 5px; }
 .new { padding: 3px 11px; border-radius: 99px; background: linear-gradient(120deg, #ff6b8b, #ff9a4d); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 3px 10px rgb(255 107 107 / 0.4); transform: rotate(-6deg); }

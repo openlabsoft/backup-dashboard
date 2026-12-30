@@ -1,6 +1,6 @@
 .going { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--solid)); font-size: 0.84rem; white-space: nowrap; }
 .going > span, .group > span { display: inline-flex; align-items: center; gap: 7px; margin-inline-end: 3px; color: var(--soft); font-weight: 650; }
-.group .count b { --accent: var(--live); --on-accent: var(--on-live); padding: 1px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.78rem; }
+.group .count b { padding: 1px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.78rem; }
 .going.going :is(.group, .day) > button { flex: none; --tone: var(--own, var(--accent)); position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; background: var(--tone); color: var(--solid); }
 .going.going :is(.group, .day) > button:hover:enabled { background: color-mix(in srgb, var(--tone) 82%, var(--ink)); }
 .going :is(.group, .day) > button svg { width: 16px; height: 16px; }
@@ -10,11 +10,8 @@
 .group .count { position: relative; z-index: 0; height: 30px; padding: 0 9px 0 10px; border-radius: 99px; }
 .going.going .group > button { grid-template-columns: auto 1fr; gap: 4px; width: 66px; height: 26px; padding: 0 7px; border-radius: 8px; isolation: isolate; }
 .group em { font-size: 0.76rem; font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; text-align: end; }
-.group > button:not(.waits, .rest)::before { content: ""; position: absolute; z-index: -2; inset: -3px; border-radius: 11px; background: conic-gradient(from var(--spin), var(--live-pale), var(--live) 35%, var(--live-violet) 65%, var(--live-pale)); animation: spin 1.6s linear infinite; }
+.group > button:not(.waits, .rest)::before { content: ""; position: absolute; z-index: -2; inset: -3px; border-radius: 11px; background: var(--accent); }
 .group > button:not(.waits, .rest)::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 8px; background: var(--tone); box-shadow: 0 0 0 1px var(--solid); }
-@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes spin { to { --spin: 1turn; } }
-@media (prefers-reduced-motion: reduce) { .group button::before { animation: none; } }
 .strip { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline-end: 8px; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent; user-select: none; }
 .going.done { height: 58px; }
 .day { display: flex; flex: none; align-items: center; gap: 8px; padding: 3px 9px 3px 11px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
