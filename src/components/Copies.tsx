@@ -11,7 +11,7 @@ import CheckField from "./CheckField";
 import { useComing } from "./coming";
 import part from "./Part.module.css";
 import { OURS } from "./pretend-state";
-import { Depots, startsShared, StorePcs, useDepots } from "./depots";
+import { Depots, StorePcs, useDepots } from "./depots";
 import Dim from "./Dim";
 import { unfold, useFold } from "./folds";
 import look from "./Copies.module.css";
@@ -25,7 +25,7 @@ import { arrive, New } from "./New";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import Popup from "./Popup";
-import { Choice, Either, Give, Joined, storeFolder, Whose } from "./Shared";
+import { Choice, Either, Give, Joined, storeFolder } from "./Shared";
 
 const activity = (job: JobView) => job.copying?.waiting ? "차례 기다림" : job.copying?.kind === "move" ? "이동 중" : "복사 중";
 
@@ -244,19 +244,19 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
   );
 }
 
-// One copy store in the settings: a folder for this backup alone, or one of the stores that all can use, as with the places. Other names for the fields, so that they are not taken for those of a place.
+// One copy store in the settings. A new one is always one of the stores that all can use; one saved with a folder for this backup alone keeps it. Other names for the fields, so that they are not taken for those of a place.
 function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; store: Store; called: string; first: boolean; isNew: boolean; onRemove: () => void }) {
   const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
   const [there, setThere] = useState("");
-  const [share, setShare] = useState(() => !!store.depot || (isNew && startsShared(depots, true)));
+  const [share, setShare] = useState(!!store.depot || isNew);
   const [id, setId] = useState(store.depot?.id ?? "");
   const [typed, setTyped] = useState(store.depot ? "" : store.dest);
   const depot = depots.find((d) => d.id === id);
   return (
     <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4><span data-keep={!!store.name || undefined}>{called}</span>{isNew && <New />}</h4>}
       brief={<Lies filled={{ ...EMPTY, dest: !share ? typed : !depot ? "" : store.depot?.id === id ? storeFolder(job as JobView, store) : inDepot(depot, job).dest }} called={share ? depot?.title : undefined} room={share ? depot?.room : !store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
-      tools={<><Whose share={share} name="storeShare" onShare={(next) => { setShare(next); if (!open) setOpen(true); }} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
+      tools={<><input type="hidden" name="storeShare" value={share ? "yes" : "no"} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
       <Either share={share}
         own={<>
           <label>영구 저장소 위치
