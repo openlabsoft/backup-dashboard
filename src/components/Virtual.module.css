@@ -1,7 +1,22 @@
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 20px; padding: 10px 16px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--solid)); border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
-.bar > b { color: var(--accent-strong); }
-.bar button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.82rem; }
-.bar svg { width: 14px; height: 14px; }
-.bar label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.bar label select { width: auto; margin: 0; padding-block: 5px; font-size: 0.82rem; }
-.bar small { color: var(--soft); }
+.bar { position: fixed; z-index: 30; display: flex; flex-direction: column; box-sizing: border-box; width: 232px; max-height: calc(100dvh - 12px); border: 1px solid var(--line); border-radius: 14px; background: var(--solid); box-shadow: 0 12px 34px rgb(0 0 0 / 0.18); font-size: 0.84rem; font-variant-numeric: tabular-nums; overflow: hidden; }
+.bar > header { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 5px 6px 5px 14px; background: var(--accent); color: var(--on-accent); cursor: move; user-select: none; touch-action: none; }
+.bar > div { display: grid; grid-template-columns: minmax(0, 1fr); padding: 5px 14px 11px; overflow-y: auto; }
+.bar button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 9px; font-size: 0.82rem; }
+.bar > header > button { padding: 6px; border: 0; background: none; color: inherit; }
+.bar svg { flex: none; width: 14px; height: 14px; }
+.bar header svg { transition: transform 0.2s; }
+.bar [aria-expanded="true"] svg { transform: rotate(180deg); }
+.bar :is(p, label) { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 0; border-bottom: 1px solid var(--line); }
+.bar label input { flex: none; width: 36px; height: 21px; }
+.bar label input::after { width: 15px; height: 15px; }
+.bar label input:checked::after { transform: translateX(15px); }
+.bar label { font-size: inherit; }
+.bar :is(p, label) b { flex: 1; min-width: 0; font-weight: 500; }
+.bar output { min-width: 2.2em; font-weight: 700; text-align: end; }
+.bar p button { width: 42px; padding: 4px 0; border-radius: 99px; font-weight: 700; }
+.bar .ends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin: 11px 0 8px; padding: 3px; border-radius: 10px; background: var(--tint); }
+.bar .ends button { padding: 5px 2px; border: 0; border-radius: 8px; background: none; color: var(--soft); }
+.bar .ends [aria-pressed="true"] { background: var(--solid); color: var(--accent-strong); font-weight: 700; }
+.bar .run { background: var(--accent); color: var(--on-accent); }
+.bar .clear { margin-top: 3px; border: 0; background: none; color: var(--failed); }
+.bar small { margin-top: 2px; color: var(--soft); text-align: center; }

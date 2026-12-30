@@ -15,6 +15,7 @@ import { Live } from "./keep";
 import { nameOf } from "./kinds";
 import { useLive } from "./live";
 import { All, History } from "./Log";
+import Machine from "./Machine";
 import { at, may, visit } from "./me";
 import Pcs, { Board, Group, Pick, Tabs, useView, useWhich } from "./Pcs";
 import look from "./Pcs.module.css";
@@ -218,8 +219,8 @@ export default function Backups() {
     <main className={styles.main}>
       <header className={styles.header}>
         <div className={styles.top}>
-          <Title dev={dev} busy={!!jobs?.some((j) => j.status === "running")} />
-          <p className={look.here} title={pcName({})}><Sign of="pc" /><span data-keep>{pcName({}) || "\u00a0"}</span></p>
+          <Title dev={dev} busy={!!jobs?.some((j) => j.status === "running")} onPress={() => location.reload()} />
+          <div className={look.home}><Machine name={pcName({})} className={look.here}><Sign of="pc" /><span data-keep>{pcName({}) || "\u00a0"}</span></Machine></div>
           {jobs && <Activity jobs={jobs} acts={acts} />}
         </div>
         <Together notify={notify}>

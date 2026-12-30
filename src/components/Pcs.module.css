@@ -14,7 +14,7 @@
 .list { flex: 1; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .rows { max-height: 232px; overflow-y: auto; }
 .pick .list :is(label, .one) { display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; max-width: none; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 0; background: none; }
-.pick .list .one > :last-child { grid-column: 4; }
+.pick .list .one > :last-child { grid-column: 2 / -1; }
 .pick .rows .one + .one { border-top: 1px solid var(--line); }
 .pick .list label:hover { background: color-mix(in srgb, var(--wash) 9%, transparent); }
 .every { position: relative; z-index: 1; display: flex; align-items: center; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); color: var(--accent-strong); }
@@ -124,3 +124,9 @@ button.small.small { padding: 4px 7px; }
 .seek svg { position: absolute; inset-inline-start: 10px; top: 9px; width: 14px; height: 14px; color: var(--soft); pointer-events: none; }
 @media (max-width: 700px) { .uneven { grid-template-columns: minmax(0, 1fr); } .uneven > section:first-child > div { height: auto; max-height: 180px; } .halves .kinds section > div, .halves.single .kinds section > div { grid-template-columns: minmax(0, 1fr); } }
 .kinds h4::first-letter { text-transform: uppercase; }
+
+.home { display: flex; min-width: 0; }
+.rest { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.pick .rest { flex: 1; align-self: stretch; }
+.pick .rest b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick .list .rest > :last-child { margin-inline-start: auto; }

@@ -204,3 +204,6 @@ export type JobView = Job & {
 
 export type System = "windows" | "mac" | "linux"; // what the PC with the dashboard runs
 export type Found = { title: string; values: Partial<Record<"service" | "source" | "address" | "program" | "configFile" | "healthUrl" | "via" | "container" | "instance" | "tools" | "remotePath", string>> }; // a server that is on this PC: what to put into the fields of its settings
+
+// The PC the program runs on. In bytes.
+export type MachineView = { system: string; cpu: string; cores: number; memory: { total: number; free: number }; disks: { name: string; total: number; free: number }[]; addresses: string[]; since: string; folder: string; node: string };

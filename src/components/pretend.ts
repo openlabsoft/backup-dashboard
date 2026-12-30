@@ -115,6 +115,7 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
   }
   const [, pc, rest] = /^\/api\/pc\/(virtual-pc-\d+)(\/.*)$/.exec(url) ?? [];
   if (pc) {
+    if (rest === "/api/settings/pc") return { answer: { system: "가상", cpu: "가상 CPU", cores: 8, memory: { total: 32e9, free: 12e9 }, disks: [{ name: "C:", total: 1e12, free: 4e11 }, { name: "D:", total: 4e12, free: 2e11 }], addresses: [], since: new Date().toISOString(), folder: "/virtual", node: "" } };
     if (rest !== "/api/jobs" || method !== "POST") return { error: "가상 PC에서는 안 됨" };
     const one = card((body as { type: JobType }).type, pc);
     set({ jobs: [...now.jobs, one] });

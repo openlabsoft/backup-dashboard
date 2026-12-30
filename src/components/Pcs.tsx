@@ -4,6 +4,7 @@ import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
 import Fold from "./Fold";
+import Machine from "./Machine";
 import { time } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -72,7 +73,7 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
     seen.observe(at);
     return () => seen.disconnect();
   }, [one]);
-  const checks = list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></div>);
+  const checks = list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>);
   const shown = list.filter((p) => !off.includes(p.id)).length;
   return (
     <div ref={frame} className={look.pick} data-long={(long && one === null) || undefined}>
@@ -107,7 +108,7 @@ export function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[];
 }
 
 // The title over the backups of one PC.
-export const Group = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Sign of="pc" />{pc.name}<State online={pc.online} /></h2>;
+export const Group = ({ pc }: { pc: PcView }) => <h2 className={look.group}><Machine pc={pc.id} name={pc.name} className={look.rest}><Sign of="pc" />{pc.name}<State online={pc.online} /></Machine></h2>;
 
 // The other PCs come in through one port of this one. Whether Windows lets them, and a button that sees to it, on this PC itself.
 function Firewall() {

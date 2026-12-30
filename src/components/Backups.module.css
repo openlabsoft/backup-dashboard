@@ -88,6 +88,7 @@
 .acts time { color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .fresh { animation: none; } }
 .tune { display: inline-grid; cursor: default; }
+.tune[data-press] { cursor: pointer; }
 .tune > b, .tune > i[data-room] { grid-area: 1 / 1; font: inherit; white-space: nowrap; }
 .tune > i[data-room]::before { content: attr(data-room); visibility: hidden; }
 .runs > b { justify-self: center; }

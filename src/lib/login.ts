@@ -85,6 +85,7 @@ export function needs(method: string, url: string): Level {
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/check(\/|$)/.test(url)) return "edit";
   if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";
+  if (look && url === "/api/settings/pc") return "view";
   if (look && /^\/api\/pcs\/[^/]+\/page$/.test(url)) return "view";
   return "admin";
 }
@@ -223,7 +224,7 @@ export async function lookForgotten() {
 }
 
 // Where other devices find it. Networks inside this PC are left out.
-const addresses = () => Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (/vethernet|wsl|docker|virtual|vmware|loopback/i.test(name) ? [] : list ?? []))
+export const addresses = () => Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (/vethernet|wsl|docker|virtual|vmware|loopback/i.test(name) ? [] : list ?? []))
   .filter((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254.")).map((a) => `http://${a.address}:${process.env.PORT}`);
 export const reachView = (): ReachView => ({ open: isOpen(), addresses: addresses() });
 export async function setReach(open: boolean) {

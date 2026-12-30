@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Put } from "@nestjs/common";
 import { autostart, setAutostart } from "../lib/autostart";
 import { limitsNow } from "../lib/limits";
+import { machine } from "../lib/machine";
 import { addAct, read, update } from "../lib/store";
 import { stop } from "../lib/stop";
 import { parseLimits } from "../lib/validate";
@@ -8,6 +9,11 @@ import { parseLimits } from "../lib/validate";
 // Settings of the dashboard itself.
 @Controller("api/settings")
 export class SettingsController {
+  @Get("pc")
+  pc() {
+    return machine();
+  }
+
   @Get("autostart")
   async look() {
     return { on: await autostart() };

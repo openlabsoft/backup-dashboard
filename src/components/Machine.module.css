@@ -1,0 +1,18 @@
+.press { cursor: pointer; }
+.press:hover { filter: brightness(0.96); }
+.press:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.about { width: min(384px, calc(100vw - 54px)); color: var(--ink); font-size: 0.86rem; font-weight: 400; white-space: normal; }
+.about h3 { margin-bottom: 8px; font-size: 1rem; font-weight: 700; }
+.about p { margin-bottom: 8px; color: var(--failed); }
+.about p small { display: block; color: var(--soft); }
+.about.about dl { grid-template-columns: minmax(0, 1fr); display: grid; gap: 4px; margin: 0; }
+.about dl div { display: grid; grid-template-columns: 6.2em minmax(0, 1fr); gap: 10px; }
+.about dt { color: var(--soft); }
+.about dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; word-break: normal; }
+.about ul { display: grid; gap: 7px; max-height: 210px; margin: 12px 0 0; padding: 11px 0 0; border-top: 1px solid var(--line); list-style: none; overflow-y: auto; }
+.about li { display: grid; grid-template-columns: 6.2em minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.about li b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.about li i { height: 7px; border-radius: 9px; background: var(--tint); overflow: hidden; }
+.about li i span { display: block; height: 100%; border-radius: 9px; background: var(--accent); }
+.about li i [data-full] { background: var(--failed); }
+.about li small { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }

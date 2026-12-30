@@ -1,14 +1,13 @@
 import { language } from "@/i18n";
 import { FIXED as F } from "@/lib/fixed";
 import { HIGHEST, MOST, START } from "@/lib/limits";
-import Dev from "./Dev";
 import { Longest } from "./Limits";
 import styles from "./Backups.module.css";
 import look from "./Fixed.module.css";
 
 const UNITS = [["day", 86_400_000], ["hour", 3_600_000], ["minute", 60_000], ["second", 1000]] as const;
 // In the biggest unit that fits: 2시간, 90초.
-const span = (ms: number) => {
+export const span = (ms: number) => {
   const [unit, one] = UNITS.find(([, one]) => ms % one === 0)!;
   return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(ms / one);
 };
@@ -75,8 +74,6 @@ export default function Fixed() {
     ]],
     ["그 밖", [
       ["새 버전 확인 주기", span(F.version)],
-      ["새 버전 확인 주기 (개발 모드)", span(F.versionDev)],
-      ["개발 모드의 짧은 주기 유지", span(F.versionDevFor)],
       ["깃, SVN 폴더를 찾는 깊이", `${F.repoDeep}단계`],
       ["SVN 저장소를 찾는 깊이", `${F.svnDeep}단계`],
     ]],
@@ -95,7 +92,7 @@ export default function Fixed() {
     "새 버전 확인은 웹페이지가 열려 있을 때만",
     "보이지 않는 화면의 움직임은 멈춤",
   ];
-  return <><Longest /><Dev />{groups.map(([name, rows]) => (
+  return <><Longest />{groups.map(([name, rows]) => (
     <div key={name} className={styles.group}>
       <h3>{name}</h3>
       <dl className={look.rows}>{rows.map(([what, value]) => <div key={what}><dt>{what}</dt><dd>{value}</dd></div>)}</dl>

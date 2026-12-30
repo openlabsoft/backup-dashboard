@@ -3,7 +3,7 @@ import styles from "./Bubble.module.css";
 
 // Puts the speech bubble over what was pressed, or under it when there is no room. It is a popover, so that nothing cuts it off.
 const PRESSED = '[aria-expanded="true"]';
-function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = PRESSED) {
+function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = PRESSED, below = false) {
   const box = frame?.querySelector(at)?.getBoundingClientRect();
   if (!bubble || !box) return;
   if (!bubble.matches(":popover-open")) bubble.showPopover();
@@ -11,7 +11,8 @@ function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = PRES
   const page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right); // the room kept for a scrollbar is not in the first
   const middle = box.left + box.width / 2;
   const left = Math.max(8, Math.min(middle - width / 2, page - width - 8));
-  const under = box.top < height + 20;
+  const over = box.top >= height + 20, room = box.bottom + height + 20 <= window.innerHeight;
+  const under = !over || (below && room);
   bubble.toggleAttribute("data-under", under);
   bubble.style.left = `${left + window.scrollX}px`;
   bubble.style.top = `${(under ? box.bottom + 14 : box.top - height - 14) + window.scrollY}px`;
@@ -29,13 +30,13 @@ export function place(card: HTMLElement, box?: DOMRect) {
 }
 
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
-export default function Bubble({ frame, onClose, children }: { frame: RefObject<HTMLElement | null>; onClose: () => void; children: React.ReactNode }) {
+export default function Bubble({ frame, below, onClose, children }: { frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
   const bubble = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
-  useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current); });
+  useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, PRESSED, below); });
   useEffect(() => {
-    const follow = () => settle(bubble.current, frame.current);
+    const follow = () => settle(bubble.current, frame.current, PRESSED, below);
     const away = (e: PointerEvent) => { const to = e.target as Element; if (!bubble.current?.contains(to) && !(frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); close.current(); } };
     window.addEventListener("resize", follow);
@@ -48,7 +49,7 @@ export default function Bubble({ frame, onClose, children }: { frame: RefObject<
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [frame]);
+  }, [frame, below]);
   return <div ref={bubble} className={styles.bubble} popover="manual" role="status">{children}</div>;
 }
 

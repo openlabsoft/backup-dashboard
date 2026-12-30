@@ -4,6 +4,7 @@ import type { NotifyView } from "@/lib/types";
 import Autostart from "./Autostart";
 import Stop from "./Stop";
 import styles from "./Backups.module.css";
+import Dev from "./Dev";
 import Fixed from "./Fixed";
 import Language from "./Language";
 import Limits from "./Limits";
@@ -15,7 +16,7 @@ import Popup from "./Popup";
 import Reach from "./Reach";
 import Themes from "./Themes";
 
-const PARTS = [["start", "시작, 중지", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["limits", "개수 제한", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"], ["fixed", "제한 사항", "admin"]] as const;
+const PARTS = [["start", "시작, 중지", "admin"], ["reach", "로그인", "view"], ["notify", "알림", "admin"], ["members", "회원", "admin"], ["limits", "개수 제한", "admin"], ["mcp", "MCP", "view"], ["theme", "테마", "view"], ["language", "언어", "view"], ["fixed", "제한 사항", "admin"], ["dev", "개발자", "admin"]] as const;
 
 // The settings of the dashboard itself, all in one place. What belongs to one backup is on its card.
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
@@ -46,6 +47,7 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
               <div hidden={part !== "theme"}><Themes /></div>
               <div hidden={part !== "language"}><Language /></div>
               {may("admin") && <div hidden={part !== "fixed"}><Fixed /></div>}
+              {may("admin") && <div hidden={part !== "dev"}><Dev /></div>}
             </div>
         </Popup>
       )}
