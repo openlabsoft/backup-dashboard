@@ -168,7 +168,6 @@ function Settings({ view }: { view: NotifyView }) {
 // Where the daily report can go: every way that is set up, also one that is off for the single backups. And where it goes.
 const isSet = (view: NotifyView, w: WayName) => (w === "mail" ? !!view.mail.user : w === "kakao" ? view.kakao.connection === "ok" : w === "telegram" ? view.telegram.hasToken : view[w].hasUrl);
 const chosenWays = (view: NotifyView) => (Object.keys(NAMES) as WayName[]).filter((w) => isSet(view, w) && (view.daily.ways?.includes(w) ?? view[w].on));
-export const dailyWays = (view: NotifyView) => chosenWays(view).map((w) => NAMES[w]);
 
 // One notice a day about the day before. It goes to the ways chosen here.
 function DailyReport({ view }: { view: NotifyView }) {

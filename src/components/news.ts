@@ -38,18 +38,15 @@ export function did(url: string, method: string, answer: unknown) {
   else if (what === "jobs" && typeof (answer as { id?: unknown } | null)?.id === "string") pressed.set(`add ${(answer as { id: string }).id}`, Date.now());
 }
 
-const dayOf = (at: number | string) => new Date(at).toDateString();
-
-function signsOf({ list, jobs, acts }: Input, now: number): Sign[] {
+function signsOf({ list, jobs, acts }: Input): Sign[] {
   const all: Sign[] = [];
   const byMe = (job: string, text: string, end: number, after = 0) => acts.some((a) => a.job === job && a.text === text && a.by === me.name && Date.parse(a.at) <= end && Date.parse(a.at) > after);
   const on = Map.groupBy(jobs!, (job) => job.pc ?? "");
   for (const { id: pc, online } of list) {
     if (!online) continue; // how things stand there is not known
-    const own = on.get(pc) ?? [], yesterday = dayOf(new Date(now).setHours(-12));
-    let report = false;
+    const own = on.get(pc) ?? [];
     for (const job of own) {
-      const runs = job.log.filter((e) => !e.cancelled), [last, before] = runs, end = last ? Date.parse(last.at) + last.durationMs : 0;
+      const [last, before] = job.log.filter((e) => !e.cancelled), end = last ? Date.parse(last.at) + last.durationMs : 0;
       all.push({ tab: "all", key: job.id, pc, value: "1", mine: pressed.has(`add ${job.id}`) || acts.some((a) => a.job === job.id && a.text === "새로 추가" && a.by === me.name) });
       const { drilled } = job;
       if (drilled) {
@@ -58,9 +55,7 @@ function signsOf({ list, jobs, acts }: Input, now: number): Sign[] {
       }
       const file = job.log.find((e) => e.ok && !e.gone && fileOf(e.message)), press = `run ${job.id}`;
       if (file) all.push({ tab: "files", key: job.id, pc, value: fileOf(file.message)!, press, end: file === last ? end : 0, mine: file === last && ((pressed.get(press) ?? Infinity) < end || byMe(job.id, "지금 백업 누름", end, before ? Date.parse(before.at) : 0)) });
-      report ||= runs.some((e) => dayOf(e.at) === yesterday) || (!!drilled && dayOf(drilled.at) === yesterday);
     }
-    if (report) all.push({ tab: "daily", key: `day ${pc}`, pc, value: dayOf(now) });
   }
   return all;
 }
@@ -71,7 +66,7 @@ function look() {
   for (const { id, online } of list) if (since.get(id)?.online !== online) since.set(id, { online, at: now });
   seen ??= read();
   const known = new Set(seen.pcs), fresh = new Set<string>();
-  for (const { tab, key, pc, value, press, end = 0, mine } of signsOf(input, now)) {
+  for (const { tab, key, pc, value, press, end = 0, mine } of signsOf(input)) {
     const its = (seen.tabs[tab] ??= {}), was = its[key];
     if (was === value) continue;
     if (!known.has(pc) || mine || (tab === view && looking)) {

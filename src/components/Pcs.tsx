@@ -26,11 +26,11 @@ const PARTS = [
   [["all", "백업 카드 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["connections", "PC 연결", "pc"]],
   [["month", "월별 계획", "month"], ["drills", "복원 테스트", "restore"]],
   [["files", "백업 파일", "egg"], ["disks", "디스크 관리", "disk"]],
-  [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
+  [["stats", "통계", "stats"], ["logs", "기록", "log"]],
 ] as const;
 const VIEWS = PARTS.flat();
 export type View = (typeof VIEWS)[number][0];
-const SHORT: Partial<Record<View, string>> = { stores: "저장소", month: "월별", drills: "테스트", files: "파일", daily: "보고서" };
+const SHORT: Partial<Record<View, string>> = { stores: "저장소", month: "월별", drills: "테스트", files: "파일" };
 const MAKING: View[] = []; // not finished: only in developer mode
 
 // How several PCs are shown, as it was the last time in this browser.

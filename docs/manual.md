@@ -127,7 +127,6 @@
 - **NEW:** on a tab with something new since it was last looked at. Gone once the tab is opened. Kept for each browser, and never for what you did yourself
   - **Backup cards:** a backup added by somebody else or on another PC
   - **Restore test:** a test that just ended
-  - **Daily report:** a new report of yesterday
 - **DISK FULL:** on the disks tab as long as any place is running out of space. Pointing at it shows which disk of which PC, and how much is left
 - **N** and **FULL** on a narrow screen
 - **Backup cards:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
@@ -163,9 +162,6 @@
 - **State of a file:** OK, newest, differs from what was backed up, not known, result of the restore test. Checked when the list is unfolded, and again after 6 hours
 - **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete. The newest backup can be deleted as well
 - **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash.
-- **Daily report:** one day on one sheet, yesterday at first, with a choice of the day a backup began. Successes, failures, runs, size, time and the least room left, compared with the day before
-- **To check, in the daily report:** failed backups with the reason, backups that cannot run now, PCs that are away, backups less than half as big as the one before, low room, failed restore tests
-- **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore tests, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
 - The first and last labels on each chart match the date range above it. Select the range marked ↩ to return to the latest period. The yellow dot beside the card selector lists cards with only recent history available.
 - **Statistics:** charts of the number of backups (success and failure), size and average duration by day, week, month and year, reasons for failures. Cancelled backups are not counted. Sync totals include only increases since the previous successful measurement, including a measurement of zero
 - **History:** what was done, for administrators only. Nine topics to tick: backups, restore tests, changed locations, copies, PCs, backups added and deleted, dashboard settings, trash, updates. Choice of PC, backup card and day, failed only, and a search. Select a row to expand its details inline. Select it again to collapse it, or select another row to switch. When all selected PCs are offline, the record count shows Unavailable
@@ -185,7 +181,6 @@
 - **Settings:** **Dashboard settings > Notices**, with a separate language setting
 - **Daily report:** a summary of the day before, once a day. Off at first, time 08:00. When the dashboard was off at that time, it is sent 2 minutes after the start on the same day
 - **Settings of the daily report:** time, where it is sent (every notice that is set up, also one that is off for single backups), what is in it, skipping quiet days. Number of successes and failures and the room left are always in it. KakaoTalk takes 200 letters: the most important comes first. With several PCs the managing PC sends one report for all
-- **Preview and sending at once:** **Every day > Preview** in the tab **Daily report**, for administrators
 
 ## MCP
 
@@ -269,7 +264,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 
 - **Connect:** **PC connections > Copy connection text** on the managing PC, pasted into **PC connections** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **PC connections** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Tabs:** backups, monthly plan, restore test, disks, daily report, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
+- **Tabs:** backups, monthly plan, restore test, disks, statistics, history (administrators only). With several PCs, select one PC or show all checked PCs. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back

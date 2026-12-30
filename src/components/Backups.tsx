@@ -8,7 +8,6 @@ import styles from "./Backups.module.css";
 import CardList from "./CardList";
 import { check } from "./check";
 import { type Checked, Checks } from "./Checkup";
-import Daily from "./Daily";
 import { Depots, StorePcs } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
@@ -327,7 +326,6 @@ export default function Backups() {
       {view !== "logs" && view !== "files" && view !== "connections" && filterPane(siftBar)}
       {view === "connections" && <Pcs pcs={pcs} />}
 
-      {jobs && view === "daily" && <Daily notify={notify} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} />}
       {jobs && view === "drills" && <DrillLog list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 테스트" />}
