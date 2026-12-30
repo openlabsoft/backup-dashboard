@@ -1225,6 +1225,7 @@
  "올리는 방법": "How to upload",
  "무거움": "Heavy",
  "백업 대시보드": "Backup Dashboard",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Works with Claude and Codex. For example: \"Set up a backup of Perforce\", \"Start the backup\"",
  "MCP 연결": "Connect MCP",
  "알림 받기": "Get notices",
  "클로드, 코덱스 연결": "Connect Claude or Codex",

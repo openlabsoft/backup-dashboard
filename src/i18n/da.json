@@ -770,6 +770,7 @@
  "백업 저장소 추가 ({0}/{1})": "Tilføj en placering ({0}/{1})",
  "무거움": "Tung",
  "백업 대시보드": "Sikkerhedskopier",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Virker med Claude og Codex. For eksempel: \"Opsæt en kopi af Perforce\", \"Start kopien\"",
  "MCP 연결": "Forbind MCP",
  "알림 받기": "Få notifikationer",
  "클로드, 코덱스 연결": "Forbind Claude eller Codex",

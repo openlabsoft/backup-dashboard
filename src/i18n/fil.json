@@ -770,6 +770,7 @@
  "백업 저장소 추가 ({0}/{1})": "Magdagdag ng lugar ng pagtatabi ({0}/{1})",
  "무거움": "Mabigat",
  "백업 대시보드": "Dashboard ng backup",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Gumagana sa Claude at Codex. Halimbawa: \"I-set up ang backup ng Perforce\", \"Simulan ang backup\"",
  "MCP 연결": "Ikonekta ang MCP",
  "알림 받기": "Tumanggap ng abiso",
  "클로드, 코덱스 연결": "Ikonekta ang Claude o Codex",

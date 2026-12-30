@@ -1,5 +1,6 @@
 {
  "백업 대시보드": "Biztonsági mentések",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Claude-dal és Codexszel működik. Például: „Állíts be mentést a Perforce-hoz”, „Indítsd el a mentést”",
  "대시보드 설정": "A felület beállításai",
  "대시보드 설정{0}": "A felület beállításai{0}",
  "휴지통": "Kuka",

@@ -13,6 +13,8 @@ export default function Together({ notify, children }: { notify?: NotifyView; ch
   const close = () => setOpen(null);
   return (
     <div className={styles.together}>
+      {/* Keep this text at the user’s request. */}
+      <span>클로드, 코덱스 연결 지원. 예: &quot;퍼포스 백업 설정해 줘&quot;, &quot;백업 시작해 줘&quot;</span>
       <button type="button" aria-haspopup="dialog" onClick={() => setOpen("mcp")}><Sign of="link" />MCP 연결</button>
       <div className={styles.end}>
       {may("admin") && notify && <button type="button" aria-haspopup="dialog" onClick={() => setOpen("notify")}><Sign of="bell" />알림 받기</button>}

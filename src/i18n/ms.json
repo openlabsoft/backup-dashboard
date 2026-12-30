@@ -770,6 +770,7 @@
  "백업 저장소 추가 ({0}/{1})": "Tambah lokasi simpanan ({0}/{1})",
  "무거움": "Berat",
  "백업 대시보드": "Papan pemuka sandaran",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Berfungsi dengan Claude dan Codex. Contoh: \"Tetapkan sandaran Perforce\", \"Mulakan sandaran\"",
  "MCP 연결": "Sambung MCP",
  "알림 받기": "Terima pemberitahuan",
  "클로드, 코덱스 연결": "Sambung Claude atau Codex",

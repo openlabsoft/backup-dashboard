@@ -770,6 +770,7 @@
  "백업 저장소 추가 ({0}/{1})": "Een opslagplek toevoegen ({0}/{1})",
  "무거움": "Zwaar",
  "백업 대시보드": "Back-upoverzicht",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Werkt met Claude en Codex. Bijvoorbeeld: \"Stel een back-up van Perforce in\", \"Start de back-up\"",
  "MCP 연결": "MCP verbinden",
  "알림 받기": "Meldingen krijgen",
  "클로드, 코덱스 연결": "Claude of Codex verbinden",

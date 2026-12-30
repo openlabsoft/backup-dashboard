@@ -1,5 +1,6 @@
 {
  "백업 대시보드": "Tauler de còpies de seguretat",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Funciona amb Claude i Codex. Per exemple: «Configura una còpia de Perforce», «Comença la còpia»",
  "대시보드 설정": "Configuració del tauler",
  "대시보드 설정{0}": "Configuració del tauler{0}",
  "휴지통": "Paperera",

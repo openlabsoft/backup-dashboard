@@ -769,6 +769,7 @@
  "백업 저장소 추가 ({0}/{1})": "Aggiungi una posizione ({0}/{1})",
  "무거움": "Pesante",
  "백업 대시보드": "Pannello dei backup",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Funziona con Claude e Codex. Per esempio: «Configura un backup di Perforce», «Avvia il backup»",
  "MCP 연결": "Connetti MCP",
  "알림 받기": "Ricevi notifiche",
  "클로드, 코덱스 연결": "Connetti Claude o Codex",

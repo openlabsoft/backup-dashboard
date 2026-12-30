@@ -827,6 +827,7 @@
  "백업 저장소 추가 ({0}/{1})": "Speicherort hinzufügen ({0}/{1})",
  "무거움": "Aufwendig",
  "백업 대시보드": "Backup-Übersicht",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Funktioniert mit Claude und Codex. Zum Beispiel: „Richte eine Sicherung von Perforce ein“, „Starte die Sicherung“",
  "MCP 연결": "MCP verbinden",
  "알림 받기": "Benachrichtigungen erhalten",
  "클로드, 코덱스 연결": "Claude oder Codex verbinden",

@@ -1,5 +1,6 @@
 {
  "백업 대시보드": "Panou de copii de rezervă",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Funcționează cu Claude și Codex. De exemplu: „Configurează o copie pentru Perforce”, „Pornește copia”",
  "대시보드 설정": "Setările panoului",
  "대시보드 설정{0}": "Setările panoului{0}",
  "휴지통": "Coș de gunoi",

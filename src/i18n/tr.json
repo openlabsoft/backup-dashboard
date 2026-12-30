@@ -769,6 +769,7 @@
  "백업 저장소 추가 ({0}/{1})": "Konum ekle ({0}/{1})",
  "무거움": "Ağır",
  "백업 대시보드": "Yedekleme paneli",
+ "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Claude ve Codex ile çalışır. Örneğin: \"Perforce yedeklemesini kur\", \"Yedeklemeyi başlat\"",
  "MCP 연결": "MCP bağla",
  "알림 받기": "Bildirim al",
  "클로드, 코덱스 연결": "Claude veya Codex’i bağla",
