@@ -20,7 +20,7 @@ import { calledIn, EggTarget, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
-import { FoldAll } from "./Sift";
+import Steady from "./Steady";
 import Fold from "./Fold";
 import { useFolds } from "./folds";
 import FileEgg from "./FileEgg";
@@ -37,8 +37,6 @@ import { TIME } from "./slide";
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
 type View = (typeof VIEWS)[number][0];
-const LOOK = "backup-files-look"; // how the files are shown in their view
-const readLook = () => { try { return localStorage.getItem(LOOK) === "brief" ? "brief" : "full"; } catch { return "full"; } };
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
@@ -298,8 +296,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
     return () => clearTimeout(timer);
   }, [filtering]);
   const { frame, line: regularLine, storeLine } = useLine();
-  const [folded, setFolded] = useState<string[]>([]), [isOpen, setOpen] = useFolds();
-  const [look, setLook] = useState(readLook), [closed, setClosed] = useState(() => new Set<string>());
+  const { defaultOpen, isOpen, setOne, setAll } = useFolds("files");
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
@@ -328,8 +325,8 @@ export default function Files({ management, bar, summary, filtering, filterPane,
     if (!way) setPicked("");
     setCarried({ egg, way });
   }, []);
-  const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
-  const turnFile = useCallback((id: string) => setClosed((ids) => { const next = new Set(ids); if (!next.delete(id)) next.add(id); return next; }), []);
+  const turn = useCallback((id: string) => setOne(id, !isOpen(id)), [isOpen, setOne]);
+  const turnFile = useCallback((id: string) => turn("detail " + id), [turn]);
   const depots = useContext(Depots);
   const stores = useMemo(() => byStore(rows, (spot, job) => !place || placeOf(job, spot) === place), [rows, place]);
   const registered = list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => {
@@ -339,34 +336,24 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   }));
   // Outside of the view by store the copies are there twice: on the shelf of their card and in their store below. They count once.
   const visible = view === "stores" ? registered.flatMap(({ group }) => group ?? []) : rows, below = view === "stores" ? [] : registered.filter(({ store }) => isCopy(store)).flatMap(({ group }) => group ?? []);
-  // Only the rows that currently have a fold button, preserving hidden rows.
-  const longRows = [...(view === "files" ? [] : visible).filter(({ eggs }) => eggs.length > (view === "stores" ? storeLine : regularLine)), ...below.filter(({ eggs }) => loaded && eggs.length > storeLine)].map(({ id }) => id);
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   const pcBoxes = byPc ? list.filter((pc) => byPc.has(pc.id)).map((pc) => `files ${pc.id}`) : [];
   const shownStores = view === "stores" ? registered : registered.filter(({ store }) => loaded && isCopy(store));
   const storeGroups = [...new Set(shownStores.map(({ store }) => isCopy(store) ? "store group copies" : "store group backups"))];
-  const anyOpen = pcBoxes.some(isOpen) || storeGroups.some(isOpen) ||
-    (view === "cards" && rows.some(({ id, eggs }) => eggs.length > regularLine && !folded.includes(id)));
-  const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
-  const brief = look === "brief";
+  // Count visible top-level controls only. A hidden child cannot change the button on its parent.
+  const boxes = [...pcBoxes, ...storeGroups];
+  if (view === "cards") for (const { id, eggs } of rows) if (eggs.length > regularLine) boxes.push(id);
   const byFile = view === "files";
-  const toggle = () => {
-    if (byFile) {
-      const next = brief ? "full" : "brief";
-      setPicked("");
-      setLook(next);
-      try { localStorage.setItem(LOOK, next); } catch { /* until the page closes */ }
-      return;
-    }
-    const stores = shownStores.filter(({ group }) => group?.length).map(({ id }) => `store ${id}`);
-    fold([...pcBoxes, ...storeGroups, ...stores], !anyOpen);
-    setFolded((ids) => anyOpen ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
-  };
+  const anyOpen = byFile || !boxes.length ? defaultOpen : boxes.some(isOpen);
+  const brief = !anyOpen;
+  const action = byFile ? (brief ? "자세히 보기" : "간략히 보기") : (anyOpen ? "전체 접기" : "전체 펴기");
+  const toggle = () => { setPicked(""); setAll(!anyOpen); };
+  const fold = (id: string) => { setPicked(""); turn(id); };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
   const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const live = new Map(jobs.map((job) => [job.id, job]));
   const detail = (one: Egg) => {
-    const open = !closed.has(one.id);
+    const open = isOpen("detail " + one.id);
     return <Near key={one.id} like={open ? "file" : "folded file"} first={open ? 256 : 62}>
       <Stage egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} open={open} onTurn={turnFile} onCarry={carry}
         onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
@@ -376,7 +363,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const timeline = (group: TimelineRow[], pc?: string, line = regularLine) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
       <Row key={id} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
-        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(id)} onOpen={turn} onPick={pick} onGone={again} onCarry={carry} />
+        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={isOpen(id)} onOpen={turn} onPick={pick} onGone={again} onCarry={carry} />
     ))}</ul>
   );
   // To every copy store, also one of another PC or in a cloud.
@@ -425,13 +412,13 @@ export default function Files({ management, bar, summary, filtering, filterPane,
     const sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
     const groupId = copy ? "store group copies" : "store group backups", open = isOpen(groupId);
     return <section className={styles.stores} aria-label={title}>
-      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳\u2002백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} onTurn={() => fold([groupId], !open)} />}</h3>
+      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳\u2002백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} onTurn={() => fold(groupId)} />}</h3>
       {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
       <Fold open={open} lazy>
         {group.map(({ id, pc, store, group: cards }) => {
           const eggs = cards?.flatMap((row) => row.eggs) ?? [];
           return <Store key={id} id={id} pc={pc} store={store} several={several} files={cards && eggs.length} size={sumOf(eggs)} drop={dropOf(id)}
-            open={eggs.length > 0 && isOpen(`store ${id}`)} onTurn={() => fold([`store ${id}`], !isOpen(`store ${id}`))}>{timeline(cards ?? [], "", storeLine)}</Store>;
+            open={eggs.length > 0 && isOpen(`store ${id}`)} onTurn={() => fold(`store ${id}`)}>{timeline(cards ?? [], "", storeLine)}</Store>;
         })}
       </Fold>
     </section>;
@@ -439,7 +426,12 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
     <section ref={frame} className={styles.files} data-drags={drags || undefined} aria-label={label} aria-busy={!loaded}>
-      {bar && createPortal(<FoldAll folded={byFile ? brief : !anyOpen} onClick={toggle} />, bar)}
+      {bar && createPortal(
+        <button type="button" aria-label={action} aria-pressed={brief} onClick={toggle}>
+          <Sign of={byFile ? (brief ? "report" : "egg") : (anyOpen ? "lines" : "cards")} />
+          <span data-word="yes"><Steady of={["전체 접기", "전체 펴기", "간략히 보기", "자세히 보기"]} now={action} /></span>
+        </button>, bar,
+      )}
       <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
         {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setPicked(""); setView(id); }}><Sign of={sign} />{title}</button>)}
       </div>
@@ -474,12 +466,12 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>
-        {view === "files" ? look === "full" ? <div className={styles.stack}>{sorted.map(detail)}</div>
+        {view === "files" ? !brief ? <div className={styles.stack}>{sorted.map(detail)}</div>
           : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
           : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
             return group && <section className={styles.group} key={pc.id}>
-              <h3><Sign of="pc" />{pc.name || "이 PC"}<Arrow open={open} name={pc.name || "이 PC"} onTurn={() => fold([id], !open)} /></h3>
+              <h3><Sign of="pc" />{pc.name || "이 PC"}<Arrow open={open} name={pc.name || "이 PC"} onTurn={() => fold(id)} /></h3>
               <Fold open={open} lazy>{timeline(group)}</Fold>
             </section>;
           }) : rows.length > 0 && timeline(rows)}

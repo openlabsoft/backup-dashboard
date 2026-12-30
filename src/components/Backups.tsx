@@ -15,6 +15,7 @@ import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Telling } from "./JobCard";
 import JobForm from "./JobForm";
+import { useFolds } from "./folds";
 import { Live } from "./keep";
 import { finds, isA, ONLY, type Only } from "./list-only";
 import ListBar from "./ListBar";
@@ -55,7 +56,6 @@ import { useWith } from "./pretend";
 import type { Place } from "./Where";
 
 const POP = 900; // ms, a little longer than .pop in the styles
-const BRIEF = "backup-brief";
 const SCHEDULE = "backup-schedule-visible";
 const AWAY = "backup-list-folded"; // the PCs whose cards are folded away
 const ISSUES = "https://github.com/openlabsoft/backup-dashboard/issues/new";
@@ -123,8 +123,7 @@ export default function Backups() {
   }
 
   const [mistakes, setMistakes] = useState<{ name: string; wrong: string[] } | null>(null); // what was wrong in the settings that were just saved
-  const [brief, setBrief] = useState(() => localStorage.getItem(BRIEF) === "yes"); // one line for each card
-  const [turned, setTurned] = useState<string[]>([]); // the ones that are the other way than the rest
+  const { defaultOpen, isOpen, setOne, setAll } = useFolds("cards");
   const [telling, setTelling] = useState<{ what: Telling; job: JobView } | null>(null); // the popup of a card
   const [checks, setChecks] = useState<Record<string, Checked>>({});
   // Which cards of the list are looked for. They do not jump while one looks: one that has turned into something else stays until something else is looked for.
@@ -147,7 +146,7 @@ export default function Backups() {
   const fold = (id: string, here: boolean) => {
     setHint(null);
     if (here) setTucked(!tucked);
-    else setTurned((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id]));
+    setOne(id, here ? tucked : hint?.id !== id && !isOpen(id));
   };
 
   const [updating, setUpdating] = useState(false);
@@ -253,7 +252,17 @@ export default function Backups() {
     const on = Map.groupBy(jobs, (job) => job.pc ?? ""), all = !typed.trim() && only === "all";
     return list.map((pc) => { const mine = on.get(pc.id) ?? []; return { pc, jobs: mine, here: view === "all" && shown(pc.id) && (all || mine.some(found)), folded: several && tucks.includes(pc.id) }; });
   }, [list, jobs, typed, only, view, shown, found, several, tucks]);
-  const isShort = useCallback((job: JobView) => (editing?.id === job.id ? tucked : brief !== turned.includes(job.id) && hint?.id !== job.id), [editing, tucked, brief, turned, hint]);
+  const isShort = useCallback((job: JobView) => (editing?.id === job.id ? tucked : !isOpen(job.id) && hint?.id !== job.id), [editing, tucked, isOpen, hint]);
+  const brief = useMemo(() => {
+    if (view !== "all") return !defaultOpen;
+    let empty = true;
+    for (const job of seenJobs) {
+      if (!found(job)) continue;
+      if (!isShort(job)) return false;
+      empty = false;
+    }
+    return empty ? !defaultOpen : true;
+  }, [view, defaultOpen, seenJobs, found, isShort]);
   const isOnline = useCallback((job: JobView) => !several || !!byId.get(job.pc ?? "")?.online, [several, byId]);
   const stays = [editing?.id ?? "", popping, ...leaving].filter(Boolean);
   const editingNow = jobs?.find((j) => j.id === editing?.id);
@@ -291,7 +300,7 @@ export default function Backups() {
   const [diskManage, setDiskManage] = useState(false);
   const siftBox = view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} /> : view === "files"
     ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} barRef={setFileBar} />
-    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} schedule={{ on: scheduled, onChange: (on) => { setScheduled(on); keep(SCHEDULE, on ? "yes" : "no"); } }} />;
+    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setAll(brief); setHint(null); if (editing) setTucked(!brief); }} onChange={setLooking} schedule={{ on: scheduled, onChange: (on) => { setScheduled(on); keep(SCHEDULE, on ? "yes" : "no"); } }} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
   const filterPane = (bar: React.ReactNode) => <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;

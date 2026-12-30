@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useCallback, useEffect, useState } from "react";
 
 // Which boxes are folded, as they were left the last time in this browser. One that nobody has touched starts as it is told. `must`: open whatever was left.
 const KEY = "backup-folds", MOST = 1000, SHOW = "backup-unfold";
@@ -15,14 +15,36 @@ export function useFold(id: string, first: boolean, must = false): [boolean, (op
   }];
 }
 
-// The same for many boxes at once.
-export function useFolds(): [(id: string) => boolean, (ids: string[], open: boolean) => void] {
-  const [now, setNow] = useState(read);
-  return [(id) => now[id] ?? true, (ids, open) => {
-    const mine = Object.fromEntries(ids.map((id) => [id, open])), rest = Object.entries(read()).filter(([id]) => !(id in mine));
-    setNow((all) => ({ ...all, ...mine }));
-    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...rest, ...Object.entries(mine)].slice(-MOST)))); } catch { /* until the page closes */ }
-  }];
+// A bulk choice also applies to future items. Only individual overrides need an ID.
+type Choice = { open: boolean; exceptions: Set<string> };
+function choice(key: string, files: boolean): Choice {
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (typeof stored?.open === "boolean" && Array.isArray(stored.exceptions)) {
+      return { open: stored.open, exceptions: new Set<string>(stored.exceptions) };
+    }
+    if (!files) return { open: localStorage.getItem("backup-brief") !== "yes", exceptions: new Set() };
+    const open = localStorage.getItem("backup-files-look") !== "brief";
+    const old = Object.entries(read()).filter(([id, value]) => /^(files |store )/.test(id) && value !== open);
+    return { open, exceptions: new Set(old.map(([id]) => id)) };
+  } catch { return { open: true, exceptions: new Set() }; }
+}
+
+export function useFolds(scope: "cards" | "files") {
+  const key = "backup-folds-" + scope;
+  const [state, setState] = useState(() => choice(key, scope === "files"));
+  const isOpen = useCallback((id: string) => state.open !== state.exceptions.has(id), [state]);
+  const save = useCallback((open: boolean, exceptions: Set<string>) => {
+    setState({ open, exceptions });
+    try { localStorage.setItem(key, JSON.stringify({ open, exceptions: [...exceptions] })); } catch { /* until the page closes */ }
+  }, [key]);
+  const setOne = useCallback((id: string, open: boolean) => {
+    const next = new Set(state.exceptions);
+    if (open === state.open) next.delete(id);
+    else next.add(id);
+    save(state.open, next);
+  }, [save, state]);
+  return { defaultOpen: state.open, isOpen, setOne, setAll: (open: boolean) => save(open, new Set()) };
 }
 
 // Something in folded boxes has to be seen: all that are around it open. It is not remembered, for nobody asked for it.
