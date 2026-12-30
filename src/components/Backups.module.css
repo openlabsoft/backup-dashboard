@@ -402,7 +402,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .sure { width: 290px; font-size: 0.86rem; }
 .sure b { color: var(--ink); font-size: 0.93rem; }
 .sure > p { color: var(--soft); font-size: 0.82rem; }
-.main .group .sure button.danger { background: var(--failed); }
+.main .sure button.danger.danger { background: var(--failed); }
 .sure > div { display: flex; justify-content: flex-end; gap: 7px; margin-top: 9px; }
 .main .sure button { padding: 5px 14px; font-size: 0.82rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
@@ -458,7 +458,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .extra > header svg, .heading > button svg { width: 15px; height: 15px; }
 /* Short fields beside each other. */
 .across { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 13px; }
-.form .group input:not([role="switch"]), .form .group select, .form .weekdays label { background: var(--panel); }
+.form :is(.group, [data-storage]) input:not([role="switch"]), .form :is(.group, [data-storage]) select, .form .weekdays label { background: var(--panel); }
 .fields { display: grid; gap: 13px; }
 .form [hidden] { display: none; }
 .field { display: grid; gap: 5px; }

@@ -342,11 +342,11 @@ type Choice = Shared & { job: Pick<Job, "id" | "name">; paths: string[]; jobs: J
 
 // A place in a store that all backups can use. One that was there before stays as it is.
 function sharedPlace(id: unknown, gaps: Gaps, old: Omit<Place, "id"> | undefined, files: boolean, { depots, addresses, gone = [], job, paths, jobs }: Choice): Omit<Place, "id"> {
-  const depot = depots.find((one) => one.id === text(id));
+  const depot = depots.find((one) => one.id === text(id) && !one.copy);
   const none = { dest: "", depot: { id: "", sub: "" } }; // none is chosen yet
   if (!depot) { gaps.found = true; if (text(id)) gaps.bad("없는 공용 저장소"); return none; }
   const same = old?.depot?.id === depot.id, lack = same ? "" : lacking(depot); // one that is used already stays, also while its connection is lost
-  if (lack) { gaps.bad(`공용 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`); return none; }
+  if (lack) { gaps.bad(`공용 백업 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`); return none; }
   const sub = same ? old.depot!.sub : freeSub(depot, job, [...jobs, ...gone], paths);
   const address = same ? old.drive?.folder : addresses?.get(depot.id);
   if (depot.drive && !depot.drive.s3 && !address) { gaps.bad("공용 저장소에 이 백업의 폴더를 만들지 못함"); return none; }
@@ -398,10 +398,10 @@ function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "dest" | 
   const all = (sent as Record<string, unknown>[]).filter((one) => (one?.share === "yes" ? text(one.depot) : text(one?.dest))).map((one): Store => {
     const id = /^[\da-z-]{8,36}$/.test(text(one.id)) ? text(one.id) : randomUUID(), known = old.find((s) => s.id === id), name = known?.name ?? text(one.name).slice(0, 40);
     if (one.share !== "yes") return { id, name, dest: folder(one.dest, "복사 저장소 폴더") };
-    const depot = depots.find((d) => d.id === text(one.depot));
+    const depot = depots.find((d) => d.id === text(one.depot) && d.copy);
     if (!depot) throw new Error("없는 공용 저장소");
     const lack = depot.drive ? "클라우드는 복사 저장소로 사용 불가" : lacking(depot); // a folder cannot get lost later
-    if (lack) throw new Error(`공용 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`);
+    if (lack) throw new Error(`공용 복사 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`);
     return { id, name, dest: depot.dest, depot: { id: depot.id, sub: known?.depot?.id === depot.id ? known.depot.sub : freeSub(depot, self, [...others, ...gone], of(job)) } };
   });
   if (all.length > MOST.places) throw new Error(`복사 저장소는 ${MOST.places}곳까지`);
@@ -498,8 +498,10 @@ export function lacking(depot: Depot): string {
 // A store as it is entered. What is wrong is kept and told, for it can be filled in bit by bit until a backup uses it.
 export function parseDepot(b: Record<string, unknown>, id: string, jobs: Job[], depots: Depot[], old?: Depot): { depot: Depot; wrong: string[] } {
   const gaps = new Gaps(true), others = [...jobs, ...depots.filter((d) => d.id !== id).map(asJob)];
+  const copy = old ? old.copy : b.copy === true || undefined;
+  if (copy && b.storage !== "folder") throw new Error("클라우드는 복사 저장소로 사용 불가");
   const { dest, drive } = placeFields(b, gaps, others, old?.drive, false);
-  const twin = depots.find((d) => d.id !== id && (dest ? !!d.dest && key(d.dest) === key(dest) : !!drive?.folder && d.drive?.folder === drive.folder && d.drive.s3?.kind === drive.s3?.kind && d.drive.s3?.accessKey === drive.s3?.accessKey && d.drive.s3?.region === drive.s3?.region));
+  const twin = depots.find((d) => d.id !== id && !d.copy === !copy && (dest ? !!d.dest && key(d.dest) === key(dest) : !!drive?.folder && d.drive?.folder === drive.folder && d.drive.s3?.kind === drive.s3?.kind && d.drive.s3?.accessKey === drive.s3?.accessKey && d.drive.s3?.region === drive.s3?.region));
   if (twin) throw new Error(`이미 등록한 공용 저장소: "${titled(depots, twin)}"`);
-  return { depot: { id, name: old?.name ?? text(b.name).slice(0, 40), dest, ...(drive && { drive }) }, wrong: [...new Set(gaps.wrong)] };
+  return { depot: { id, name: old?.name ?? text(b.name).slice(0, 40), dest, ...(drive && { drive }), ...(copy && { copy }) }, wrong: [...new Set(gaps.wrong)] };
 }

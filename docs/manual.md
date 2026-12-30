@@ -78,7 +78,8 @@
   - **Copy:** existing backup files are copied and stay at the old location too
   - **Do not move:** only the location changes. Existing files stay where they are, the next backup goes to the new one
 - **Name of a location:** changed by a press on it. Left empty: the original name
-- **Copy stores:** folders for an extra copy of chosen backup files, registered in **Dashboard settings > Copy stores**. Files are ticked and copied in **Show all** on the backup card, which is there with more than five backup files, into a folder named after the backup. Files that are there already are skipped. No automatic copies, and copies are never deleted automatically. Not for synced backups
+- **Shared stores tab:** a folder or a cloud is set up once and chosen in every backup on the same PC. **Backup stores** and **Copy stores** are two separate lists: the first only for the places of a backup, the second only for its copy stores. Each backup gets a folder with its name in the store. A press on the title line folds a store. A place of one backup is added with **Make this a shared backup store** or **Make this a shared copy store** and a name. Only the administrator can add, change or delete
+- **Copy stores:** folders for an extra copy of chosen backup files, added in the settings of the backup card under **Copy stores**. Files are ticked and copied in **Show all** on the backup card, which is there with more than five backup files, into a folder named after the backup. Files that are there already are skipped. No automatic copies, and copies are never deleted automatically. Not for synced backups
 - **Required room:** the size of the last backup and 20%, for as many backups as are kept. Backups on the same disk or cloud account are added up, without those whose automatic backup is off
 
 ## Schedule

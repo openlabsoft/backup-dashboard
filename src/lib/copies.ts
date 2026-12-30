@@ -172,9 +172,9 @@ export async function moveStores() {
   await update((d) => {
     d.storesMoved = true; // they stay where they were, for a version that is taken back
     if (!stores.length) return;
-    d.depots = [...(d.depots ?? []), ...stores.filter((s) => !d.depots?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest }))];
+    d.depots = [...(d.depots ?? []), ...stores.filter((s) => !d.depots?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest, copy: true as const }))];
     for (const job of [...d.jobs, ...(d.trash ?? []).map((t) => t.job)]) if (job.method !== "sync") job.stores = [...(job.stores ?? []), ...stores.filter((s) => !job.stores?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest, depot: { id, sub: folderFor(job) } }))];
-    addAct(d, null, "대시보드 설정의 복사 저장소를 저장소 설정 탭으로 옮기고 모든 백업에 연결", "did", "");
+    addAct(d, null, "대시보드 설정의 복사 저장소를 공용 저장소 설정 탭으로 옮기고 모든 백업에 연결", "did", "");
   });
 }
 

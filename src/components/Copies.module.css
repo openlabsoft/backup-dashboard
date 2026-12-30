@@ -30,7 +30,3 @@
 .files :is(i, em) { font-style: normal; text-align: end; white-space: nowrap; }
 .files em { color: var(--ok); font-weight: 700; }
 @media (max-width: 640px) { .files.files label { grid-template-columns: 20px minmax(0, 1fr) auto auto; } .files.files span { grid-column: 2 / -1; grid-row: 2; } }
-/* Below the places in the settings of a backup. */
-.stores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 23px; }
-.stores:not([data-any]) { display: none; }
-.stores > p { padding-top: 14px; border-top: 1px solid var(--line); }

@@ -5,6 +5,7 @@ import { FIRST, folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps"
 import Also from "./Also";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
+import { CopyStores } from "./Copies";
 import { check } from "./check";
 import { fill } from "./Choose";
 import Dim from "./Dim";
@@ -104,7 +105,8 @@ export default function Page({ job, lender, method, untouched, connections, plac
           </>
         )}
       </div>
-      <Storage job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} sync={method === "sync"} />
+      <Storage job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
+      <CopyStores job={job} sync={method === "sync"} />
     </div>
   );
 }

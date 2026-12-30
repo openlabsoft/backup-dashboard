@@ -39,9 +39,10 @@ export type Drive = {
 // A place that lies in a store all backups can use, see depots.ts. sub: the folder of this backup in it; name: what the store is called, only in what the page gets.
 export type In = { id: string; sub: string; name?: string };
 // Such a store: a folder or a cloud that was set up once. A backup that uses it keeps the whole place itself, too.
-export type Depot = { id: string; name: string; dest: string; drive?: Drive };
-// lacks: why it cannot be chosen yet, or empty; uses: the backups that go there, or that are copied there by hand
-export type DepotView = Depot & { pc?: string; title: string; lacks: string; room?: RoomView; uses: { job: string; name: string; type: JobType; copy: boolean; at: string }[] };
+// copy: for the copies that are made by hand, and only for those. The others are only for places. The two never mix.
+export type Depot = { id: string; name: string; dest: string; drive?: Drive; copy?: true };
+// copy: none from a PC with an older version, where one list was for both; lacks: why it cannot be chosen yet, or empty; uses: the backups that go there, or that are copied there by hand
+export type DepotView = Omit<Depot, "copy"> & { pc?: string; copy?: boolean; title: string; lacks: string; room?: RoomView; uses: { job: string; name: string; type: JobType; copy: boolean; at: string }[] };
 
 export type JobInput = {
   type: JobType;

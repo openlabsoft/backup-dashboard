@@ -20,7 +20,7 @@ const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
 // In the order they are shown, each with its picture. Those that belong together stand in one part.
 const PARTS = [
-  [["all", "백업 목록", "cards"], ["stores", "저장소 설정", "folder"], ["board", "상황판", "board"]],
+  [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["board", "상황판", "board"]],
   [["month", "월별 계획", "month"], ["drills", "복원 훈련", "restore"]],
   [["disks", "디스크 관리", "disk"]],
   [["daily", "일일 보고서", "report"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],

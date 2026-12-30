@@ -22,4 +22,4 @@
 /* The tabs closer together. */
 :has(> .sift.sift.sift.sift[data-fit="tight"]) { column-gap: 11px; }
 :has(> .sift.sift.sift.sift[data-fit="tight"]) > span::before { inset-inline-start: -6px; }
-:has(> .sift.sift.sift.sift[data-fit="tight"]) > span > button { gap: 4px; padding-inline: 7px; }
+:has(> .sift.sift.sift.sift[data-fit="tight"]) > span > button { gap: 4px; padding-inline: 6px; }

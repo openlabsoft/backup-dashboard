@@ -1,0 +1,24 @@
+/* A box that is folded with its title line, see Part.tsx. The line is as high folded as open, and what stands in it keeps its place. */
+.part.part { gap: 0; padding-bottom: 0; background: var(--solid); }
+.part.part > header { justify-content: flex-start; min-height: 48px; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
+.part.part[data-shut] > header { border-bottom-color: transparent; border-radius: 10px; }
+.part > header:hover .turn.turn.turn { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.part > header > .turn.turn.turn { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-inline-start: -4px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--solid); color: var(--accent-strong); }
+.part > header > .turn svg { width: 15px; height: 15px; transition: transform var(--slide); }
+.part[data-shut] > header > .turn svg { transform: rotate(-90deg); }
+[dir="rtl"] .part[data-shut] > header > .turn svg { transform: rotate(90deg); }
+.part > header > h4 { flex: none; min-width: 0; max-width: 60%; }
+.inside { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 23px; padding: 23px 0 18px; }
+
+/* What it says while it is folded: always there, so that nothing in the line moves. */
+.brief { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 6px 14px; min-width: 0; color: var(--ink); font-size: 0.86rem; font-weight: 500; opacity: 0; transition: opacity var(--slide); }
+.part[data-shut] > header > .brief { opacity: 1; }
+.part:not([data-shut]) > header > .brief { pointer-events: none; }
+.brief > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brief > b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brief > em { flex: none; padding: 1px 10px; border-radius: 99px; background: light-dark(#a34a00, #f0ad5e); color: var(--solid); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+@media (max-width: 680px) {
+  .part.part > header { flex-wrap: wrap; }
+  .part > header > h4 { flex: 1; max-width: none; }
+  .part > header > .brief { order: 9; flex: 1 0 100%; justify-content: space-between; min-height: 22px; opacity: 1; }
+}

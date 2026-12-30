@@ -1,9 +1,10 @@
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { folderFor, storeSub } from "@/lib/places";
 import type { Job, JobView, Store } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
-import { join, kindOf, useDepots, whereIs } from "./depots";
+import Bubble from "./Bubble";
+import { canTake, join, kindOf, useDepots, whereIs } from "./depots";
 import { Sign } from "./Icon";
 import { Keep } from "./keep";
 import { at, may } from "./me";
@@ -11,7 +12,7 @@ import Meter from "./Meter";
 import { resize } from "./resize";
 import look from "./StoreTab.module.css";
 
-const WAYS = [[true, "공용", "저장소 설정 탭에 등록한 저장소에서 선택"], [false, "개별", "여기서 직접 입력. 이 백업만 사용"]] as const;
+const WAYS = [[true, "공용", "공용 저장소 설정 탭에 등록한 저장소에서 선택"], [false, "개별", "여기서 직접 입력. 이 백업만 사용"]] as const;
 
 // Whether a place is taken from the stores that all backups can use, or belongs to this backup alone.
 export function Whose({ share, name, onShare }: { share: boolean; name: string; onShare: (share: boolean) => void }) {
@@ -24,8 +25,8 @@ export function Whose({ share, name, onShare }: { share: boolean; name: string; 
 }
 
 // Which of them. `copy`: for copies made by hand, which go only to folders. `now`: the folder it has there already.
-export function Choice({ job, id, name, copy, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: string; onPick: (id: string) => void }) {
-  const { pc } = job as JobView, depots = useDepots(pc), depot = depots.find((d) => d.id === id);
+export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: string; onPick: (id: string) => void }) {
+  const { pc } = job as JobView, depots = useDepots(pc).filter((d) => canTake(d, copy)), depot = depots.find((d) => d.id === id);
   const why = (d: (typeof depots)[number]) => (copy && d.drive ? "복사 저장소로 사용 불가" : d.lacks);
   const folder = now ?? (depot && (depot.drive && !depot.drive.s3 ? folderFor(job) : join(whereIs(depot), folderFor(job), pc, !!depot.drive)));
   return (
@@ -44,9 +45,11 @@ export function Choice({ job, id, name, copy, now, onPick }: { job: Job; id: str
   );
 }
 
-// Makes a store for all out of a place of this backup. Nothing moves.
-export function Give({ job, what, onDone }: { job: Job; what: { place: string } | { store: string }; onDone: (id: string) => void }) {
+// Makes a store for all out of a place of this backup, in the list for places or in the one for copies. Nothing moves. `called`: what the place is called now, to start with; there: a store that was there for this folder already.
+export function Give({ job, called, what, onDone }: { job: Job; called: string; what: { place: string } | { store: string }; onDone: (id: string, there?: string) => void }) {
   const keep = useContext(Keep);
+  const frame = useRef<HTMLDivElement>(null);
+  const [name, setName] = useState<string | null>(null); // while it is asked for
   const [said, setSaid] = useState(""), [busy, setBusy] = useState(false);
   if (!may("admin")) return null;
   async function go() {
@@ -54,13 +57,29 @@ export function Give({ job, what, onDone }: { job: Job; what: { place: string } 
     setSaid("");
     try {
       await keep();
-      onDone((await ask<{ id: string }>(at((job as JobView).pc, "/api/depots"), "POST", { from: job.id, ...what })).id);
+      const { id, there } = await ask<{ id: string; there?: string }>(at((job as JobView).pc, "/api/depots"), "POST", { from: job.id, ...what, name: name!.trim() });
+      onDone(id, there);
+      setName(null);
     } catch (e) {
       setSaid((e as Error).message);
     }
     setBusy(false);
   }
-  return <div className={look.give}><p className={styles.failed} role="status">{said || "\u00a0"}</p><button type="button" disabled={busy} title="위 폴더가 공용 저장소가 되고, 이 백업은 지금 폴더를 그대로 사용. 파일은 옮기지 않음" onClick={() => void go()}><Sign of="add" />이 위치를 공용으로 등록</button></div>;
+  const copy = "store" in what;
+  return (
+    <div className={look.give} ref={frame}>
+      <button type="button" disabled={busy} aria-expanded={name !== null} onClick={() => { setSaid(""); setName(name === null ? called : null); }}><Sign of="add" />{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</button>
+      {name !== null && <Bubble frame={frame} onClose={() => { if (!busy) setName(null); }}><div className={`${styles.sure} ${look.naming}`}>
+        <b>{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</b>
+        <label>저장소 이름<input autoFocus value={name} maxLength={40} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => { setSaid(""); setName(e.target.value); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; e.preventDefault(); if (name.trim()) void go(); }} /></label>
+        <p>{copy ? "위 폴더가 공용 저장소가 되고, 이 백업은 지금 폴더를 그대로 사용. 파일은 옮기지 않음" : "한 단계 위 폴더가 공용 저장소가 되고, 이 백업은 지금 폴더를 그대로 사용. 파일은 옮기지 않음"}</p>
+        <p className={styles.failed} role="status">{said || "\u00a0"}</p>
+        <div><button type="button" disabled={busy} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} disabled={busy || !name.trim()} onClick={() => void go()}>등록</button></div>
+      </div></Bubble>}
+    </div>
+  );
 }
+// The folder was among the stores already, so no second one was made.
+export const Joined = ({ there }: { there: string }) => there && <p className={styles.ok} role="status">{`이미 등록된 저장소 "${there}"에 연결`}</p>;
 
 export const storeFolder = (job: JobView, store: Store) => join(store.dest, storeSub(job, store), job.pc);

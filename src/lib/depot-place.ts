@@ -1,5 +1,5 @@
 import path from "node:path";
-import { folderFor, placesOf, type Place } from "./places";
+import { folderFor, placesOf, storeSub, type Place } from "./places";
 import { fold, windows } from "./platform";
 import { signsIn } from "./steps";
 import type { Depot, Job } from "./types";
@@ -9,7 +9,8 @@ export const DEPOT = "depot-"; // before the id of a store where the id of a bac
 // The store as if it were a backup that goes there: so its connection and its room are looked after in the same way.
 export const asJob = ({ id, name, dest, drive }: Depot): Job => ({ id: DEPOT + id, type: "folder", name, source: "", address: "", program: "", dest, drive, days: 0, keep: 0, enabled: false, draft: true });
 export const depotOf = (depots: Depot[] | undefined, id: unknown) => (typeof id === "string" && id.startsWith(DEPOT) ? depots?.find((one) => DEPOT + one.id === id) : undefined);
-export const titled = (depots: Depot[], { id, name }: Depot) => name || `저장소 ${depots.findIndex((one) => one.id === id) + 1}`;
+// The two kinds are counted each by itself.
+export const titled = (depots: Depot[], { id, name, copy }: Depot) => name || `저장소 ${depots.filter((one) => !one.copy === !copy).findIndex((one) => one.id === id) + 1}`;
 
 const slash = windows ? "\\" : "/";
 const key = (at: string) => `${windows ? at.toLowerCase().replace(/\\+$/, "") : fold(at).replace(/\/+$/, "")}${slash}`;
@@ -35,7 +36,7 @@ export const usesOf = (id: string, jobs: Job[]): Use[] => jobs.flatMap((job) => 
 // The folder of a backup in a store: called after the backup, with a number when that is taken. It stays when the backup is renamed. `paths`: folders of this backup that it must not touch.
 export function freeSub(depot: Depot, job: Pick<Job, "id" | "name">, jobs: Job[], paths: string[] = []): string {
   const others = jobs.filter((j) => j.id !== job.id), subs = usesOf(depot.id, others).map((u) => fold(u.sub).toLowerCase());
-  const theirs = depot.drive ? [] : [...paths, ...others.flatMap((j) => [j.source, ...(j.also ?? []), ...placesOf(j).map((p) => p.dest)])].filter(Boolean);
+  const theirs = depot.drive ? [] : [...paths, ...others.flatMap((j) => [j.source, ...(j.also ?? []), ...placesOf(j).map((p) => p.dest), ...(j.stores ?? []).map((s) => s.dest && path.join(s.dest, storeSub(j, s)))])].filter(Boolean);
   const base = folderFor(job);
   for (let n = 1; n < 100; n++) {
     const sub = n === 1 ? base : `${base} ${n}`;

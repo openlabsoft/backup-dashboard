@@ -19,7 +19,7 @@ export default function Sift({ on, brief, tabs, away, onChange, onBrief }: { on:
       if (tabs) {
         // Tried out, and put back before anything is drawn: the first that adds no line to the tabs. Where none does, it has a line of its own, with room for the names.
         const was = it.dataset.fit;
-        it.dataset.fit = "full";
+        it.dataset.fit = "tight"; // the tabs alone may need it too
         it.style.display = "none";
         const least = row.offsetHeight;
         it.style.display = "";

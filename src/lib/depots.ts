@@ -29,7 +29,7 @@ const trashed = (d: Data) => (d.trash ?? []).map((t) => t.job);
 export const shown = (drive: Drive): Drive => ({ ...(drive.s3 && { s3: { ...drive.s3, secretKey: undefined } }), clientId: drive.clientId, folder: drive.folder, files: drive.files, split: drive.split, splitGb: drive.splitGb, hasSecret: !!(drive.s3 ? drive.s3.secretKey : drive.clientSecret), ends: drive.ends, joined: drive.joined, connection: connection(drive) });
 
 export const depotViews = ({ depots = [], jobs }: Data): DepotView[] => depots.map((depot) => ({
-  id: depot.id, name: depot.name, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive) }), title: titled(depots, depot), lacks: lacking(depot),
+  id: depot.id, name: depot.name, copy: !!depot.copy, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive) }), title: titled(depots, depot), lacks: lacking(depot),
   room: depot.dest || depot.drive ? roomsOf({ ...asJob(depot), draft: undefined }, undefined, [null]).first : undefined,
   uses: usesOf(depot.id, jobs).map(({ job, place, store, sub }) => {
     const its = place && placeAt(job, place);
@@ -37,11 +37,30 @@ export const depotViews = ({ depots = [], jobs }: Data): DepotView[] => depots.m
   }),
 }));
 
+// Up to version 410 one list was for both: places of backups, and the copies that are made by hand. Each goes where it is used, and one that is used for both is in both lists. Only the links are changed, no place and no file.
+export async function splitDepots() {
+  if ((await read()).depotsSplit) return;
+  await update((d) => {
+    d.depotsSplit = true;
+    const all = [...d.jobs, ...trashed(d)], more: Depot[] = [];
+    for (const depot of d.depots ?? []) {
+      const uses = usesOf(depot.id, all), copies = uses.filter((u) => u.store);
+      if (depot.copy || !copies.length || depot.drive) continue;
+      if (copies.length === uses.length) { depot.copy = true; continue; }
+      const twin: Depot = { ...depot, id: crypto.randomUUID().slice(0, 8), copy: true };
+      more.push(twin);
+      for (const { job, store, sub } of copies) job.stores!.find((s) => s.id === store)!.depot = { id: twin.id, sub };
+    }
+    if (more.length) d.depots = [...d.depots!, ...more];
+    if (d.depots?.some((one) => one.copy)) addAct(d, null, "공용 저장소를 백업 저장소와 복사 저장소로 분리", "did", "");
+  });
+}
+
 // The folder in a shared folder of Google Drive for a backup that has none there yet: made before anything is saved, for that asks Google.
 export async function sharedFor(body: Record<string, unknown>, job: Job): Promise<Shared> {
   const d = await read(), { depots = [] } = d, addresses = new Map<string, string>();
   for (const one of [body, ...(Array.isArray(body.more) ? body.more as Record<string, unknown>[] : [])]) {
-    const depot = one?.share === "yes" ? depots.find((o) => o.id === text(one.depot)) : undefined;
+    const depot = one?.share === "yes" ? depots.find((o) => o.id === text(one.depot) && !o.copy) : undefined;
     if (!depot?.drive || depot.drive.s3 || lacking(depot) || placesOf(job).some((p) => p.depot?.id === depot.id)) continue;
     addresses.set(depot.id, await makeRoom(depot, job, freeSub(depot, job, [...d.jobs, ...trashed(d)])));
   }
@@ -74,7 +93,10 @@ export async function saveDepot(id: string, body: Record<string, unknown>): Prom
     else d.depots![at] = now;
     // The same keys and the same way of sending for all that lie in it. In the trash too: they can come back.
     for (const { job, place, sub } of usesOf(id, [...d.jobs, ...trashed(d)])) if (place) putPlace(job, place, { ...inside(now, sub, filesOf(job), placeAt(job, place)!.drive?.folder), depot: placeAt(job, place)!.depot });
-    if (at < 0 || JSON.stringify(old) !== JSON.stringify(now)) addAct(d, null, at < 0 ? `공용 저장소 등록 · ${titled(d.depots!, now)}` : `공용 저장소 변경 · ${titled(d.depots!, now)}`);
+    if (at < 0 || JSON.stringify(old) !== JSON.stringify(now)) {
+      const title = titled(d.depots!, now);
+      addAct(d, null, now.copy ? (at < 0 ? `공용 복사 저장소 등록 · ${title}` : `공용 복사 저장소 변경 · ${title}`) : at < 0 ? `공용 백업 저장소 등록 · ${title}` : `공용 백업 저장소 변경 · ${title}`);
+    }
   });
   return { ...(wrong.length ? { wrong } : lacking(depot) && { lacks: lacking(depot) }) };
 }
@@ -109,7 +131,7 @@ async function relocate(depot: Depot, uses: Use[], how: unknown) {
       }
     }
     unlink(trashed(d), depot.id);
-    addAct(d, null, `공용 저장소 위치 변경 · ${title}`);
+    addAct(d, null, now.copy ? `공용 복사 저장소 위치 변경 · ${title}` : `공용 백업 저장소 위치 변경 · ${title}`);
   });
   if (depot.drive) { for (const { job } of uses) for (const key of shared.probes.keys()) if (key.startsWith(job.id)) shared.probes.delete(key); return {}; }
   const failed: string[] = [];
@@ -132,14 +154,16 @@ function unlink(jobs: Job[], id: string) {
 export const renameDepot = (id: string, name: string) => update((d) => {
   const depot = find(d, id), before = titled(d.depots!, depot);
   depot.name = name.slice(0, 40);
-  if (before !== titled(d.depots!, depot)) addAct(d, null, `공용 저장소 이름 변경 · ${before} → ${titled(d.depots!, depot)}`);
+  const after = titled(d.depots!, depot);
+  if (before !== after) addAct(d, null, depot.copy ? `공용 복사 저장소 이름 변경 · ${before} → ${after}` : `공용 백업 저장소 이름 변경 · ${before} → ${after}`);
 });
 
 // Only from the list: nothing in the folder or in the cloud is touched.
 export const removeDepot = (id: string) => update((d) => {
   const depot = find(d, id), uses = usesOf(id, d.jobs);
   if (uses.length) throw new Error(`쓰는 백업이 있어 삭제 불가: ${uses.map((u) => u.job.name).join(", ")}`);
-  addAct(d, null, `공용 저장소 삭제 · ${titled(d.depots!, depot)}`);
+  const title = titled(d.depots!, depot);
+  addAct(d, null, depot.copy ? `공용 복사 저장소 삭제 · ${title}` : `공용 백업 저장소 삭제 · ${title}`);
   unlink(trashed(d), id);
   d.depots = d.depots!.filter((one) => one !== depot);
 });
@@ -153,8 +177,9 @@ export function refresh(d: Data, job: Job) {
   }
 }
 
-// The place of one backup becomes a store for all. Nothing moves: the store is the folder above, and the backup keeps the folder it has.
-export async function shareFrom(jobId: string, at: { place?: string; store?: string }): Promise<{ id: string }> {
+// The place of one backup becomes a store for all, a copy store one for copies. Nothing moves: the store is the folder above, and the backup keeps the folder it has.
+// there: what the store is called that was there for the same folder already. It is used then, and no second one is made.
+export async function shareFrom(jobId: string, at: { place?: string; store?: string }, name = ""): Promise<{ id: string; there?: string }> {
   return update((d) => {
     const job = d.jobs.find((j) => j.id === jobId);
     if (!job) throw new Error("없는 백업");
@@ -176,15 +201,19 @@ export async function shareFrom(jobId: string, at: { place?: string; store?: str
       const prefix = parts.join("/");
       made = { dest: "", drive: s3 ? { ...rest, s3: { ...s3, prefix }, folder: signsIn(s3) ? prefix || "/" : [s3.bucket, prefix].filter(Boolean).join("/") } : rest };
     }
-    const same = d.depots?.find((one) => !one.drive === !made.drive && whereOf(one) === whereOf(made) && (!made.drive || (one.drive!.s3 ? one.drive!.s3.accessKey === made.drive.s3?.accessKey : one.drive!.clientId === made.drive.clientId)));
-    const depot = same ?? { id: crypto.randomUUID().slice(0, 8), name: "", ...made };
+    const kin = (d.depots ?? []).filter((one) => !one.copy === !store);
+    const same = kin.find((one) => !one.drive === !made.drive && whereOf(one) === whereOf(made) && (!made.drive || (one.drive!.s3 ? one.drive!.s3.accessKey === made.drive.s3?.accessKey : one.drive!.clientId === made.drive.clientId)));
+    const depot = same ?? { id: crypto.randomUUID().slice(0, 8), name: name.slice(0, 40), ...made, ...(store && { copy: true as const }) };
     const lack = lacking(depot);
     if (lack) throw new Error(lack);
     if (usesOf(depot.id, [job]).length) throw new Error("한 백업에서 같은 공용 저장소는 한 번만 사용 가능");
+    const twin = !same && depot.name && kin.find((one) => titled(d.depots!, one).toLowerCase() === depot.name.toLowerCase());
+    if (twin) throw new Error(`같은 이름의 저장소가 이미 있음: "${titled(d.depots!, twin)}"`);
     if (!same) (d.depots ??= []).push(depot);
     if (store) store.depot = { id: depot.id, sub: folderFor(job) };
     else putPlace(job, at.place!, { ...from, depot: { id: depot.id, sub } });
-    addAct(d, null, `공용 저장소 등록 · ${titled(d.depots!, depot)} · ${job.name}`, "did", actor());
-    return { id: depot.id };
+    const title = titled(d.depots!, depot);
+    addAct(d, null, store ? `공용 복사 저장소 등록 · ${title} · ${job.name}` : `공용 백업 저장소 등록 · ${title} · ${job.name}`, "did", actor());
+    return { id: depot.id, ...(same && { there: titled(d.depots!, same) }) };
   });
 }

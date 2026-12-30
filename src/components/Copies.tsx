@@ -1,17 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CLOUDS, fileOf } from "@/lib/steps";
 import type { Job, JobView, LogEntry, Store, StoreView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
+import Dim from "./Dim";
 import look from "./Copies.module.css";
 import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
-import { forPc } from "./me";
+import { forPc, most } from "./me";
 import Popup from "./Popup";
-import { close } from "./resize";
-import { Choice, Give, storeFolder, Whose } from "./Shared";
+import { close, open } from "./resize";
+import { Choice, Give, Joined, storeFolder, Whose } from "./Shared";
+import { travel } from "./travel";
 
 // How far the copying is, or how the last one went. Always as high.
 export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"; said: { text: string; good: boolean } | null }) {
@@ -54,7 +57,7 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
         <select aria-label="복사 저장소" value={to} disabled={under || !stores?.length} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
         <button type="button" className={styles.primary} disabled={under || !names.length || !to} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
       </div>
-      <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : (stores ? "복사 저장소 추가: 백업 카드의 설정 > 저장 위치 설정" : "\u00a0")}</p>
+      <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : (stores ? "복사 저장소 추가: 백업 카드의 설정 > 복사 저장소 설정" : "\u00a0")}</p>
       <Going job={job} kind="copy" said={said} />
     </section>
   );
@@ -108,36 +111,54 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
 }
 
 // One copy store in the settings: from the stores that all backups can use, or a folder for this one alone, as with the places. Other names for the fields, so that they are not taken for those of a place.
-function OneStore({ job, store }: { job: Job; store: Store }) {
+export const COPIES = (job: JobView) => forPc("예: F:\\복사. 안에 백업 이름의 폴더 자동 생성", "예: /mnt/copy. 안에 백업 이름의 폴더 자동 생성", job);
+function OneStore({ job, store, called }: { job: Job; store: Store; called: string }) {
+  const [there, setThere] = useState("");
   const [share, setShare] = useState(!!store.depot);
   const [id, setId] = useState(store.depot?.id ?? "");
   return (
     <>
       <Whose share={share} name="storeShare" onShare={setShare} />
-      {share && <Choice copy job={job} id={id} name="storeDepot" now={store.depot?.id && store.depot.id === id ? storeFolder(job as JobView, store) : undefined} onPick={setId} />}
+      {share && <Choice copy job={job} id={id} name="storeDepot" now={store.depot?.id && store.depot.id === id ? storeFolder(job as JobView, store) : undefined} onPick={(one) => { setThere(""); setId(one); }} />}
+      {share && <Joined there={there} />}
       <div className={styles.fields} hidden={share}>
         <label>복사 저장소 위치
           <select defaultValue="folder"><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name} disabled>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
         </label>
-        <CheckField name="storeDest" text="복사 저장소 폴더" example={forPc("예: F:\\복사. 안에 백업 이름의 폴더 자동 생성", "예: /mnt/copy. 안에 백업 이름의 폴더 자동 생성", job as JobView)} defaultValue={store.dest} use="save" />
-        <Give job={job} what={{ store: store.id }} onDone={(one) => { setId(one); setShare(true); }} />
+        <CheckField name="storeDest" text="복사 저장소 폴더" example={COPIES(job as JobView)} defaultValue={store.dest} use="save" />
+        <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
       </div>
     </>
   );
 }
-// The copy stores of a backup, below its places. They are saved with the rest of the form.
-export function CopyStores({ job, stores, onRemove }: { job: Job; stores: Store[]; onRemove: (id: string) => void }) {
+// The copy stores of a backup, a part of the settings by itself. They are saved with the rest of the form. `sync`: has no backup files that could be copied.
+export function CopyStores({ job, sync }: { job: Job; sync: boolean }) {
+  const all = useRef<HTMLDivElement>(null);
+  const [stores, setStores] = useState(job.stores ?? []);
+  function add() {
+    const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8);
+    flushSync(() => setStores([...stores, { id, name: "", dest: "" }]));
+    const box = all.current!.querySelector<HTMLElement>(`[data-store="${id}"]`)!;
+    open(box);
+    travel(box);
+  }
   return (
-    <div className={look.stores} data-stores data-any={stores.length > 0 || undefined}>
-      {stores.length > 0 && <p className={styles.soft}>복사 저장소는 직접 체크한 백업 파일만 복사하는 곳. 자동 복사 없음</p>}
+    <div className={styles.group} data-copies data-box ref={all}>
+      <div className={styles.heading}>
+        <h3>복사 저장소 설정</h3>
+        <button type="button" disabled={sync || stores.length >= most().places} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>
+      </div>
+      <p className={styles.soft}>{sync ? "동기화 백업은 복사 저장소 사용 불가" : "직접 체크한 백업 파일만 복사하는 곳. 자동 복사 없음"}</p>
       {stores.map((store, i) => (
-        <section key={store.id} className={styles.extra} data-store={store.id} data-box>
-          <header>
-            <h4 data-keep={!!store.name || undefined}>{store.name || `복사 저장소 ${i + 1}`}</h4>
-            <button type="button" title="복사한 파일은 유지" onClick={(e) => close(e.currentTarget.closest<HTMLElement>("[data-store]")!).then(() => onRemove(store.id))}><Sign of="remove" />삭제</button>
-          </header>
-          <OneStore job={job} store={store} />
-        </section>
+        <Dim key={store.id} off={sync}>
+          <section className={styles.extra} data-store={store.id} data-box>
+            <header>
+              <h4 data-keep={!!store.name || undefined}>{store.name || `복사 저장소 ${i + 1}`}</h4>
+              <button type="button" title="복사한 파일은 유지" onClick={(e) => close(e.currentTarget.closest<HTMLElement>("[data-store]")!).then(() => setStores((now) => now.filter((s) => s.id !== store.id)))}><Sign of="remove" />삭제</button>
+            </header>
+            <OneStore job={job} store={store} called={store.name || `복사 저장소 ${i + 1}`} />
+          </section>
+        </Dim>
       ))}
     </div>
   );

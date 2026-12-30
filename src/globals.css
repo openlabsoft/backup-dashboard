@@ -4,6 +4,7 @@
 :root { --lift: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent), 0 2px 3px rgb(8 40 34 / 0.1), 0 8px 16px rgb(8 40 34 / 0.1), 0 20px 40px rgb(8 40 34 / 0.13); } /* the big parts of the page stand out from what is behind them */
 :root { --wash: var(--accent); } /* the colour that bands are tinted with */
 :root { --apart: 10px; } /* between the boxes that stand under one another, on every tab. Over a title without a box it is 1.6 times as much */
+:root { --rise: 0 1px 3px light-dark(rgb(8 40 34 / 0.16), rgb(0 0 0 / 0.5)), 0 7px 18px light-dark(rgb(8 40 34 / 0.15), rgb(0 0 0 / 0.45)), 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.05)); } /* a box in a box stands out a little */
 :root { --solid: var(--panel); } /* cards of clear glass have another --panel; what lies over them must not */
 :root, [data-theme="base"] {
   --sky: none;

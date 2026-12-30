@@ -104,10 +104,10 @@ export function settingsOf(d: Settings): Known {
   put("", "dev", "개발 모드", YES(d.dev));
   put("", "records", "기록 보관", d.records?.years ? `최근 ${d.records.years}년` : "삭제 안 함");
   for (const [key, value] of Object.entries(d.limits ?? {})) if (LIMITS[key]) put("", `limit ${key}`, LIMITS[key], value);
-  (d.depots ?? []).forEach(({ id, name, dest, drive }, i) => {
-    put("", `depot ${id} name`, `공용 저장소 ${i + 1} 이름`, name);
-    put("", `depot ${id}`, `공용 저장소 ${i + 1} 위치`, drive ? cloud(drive) : dest);
-    if (drive) put("", `depot ${id} keys`, `공용 저장소 ${i + 1} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""].filter(Boolean), true);
+  for (const copy of [false, true]) (d.depots ?? []).filter((one) => !one.copy === !copy).forEach(({ id, name, dest, drive }, i) => {
+    put("", `depot ${id} name`, copy ? `공용 복사 저장소 ${i + 1} 이름` : `공용 백업 저장소 ${i + 1} 이름`, name);
+    put("", `depot ${id}`, copy ? `공용 복사 저장소 ${i + 1} 위치` : `공용 백업 저장소 ${i + 1} 위치`, drive ? cloud(drive) : dest);
+    if (drive) put("", `depot ${id} keys`, `공용 백업 저장소 ${i + 1} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""].filter(Boolean), true);
   });
   put("", "language", "알림 언어", d.notify?.language);
   for (const [way, name] of Object.entries(WAYS)) {
