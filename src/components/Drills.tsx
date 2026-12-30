@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
 import { language } from "@/i18n";
 import type { JobView } from "@/lib/types";
+import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { bytes, time, took } from "./format";
 import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
+import { may } from "./me";
 
 const DAY = 86_400_000;
 const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
@@ -17,7 +19,9 @@ function nextOf({ drill, drilled, enabled }: JobView) {
   return at > Date.now() ? `${new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" })} 이후 백업 뒤` : "다음 백업 뒤";
 }
 
-function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
+function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
   const { drill, drilled } = job;
   const rows: [string, string][] = [
     ["지난 훈련", drilled ? `${time(drilled.at)} ${WORD[drilled.result]}` : ""],
@@ -31,12 +35,28 @@ function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => vo
     <div className={styles.about} data-kind={job.type}>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : ""}</strong></header>
       <dl>{rows.map(([name, value]) => <div key={name} className={styles.pair}><dt>{name}</dt><dd>{value || "\u00a0"}</dd></div>)}</dl>
-      <footer><button type="button" className={styles.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button></footer>
+      <footer>
+        {onShow && <button type="button" className={styles.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button>}
+        {may("edit") && <button type="button" disabled={busy} onClick={() => { setBusy(true); setSaid(""); ask(`/api/jobs/${job.id}`, "PUT", { drill: false }).catch((e: Error) => { setSaid(e.message); setBusy(false); }); }}><Sign of="stop" />복원 훈련 취소</button>}
+        {said && <span>{said}</span>}
+      </footer>
     </div>
   );
 }
 
-// The last line of the schedule, there as long as a backup has its restore drill switched on: which ones do, and how the last drill went.
+// On the card itself: that its drill is switched on. A press tells more, and lets it be switched off without the settings.
+export function Mark({ job }: { job: JobView }) {
+  const [open, setOpen] = useState(false);
+  const frame = useRef<HTMLSpanElement>(null);
+  return (
+    <span ref={frame} className={styles.mark}>
+      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 훈련</button>
+      {open && <Bubble frame={frame} onClose={() => setOpen(false)}><Told job={job} /></Bubble>}
+    </span>
+  );
+}
+
+// The line of the schedule under what is done, there as long as a backup has its restore drill switched on: which ones do, and how the last drill went.
 export default function Drills({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);

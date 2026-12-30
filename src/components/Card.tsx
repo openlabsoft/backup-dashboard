@@ -1,5 +1,6 @@
 import type { JobStatus, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
+import { Mark } from "./Drills";
 import { bytes, time, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { TYPE_NAME } from "./kinds";
@@ -62,7 +63,7 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
       </span>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
         <Name job={job} />
-        <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && <State online={online} />}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}</div>
+        <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && <State online={online} />}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}{job.drill && <Mark job={job} />}</div>
       </div>
       {/* The open card tells all of this below, in the line of news and right under it. A draft says so with the mark on its corner. */}
       {(!job.draft || wrong) && (short || job.status === "running" || job.status === "queued") && <p className={`${styles.pill} ${wrong ? styles.failed : now.tone}`}>{wrong ? "설정 잘못됨" : job.trying && job.status === "running" ? "테스트 중" : job.status === "queued" && job.calm ? "예약됨" : now.text}</p>}

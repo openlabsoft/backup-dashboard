@@ -74,7 +74,7 @@ export class JobsController {
   }
 
   // What the page saves is kept even when something in it is wrong (`loose`): the answer tells what, and the backup cannot run until it is put right.
-  // Change a backup, only switch it on and off with { enabled }, or only its name with { rename }.
+  // Change a backup, only switch it on and off with { enabled }, only its name with { rename }, or only end its restore drill with { drill: false }.
   @Put(":id")
   async change(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     const wrong: string[] = [];
@@ -86,6 +86,11 @@ export class JobsController {
       if (typeof body.enabled === "boolean") {
         if (old.enabled !== body.enabled) addAct(d, old, `자동 백업을 ${body.enabled ? "켜짐" : "꺼짐"}.`);
         Object.assign(old, { enabled: body.enabled, scheduledFrom });
+        return;
+      }
+      if (body.drill === false) {
+        if (old.drill) addAct(d, old, "복원 훈련 취소");
+        delete old.drill;
         return;
       }
       if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
