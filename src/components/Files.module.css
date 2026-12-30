@@ -22,44 +22,25 @@
 }
 /* By store: a frame for each, with what it is and how much is in it above its shelves. */
 .stores { min-width: 0; }
-.stores > h3 { display: flex; align-items: center; gap: 9px; margin: 12px 4px 10px; color: var(--ink); font-size: 1.1rem; font-weight: 800; }
-.stores:first-of-type > h3 { margin-top: 4px; }
+/* The arrows of the titles stand over those of the stores. */
+.stores > h3 { display: flex; align-items: center; gap: 9px; min-height: 38px; margin: 6px 4px; padding-inline-end: 14px; color: var(--ink); font-size: 1.1rem; font-weight: 800; }
+.stores:first-of-type > h3 { margin-top: 0; }
+.stores > h3 > button, .group > h3 > button { margin-inline-start: auto; }
+/* Nothing can be dragged with a finger. */
+.hint { color: var(--accent-strong); font-size: 0.8rem; font-style: normal; font-weight: 600; }
+@media (hover: none) { .hint { display: none; } }
+.below { margin-top: var(--apart); }
+.stores .shelves { padding-top: 0; border-radius: 0 0 15px 15px; box-shadow: none; }
 .stores > h3 svg { color: var(--accent-strong); }
 .stores > p, .stack > p { margin: 0 4px 8px; color: var(--soft); font-size: .9rem; }
-.store { border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 16px; background: var(--solid); box-shadow: var(--lift); transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s; }
-.store + .store { margin-top: var(--apart); }
-.store > header { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 9px 18px; border-bottom: 1px solid var(--line); border-radius: 15px 15px 0 0; background: color-mix(in srgb, var(--accent) 16%, var(--solid)); }
-.store > header > svg { flex: none; }
-.store > header > div { flex: 1; min-width: 0; }
-.store h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; margin: 0; font-size: 1.02rem; font-weight: 750; overflow-wrap: anywhere; }
-.store h4 i { display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 99px; background: var(--solid); color: var(--accent-strong); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; }
-.store h4 i svg { width: 13px; height: 13px; }
-.store > header p { overflow: hidden; color: var(--soft); font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
-.store > header dl { display: flex; flex: none; }
-.store > header dl div { min-width: 76px; padding: 0 14px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); }
-.store > header dl div:last-child { padding-inline-end: 0; }
-.store > header dt { color: var(--soft); font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
-.store > header dd { font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
-.store .shelves { padding-top: 0; border-radius: 0 0 15px 15px; box-shadow: none; }
-.bare { padding: 14px 18px; }
-.bare .board { min-height: 58px; }
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 40px; margin-bottom: var(--apart); padding: 7px 18px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); font-size: 0.86rem; }
-.legend ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
-.legend li { display: flex; align-items: center; gap: 7px; font-weight: 700; }
-.legend .hint { display: flex; align-items: center; gap: 7px; margin-inline-start: auto; color: var(--accent-strong); font-weight: 600; }
-.hint svg { flex: none; }
-@media (hover: none) { .legend .hint { display: none; } }
 
 /* An egg on its way to another store. */
-.stack .board figure { user-select: none; -webkit-user-select: none; }
+.files[data-drags] :is(.board figure, .hero) { user-select: none; -webkit-user-select: none; }
+.files[data-drags] .hero { cursor: grab; }
 :global(html[data-dragging]) * { cursor: grabbing !important; }
-.store[data-drop="no"] { opacity: 0.5; }
-.store[data-drop="yes"] { border-color: var(--accent); }
-.store[data-drop="over"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent), var(--lift); }
-.store[data-drop="over"] > header { background: color-mix(in srgb, var(--accent) 30%, var(--solid)); }
 .ghost { position: fixed; z-index: 60; top: 0; left: 0; pointer-events: none; translate: -300px 0; }
 .ghost svg { margin: -34px 0 0 -26px; filter: drop-shadow(0 8px 10px color-mix(in srgb, var(--ink) 35%, transparent)); rotate: -8deg; }
-.ghost span { position: absolute; top: 28px; left: 0; padding: 4px 11px; border-radius: 99px; background: var(--failed); color: var(--on-accent); font-size: 0.8rem; font-weight: 700; white-space: nowrap; translate: -50% 0; }
+.ghost span { position: absolute; top: 28px; left: 0; padding: 4px 11px; border-radius: 99px; background: var(--ink); color: var(--solid); font-size: 0.8rem; font-weight: 700; white-space: nowrap; translate: -50% 0; }
 .dock { position: fixed; z-index: 55; bottom: 16px; left: 50%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; max-width: min(1000px, calc(100vw - 24px)); padding: 12px 16px; border: 1.5px solid var(--accent); border-radius: 18px; background: var(--solid); box-shadow: 0 12px 34px color-mix(in srgb, var(--ink) 32%, transparent); color: var(--ink); font-size: 0.9rem; translate: -50% 0; }
 .dock b { color: var(--accent-strong); font-size: 0.86rem; }
 .dock small { color: var(--soft); font-weight: 600; }
@@ -68,7 +49,7 @@
 
 .stack { display: grid; gap: var(--apart); grid-template-columns: minmax(0, 1fr); }
 .group + .group { margin-top: var(--apart); }
-.group > h3 { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--accent-strong); font-size: 1rem; overflow-wrap: anywhere; }
+.group > h3 { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 6px 0; padding: 0 18px 0 12px; color: var(--accent-strong); font-size: 1rem; overflow-wrap: anywhere; }
 .group > h3 svg { flex: none; }
 
 /* All of them in numbers. */
@@ -103,7 +84,7 @@
 .wrong { margin: 0 4px var(--apart); color: var(--failed); font-size: 0.86rem; font-weight: 600; }
 
 /* Details in the file view. */
-.stage { display: grid; grid-template-columns: 196px minmax(0, 1fr) 216px; align-items: center; gap: 20px; min-height: 252px; padding: 14px 24px 14px 10px; border: 2px solid var(--accent); border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 15%, var(--solid)), var(--solid) 58%); box-shadow: var(--lift); }
+.stage { display: grid; grid-template-columns: 196px minmax(0, 1fr) 324px; align-items: center; gap: 20px; min-height: 252px; padding: 14px 24px 14px 10px; border: 2px solid var(--accent); border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 15%, var(--solid)), var(--solid) 58%); box-shadow: var(--lift); }
 [dir="rtl"] .stage { padding: 14px 10px 14px 24px; }
 .hero { display: grid; place-items: center; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, var(--solid)), transparent); }
 .about { align-self: start; min-width: 0; padding-top: 6px; }
@@ -124,14 +105,14 @@
 .files .about dd button span { overflow: hidden; text-overflow: ellipsis; }
 .files .about dd button:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .about dd button svg { flex: none; }
-.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+/* One, two and three in a line. */
+.acts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.acts button { grid-column: span 2; }
+.acts button:is(:nth-child(2), :nth-child(3)) { grid-column: span 3; }
 .files .acts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px; padding: 6px 8px; font-size: 0.84rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
 .acts svg { flex: none; }
 .acts button:first-child { grid-column: 1 / -1; }
-.files .acts .drop { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--failed) 60%, transparent); color: var(--failed); }
-.files .acts .drop:hover:enabled { background: color-mix(in srgb, var(--failed) 12%, var(--solid)); }
 .acts p { display: -webkit-box; grid-column: 1 / -1; height: 2.7em; overflow: hidden; color: var(--soft); font-size: 0.78rem; font-weight: 600; line-height: 1.35; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.what { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 700; overflow-wrap: anywhere; }
 
 .files.files .who { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; padding: 0; background: none; box-shadow: none; color: var(--ink); text-align: start; }
 .who i { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--own, var(--accent)); color: var(--solid); }
@@ -158,14 +139,11 @@
 .end small[aria-hidden="true"] { opacity: 0; }
 .rest { display: grid; gap: 12px; padding-top: 12px; padding-inline: var(--shelf-name) var(--shelf-end); }
 
+@media (max-width: 1000px) {
+  .stage { grid-template-columns: 196px minmax(0, 1fr); }
+  .acts { grid-column: 1 / -1; }
+}
 @media (max-width: 760px) {
-  .store > header { flex-wrap: wrap; padding: 10px 14px; gap: 8px 12px; }
-  .store > header dl { flex-basis: 100%; }
-  .store > header dl div { flex: 1; min-width: 0; padding: 0 10px; }
-  .store > header dt { overflow-wrap: anywhere; hyphens: auto; white-space: normal; }
-  .store > header dl { align-items: end; }
-  .store > header dl div:first-child { padding-inline-start: 0; border: 0; }
-  .bare { padding-inline: 14px; }
   .files { --shelf-name: 0px; --shelf-end: 0px; }
   .shelves { padding-inline: 14px; }
   .first { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }

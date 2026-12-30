@@ -53,8 +53,8 @@ export default function Bubble({ frame, below, onClose, children }: { frame: Ref
   return <div ref={bubble} className={styles.bubble} popover="manual" role="status">{children}</div>;
 }
 
-// Something small says a line by itself. It is only there to be seen: it takes no clicks and is not read out.
-export function Says({ frame, at, children }: { frame: RefObject<HTMLElement | null>; at: string; children: React.ReactNode }) {
+// Something small says a line by itself. `away`: it fades. It is only there to be seen: it takes no clicks and is not read out.
+export function Says({ frame, at, away, children }: { frame: RefObject<HTMLElement | null>; at: string; away?: boolean; children: React.ReactNode }) {
   const bubble = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => settle(bubble.current, frame.current, at));
   useEffect(() => {
@@ -63,5 +63,5 @@ export function Says({ frame, at, children }: { frame: RefObject<HTMLElement | n
     window.addEventListener("resize", follow);
     return () => { document.removeEventListener("scroll", follow, true); window.removeEventListener("resize", follow); };
   }, [frame, at]);
-  return <div ref={bubble} className={`${styles.bubble} ${styles.says}`} popover="manual" aria-hidden="true">{children}</div>;
+  return <div ref={bubble} className={`${styles.bubble} ${styles.says}`} data-away={away || undefined} popover="manual" aria-hidden="true">{children}</div>;
 }

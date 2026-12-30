@@ -1,0 +1,40 @@
+/* A store with what lies in it: a frame with what it is and how much is in it above its shelves. */
+.store { border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 16px; background: var(--solid); box-shadow: var(--lift); transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s; }
+.store + .store { margin-top: var(--apart); }
+.store > header { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 9px 18px; border-bottom: 1px solid var(--line); border-radius: 15px 15px 0 0; background: color-mix(in srgb, var(--accent) 16%, var(--solid)); transition: background-color 0.15s; }
+.store:not([data-open]) > header { border-bottom-color: transparent; border-radius: 15px; }
+.store > header > svg { flex: none; }
+.store > header > div { flex: 1; min-width: 0; }
+.store > header > button { margin-inline-start: -4px; }
+.store h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; margin: 0; font-size: 1.02rem; font-weight: 750; overflow-wrap: anywhere; }
+.store h4 i { display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 99px; background: var(--solid); color: var(--accent-strong); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; }
+.store h4 i svg { width: 13px; height: 13px; }
+/* Where it is, and the way there. */
+.store > header p { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; color: var(--soft); font-size: 0.8rem; line-height: 1.5; }
+.store > header p > span:first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links { display: inline-flex; flex: none; gap: 2px; margin-inline-start: -7px; }
+.store .links button { min-height: 24px; padding: 1px 7px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--accent-strong); font-size: 0.78rem; font-weight: 650; line-height: 1.5; white-space: nowrap; }
+.store .links button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.told { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.said { display: grid; gap: 2px; }
+.said b { display: flex; align-items: center; gap: 6px; }
+.said b svg { flex: none; width: 15px; height: 15px; }
+.said > span { color: var(--soft); font-size: 0.78rem; font-weight: 500; overflow-wrap: anywhere; }
+.store > header dl { display: flex; flex: none; }
+.store > header dl div { min-width: 96px; box-sizing: border-box; padding: 0 14px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); }
+.store > header dl div:last-child { padding-inline-end: 0; }
+.store > header dt { color: var(--soft); font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
+.store > header dd { font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+/* While an egg is dragged: those that can take it stand out, and the others step back a little. */
+.store[data-drop="no"] { opacity: 0.62; }
+.store[data-drop="yes"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), var(--lift); }
+.store[data-drop="over"] { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent), var(--lift); }
+.store[data-drop="over"] > header { background: color-mix(in srgb, var(--accent) 30%, var(--solid)); }
+@media (max-width: 760px) {
+  .store > header { flex-wrap: wrap; padding: 10px 14px; gap: 8px 12px; }
+  .store > header dl { flex-basis: 100%; order: 1; }
+  .store > header dl div { flex: 1; min-width: 0; padding: 0 10px; }
+  .store > header dt { overflow-wrap: anywhere; hyphens: auto; white-space: normal; }
+  .store > header dl { align-items: end; }
+  .store > header dl div:first-child { padding-inline-start: 0; border: 0; }
+}

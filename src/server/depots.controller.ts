@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, HttpCode, Param, Post, Put } from "@nestjs/common";
-import { removeDepot, renameDepot, saveDepot, shareFrom } from "../lib/depots";
+import { Body, Controller, Delete, HttpCode, Param, Post, Put, Req } from "@nestjs/common";
+import type { Request } from "express";
+import { openDepot, removeDepot, renameDepot, saveDepot, shareFrom } from "../lib/depots";
+import { isHere } from "../lib/login";
 import { text } from "../lib/validate";
 
 const OK = { ok: true };
@@ -19,6 +21,15 @@ export class DepotsController {
   async save(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
     if (typeof body.called !== "string") return { ...OK, ...(await saveDepot(id, body)) };
     await renameDepot(id, text(body.called));
+    return OK;
+  }
+
+  // Shows its folder in a window. Only for who sits in front of this PC, and never for one that asks through another PC.
+  @Post(":id/open")
+  @HttpCode(200)
+  async open(@Param("id") id: string, @Req() req: Request) {
+    if (!isHere(req) || req.headers["x-backup-inside"] !== undefined) throw new Error("대시보드가 켜진 PC의 화면에서만 가능");
+    await openDepot(id);
     return OK;
   }
 

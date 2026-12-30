@@ -1,7 +1,7 @@
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { titleOf } from "@/lib/places";
-import { SHAPES, wordOf } from "@/lib/file-kind";
+import { wordOf } from "@/lib/file-kind";
 import { cloudName } from "@/lib/steps";
 import type { JobView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
@@ -10,25 +10,25 @@ import { ask } from "./ask";
 import base from "./Backups.module.css";
 import Carry, { holds, stays, type Way } from "./Carry";
 import { check } from "./check";
-import Copies from "./Copies";
 import { copy, paste } from "./copy";
-import { Depots, isCopy, kindOf, whereIs } from "./depots";
+import { Depots, isCopy } from "./depots";
 import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { EggDetails } from "./Eggs";
-import { calledIn, Kinds, type Lies, Marks, Shell, Tiny } from "./Egg";
+import { calledIn, Kinds, type Lies, Marks, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
 import Fold from "./Fold";
+import { useFolds } from "./folds";
 import { brief, bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf } from "./me";
-import Popup from "./Popup";
 import Retention from "./Retention";
+import Store from "./Store";
 import { TIME } from "./slide";
 
 const NONE = "\u00a0";
@@ -80,11 +80,13 @@ function Who({ job }: { job: JobView }) {
 
 const liesOf = ({ spots, job }: Egg): Lies[] => spots.map((s) => ({ id: s.id, title: s.copy ? "복사본" : titleOf(job, s.id), form: s.form }));
 
+// What keeps a backup from being moved.
+const whyFixed = (egg: Egg, job: JobView) => holds(egg, job) || (!may("delete") ? "권한 없음" : egg.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
+
 // One detailed card per file in the file view.
-function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; names: string[]; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+function Stage({ egg, live, pc, onCarry, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; onCarry: (egg: Egg, way: Way) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
-  const [popup, setPopup] = useState<"" | "copy" | "drop">("");
-  const [all, setAll] = useState(false); // every file of the card is to be copied
+  const [popup, setPopup] = useState(false);
   const { spots, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
@@ -110,7 +112,8 @@ function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: Job
   const not = {
     open: first ? "" : "대시보드가 켜진 PC의 화면에서만 가능",
     fetch: !may("admin") ? lacks : sync ? "동기화 백업은 내려받기 없음" : !main || !kept.length ? "백업 기록으로 확인할 수 없음" : "",
-    copy: !may("edit") ? lacks : sync ? "동기화 백업은 복사 없음" : !main || !kept.length ? "백업 기록으로 확인할 수 없음" : "",
+    copy: holds(egg, job),
+    move: whyFixed(egg, job),
     drill: !may("edit") ? lacks : sync ? "동기화 백업은 훈련 없음" : !main || !kept.length || !egg.at ? "백업 기록으로 확인할 수 없음" : "",
     drop: !may("delete") ? lacks : stays ?? (busy ? "백업 중에는 백업 파일 삭제 불가" : ""),
   };
@@ -124,21 +127,21 @@ function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: Job
   ];
   return (
     <section className={styles.stage} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(" · ")}>
-      <div className={styles.hero}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
+      <div className={styles.hero} data-lies={egg.id}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
       <div className={styles.about}>
         <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
         <dl>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
       <div className={styles.acts}>
         <button type="button" className={base.primary} disabled={!!not.open} title={not.open} onClick={() => first && void open(first)}><Sign of="folder" />저장된 곳 열기</button>
+        <button type="button" disabled={!!not.copy} title={not.copy || undefined} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+        <button type="button" disabled={!!not.move} title={not.move || undefined} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
         <button type="button" disabled={!!not.fetch} title={not.fetch} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
-        <button type="button" disabled={!!not.copy} title={not.copy} onClick={() => { setAll(false); setPopup("copy"); }}><Sign of="copy" />파일 복사</button>
         <button type="button" disabled={!!not.drill} title={not.drill} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
-        <button type="button" className={styles.drop} disabled={!!not.drop} title={not.drop} onClick={() => setPopup("drop")}><Sign of="remove" />삭제</button>
+        <button type="button" disabled={!!not.drop} title={not.drop} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
         <p role="status">{said || not.drop || NONE}</p>
       </div>
-      {popup === "copy" && main && <Popup kept title={`${nameOf(job)} 백업 파일 복사`} sign="copy" onClose={() => setPopup("")}><p className={styles.what}><Tiny of={egg.shapes[0]} />{all ? `백업 파일 ${n(names.length)}개` : egg.name}</p><Copies job={job} names={all ? names : [main]} all={all} onAll={setAll} /></Popup>}
-      {popup === "drop" && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} · 복사본` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup("")} />}
+      {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} · 복사본` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
     </section>
   );
 }
@@ -151,7 +154,7 @@ function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg;
     return { id: s.id, form: s.form, drive: s.drive, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
       web, dest: s.drive ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s, job)) };
   });
-  const { sync } = egg, no = holds(egg, job), fixed = no || (!may("delete") ? "권한 없음" : egg.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
+  const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   return (
     <EggDetails more={<>
       <button type="button" data-pair="first" disabled={!!no} title={no || undefined} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
@@ -246,10 +249,9 @@ export default function Files({ management, tools, summary, filtering, filterPan
     return () => clearTimeout(timer);
   }, [filtering]);
   const { frame, line: regularLine, storeLine } = useLine();
-  const [folded, setFolded] = useState<string[]>([]);
+  const [folded, setFolded] = useState<string[]>([]), [isOpen, setOpen] = useFolds();
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
-  const line = view === "stores" ? storeLine : regularLine;
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
   const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${job.pc ?? ""} ${s.spot.id}`);
   const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join(" · ") : [s.spot.name, pcOf?.(job)].filter(Boolean).join(" · ")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
@@ -275,82 +277,71 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const carry = useCallback((egg: Egg, way: Way) => { setPicked(""); setCarried({ egg, way }); }, []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const depots = useContext(Depots);
-  const stores = view === "stores" ? byStore(rows, (spot, job) => !place || placeOf(job, spot) === place) : undefined;
-  const registered = stores ? list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => {
+  const stores = useMemo(() => byStore(rows, (spot, job) => !place || placeOf(job, spot) === place), [rows, place]);
+  const registered = list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => {
     const id = storeKey(pc.id, store.id);
     const known = pc.online && !store.lacks && checked.get(pc.id)?.has(store.id);
     return { id, pc, store, group: known ? stores.get(id) ?? [] : undefined };
-  })) : [];
-  const visible = stores ? registered.flatMap(({ group }) => group ?? []) : rows;
+  }));
+  // Outside of the view by store the copies are there twice: on the shelf of their card and in their store below. They count once.
+  const visible = view === "stores" ? registered.flatMap(({ group }) => group ?? []) : rows, below = view === "stores" ? [] : registered.filter(({ store }) => isCopy(store)).flatMap(({ group }) => group ?? []);
   // Only the rows that currently have a fold button, preserving hidden rows.
-  const longRows = view === "files" ? [] : visible.filter(({ eggs }) => eggs.length > line).map(({ id }) => id);
+  const longRows = [...(view === "files" ? [] : visible).filter(({ eggs }) => eggs.length > (view === "stores" ? storeLine : regularLine)), ...below.filter(({ eggs }) => eggs.length > storeLine)].map(({ id }) => id);
+  const boxes = [...(view === "pcs" ? list.map((pc) => `files ${pc.id}`) : []), ...registered.filter(({ store, group }) => group?.length && (view === "stores" || isCopy(store))).map(({ id }) => `store ${id}`)];
+  const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
   const foldAll = (close: boolean) => {
-    if (!longRows.some((id) => folded.includes(id) !== close)) return;
-    setPicked("");
+    fold(boxes, !close);
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
-  const listed = (stores ? visible.flatMap((row) => row.eggs) : results).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
-  const looksLike = new Set(visible.flatMap(({ eggs }) => eggs.flatMap((egg) => egg.shapes))), seen = SHAPES.filter(([shape]) => looksLike.has(shape)); // what the colours mean, only of those that are there
-  // Copying all files still uses the entire backup card, regardless of the active filters.
+  const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const live = new Map(jobs.map((job) => [job.id, job]));
-  const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
   const detail = (one: Egg) => (
-    <Stage key={one.id} egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} names={names.get(one.job.id) ?? []}
+    <Stage key={one.id} egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} onCarry={carry}
       onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
   );
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
-  const timeline = (group: TimelineRow[], pc?: string) => (
+  const timeline = (group: TimelineRow[], pc?: string, line = regularLine) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
       <Row key={id} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
         picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(id)} onOpen={turn} onPick={pick} onGone={again} onCarry={carry} />
     ))}</ul>
   );
-  // Only from store to store, on the same PC.
-  const wall = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
-  const eggOf = (id: string) => visible.flatMap((row) => row.eggs).find((egg) => egg.id === id);
+  // Only to a copy store, on the same PC.
+  const ghost = useRef<HTMLDivElement>(null);
+  const eggOf = (id: string) => [...visible, ...below].flatMap((row) => row.eggs).find((egg) => egg.id === id);
   const refuses = (egg: Egg, id: string) => {
-    const to = registered.find((one) => one.id === id), [spot] = egg.spots;
-    return !to || to.store.id === spot.file.depot ? "지금 있는 저장소" : !isCopy(to.store) ? "백업 저장소에는 놓을 수 없음" : to.pc.id !== spot.pc ? "다른 PC의 저장소에는 놓을 수 없음" : to.group ? "" : "조회 불가";
+    const to = registered.find((one) => one.id === id);
+    if (!to || !isCopy(to.store)) return "복사 저장소에만 놓을 수 있음";
+    if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
+    return to.pc.id !== egg.spots[0].pc ? "같은 PC의 복사 저장소에만 놓을 수 있음" : to.group ? "" : "조회 불가";
   };
-  const drag = useDrag(wall, ghost, view === "stores" && may("edit"), (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store) => {
+  const drags = may("edit") && registered.some(({ store }) => isCopy(store));
+  const drag = useDrag(frame, ghost, drags, (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store) => {
     const egg = eggOf(id);
     if (egg && !refuses(egg, store)) { setPicked(""); setCarried({ egg, way: "", to: registered.find((one) => one.id === store)!.store.id }); }
   });
   const dragged = drag ? eggOf(drag.id) : undefined, takers = dragged ? registered.filter(({ id }) => !refuses(dragged, id)) : [];
   const dropOf = (id: string) => (!dragged || !drag ? undefined : refuses(dragged, id) ? "no" : drag.over === id ? "over" : "yes");
-  const storeView = () => <div className={styles.stack} ref={wall}>
-    {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} · 조회 불가</p>)}
-    {[false, true].map((copy) => {
-      const group = registered.filter(({ store }) => isCopy(store) === copy), sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
-      return <section key={String(copy)} className={styles.stores}>
-        <h3><Sign of={copy ? "copy" : "disk"} />{copy ? "복사 저장소" : "백업 저장소"}{group.length > 0 && <small>{`${n(group.length)}곳 · 백업 파일 ${n(sum)}개`}</small>}</h3>
-        {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
-        {group.map(({ id, pc, store, group: cards }) => {
-          const eggs = cards?.flatMap((row) => row.eggs) ?? [], { room } = store;
-          return <section key={id} className={styles.store} data-store={id} data-drop={dropOf(id)} aria-label={[store.title, several && pc.name].filter(Boolean).join(" · ")}>
-            <header>
-              <Mark drive={store.drive} size={24} />
-              <div><h4>{store.title}{several && <i><Sign of="pc" />{pc.name || "이 PC"}</i>}</h4>{(!store.drive || kindOf(store) !== store.title) && <p title={whereIs(store)}>{store.drive ? kindOf(store) : whereIs(store)}</p>}</div>
-              <dl>
-                <div><dt>백업 파일</dt><dd>{cards ? `${n(eggs.length)}개` : "조회 불가"}</dd></div>
-                <div><dt>용량</dt><dd>{cards ? bytes(sumOf(eggs)) : NONE}</dd></div>
-                <div><dt>남은 용량</dt><dd>{room?.total ? bytes(room.free!) : NONE}</dd></div>
-              </dl>
-            </header>
-            {cards?.length ? timeline(cards, "") : <div className={styles.bare} aria-hidden="true"><div className={styles.board} /></div>}
-          </section>;
-        })}
-      </section>;
-    })}
-    {dragged && drag && createPortal(<>
-      <div ref={ghost} className={styles.ghost}><OneEgg egg={dragged} wide={52} big />{drag.over && refuses(dragged, drag.over) && <span>{refuses(dragged, drag.over)}</span>}</div>
-      <div className={styles.dock} data-dock="yes"><b>복사 저장소</b>{takers.length ? takers.map(({ id, store }) => <span key={id} data-store={id} data-drop={drag.over === id ? "over" : "yes"}><Mark drive={store.drive} size={18} />{store.title}</span>) : <small>놓을 수 있는 저장소 없음</small>}</div>
-    </>, document.body)}
-  </div>;
+  // The stores with what lies in them. Those for copies are at the bottom of every view.
+  const storeGroup = (copy: boolean) => {
+    const group = registered.filter(({ store }) => isCopy(store) === copy), title = copy ? "복사 저장소" : "백업 저장소";
+    if (copy && !group.length) return null;
+    const sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
+    const filled = group.filter(({ group: cards }) => cards?.length).map(({ id }) => `store ${id}`), open = filled.some((id) => isOpen(id));
+    return <section className={styles.stores} aria-label={title}>
+      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳 · 백업 파일 ${n(sum)}개`}</small>}{copy && drags && <em className={styles.hint}>알 끌기: 복사, 이동</em>}{group.length > 0 && <Arrow open={open} name={title} off={!filled.length} onTurn={() => fold(filled, !open)} />}</h3>
+      {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
+      {group.map(({ id, pc, store, group: cards }) => {
+        const eggs = cards?.flatMap((row) => row.eggs) ?? [];
+        return <Store key={id} id={id} pc={pc} store={store} several={several} files={cards && eggs.length} size={sumOf(eggs)} drop={dropOf(id)}
+          open={eggs.length > 0 && isOpen(`store ${id}`)} onTurn={() => fold([`store ${id}`], !isOpen(`store ${id}`))}>{timeline(cards ?? [], "", storeLine)}</Store>;
+      })}
+    </section>;
+  };
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
-    <section ref={frame} className={styles.files} aria-label={label} aria-busy={!loaded}>
+    <section ref={frame} className={styles.files} data-drags={drags || undefined} aria-label={label} aria-busy={!loaded}>
       <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
         {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setPicked(""); setView(id); }}><Sign of={sign} />{title}</button>)}
       </div>
@@ -387,19 +378,25 @@ export default function Files({ management, tools, summary, filtering, filterPan
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {view !== "stores" && loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
-      {seen.length > 0 && <div className={styles.legend}>
-        <ul aria-label="알 색">{seen.map(([shape, name]) => <li key={shape}><Tiny of={shape} />{name}</li>)}</ul>
-        {view === "stores" && may("edit") && registered.some(({ store }) => isCopy(store)) && <p className={styles.hint}><Sign of="copy" />알 끌기: 복사, 이동</p>}
-      </div>}
-      {view === "stores" ? storeView() : view === "files" ? (
-        <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
-      ) : byPc ? list.map((pc) => {
-        const group = byPc.get(pc.id);
-        return group && <section className={styles.group} key={pc.id}>
-          <h3><Sign of="pc" />{pc.name || "이 PC"}</h3>
-          {timeline(group)}
-        </section>;
-      }) : rows.length > 0 && timeline(rows)}
+      {view === "stores" ? <div className={styles.stack}>
+        {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} · 조회 불가</p>)}
+        {storeGroup(false)}
+        {storeGroup(true)}
+      </div> : <>
+        {view === "files" ? <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
+          : byPc ? list.map((pc) => {
+            const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
+            return group && <section className={styles.group} key={pc.id}>
+              <h3><Sign of="pc" />{pc.name || "이 PC"}<Arrow open={open} name={pc.name || "이 PC"} onTurn={() => fold([id], !open)} /></h3>
+              <Fold open={open} lazy>{timeline(group)}</Fold>
+            </section>;
+          }) : rows.length > 0 && timeline(rows)}
+        {loaded && <div className={styles.below}>{storeGroup(true)}</div>}
+      </>}
+      {dragged && drag && createPortal(<>
+        <div ref={ghost} className={styles.ghost}><OneEgg egg={dragged} wide={52} big />{drag.over && refuses(dragged, drag.over) && <span>{refuses(dragged, drag.over)}</span>}</div>
+        <div className={styles.dock} data-dock="yes"><b>복사 저장소</b>{takers.length ? takers.map(({ id, store }) => <span key={id} data-store={id} data-drop={drag.over === id ? "over" : "yes"}><Mark drive={store.drive} size={18} />{store.title}</span>) : <small>놓을 수 있는 저장소 없음</small>}</div>
+      </>, document.body)}
       {carried && <Carry {...carried} live={live.get(carried.egg.job.id)} pc={pcOf?.(carried.egg.job)} onDone={again} onClose={() => setCarried(null)} />}
     </section>
   );

@@ -2,6 +2,7 @@ import path from "node:path";
 import { actor } from "./actor";
 import { changePlace, changeStore, notCopying, putPlace, startOver } from "./copies";
 import { asJob, freeSub, inside, titled, type Use, usesOf } from "./depot-place";
+import { openFolder } from "./folder";
 import { roomIn } from "./drive-folder";
 import { connection } from "./google";
 import { folderFor, placesOf } from "./places";
@@ -20,6 +21,12 @@ const find = (d: Data, id: string) => {
   if (!depot) throw new Error("없는 공용 저장소");
   return depot;
 };
+// Shows the folder of a store in a window on this PC. Only what is saved here can be opened, never an address that someone sends.
+export async function openDepot(id: string) {
+  const { dest, drive } = find(await read(), id);
+  if (drive) throw new Error("폴더가 아니라 클라우드");
+  return openFolder(dest, "save");
+}
 const placeAt = (job: Job, id: string) => placesOf(job).find((p) => p.id === id);
 const filesOf = (job: Job) => !!onlyFiles(job);
 const whereOf = ({ dest, drive }: Pick<Depot, "dest" | "drive">) => (drive ? [drive.s3?.kind ?? "google", drive.s3?.region, drive.folder].join(" ") : dest);

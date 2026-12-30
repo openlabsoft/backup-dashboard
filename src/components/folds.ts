@@ -15,6 +15,16 @@ export function useFold(id: string, first: boolean, must = false): [boolean, (op
   }];
 }
 
+// The same for many boxes at once.
+export function useFolds(): [(id: string) => boolean, (ids: string[], open: boolean) => void] {
+  const [now, setNow] = useState(read);
+  return [(id) => now[id] ?? true, (ids, open) => {
+    const mine = Object.fromEntries(ids.map((id) => [id, open])), rest = Object.entries(read()).filter(([id]) => !(id in mine));
+    setNow((all) => ({ ...all, ...mine }));
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...rest, ...Object.entries(mine)].slice(-MOST)))); } catch { /* until the page closes */ }
+  }];
+}
+
 // Something in folded boxes has to be seen: all that are around it open. It is not remembered, for nobody asked for it.
 export const unfold = (at: Element) => { at.dispatchEvent(new CustomEvent(SHOW, { bubbles: true })); };
 export function useUnfold(box: RefObject<HTMLElement | null>, onShow: () => void) {
