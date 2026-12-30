@@ -3,7 +3,6 @@ import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
 import styles from "./Carry.module.css";
-import { Going } from "./Copies";
 import { Depots, isCopy } from "./depots";
 import { Tiny } from "./Egg";
 import type { Egg, Spot } from "./files-of";
@@ -24,64 +23,65 @@ export const stays = (spot: Spot, gone: boolean) => (!gone ? "" : spot.file.no ?
 // What keeps the whole backup from it.
 export const holds = (egg: Egg, job: JobView) => (egg.sync ? "동기화 백업은 복사와 이동 불가" : !may("edit") ? "권한 없음" : job.status === "running" || job.status === "queued" ? "백업 중. 끝난 뒤 가능" : "");
 
-const HOW: [Way, string, string][] = [["copy", "복사", "원본 유지"], ["move", "이동", "원본 삭제"]];
-
-export default function Carry({ egg, live, pc, way: first, to: put, onDone, onClose }: { egg: Egg; live?: JobView; pc?: string; way: Way | ""; to?: string; onDone: () => void; onClose: () => void }) {
+// `way`: what was pressed; without it an egg was put on a store, and both can be done from here.
+export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: { egg: Egg; live?: JobView; pc?: string; way: Way | ""; to?: string; onDone: () => void; onClose: () => void }) {
   const job = live ?? egg.job, depots = useContext(Depots)[job.pc ?? ""] ?? [];
-  const [way, setWay] = useState(first), [said, setSaid] = useState<{ text: string; good: boolean } | null>(null), [began, setBegan] = useState<string | null>(null); // the end of the one before it, while this one goes
+  const [goes, setGoes] = useState<Way>("copy"), [said, setSaid] = useState(""), [began, setBegan] = useState<string | null>(null); // the end of the one before it, while this one goes
   const [picked, setPicked] = useState(put ?? ""), [place, setPlace] = useState("");
-  const here = new Set(egg.spots.map((s) => s.file.depot).filter(Boolean)), alone = egg.spots.length === 1;
+  const here = new Set(egg.spots.map((s) => s.file.depot).filter(Boolean)), moves = way === "move";
   // The stores for all, then those of this backup alone.
   const stores = [
     ...depots.filter(isCopy).map((d) => ({ id: d.id, title: d.title, where: d.dest, body: { depot: d.id }, off: here.has(d.id) ? "이미 있음" : d.lacks, fresh: !job.stores?.some((s) => s.depot?.id === d.id) })),
     ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, title: s.name || `복사 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: egg.spots.some((one) => one.id.startsWith(`store ${s.id} `)) ? "이미 있음" : "", fresh: false }])),
   ];
   const free = stores.filter((s) => !s.off), store = stores.find((s) => s.id === picked && !s.off) ?? (free.length === 1 ? free[0] : undefined);
-  const takes = (s: Spot) => stays(s, way === "move") || (way === "move" && !may("delete") ? "권한 없음" : "");
-  const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = sources.filter((s) => !takes(s));
-  const from = able.find((s) => s.id === place) ?? able[0];
+  const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = may("delete") ? sources.filter((s) => !stays(s, true)) : []; // able: what can go from where it is
+  const from = (one: Way) => (one === "copy" ? sources[0] : able.find((s) => s.id === place) ?? able[0]);
+  const no = (one: Way) => holds(egg, job) || (from(one) ? "" : may("delete") ? stays(sources[0], true) : "권한 없음");
   const ended = job.copying?.ended, over = began !== null && ended && ended.at !== began ? ended : undefined, under = began !== null && !over;
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => { if (over) done.current(); }, [over]);
-  const no = holds(egg, job) || (way && !from ? takes(sources[0]) : "");
-  const go = async () => {
-    if (!way || !store || !from || no) return;
-    setSaid(null);
+  const go = async (one: Way) => {
+    const spot = from(one);
+    if (!store || !spot || no(one)) return;
+    setSaid("");
+    setGoes(one);
     setBegan(ended?.at ?? "");
     try {
-      const body = { id: job.id, from: from.id, name: from.file.name, ...store.body };
-      await (way === "move" ? ask(at(job.pc, "/api/disks/move"), "POST", body) : ask(`/api/jobs/${job.id}/copies/one`, "POST", body));
+      const body = { id: job.id, from: spot.id, name: spot.file.name, ...store.body };
+      await (one === "move" ? ask(at(job.pc, "/api/disks/move"), "POST", body) : ask(`/api/jobs/${job.id}/copies/one`, "POST", body));
     } catch (e) {
       setBegan(null);
-      setSaid({ text: (e as Error).message, good: false });
+      setSaid((e as Error).message);
     }
   };
-  const label = under ? (way === "move" ? "이동 중" : "복사 중") : way === "move" ? "이동" : "복사";
+  const stop = () => { ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSaid(e.message)); };
+  const now = under && job.copying && !job.copying.ended ? job.copying : undefined, share = now?.share ?? 0, locked = under || !!over?.good;
+  const text = said || (under ? (now?.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? (way ? no(way) : ""));
+  const button = (one: Way) => <button type="button" className={one === (way || "copy") ? base.primary : undefined} disabled={!store || !!no(one) || locked} title={no(one) || undefined} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
   return (
-    <Popup kept title={way === "move" ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign="copy" onClose={onClose}>
+    <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>
         <div className={styles.which}><Tiny of={egg.shapes[0]} /><b title={egg.name}>{egg.name}</b><small>{[nameOf(job), pc, egg.at && time(egg.at), typeof egg.size === "number" && bytes(egg.size)].filter(Boolean).join(" · ")}</small></div>
-        <fieldset className={styles.ways} disabled={under || !!over?.good}>
-          {HOW.map(([id, name, about]) => <label key={id}><input type="radio" name="way" checked={way === id} onChange={() => { setWay(id); setSaid(null); }} /><span><b>{name}</b>{about}</span></label>)}
-        </fieldset>
-        <fieldset disabled={under || !!over?.good}>
+        <fieldset disabled={locked}>
           <legend>복사 저장소</legend>
           <div className={styles.list}>
-            {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" disabled={!!s.off} checked={store?.id === s.id} onChange={() => { setPicked(s.id); setSaid(null); }} /><Mark size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
+            {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" disabled={!!s.off} checked={store?.id === s.id} onChange={() => { setPicked(s.id); setSaid(""); }} /><Mark size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
             {!stores.length && <p>등록된 복사 저장소 없음</p>}
           </div>
         </fieldset>
-        {!alone && way === "move" && <fieldset disabled={under || !!over?.good}>
+        {moves && able.length > 1 && <fieldset disabled={locked}>
           <legend>옮길 원본</legend>
           <div className={styles.list}>
-            {sources.map((s) => <label key={s.id} data-off={!!takes(s) || undefined}><input type="radio" name="from" disabled={!!takes(s)} checked={from?.id === s.id} onChange={() => setPlace(s.id)} /><Mark drive={s.drive} size={18} /><b>{s.name}</b><span>{s.copy ? "복사본" : "\u00a0"}</span><em>{takes(s) || "\u00a0"}</em></label>)}
+            {able.map((s) => <label key={s.id}><input type="radio" name="from" checked={from("move")?.id === s.id} onChange={() => setPlace(s.id)} /><Mark drive={s.drive} size={18} /><b>{s.name}</b><span>{s.copy ? "복사본" : "\u00a0"}</span></label>)}
           </div>
         </fieldset>}
-        {under || over ? <Going job={job} kind="copy" said={said} /> : <p className={styles.said} role="status">{said?.text ?? (no || "\u00a0")}</p>}
-        <footer>
-          <button type="button" onClick={onClose}>{over || under ? "닫기" : "취소"}</button>
-          <button type="button" className={base.primary} disabled={!way || !store || !from || !!no || under || !!over?.good} onClick={() => void go()}><Sign of={way === "move" ? "open" : "copy"} /><Steady of={["복사", "이동", "복사 중", "이동 중"]} now={label} /></button>
+        <footer data-both={!way || undefined}>
+          <p role="status" data-good={(!said && (under || over?.good)) || undefined}>{text || "\u00a0"}<i data-on={under || undefined}><u style={{ width: `${share * 100}%` }} /></i></p>
+          <button type="button" onClick={under ? stop : onClose}><Steady of={["취소", "닫기"]} now={over ? "닫기" : "취소"} /></button>
+          {!way && button("move")}
+          {button(way || "copy")}
         </footer>
       </div>
     </Popup>
