@@ -33,15 +33,15 @@ export const TREND = { days: 30, least: 3 }; // how far back the change of the f
 export type SpotView = { id: string; name: string; cloud?: { s3?: Pick<S3, "kind"> }; about?: string; total: number | null; free: number | null; days: number | null }; // a disk, or an account in a cloud. days: until it is full
 export type PlaceView = { id: string; spot: string; at: string; bytes: number | null; count: number; short: 0 | 1 | 2; more: number; problem?: string; store?: string }; // store: the name of the copy store, for what was copied there; bytes: null until all of it was looked at
 export type CardView = { id: string; name: string; type: JobType; keep: number; sync: boolean; trashed: boolean; places: PlaceView[] };
-export type FileView = { job: string; name: string; at: string; places: { id: string; bytes: number | null }[]; last: boolean }; // last: the newest one at some place, which stays
+type FileView = { job: string; name: string; at: string; places: { id: string; bytes: number | null }[]; last: boolean }; // last: the newest one at some place, which stays
 export type OtherView = { what: "temp" | "drill"; job: string; spot: string; at: string; bytes: number | null; short: 0 | 1 | 2; more: number };
 // One backup file or folder at one place. state: ok when it is as the log says; other: something in it is not as the backup left it; unknown: that cannot be told; looks: it is being looked at. None for a folder that is kept equal.
 // others: at how many other places the same backup is. no: why it cannot be deleted here.
 export type KeptView = { depot?: string; spot: string; job: string; place: string; name: string; at?: string; bytes: number | null; state?: State; last: boolean; others: number; drill?: "ok" | "failed" | "skipped"; no?: string };
 type State = "ok" | "other" | "unknown" | "looks";
-export type DisksView = { checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: FileView[]; others: OtherView[] };
-export type Row = { job: string; name: string; place?: string; bytes: number; state: "waits" | "ok" | "not" | "gone" | "failed"; why?: string };
-export type TaskView = { id: string; kind: "check" | "clean"; over: boolean; rows: Row[] };
+export type DisksView = { checkedDepots?: string[]; kept?: KeptView[]; spots: SpotView[]; cards: CardView[]; files: never[]; others: OtherView[] }; // files: nothing any more, but a page of an older version on another PC still goes through it
+export type Row = { job: string; name: string; place?: string; bytes: number; state: "waits" | "gone" | "failed"; why?: string };
+export type TaskView = { id: string; over: boolean; rows: Row[] };
 
 // ---- What is there ----
 
@@ -203,7 +203,7 @@ export async function view(open = false): Promise<DisksView> {
     return id;
   };
   const views = new Map((await list()).map((j) => [j.id, j]));
-  const cards: CardView[] = [], files: FileView[] = [], others: OtherView[] = [], kept: KeptView[] = [];
+  const cards: CardView[] = [], others: OtherView[] = [], kept: KeptView[] = [];
   const all = [...jobs.map((job) => ({ job, trashed: false })), ...trash.map(({ job }) => ({ job, trashed: true }))].filter(({ job }) => !job.draft);
   await Promise.all(all.map(async ({ job, trashed }) => {
     let historyKnown = true;
@@ -251,7 +251,6 @@ export async function view(open = false): Promise<DisksView> {
       }
     }
     cards.push({ id: job.id, name: job.name, type: job.type, keep: job.keep, sync: job.method === "sync", trashed, places: at });
-    if (!trashed) files.push(...filesOf(job, log, found));
     if (trashed) return;
     // Only the folders this program makes for itself there. What else is in the folder that was chosen is not looked at.
     const own: [OtherView["what"], string][] = [...(needsTemp(job) ? [["temp", path.join(tempOf(job), `backup-dashboard-${job.id}`)] as [OtherView["what"], string]] : []), ...(job.drill ? [["drill", path.join(job.drill.dir || drillHome, `restore-drill-${job.id}`)] as [OtherView["what"], string]] : [])];
@@ -263,7 +262,7 @@ export async function view(open = false): Promise<DisksView> {
   const past = await remember(every);
   for (const spot of every) spot.days = untilFull(past[spot.id], spot.free);
   kept.sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1));
-  return { checkedDepots: [...checked], kept, spots: every, cards, files, others };
+  return { checkedDepots: [...checked], kept, spots: every, cards, files: [], others };
 }
 
 // At which other places the same backup is as well.
@@ -426,44 +425,18 @@ async function look(id: string, name: string, strict = true): Promise<{ entry: L
 
 // One at a time. It goes on by itself, and the page asks how far it is: a big folder takes longer than an answer may.
 let task: TaskView | undefined;
-const KEEP = FIXED.reading / 24; // a check is good for an hour
-let checkedAt = 0;
 export const taskView = (id: string) => { if (task?.id !== id) throw new Error("없는 작업"); return task; };
 
-function begin(kind: TaskView["kind"], rows: Row[], work: (row: Row) => Promise<void>) {
-  if (task && !task.over) throw new Error("다른 청소 진행 중. 끝난 뒤 가능");
-  const now: TaskView = { id: short(`${Date.now()} ${Math.random()}`), kind, over: false, rows };
+function begin(rows: Row[], work: (row: Row) => Promise<void>) {
+  if (task && !task.over) throw new Error("다른 백업 파일 삭제 중. 끝난 뒤 가능");
+  const now: TaskView = { id: short(`${Date.now()} ${Math.random()}`), over: false, rows };
   task = now;
   void (async () => {
-    for (const row of rows) await work(row).catch((e) => { row.state = kind === "check" ? "not" : "failed"; row.why = (e as Error).message; });
+    for (const row of rows) await work(row).catch((e) => { row.state = "failed"; row.why = (e as Error).message; });
     now.over = true;
-    checkedAt = Date.now();
     seen.clear();
   })();
   return now;
-}
-
-export function check(files: { job: string; name: string }[]) {
-  const wanted = files.filter((f, i) => files.findIndex((o) => o.job === f.job && o.name === f.name) === i);
-  if (!wanted.length) throw new Error("삭제할 백업 파일 선택 필요");
-  return begin("check", wanted.map(({ job, name }) => ({ job, name, bytes: 0, state: "waits" })), async (row) => {
-    row.bytes = (await look(row.job, row.name)).bytes;
-    row.state = "ok";
-  });
-}
-
-// Only what that check found to be all right, and only when it still is.
-export function clean(id: string) {
-  const before = taskView(id);
-  if (before.kind !== "check" || !before.over || Date.now() - checkedAt > KEEP) throw new Error("다시 확인 필요");
-  const rows = before.rows.filter((r) => r.state === "ok").map((r): Row => ({ ...r, state: "waits" }));
-  if (!rows.length) throw new Error("삭제할 백업 파일 선택 필요");
-  return begin("clean", rows, async (row) => {
-    const { entry, bytes } = await look(row.job, row.name);
-    await removeFile(row.job, entry, row.name);
-    row.bytes = bytes;
-    row.state = "gone";
-  });
 }
 
 // A retention preview never uses the display cache. The copy stores have one of their own, see below. Account for every stored
@@ -540,7 +513,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
   const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed);
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
   const stopped = new Set<Card>();
-  return begin("clean", targets.map((t): Row => ({ ...t, bytes: 0, state: "waits" })), async (row) => {
+  return begin(targets.map((t): Row => ({ ...t, bytes: 0, state: "waits" })), async (row) => {
     const { place } = row, card = cards.find((c) => c.id === row.job && c.files.some((f) => f.name === row.name && f.place === place))!;
     if (stopped.has(card)) throw new Error("앞선 삭제 실패로 정리 중단");
     try {
@@ -567,7 +540,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
 // Deletes one backup at one place, or with `every` at all of its places. The newest one only goes where the same is somewhere else, and is all right there.
 export async function drop(id: string, place: string, name: string, every: boolean) {
   if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
-  return begin("clean", [{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
+  return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
     row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, every));
     row.state = "gone";
   });

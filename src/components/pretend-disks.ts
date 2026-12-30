@@ -21,7 +21,7 @@ export function disksView(pc: Pc): DisksView {
       const kept = keptOf(j), room = j.rooms?.[FIRST_PLACE], lost = isLost(j);
       return { id: j.id, name: j.name, type: j.type, keep: j.keep, sync: false, trashed: false, places: [{ id: FIRST_PLACE, spot: diskOf(j), at: j.drive ? j.drive.folder : j.dest, bytes: sumOf(kept), count: kept.length, short: room?.short ?? 0, more: room?.more ?? 0, ...(lost && { problem: `${cloudName(j.drive)} 연결 안 됨` }) }, ...copiesOf(j).filter(({ files }) => files.length).map(({ store, place, files }) => ({ id: place, spot: COPIES, at: `${store.dest}\\${j.depot!.sub}`, bytes: sumOf(files), count: files.length, short: 0 as const, more: 0, store: store.title }))] };
     }),
-    files: jobs.filter((j) => !isLost(j)).flatMap((j) => keptOf(j).map((e, i) => ({ job: j.id, name: fileOf(e.message)!, at: e.at, places: [{ id: FIRST_PLACE, bytes: e.size ?? 0 }], last: !i }))),
+    files: [],
     others: jobs.filter(needsTemp).map((j) => ({ what: "temp" as const, job: j.id, spot: MAKES, at: j.tempDir!, bytes: 0, short: j.rooms?.temp?.short ?? 0, more: j.rooms?.temp?.more ?? 0 })),
   };
 }
@@ -55,13 +55,13 @@ let made = 0;
 export function stopTasks() { for (const { timer } of tasks.values()) clearInterval(timer); tasks.clear(); }
 
 const gone = (row: Row) => { row.bytes = look(row); if (row.place?.startsWith(STORE_PLACE)) removeCopy(now.jobs.find((j) => j.id === row.job)!, row.place, row.name); else removeFile(row.job, row.name); row.state = "gone"; };
-function begin(pc: string, kind: TaskView["kind"], rows: Row[], work: (row: Row) => void) {
+function begin(pc: string, rows: Row[], work: (row: Row) => void) {
   if (!rows.length) throw new Error("삭제할 백업 파일 선택 필요");
-  if (tasks.get(pc)?.task.over === false) throw new Error("다른 청소 진행 중. 끝난 뒤 가능");
-  const task: TaskView = { id: `virtual-task-${++made}`, kind, over: false, rows }, mine: { task: TaskView; timer?: ReturnType<typeof setInterval> } = { task };
+  if (tasks.get(pc)?.task.over === false) throw new Error("다른 백업 파일 삭제 중. 끝난 뒤 가능");
+  const task: TaskView = { id: `virtual-task-${++made}`, over: false, rows }, mine: { task: TaskView; timer?: ReturnType<typeof setInterval> } = { task };
   mine.timer = setInterval(() => {
     const row = rows.find((r) => r.state === "waits");
-    if (row) try { work(row); } catch (e) { row.state = kind === "check" ? "not" : "failed"; row.why = (e as Error).message; }
+    if (row) try { work(row); } catch (e) { row.state = "failed"; row.why = (e as Error).message; }
     if (rows.some((r) => r.state === "waits")) return;
     task.over = true;
     clearInterval(mine.timer);
@@ -87,19 +87,13 @@ function preview(pc: Pc, n: number, copies: boolean): Preview {
 export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   if (/^\/api\/disks(\?|$)/.test(url)) return disksView(pc);
   const known = (id: string) => { const it = tasks.get(pc.id)?.task; if (!it || it.id !== id) throw new Error("없는 작업"); return it; };
-  if (url === "/api/disks/check") return begin(pc.id, "check", ((body as { files?: { job: string; name: string }[] }).files ?? []).map(({ job, name }) => ({ job, name, bytes: 0, state: "waits" })), (row) => { row.bytes = look(row); row.state = "ok"; });
-  if (url === "/api/disks/clean") {
-    const { rows, kind, over } = known((body as { id: string }).id);
-    if (kind !== "check" || !over) throw new Error("다시 확인 필요");
-    return begin(pc.id, "clean", rows.filter((r) => r.state === "ok").map((r) => ({ ...r, state: "waits" })), gone);
-  }
-  if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, "clean", [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
+  if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
   if (url === "/api/disks/retention/preview") { const { n, where } = body as { n: number; where?: string }; return preview(pc, n, where === "copies"); }
   if (url === "/api/disks/retention/apply") {
     const plan = plans.get(pc.id);
     plans.delete(pc.id);
     if (!plan || plan.token !== (body as { token: string }).token) throw new Error("백업이나 선택 범위가 변경됨. 다시 미리보기 필요");
-    return begin(pc.id, "clean", plan.cards.flatMap(({ id: job, remove }) => remove.map(({ name, place }) => ({ job, name, ...(place && { place }), bytes: 0, state: "waits" as const }))), gone);
+    return begin(pc.id, plan.cards.flatMap(({ id: job, remove }) => remove.map(({ name, place }) => ({ job, name, ...(place && { place }), bytes: 0, state: "waits" as const }))), gone);
   }
   const id = /^\/api\/disks\/task\/([\w-]+)$/.exec(url)?.[1];
   return id && structuredClone(known(id));

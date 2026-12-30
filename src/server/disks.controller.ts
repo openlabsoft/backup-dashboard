@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query } from "@nestjs/common";
-import { check, clean, drop, retention, taskView, view } from "../lib/disks";
+import { drop, retention, taskView, view } from "../lib/disks";
 import { read } from "../lib/store";
 
 const HOUR = 60 * 60 * 1000;
@@ -20,21 +20,6 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   @Get()
   async look(@Query("open") open?: string) {
     return view(open === "yes");
-  }
-
-  // Looks whether these can be deleted, and what that gives. Nothing is changed.
-  @Post("check")
-  @HttpCode(200)
-  check(@Body() body: Record<string, unknown> = {}) {
-    const files = Array.isArray(body.files) ? body.files as Record<string, unknown>[] : [];
-    return check(files.flatMap((f) => (typeof f?.job === "string" && typeof f.name === "string" ? [{ job: f.job, name: f.name }] : [])));
-  }
-
-  // Deletes what a check found to be all right.
-  @Post("clean")
-  @HttpCode(200)
-  clean(@Body() body: Record<string, unknown> = {}) {
-    return clean(String(body.id ?? ""));
   }
 
   // Deletes one backup file, at one place or at all.

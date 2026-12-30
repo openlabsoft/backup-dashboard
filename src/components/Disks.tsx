@@ -1,11 +1,10 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import type { CardView, DisksView, FileView, KeptView, PlaceView, SpotView } from "@/lib/disks";
+import { memo, useCallback, useEffect, useState } from "react";
+import type { CardView, DisksView, KeptView, PlaceView, SpotView } from "@/lib/disks";
 import { FIXED } from "@/lib/fixed";
 import type { JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
 import Arrow from "./Arrow";
-import Clean, { type Item, Rule } from "./DisksClean";
 import DisksDrop from "./DisksDrop";
 import { bytes, time } from "./format";
 import Fold from "./Fold";
@@ -50,7 +49,6 @@ function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<stri
 
 // Not among the signs that all share.
 const DiskSign = () => <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 5h13l2.500 9v4a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18v-4z" /><path d="M3 14h18M16.500 17h1" /></svg>;
-const Pill = ({ low }: { low: Low }) => <b className={styles.pill} data-low={low || undefined}>{LOW[low] || NONE}</b>;
 // Of those that can be known now. more: there are others.
 const knownOf = (places: PlaceView[]) => { const seen = places.filter((p) => !p.problem || p.bytes); return { bytes: seen.length || !places.length ? sumOf(seen) : null, more: seen.length < places.length }; };
 const sumOf = (all: { bytes: number | null }[]) => (all.some((one) => one.bytes === null) ? null : all.reduce((n, one) => n + one.bytes!, 0));
@@ -80,7 +78,7 @@ type Opened = [string[], (keys: string[]) => void]; // the backups of which ever
 const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOpen], onDone, onShow }: { view: DisksView; spot: SpotView; jobs: JobView[]; on: string; pc?: string; opened: Opened; onDone: () => void; onShow: (job: JobView) => void }) {
   const uses = usesOf(view, spot), others = othersOf(view, spot);
   const ours = sumOf([...uses.map((u) => u.place), ...others]);
-  const { total, free } = spot, { low } = lowOf(view, spot);
+  const { total, free } = spot, { low, more } = lowOf(view, spot);
   const rest = total !== null && free !== null && ours !== null ? Math.max(0, total - free - ours) : null;
   const part = (n: number | null) => ({ width: `${total && n ? Math.min(100, Math.max(0.6, (n / total) * 100)) : 0}%` });
   const [drop, setDrop] = useState<KeptView | null>(null);
@@ -94,10 +92,10 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
   const nameAt = (id: string) => { const job = jobs.find((j) => j.id === id) ?? view.cards.find((c) => c.id === id); return job ? nameOf(job) : NONE; };
   return (
     <article className={styles.spot} data-low={low || undefined}>
+      {low > 0 && <p className={styles.low}><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4 2.8 20h18.4zM12 10v4.500M12 17.300v.1" /></svg><b>{LOW[low]}</b>{more > 0 && <span>{`약 ${bytes(more)} 더 필요`}</span>}</p>}
       <header>
         {spot.cloud ? <Mark drive={spot.cloud as never} size={19} /> : <DiskSign />}
         <h3 title={spot.name}>{spot.name}{spot.about && <small>{spot.about}</small>}{pc && <small>{pc}</small>}</h3>
-        <Pill low={low} />
         <span className={styles.days}>{spot.days === null ? NONE : spot.days > 365 ? "가득 차기까지 1년 넘게 남음" : `약 ${spot.days}일 뒤 가득 참`}</span>
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
@@ -137,28 +135,11 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
 export default function Disks({ list, jobs, pcOf, onShow, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; label: string }) {
   const opened = useState<string[]>([]);
   const [known, again] = useDisks(list, jobs, opened[0]);
-  const [open, setOpen] = useState<"old" | "pick" | null>(null);
   const several = !!pcOf;
   const seen = list.flatMap((pc) => { const view = known[pc.id]?.view; return view ? [{ pc, view }] : []; });
-  const low = seen.flatMap(({ pc, view }) => view.spots.map((spot) => ({ pc, spot, ...lowOf(view, spot) }))).filter((one) => one.low).sort((a, b) => b.low - a.low);
   const clouds = seen.flatMap(({ pc, view }) => view.spots.filter((s) => s.cloud).map((spot) => ({ pc, view, spot })));
-  const items: Item[] = useMemo(() => list.flatMap((pc) => { const view = known[pc.id]?.view; return view ? [{ pc, view }] : []; }).flatMap(({ pc, view }) => { const cards = new Map(view.cards.map((c) => [c.id, c])); return view.files.flatMap((file: FileView): Item[] => {
-    const card = cards.get(file.job);
-    return card ? [{ key: `${pc.id} ${file.job} ${file.name}`, pc: pc.id, pcName: several ? pc.name : "", online: pc.online, card, file, bytes: sumOf(file.places) }] : [];
-  }); }), [list, known, several]);
   return (
     <section className={styles.disks} aria-label={label}>
-      <div className={styles.top}>
-        <Rule />
-        <div className={styles.act}>
-          <button type="button" aria-haspopup="dialog" onClick={() => setOpen("pick")}><Sign of="lines" />백업 파일 목록</button>
-          {may("delete") && <button type="button" className={styles.first} aria-haspopup="dialog" onClick={() => setOpen("old")}><Sign of="remove" />백업 청소</button>}
-        </div>
-      </div>
-      <section className={styles.low} data-any={low.length > 0 || undefined} aria-label="용량이 얼마 안 남은 곳">
-        <h2>용량이 얼마 안 남은 곳<b>{low.length ? `${low.length}곳` : NONE}</b></h2>
-        <ul>{low.map(({ pc, spot, low: how, more }) => <li key={`${pc.id} ${spot.id}`}><b>{spot.name}</b>{several && <span>{pc.name}</span>}<Pill low={how} /><span>{spot.free === null ? NONE : `남은 용량 ${bytes(spot.free)}`}</span>{more > 0 && <strong>{`약 ${bytes(more)} 더 필요`}</strong>}</li>)}</ul>
-      </section>
       {list.map((pc) => {
         const { view, problem } = known[pc.id] ?? {};
         const disks = view?.spots.filter((s) => !s.cloud).sort((a, b) => Number(usesOf(view, b).length > 0) - Number(usesOf(view, a).length > 0)) ?? [];
@@ -178,7 +159,6 @@ export default function Disks({ list, jobs, pcOf, onShow, label }: { list: PcVie
         </section>
       )}
       <p className={styles.note}>{`디스크는 ${FIXED.disk / 1000}초, 클라우드는 ${FIXED.cloud / 60_000}분마다 다시 확인`}<br />{`파일 상태는 목록을 펼치면 확인하고, ${FIXED.original / 3_600_000}시간이 지나면 다시 확인`}<br />가득 차는 날은 최근 30일 동안 남은 용량이 줄어든 만큼으로 계산한 예상값. 하루 한 번 기록하고, 3일 치부터 표시</p>
-      {open && <Clean start={open} items={items} jobs={jobs} onDone={again} onClose={() => setOpen(null)} onShow={(job) => { setOpen(null); onShow(job); }} />}
     </section>
   );
 }

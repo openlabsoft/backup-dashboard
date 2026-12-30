@@ -3,9 +3,8 @@ import type { KeptView, SpotView, TaskView } from "@/lib/disks";
 import type { JobType } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
-import { Rule } from "./DisksClean";
 import { bytes, time } from "./format";
-import Icon from "./Icon";
+import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Popup from "./Popup";
 import Steady from "./Steady";
@@ -44,7 +43,7 @@ export default function DisksDrop({ file: first, spot, at: spots, type, card, on
   return (
     <Popup kept title="백업 파일 삭제 확인" sign="remove" danger onClose={onClose}>
       <div className={styles.ask}>
-        <Rule />
+        <p className={styles.rule}><Sign of="check" /><b>백업으로 만든 파일만 관리</b></p>
         <div className={styles.which} data-kind={type}><span className={styles.icon}><Icon type={type} /></span><span className={styles.name}><b>{file.name}</b><small>{[card, file.at && time(file.at), file.bytes !== null && bytes(file.bytes)].filter(Boolean).join(" · ")}</small></span></div>
         {file.last && <p className={styles.warn}><b>마지막 성공 백업</b>다른 곳에 같은 백업이 있어 이곳에서만 삭제 가능</p>}
         {spots && spots.length > 1 && <fieldset disabled={busy}><legend>삭제할 곳</legend>

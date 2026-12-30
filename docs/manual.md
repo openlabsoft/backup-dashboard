@@ -151,12 +151,11 @@
 - **Drill records:** success rate from passed and failed drills, number of drills by result, and a list by day. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
 - **How long drill records are kept:** no time limit. They stay when the backup is deleted
 - **Drills of other PCs:** records and **Drill now** on the managing PC. Both PCs need a version with this function
-- **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days
+- **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days. A disk that runs low says so across the top of its box, with how much more is needed
 - **Backup files on the disks:** their number for each disk and cloud account. Unfolded: name, date, size and state of every file, also of those in copy stores
 - **State of a file:** OK, last success, differs from what was backed up, not known, result of the restore drill. Checked when the list is unfolded, and again after 6 hours
 - **Deleting one file:** a button on every file. For a backup at several locations: **Only here** or **Everywhere**. Copies in copy stores stay either way. Cannot be undone. Needs the right to delete
 - **Files that cannot be deleted one by one:** backups that differ or cannot be checked, synced backups, files of backup cards in the trash. The last successful backup can be deleted at one location only while the same backup is in order at another
-- **Clean up backups:** deletes the oldest ones, or chosen ones, after a list of files and sizes was confirmed. Cannot be undone. Never deleted by the cleaning: files that this program did not make, backups that were changed since, the newest backup at each location
 - **Daily report:** one day on one sheet, yesterday at first, with a choice of the day a backup began. Successes, failures, runs, size, time and the least room left, compared with the day before
 - **To check, in the daily report:** failed backups with the reason, backups that cannot run now, PCs that are away, backups less than half as big as the one before, low room, failed restore drills
 - **Below that:** result of each backup card, by its last run of the day and without cancelled ones, room left, restore drills, what comes next. Room left and what comes next only for today and yesterday. **Copy as text** and **Print, PDF**
@@ -202,7 +201,7 @@
 - **Recent backups:** a button at the top, with the number of backup cards backed up in the last 30 days. All backup cards together: the days at the side, the backups of the chosen day beside them, cancelled ones folded into one line. With a choice of one card
 - **Developer mode:** **Dashboard settings > Developer**, for administrators only. A small window makes virtual PCs, backup cards, disks and restore drills for trying out the page. Nothing real is touched, and they are gone when the page is reloaded
 - **Make a situation:** 1, 3 or 10 virtual PCs with 5 backup cards each, by choice with 30, 100 or 365 runs and 3, 30 or 100 backup files for each card, and with problems: low room, cloud disconnected, old version, old backups. It replaces the virtual ones there are
-- **Virtual disks and drills:** backup files can be looked at, deleted and cleaned up in **Disks**, and drills started and stopped in **Restore drill**, without any real file
+- **Virtual disks and drills:** backup files can be looked at and deleted in **Disks**, and drills started and stopped in **Restore drill**, without any real file
 - **Developer mode over MCP:** situations, virtual backups and drills, results and removal, with a key of an administrator that may change settings. Only while developer mode is on and the page is open, signed in as that administrator
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
