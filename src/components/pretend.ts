@@ -120,7 +120,7 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
   if (what === "/run" || what === "/try") run(id, what === "/try");
   else if (what === "/cancel") change(id, job.status === "queued" ? { status: logs.get(id)?.[0]?.ok === false ? "failed" : "ok", cancel: null, trying: false } : { cancel: "going" });
   else if (what === "/copies" && method === "GET") return storesAnswer(job);
-  else if (what === "/copies") { const { names, store } = body as { names: string[]; store: string }; bring(job, names, store); }
+  else if (what === "/copies") { const { names, store } = body as { names: string[]; store: string }; bring(job, names, store, false, (body as { overwrite?: boolean }).overwrite === true); }
   else if (what === "/copies/one") carry(job, body as Parameters<typeof carry>[1], false);
   else if (what === "/copies/stop") stopBringing(id);
   else if (what === "/files" && method === "DELETE") removeFile(id, (body as { name: string }).name);
@@ -186,7 +186,7 @@ export function answer(url: string, method: string, body?: unknown): { answer: u
       const { id: card, names, store } = body as { id: string; names: string[]; store: string };
       const job = now.jobs.find((j) => (j.pc ?? "") === (pc ?? "") && j.id === card);
       if (!job) throw new Error("없는 백업");
-      bring(job, names, store, true);
+      bring(job, names, store, true, (body as { overwrite?: boolean }).overwrite === true);
       return { answer: { ok: true } };
     }
     if (pc) return { answer: aboutPc(pc, rest, method, body) };

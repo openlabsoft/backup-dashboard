@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
-import type { Response } from "express";
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Put, Req, Res } from "@nestjs/common";
+import { atLeast, member } from "../lib/login";
+import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
@@ -214,13 +215,14 @@ export class JobsController {
   // Where kept backups can be copied to, and copying them there.
   @Get(":id/copies")
   async copies(@Param("id") id: string) {
-    return { stores: await storesView(await find(id)), moveMany: true };
+    return { stores: await storesView(await find(id)), moveMany: true, overwrite: true };
   }
 
   @Post(":id/copies")
   @HttpCode(200)
-  async copy(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
-    await copyFiles(id, Array.isArray(body.names) ? body.names.map(text).filter(Boolean) : [], text(body.store));
+  async copy(@Req() req: Request, @Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    if (body.overwrite === true && !atLeast(member(req), "delete")) throw new Error("삭제 권한 없음");
+    await copyFiles(id, Array.isArray(body.names) ? body.names.map(text).filter(Boolean) : [], text(body.store), body.overwrite === true);
     return OK;
   }
 

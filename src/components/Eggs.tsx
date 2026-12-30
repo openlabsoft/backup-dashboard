@@ -365,7 +365,11 @@ export default function Eggs({ job }: { job: JobView }) {
             {bubble}
           </div>
           </CopyLocations>
-          {copies && <Copies job={job} names={taken} all={names.length > 0 && taken.length === names.length} onAll={(on) => setTicked(on ? names : [])} />}
+          {copies && <Copies job={job} source={(name) => {
+            const i = ones.findIndex((e) => fileOf(e.message) === name);
+            const from = groups.find(({ list }) => list.includes(i))?.place.id ?? "";
+            return { from, name: ones[i]?.names?.[from] ?? name };
+          }} names={taken} all={names.length > 0 && taken.length === names.length} onAll={(on) => setTicked(on ? names : [])} />}
         </Popup>
       )}
     </div>

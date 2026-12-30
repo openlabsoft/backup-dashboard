@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import os from "node:os";
 import { actor, as } from "./actor";
+import { TransferResult } from "./transfer-result";
 import { FIXED } from "./fixed";
 import { log, mask } from "./log";
 import { type Accept, abort, accept, closeOut, finish, leave, LOST, type Name, namesOf, type Offer, offer, PAGE, readPiece, stepOf, takeNames, writePiece } from "./parcels";
@@ -24,7 +25,7 @@ let queue: Promise<unknown> = Promise.resolve();
 export const shipping = () => starting.size > 0 || [...all.values()].some((one) => !one.ended);
 export const shipView = (id: string): Copying | null => {
   const one = all.get(id);
-  return one ? { kind: one.kind, to: one.to, nth: 1, of: 1, share: one.share, waiting: one.waiting, away: one.away, ended: one.ended } : null;
+  return one ? { kind: one.kind, to: one.to, nth: one.nth, of: one.of, share: (one.nth - 1 + one.share) / one.of, waiting: one.waiting, away: one.away, ended: one.ended } : null;
 };
 export function stopShip(id: string) {
   const one = all.get(id);
@@ -37,7 +38,7 @@ class Away extends Error {} // no line to that PC now
 class Stopped extends Error { constructor() { super("취소됨"); } }
 
 // What is asked of a PC, here or there. `level`: whose; the pieces themselves are only for this program, see needs() in login.ts.
-type Into = { pass: string; cloud: boolean; title: string };
+type Into = { replaced?: boolean; pass: string; cloud: boolean; title: string };
 type Side = { pc: string; ask: <T>(what: string, body: object, level?: Level) => Promise<T> };
 const here: Record<string, (b: never) => Promise<unknown>> = {
   offer: (b: { job: string; from: string; name: string; gone: boolean }) => offer(b, b.gone),
@@ -45,7 +46,7 @@ const here: Record<string, (b: never) => Promise<unknown>> = {
   read: (b: { pass: string; at: number }) => readPiece(b.pass, b.at),
   close: (b: { pass: string }) => closeOut(b.pass),
   leave: (b: { pass: string; job: string; from: string; name: string }) => leave(b),
-  accept: (b: Accept) => accept(b, { quiet: true }),
+  accept: (b: Accept & { overwrite?: boolean }) => accept(b, { quiet: true, overwrite: b.overwrite }),
   list: (b: { pass: string; at: number; files: Name[] }) => takeNames(b.pass, b.at, b.files),
   write: (b: { pass: string; at: number; data: Buffer }) => writePiece(b.pass, b.at, b.data),
   finish: (b: { pass: string; sum: string }) => finish(b.pass, b.sum),
@@ -70,6 +71,65 @@ export async function ship(wish: Wish, level: Level, move: boolean) {
   if (starting.has(wish.id)) throw new Error("백업 파일을 복사하거나 옮기는 중. 끝난 뒤 가능");
   starting.add(wish.id);
   try { await start(wish, level, move); } finally { starting.delete(wish.id); }
+}
+
+// Keep one queue slot and cancellation handle across the whole cloud batch.
+export async function shipBatch(wish: Wish, items: unknown[], level: Level, move: boolean, overwrite: boolean) {
+  const { id, pc, to, depot } = wish;
+  const files = new Map<string, string>();
+  for (const item of items) {
+    const { name, from } = (item ?? {}) as Partial<Wish>;
+    if (!name || !from || typeof name !== "string" || typeof from !== "string" || !/^[\w-]+$/.test(from)) throw new Error("없는 백업 파일");
+    files.set(name, from);
+  }
+  if (!files.size) throw new Error("없는 백업 파일");
+  const { pcs, jobs } = await read(), list = pcs?.list ?? [];
+  const named = (key: string) => key ? list.find((p) => p.id === key)?.name : os.hostname();
+  if (!named(pc) || !named(to)) throw new Error("없는 PC");
+  if (shared.updating || shared.reserved) throw new Error("버전업 중. 끝난 뒤 가능");
+  if (starting.has(id) || (all.has(id) && !all.get(id)!.ended)) throw new Error("백업 파일을 복사하거나 옮기는 중. 끝난 뒤 가능");
+  const source = side(pc, named(pc)!, level), target = side(to, named(to)!, level), by = actor();
+  const one: Going = { job: id, kind: move ? "move" : "copy", to: "", nth: 1, of: files.size, share: 0, waiting: true, stop: new AbortController(), final: false };
+  all.set(id, one);
+  const began = Date.now();
+  queue = queue.then(() => as(by, async () => {
+    const result = new TransferResult();
+    let nth = 0, size = 0, stopped = false;
+    let job = jobs.find((j) => j.id === id) as { id: string; name: string } | undefined;
+    for (const [name, from] of files) {
+      if (one.stop.signal.aborted) { stopped = true; break; }
+      Object.assign(one, { nth: ++nth, share: 0, final: false, waiting: false, away: undefined });
+      try {
+        const first = await source.ask<Offer>("offer", { job: id, from, name, gone: move }, level);
+        job = first.job;
+        visible.set(id, { id, name: job.name, type: first.job.type, pc });
+        let into: Into;
+        try {
+          if (one.stop.signal.aborted) throw new Stopped();
+          into = await target.ask<Into>("accept", { ...first, pass: undefined, depot, overwrite }, level);
+        } catch (e) {
+          await source.ask("close", { pass: first.pass }).catch(() => {});
+          if ((e as Error).message === "이미 그 저장소에 있음" && !overwrite) { result.present++; continue; }
+          throw e;
+        }
+        one.to = [list.length ? named(to) : "", into.title].filter(Boolean).join(" ");
+        shared.changed?.();
+        await carry(one, source, target, { ...wish, name, from }, first, into, move, level);
+        if (into.replaced) result.replaced++;
+        else result.done++;
+        size += first.bytes;
+      } catch (e) {
+        if (e instanceof Stopped || one.stop.signal.aborted) { stopped = true; break; }
+        result.fail(mask((e as Error).message));
+      }
+    }
+    const good = !stopped && !result.failed, text = stopped ? "취소됨" : result.text(move);
+    if (good) one.share = 1;
+    Object.assign(one, { waiting: false, away: undefined, ended: { good, text, at: new Date().toISOString() } });
+    shared.changed?.();
+    setTimeout(() => { if (all.get(id) === one) visible.delete(id); }, 5000).unref();
+    await update((d) => addAct(d, job ?? { id, name: id }, `백업 파일 ${move ? "이동" : "복사"} ${text}`, good ? "ok" : stopped ? "off" : "failed", by, { kind: one.kind, facts: [["내용", text]], size, ms: Date.now() - began })).catch(console.error);
+  }));
 }
 
 async function start(wish: Wish, level: Level, move: boolean) {

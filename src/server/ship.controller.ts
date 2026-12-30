@@ -1,8 +1,8 @@
 import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { member } from "../lib/login";
+import { atLeast, member } from "../lib/login";
 import { abort, type Accept, accept, clearParcels, closeOut, finish, leave, type Name, namesOf, offer, readPiece, stepOf, takeNames, writePiece } from "../lib/parcels";
-import { ship, shipView, stopShip } from "../lib/ship";
+import { ship, shipBatch, shipView, stopShip } from "../lib/ship";
 import type { Level } from "../lib/types";
 import { wordsOf } from "./words-of";
 
@@ -23,7 +23,12 @@ export class ShipController implements OnApplicationBootstrap, OnModuleDestroy {
   }
   onModuleDestroy() { clearInterval(this.timer); }
 
-  private go(req: Request, body: Sent, move: boolean) { return ship(words(body), member(req)!.level as Level, move).then(() => OK); }
+  private go(req: Request, body: Sent, move: boolean) {
+    const level = member(req)!.level as Level;
+    if (body.overwrite === true && !atLeast(member(req), "delete")) throw new Error("삭제 권한 없음");
+    if (Array.isArray(body.items)) return shipBatch(words(body), body.items, level, move, body.overwrite === true).then(() => OK);
+    return ship(words(body), level, move).then(() => OK);
+  }
   @Post("copy") @HttpCode(200) copy(@Req() req: Request, @Body() body: Sent = {}) { return this.go(req, body, false); }
   @Post("move") @HttpCode(200) move(@Req() req: Request, @Body() body: Sent = {}) { return this.go(req, body, true); }
   @Post("stop") @HttpCode(200) stop(@Body() body: Sent = {}) { stopShip(words(body).id); return OK; }
@@ -42,7 +47,10 @@ export class ShipController implements OnApplicationBootstrap, OnModuleDestroy {
   @Post("close") @HttpCode(200) async close(@Body() body: Sent = {}) { await closeOut(pass(body)); return OK; }
   @Post("leave") @HttpCode(200) leave(@Body() body: Sent = {}) { return leave({ pass: pass(body), job: String(body.job ?? ""), from: String(body.from ?? ""), name: String(body.name ?? "") }); }
 
-  @Post("accept") @HttpCode(200) accept(@Body() body: Sent = {}) { return accept(body as Accept); }
+  @Post("accept") @HttpCode(200) accept(@Req() req: Request, @Body() body: Sent = {}) {
+    if (body.overwrite === true && !atLeast(member(req), "delete")) throw new Error("삭제 권한 없음");
+    return accept(body as Accept, { overwrite: body.overwrite === true });
+  }
   @Post("list") @HttpCode(200) list(@Body() body: Sent = {}) { return takeNames(pass(body), Number(body.at), body.files as Name[]); }
   @Post("write") @HttpCode(200) write(@Body() body: Sent = {}) { return writePiece(pass(body), Number(body.at), Buffer.from(String(body.data ?? ""), "base64")); }
   @Post("finish") @HttpCode(200) finish(@Body() body: Sent = {}) { return finish(pass(body), String(body.sum ?? "")); }

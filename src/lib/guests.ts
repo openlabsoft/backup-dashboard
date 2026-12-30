@@ -73,8 +73,12 @@ export async function guestsNow(card?: string): Promise<Shown[]> {
   }))).flat();
 }
 
-export const addGuest = (one: Guest, quiet = false) => update((d) => {
-  (d.guests ??= []).push(one);
+export const addGuest = (one: Guest, quiet = false, previous?: Guest) => update((d) => {
+  if (previous) {
+    const index = d.guests?.findIndex((g) => g.id === previous.id && g.set === previous.set && g.root === one.root && g.job.id === one.job.id && g.name === one.name) ?? -1;
+    if (index < 0) throw new Error("같은 이름의 다른 파일");
+    d.guests![index] = one;
+  } else (d.guests ??= []).push(one);
   if (quiet) return;
   const depot = d.depots?.find((o) => rootOf(o) === one.root && o.copy);
   addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 받음 ${one.name}`, "ok", undefined, { kind: "copy", facts: [["복사 저장소", depot ? titled(d.depots!, depot) : one.sub], ["원래 PC", one.job.pc]], size: one.bytes });

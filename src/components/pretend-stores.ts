@@ -59,7 +59,7 @@ export function depotsOf(pc: Pc, jobs: JobView[]): DepotView[] {
 // The checkboxes under the card and the single-file chooser use the same destinations.
 export function storesAnswer(job: JobView) {
   const own = copiesOf(job);
-  return { moveMany: true, stores: [...targets].map(([key, target]): StoreView => {
+  return { moveMany: true, overwrite: true, stores: [...targets].map(([key, target]): StoreView => {
     const link = target.pc === (job.pc ?? "") && own.find((s) => s.store.depot?.id === target.id);
     const title = labelOf(target);
     if (link) return { ...link.store, title, has: link.files.map((e) => fileOf(e.message)!) };
@@ -67,11 +67,11 @@ export function storesAnswer(job: JobView) {
   }) };
 }
 
-export function bring(job: JobView, names: string[], store: string, move = false) {
+export function bring(job: JobView, names: string[], store: string, move = false, overwrite = false) {
   const link = job.stores?.find((s) => s.id === store)?.depot;
   const target = targets.get(link ? keyOf(job.pc ?? "", link.id) : store);
   if (!target) throw new Error("없는 복사 저장소");
-  transfer(job.id, [...new Set(names)], FIRST_PLACE, job.pc ?? "", target.pc, target.id, move);
+  transfer(job.id, [...new Set(names)], FIRST_PLACE, job.pc ?? "", target.pc, target.id, move, undefined, overwrite);
 }
 
 export function carry(job: JobView, { from, name, store, depot }: { from: string; name: string; store?: string; depot?: string }, move: boolean) {
@@ -163,7 +163,7 @@ export function simulate(id: string, source: Spot, pc: string, depot: string, mo
 }
 
 // Keep events in this browser. In particular, never append to a PC's activity or backup log.
-function transfer(id: string, names: string[], from: string, origin: string, pc: string, depot: string, move: boolean, spot?: Spot) {
+function transfer(id: string, names: string[], from: string, origin: string, pc: string, depot: string, move: boolean, spot?: Spot, overwrite = false) {
   const job = now.jobs.find((j) => j.id === id);
   if (!job || !id.startsWith(OURS)) throw new Error("없는 백업");
   if (!names.length) throw new Error("없는 백업 파일");
@@ -214,8 +214,7 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     const there = other ? { bytes: other.size ?? 0, at: other.at } : foreign.find((g) => g.id === id && g.pc === pc && g.depot === depot && g.name === name);
     if (there) {
       if (!sameCopy({ bytes: there.bytes, made: there.at }, { bytes, made: at })) throw new Error("같은 이름의 다른 파일");
-      result.present++;
-      return;
+      if (!overwrite) { result.present++; return; }
     }
     const disk = keyOf(pc, target.room?.disk || depot);
     const used = foreign.reduce((n, g) => g.disk === disk ? n + g.bytes : n, 0);
@@ -223,14 +222,18 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     if (linked) {
       const all = copied.get(id) ?? {}, store = linked.store.id;
       const saved = { ...entry, ok: true, message: name, durationMs: "durationMs" in entry ? entry.durationMs : 0 };
-      copied.set(id, { ...all, [store]: [saved, ...(all[store] ?? [])] });
-    } else guests.add({ id, pc, depot, disk, place: `${STORE_PLACE}${OURS}${key}`, name, bytes, at });
+      copied.set(id, { ...all, [store]: [saved, ...(all[store] ?? []).filter((e) => fileOf(e.message) !== name)] });
+    } else {
+      if (there && "depot" in there) guests.delete(there);
+      guests.add({ id, pc, depot, disk, place: `${STORE_PLACE}${OURS}${key}`, name, bytes, at });
+    }
     if (move) {
       if (guest) guests.delete(guest);
       else if (primary) removeKept(live, name);
       else removeCopy(live, from, name);
     }
-    result.done++;
+    if (there) result.replaced++;
+    else result.done++;
     size += bytes;
   };
   const lasts = Math.max(LASTS[1], names.length * LASTS[0]);

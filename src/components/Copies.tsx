@@ -1,6 +1,6 @@
 import { block, explain, buttonState } from "./explain";
 import Bubble from "./Bubble";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CLOUDS, fileOf } from "@/lib/steps";
 import type { Job, JobView, LogEntry, Store, StoreView } from "@/lib/types";
@@ -8,7 +8,9 @@ import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
 import { useComing } from "./coming";
-import { useDepots } from "./depots";
+import part from "./Part.module.css";
+import { OURS } from "./pretend-state";
+import { Depots, StorePcs, useDepots } from "./depots";
 import Dim from "./Dim";
 import { unfold, useFold } from "./folds";
 import look from "./Copies.module.css";
@@ -41,8 +43,21 @@ export function Going({ job, kind, said }: { job: JobView; kind: "copy" | "move"
 }
 
 // The copy and move actions share a fixed-height row with their progress.
-export default function Copies({ job, names, all, onAll }: { job: JobView; names: string[]; all: boolean; onAll: (on: boolean) => void }) {
-  const [stores, setStores] = useState<StoreView[] | null>(null);
+export default function Copies({ job, source, names, all, onAll }: { source: (name: string) => { from: string; name: string }; job: JobView; names: string[]; all: boolean; onAll: (on: boolean) => void }) {
+  const [local, setStores] = useState<StoreView[] | null>(null);
+  const [supported, setSupported] = useState(false);
+  const [overwrite, choose] = useState(() => {
+    try { return localStorage.getItem("copy-overwrite") === "yes"; } catch { return false; }
+  });
+  const [shipped, setShipped] = useState<JobView["copying"]>();
+  const [shipping, setShipping] = useState(false);
+  const depots = useContext(Depots), pcs = useContext(StorePcs);
+  const clouds = job.id.startsWith(OURS) ? [] : pcs.flatMap((pc) =>
+    (depots[pc.id] ?? []).filter((d) => d.copy && d.drive).map((d) =>
+      ({ id: JSON.stringify([pc.id, d.id]), title: [pc.name, d.title].filter(Boolean).join(" "), pc: pc.id, depot: d.id })));
+  const stores = local && [...local, ...clouds];
+  const cloudKey = clouds[0]?.id ?? "";
+  const cloud = clouds.find((s) => s.id === to);
   const [to, setTo] = useState("");
   const [error, setError] = useState("");
   const [moves, setMoves] = useState(false);
@@ -52,16 +67,18 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
   const copy = useRef<HTMLButtonElement>(null), move = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let left = false;
-    ask<{ stores: StoreView[]; moveMany?: boolean }>(`/api/jobs/${job.id}/copies`).then((v) => {
+    ask<{ stores: StoreView[]; moveMany?: boolean; overwrite?: boolean }>(`/api/jobs/${job.id}/copies`).then((v) => {
       if (left) return;
       setStores(v.stores);
       setMoves(!!v.moveMany);
-      setTo(v.stores[0]?.id ?? "");
+      setSupported(!!v.overwrite);
+      setTo(v.stores[0]?.id ?? cloudKey);
     }, (e: Error) => { if (!left) setError(e.message); });
     return () => { left = true; };
-  }, [job.id]);
-  const running = job.copying && !job.copying.ended ? job.copying : null;
-  const ended = job.copying?.ended;
+  }, [job.id, cloudKey]);
+  const current = shipping ? shipped : job.copying;
+  const running = current && !current.ended ? current : null;
+  const ended = current?.ended;
   const under = !!running || !!sent;
   const chosen = stores?.find((s) => s.id === to);
   const selected = [...new Set(names)];
@@ -69,10 +86,13 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
     if (under) return activity(job);
     if (!selected.length) return moving ? "이동할 백업 파일 선택 필요" : "복사할 백업 파일 선택 필요";
     if (!chosen) return error || (stores ? "등록한 복사 저장소 없음" : "불러오는 중");
-    if (moving && !may("delete")) return "삭제 권한 없음";
+    if (overwrite && !supported) return "프로그램 버전업 필요";
+    if ((moving || overwrite) && !may("delete")) return "삭제 권한 없음";
     return moving && !moves && "프로그램 버전업 필요";
   };
   function finish(moving: boolean, text: string, good: boolean) {
+    setShipping(false);
+    if (shipping) window.dispatchEvent(new CustomEvent("copies-changed", { detail: job.id }));
     setSent(null);
     setStopping(false);
     if (moving && good) onAll(false);
@@ -84,6 +104,26 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
   }
   const report = useEffectEvent(finish);
   useEffect(() => {
+    if (!shipping) return;
+    let left = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const { copying } = await ask<{ copying: JobView["copying"] }>(`/api/ship/state/${job.id}`);
+        if (left) return;
+        if (!copying) throw new Error("대시보드가 다시 켜져 중단");
+        setShipped(copying);
+        if (copying.ended) return;
+      } catch (e) {
+        if (!left) report(!!sent?.move, (e as Error).message, false);
+        return;
+      }
+      timer = setTimeout(poll, 400);
+    }
+    void poll();
+    return () => { left = true; clearTimeout(timer); };
+  }, [shipping, job.id, sent]);
+  useEffect(() => {
     if (!sent || !ended || ended.at === sent.previous) return;
     const frame = requestAnimationFrame(() => report(sent.move, ended.text, ended.good));
     return () => cancelAnimationFrame(frame);
@@ -94,15 +134,21 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
     setStopping(false);
     setSent({ move: moving, count: selected.length, previous: ended?.at ?? "" });
     try {
-      if (moving) await ask(at(job.pc, "/api/disks/move-many"), "POST", { id: job.id, names: selected, store: to });
-      else await ask(`/api/jobs/${job.id}/copies`, "POST", { names: selected, store: to });
+      if (cloud) {
+        await ask(moving ? "/api/ship/move" : "/api/ship/copy", "POST", {
+          id: job.id, items: selected.map(source), pc: job.pc ?? "", to: cloud.pc, depot: cloud.depot, overwrite,
+        });
+        setShipped(undefined);
+        setShipping(true);
+      } else if (moving) await ask(at(job.pc, "/api/disks/move-many"), "POST", { id: job.id, names: selected, store: to, overwrite });
+      else await ask(`/api/jobs/${job.id}/copies`, "POST", { names: selected, store: to, overwrite });
     } catch (e) {
       finish(moving, (e as Error).message, false);
     }
   }
   async function stop(button: HTMLButtonElement) {
     setStopping(true);
-    try { await ask(`/api/jobs/${job.id}/copies/stop`, "POST"); }
+    try { await (shipping ? ask("/api/ship/stop", "POST", { id: job.id }) : ask(`/api/jobs/${job.id}/copies/stop`, "POST")); }
     catch (e) { explain(button, (e as Error).message); }
     finally { setStopping(false); }
   }
@@ -112,7 +158,20 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
     <section className={look.copies}>
       <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
       <div className={look.box}>
-        <h3>선택한 파일을 복사 저장소에 복사 또는 이동</h3>
+        <div className={look.heading}>
+          <h3>선택한 파일을 복사 저장소에 복사 또는 이동</h3>
+          <div className={look.policy} inert={under}>
+            있는 파일
+            <div className={part.whose} role="radiogroup" aria-label="있는 파일">
+              {[false, true].map((value) => <label key={String(value)}>
+                <input type="radio" name="existing-copy" checked={value === overwrite} onChange={() => {
+                  choose(value);
+                  try { localStorage.setItem("copy-overwrite", value ? "yes" : "no"); } catch { /* session only */ }
+                }} />{value ? "덮어쓰기" : "건너뜀"}
+              </label>)}
+            </div>
+          </div>
+        </div>
         <div className={look.switcher}>
           <div className={look.actions} inert={under}>
             <select aria-label="복사 저장소" value={to} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{error || (stores ? "등록한 복사 저장소 없음" : "불러오는 중")}</option>}</select>

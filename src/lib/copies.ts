@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -6,7 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { actor, as } from "./actor";
 import { TransferResult } from "./transfer-result";
-import { again, always, check, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
+import { again, always, check, commit, clean, count, isCancel, newRun, type Run, signal, watch, within } from "./cancel";
 import { inside, titled } from "./depot-place";
 import type { StoredCopy } from "./copy-identity";
 import { type Bit, locate, type Located, onDisk as located } from "./download";
@@ -20,7 +20,7 @@ import { copy, sameFolder, STRICT } from "./robocopy";
 import { lookAgain } from "./room";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, gb } from "./steps";
-import { addAct, read, readHistory, shared, update } from "./store";
+import { addAct, dataDir, read, readHistory, shared, update } from "./store";
 import { GONE, MIRROR } from "./sync";
 import type { Copying, Depot, In, Job, Store, StoreView } from "./types";
 import { checkPlace } from "./validate";
@@ -104,9 +104,53 @@ async function hashOf(at: string) {
   return hash.digest("hex");
 }
 
-// One backup to a name that is not there yet: beside it first, and compared with the original before it gets its name.
-export async function bring(job: Job, found: Located, target: string, one: Under) {
-  const work = `${target}.copying`;
+// A matching name and even identical contents do not establish ownership.
+// Keep proof outside the destination, bound to this particular file and backup.
+type Receipt = { made: string; replace: boolean };
+async function identity(file: string) {
+  const s = await fs.lstat(file, { bigint: true });
+  if (!s.ino || !(s.isFile() || s.isDirectory())) throw new Error("같은 이름의 다른 파일");
+  return [s.dev, s.ino, s.birthtimeNs, s.mtimeNs, s.size].join(":");
+}
+async function publish(job: Job, found: Located, work: string, target: string, one: Under, receipt: Receipt) {
+  const key = createHash("sha256").update(JSON.stringify([job.id, receipt.made, path.resolve(target)])).digest("hex");
+  const proof = path.join(dataDir, "copy-receipts", key);
+  const previous = receipt.replace ? await fs.readFile(proof, "utf8").catch(() => "") : "";
+  const saved = work + ".old";
+  await fs.mkdir(path.dirname(proof), { recursive: true });
+  if (receipt.replace) {
+    if (!previous || previous !== await identity(target)) throw new Error("이 프로그램이 만든 사본인지 확인 불가");
+    if (!job.drive && await fs.realpath(target) === await fs.realpath(path.join(job.dest, found.name))) throw new Error("이미 그 저장소에 있음");
+    if (!await alreadyThere(found, target, one) || !await sameAs(found, work, one)) throw new Error("저장한 파일이 원본과 다름");
+  }
+  check();
+  if (receipt.replace) {
+    commit();
+    await fs.rename(target, saved);
+  }
+  let installed = false;
+  try {
+    if (receipt.replace && previous !== await identity(saved)) throw new Error("같은 이름의 다른 파일");
+    if (await fs.lstat(target).catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; })) throw new Error("같은 이름의 다른 파일");
+    await fs.rename(work, target);
+    installed = true;
+    if (receipt.replace && one.kind === "move" && !await sameAs(found, target, one)) throw new Error("복사한 파일이 원본과 달라 이동 안 함. 원본 유지");
+    const temp = proof + "." + randomUUID();
+    try {
+      await fs.writeFile(temp, await identity(target), { flag: "wx" });
+      await fs.rename(temp, proof);
+    } finally { await fs.rm(temp, { force: true }).catch(console.error); }
+  } catch (e) {
+    if (installed) await fs.rename(target, work);
+    if (receipt.replace) await fs.rename(saved, target);
+    throw e;
+  }
+  if (receipt.replace) await fs.rm(saved, { recursive: true, force: true, maxRetries: 3 }).catch(console.error);
+}
+
+// Stage beside the target so that the old copy occupies space until verification finishes.
+export async function bring(job: Job, found: Located, target: string, one: Under, receipt?: Receipt) {
+  const work = receipt ? `${target}.${randomUUID()}.copying` : `${target}.copying`;
   const wipe = () => always(() => fs.rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const own = !job.drive && path.join(job.dest, found.name);
   const bits = found.files.flatMap(({ bit }) => bit ?? []), whole = bits.reduce((n, b) => n + b.size, 0);
@@ -142,7 +186,8 @@ export async function bring(job: Job, found: Located, target: string, one: Under
       }
     }
     check();
-    await fs.rename(work, target);
+    if (receipt) await publish(job, found, work, target, one, receipt);
+    else await fs.rename(work, target);
     one.files++;
     one.size += whole;
   } catch (e) {
@@ -276,7 +321,7 @@ export async function storedCopies(id: string): Promise<StoredCopy[]> {
 }
 
 // Each item can finish, stay in place or fail. Only cancellation ends the whole batch early.
-export async function batch(one: Under, names: string[], work: (name: string) => Promise<"done" | "present">) {
+export async function batch(one: Under, names: string[], work: (name: string) => Promise<"done" | "present" | "replaced">) {
   const result = new TransferResult();
   one.of = names.length;
   for (const [i, name] of names.entries()) {
@@ -298,7 +343,7 @@ export async function batch(one: Under, names: string[], work: (name: string) =>
   return text;
 }
 
-export async function copyFiles(id: string, names: string[], store: string) {
+export async function copyFiles(id: string, names: string[], store: string, overwrite = false) {
   const { jobs } = await read();
   const job = jobs.find((j) => j.id === id), to = storesOf(job?.stores).find((s) => s.id === store);
   if (!job) throw new Error("없는 백업");
@@ -321,9 +366,10 @@ export async function copyFiles(id: string, names: string[], store: string) {
         try {
           const from = only(job, place), found = await locate(from, called);
           if (!found) continue;
-          if (await alreadyThere(found, target, one)) return "present";
-          await bring(from, found, target, one);
-          return "done";
+          const replace = await alreadyThere(found, target, one);
+          if (replace && !overwrite) return "present";
+          await bring(from, found, target, one, { made: entry.at, replace });
+          return replace ? "replaced" : "done";
         } catch (e) {
           if (isCancel(e)) throw e;
           reason = (e as Error).message;

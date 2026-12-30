@@ -54,7 +54,7 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   @HttpCode(200)
   async moveMany(@Body() body: Record<string, unknown> = {}) {
     if (!Array.isArray(body.names) || !body.names.every((name) => typeof name === "string" && name)) throw new Error("없는 백업 파일");
-    await moveFiles(String(body.id ?? ""), body.names, String(body.store ?? ""));
+    await moveFiles(String(body.id ?? ""), body.names, String(body.store ?? ""), body.overwrite === true);
     return { ok: true };
   }
 

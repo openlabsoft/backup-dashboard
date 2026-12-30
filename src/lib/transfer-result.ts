@@ -2,6 +2,7 @@
 export class TransferResult {
   done = 0;
   present = 0;
+  replaced = 0;
   failed = 0;
   private readonly reasons = new Set<string>();
 
@@ -11,9 +12,10 @@ export class TransferResult {
   }
 
   text(move: boolean) {
-    if (!this.done && !this.failed) return "이미 있음";
+    if (!this.done && !this.replaced && !this.failed) return "이미 있음";
     return [
       this.done && (move ? `${this.done}개 이동` : `${this.done}개 복사`),
+      this.replaced && `${this.replaced}개 덮어씀`,
       this.present && `${this.present}개 이미 있음`,
       this.failed && `${this.failed}개 실패 (${[...this.reasons].join(", ")})`,
     ].filter(Boolean).join(", ");

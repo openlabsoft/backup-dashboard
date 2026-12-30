@@ -9,6 +9,7 @@ import { always, check, newRun, type Run, within } from "./cancel";
 import { sameCopy } from "./copy-identity";
 import { titled } from "./depot-place";
 import { leave as leaveHere, pickUp } from "./disks";
+import { sameAs } from "./copies";
 import { locate, type Bit } from "./download";
 import { dropUnfinished as unsentDrive, saveToDrive } from "./drive";
 import { roomIn, saveFolderToDrive } from "./drive-folder";
@@ -134,7 +135,7 @@ export async function closeOut(pass: string) { const one = outs.get(pass); outs.
 
 type Step = { step: "takes" | "checks" | "sends" | "done" | "failed"; share: number; why?: string };
 // What has to outlast a start of this program lies beside the settings, so that it can go on.
-type Slip = Accept & { pass: string; root: string; sub: string; address?: string; work: string; files: Name[]; quiet?: true };
+type Slip = Accept & { previous?: string; pass: string; root: string; sub: string; address?: string; work: string; files: Name[]; quiet?: true };
 type In = Slip & { starts: number[]; used: number; now: Step; run?: Run; line: Promise<unknown>; handle?: { of: number; file: fs.FileHandle }; dirs: Set<string> };
 const ins = new Map<string, In>();
 const slips = path.join(dataDir, "parcels");
@@ -153,9 +154,9 @@ async function into(pass: string): Promise<In> {
   ins.set(pass, one);
   return one;
 }
-const save = async ({ pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files }: In) => {
+const save = async ({ previous, pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files }: In) => {
   await fs.mkdir(slips, { recursive: true });
-  await fs.writeFile(`${slipOf(pass)}.tmp`, JSON.stringify({ pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files } satisfies Slip));
+  await fs.writeFile(`${slipOf(pass)}.tmp`, JSON.stringify({ previous, pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files } satisfies Slip));
   await fs.rename(`${slipOf(pass)}.tmp`, slipOf(pass));
 };
 
@@ -170,7 +171,7 @@ function proper(at: string) {
 const isText = (what: unknown, most = 300): what is string => typeof what === "string" && what.length > 0 && what.length <= most;
 
 // `quiet`: asked by ship.ts here, which tells of it itself.
-export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Promise<{ pass: string; cloud: boolean; title: string }> {
+export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true; overwrite?: boolean } = {}): Promise<{ pass: string; cloud: boolean; title: string; replaced?: boolean }> {
   const { depot: id, name, folder, count, bytes, made, job } = body, { depots = [], guests = [] } = await read();
   const depot = depots.find((d) => d.id === id && d.copy);
   if (!depot) throw new Error("없는 복사 저장소");
@@ -180,7 +181,8 @@ export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Pr
   const existing = mine.find((g) => g.job.id === job.id && g.name === name);
   if (existing) {
     if (existing.folder !== folder || !sameCopy(existing, { bytes, made })) throw new Error("같은 이름의 다른 파일");
-    throw new Error("이미 그 저장소에 있음");
+    if (!overwrite) throw new Error("이미 그 저장소에 있음");
+    if (!depot.drive || !existing.set || !made || existing.made !== made || existing.job.pc !== job.pc) throw new Error("이 프로그램이 만든 사본인지 확인 불가");
   }
   if ([...ins.values()].some((o) => o.root === root && o.job.id === job.id && o.name === name && !["failed", "done"].includes(o.now.step))) throw new Error("이미 그 저장소로 보내는 중");
   // A folder of its own, with the name of its PC, so that it is never mixed up with a backup of this one.
@@ -208,8 +210,10 @@ export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Pr
     if (path.dirname(real) !== path.resolve(top)) throw new Error("복사 저장소 밖의 폴더");
 
   } else {
+    // Upload into a separate namespace. Only the verified set becomes visible.
+    if (existing) { sub = "copy-" + pass; address = undefined; }
     const destination = cloudJob(depot, { id: pass, sub, folder });
-    enough(await freeIn(destination), bytes);
+    enough(await freeIn(destination), bytes + [...ins.values()].filter((o) => o.root === root && !["done", "failed"].includes(o.now.step)).reduce((n, o) => n + o.bytes, 0));
     if (destination.drive?.s3) {
       const prefix = place(destination, { name, folder });
       const existing = await list(destination.drive.s3, prefix);
@@ -219,12 +223,12 @@ export async function accept(body: Accept, { quiet }: { quiet?: true } = {}): Pr
     await fs.mkdir(tempHome, { recursive: true });
     enough(await freeAt(tempHome), bytes + pending);
     await fs.mkdir(path.dirname(work));
-    if (!depot.drive.s3) address ??= await roomIn(cloudJob(depot, { id: "ship", sub: "", folder }), driveFolderId(depot.drive.folder), job.id, sub);
+    if (!depot.drive.s3) address ??= await roomIn(cloudJob(depot, { id: "ship", sub: "", folder }), driveFolderId(depot.drive.folder), existing ? pass : job.id, sub);
   }
-  const one = wake({ pass, depot: id, name, folder, count, bytes, made, job: { id: job.id, name: job.name, type: job.type, pc: job.pc }, root, sub, address, work, files: [], ...(quiet && { quiet }) });
+  const one = wake({ previous: existing?.id, pass, depot: id, name, folder, count, bytes, made, job: { id: job.id, name: job.name, type: job.type, pc: job.pc }, root, sub, address, work, files: [], ...(quiet && { quiet }) });
   ins.set(pass, one);
   await save(one);
-  return { pass, cloud: !!depot.drive, title: titled(depots, depot) };
+  return { pass, replaced: !!existing, cloud: !!depot.drive, title: titled(depots, depot) };
 }
 
 // The list of its files, a page at a time. `at`: how many came before, so that a page that is sent twice counts once.
@@ -327,6 +331,13 @@ async function complete(one: In, sum: string, run: Run) {
   }
   check();
   const own: Guest = { id: one.pass, root: one.root, sub: one.sub, ...(one.address && { address: one.address }), job: one.job, name: one.name, folder: one.folder, bytes: one.bytes, ...(one.made && { made: one.made }), came: "" };
+  const previous = one.previous ? (await read()).guests?.find((g) => g.id === one.previous && g.root === one.root && g.job.id === one.job.id && g.name === one.name && g.set) : undefined;
+  if (one.previous) {
+    if (!previous || !depot.drive) throw new Error("이 프로그램이 만든 사본인지 확인 불가");
+    const { found } = await locateGuest(GUEST + previous.id);
+    if (!found || !await sameAs(found, one.work, { to: one.sub })) throw new Error("같은 이름의 다른 파일");
+    check();
+  }
   if (!depot.drive) {
     const target = pathOf(depot, one);
     if (await fs.stat(target).catch(() => null)) throw new Error("같은 이름의 파일이 이미 있음");
@@ -381,8 +392,14 @@ async function complete(one: In, sum: string, run: Run) {
       throw e;
     }
   }
-  await addGuest({ ...own, came: new Date().toISOString() }, one.quiet);
-  await clearTemp(one);
+  try {
+    await addGuest({ ...own, came: new Date().toISOString() }, one.quiet, previous);
+  } catch (e) {
+    if (previous) await always(() => removeUpload(depot, own)).catch(console.error);
+    throw e;
+  }
+  if (previous) await always(() => removeUpload(depot, previous)).catch(console.error);
+  await clearTemp(one)?.catch(console.error);
 }
 const clearTemp = (one: Slip) => (path.dirname(one.work) === path.join(tempHome, `ship-${one.pass}`) ? fs.rm(path.dirname(one.work), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) : undefined);
 // Nothing of it stays.

@@ -707,13 +707,17 @@ export async function pickUp(id: string, from: string, name: string, gone: boole
 // Deletes it there, once it has arrived.
 export const leave = (id: string, from: string, name: string) => (from.startsWith(STORE) ? dropCopy(id, from, name) : dropAt(id, from, name, false)).finally(() => seen.clear());
 
-async function deliver(job: Job, from: string, name: string, to: StoreView, one: Under, log: LogEntry[], move: boolean, place?: Place) {
+async function deliver(job: Job, from: string, name: string, to: StoreView, one: Under, log: LogEntry[], move: boolean, place?: Place, overwrite = false) {
   if (place && move) await verify(job, place, name, log);
   const { found, at } = await lies(job, from, name);
   if (!found) throw new Error("백업 파일이 저장 위치에 없음");
   const target = path.join(storeDir(job, to), name);
-  if (await alreadyThere(found, target, one)) return true;
-  await bring(at, found, target, one);
+  const replace = await alreadyThere(found, target, one);
+  if (replace && !overwrite) return true;
+  const made = log.find((e) => e.ok && !e.gone && nameAt(e, from) === name)?.at;
+  if (replace && !made) throw new Error("없는 백업 파일");
+  await bring(at, found, target, one, made ? { made, replace } : undefined);
+  if (replace) return "replaced";
   // An alias of the original is not an independent copy.
   if (move && !at.drive && await fs.realpath(target) === await fs.realpath(path.join(at.dest, name))) throw new Error("이미 그 저장소에 있음");
   if (move && !(await sameAs(found, target, one))) {
@@ -730,7 +734,7 @@ async function finishMove(id: string, from: string, name: string, place: boolean
 
 // A checked name represents one backup, even if it is kept in several places.
 // Move one available original per choice, never the other replicas.
-export async function moveFiles(id: string, names: string[], store: string) {
+export async function moveFiles(id: string, names: string[], store: string, overwrite = false) {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
@@ -749,9 +753,10 @@ export async function moveFiles(id: string, names: string[], store: string) {
       const place = places.find((p, j) => kept[j].has(nameAt(entry, p.id) ?? ""));
       if (!place) throw new Error("백업 파일이 저장 위치에 없음");
       const name = nameAt(entry, place.id)!;
-      if (await deliver(job, place.id, name, to, one, log, true, place)) return "present";
+      const outcome = await deliver(job, place.id, name, to, one, log, true, place, overwrite);
+      if (outcome === true) return "present";
       await finishMove(id, place.id, name, true);
-      return "done";
+      return outcome || "done";
     });
   }, "백업 파일 이동");
 }
