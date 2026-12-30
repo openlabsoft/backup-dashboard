@@ -31,8 +31,6 @@
 .chart { display: grid; grid-template-columns: 78px minmax(0, 1fr); column-gap: 8px; padding-bottom: 14px; }
 .chart + .chart { border-top: 1px solid var(--line); }
 .chart figcaption { background: none; grid-column: 1 / -1; margin-bottom: 18px; }
-.chart output { display: flex; gap: 10px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
-.chart output strong { color: var(--ink); }
 .legend { display: flex; align-items: center; gap: 5px; color: var(--soft); font-size: 0.82rem; }
 .legend i { width: 12px; height: 12px; border-radius: 4px; }
 .legend i:not(:first-child) { margin-inline-start: 8px; }
@@ -43,7 +41,8 @@
 .plot polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 [dir="rtl"] .plot svg { transform: scaleX(-1); }
 .stats .plot .bar { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; padding: 0; border: 0 !important; border-radius: 0; background: none; box-shadow: none !important; opacity: 1; } /* not a button to look at in any theme */
-.stats .plot .bar:is([data-over], [aria-expanded="true"]) { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.stats .plot .bar:hover { background: none; }
+.stats .plot .bar[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 11%, transparent); }
 .bar i { flex: none; width: min(68%, 26px); min-height: 3px; }
 .bar i:first-child { border-radius: 4px 4px 0 0; }
 .bar i:not(:last-child) { min-height: 5px; border-bottom: 2px solid var(--solid); background-clip: padding-box; }
@@ -96,7 +95,6 @@
 @media (max-width: 860px) {
   .tiles > div { padding: 12px 9px; }
   .band, .pick { padding-inline: 10px; }
-  .chart output span { display: none; }
   .title { flex-wrap: wrap; gap: 0 10px; padding-inline: 12px; }
   .plot, .names { margin-inline-end: 12px; }
   .chart { grid-template-columns: 54px minmax(0, 1fr); }

@@ -187,7 +187,6 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const [unit, setUnit] = useState<Unit>(() => { try { return UNITS.find(([id]) => id === localStorage.getItem(UNIT))?.[0] ?? "day"; } catch { return "day"; } });
   const [away, setAway] = useState(0); // pages back from now
   const [of, setOf] = useState(""); // one backup card, or all
-  const [over, setOver] = useState<number | null>(null); // the span the pointer is on
   const [open, setOpen] = useState<{ row: string; at: number } | null>(null); // the bar that was pressed
   const frame = useRef<HTMLDivElement>(null);
   const previous = useRef({ away, unit, of });
@@ -229,7 +228,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const why = reasons(here);
   const cards = seen.map((job) => ({ job, sum: add(here.filter((r) => r.job === job)), room: taken(job, logOf(job)) })).sort((a, b) => b.sum.bad / (b.sum.n || 1) - a.sum.bad / (a.sum.n || 1) || b.sum.bad - a.sum.bad || b.sum.n - a.sum.n);
 
-  const go = (to: number) => { setOpen(null); setOver(null); setAway(to); };
+  const go = (to: number) => { setOpen(null); setAway(to); };
   const turn = (next: Unit) => { go(0); setUnit(next); try { localStorage.setItem(UNIT, next); } catch { /* until the page closes */ } };
   const told = open && { span: spans[open.at], sum: sums[open.at], why: reasons(spans[open.at].runs) };
   const most = { count: topCount(Math.max(...sums.map((s) => s.n))), size: topBytes(Math.max(...sums.map((s) => s.size))), time: topTime(Math.max(...sums.map((s) => s.ms))) };
@@ -238,13 +237,12 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const any = (row: "count" | "size" | "time") => sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : s.ms)); // without anything drawn there is no scale
   const chart = (row: "count" | "size" | "time", title: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
     <figure className={styles.chart} data-row={row}>
-      <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over], now)}</span><strong>{tells(over)}</strong></>}</output></figcaption>
+      <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}</figcaption>
       <div className={styles.scale} aria-hidden="true">{[top, top / 2, 0].map((n) => <span key={n}>{!n ? "0" : any(row) ? name(n) : NONE}</span>)}</div>
       <div className={styles.plot}>
         {behind}
         {spans.map((span, i) => (
-          <button key={span.from} type="button" className={styles.bar} data-over={over === i || undefined} aria-label={`${whole(unit, span, now)}: ${tells(i)}`} aria-expanded={open?.row === row && open.at === i}
-            onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(i)} onBlur={() => setOver(null)}
+          <button key={span.from} type="button" className={styles.bar} aria-label={`${whole(unit, span, now)}: ${tells(i)}`} aria-expanded={open?.row === row && open.at === i}
             onClick={() => setOpen(open?.row === row && open.at === i ? null : { row, at: i })}>{drawn(i)}</button>
         ))}
       </div>
