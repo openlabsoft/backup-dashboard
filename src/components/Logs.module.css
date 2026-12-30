@@ -34,34 +34,39 @@
 .ways :is(small, span) { display: flex; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 0.86rem; font-weight: 500; }
 .ways span { white-space: nowrap; }
 .logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
-.clear[data-removal] { gap: 8px; grid-template-columns: minmax(0, 1fr); }
-.clear[data-removal] .whose { font-size: .82rem; color: var(--soft); margin-bottom: 4px; }
-.clear[data-removal] .bad { min-height: 1.6em; font-size: .84rem; text-align: end; }
-.clear[data-removal] .act { align-items: center; flex-wrap: wrap; }
-.clear[data-removal] small { margin-inline-end: auto; color: var(--soft); font-size: .82rem; }
+.clear[data-removal] { gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.clear[data-removal] .whose { font-size: .82rem; color: var(--soft); }
+.clear[data-removal] > small { color: var(--soft); font-size: .82rem; }
 .rules { display: grid; gap: 7px; }
-.logs .rules > * { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 14px; background: var(--solid); border: 1px solid var(--line); border-radius: 11px; font-weight: 600; }
-.logs .rules > :has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--solid)); }
-.logs .rules label { display: flex; align-items: center; cursor: pointer; }
-.rules label:last-child { flex: 1; }
-.rules b { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--soft); }
-.rules b[data-width] { display: grid; justify-items: end; }
-.rules b[data-width]::after { content: attr(data-width); height: 0; visibility: hidden; }
-.rules :checked ~ b, .rules :checked ~ label b { color: var(--accent-strong); }
-.logs .rules input[type="radio"] { flex: none; width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: var(--accent); }
-.logs .rules input[type="number"] { flex: none; width: 92px; height: 34px; min-height: 0; text-align: center; background: var(--panel); font-variant-numeric: tabular-nums; }
-.logs .rules input[aria-invalid="true"] { border-color: var(--failed); }
-@media (max-width: 500px) {
-  .logs .rules > * { gap: 4px; padding-inline: 7px; font-size: .82rem; min-height: 56px; }
-  .logs .rules input[type="number"] { width: 54px; padding-inline: 2px; appearance: textfield; }
-  .rules input::-webkit-inner-spin-button { appearance: none; }
-  .clear[data-removal] small { flex-basis: 100%; font-size: .76rem; }
+.rules > div { display: grid; grid-template-columns: minmax(0, 1fr) 126px 124px; align-items: center; gap: 8px; min-height: 62px; padding: 9px 12px; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; }
+.rules > div:last-child { margin-top: 9px; }
+.rules > [data-asking] { border-color: color-mix(in srgb, var(--failed) 55%, var(--line)); background: color-mix(in srgb, var(--failed) 5%, var(--solid)); }
+.ruleName { display: flex; align-items: center; gap: 5px; font-weight: 650; word-break: keep-all; }
+.logs .ruleName > span { grid-template-columns: 32px 54px 32px; flex: none; }
+.logs .ruleName input { min-height: 0; font-size: 1rem; }
+.ruleName > span:has([aria-invalid=true]) { box-shadow: inset 0 0 0 2px var(--failed); }
+.rules b { text-align: end; font-variant-numeric: tabular-nums; color: var(--accent-strong); font-size: .95rem; line-height: 1.25; }
+.rules [data-asking] b, .rules [data-error] { color: var(--failed); font-size: .84rem; overflow-wrap: anywhere; }
+.rowActions { display: flex; justify-content: flex-end; gap: 6px; }
+.logs .rowActions button { padding: 0 8px; min-width: 58px; height: 34px; font-size: .86rem; }
+.logs .rowActions button:only-child { color: var(--failed); background: color-mix(in srgb, var(--failed) 9%, var(--solid)); box-shadow: none; }
+.logs .rowActions button:only-child:hover:enabled { background: color-mix(in srgb, var(--failed) 16%, var(--solid)); }
+/* Keep Cancel under the pointer so a double click cannot confirm. */
+.rowActions button + button { order: -1; }
+@media (max-width: 660px) {
+  .rules > div { grid-template-columns: minmax(0, 1fr) 124px; gap: 6px; padding: 8px 10px; }
+  .ruleName { grid-column: 1 / -1; }
+  .rules b { text-align: start; }
 }
-@media (max-width: 360px) {
-  .logs .rules > * { gap: 3px; font-size: .75rem; padding-inline: 5px; }
-  .logs .rules input[type="number"] { width: 45px; font-size: .8rem; }
-  .rules label:last-child { gap: 3px; }
-  .rules label:first-of-type:lang(ko) { white-space: nowrap; }
+@media (max-width: 400px) {
+  .clear[data-removal] > small { font-size: .76rem; }
+  .rules > div { grid-template-columns: minmax(0, 1fr) 110px; grid-template-rows: auto 36px; padding: 8px; }
+  .logs .rowActions button { min-width: 51px; padding: 0 6px; font-size: .8rem; }
+  .rules b { font-size: .85rem; }
+  .rules [data-error], .rules [data-asking] b { font-size: .77rem; }
+  .ruleName { font-size: .8rem; gap: 3px; }
+  .logs .ruleName > span { grid-template-columns: 30px 45px 30px; }
+  .logs .ruleName input { font-size: .85rem; }
 }
 .sums { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .sums div { display: grid; min-height: 84px; align-content: start; }

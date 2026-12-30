@@ -27,14 +27,18 @@ const label = (pc: PcView) => pc.name || "이 PC";
 const n = (many: number) => many.toLocaleString(language);
 const keyOf = (pc: PcView, card: Card) => JSON.stringify([pc.id, card.id, card.store]);
 
-export function Count({ value, name, disabled, onChange }: { value: string; name: string; disabled: boolean; onChange: (value: string) => void }) {
-  const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(MOST, next))));
+// History validates the typed text on submission. File retention still normalizes to 1..999 on blur.
+export function Count({ value, name, disabled, onChange, validateOnSubmit = false, error }: {
+  value: string; name: string; disabled: boolean; onChange: (value: string) => void; validateOnSubmit?: boolean; error?: string;
+}) {
+  const max = validateOnSubmit ? Number.MAX_SAFE_INTEGER : MOST;
+  const now = Number(value) || 0, to = (next: number) => onChange(String(Math.max(1, Math.min(max, next))));
   return (
     <span className={styles.count} data-off={disabled || undefined}>
       <button type="button" aria-label="하나 적게" disabled={disabled || now <= 1} onClick={() => to(now - 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg></button>
-      <input type="text" inputMode="numeric" maxLength={3} aria-label={name} value={value} disabled={disabled} onFocus={(e) => e.target.select()} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} onBlur={() => to(now)}
+      <input type="text" inputMode="numeric" maxLength={validateOnSubmit ? undefined : 3} aria-label={name} aria-invalid={error ? true : undefined} aria-describedby={error} value={value} disabled={disabled} onFocus={(e) => e.target.select()} onChange={(e) => onChange(validateOnSubmit ? e.target.value : e.target.value.replace(/\D/g, ""))} onBlur={validateOnSubmit ? undefined : () => to(now)}
         onKeyDown={(e) => { const step = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0; if (step) { e.preventDefault(); to(now + step); } }} />
-      <button type="button" aria-label="하나 많게" disabled={disabled || now >= MOST} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+      <button type="button" aria-label="하나 많게" disabled={disabled || now >= max} onClick={() => to(now + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
     </span>
   );
 }

@@ -10,6 +10,7 @@ import { bytes, date, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Popup from "./Popup";
+import { Count } from "./Retention";
 import styles from "./Logs.module.css";
 
 type Head = { head: string; rec: Rec; many: number; bad: number }; // before the lines of a day
@@ -47,6 +48,7 @@ function useAll(list: PcView[]) {
   const [all, setAll] = useState<Record<string, Rec[]>>({}); // by PC and where it was read from
   const [keeps, setKeeps] = useState<Record<string, Keeping | undefined>>({}); // by PC. None: its version is older
   const [done, setDone] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [wrong, setWrong] = useState("");
   const [state, setState] = useState(0); // another number reads anew
   const now = useRef(list), last = useRef(0);
@@ -72,11 +74,12 @@ function useAll(list: PcView[]) {
       setAll((before) => ({ ...before, ...Object.fromEntries(read.flatMap((one) => (one.recs ? [[one.key, one.recs]] : []))) }));
       setWrong([...new Set(read.flatMap((one) => one.wrong ?? []))].join(" · "));
       setDone(true);
+      setRefreshing(false);
     });
     return () => { left = true; };
   }, [state]);
-  const again = () => { last.current = Date.now(); setState((n) => n + 1); };
-  return { all, keeps, done, wrong, again };
+  const again = () => { setRefreshing(true); last.current = Date.now(); setState((n) => n + 1); };
+  return { all, keeps, done, wrong, again, refreshing };
 }
 
 // Which kinds are shown, as it was the last time in this browser. A kind that is new is shown.
@@ -87,7 +90,7 @@ function useKinds() {
 
 // What was done, the newest first, one line for each. However many there are: only the lines that are seen are drawn.
 export default function Logs({ list }: { list: PcView[]; label: string }) {
-  const { all, keeps, done, wrong, again } = useAll(list);
+  const { all, keeps, done, wrong, again, refreshing } = useAll(list);
   const several = list.length > 1;
   const [off, setOff] = useKinds();
   const [pc, setPc] = useState("all");
@@ -122,7 +125,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
   const mine: Reach = { rows: rows.filter((r) => reach.some((p) => p.id === r.on)), pcs: reach, out, several };
-  const removal = useEach(mine, again, () => setClearing(false));
+  const removal = useEach(mine, again);
   const kept = [...new Set(reach.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
   return (
@@ -155,7 +158,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
       <Lines key={JSON.stringify([off, place, card, day, bad, word])} items={items} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
       {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
-      {clearing && <Clear of={mine} removal={removal} onClose={() => setClearing(false)} />}
+      {clearing && <Clear of={mine} removal={removal} refreshing={refreshing} onClose={() => setClearing(false)} />}
     </section>
   );
 }
@@ -332,17 +335,26 @@ const many = (n: number) => `${n.toLocaleString(language)}개`;
 const wholeNumber = (text: string, most = Infinity) => { const n = Number(text); return Number.isInteger(n) && n > 0 && n <= most ? n : null; };
 
 // Asks each of these PCs. What went wrong is told by the PC it was on; those that did it are done.
-function useEach({ pcs, several }: Reach, again: () => void, onClose: () => void) {
+function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => void) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
-  const go = async (method: string, url: string, body: unknown) => {
+  const go = async (method: string, url: string, body: unknown, verify?: () => Promise<boolean>) => {
     setBusy(true);
     setWrong("");
+    if (verify) {
+      const valid = await verify().catch(() => false);
+      if (!valid) {
+        setWrong("삭제 대상 확인 불가");
+        again();
+        setBusy(false);
+        return;
+      }
+    }
     const bad = (await Promise.all(pcs.map((p) => ask(at(p.id, url), method, body).then(() => "", (e: Error) => (several ? `${p.name}: ${e.message}` : e.message))))).filter(Boolean);
     again();
     setBusy(false);
     if (bad.length) setWrong(bad.join(" · "));
-    else onClose();
+    else onClose?.();
   };
   return { busy, wrong, go, reset: () => setWrong("") };
 }
@@ -354,73 +366,110 @@ const Whose = ({ of: { pcs, out, several } }: { of: Reach }) => several && (
   </dl>
 );
 
-// Once, and only when it is pressed. How many that are is said before.
-function Clear({ of, removal, onClose }: { of: Reach; removal: ReturnType<typeof useEach>; onClose: () => void }) {
-  const { rows } = of;
-  const [way, setWay] = useState<"year" | "last" | "all">("year");
+type Rule = "year" | "last" | "all";
+type Source = Pick<Row, "rec" | "on">;
+
+// IDs alone are not sufficient: a backup or drill can finish while confirmation is open.
+const inventory = (pcs: PcView[], rows: Source[]) => JSON.stringify([
+  pcs.map((p) => p.id).sort(),
+  rows.map(({ on, rec }) => JSON.stringify([on, rec.id, rec.at, rec.kinds[0], rec.ms])).sort(),
+]);
+
+async function readSource({ id }: PcView): Promise<Source[]> {
+  const [{ records, keep }, drills] = await Promise.all([
+    ask<{ records: Rec[]; keep?: Keeping }>(at(id, "/api/logs/records")), drillsOf(id),
+  ]);
+  const { before, done } = keep ?? {};
+  return [...records, ...drills.filter((r) => !before || !done || !isGone(r, Date.parse(before), Date.parse(done)))]
+    .map((rec) => ({ on: id, rec }));
+}
+
+function Clear({ of, removal, refreshing, onClose }: {
+  of: Reach; removal: ReturnType<typeof useEach>; refreshing: boolean; onClose: () => void;
+}) {
+  const { rows, pcs, out } = of;
   const [count, setCount] = useState(String(FIRST));
-  const [now] = useState(Date.now);
-  const { busy, wrong, go } = removal;
-  const [notice, setNotice] = useState<"count" | "none" | null>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const hint = useId();
-  const choose = (next: typeof way) => {
-    setWay(next);
+  const [now, setNow] = useState(Date.now);
+  const [pending, setPending] = useState<Rule | null>(null);
+  const [notice, setNotice] = useState<Rule | null>(null);
+  const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
+  const hint = useId(), box = useRef<HTMLDivElement>(null);
+  const source = inventory(pcs, rows);
+  const [previous, setPrevious] = useState(source);
+  if (previous !== source) {
+    setPrevious(source);
+    setNow(Date.now);
+    setPending(null);
     setNotice(null);
-    removal.reset();
-  };
-  const n = wholeNumber(count);
-  // A tie with the last retained record stays. Use the exact same cutoffs for preview and submission.
+  }
+  const current = useRef("");
+  useLayoutEffect(() => {
+    current.current = source;
+    return () => { current.current = ""; };
+  }, [source]);
+
+  const n = /^\d+$/.test(count) ? wholeNumber(count, Number.MAX_SAFE_INTEGER) : null;
   const before = {
     year: yearsAgo(1, now),
     last: n !== null && n < rows.length ? Date.parse(rows[n - 1].rec.at) : 0,
     all: now,
   };
-  const total = (cutoff: number) => rows.reduce((sum, r) => sum + Number(isGone(r.rec, cutoff, now)), 0);
-  const gone = { year: total(before.year), last: before.last ? total(before.last) : 0, all: total(before.all) };
-  const last = useId();
-  const clear = () => {
-    if (busy) return;
-    if (way === "last" && n === null) {
-      setNotice("count");
-      field.current?.focus();
-      return;
-    }
-    if (!gone[way]) {
-      setNotice("none");
-      return;
-    }
+  const total = (cutoff: number, time: number) => rows.reduce((sum, r) => sum + Number(isGone(r.rec, cutoff, time)), 0);
+  const cancel = () => {
     setNotice(null);
-    void go("POST", "/api/logs/clear", { before: new Date(before[way]).toISOString() });
+    setPending(null);
+    reset();
+  };
+  const field = <Count value={count} name="남길 개수" disabled={busy} validateOnSubmit
+    error={notice === "last" && n === null ? hint : undefined}
+    onChange={(value) => { cancel(); setCount(value); }} />;
+  const titles = { year: "1년 지난 기록", last: <>최근{field}개만 남기고 나머지</>, all: "모든 기록" };
+  const line = (rule: Rule) => {
+    const cutoff = before[rule], amount = cutoff ? total(cutoff, now) : 0;
+    const invalid = rule === "last" && n === null;
+    const asking = pending === rule;
+    const press = () => {
+      if (busy) return;
+      cancel();
+      if (invalid || !amount) {
+        setNotice(rule);
+        if (invalid) box.current?.querySelector("input")?.focus();
+      } else setPending(rule);
+    };
+    const confirm = async () => {
+      if (busy || !asking || invalid || !amount) return;
+      setPending(null);
+      await go("POST", "/api/logs/clear", { before: new Date(cutoff).toISOString() }, async () => {
+        const fresh = (await Promise.all(pcs.map(readSource))).flat();
+        return current.current === source && inventory(pcs, fresh) === source && total(cutoff, Date.now()) === amount;
+      });
+      setNow(Date.now());
+    };
+    return (
+      <div role="group" aria-labelledby={hint + rule} data-asking={asking || undefined}
+        onClickCapture={() => { if (pending && !asking) setPending(null); }}>
+        <div id={hint + rule} className={styles.ruleName}>{titles[rule]}</div>
+        <b role="status" id={rule === "last" ? hint : undefined} data-error={notice === rule || undefined}>
+          {notice === rule ? invalid ? "1 이상의 정수" : "지울 기록 없음" : invalid ? "—" : asking ? `${many(amount)} 삭제?` : many(amount)}
+        </b>
+        <div className={styles.rowActions}>
+          <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
+          {asking && <button type="button" disabled={busy} className={form.danger} onClick={() => void confirm()}>확인</button>}
+        </div>
+      </div>
+    );
   };
   return (
     <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
-      <div className={styles.clear} data-removal>
-        {(of.pcs.length > 1 || of.out.length > 0) && <Whose of={of} />}
-        <div className={styles.rules} role="radiogroup" aria-label="기록 지우기">
-          <label>
-            <input type="radio" name="way" disabled={busy} checked={way === "year"} onChange={() => choose("year")} />
-            1년 지난 기록<b>{many(gone.year)}</b>
-          </label>
-          <div>
-            <input type="radio" name="way" id={last} disabled={busy} checked={way === "last"} onChange={() => choose("last")} />
-            <label htmlFor={last}>최근</label>
-            <input ref={field} type="number" min={1} disabled={busy} aria-label="남길 개수" aria-invalid={notice === "count"} aria-describedby={hint}
-              value={count} onFocus={() => { if (way !== "last") choose("last"); }}
-              onChange={(e) => { choose("last"); setCount(e.target.value); }} />
-            <label htmlFor={last}>개를 뺀 나머지<b aria-live="polite" data-width={many(gone.all)}>{n === null ? "—" : many(gone.last)}</b></label>
-          </div>
-          <label>
-            <input type="radio" name="way" disabled={busy} checked={way === "all"} onChange={() => choose("all")} />
-            모든 기록<b>{many(gone.all)}</b>
-          </label>
+      <div className={styles.clear} data-removal ref={box} aria-busy={busy}>
+        {(pcs.length > 1 || out.length > 0) && <Whose of={of} />}
+        <div className={styles.rules}>
+          {line("year")}
+          {line("last")}
+          {line("all")}
         </div>
-        <p id={hint} className={styles.bad} role="alert">{wrong || (notice === "count" ? "1 이상의 정수" : notice === "none" && !gone[way] && "지울 기록 없음")}</p>
-        <div className={styles.act}>
-          <small>되돌릴 수 없음 · 백업 파일은 그대로</small>
-          <button type="button" disabled={busy} onClick={onClose}>취소</button>
-          <button type="button" className={form.danger} disabled={busy} aria-busy={busy} onClick={clear}>지우기</button>
-        </div>
+        {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
+        <small>되돌릴 수 없음 · 백업 파일은 그대로</small>
       </div>
     </Popup>
   );
