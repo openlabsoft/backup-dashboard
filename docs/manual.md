@@ -127,6 +127,15 @@
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
+- **Restore drill:** **Drill now** for any backup and a chosen backup file, also when its regular drills are off. Their settings and next date stay as they are. Needs the right to change settings
+- **Before a drill:** size of the backup file, room needed, free room and drill folder. The room needed is the unpacked size and 20%, estimated for a ZIP file in a cloud. No start without enough free room in the drill folder
+- **During a drill:** five steps (find, download, check of the room, unpack and check, delete the drill files) with percent and time left. It can be stopped. While a backup or another drill runs it waits, and can be cancelled
+- **No drill:** synced backups, backups with blanks in their settings, backups without a backup file
+- **Drill with several locations:** one location at a time, first the one that was not checked for the longest
+- **Regular drills:** for each backup the last 12 results, the date each location was last checked, the interval and the next drill. Switched on and off in the settings of the backup
+- **Drill records:** success rate from passed and failed drills, number of drills by result, and a list by day. Choice of result and backup card. A press on a line shows every step with its time and result, the room used, the location, who started it, and the reason for a failure
+- **How long drill records are kept:** no time limit. They stay when the backup is deleted
+- **Drills of other PCs:** records and **Drill now** on the managing PC. Both PCs need a version with this function
 - **Disks:** room taken by the backups, by other things, and free, for each disk and cloud account. A forecast of when a disk is full, from the last 30 days
 - **Backup files on the disks:** their number for each disk and cloud account. Unfolded: name, date, size and state of every file, also of those in copy stores
 - **State of a file:** OK, last success, differs from what was backed up, not known, result of the restore drill. Checked when the list is unfolded, and again after 6 hours
@@ -187,7 +196,7 @@
 
 ## Restore
 
-- **Restore drill:** optional, switched off at first, in the settings of each backup. Every so many days the newest backup is unpacked into a folder, checked and deleted again. Nothing is restored to the original. While it runs it can need about five times the size of the backup as free space; without that it is skipped. A backup in a cloud is downloaded completely. Only one drill runs at a time. Not for synced backups
+- **Restore drill:** optional, switched off at first, in the settings of each backup. Every so many days the newest backup is unpacked into a folder, checked and deleted again. Nothing is restored to the original. While it runs it can need about five times the size of the backup as free space; without that it is skipped. A backup in a cloud is downloaded completely. Only one drill runs at a time. Not for synced backups. A single drill at once and the records are in the tab **Restore drill**
 - **Instructions for every backup:** **How to restore** on the backup card
 - **Recommended:** same server version as at the time of the backup, old folder renamed instead of deleted
 - **ZIP files and clouds:** without file owners and symbolic links. Disk copies on macOS and Linux keep them with `sudo`
@@ -218,7 +227,7 @@
 
 - **Connect:** **Manage PCs > Copy connection text** on the managing PC, pasted into **Manage PCs** on the other PC. The same text works for any number of PCs. One PC can be managed from several
 - **Direction:** the managed PC connects to the managing PC and connects again by itself. Only the managing PC has to be reachable: **Opening from other devices** on, port open in its firewall. **Manage PCs** shows whether it is open and has a button to open it (Windows, on that PC itself)
-- **Tabs:** board, backups, monthly plan, disks, statistics, history (administrators only). With several PCs all but the board are of all PCs or of one; of all, only the checked ones are shown. The history has its own choice of PC
+- **Tabs:** board, backups, monthly plan, restore drill, disks, statistics, history (administrators only). With several PCs all but the board are of all PCs or of one; of all, only the checked ones are shown. The history has its own choice of PC
 - **Rights:** a member of the managing PC can do as much with the backups of the other PCs as with those here. Members, notices and sign-in of the other PCs cannot be changed
 - **Both roles:** a PC can manage others and be managed at the same time
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
