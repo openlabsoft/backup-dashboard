@@ -220,18 +220,42 @@ function Stage({ jobs, job, begun, first = "", pcOf, records, waits, onPick, onN
 const Recent = () => <><span>{`최근 훈련 ${DOTS}번`}</span><span>{`최근 훈련 ${FEW}번`}</span></>; // the page shows the one that fits
 const locations = "저장 위치, 최종 훈련일";
 
+// Slide and fade first, then close the gap. A replacement below the visible limit grows in the same interval.
+function moveRow(box: HTMLElement, shift: number, entering = false) {
+  const { height, paddingBlock, marginBlock, borderTopWidth } = getComputedStyle(box);
+  const full = { height, paddingBlock, marginBlock, borderTopWidth, minHeight: 0, overflow: "hidden" };
+  const faded = { transform: `translateX(${shift}px)`, opacity: 0 };
+  const fade = 160, duration = fade + how.duration;
+  const shut = { ...full, ...faded, height: "0px", paddingBlock: 0, marginBlock: 0, borderTopWidth: 0 };
+  if (entering) return box.animate([shut, { ...full, opacity: 1 }], { ...how, delay: fade, fill: "backwards" });
+  return box.animate([
+    { ...full, transform: "translateX(0)", opacity: 1, easing: "ease-in" },
+    { ...full, ...faded, offset: fade / duration, easing: how.easing },
+    shut,
+  ], { duration, fill: "forwards" });
+}
+
+// The last row takes the title and column headings with it.
+function leaveHeading(box: HTMLElement | null) {
+  if (!box || still()) return;
+  const animation = moveRow(box, 0);
+  return () => animation.cancel();
+}
+
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
-function Regular({ job, leaving, onGone, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void>; leaving: boolean; onGone: () => void }) {
+function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void>; filling: boolean; leaving: boolean; onGone: () => void }) {
   const row = useRef<HTMLLIElement>(null);
   const finish = useEffectEvent(onGone);
+  const entering = useRef(filling);
   useLayoutEffect(() => {
-    if (!leaving) return;
+    if (!leaving) {
+      if (!entering.current || still()) return;
+      const animation = moveRow(row.current!, 0, true);
+      return () => animation.cancel();
+    }
+    entering.current = false;
     if (still()) { finish(); return; }
-    const box = row.current!;
-    const animation = box.animate([
-      { height: `${box.offsetHeight}px`, minHeight: 0, overflow: "hidden" },
-      { height: "0px", minHeight: 0, paddingBlock: 0, opacity: 0, overflow: "hidden" },
-    ], { ...how, fill: "forwards" });
+    const animation = moveRow(row.current!, 24);
     animation.onfinish = () => finish();
     return () => animation.cancel();
   }, [leaving]);
@@ -366,6 +390,10 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
     if (known.get(job.id)?.drillRemoved) visible.splice(i, 0, job);
   });
   if (previous.length !== visible.length || previous.some((job, i) => job !== visible[i])) setPrevious(visible);
+  // Keep the last count on the disappearing button until the exits finish.
+  const extra = Math.max(0, lines.length - LINES);
+  const [more, setMore] = useState(extra);
+  if (more !== extra && (extra || visible.length === shown.length)) setMore(extra);
   const count = (which: Result) => records.filter((r) => r.result === which).length;
   const sums = { ok: count("ok"), failed: count("failed"), skipped: count("skipped"), stopped: count("stopped") };
   // All of them in one ring: a slice for each way they ended.
@@ -416,17 +444,17 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
       <div ref={top}>{panel}</div>
 
       {visible.length > 0 && <>
-      <h2 className={styles.lower}>자동 복원 훈련
+      <h2 ref={lines.length ? undefined : leaveHeading} className={styles.lower}>자동 복원 훈련
         <span className={styles.legend}>
           {RESULTS.map((result) => <span key={result}><span className={styles.mark} data-r={result} aria-hidden="true"><i><Mark of={result} /></i></span>{WORD[result]}</span>)}
         </span>
       </h2>
       <div className={styles.regular} data-edit={may("edit") || undefined}>
-        <div className={styles.columns}>
+        <div ref={lines.length ? undefined : leaveHeading} className={styles.columns}>
           <span>백업 카드</span><span className={styles.recent}><Recent /></span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span><span>남은 파일</span>
         </div>
-        <ul>{visible.map((job) => <Regular key={job.id} job={job} leaving={!!known.get(job.id)?.drillRemoved} onGone={() => setPrevious((rows) => rows.filter((r) => r.id !== job.id))} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
-          {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
+        <ul>{visible.map((job) => <Regular key={job.id} job={job} filling={!all && visible.length > LINES} leaving={!!known.get(job.id)?.drillRemoved} onGone={() => setPrevious((rows) => rows.filter((r) => r.id !== job.id))} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
+          {more > 0 && <li ref={extra ? undefined : leaveHeading} inert={!extra} className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(more)}개 남음)`}</button></li>}
         </ul>
       </div></>}
 
