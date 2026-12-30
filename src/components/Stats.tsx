@@ -112,6 +112,7 @@ const add = (runs: Run[]) => {
   const ok = runs.filter((r) => r.ok), timed = ok.filter((r) => r.ms > 0);
   return { n: runs.length, ok: ok.length, bad: runs.length - ok.length, size: runs.reduce((n, r) => n + r.size, 0), ms: timed.length ? timed.reduce((n, r) => n + r.ms, 0) / timed.length : 0 };
 };
+const no = (n: number) => n.toLocaleString(language); // 1,662
 // Never 100% with a failure in it.
 const rate = ({ n, ok }: { n: number; ok: number }) => (n ? `${ok === n ? 100 : Math.min(99.9, Math.floor((ok / n) * 1000) / 10).toLocaleString(language)}%` : NONE);
 const reasons = (runs: Run[]) => [...Map.groupBy(runs.filter((r) => !r.ok), (r) => `${r.step}\n${r.message}`)].map(([key, its]) => ({ key, step: its[0].step, message: its[0].message, n: its.length })).sort((a, b) => b.n - a.n);
@@ -192,7 +193,7 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
       <p className={styles.note}>{note}</p>
     </figure>
   );
-  const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${sum.n.toLocaleString(language)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span><span>{`실패 ${sum.bad}`}</span></> : NONE} />;
+  const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${no(sum.n)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span><span>{`실패 ${no(sum.bad)}`}</span></> : NONE} />;
 
   return (
     <section className={styles.stats} aria-label={label} aria-busy={!logs}>
@@ -208,7 +209,7 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
           <button type="button" disabled={!away} onClick={() => go(0)}>{latest}</button>
           <button type="button" aria-label="다음 기간" title="다음 기간" disabled={!away} onClick={() => go(away - 1)}>›</button>
         </div>
-        <h2>{range}</h2><p className={styles.part} role="status" data-none={!part || undefined}>{part ? `연결 끊긴 PC의 백업 카드 ${part}개는 최근 기록만 포함` : NONE}</p></div>
+        <h2>{range}</h2><p className={styles.part} role="status" data-none={!part || undefined}>{part ? `연결 끊긴 PC의 백업 카드 ${no(part)}개는 최근 기록만 포함` : NONE}</p></div>
       </header>
       <dl className={styles.tiles}>
         {tile("이번 주", since("week"))}
@@ -220,7 +221,7 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
       </div>
       <div ref={frame} className={styles.charts}>
         <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span) => <i key={span.from}>{short(unit, span)}</i>)}</div>
-        {chart("count", "백업한 횟수", "취소한 백업 제외", most.count, (n) => n.toLocaleString(language), (i) => `성공 ${sums[i].ok}, 실패 ${sums[i].bad}`, (i) => <>
+        {chart("count", "백업한 횟수", "취소한 백업 제외", most.count, no, (i) => `성공 ${no(sums[i].ok)}, 실패 ${no(sums[i].bad)}`, (i) => <>
           {sums[i].bad > 0 && <i className={styles.failed} style={{ height: `${(sums[i].bad / most.count) * 100}%` }} />}
           {sums[i].ok > 0 && <i className={styles.ok} style={{ height: `${(sums[i].ok / most.count) * 100}%` }} />}
         </>)}
@@ -232,12 +233,12 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
         <section className={`${styles.box} ${styles.cards}`}>
           <h3 className={styles.title}><b>백업 카드별</b><small>{range}</small></h3>
           <div className={styles.wide}><table>
-            <colgroup><col style={{ width: "26%" }} /><col /><col /><col style={{ width: "11%" }} /><col style={{ width: "8%" }} /><col /><col /><col style={{ width: "15%" }} /></colgroup>
+            <colgroup><col style={{ width: "28%" }} /><col /><col /><col style={{ width: "10%" }} /><col style={{ width: "8%" }} /><col /><col /><col style={{ width: "14%" }} /></colgroup>
             <thead><tr><th>백업 카드</th><th>백업한 횟수</th><th>실패한 횟수</th><th colSpan={2}>성공률</th><th>평균 걸린 시간</th><th>백업한 용량</th><th>지금 차지하는 용량</th></tr></thead>
             <tbody>{cards.map(({ job, sum, room }) => (
               <tr key={job.id} data-kind={job.type}>
-                <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><span><Icon type={job.type} /></span><b title={nameOf(job)}>{nameOf(job)}</b>{pcOf && <small title={pcOf(job)}>{pcOf(job)}</small>}</button></th>
-                <td>{sum.n || NONE}</td><td data-bad={sum.bad > 0 || undefined}>{sum.n ? sum.bad : NONE}</td>
+                <th scope="row"><button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}><span><Icon type={job.type} /></span><b>{nameOf(job)}{pcOf && <small>{pcOf(job)}</small>}</b></button></th>
+                <td>{sum.n ? no(sum.n) : NONE}</td><td data-bad={sum.bad > 0 || undefined}>{sum.n ? no(sum.bad) : NONE}</td>
                 <td className={styles.share}><span data-none={!sum.n || undefined}><i style={{ width: `${sum.n ? (sum.ok / sum.n) * 100 : 0}%` }} /></span></td><td>{rate(sum)}</td>
                 <td>{sum.ms ? took(sum.ms) : NONE}</td><td>{sum.size ? bytes(sum.size) : NONE}</td><td>{room.size ? (room.sure ? bytes(room.size) : `${bytes(room.size)} 이상`) : NONE}</td>
               </tr>
@@ -245,22 +246,22 @@ export default function Stats({ jobs, pcOf, onShow, label }: { list: PcView[]; j
           </table></div>
         </section>
         <section className={styles.box}>
-          <h3 className={styles.title}><b>실패 이유</b><small>{range}</small><span className={styles.rest}>{why.length > REASONS ? `많은 것부터 ${REASONS}개 표시. 나머지 ${why.length - REASONS}개` : NONE}</span></h3>
-          <ol className={styles.why} style={{ minHeight: 12 + REASONS * 34 }}>{why.slice(0, REASONS).map((w) => <li key={w.key}><b>{`${w.n}번`}</b><p title={w.message}><Why {...w} /></p></li>)}</ol>
+          <h3 className={styles.title}><b>실패 이유</b><small>{range}</small><span className={styles.rest}>{why.length > REASONS ? `많은 것부터 ${REASONS}개 표시. 나머지 ${no(why.length - REASONS)}개` : NONE}</span></h3>
+          <ol className={styles.why} style={{ minHeight: 12 + REASONS * 34 }}>{why.slice(0, REASONS).map((w) => <li key={w.key}><b>{`${no(w.n)}번`}</b><p title={w.message}><Why {...w} /></p></li>)}</ol>
         </section>
 
       {told && open && <Bubble key={`${open.row} ${told.span.from}`} frame={frame} onClose={() => setOpen(null)}>
         <div className={styles.told}>
           <h3>{whole(unit, told.span)}</h3>
           <dl>
-            <dt>백업한 횟수</dt><dd>{`${told.sum.n}번`}</dd>
-            <dt>성공</dt><dd>{`${told.sum.ok}번`}</dd>
-            <dt>실패</dt><dd data-bad={told.sum.bad > 0 || undefined}>{`${told.sum.bad}번`}</dd>
+            <dt>백업한 횟수</dt><dd>{`${no(told.sum.n)}번`}</dd>
+            <dt>성공</dt><dd>{`${no(told.sum.ok)}번`}</dd>
+            <dt>실패</dt><dd data-bad={told.sum.bad > 0 || undefined}>{`${no(told.sum.bad)}번`}</dd>
             <dt>백업한 용량</dt><dd>{told.sum.size ? bytes(told.sum.size) : NONE}</dd>
             <dt>평균 걸린 시간</dt><dd>{told.sum.ms ? took(told.sum.ms) : NONE}</dd>
           </dl>
-          {told.why.length > 0 && <><h4>실패 이유</h4><ul>{told.why.slice(0, TOLD).map((w) => <li key={w.key}><b>{`${w.n}번`}</b><span><Why {...w} /></span></li>)}</ul></>}
-          {told.why.length > TOLD && <p>{`외 ${told.why.length - TOLD}개`}</p>}
+          {told.why.length > 0 && <><h4>실패 이유</h4><ul>{told.why.slice(0, TOLD).map((w) => <li key={w.key}><b>{`${no(w.n)}번`}</b><span><Why {...w} /></span></li>)}</ul></>}
+          {told.why.length > TOLD && <p>{`외 ${no(told.why.length - TOLD)}개`}</p>}
         </div>
       </Bubble>}
     </section>

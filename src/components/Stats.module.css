@@ -59,19 +59,20 @@
 .rest { margin-inline-start: auto; color: var(--soft); font-size: 0.8rem; }
 
 .wide { overflow-x: auto; }
-.cards table { width: 100%; min-width: 820px; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.cards table { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 .cards :is(td, thead th) { padding: 6px 10px; text-align: end; white-space: nowrap; }
 .cards thead th { color: var(--soft); font-size: 0.78rem; font-weight: 600; }
 .cards :is(td, thead th):last-child { padding-inline-end: 16px; }
 .cards thead th:first-child { padding-inline-start: 16px; text-align: start; }
 .cards tbody tr { border-top: 1px solid var(--line); }
 .cards tbody th { padding: 3px 8px; text-align: start; }
-.stats tbody button { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 4px 8px; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; }
+.stats tbody button { display: flex; align-items: center; gap: 10px; text-align: start; width: 100%; min-width: 0; min-height: 40px; padding: 5px 8px; background: none; box-shadow: none; color: var(--ink); font-size: 0.88rem; }
 .stats tbody button:hover:enabled { background: var(--tint); }
 .cards tbody button > span { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
 .cards tbody button svg { width: 14px; height: 14px; }
-.cards tbody b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cards tbody small { flex: 0 6 auto; min-width: 58px; overflow: hidden; text-overflow: ellipsis; text-align: end; margin-inline-start: auto; color: var(--soft); font-weight: 500; }
+/* The whole name, over as many lines as it takes: two backups are often told apart by its end only. */
+.cards tbody b { min-width: 0; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+.cards tbody small { display: block; color: var(--soft); font-size: 0.78rem; font-weight: 500; }
 .stats [data-bad] { color: var(--failed); font-weight: 700; }
 .share span { display: block; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--failed) 60%, var(--solid)); overflow: hidden; }
 .share span[data-none] { background: var(--line); }
@@ -79,7 +80,7 @@
 .why { padding: 4px 16px; list-style: none; font-size: 0.88rem; }
 .why li { display: flex; gap: 12px; height: 34px; line-height: 34px; }
 .why li + li { border-top: 1px solid var(--line); }
-.why b { flex: none; min-width: 3.4em; color: var(--failed); font-variant-numeric: tabular-nums; }
+.why b { flex: none; min-width: 4.2em; color: var(--failed); font-variant-numeric: tabular-nums; }
 .why p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .stats :is(.why, .told) em { font-style: normal; font-weight: 600; }
