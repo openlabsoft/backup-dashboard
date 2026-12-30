@@ -95,7 +95,7 @@ function todos(list: PcView[], jobs: JobView[], now: number, held: Held): Todo[]
   for (const { id: pc, online } of list) {
     if (!online) {
       const { bad } = sumsOf(jobs.filter((job) => pcOf(job) === pc));
-      all.push({ key: `pc ${pc}`, pc, word: "PC 연결 끊김", urgent: true, why: bad ? `끊기기 전 실패 ${bad}개` : "끊긴 동안의 백업 상태는 알 수 없음" });
+      all.push({ key: `pc ${pc}`, pc, word: "PC 연결 끊김", urgent: true, why: bad ? `끊기기 전 실패 ${bad}개` : "" });
       continue;
     }
     const own = jobs.filter((job) => pcOf(job) === pc && !job.draft);
@@ -206,7 +206,7 @@ function Row({ pc, jobs, sums, week, plan, all, version, old, now, pcName, onPic
   if (!pc.online) first.push(["연결 끊김", "warn"]);
   else {
     if (sums.bad) first.push([`실패 ${sums.bad}`, "bad"]);
-    if (stuck) first.push([`확인 필요 ${stuck}`, "warn"]);
+    if (stuck) first.push([`멈춤 ${stuck}`, "warn"]);
     if (!first.length) first.push([jobs.length && sums.ok === jobs.length ? `${jobs.length}개 모두 정상` : `백업 ${jobs.length}개`]);
     if (drill.bad) second.push("훈련 실패");
     if (old) second.push("옛날 버전");
@@ -238,7 +238,7 @@ type Part = [id: "ok" | "bad" | "warn" | "busy" | "rest", name: string, n: numbe
 // All backups in one ring. What there is none of is not told.
 function Ring({ sums, all }: { sums: Sums; all: number }) {
   const stuck = stuckIn(sums), rest = all - sums.ok - sums.bad - stuck - sums.busy;
-  const parts = ([["ok", "정상", sums.ok], ["bad", "실패", sums.bad], ["warn", "확인 필요", stuck], ["busy", "백업 중", sums.busy], ["rest", "대기, 꺼짐", rest]] as Part[]).filter(([, , n]) => n > 0);
+  const parts = ([["ok", "정상", sums.ok], ["bad", "실패", sums.bad], ["warn", "멈춤", stuck], ["busy", "백업 중", sums.busy], ["rest", "대기, 꺼짐", rest]] as Part[]).filter(([, , n]) => n > 0);
   let at = 0;
   const slices = parts.map(([id, , n]) => { const from = at; at += (n / all) * 100; return `var(--${id}-tone) ${from}% ${at}%`; });
   return (
@@ -297,8 +297,8 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
         <Ring sums={whole} all={known.length} />
         <div className={look.todo}>
           <header>
-            <h2 id="board-title">{todo.length ? <>확인할 것 <b>{`${todo.length}개`}</b></> : !known.length ? "등록된 백업 없음" : whole.ok === known.length ? "모든 백업 정상" : "확인할 것 없음"}</h2>
-            {todo.length > FEW && <><span>{more ? "" : `나머지 ${todo.length - FEW}개`}</span><Arrow open={more} name="확인할 것" onTurn={() => setMore(!more)} /></>}
+            <h2 id="board-title">{todo.length ? <>문제 <b>{`${todo.length}개`}</b></> : !known.length ? "등록된 백업 없음" : whole.ok === known.length ? "모든 백업 정상" : "문제 없음"}</h2>
+            {todo.length > FEW && <><span>{more ? "" : `나머지 ${todo.length - FEW}개`}</span><Arrow open={more} name="문제" onTurn={() => setMore(!more)} /></>}
           </header>
           {todo.length > 0 && <ul>{todo.slice(0, FEW).map(line)}</ul>}
           {todo.length > FEW && <Fold open={more} lazy><ul>{todo.slice(FEW).map(line)}</ul></Fold>}
@@ -308,9 +308,9 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
       <section className={look.pcs} aria-label="PC">
         <header>
           <span className={look.count}><b>PC</b>{`${list.length}대`}</span>
-          <span className={look.day}><span><b>앞으로 24시간</b><span className={look.key}><i data-how="next" />예정된 백업</span><span className={look.key}><i data-how="many">2</i>한 시간 안에 여러 개</span></span><Axis now={now} /></span>
+          <span className={look.day}><span><b>앞으로 24시간</b><span className={look.key}><i data-how="next" />예정된 백업</span></span><Axis now={now} /></span>
           <span className={look.week}><b>최근 7일</b><span><span className={look.key}><i data-how="ok" />성공</span><span className={look.key}><i data-how="bad" />실패</span></span></span>
-          <span className={look.fullest}><b>가장 적게 남은 곳</b><span className={look.key}><i data-how="used" />쓴 용량</span></span>
+          <span className={look.fullest}><b>가장 적게 남은 곳</b></span>
         </header>
         <ul>{list.map((pc) => { const { own: mine, sums } = ofPc.get(pc.id)!, version = versionOf(pc); return <Row key={pc.id} pc={pc} jobs={mine} sums={sums} week={weekOf(mine, logs, now)} plan={plan.filter(({ job }) => pcOf(job) === pc.id)} all={plan} version={version} old={version !== null && version < latest} now={now} pcName={pcName} onPick={onPick} onShow={show} />; })}</ul>
       </section>

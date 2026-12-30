@@ -56,10 +56,8 @@
 .key { display: inline-flex; align-items: center; gap: 5px; color: var(--soft); font-size: 0.78rem; white-space: nowrap; }
 .key i { display: grid; place-items: center; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; font-size: 0.66rem; font-style: normal; font-weight: 700; line-height: 1; }
 .key [data-how="next"] { background: var(--accent); }
-.key [data-how="many"] { width: 16px; height: 16px; background: var(--accent); color: var(--on-accent); }
 .key [data-how="ok"] { background: var(--ok-tone); }
 .key [data-how="bad"] { border: 2px solid var(--soft); }
-.key [data-how="used"] { width: 18px; height: 6px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 60%, var(--solid)); }
 .pcs > ul > li { border-top: 1px solid var(--line); }
 .row { min-height: 74px; cursor: pointer; }
 .pcs > ul > li:hover > .row { background: linear-gradient(color-mix(in srgb, var(--wash) 6%, transparent) 0 0) center / calc(100% + 24px) 100% no-repeat; }

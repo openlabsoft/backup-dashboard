@@ -77,7 +77,7 @@ export function Lane({ plan, all, now, runs, pcName, onShow }: { plan: Planned[]
       ))}
       {group && <Bubble key={told} frame={frame} onClose={close}>
         <div className={look.told}>
-          <h4>{day(group[0].at)}<small>앞으로 24시간</small></h4>
+          <h4>{day(group[0].at)}</h4>
           <ul>{group.slice(0, MOST).map((one) => <li key={`${one.job.id} ${one.at}`} data-kind={one.job.type}><button type="button" title="백업 카드로 이동" onClick={() => { close(); onShow(one.job); }}><Icon type={one.job.type} /><b>{nameOf(one.job)}</b><time>{one.state === "next" ? hour(one.at) : ""}</time><span>{one.state === "next" && one.job.durationMs ? `약 ${took(one.job.durationMs)}` : WORD[one.state]}</span></button></li>)}</ul>
           {group.length > MOST && <p>외 {group.length - MOST}개</p>}
           {!!meets?.length && <p><b>같은 시간에 겹침</b>{meets.slice(0, 3).map((o) => <span key={`${o.job.id} ${o.at}`}>{nameOf(o.job)}<small><Sign of="pc" />{pcName(o.job.pc ?? "")}</small></span>)}{meets.length > 3 && <span>외 {meets.length - 3}개</span>}</p>}
