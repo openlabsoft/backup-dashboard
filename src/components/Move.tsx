@@ -11,9 +11,9 @@ import { forPc, visit, visited } from "./me";
 import Popup from "./Popup";
 
 const HOW = [
-  ["move", "옮기기", "백업 파일을 새 위치로 복사하고 원본과 비교한 뒤 원래 위치에서 삭제"],
-  ["copy", "복사", "백업 파일을 새 위치로 복사. 원래 위치에도 그대로 남음"],
-  ["leave", "안 옮기기", "저장 위치만 변경. 있던 백업 파일은 원래 위치에 남고, 새 위치에는 다음 백업부터 저장"],
+  ["move", "옮기기"],
+  ["copy", "복사"],
+  ["leave", "안 옮기기"],
 ] as const;
 
 // Another folder for one place of a backup, and what becomes of the backups that are there.
@@ -44,7 +44,7 @@ export default function Move({ job, place, onClose }: { job: JobView; place: Pla
         <CheckField name="newDest" text="새 저장 위치" example={forPc("예: E:\\백업\\이름", "예: /mnt/backup/이름", job)} use="save" job={job.id} disabled={under} />
         <fieldset className={look.how} disabled={under}>
           <legend>있던 백업 파일</legend>
-          {HOW.map(([id, name, about]) => <label key={id}><input type="radio" name="how" checked={how === id} onChange={() => setHow(id)} /><b>{name}</b><span>{about}</span></label>)}
+          {HOW.map(([id, name]) => <label key={id}><input type="radio" name="how" checked={how === id} onChange={() => setHow(id)} /><b>{name}</b></label>)}
         </fieldset>
         <Going job={job} kind="move" said={said} />
         <div className={styles.actions}><button className={styles.primary} disabled={busy || under}>변경</button></div>

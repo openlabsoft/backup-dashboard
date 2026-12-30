@@ -25,7 +25,7 @@ import { valuesIn } from "./values";
 
 const NONE = "\u00a0";
 const LONG = 14; // letters of a name in a button
-const HOW = [["move", "백업 파일 옮기기", "새 위치로 옮기고 원래 위치에서 삭제"], ["copy", "백업 파일 복사하기", "새 위치로 복사하고 원래 위치에도 유지"], ["leave", "백업 파일 안 옮기기", "새 위치에서 처음부터 시작"]] as const;
+const HOW = [["move", "백업 파일 옮기기"], ["copy", "백업 파일 복사하기"], ["leave", "백업 파일 안 옮기기"]] as const;
 type Way = (typeof HOW)[number][0];
 type Along = DepotView["uses"][number] & { to: string };
 
@@ -93,8 +93,8 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone, onShow }: { id:
               return <li key={`${u.job} ${u.copy}`}><Icon type={u.type} /><b data-keep>{u.name}</b><span data-keep title={`${u.at} → ${u.to}`}>{`${u.at} → ${u.to || NONE}`}</span>{going.length > 0 && <em data-bad={(end && !end.good) || undefined}><i style={{ width: `${end ? 100 : (now?.share ?? 0) * 100}%` }} />{end ? (end.good ? "완료" : "실패") : now ? now.waiting ? "대기" : `${Math.floor(now.share * 100)}%` : NONE}</em>}</li>;
             })}</ul>}
             {!going.length && (cloud
-              ? <p className={styles.soft}>있던 백업 파일은 원래 위치에 남고, 새 위치에는 다음 백업부터 저장. 클라우드는 백업 파일 옮기기 불가</p>
-              : <><div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name, about]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b>{about}</span></label>)}</div><p className={styles.soft}>백업 하나씩 차례로 진행. 실패한 백업은 원래 위치를 개별로 계속 사용</p></>)}
+              ? <p className={styles.soft}>클라우드는 백업 파일 옮기기 불가</p>
+              : <div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b></span></label>)}</div>)}
           </div>
         </fieldset>
         {admin && <footer className={look.foot}><p className={state.dirty && said?.good !== false ? styles.soft : said?.good ? styles.ok : styles.failed} role="status">{(said?.good === false && said.text) || (state.dirty ? "저장하지 않은 내용 있음" : said?.text) || NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} title={name} disabled={busy || (!!depot && !state.dirty)}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
@@ -138,7 +138,6 @@ function Side({ pc, copy, told, jobs, onShow }: { pc: PcView; copy: boolean; tol
     <section ref={all} className={look.side} data-storage data-side={copy ? "copy" : "backup"}>
       <header className={look.top}>
         <h3><Sign of={copy ? "copy" : "disk"} />{copy ? "복사 저장소 설정" : "백업 저장소 설정"}</h3>
-        <p>{copy ? "백업 설정의 복사 저장소에서만 선택. 폴더만 가능" : "백업 설정의 백업 저장소에서만 선택"}</p>
         {may("admin") && <button type="button" disabled={old} onClick={add}><Sign of="add" />{`저장소 추가 (${stay.length}개)`}</button>}
       </header>
       {/* The room between the boxes is inside of what folds, so that it goes with them. */}
@@ -160,7 +159,7 @@ function Group({ pc, several, jobs, onShow }: { pc: PcView; several: boolean; jo
     <Pc.Provider value={{ pc: pc.id }}>
       <div className={`${styles.settings} ${look.pc}`} inert={!pc.online} data-away={!pc.online || undefined} onPointerDownCapture={here} onFocusCapture={here}>
         <section className={styles.form} aria-label={pc.name}>
-          <header className={styles.cap}><Sign of={several ? "pc" : "folder"} /><h2>{several ? pc.name : "공용 저장소"}</h2><p>등록한 저장소는 모두 공용. 같은 PC의 모든 백업에서 선택 가능</p>{several && <State online={pc.online} />}</header>
+          <header className={styles.cap}><Sign of={several ? "pc" : "folder"} /><h2>{several ? pc.name : "공용 저장소"}</h2>{several && <State online={pc.online} />}</header>
           <Side copy={false} {...its} />
           <Side copy {...its} />
         </section>

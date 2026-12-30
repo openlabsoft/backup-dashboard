@@ -115,7 +115,6 @@ export default function Virtual() {
         <Choice name="가상 백업 결과" of={ENDS} now={ends} onPick={setEnds} />
         <button type="button" className={styles.start} disabled={!jobs.length} onClick={runAll}><Sign of="run" />가상 백업 시작</button>
         <button type="button" className={styles.clear} disabled={!pcs.length && !jobs.length} onClick={clear}><Sign of="remove" />가상 모두 삭제</button>
-        <small>실제 백업에 영향 없음</small>
       </div>}
     </section>
   );

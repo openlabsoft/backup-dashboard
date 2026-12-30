@@ -14,10 +14,9 @@
 .now dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .how { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .how legend { margin-bottom: 8px; font-weight: 600; }
-.how label.how.how, .how label { display: grid; grid-template-columns: 20px 84px minmax(0, 1fr); align-items: start; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.how label.how.how, .how label { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .how label:has(:checked) { border-color: var(--accent); background: var(--tint); }
-.how input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); }
-.how span { color: var(--soft); font-size: 0.86rem; font-weight: 500; }
+.how input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 /* The window that copies to one copy store. */
 .to { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .to p { min-width: 0; margin: 0; overflow-wrap: anywhere; }

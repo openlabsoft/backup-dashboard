@@ -4,7 +4,7 @@ export default function Caption({ text, example }: { text: string; example: stri
   return (
     <span className={styles.caption}>
       {text}
-      <span className={styles.example}>{example}</span>
+      {example && <span className={styles.example}>{example}</span>}
     </span>
   );
 }

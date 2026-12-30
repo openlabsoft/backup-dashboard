@@ -24,7 +24,7 @@
 
 /* The three charts stand over each other with the same spans, so that one can be read down. */
 .charts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); }
-.chart { display: grid; grid-template-columns: 78px minmax(0, 1fr); column-gap: 8px; padding-bottom: 9px; }
+.chart { display: grid; grid-template-columns: 78px minmax(0, 1fr); column-gap: 8px; padding-bottom: 14px; }
 .chart figcaption { grid-column: 1 / -1; margin-bottom: 18px; }
 .chart output { display: flex; gap: 10px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .chart output strong { color: var(--ink); }
@@ -54,7 +54,6 @@
 .ruler { position: absolute; visibility: hidden; width: max-content; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
 .ruler i { display: block; height: 0; font-style: normal; white-space: nowrap; }
 .names i { font-style: normal; line-height: 20px; white-space: nowrap; }
-.note { grid-column: 1 / -1; min-height: 1.6em; margin-top: 7px; padding: 7px 16px 0; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8rem; }
 .part[aria-hidden] { visibility: hidden; }
 .part { min-width: 0; margin-inline-start: auto; color: var(--failed); font-size: 0.82rem; font-weight: 600; text-align: end; }
 .rest { margin-inline-start: auto; color: var(--soft); font-size: 0.8rem; }

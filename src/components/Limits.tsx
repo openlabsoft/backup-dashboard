@@ -9,16 +9,16 @@ const NAMES: Names = [["keep", "백업 파일 최대 보관 개수"], ["skip", "
 // How much can be entered in the settings of a backup, on this PC.
 export default function Limits() {
   return <>
-    <Form title="개수 제한" about="백업 설정에서 입력할 수 있는 가장 큰 개수. 이 PC의 백업에 적용" names={NAMES} />
-    <Form title="새 버전 확인" about="저장소 로그인이 실패하면 다시 시도하는 횟수. 0이면 다시 시도 안 함" names={[["again", "재시도 횟수"]]} />
+    <Form title="개수 제한" names={NAMES} />
+    <Form title="새 버전 확인" names={[["again", "저장소 로그인 재시도 횟수"]]} />
   </>;
 }
 // How long any backup may take.
 export function Longest() {
-  return <Form title="백업 최대 시간" about="시작부터 끝까지 걸린 시간. 넘으면 중단하고 실패로 표시. 이 PC의 모든 백업에 적용" names={[["hours", "시간"]]} />;
+  return <Form title="백업 최대 시간" names={[["hours", "시간"]]} />;
 }
 
-function Form({ title, about, names }: { title: string; about: string; names: Names }) {
+function Form({ title, names }: { title: string; names: Names }) {
   const [now, setNow] = useState<Values | null>(null);
   const [said, setSaid] = useState<{ text: string; good: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +43,6 @@ function Form({ title, about, names }: { title: string; about: string; names: Na
   return (
     <div className={styles.group}>
       <h3>{title}</h3>
-      <p className={styles.soft}>{about}</p>
       <form onSubmit={save}>
         <div className={styles.across}>
           {names.map(([id, name]) => <label key={id}>{`${name} (${LOWEST[id]}~${HIGHEST[id]})`}<input key={now ? "known" : "asked"} name={id} type="number" min={LOWEST[id]} max={HIGHEST[id]} required disabled={!now} defaultValue={now?.[id]} /></label>)}

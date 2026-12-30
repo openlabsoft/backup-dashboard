@@ -91,7 +91,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
           {asks && <Bubble frame={every} onClose={() => setAsks(false)}>
             <div className={form.sure}>
               <b>{`백업 카드 ${ready}개를 차례로 백업`}</b>
-              <p>{pcOf ? "모든 PC의 백업 카드. 자동 백업이 꺼진 것도 포함" : "자동 백업이 꺼진 것도 포함"}</p>
+              <p>{pcOf ? "전체 PC · 자동 백업 꺼짐 포함" : "자동 백업 꺼짐 포함"}</p>
               <div>
                 <button type="button" onClick={() => setAsks(false)}>취소</button>
                 <button type="button" onClick={() => { setAsks(false); onAll(); }}>시작</button>

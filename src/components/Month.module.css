@@ -106,7 +106,6 @@
 .dots [data-out] { background: none; }
 .dots [data-today] { outline: 2px solid var(--ink); outline-offset: 1px; }
 
-.rule { padding: 9px 16px 11px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8rem; }
 
 .each table { width: 100%; border-collapse: collapse; background: var(--solid); font-size: 0.9rem; }
 .each :is(th, td) { height: 38px; padding: 0 16px; border-top: 1px solid var(--line); text-align: start; }

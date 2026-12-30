@@ -145,7 +145,6 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
     <section ref={frame} className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 훈련">
       <header>
         <h2><Sign of="restore" />지금 훈련</h2>
-        <p>원본에는 복원하지 않음. 푼 파일은 확인 뒤 바로 삭제</p>
       </header>
       <div className={styles.picks}>
         <label><small>백업 카드</small>
@@ -170,12 +169,10 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
         </div>
       </div>
       <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
-      <p className={styles.said} role="status" data-bad={!!problem || (done && done.result !== "ok") || undefined}>{problem || (waits ? "차례 기다리는 중. 백업이나 다른 훈련이 끝나면 시작" : done ? done.message || "백업 파일을 모두 풀어서 확인함" : job && idle && !job.drill ? "정기 훈련 꺼짐. 한 번만 훈련하고 설정은 그대로" : NONE)}</p>
+      <p className={styles.said} role="status" data-bad={!!problem || (done && done.result !== "ok") || undefined}>{problem || (waits ? "대기 중" : done ? done.message || "확인 완료" : job && idle && !job.drill ? "정기 훈련 꺼짐" : NONE)}</p>
       {sure && known && <Bubble frame={frame} onClose={() => setSure(false)}>
         <div className={shared.sure}>
-          <b>용량을 아주 많이 쓸 수 있음</b>
-          <p>훈련할 때마다 백업 파일 하나를 모두 풀어 봄. 백업이 몇 테라바이트면 빈 용량도 그만큼 필요</p>
-          {!!job && !!placesOf(job).find((p) => p.id === known.place)?.drive && <p>클라우드의 백업은 인터넷으로 모두 내려받음</p>}
+          <b>지금 훈련</b>
           {known.need !== undefined && <p>필요한 용량 <b>{known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`}</b></p>}
           {known.free !== undefined && <p>남은 용량 <b>{bytes(known.free)}</b></p>}
           <div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={shared.turn} onClick={() => { const at = records[0]?.id ?? ""; go(async () => { await onNow({ at: file || undefined }); setBefore(at); }); }}>훈련 시작</button></div>
@@ -325,15 +322,14 @@ export default function DrillLog({ list, jobs, pcOf, label }: { list: PcView[]; 
       <div ref={top}><Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} first={asked && !begun.n && stage?.id === asked.job ? asked.file : ""} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
 
       {lines.length > 0 && <>
-      <h2 className={styles.lower}>정기 훈련<small>켜고 끄는 곳은 백업 설정</small>
+      <h2 className={styles.lower}>정기 훈련
         <span className={styles.legend}>
           {RESULTS.map((result) => <span key={result}><ResultMark result={result} />{WORD[result]}</span>)}
-          <small>오른쪽이 최신</small>
         </span>
       </h2>
       <div className={styles.regular} data-edit={may("edit") || undefined}>
         <div className={styles.columns}>
-          <span>백업 카드</span><span>{recent}<small>오른쪽이 최신</small></span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span>
+          <span>백업 카드</span><span>{recent}</span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span>
         </div>
         <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} />)}
           {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
@@ -354,7 +350,6 @@ export default function DrillLog({ list, jobs, pcOf, label }: { list: PcView[]; 
         {days.map(([key, its]) => <section key={key}><h3>{dayOf(its[0].at)}</h3><ol>{its.map((r) => <Row key={r.id} r={r} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol></section>)}
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
       </div>}
-      <p className={styles.note}>훈련 기록은 프로그램이 지우지 않음. 백업을 삭제해도 남음</p>
     </section>
   );
 }

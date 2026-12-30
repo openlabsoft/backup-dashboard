@@ -59,7 +59,7 @@ export function Connect({ job, place = FIRST_PLACE, saved, lent, connection, beg
   return (
     <div ref={near} className={styles.connect} data-off={connection !== "ok" || undefined}>
       <button type="button" onClick={connect}>구글 드라이브 API 연결</button>
-      <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection !== "ok" && lent && lent.connection === "ok" && <small>다른 백업에서 한 연결 사용 가능. 로그인 생략</small>}</p>
+      <p className={STATE[connection ?? "none"].tone}>{STATE[connection ?? "none"].text}{connection !== "ok" && lent && lent.connection === "ok" && <small>기존 연결 사용 가능</small>}</p>
       {live && <Ends job={live} place={place} className={styles.ends} />}
       {note && <p className={styles.example} role="status">{note}</p>}
     </div>
@@ -73,9 +73,9 @@ export default function GoogleDrive({ job, saved, lent, connection, hidden, begi
     <div className={styles.fields} hidden={hidden}>
       <div className={styles.pair}>
         <CheckField text="클라이언트 ID" example="예: 숫자-글자.apps.googleusercontent.com" name="clientId" defaultValue={saved?.clientId || (lent ? lent.clientId : undefined)} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Keys /><Source url={GOOGLE.url} of="클라이언트 ID" word={GOOGLE.open} /></CheckField>
-        <CheckField text="클라이언트 보안 비밀" example={saved?.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : lent ? "다른 백업에 저장된 것을 같이 씀. 비워 두면 됨" : "저장한 뒤에는 다시 보이지 않음"} name="clientSecret" placeholder={saved?.hasSecret || lent ? "•".repeat(35) : undefined} className={styles.secret} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Keys secret /><Source url={GOOGLE.url} of="클라이언트 보안 비밀" word={GOOGLE.open} /></CheckField>
+        <CheckField text="클라이언트 보안 비밀" example={saved?.hasSecret ? "저장되어 있음" : lent ? "기존 연결 사용 가능" : ""} name="clientSecret" placeholder={saved?.hasSecret || lent ? "•".repeat(35) : undefined} className={styles.secret} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><Keys secret /><Source url={GOOGLE.url} of="클라이언트 보안 비밀" word={GOOGLE.open} /></CheckField>
       </div>
-      <CheckField text="구글 드라이브 저장 폴더 주소" example="구글 드라이브에서 저장할 폴더를 연 뒤, 주소창의 주소 복사" name="driveFolder" defaultValue={saved?.folder.startsWith("https://") ? saved.folder : undefined} use="drive" job={job.id} stamp={connection} connect={connection === "ok" ? undefined : async () => (await beginRef.current?.()) ?? ""} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 폴더 주소" word="구글 드라이브 열기" onClick={(e) => { const typed = beside(e.currentTarget, "driveFolder").value.trim(); e.currentTarget.href = typed.startsWith("https://drive.google.com/") ? typed : MY_DRIVE; }} /></CheckField>
+      <CheckField text="구글 드라이브 저장 폴더 주소" example="" name="driveFolder" defaultValue={saved?.folder.startsWith("https://") ? saved.folder : undefined} use="drive" job={job.id} stamp={connection} connect={connection === "ok" ? undefined : async () => (await beginRef.current?.()) ?? ""} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 폴더 주소" word="구글 드라이브 열기" onClick={(e) => { const typed = beside(e.currentTarget, "driveFolder").value.trim(); e.currentTarget.href = typed.startsWith("https://drive.google.com/") ? typed : MY_DRIVE; }} /></CheckField>
     </div>
   );
 }

@@ -87,7 +87,7 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
             {(cancel || may("edit")) && (
               <div className={styles.set}>
                 {cancel || (may("edit") && <button data-tour="run" className={styles.go} disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? onNeeds("백업할") : onAct("POST", "/run"))}><Sign of="run" />지금 백업</button>)}
-                {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} title="저장 없이 단계별 동작만 확인" onClick={() => (job.draft ? onNeeds("테스트할") : onAct("POST", "/try"))}><Sign of="try" />백업 테스트</button>}
+                {may("edit") && <button data-tour="try" disabled={busy} aria-disabled={job.draft} onClick={() => (job.draft ? onNeeds("테스트할") : onAct("POST", "/try"))}><Sign of="try" />백업 테스트</button>}
               </div>
             )}
             <div className={styles.set}>

@@ -24,6 +24,7 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 - What differs between Windows, macOS and Linux goes through `src/lib/platform.ts`.
 - `npm run check` and `npm run build` both have to pass.
 - For a trial run set `BACKUP_DATA_DIR` to an empty folder and `PORT` to another number, so that real settings and backups are left alone.
+- Keep only names, values, statuses and buttons on screen. Omit explanations, instruction lists and text that repeats what is already visible.
 - Texts on the page are written in Korean in the code and looked up in `src/i18n/<language>.json` by that Korean text. After adding or changing one, `node scripts/i18n.mjs en` lists what is missing. Fill in English at least.
 - When the way to use it changes, change `docs/manual.md` and `docs/manual.ko.md` too. The README stays short, in English only, with facts instead of instructions.
 - A new version is one commit. Its title is `Version <last number + 1>: <what was done, short, in English>`, with the details under it in English, and nothing personal in either. The program reads the number from the title (`src/lib/version.ts`).

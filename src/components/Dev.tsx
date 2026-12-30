@@ -24,8 +24,6 @@ export default function Dev() {
           ["새 버전 확인 주기", span(F.versionDev)],
           ["짧은 확인 주기 유지", span(F.versionDevFor)],
           ["유지 시간 뒤, 꺼짐일 때", span(F.version)],
-          ["제목 아래 표시", "개발 모드"],
-          ["가상 PC, 가상 백업 카드", "추가 창 표시"],
         ] as const).map(([what, value]) => <div key={what}><dt>{what}</dt><dd>{value}</dd></div>)}
       </dl>
       {wrong && <p className={styles.failed} role="alert">{wrong}</p>}

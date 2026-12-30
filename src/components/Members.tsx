@@ -43,19 +43,11 @@ export default function Members({ waiting }: { waiting: number }) {
     <>
       <div className={styles.group}>
         <h3>수락을 기다리는 사람</h3>
-        {asks.length ? <ul className={styles.members}>{asks.map(row)}</ul> : <p className={styles.soft}>없음. 로그인 화면의 회원 가입으로 신청</p>}
+        {asks.length ? <ul className={styles.members}>{asks.map(row)}</ul> : <p className={styles.soft}>없음</p>}
       </div>
       <div className={styles.group}>
         <h3>회원</h3>
         <ul className={styles.members}>{rest.map(row)}</ul>
-        <div className={styles.about}>
-          <ul>
-            <li>보기만: 백업 상태와 기록 보기</li>
-            <li>설정까지: 백업 추가, 설정 변경, 지금 백업</li>
-            <li>삭제까지: 백업 카드 삭제 포함</li>
-            <li>회원, 대시보드 설정, 버전업은 관리자만 가능</li>
-          </ul>
-        </div>
       </div>
       {said && <p className={styles.failed} role="alert">{said}</p>}
     </>

@@ -9,7 +9,6 @@ import { ask } from "./ask";
 import Steady from "./Steady";
 
 // What people can say once it is connected.
-const SAYS = ["퍼포스 백업 설정해 줘", "백업 시작해 줘", "Gitea 백업 설정해 줘", "이 폴더를 매일 밤 E 드라이브에 백업해 줘", "어젯밤 백업 잘 됐어?", "백업을 10개까지 보관하게 바꿔 줘", "실패한 백업 있으면 이유 알려 줘"];
 
 const url = `${location.origin}/api/mcp`;
 // Where it is put, and what: with a key of its own that is told only this once.
@@ -74,10 +73,6 @@ export default function Mcp() {
           </ul>
         </div>
       )}
-      <div className={styles.group}>
-        <h3>말로 할 수 있는 일</h3>
-        <ul className={styles.says}>{SAYS.map((one) => <li key={one}><q>{one}</q></li>)}</ul>
-      </div>
     </>
   );
 }

@@ -56,7 +56,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, roo
       {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text={copy ? "복사 저장소 폴더" : "백업 파일 폴더"} example={copy ? COPIES(on) : root ? forPc("예: E:\\백업. 안에 백업마다 이름의 폴더 자동 생성", systemOf(on) === "mac" ? "예: /Volumes/백업. 안에 백업마다 이름의 폴더 자동 생성" : "예: /mnt/backup. 안에 백업마다 이름의 폴더 자동 생성", on) : forPc("예: E:\\백업\\이름", systemOf(on) === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름", on)} defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text={copy ? "복사 저장소 폴더" : "백업 파일 폴더"} example={copy ? COPIES(on) : root ? forPc("예: E:\\백업", systemOf(on) === "mac" ? "예: /Volumes/백업" : "예: /mnt/backup", on) : forPc("예: E:\\백업\\이름", systemOf(on) === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름", on)} defaultValue={job.dest} use="save" />
       </div>
       <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} beginRef={beginRef} />
       {/* Every kind has fields of its own; another one starts empty. */}

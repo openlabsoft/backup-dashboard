@@ -24,9 +24,9 @@ import Storage from "./Storage";
 
 const source = () => ({
   folder: { label: "원본 폴더", example: forPc("예: D:\\폴더 또는 \\\\PC이름\\폴더", "예: /home/이름/폴더") },
-  perforce: { label: "서버 데이터 폴더", example: forPc("예: D:\\폴더 (db.user 파일이 있는 곳)", "예: /opt/perforce/root (db.user 파일이 있는 곳)") },
-  svn: { label: "SVN 저장소 폴더", example: forPc("예: D:\\Repositories (저장소 하나 또는 여러 개가 들어 있는 폴더)", "예: /srv/svn (저장소 하나 또는 여러 개가 들어 있는 폴더)") },
-  gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea (custom, data 폴더가 있는 곳)", "예: /var/lib/gitea (custom, data 폴더가 있는 곳)") },
+  perforce: { label: "서버 데이터 폴더", example: forPc("예: D:\\폴더", "예: /opt/perforce/root") },
+  svn: { label: "SVN 저장소 폴더", example: forPc("예: D:\\Repositories", "예: /srv/svn") },
+  gitea: { label: "Gitea 폴더", example: forPc("예: D:\\Gitea", "예: /var/lib/gitea") },
 });
 
 type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; begun: boolean; connections: Record<string, Drive["connection"]>; places: { id: string; job: Job; store: string }[]; onStore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
@@ -77,13 +77,13 @@ export default function Page({ job, lender, method, untouched, begun, connection
     <div className={styles.page} data-page ref={page}>
       <Numbered lead still id={partOf(job, "form")} first={begun} must={begun} title="백업 파일 양식" brief={(value) => [formName({ type, method: method as Job["method"] }) ?? "", named && value("prefix")]}>
         {children}
-        <Dim off={!named}><CheckField name="prefix" text="백업 파일 이름" example={`뒤에 날짜 추가. 예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></Dim>
+        <Dim off={!named}><CheckField name="prefix" text="백업 파일 이름" example={`예: ${job.prefix || FIRST[type]}-20261228-213000`} defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></Dim>
       </Numbered>
       <Numbered id={partOf(job, "source")} first={begun} must={begun} title={type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>} brief={(value) => [value("source") || [value("host"), value("container"), value("remotePath")].filter(Boolean).join(" ")]}>
         {type === "perforce" || type === "gitea" || type === "svn" || (held && type !== "sqlite") ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
         {held && <Held job={job} type={type} onSource={setFrom} />}
         {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
-        {type === "svn" && <ServiceField job={job.id} type={type} value={job.service} of="SVN" example={forPc("예: VisualSVNServer (서버 없이 폴더로만 쓰면 비워 둠)", systemOf() === "mac" ? "예: homebrew.mxcl.subversion (서버 없이 폴더로만 쓰면 비워 둠)" : "예: svnserve (서버 없이 폴더로만 쓰면 비워 둠)")} />}
+        {type === "svn" && <ServiceField job={job.id} type={type} value={job.service} of="SVN" example={forPc("예: VisualSVNServer", systemOf() === "mac" ? "예: homebrew.mxcl.subversion" : "예: svnserve")} />}
         {type === "svn" && <CheckField name="program" text={`${exe("svnadmin")} 위치`} example={forPc("예: C:\\Program Files\\VisualSVN Server\\bin\\svnadmin.exe", "예: /usr/bin/svnadmin")} defaultValue={job.program} use="svnadmin" />}
         {type === "perforce" && (
           <div className={styles.pair}>

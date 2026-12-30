@@ -20,7 +20,6 @@
 .sums, .list, .regular { border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
 .stage { overflow: hidden; border: 2px solid var(--accent); border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 15%, var(--solid)), var(--solid) 58%); box-shadow: var(--lift); }
 .stage > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 16px 26px 0; }
-.stage > header p { color: var(--soft); font-size: 0.86rem; }
 .drills .stage h2 { gap: 9px; margin: 0; color: var(--accent-strong); font-size: 1.45rem; font-weight: 800; }
 .stage h2 svg { width: 26px; height: 26px; }
 .picks { display: grid; grid-template-columns: 1.5fr 1.1fr 1.1fr; gap: 12px; padding: 12px 26px 0; }
@@ -91,7 +90,6 @@
 .legend, .legend > span, .identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .legend { margin-inline-start: auto; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; font-weight: 600; }
 .legend > span { gap: 5px; }
-.legend small { display: none; }
 .mark { display: grid; place-items: center; width: 14px; height: 17px; background: var(--c); color: var(--solid); border-radius: 4px; }
 .mark svg { width: 14px; height: 14px; }
 .mark[data-r="ok"] { border-radius: 8px; }
@@ -109,7 +107,6 @@
 }
 .columns { background: var(--well); color: var(--soft); font-size: 0.79rem; font-weight: 650; }
 .columns > :nth-child(2) { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
-.columns small { font-size: 0.72rem; }
 .regular li { min-height: 52px; border-top: 1px solid var(--line); }
 .regular li[data-picked] { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
 .regular .kind { width: 26px; height: 26px; border-radius: 8px; }
@@ -196,7 +193,6 @@
   .body dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
   .body dl div:nth-child(3) { border: 0; }
   .legend { width: 100%; margin: 2px 0 0; }
-  .legend small { display: block; font-size: 0.72rem; }
   .columns { display: none; }
   .regular li { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding: 12px 14px; }
   .identity { grid-row: 1; grid-column: 1 / -1; }

@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { HELD } from "@/lib/held";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
 import styles from "./Choose.module.css";
@@ -11,13 +10,6 @@ import { pcThere } from "./me";
 import Tree, { type Here } from "./Tree";
 
 // What it looks for: the fields right below it.
-const ABOUT: Partial<Record<JobType, string>> = {
-  perforce: "이 PC에서 퍼포스의 주소, 서비스 이름, 실행 파일, 데이터 폴더를 찾아 자동 입력",
-  gitea: "이 PC에서 Gitea의 실행 파일, 폴더, 설정 파일, 서비스 이름을 찾아 자동 입력",
-  ...(Object.fromEntries(Object.entries(HELD).map(([type, name]) => [type, type === "docker" ? "이 PC의 도커에서 컨테이너를 찾아 자동 입력" : `이 PC와 이 PC의 도커에서 ${name} 서버를 찾아 자동 입력`])) as Partial<Record<JobType, string>>),
-  svn: "이 PC에서 SVN의 실행 파일과 저장소 폴더를 찾아 자동 입력",
-};
-
 type Other = { input: HTMLInputElement; value: string; label: string };
 const plain = (path: string) => path.replace(/[\\/]+$/, "").replaceAll("/", "\\").toLowerCase();
 
@@ -52,12 +44,12 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
     }
     setSeveral(null);
     setOthers(differ);
-    setSaid({ text: differ.length ? `찾은 것과 다른 칸 ${differ.length}개. 적용하면 찾은 것으로 바뀜` : filled ? `${filled}칸 자동 입력 완료` : "찾음. 이미 같은 값", good: true });
+    setSaid({ text: differ.length ? `찾은 것과 다른 칸 ${differ.length}개` : filled ? `${filled}칸 자동 입력 완료` : "찾음. 이미 같은 값", good: true });
     if (filled) onFilled();
   }, [onFilled]);
   function replace() {
     for (const o of others) fill(o.input, o.value);
-    setSaid({ text: `${others.length}칸 변경 완료. 저장하면 적용`, good: true });
+    setSaid({ text: `${others.length}칸 변경 완료`, good: true });
     setOthers([]);
     onFilled();
   }
@@ -80,7 +72,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
   return (
     <div ref={box} className={styles.finder}>
       <button type="button" onClick={() => look(false)}><Sign of="search" />자동으로 찾기</button>
-      <p className={said?.good ? form.ok : said?.good === false ? form.failed : form.soft} role="status">{said?.text ?? ABOUT[type]}</p>
+      <p className={said?.good ? form.ok : said?.good === false ? form.failed : form.soft} role="status">{said?.text}</p>
       {children}
       {!!others.length && (
         <div className={styles.others}>
@@ -119,7 +111,7 @@ function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boole
     }} />
   );
   return (
-    <div ref={line} className={styles.address} data-keep title="빈 곳을 누르면 주소 직접 입력" onClick={(e) => { if (e.target === e.currentTarget) setTyped(at); }}>
+    <div ref={line} className={styles.address} data-keep onClick={(e) => { if (e.target === e.currentTarget) setTyped(at); }}>
       <button type="button" onClick={() => onGo("")}><span data-keep>{pcThere()}</span></button>
       {steps(at).map((s) => <Fragment key={s.path}><i aria-hidden="true">›</i><button type="button" onClick={() => onGo(s.path)}>{s.name}</button></Fragment>)}
     </div>

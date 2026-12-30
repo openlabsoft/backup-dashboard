@@ -9,10 +9,8 @@ export const leave = () => void ask("/api/login", "DELETE").finally(() => locati
 
 type State = "look" | "in" | "out" | "first" | "join" | "wait";
 const TELL: Partial<Record<State, string>> = {
-  out: "로그인은 이 기기에서 30일 동안 유지",
   first: "관리자 아이디와 비밀번호 등록",
-  join: "관리자가 가입 신청을 수락하면 로그인 가능",
-  wait: "가입 신청 완료. 관리자가 수락하면 로그인 가능",
+  wait: "가입 신청 완료 · 승인 대기 중",
 };
 
 // The dashboard, or for who is not let in the way to that.
@@ -59,20 +57,19 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
     <main className={`${styles.main} ${styles.door}`}>
       <section className={styles.form}>
         <Title />
-        <p className={styles.soft} role="status">{TELL[state]}</p>
+        {TELL[state] && <p className={styles.soft} role="status">{TELL[state]}</p>}
         {state !== "wait" && (
           <form onSubmit={enter} key={state}>
             <label>아이디<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} required autoFocus /></label>
             <label>{makes ? "비밀번호 (8자 이상)" : "비밀번호"}<input name="password" type="password" autoComplete={makes ? "new-password" : "current-password"} minLength={makes ? 8 : undefined} required /></label>
             {makes && <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>}
-            {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 자동 시작 (끄면 PC를 껐다 켰을 때 자동 백업 안 됨)</label>}
+            {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 자동 시작</label>}
             {said && <p className={styles.alert} role="alert">{said}</p>}
             <button disabled={busy}>{busy ? "확인하는 중" : state === "first" ? "정하고 시작하기" : state === "join" ? "가입 신청" : "로그인"}</button>
           </form>
         )}
         {state === "out" && <button type="button" className={styles.quiet} onClick={() => go("join")}>회원 가입</button>}
         {(state === "join" || state === "wait") && <button type="button" className={styles.quiet} onClick={() => go("out")}>로그인으로 돌아가기</button>}
-        {state === "out" && <p className={styles.soft}>관리자 비밀번호 분실: 대시보드가 켜진 PC의 프로그램 폴더에서 reset-login.bat(맥과 리눅스는 reset-login.sh)를 실행한 뒤 새로 고침</p>}
       </section>
     </main>
   );

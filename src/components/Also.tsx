@@ -27,7 +27,6 @@ export default function Also({ saved, source, configFile }: { saved: string[]; s
   return (
     <div className={styles.ignored}>
       <label htmlFor="also-folder">{`추가할 폴더 (${all.length}개)`}</label>
-      <p className={styles.soft}>Gitea 폴더 밖에 있는 저장소, 데이터베이스 폴더. 여러 개 가능</p>
       {/* One that is added already stays in its place, dimmed, so that nothing moves. */}
       <p className={styles.often}><span>설정 파일에서 찾은 폴더</span>{found.map((one) => { const used = all.some((a) => same(a, one)); return <button key={one} type="button" className={used ? styles.dim : undefined} disabled={used} onClick={() => add(one)}><span data-keep>+ {one}</span></button>; })}</p>
       <span className={styles.plus}>

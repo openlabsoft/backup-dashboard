@@ -208,7 +208,6 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
             })}
           </div>
         </>}
-        <p className={styles.rule}>예상: 지난 날은 실제 기록, 남은 날은 예정으로 계산. 다시 시도한 백업과 직접 누른 백업은 제외. 백업 설정을 저장하기 전의 기록은 하루에 한 번만 셈<br />완료, 실패, 예정: 다시 시도한 백업과 직접 누른 백업도 포함. 취소한 백업은 제외</p>
         {listed && <Bubble key={open?.day} frame={frame} onClose={() => setOpen(null)}>
           <div className={styles.whole}>
             <h3>{new Date(listed[0].at).toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })}<small>{`${listed.length}개`}</small></h3>

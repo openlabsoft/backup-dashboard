@@ -180,7 +180,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
   const timed = sums.flatMap(({ ms }, i) => (ms ? [{ x: ((i + 0.5) / many) * 100, y: 100 - (ms / most.time) * 100 }] : []));
 
   const any = (row: "count" | "size" | "time") => sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : s.ms)); // without anything drawn there is no scale
-  const chart = (row: "count" | "size" | "time", title: string, note: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
+  const chart = (row: "count" | "size" | "time", title: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode) => (
     <figure className={`${styles.box} ${styles.chart}`} data-row={row}>
       <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}<output>{over === null ? NONE : <><span>{whole(unit, spans[over])}</span><strong>{tells(over)}</strong></>}</output></figcaption>
       <div className={styles.scale} aria-hidden="true">{[top, top / 2, 0].map((n) => <span key={n}>{!n ? "0" : any(row) ? name(n) : NONE}</span>)}</div>
@@ -193,7 +193,6 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
         ))}
       </div>
       <div ref={row === "count" ? names : undefined} className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(many - 1 - i) % apart === 0 && <i>{short(unit, span)}</i>}</span>)}</div>
-      <p className={styles.note}>{note}</p>
     </figure>
   );
   const tile = (name: string, sum: ReturnType<typeof add>) => <Tile name={name} big={`${no(sum.n)}번`} small={sum.n ? <><span>{`성공률 ${rate(sum)}`}</span><span>{`실패 ${no(sum.bad)}`}</span></> : NONE} />;
@@ -228,12 +227,12 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
       </div>
       <div ref={frame} className={styles.charts}>
         <div ref={ruler} className={styles.ruler} aria-hidden="true">{spans.map((span) => <i key={span.from}>{short(unit, span)}</i>)}</div>
-        {chart("count", "백업한 횟수", "취소한 백업 제외", most.count, no, (i) => `성공 ${no(sums[i].ok)}, 실패 ${no(sums[i].bad)}`, (i) => <>
+        {chart("count", "백업한 횟수", most.count, no, (i) => `성공 ${no(sums[i].ok)}, 실패 ${no(sums[i].bad)}`, (i) => <>
           {sums[i].bad > 0 && <i className={styles.failed} style={{ height: `${(sums[i].bad / most.count) * 100}%` }} />}
           {sums[i].ok > 0 && <i className={styles.ok} style={{ height: `${(sums[i].ok / most.count) * 100}%` }} />}
         </>)}
-        {chart("size", "백업한 용량", "저장 위치마다 더함. 동기화 백업은 늘어난 만큼만 더함", most.size, bytes, (i) => bytes(sums[i].size), (i) => sums[i].size > 0 && <i className={styles.size} style={{ height: `${(sums[i].size / most.size) * 100}%` }} />)}
-        {chart("time", "평균 걸린 시간", "성공한 백업만 계산", most.time, roughly, (i) => (sums[i].ms ? took(sums[i].ms) : NONE), (i) => sums[i].ms > 0 && <em style={{ bottom: `${(sums[i].ms / most.time) * 100}%` }} />,
+        {chart("size", "백업한 용량", most.size, bytes, (i) => bytes(sums[i].size), (i) => sums[i].size > 0 && <i className={styles.size} style={{ height: `${(sums[i].size / most.size) * 100}%` }} />)}
+        {chart("time", "평균 걸린 시간", most.time, roughly, (i) => (sums[i].ms ? took(sums[i].ms) : NONE), (i) => sums[i].ms > 0 && <em style={{ bottom: `${(sums[i].ms / most.time) * 100}%` }} />,
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={timed.map(({ x, y }) => `${x},${y}`).join(" ")} /></svg>)}
       </div>
 

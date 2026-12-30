@@ -61,7 +61,7 @@ export default function Copies({ job, names, all, onAll }: { job: JobView; names
         <select aria-label="복사 저장소" value={to} disabled={under || !stores?.length} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{stores ? "등록한 복사 저장소 없음" : ""}</option>}</select>
         <button type="button" className={styles.primary} disabled={under || !names.length || !to} onClick={() => void go()}><Sign of="copy" />{`복사 (${names.length})`}</button>
       </div>
-      <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : (stores ? "복사 저장소 추가: 백업 카드의 설정 > 복사 저장소 설정" : "\u00a0")}</p>
+      <p className={styles.soft} title={chosen && storeFolder(job, chosen)}>{chosen ? storeFolder(job, chosen) : "\u00a0"}</p>
       <Going job={job} kind="copy" said={said} />
     </section>
   );
@@ -115,7 +115,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
 }
 
 // One copy store in the settings: a folder for this backup alone, or one of the stores that all can use, as with the places. Other names for the fields, so that they are not taken for those of a place.
-export const COPIES = (job: JobView) => forPc("예: F:\\복사. 안에 백업 이름의 폴더 자동 생성", "예: /mnt/copy. 안에 백업 이름의 폴더 자동 생성", job);
+export const COPIES = (job: JobView) => forPc("예: F:\\복사", "예: /mnt/copy", job);
 function OneStore({ job, store, called, first, onRemove }: { job: Job; store: Store; called: string; first: boolean; onRemove: () => void }) {
   const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
@@ -157,7 +157,7 @@ export function CopyStores({ job, sync, begun }: { job: Job; sync: boolean; begu
     <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title="복사 저장소 설정"
       brief={() => (sync ? ["동기화 백업은 복사 저장소 사용 불가"] : stores.length ? [stores[0].name || `복사 저장소 ${1}`, ...(stores.length > 1 ? [`외 ${stores.length - 1}곳`] : [])] : [])}
       tools={<button type="button" disabled={sync || stores.length >= most().places} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>}>
-      <p className={styles.soft}>{sync ? "동기화 백업은 복사 저장소 사용 불가" : "직접 체크한 백업 파일만 복사하는 곳. 자동 복사 없음"}</p>
+      {sync && <p className={styles.soft}>동기화 백업은 복사 저장소 사용 불가</p>}
       <Rows>
         {list.map(({ gone, ...store }, i) => (
           <Row key={store.id} gone={gone} fresh={isNew(store.id)}><Dim off={sync}><OneStore job={job} store={store} first={begun || isNew(store.id)} called={store.name || `복사 저장소 ${i + 1}`} onRemove={() => drop(store.id)} /></Dim></Row>

@@ -14,13 +14,13 @@ import part from "./Part.module.css";
 import { resize } from "./resize";
 import look from "./StoreTab.module.css";
 
-const WAYS = [[false, "개별 저장소", "여기서 직접 입력. 이 백업만 사용"], [true, "공용 저장소", "공용 저장소 설정 탭에 등록한 저장소에서 선택"]] as const;
+const WAYS = [[false, "개별 저장소"], [true, "공용 저장소"]] as const;
 
 // Whether a place belongs to this backup alone or is taken from the stores that all backups can use. It stands in the title line of the place. What was typed or chosen for the other one stays.
 export function Whose({ share, name, onShare }: { share: boolean; name: string; onShare: (share: boolean) => void }) {
   return (
     <div className={part.whose} role="radiogroup" aria-label="개별 또는 공용">
-      {WAYS.map(([is, word, about]) => <label key={word} title={about}><input type="radio" checked={share === is} onChange={(e) => swap(e.currentTarget, () => onShare(is))} />{word}</label>)}
+      {WAYS.map(([is, word]) => <label key={word}><input type="radio" checked={share === is} onChange={(e) => swap(e.currentTarget, () => onShare(is))} />{word}</label>)}
       <input type="hidden" name={name} value={share ? "yes" : "no"} />
     </div>
   );
@@ -85,7 +85,6 @@ export function Give({ job, called, what, onDone }: { job: Job; called: string; 
       {name !== null && <Bubble frame={frame} onClose={() => { if (!busy) setName(null); }}><div className={`${styles.sure} ${look.naming}`}>
         <b>{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</b>
         <label>저장소 이름<input autoFocus value={name} maxLength={40} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => { setSaid(""); setName(e.target.value); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; e.preventDefault(); if (name.trim()) void go(); }} /></label>
-        <p>{copy ? "위 폴더가 공용 저장소가 되고, 이 백업은 지금 폴더를 그대로 사용. 파일은 옮기지 않음" : "한 단계 위 폴더가 공용 저장소가 되고, 이 백업은 지금 폴더를 그대로 사용. 파일은 옮기지 않음"}</p>
         <p className={styles.failed} role="status">{said || "\u00a0"}</p>
         <div><button type="button" disabled={busy} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} disabled={busy || !name.trim()} onClick={() => void go()}>등록</button></div>
       </div></Bubble>}

@@ -23,7 +23,6 @@ function Others() {
     setSaid(null);
     try {
       setView(await ask<ReachView>("/api/reach", "PUT", { open }));
-      setSaid({ text: open ? "켜짐. 접속 주소는 위와 같음" : "꺼짐. 이 PC에서만 접속 가능", good: true });
     } catch (e) {
       setSaid({ text: (e as Error).message, good: false });
     }
@@ -33,19 +32,13 @@ function Others() {
     <div className={styles.group}>
       <div className={styles.heading}>
         <h3>다른 PC나 폰에서도 열기</h3>
-        <label className={styles.toggle}>
+        <label className={styles.toggle} aria-live="polite">
           <input type="checkbox" role="switch" checked={!!view?.open} disabled={!view || busy || !me.here} onChange={(e) => void flip(e.target.checked)} />
           {view?.open ? "열려 있음" : "이 PC에서만"}
         </label>
       </div>
       {view?.open && view.addresses.map((a) => <p key={a} className={styles.copy}>{a}</p>)}
-      <div className={styles.about}>
-        <ul>
-          {!me.here && <li>대시보드가 켜진 PC에서만 변경 가능</li>}
-          {me.system === "windows" ? <li>안 열리면 이 PC의 윈도우 방화벽에서 포트 {location.port || 80}번 허용 필요</li> : <li>안 열리면 이 PC의 방화벽에서 포트 {location.port || 80}번 허용 필요</li>}
-          <li>집이나 회사 안에서만 사용. 공유기에서 인터넷 쪽으로 열면 위험</li>
-        </ul>
-      </div>
+          {!me.here && <p className={styles.soft}>대시보드가 켜진 PC에서만 변경 가능</p>}
       <Told said={said} />
     </div>
   );

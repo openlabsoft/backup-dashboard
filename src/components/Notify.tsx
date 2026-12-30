@@ -85,7 +85,7 @@ function Way({ way, hidden, title, on, saved, about, children, more }: WayProps)
           {on ? "켜짐" : "꺼짐"}
         </label>
       </div>
-      <div className={styles.about}><p>{title}이란?</p><ul>{about.map((line) => <li key={line}>{line}</li>)}</ul></div>
+      {!!about.length && <div className={styles.about}><ul>{about.map((line) => <li key={line}>{line}</li>)}</ul></div>}
       <div key={round} className={styles.fields}>{children}</div>
       <div className={styles.connect}>
         <button type="submit" className={styles.primary} disabled={busy}>저장</button>
@@ -103,22 +103,15 @@ function Way({ way, hidden, title, on, saved, about, children, more }: WayProps)
 // Those where only a secret address has to be pasted.
 const HOOKS: Record<HookName, { about: string[]; example: string; url: string }> = {
   slack: { url: "https://api.slack.com/apps", example: "https://hooks.slack.com/services/…", about: [
-    "슬랙 채널 하나로 전송",
     "아래 열기에서 앱 생성 > Incoming Webhooks 켜기 > Add New Webhook > 채널 선택 > 나온 주소를 아래에 입력",
   ] },
   discord: { url: "https://support.discord.com/hc/en-us/articles/228383668", example: "https://discord.com/api/webhooks/…", about: [
-    "디스코드 채널 하나로 전송",
     "디스코드 채널 설정 > 연동 > 웹후크 > 새 웹후크 > 웹후크 URL을 아래에 입력",
   ] },
   teams: { url: "https://support.microsoft.com/office/8ae491c7-0394-4861-ba59-055e33f75498", example: "https://….powerplatform.com/…", about: [
-    "마이크로소프트 팀즈의 채널이나 채팅 하나로 전송",
     "팀즈의 워크플로(Workflows) 앱에서 웹훅 알림을 채널이나 채팅에 보내는 서식 선택. 완료 후 나온 주소를 아래에 입력. 보낼 수 있는 사람은 \"누구나\"",
-    "예전 커넥터 주소는 마이크로소프트가 지원 종료",
   ] },
-  webhook: { url: "", example: "https://내주소/받는곳", about: [
-    "다른 서비스나 직접 만든 프로그램으로 전송. 정한 주소에 JSON을 POST로 전송",
-    "보내는 칸 네 개: title 제목, text 전체 글, ok 성공 여부(true, false), backup 백업 이름",
-  ] },
+  webhook: { url: "", example: "https://내주소/받는곳", about: [] },
 };
 const MARK: Record<HookName, string> = { slack: "슬랙", discord: "디스코드", teams: "팀즈", webhook: "웹훅" };
 
@@ -149,24 +142,18 @@ function Settings({ view }: { view: NotifyView }) {
         {(Object.keys(NAMES) as WayName[]).map((w) => <button key={w} type="button" aria-pressed={part === w} onClick={() => setPart(w)}>{NAMES[w]}{view[w].on && <span aria-label="켜짐"> ✓</span>}</button>)}
       </div>
       <Way way="mail" hidden={part !== "mail"} title="메일 알림" on={mail.on} saved={!!mail.user} about={[
-        "백업이 끝날 때마다 메일 전송. 폰 메일 앱의 알림이 켜져 있으면 폰에 바로 표시",
         "구글 계정의 2단계 인증을 켠 뒤 만드는 \"앱 비밀번호\". 평소에 쓰는 구글 비밀번호와 다름",
-        "구글 비밀번호를 바꾸면 앱 비밀번호도 사라져 새로 필요",
       ]}>
-        <Field name="user" text="보내는 메일 주소" example="앱 비밀번호를 만든 계정" placeholder="이름@gmail.com" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
-        <Field name="password" data-secret="" text="앱 비밀번호" example={mail.hasPassword ? "저장되어 있음. 바꿀 때만 입력" : "16글자. 저장한 뒤에는 다시 보이지 않음"} placeholder={mail.hasPassword ? "•".repeat(16) : undefined} className={styles.secret}><Source url={GOOGLE_PASSWORDS} of="앱 비밀번호" /></Field>
-        <Field name="to" text="받는 메일 주소" example="비워 두면 보내는 주소로 보냄. 여러 개면 쉼표로 나눔" placeholder="이름@gmail.com" defaultValue={mail.to} inputMode="email" />
-        <div hidden={gmail}><Field name="host" text="메일 서버" example="회사 메일이 구글 것이면 그대로 두고, 네이버 같은 다른 메일이면 그곳의 SMTP 서버 주소로 바꿈. 예: smtp.naver.com" defaultValue={mail.host} /></div>
-        {gmail && <p className={styles.soft}>지메일은 메일 서버 입력 불필요</p>}
+        <Field name="user" text="보내는 메일 주소" example="" placeholder="이름@gmail.com" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
+        <Field name="password" data-secret="" text="앱 비밀번호" example={mail.hasPassword ? "저장되어 있음" : "16글자"} placeholder={mail.hasPassword ? "•".repeat(16) : undefined} className={styles.secret}><Source url={GOOGLE_PASSWORDS} of="앱 비밀번호" /></Field>
+        <Field name="to" text="받는 메일 주소" example="" placeholder="a@example.com, b@example.com" defaultValue={mail.to} inputMode="email" />
+        <div hidden={gmail}><Field name="host" text="메일 서버" example="" placeholder="smtp.naver.com" defaultValue={mail.host} /></div>
       </Way>
       <Way way="kakao" hidden={part !== "kakao"} title="카카오톡 알림" on={kakao.on} saved={!!kakao.restKey} more={<><button type="button" disabled={!kakao.restKey} onClick={connect}>카카오 연결</button><span className={`${styles.dot} ${STATE[kakao.connection].tone}`}>{STATE[kakao.connection].text}</span></>} about={[
-        "카카오톡의 \"나와의 채팅\"으로 전송. 실패는 맨 앞에 빨간 표시",
-        "2개월 넘게 사용하지 않으면 연결 끊김. 대시보드가 켜져 있으면 자동 연장",
-        "카카오톡은 나에게 보낸 메시지에 소리나 팝업 알림이 없음. 폰에 바로 뜨는 알림은 메일",
         "카카오 개발자 사이트에서 앱 생성 > 카카오 로그인 켜기 > 동의항목의 \"카카오톡 메시지 전송\" 켜기 > 아래 칸 저장 > 카카오 연결",
       ]}>
         <Field name="restKey" text="REST API 키" example="앱 > 플랫폼 키 > REST API 키" defaultValue={kakao.restKey}><Source url={KAKAO_APPS} of="REST API 키" /></Field>
-        <Field name="clientSecret" data-secret="" text="클라이언트 시크릿" example={kakao.hasSecret ? "저장되어 있음. 바꿀 때만 입력" : "REST API 키를 누르면 나오는 화면의 보안 칸"} placeholder={kakao.hasSecret ? "•".repeat(32) : undefined} className={styles.secret}><Source url={KAKAO_APPS} of="클라이언트 시크릿" /></Field>
+        <Field name="clientSecret" data-secret="" text="클라이언트 시크릿" example={kakao.hasSecret ? "저장되어 있음" : "REST API 키를 누르면 나오는 화면의 보안 칸"} placeholder={kakao.hasSecret ? "•".repeat(32) : undefined} className={styles.secret}><Source url={KAKAO_APPS} of="클라이언트 시크릿" /></Field>
         <div className={styles.field}>
           <Caption text="리다이렉트 URI" example="같은 화면에 아래 주소를 글자 하나 다르지 않게 등록" />
           <p className={styles.copy}>{kakao.redirect}</p>
@@ -174,16 +161,15 @@ function Settings({ view }: { view: NotifyView }) {
         {note.text && note.at === kakao.connection && <p className={styles.soft} role="status">{note.text}</p>}
       </Way>
       <Way way="telegram" hidden={part !== "telegram"} title="텔레그램 알림" on={telegram.on} saved={telegram.hasToken} about={[
-        "직접 만든 텔레그램 봇이 나에게 전송. 폰에 바로 표시",
         "텔레그램 BotFather에 /newbot 전송 > 봇 생성 > 받은 토큰을 아래에 입력",
         "만든 봇에 아무 메시지나 보낸 뒤 저장하면 대화방 자동 검색",
       ]}>
-        <Field name="token" data-secret="" text="봇 토큰" example={telegram.hasToken ? "저장되어 있음. 바꿀 때만 입력" : "BotFather가 준 것. 저장한 뒤에는 다시 보이지 않음"} placeholder={telegram.hasToken ? "•".repeat(35) : undefined} className={styles.secret}><Source url="https://t.me/BotFather" of="봇 토큰" /></Field>
-        <Field key={telegram.chat} name="chat" text="대화방 번호" example="비워 두면 봇에게 마지막으로 말한 대화방으로 정함" defaultValue={telegram.chat} />
+        <Field name="token" data-secret="" text="봇 토큰" example={telegram.hasToken ? "저장되어 있음" : ""} placeholder={telegram.hasToken ? "•".repeat(35) : undefined} className={styles.secret}><Source url="https://t.me/BotFather" of="봇 토큰" /></Field>
+        <Field key={telegram.chat} name="chat" text="대화방 번호" example="" defaultValue={telegram.chat} />
       </Way>
       {(Object.keys(HOOKS) as HookName[]).map((w) => (
         <Way key={w} way={w} hidden={part !== w} title={`${MARK[w]} 알림`} on={view[w].on} saved={view[w].hasUrl} about={HOOKS[w].about}>
-          <Field name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음. 바꿀 때만 입력" : `예: ${HOOKS[w].example}`} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w].url && <Source url={HOOKS[w].url} of="웹훅 주소" />}</Field>
+          <Field name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음" : `예: ${HOOKS[w].example}`} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w].url && <Source url={HOOKS[w].url} of="웹훅 주소" />}</Field>
         </Way>
       ))}
     </>
@@ -249,8 +235,6 @@ function Speech({ language }: { language: string }) {
 export default function Notify({ view }: { view: NotifyView }) {
   return (
     <>
-      <p className={styles.soft}>백업 성공과 실패의 결과와 다음 백업 날짜 전송. 모든 백업에 적용. 직접 취소한 백업은 제외</p>
-      <p className={styles.soft}>복원 훈련은 실패만 전송</p>
       <Speech language={view.language} />
       <DailyReport view={view} />
       <Settings view={view} />
