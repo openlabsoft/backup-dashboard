@@ -336,6 +336,15 @@ type Reach = { rows: Row[]; pcs: PcView[]; out: PcView[]; several: boolean }; //
 const many = (n: number) => `${n.toLocaleString(language)}개`;
 const wholeNumber = (text: string, most = Infinity) => { const n = Number(text); return Number.isInteger(n) && n > 0 && n <= most ? n : null; };
 
+// Keep the inline result short, including when a remote server returns a long error.
+function deletionError(error: unknown, verifying: boolean) {
+  const reason = error instanceof Error ? error.message : "";
+  if (/권한|로그인/.test(reason)) return "권한 없음";
+  if (/연결|오프라인/.test(reason)) return "PC 연결 끊김";
+  if (verifying || reason === "삭제 대상 확인 불가") return "삭제 대상 확인 불가";
+  return "기록 삭제 실패";
+}
+
 // Asks each of these PCs. What went wrong is told by the PC it was on; those that did it are done.
 function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => void) {
   const [busy, setBusy] = useState(false);
@@ -344,18 +353,25 @@ function useEach({ pcs, several }: Reach, again: () => void, onClose?: () => voi
     setBusy(true);
     setWrong("");
     if (verify) {
-      const valid = await verify().catch(() => false);
-      if (!valid) {
-        setWrong("삭제 대상 확인 불가");
+      try {
+        if (!await verify()) throw new Error("삭제 대상 확인 불가");
+      } catch (error) {
+        setWrong(deletionError(error, true));
         again();
         setBusy(false);
         return;
       }
     }
-    const bad = (await Promise.all(pcs.map((p) => send(p.id).then(() => "", (e: Error) => (several ? `${p.name}: ${e.message}` : e.message))))).filter(Boolean);
+    // A PC with no deletion plan is skipped, not a successful deletion.
+    const results = await Promise.all(pcs.map((p) => send(p.id).then(
+      (result) => result === false ? null : "",
+      (e: Error) => verify ? deletionError(e, false) : several ? `${p.name}: ${e.message}` : e.message,
+    )));
+    const bad = results.filter((message): message is string => !!message);
     again();
     setBusy(false);
-    if (bad.length) setWrong(bad.join(" · "));
+    if (bad.length && verify) setWrong(results.includes("") ? `일부 실패 · ${bad[0]}` : bad[0]);
+    else if (bad.length) setWrong(bad.join(" · "));
     else onClose?.();
   };
   return { busy, wrong, go, reset: () => setWrong("") };
@@ -393,14 +409,15 @@ async function checkSelection(pcs: PcView[], rows: Row[], retain: number) {
 function Clear({ of, complete, removal, refreshing, onClose }: {
   of: Reach; complete: boolean; removal: ReturnType<typeof useEach>; refreshing: boolean; onClose: () => void;
 }) {
-  const { rows, pcs, out } = of;
+  const { rows, pcs } = of;
   const [count, setCount] = useState(String(FIRST));
   const [years, setYears] = useState("1");
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState<Rule | null>(null);
   const [notice, setNotice] = useState<Rule | null>(null);
-  const [skipped, setSkipped] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
+  const failure = wrong || (attempted && !complete ? "삭제 대상 확인 불가" : "");
   const hint = useId();
   const source = complete ? inventory(pcs, rows) : "";
   const [previous, setPrevious] = useState(source);
@@ -425,7 +442,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
     all: 0,
   };
   const cancel = () => {
-    setSkipped("");
+    setAttempted(false);
     setNotice(null);
     setPending(null);
     reset();
@@ -441,33 +458,32 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   const titles = { year: title("year"), last: title("last"), all: "모두 지우기" };
   const line = (rule: Rule) => {
     const kept = retain[rule], invalid = kept === null, amount = invalid ? 0 : rows.length - kept;
-    const error = invalid ? rule === "year" ? "1~10년" : "1 이상의 정수" : "지울 기록 없음";
+    const error = rule === "year" ? "1~10년" : "1 이상의 정수";
     const asking = pending === rule;
     const press = () => {
       if (busy) return;
       cancel();
-      if (!complete) return;
-      if (invalid || !amount) {
+      if (invalid) {
         setNotice(rule);
-        if (invalid) document.getElementById(hint + rule)?.querySelector("input")?.focus();
-      } else setPending(rule);
+        document.getElementById(hint + rule)?.querySelector("input")?.focus();
+      } else if (!complete) setAttempted(true);
+      else if (amount) setPending(rule);
     };
     const confirm = async () => {
       if (busy || !complete || !asking || invalid || !amount) return;
       setPending(null);
       let plans: Awaited<ReturnType<typeof checkSelection>>;
-      let removed = false;
+      setAttempted(true);
       await go(async (id) => {
         const plan = plans.get(id);
-        if (!plan) return;
+        if (!plan) return false;
         const answer = await ask<{ gone: number }>(at(id, "/api/logs/clear-selection"), "POST", { revision: plan.revision, keep: plan.keep });
         if (answer?.gone !== plan.gone) throw new Error("삭제 대상 확인 불가");
-        removed = true;
+        return true;
       }, async () => {
         plans = await checkSelection(pcs, rows, kept);
         return current.current === source;
       });
-      if (removed) setSkipped(out.map((p) => p.name).join(", "));
       setNow(Date.now());
     };
     return (
@@ -475,7 +491,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         onClickCapture={() => { if (pending && !asking) setPending(null); }}>
         <div id={hint + rule} className={styles.ruleName}>{titles[rule]}</div>
         <b role="status" id={hint + rule + "-status"} data-error={notice === rule || undefined}>
-          {notice === rule ? error : invalid || !complete ? "—" : asking ? `${many(amount)} 삭제?` : many(amount)}
+          {notice === rule ? error : asking ? `${many(amount)} 삭제?` : null}
         </b>
         <div className={styles.rowActions}>
           <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
@@ -492,9 +508,10 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
           {line("last")}
           {line("all")}
         </div>
-        {(wrong || !complete) && <p className={styles.bad} role="alert">{wrong || "삭제 대상 확인 불가"}</p>}
         <div className={styles.finish}>
-          <span role="status">{skipped && <><b data-keep>{skipped}</b> 연결 끊김으로 남음</>}</span>
+          <span role="status" aria-atomic="true" className={failure ? styles.bad : undefined}>
+            {failure || <>남은 기록 <b>{complete ? many(rows.length) : "—"}</b></>}
+          </span>
           <button type="button" onClick={onClose}>닫기</button>
         </div>
       </div>
