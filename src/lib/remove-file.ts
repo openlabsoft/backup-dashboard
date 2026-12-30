@@ -73,7 +73,10 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
     await update((d) => addAct(d, job, gone ? `백업 파일 삭제 ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 ${name}`));
   } finally {
     if (!held) shared.active.delete(id);
-    for (const [key, seen] of shared.probes) if (key.startsWith(id)) seen.at = 0; // looked at again, with the old answer until then
+    for (const [key, seen] of shared.probes) if (key.startsWith(`${id} `)) {
+      // Detach an in-flight count taken before the deletion.
+      shared.probes.set(key, { ...seen, busy: false, at: 0 });
+    }
     lookAgain();
     shared.changed?.();
   }

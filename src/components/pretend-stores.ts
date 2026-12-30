@@ -41,6 +41,7 @@ export function removeCopy(job: JobView, place: string, name: string) {
   if (!its?.files.some((e) => fileOf(e.message) === name)) throw new Error("없는 백업 파일");
   copied.set(job.id, { ...all, [its.store.id]: all![its.store.id].filter((one) => fileOf(one.message) !== name) });
   window.dispatchEvent(new CustomEvent("copies-changed", { detail: job.id }));
+  set({}); // The copy store changed without a change to the original card.
 }
 
 export function depotsOf(pc: Pc, jobs: JobView[]): DepotView[] {

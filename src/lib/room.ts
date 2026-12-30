@@ -19,21 +19,39 @@ const SPARE = 1 + FIXED.spare; // a backup can be bigger than the last one
 const LITTLE = FIXED.little; // of all there is, as long as no backup tells how much is needed
 
 type Found = Room & { on?: string }; // on: which disk or account it is, the same for all that share it
-const rooms = new Map<string, { at: number; busy: boolean; value?: Found | null }>(); // null: it cannot be known
+type Reading = { at: number; pending?: Promise<void>; value?: Found | null };
+const rooms = new Map<string, Reading>(); // null: it cannot be known
 
 // Answers at once with what was last seen and looks again in the background.
 function known(key: string, fresh: number, look: () => Promise<Found | null>): Found | null | undefined {
-  const now = rooms.get(key) ?? { at: 0, busy: false };
+  const now: Reading = rooms.get(key) ?? { at: 0 };
   rooms.set(key, now);
-  if (!now.busy && Date.now() - now.at > fresh) {
-    now.busy = true;
-    look().then((value) => { now.value = value; }, (e) => { now.value = null; console.error("room not known", (e as Error).message); })
-      .finally(() => { now.busy = false; now.at = Date.now(); shared.changed?.(); });
+  if (!now.pending && Date.now() - now.at > fresh) {
+    now.pending = look().then((value) => { now.value = value; }, (e) => { now.value = null; console.error("room not known", (e as Error).message); })
+      .finally(() => { now.pending = undefined; now.at = Date.now(); if (rooms.get(key) === now) shared.changed?.(); });
   }
   return now.value;
 }
-// After a backup there is less.
-export const lookAgain = () => { for (const [key, one] of rooms) if (!key.startsWith("size ")) one.at = 0; };
+// A reading started before a write or deletion must not mark the old free space as fresh.
+let revision = 0;
+export const roomRevision = () => revision;
+export function lookAgain() {
+  revision++;
+  for (const [key, one] of rooms) if (!key.startsWith("size ")) {
+    if (one.pending) rooms.set(key, { at: 0, value: one.value });
+    else one.at = 0;
+  }
+}
+
+// Let the disk inventory use the same readings as the cards. A slow share must not block the page.
+export async function settlingRooms() {
+  const pending: Promise<void>[] = [];
+  for (const [key, one] of rooms) if (one.pending && !key.startsWith("size ")) pending.push(one.pending);
+  if (!pending.length) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([Promise.all(pending), new Promise((done) => { timer = setTimeout(done, 350); })]);
+  clearTimeout(timer);
+}
 
 // How big the original is, without what is left out. Only looks at the files, one folder after the other, which takes a while for a big one.
 async function sizeOf(root: string, skip: string[]): Promise<Room> {

@@ -29,6 +29,11 @@
 .bar { display: flex; height: 14px; margin: 0 14px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--soft) 18%, var(--solid)); }
 .bar[data-none] { opacity: 0.4; }
 .bar i { flex: none; height: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .bar i { transition: width var(--slide); }
+  .low span, .spot dd, .sum b, .cards .count, .cards .size, .group h2 em b { animation: reading 220ms ease-out; }
+}
+@keyframes reading { from { opacity: 0.55; } to { opacity: 1; } }
 [data-of="ours"] { --of: var(--accent); }
 [data-of="rest"] { --of: color-mix(in srgb, var(--soft) 62%, var(--solid)); }
 [data-of="free"] { --of: color-mix(in srgb, var(--soft) 18%, var(--solid)); }

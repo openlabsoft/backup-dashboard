@@ -50,14 +50,16 @@ const sumText = ({ sum, exact }: { sum: number; exact: boolean }) => (sum ? (exa
 function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEntry[]) => LogEntry[]) => void] {
   const [log, setLog] = useState<LogEntry[]>(job.log);
   const newest = job.log[0]?.at;
+  const counts = JSON.stringify(job.counts);
   const whole = asked || placesOf(job).some(({ id }) => made(job, job.log, id).length < (countAt(job, id) ?? 0));
   useEffect(() => {
     if (!whole) return;
     let left = false;
     ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).then((body) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
     return () => { left = true; };
-  }, [whole, job.id, newest, job.count]);
+  }, [whole, job.id, newest, job.count, counts]);
   if (job.id.startsWith(OURS)) return [logs.get(job.id) ?? job.log, setLog];
+  if (!whole) return [job.log, setLog];
   return [log[0]?.at === newest ? log : [...job.log, ...log], setLog];
 }
 

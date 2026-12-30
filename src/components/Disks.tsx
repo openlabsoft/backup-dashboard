@@ -28,25 +28,42 @@ let last: Record<string, Known> = {}; // what was said before, to begin with whe
 function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<string, Known>, () => void, number] {
   const [known, setKnown] = useState(last);
   const [turn, setTurn] = useState(0);
-  const pcs = list.filter((p) => p.online).map((p) => p.id).join();
-  const newest = jobs.map((j) => `${j.id} ${j.log[0]?.at ?? ""} ${j.count} ${j.keep}`).join();
-  const wanted = list.filter((p) => open.some((k) => k.startsWith(`${p.id} `))).map((p) => p.id).join(); // whose files are looked at one by one
-  const some = open.length > 0;
+  const polls = useRef(new Map<string, { key: string; stop: () => void }>());
   useEffect(() => {
-    let left = false, timer: ReturnType<typeof setTimeout> | undefined;
-    const look = async () => {
-      let soon = false;
-      await Promise.all(pcs.split(",").map(async (id) => {
-        const next: Known = await ask<DisksView>(at(id, `/api/disks${some && wanted.split(",").includes(id) ? "?open=yes" : ""}`)).then((view) => ({ view }), (e: Error) => ({ problem: e.message }));
+    const active = polls.current;
+    return () => { for (const poll of active.values()) poll.stop(); active.clear(); };
+  }, []);
+  useEffect(() => {
+    // A new reading from one worker only calls that PC, including when a second store changed.
+    const byPc = new Map<string, unknown[]>();
+    for (const pc of list) if (pc.online) byPc.set(pc.id, []);
+    for (const job of jobs) {
+      const rooms = Object.values(job.rooms ?? {}).map((r) => [r.free, r.short, r.more]);
+      byPc.get(job.pc ?? "")?.push([job.id, job.log[0]?.at, job.keep, job.count, job.counts, rooms]);
+    }
+    const active = polls.current;
+    for (const [id, poll] of active) if (!byPc.has(id)) {
+      poll.stop();
+      active.delete(id);
+    }
+    for (const [id, cards] of byPc) {
+      const expanded = open.some((k) => k.startsWith(`${id} `));
+      const key = JSON.stringify([turn, expanded, cards]);
+      const previous = active.get(id);
+      if (previous?.key === key) continue;
+      previous?.stop();
+      let left = false, timer: ReturnType<typeof setTimeout> | undefined;
+      const look = async () => {
+        const next: Known = await ask<DisksView>(at(id, `/api/disks${expanded ? "?open=yes" : ""}`)).then((view) => ({ view }), (e: Error) => ({ problem: e.message }));
         if (left) return;
-        soon ||= !!next.view?.kept?.some((k) => some && k.state === "looks" && wanted.split(",").includes(id)) || !!next.view?.cards.some((c) => c.places.some((p) => p.bytes === null && !p.problem));
+        const soon = (expanded && next.view?.kept?.some((k) => k.state === "looks")) || next.view?.cards.some((c) => c.places.some((p) => p.bytes === null && !p.problem));
         setKnown((all) => (last = { ...all, [id]: next.view ? next : { ...all[id], ...next } }));
-      }));
-      if (!left) timer = setTimeout(look, soon ? SOON : AGAIN);
-    };
-    void look();
-    return () => { left = true; clearTimeout(timer); };
-  }, [pcs, newest, turn, wanted, some]);
+        timer = setTimeout(look, soon ? SOON : AGAIN);
+      };
+      active.set(id, { key, stop: () => { left = true; clearTimeout(timer); } });
+      void look();
+    }
+  }, [list, jobs, open, turn]);
   return [known, useCallback(() => setTurn((n) => n + 1), []), turn];
 }
 
@@ -99,16 +116,16 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
   const nameAt = (id: string) => { const job = jobs.find((j) => j.id === id) ?? view.cards.find((c) => c.id === id); return job ? nameOf(job) : NONE; };
   return (
     <article className={styles.spot} data-low={low || undefined}>
-      {low > 0 && <p className={styles.low}><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4 2.8 20h18.4zM12 10v4.500M12 17.300v.1" /></svg><b>{LOW[low]}</b>{more > 0 && <span>{`약 ${bytes(more)} 더 필요`}</span>}</p>}
+      {low > 0 && <p className={styles.low}><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4 2.8 20h18.4zM12 10v4.500M12 17.300v.1" /></svg><b>{LOW[low]}</b>{more > 0 && <span key={bytes(more)}>{`약 ${bytes(more)} 더 필요`}</span>}</p>}
       <header>
         {spot.cloud ? <Mark drive={spot.cloud as never} size={19} /> : <DiskSign />}
         <h3 title={spot.name}>{spot.name}{spot.about && <small>{spot.about}</small>}{pc && <small>{pc}</small>}</h3>
         <span className={styles.days}>{spot.days === null ? NONE : spot.days > 365 ? "가득 차기까지 1년 넘게 남음" : `약 ${spot.days}일 뒤 가득 참`}</span>
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
-      <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
+      <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd key={n === null ? NONE : bytes(n)}>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
       {summary && <div className={styles.sum}>
-        <span>백업 파일<b>{`${count}개`}</b></span>
+        <span>백업 파일<b key={count}>{`${count}개`}</b></span>
         <button type="button" className={styles.manage} aria-haspopup="dialog" onClick={() => setManage(true)}>관리</button>
         {hidden && <em title={hidden.place.problem}>목록 확인 불가</em>}
         <Arrow open={expanded} name="백업 파일" onTurn={() => setExpanded(!expanded)} />
@@ -130,8 +147,8 @@ const Spot = memo(function Spot({ view, spot, jobs, owner, pc, opened: [open, se
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
                 <span className={styles.icon}><Icon type={card.type} /></span>
                 <span className={styles.name}><b>{nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} (${place.at})`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} (${place.at})` : place.at}</small>}</span>
-                <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
-                <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
+                <span key={place.count} className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
+                <span key={`size ${place.bytes}`} className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
                 {its.length > 0 && <Arrow open={shown} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />}
               </div><Fold open={shown && its.length > 0} lazy><ul className={styles.inside}>{its.map((file) => <File key={file.name} waiting={waiting} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />)}</ul></Fold></li>
             );
@@ -167,7 +184,7 @@ export default function Disks({ management, list, jobs, pcOf, label }: { managem
         const all = view && knownOf(view.cards.flatMap((c) => c.places));
         return (
           <section key={pc.id} className={styles.group} data-away={!pc.online || undefined}>
-            <h2><Sign of="pc" /><span title={pc.name}>{pc.name}</span>{several && <State online={pc.online} />}<em>백업 전체<b>{typeof all?.bytes === "number" ? (all.more ? `${bytes(all.bytes)} 이상` : bytes(all.bytes)) : NONE}</b></em></h2>
+            <h2><Sign of="pc" /><span title={pc.name}>{pc.name}</span>{several && <State online={pc.online} />}<em>백업 전체<b key={all?.bytes}>{typeof all?.bytes === "number" ? (all.more ? `${bytes(all.bytes)} 이상` : bytes(all.bytes)) : NONE}</b></em></h2>
             {problem && <p role="alert">{problem}</p>}
             <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} owner={pc} opened={opened} onDone={again} />)}</div>
           </section>

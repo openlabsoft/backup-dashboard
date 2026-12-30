@@ -19,7 +19,7 @@ export type Egg = { id: string; job: JobView; nth: number; at?: string; duration
 export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
 
-const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${job.status === "running"}` + (job.id.startsWith(OURS) ? job.copying?.ended?.at ?? "" : "");
+const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${JSON.stringify(job.counts)} ${job.status === "running"}` + (job.id.startsWith(OURS) ? job.copying?.ended?.at ?? "" : "");
 
 export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>; checked: Map<string, Set<string>>; shelves: Shelf[]; loaded: boolean; problems: string[]; again: () => void } {
   const [known, setKnown] = useState<Known>({ views: {}, logs: {}, problems: {} });
@@ -147,15 +147,24 @@ function shelfOf(job: JobView, view: DisksView | undefined, own: KeptView[], log
   const order = (file: KeptView) => { const i = places.findIndex((p) => p.id === file.place); return i < 0 ? places.length : i; };
   // Which entry of the log made it: the first one that gave it that name. A later one can name it again when nothing had changed.
   const made = new Map<string, LogEntry>();
+  const removed = new Map<string, string>(); // Copies of one deleted original still count as one backup.
   for (const e of log.toReversed()) {
-    if (!e.ok || e.gone) continue;
+    if (!e.ok) continue;
     const main = fileOf(e.message), names = e.names ? Object.entries(e.names) : main ? places.map(({ id }) => [id, main] as const) : [];
+    if (e.gone) {
+      const key = `removed ${e.at} ${main ?? e.message}`;
+      if (main) removed.set(main, key);
+      for (const [, name] of names) removed.set(name, key);
+      continue;
+    }
     const older = names.map(([id, name]) => made.get(`${id} ${name}`)).find(Boolean) ?? e;
     for (const [id, name] of [...names, ...names.map(([, name]) => ["", name] as const), ...(main ? [["", main] as const] : [])]) if (!made.has(`${id} ${name}`)) made.set(`${id} ${name}`, older);
   }
   const groups = new Map<unknown, KeptView[]>();
   for (const file of kept) {
-    const by = sync && !file.state ? "sync" : made.get(`${placeOf(file.place) ? file.place : ""} ${file.name}`) ?? made.get(` ${file.name}`) ?? (file.guest ? `guest ${file.name}` : `${file.place} ${file.name}`);
+    const original = placeOf(file.place);
+    const by = sync && !file.state ? "sync" : made.get(`${original ? file.place : ""} ${file.name}`) ?? made.get(` ${file.name}`)
+      ?? (!original ? removed.get(file.name) : undefined) ?? (file.guest ? `guest ${file.name}` : `${file.place} ${file.name}`);
     groups.set(by, [...(groups.get(by) ?? []), file]);
   }
   const eggs = [...groups].map(([by, files]): Egg => {

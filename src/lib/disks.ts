@@ -6,6 +6,7 @@ import { type Backup, backups as inBucket, list as filesInBucket, place as place
 import { commit } from "./cancel";
 import { type Under, alreadyThere, batch, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
 import { titled } from "./depot-place";
+import { depotViews } from "./depots";
 import { type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
 import { readDrills } from "./drill-log";
@@ -20,6 +21,7 @@ import { readDest } from "./marker";
 import { FIRST_PLACE, isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
+import { lookAgain, roomRevision, settlingRooms } from "./room";
 import { type Card, type Listed, confirmPlan, digest, plan, preview, ruleOf, scope, verifyRemaining, listedIn, narrow, onlyListed } from "./retention";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
@@ -174,7 +176,7 @@ const short = (text: string) => createHash("sha256").update(text).digest("base64
 const accountOf = ({ s3, refreshToken }: NonNullable<Job["drive"]>) => short(s3 ? [s3.kind, s3.accessKey, signsIn(s3) ? s3.secretKey : [s3.region, s3.bucket]].join("|") : `google|${refreshToken}`);
 const letter = (at: string) => diskOf(at).replace(/[\\/]+$/, "") || "/";
 
-let looked: { at: number; value: ReturnType<typeof disksHere> } | undefined;
+let looked: { at: number; revision: number; value: ReturnType<typeof disksHere> } | undefined;
 async function disksHere() {
   const { disks } = await machine();
   return Promise.all(disks.map(async (d) => ({ ...d, dev: (await fs.stat(windows ? `${d.name}\\` : d.name).catch(() => null))?.dev })));
@@ -187,8 +189,8 @@ async function devOf(at: string): Promise<number | undefined> {
   }
 }
 
-async function localDisks() {
-  if (!looked || Date.now() - looked.at > FIXED.disk) looked = { at: Date.now(), value: disksHere() };
+async function localDisks(forDisplay = false) {
+  if (!looked || (forDisplay && looked.revision !== roomRevision()) || Date.now() - looked.at > FIXED.disk) looked = { at: Date.now(), revision: roomRevision(), value: disksHere() };
   return looked.value;
 }
 
@@ -210,7 +212,7 @@ export async function view(open = false): Promise<DisksView> {
   }));
   let actsKnown = true;
   const [drills, acts] = await Promise.all([readDrills().catch(() => []), [...jobs, ...trash.map((t) => t.job)].some((j) => j.stores?.length) ? readActs().catch(() => { actsKnown = false; return []; }) : []]);
-  const here = await localDisks();
+  const here = await localDisks(true);
   const spots = new Map<string, SpotView>(here.map(({ name, total, free }) => [name, { id: name, name, total, free, days: null }]));
   const spotOf = async (at: string, room?: RoomView) => {
     const id = await diskId(at);
@@ -462,8 +464,22 @@ function begin(rows: Row[], work: (row: Row) => Promise<void>) {
   task = now;
   void (async () => {
     for (const row of rows) await work(row).catch((e) => { row.state = "failed"; row.why = (e as Error).message; });
-    now.over = true;
-    seen.clear();
+    try {
+      if (rows.some((row) => row.state === "gone")) {
+        // Start both readings before reporting completion, also when only copies were removed.
+        lookAgain();
+        const data = await read();
+        await list(data);
+        depotViews(data);
+        await settlingRooms();
+      }
+    } catch (e) {
+      console.error("disk refresh failed", e);
+    } finally {
+      seen.clear();
+      now.over = true;
+      shared.changed?.();
+    }
   })();
   return now;
 }
