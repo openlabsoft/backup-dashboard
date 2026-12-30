@@ -163,7 +163,7 @@
 .ring { position: absolute; z-index: -2; inset: -5px; border-radius: 17px; background: var(--live-pale); overflow: hidden; }
 .ring::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 25%, var(--live) 70%, var(--live-violet) 97%, transparent); animation: round 1.8s linear infinite; }
 .ring::after { content: ""; position: absolute; inset: 2px; border-radius: 15px; background: var(--panel); }
-.now { margin-top: 12px; padding: 9px 16px 12px; border-radius: 12px; background: var(--tint); animation: arrive 0.35s ease-out; }
+.now { margin: 12px 0; padding: 9px 16px 12px; border-radius: 12px; background: var(--tint); animation: arrive 0.35s ease-out; }
 .now p { color: var(--accent-strong); font-weight: 600; overflow-wrap: anywhere; }
 .now b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .whole { height: 8px; margin-top: 7px; border-radius: 99px; background: color-mix(in srgb, var(--wash) 17%, transparent); overflow: hidden; }
@@ -221,7 +221,7 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .main .bar .bin[aria-pressed="true"] { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .bar :focus-visible { outline-offset: -3px; }
 
-.faults { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding: 10px 16px; border-left: 4px solid var(--failed); border-radius: 10px; background: color-mix(in srgb, var(--failed) 9%, var(--panel)); font-size: 0.9rem; animation: arrive 0.3s ease-out; }
+.faults { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0; padding: 10px 16px; border-left: 4px solid var(--failed); border-radius: 10px; background: color-mix(in srgb, var(--failed) 9%, var(--panel)); font-size: 0.9rem; animation: arrive 0.3s ease-out; }
 .faults > div { flex: 1 1 300px; min-width: 0; }
 .faults b { color: var(--failed); }
 .faults ul { margin: 3px 0 0 1.1em; overflow-wrap: anywhere; }
@@ -324,8 +324,11 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 
 .toggle input:disabled { opacity: 0.45; cursor: default; }
 /* Everything there is to press, in one frame: what it does stands in front of each line. */
-.corner { display: grid; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
-.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; padding: 9px 14px; }
+/* The card is one sheet: its parts go from edge to edge and only a thin line stands between them. */
+.corner, .info, .where, .job .slab:not(.todo) { margin: 0 calc(-1 * var(--px)); }
+.info, .where, .job .slab:not(.todo) { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.corner { display: grid; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; padding: 9px var(--px); }
 .row + .row { border-top: 1px solid var(--line); }
 .title .toggle { width: auto; margin: 0; margin-inline-start: auto; color: var(--ink); }
 .title .toggle { flex: none; gap: 7px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
@@ -352,14 +355,14 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .result .advice { padding: 3px 10px; border-radius: 7px; background: color-mix(in srgb, #f4b94a 24%, var(--solid)); color: var(--ink); font-weight: 600; }
 .result p { font-variant-numeric: tabular-nums; }
 .result .failed { color: var(--failed); font-weight: 600; }
-.info { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.info { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 12px var(--px); }
 .info dt { color: var(--soft); font-size: 0.85rem; }
 .info dd { font-size: 0.94rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* The address of every folder, a line for each. */
 /* The first column is as wide as its longest word. */
-.where { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
-.where > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; gap: 4px 14px; min-height: 47px; padding: 9px 16px; }
-.where > div + div { border-top: 1px solid var(--line); }
+.where { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; padding: 3px var(--px); }
+.where > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; gap: 4px 14px; min-height: 47px; padding: 9px 0; }
+.where > div + div { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
 .where > div > div { justify-self: end; }
 .where dt { color: var(--soft); font-size: 0.85rem; line-height: 28px; }
 .where dd { min-width: 0; font-size: 0.88rem; font-weight: 600; line-height: 28px; }
@@ -379,7 +382,11 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .slab > .head { margin: -12px -16px 0; padding: 9px 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 11px 11px 0 0; background: color-mix(in srgb, var(--wash) 15%, transparent); }
 .order.slab > .head { margin-bottom: 12px; }
 .slab > .head h3 { margin: 0; color: var(--accent-strong); font-weight: 700; }
-.log.slab { padding-bottom: 5px; }
+.job .slab:not(.todo) { padding: 12px var(--px); }
+.job .slab:not(.todo) > .head { margin: 0 0 4px; padding: 0; border: 0; border-radius: 0; background: none; }
+.job .order.slab > .head { margin-bottom: 12px; }
+.job .log.slab:not(.todo) { padding-bottom: 5px; }
+.job .log.slab:not(.todo) > ol > li + li { border-top-color: color-mix(in srgb, var(--line) 55%, transparent); }
 .slab > ol > li + li { border-top: 1px solid var(--line); }
 .log h3 { margin-inline-end: 6px; font-size: inherit; font-weight: 700; }
 .log ol { list-style: none; }
