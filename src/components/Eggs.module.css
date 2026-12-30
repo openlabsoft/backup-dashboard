@@ -57,18 +57,24 @@
 .eggs .told p { margin: 0; padding: 12px 16px 10px; color: var(--ink); font-size: 0.95rem; font-weight: 700; }
 .eggs .told dl { gap: 6px 18px; padding: 0 16px 14px; font-size: 0.84rem; }
 .eggs .told dd { font-weight: 500; }
-.told footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 0.82rem; }
-.told footer:empty, .told footer[hidden] { display: none; }
-/* Two columns of the same width, so that they line up in every row. The last one takes a whole row when it would be alone in it. */
-.told footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.eggs .told footer :is(a, button) { min-width: 0; align-self: stretch; justify-content: center; white-space: normal; overflow-wrap: anywhere; text-align: center; }
-.eggs .told footer :is(a, button) svg { flex: none; }
-.eggs .told footer [data-wide], .eggs .told footer :nth-last-child(1 of :is(a, button)):nth-child(odd of :not([data-wide])) { grid-column: 1 / -1; }
-/* Two that belong together have a row of their own, and what would be alone before them takes a whole one. */
-.eggs .told footer [data-pair][data-pair][data-pair] { grid-column: 2; }
-.eggs .told footer [data-pair="first"][data-pair][data-pair] { grid-column: 1; }
-.eggs .told footer :is(a, button):nth-child(odd of :not([data-wide])):has(+ [data-pair="first"]) { grid-column: 1 / -1; }
-.eggs .told footer [data-pair="second"] + button + button:last-of-type { grid-column: 2; }
+.told footer { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: .82rem; }
+.told footer:not(:has(button, a)), .buttons:empty { display: none; }
+.buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+.buttons > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.eggs .told .buttons :is(a, button) {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 38px;
+  padding: 7px 9px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); box-shadow: none;
+  color: var(--accent-strong); font-weight: 600; line-height: 1.35; text-decoration: none; text-align: center;
+  white-space: normal; overflow-wrap: anywhere; word-break: keep-all;
+}
+.eggs .told .buttons :is(a, button):hover { border-color: var(--accent-strong); color: var(--ink); }
+.buttons :is(a, button):not(:focus-visible) { outline: none; }
+.buttons svg { flex: none; }
+.buttons button[aria-expanded]:not([aria-haspopup]) svg { transition: transform var(--slide); }
+.buttons button[aria-expanded="true"]:not([aria-haspopup]) svg { transform: rotate(180deg); }
+.progress { margin-top: -8px; }
+.progress [role="status"] { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 10px 4px 2px; overflow-wrap: anywhere; }
+.progress span { min-width: 0; flex: 1 1 10em; color: var(--soft); }
 /* What kind of file, with its egg. */
 .kind { display: flex; align-items: center; gap: 7px; }
 .kind small { color: var(--soft); font-weight: 500; }
@@ -80,12 +86,7 @@
 .told header b { color: var(--soft); font-size: 0.82rem; font-weight: 600; }
 .eggs .told dd.at { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .told dd.at svg { flex: none; }
-@media (max-width: 480px) { .told footer { flex-wrap: wrap; } .told { width: min(405px, calc(100vw - 28px)); min-width: 0; } .eggs .told dl { grid-template-columns: auto minmax(0, 1fr); } .eggs .told dd { overflow-wrap: anywhere; } }
-.eggs .told footer :is(a, button) { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-weight: 600; text-decoration: none; }
-/* The first is what one mostly wants. */
-.eggs .told footer :is(a, button):first-child { background: var(--accent); color: var(--solid); }
-.eggs .told footer :is(a, button):hover { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
-.eggs .told footer :is(a, button):first-child:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+@media (max-width: 480px) { .told { width: min(405px, calc(100vw - 28px)); min-width: 0; } .eggs .told dl { grid-template-columns: auto minmax(0, 1fr); } .eggs .told dd { overflow-wrap: anywhere; } }
 .downloading[aria-busy="true"] svg { stroke: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; box-sizing: border-box; animation: downloadTurn 0.9s linear infinite; }
 @keyframes downloadTurn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .downloading[aria-busy="true"] svg { animation: none; } }
@@ -126,5 +127,5 @@
 
 button.unavailable { justify-content: center; }
 @media (max-width: 380px) {
-  .eggs .told footer button { padding-inline: 5px; gap: 3px; }
+  .eggs .told .buttons :is(a, button) { padding-inline: 5px; gap: 3px; }
 }

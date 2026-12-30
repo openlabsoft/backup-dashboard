@@ -35,13 +35,15 @@ export function place(card: HTMLElement, box?: DOMRect) {
 }
 
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
-export default function Bubble({ frame, at = PRESSED, below, confirm, onClose, children }: { at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+export default function Bubble({ frame, at = PRESSED, below, confirm, followSize, onClose, children }: { followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
   const bubble = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
   useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, at, below); });
   useEffect(() => {
     const follow = () => settle(bubble.current, frame.current, at, below);
+    const observer = followSize ? new ResizeObserver(follow) : undefined;
+    if (bubble.current) observer?.observe(bubble.current);
     // A modal above this bubble owns its clicks and Escape, even when it is a sibling.
     const covered = (e: Event) => {
       const modal = e.target instanceof Element && e.target.closest("dialog:modal");
@@ -54,12 +56,13 @@ export default function Bubble({ frame, at = PRESSED, below, confirm, onClose, c
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", escape);
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", follow);
       document.removeEventListener("scroll", follow, true);
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [frame, at, below, confirm]);
+  }, [frame, at, below, confirm, followSize]);
   const attach = (node: HTMLElement | null) => { bubble.current = node; };
   if (confirm) return (
     <dialog ref={attach} className={styles.bubble} data-confirm aria-label={confirm}

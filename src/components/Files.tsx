@@ -160,9 +160,9 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   return (
-    <EggDetails more={<>
-      <button type="button" data-pair="first" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
-      <button type="button" data-pair="second" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+    <EggDetails transfers={<>
+      <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+      <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
     </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
@@ -184,7 +184,7 @@ const Row = memo(function Row({ rowId, shelf: { job }, eggs, line, pc, picked, o
       </div>
       <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
       {selected && <div className={shell.eggs} style={{ display: "contents" }}>
-        <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
+        <Bubble followSize key={selected.id} frame={frame} onClose={() => onPick(null)}>
           <TimelineDetails stored={rowId !== job.id} egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
         </Bubble>
       </div>}
@@ -202,7 +202,7 @@ function Eggs({ eggs, picked, onPick, onGone, onCarry }: { eggs: Egg[]; picked: 
         return <>
           {its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={52} picked={egg === selected} onPick={() => onPick(egg)} /><figcaption><b title={nameOf(egg.job)}>{nameOf(egg.job)}</b>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}
           {selected && <div className={shell.eggs} style={{ display: "contents" }}>
-            <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
+            <Bubble followSize key={selected.id} frame={frame} onClose={() => onPick(null)}>
               <TimelineDetails stored={false} egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
             </Bubble>
           </div>}

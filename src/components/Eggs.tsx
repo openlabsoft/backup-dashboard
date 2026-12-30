@@ -1,13 +1,14 @@
 import { copyMarks } from "./pretend-stores";
 import { logs, OURS } from "./pretend-state";
 import { buttonState, explain } from "./explain";
-import { type CSSProperties, Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
 import { type Form, formAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
-import Bubble, { settle } from "./Bubble";
+import Bubble from "./Bubble";
+import Fold from "./Fold";
 import { check } from "./check";
 import { copy } from "./copy";
 import { brief, bytes, time, took } from "./format";
@@ -79,7 +80,7 @@ export function Kept({ job, id }: { job: JobView; id: string }) {
 }
 
 // Never infer a source or a deletion permission from the card's count.
-function Transfers({ job, entry, frame, onCarry, revision }: { revision: number; frame: React.RefObject<HTMLElement | null>; job: JobView; entry: LogEntry; onCarry: (egg: Egg, way: Way) => void }) {
+function Transfers({ job, entry, onCarry, revision }: { revision: number; job: JobView; entry: LogEntry; onCarry: (egg: Egg, way: Way) => void }) {
   const [found, setFound] = useState<{ egg?: Egg; error?: string }>();
   // The parent keys this lookup by the file. Live progress still updates the guards below.
   const [source] = useState(() => ({ job, entry }));
@@ -88,18 +89,13 @@ function Transfers({ job, entry, frame, onCarry, revision }: { revision: number;
     cardFile(source.job, source.entry).then((egg) => { if (!left) setFound({ egg }); }, (e: Error) => { if (!left) setFound({ error: e.message }); });
     return () => { left = true; };
   }, [source, revision, job.count]);
-  const first = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const bubble = first.current?.closest<HTMLElement>("[popover]");
-    if (bubble) settle(bubble, frame.current, '[aria-expanded="true"]');
-  }, [found, frame]);
   const egg = found?.egg;
   if (!found || (!egg && !found.error)) return null;
   const no = !may("edit") ? "권한 없음" : egg ? holds(egg, job) : found.error || "";
   const fixed = no || (!may("delete") ? "권한 없음" : egg?.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
   return <>
-    <button ref={first} type="button" data-pair="first" {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
-    <button type="button" data-pair="second" {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+    <button type="button" {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+    <button type="button" {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => egg && onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
   </>;
 }
 
@@ -117,10 +113,10 @@ export async function openPath(button: HTMLButtonElement, value: string, job: Jo
   report(button, result.text);
 }
 
-export async function download(button: HTMLButtonElement, job: JobView, name: string) {
-  if (button.ariaBusy === "true") return report(button, "내려받는 중");
+export async function download(button: HTMLButtonElement, job: JobView, name: string, status = (text: string) => report(button, text)) {
+  if (button.ariaBusy === "true") return status("내려받는 중");
   button.ariaBusy = "true";
-  report(button, "내려받기 준비 중");
+  status("내려받기 준비 중");
   // Keep native streaming for large backups. An error response must not replace the dashboard.
   const frame = document.createElement("iframe");
   frame.hidden = true;
@@ -132,18 +128,18 @@ export async function download(button: HTMLButtonElement, job: JobView, name: st
     let refused = false;
     frame.onload = () => { refused = true; }; // Attachments do not load a document.
     document.body.append(frame);
-    report(button, "내려받기 시작");
+    status("내려받기 시작");
     const until = Date.now() + 30_000;
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       // The dashboard streams both local and remote downloads to the browser.
       const { state } = await ask<{ state: string }>(url + "/status");
-      if (state === "done") return report(button, "내려받기 완료");
+      if (state === "done") return status("내려받기 완료");
       if (state === "sending" || (state === "waiting" && !refused && Date.now() < until)) continue;
       throw new Error("내려받기 실패");
     }
   } catch (e) {
-    report(button, (e as Error).message || "내려받기 실패");
+    status((e as Error).message || "내려받기 실패");
   } finally {
     frame.remove();
     button.removeAttribute("aria-busy");
@@ -155,13 +151,12 @@ export async function download(button: HTMLButtonElement, job: JobView, name: st
 type EggDetailsProps = {
   allowDelete?: boolean;
   transfers?: React.ReactNode;
-  more?: React.ReactNode; // buttons below the others: two that belong together
   job: JobView; i: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
   spots: { id: string; pc?: string; actionName?: string; called?: string; no?: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string, place?: string) => void;
 };
-export function EggDetails({ allowDelete = true, transfers, more, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+export function EggDetails({ allowDelete = true, transfers, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const frame = useRef<HTMLDivElement>(null);
   // Freeze the file names at the press. Live card updates must never retarget a confirmation.
   const [sure, setSure] = useState<{ main: string; places: DropPlace[] }>();
@@ -181,8 +176,19 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, many, 
     }));
     if (places.length) setSure({ main, places });
   };
+  const paths = spots.map((s) => {
+    const { id, web, at } = s, title = s.actionName || s.title;
+    if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
+    if (!at) return null;
+    if (canOpen(s)) return <button key={id} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
+    return <button key={id} type="button" {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, pcNameOf(s.pc ?? job.pc))}>
+      <Sign of="copy" />{many ? `${title} 경로 복사` : "저장 경로 복사"}
+    </button>;
+  }).filter((item) => item !== null);
+  if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>);
+  const [expanded, setExpanded] = useState(false), [status, setStatus] = useState("");
   return <>
-    <div ref={frame} className={styles.told}>
+    <div className={styles.told}>
       <header data-shape={lies[0]?.form.shape}>{lies.length > 0 && <strong><Kinds lies={lies} big /></strong>}<b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째 백업`}</b></header>
       <p>{done ? `백업 날짜: ${done}` : "\u00a0"}</p>
       <dl>
@@ -192,20 +198,19 @@ export function EggDetails({ allowDelete = true, transfers, more, job, i, many, 
         {durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(durationMs)}</dd></>}
       </dl>
       <footer>
-        {spots.map((s) => {
-          const { id, web, at } = s, title = s.actionName || s.title;
-          if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
-          if (!at) return null;
-          if (canOpen(s)) return <button key={id} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
-          return <button key={id} type="button" data-wide={!many || undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, pcNameOf(s.pc ?? job.pc))}>
-            <Sign of="copy" />{many ? `${title} 경로 복사` : "저장 경로 복사"}
-          </button>;
-        })}
-        {!many && spots[0]?.at && (spots[0].web || canOpen(spots[0])) && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>}
-        {transfers}
-        {main && <button type="button" className={noFetch ? styles.unavailable : styles.downloading} {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main)}><Sign of="down" />내려받기</button>}
-        {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
-        {more}
+        <div className={styles.buttons}>
+          {main ? paths[0] : paths}
+          {main && <button type="button" aria-expanded={expanded} {...buttonState(noFetch, "unavailable")} onClick={(e) => {
+            setExpanded(!expanded);
+            if (!expanded && e.currentTarget.ariaBusy !== "true") void download(e.currentTarget, job, main, setStatus);
+          }}><Sign of="down" />내려받기</button>}
+        </div>
+        {main && <Fold open={expanded} lazy className={styles.progress}>
+          <div role="status"><span>{main}</span><b>{status}</b></div>
+        </Fold>}
+        {main && paths.length > 1 && <div className={styles.buttons}>{paths.slice(1)}</div>}
+        <div className={styles.buttons}>{transfers}</div>
+        {allowDelete && main && <div ref={frame} className={styles.buttons}><button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button></div>}
       </footer>
     </div>
     {sure && main === sure.main && <DisksDrop frame={frame} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
@@ -274,7 +279,7 @@ export default function Eggs({ job }: { job: JobView }) {
       <EggDetails key={name} job={job} i={i} many={many} spots={spots}
         drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive}
         name={name} main={sync ? undefined : name} size={one?.size} at={one?.at} durationMs={one?.durationMs}
-        transfers={!sync && one && name && <Transfers frame={frame} key={`${job.pc} ${job.id} ${one.at} ${name}`} job={job} entry={one}
+        transfers={!sync && one && name && <Transfers key={`${job.pc} ${job.id} ${one.at} ${name}`} job={job} entry={one}
           revision={revision} onCarry={(egg, way) => setCarried({ egg, way })} />}
         onDeleted={(removed, place) => {
           if (place) void ask<{ log: LogEntry[] }>(`/api/jobs/${job.id}/log`).then(({ log }) => { if (log) setLog(() => log); }).catch(() => { /* the next press asks again */ });
@@ -315,7 +320,7 @@ export default function Eggs({ job }: { job: JobView }) {
   const copies = !sync && may("edit");
   const bubble = picked && selected !== undefined && selected >= 0 && (all
     ? groups.some(({ place, list }) => place.id === picked.at && list.includes(selected))
-    : selected < Math.min(MOST, eggs)) && <Bubble key={`${picked.at} ${selected}`} frame={frame} onClose={() => pick(null)}>{tell(selected, picked.at)}</Bubble>;
+    : selected < Math.min(MOST, eggs)) && <Bubble followSize key={`${picked.at} ${selected}`} frame={frame} onClose={() => pick(null)}>{tell(selected, picked.at)}</Bubble>;
 
   return (
     <div className={styles.eggs} ref={all ? undefined : frame}>
