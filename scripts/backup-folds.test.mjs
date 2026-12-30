@@ -50,7 +50,7 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
     depots: { "": [store], ...(late && { late: [{ ...store, title: "New vault", pc: remote.id }] }) }, acts: [], trash: [],
   }));
   await page.routeWebSocket("**/*", (ws) => { live = ws; send(); });
-  const bar = page.locator("[data-sift] > button");
+  const bar = page.locator("[data-sift] > button").first();
   const click = (name) => page.getByRole("button", { name, exact: true }).first().click();
   const arrow = (name) => page.locator('button[data-arrow][aria-label^="' + name + ' "]').first();
   const check = async (target, open) => {

@@ -1,5 +1,5 @@
 import { block, explain } from "./explain";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { JobType, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
@@ -14,8 +14,8 @@ import { tr } from "@/i18n";
 
 const plain = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
 
-// The PC and the kind can be chosen in either order. `first`: the only PC that is shown on the page.
-export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: string | null; onPick: (type: JobType, pc: string) => void }) {
+// The PC and the kind can be chosen in either order. `first`: the only PC that is shown on the page. `opener`: opens it, for the button in the line over the cards.
+export default function Add({ pcs, first, opener, onPick }: { pcs: PcView[]; first: string | null; opener: Ref<() => void>; onPick: (type: JobType, pc: string) => void }) {
   const several = pcs.length > 1;
   const [pc, setPc] = useState<string | null>(null);
   const on = several ? pcs.find((p) => p.id === pc && p.online) : { id: "", name: "" };
@@ -33,6 +33,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
     ask<{ types: JobType[] }>(at(id, "/api/check/present"), "POST").then(({ types }) => setThere((all) => ({ ...all, [id]: types })), () => asked.current.delete(id)); // one with an older version does not know
   }, [id]);
   const start = () => { asked.current.clear(); setPc(first); setPending(null); setWord(""); setOpen(true); };
+  useImperativeHandle(opener, () => start);
   const finish = (type: JobType, id: string) => {
     setPc(id);
     setPending(null);
@@ -69,8 +70,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
   );
 
   return (
-    <div className={styles.add}>
-      <button data-tour="add" className={styles.primary} aria-haspopup="dialog" onClick={start}>+ 백업 추가</button>
+    <>
       {open && pending && (
         <Bubble frame={anchor} at="" confirm={tr("백업할 PC")} onClose={() => setPending(null)}>
           <div className={`${look.halves} ${look.single} ${look.choosePc}`}>
@@ -97,6 +97,6 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
           ) : <div className={`${look.halves} ${look.single} ${look.full}`}><section aria-label="백업 종류"><h3>백업 종류{search}</h3>{kinds}</section></div>}
         </Popup>
       )}
-    </div>
+    </>
   );
 }
