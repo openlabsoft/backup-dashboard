@@ -27,7 +27,7 @@ export const SETTINGS = z.object({
   saveTo: z.string().optional().describe("Full path of the folder to save to: on another disk than the source if possible, not inside it, and not used by another backup"),
   cloudOf: z.string().optional().describe("Save to the cloud that this other backup (name or id) is already connected to, instead of saveTo"),
   cloudFolder: z.string().optional().describe("With cloudOf: the address of another Google Drive folder, or another folder in the bucket"),
-  tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs. Needed for gitea and for .zip files that go to a cloud"),
+  tempDir: z.string().optional().describe("Full path of a folder with room for one whole backup, used only while it runs: everything that is packed is made there first. Without one the program uses a folder of its own"),
   method: z.enum(["copy", "zip", "checkpoint", "hotcopy", "dump"]).optional().describe("What the backup files look like. Leave it out for the recommended one. folder: zip, copy. perforce: checkpoint, copy, zip. gitea: dump, copy, zip. svn: dump, hotcopy (faster for big repositories)"),
   keep: z.number().int().min(1).max(HIGHEST.keep).optional().describe("How many backups to keep. With fewer than now the next backup deletes the oldest ones: ask first"),
   time: z.string().optional().describe("HH:MM, 24 hours"),

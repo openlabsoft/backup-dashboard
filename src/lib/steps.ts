@@ -40,6 +40,12 @@ const whileOff = (server: string, work: Step[], answers = true): Step[] => [
   ...(answers ? [{ id: "answer", name: `${server} 응답 확인`, short: "잘 켜졌는지", about: `${server}가 응답하는지 확인` }] as Step[] : []),
 ];
 
+const PUT = { id: "put", name: "저장할 위치로 복사", short: "만든 파일 옮김", long: true } as const;
+const PUT_ZIP: Step[] = [
+  { ...PUT, about: "압축 파일을 저장할 위치로 복사" },
+  { id: "compare", name: "원본과 비교", short: "똑같은지", about: "원본과 사본이 같은지 확인한 뒤 중간 저장 폴더의 압축 파일을 지움" }, OLD];
+const PUT_FOLDER: Step[] = [{ ...PUT, about: "중간 저장 폴더에 만든 백업을 저장할 위치로 복사하고, 중간 저장 폴더에서 지움" }, OLD, SIZE];
+
 type Kind = Pick<Job, "type" | "method">;
 const checkpoints = ({ type, method }: Kind) => type === "perforce" && (method ?? "checkpoint") === "checkpoint";
 // In Google Drive: what is more than one file by nature stays one folder there for each backup.
@@ -48,9 +54,11 @@ export const onlyFiles = (job: Kind) => job.type === "gitlab" || isHeld(job.type
 export const isStraight = (job: Kind) => job.type === "folder" && job.method !== "zip";
 // Several files that go up as one: they are made first and packed then, so there is room needed for both.
 export const packsTwice = (job: Kind & { drive?: { files?: boolean } }) => !!job.drive && !job.drive.files && (checkpoints(job) || (job.type === "svn" && job.method === "dump"));
+// What the program makes itself, a compressed file above all. It is made in the folder for that and only then goes to its place. Copies of a folder go there straight: the next one goes on from them.
+export const isMade = (job: Kind) => job.method === "zip" || job.type === "forgejo" || job.type === "gitlab" || isHeld(job.type) || (job.type === "svn" && job.method === "dump") || (job.type === "gitea" && (job.method ?? "dump") === "dump");
 // Whether it is made on this PC first. A plain folder goes up from where it is.
 // With several places it is made once there, for all of them.
-export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: unknown[] }) => (isMany(job) ? !isStraight(job) : job.drive ? !(job.type === "folder" && job.drive.files) : job.type === "gitea" && (job.method ?? "dump") === "dump");
+export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: unknown[] }) => (isMany(job) ? !isStraight(job) : job.drive ? !(job.type === "folder" && job.drive.files) : isMade(job));
 
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
@@ -131,7 +139,7 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   if (server) {
     const pre = (place: string): Step => ({ id: "pre", name: "파일 미리 복사", short: "켜 둔 채로", about: `${server}를 켜 둔 채로 ${sync ? "바뀐 파일을" : "파일을"} ${place}에 미리 복사. ${server}가 꺼져 있는 시간을 줄이는 단계`, long: true });
     const rest: Step = { id: "copy", name: "바뀐 파일 복사", short: "그 사이 바뀐 것", about: `${type === "perforce" && (method ?? "checkpoint") === "checkpoint" ? "그 사이에 바뀐 파일만" : "데이터베이스와 그 사이에 바뀐 파일을"} 다시 복사` };
-    const zip: Step = { id: "zip", name: "폴더 압축", short: "파일 하나로", about: `${server} 폴더 전체를 ${drive ? "중간 저장 폴더에 묶음 파일" : "저장할 위치에 압축 파일"} 하나로 만듦`, long: true };
+    const zip: Step = { id: "zip", name: "폴더 압축", short: "파일 하나로", about: `${server} 폴더 전체를 ${method === "zip" ? "중간 저장 폴더에 압축 파일" : "중간 저장 폴더에 묶음 파일"} 하나로 만듦`, long: true };
     const folder = method === "copy" || sync;
     if (drive) {
       if (checkpoints(job)) return [look, pre("중간 저장 폴더"), ...whileOff(server, [checkpoint, rest]), CHECKPOINT_TEST, ...(drive.files ? uploadFolder : [{ id: "zip", name: "폴더 압축", short: "파일 하나로", about: "체크포인트와 서버 파일을 중간 저장 폴더에 ZIP 파일 하나로 압축", long: true }, { ...VERIFY_ZIP, id: "compare" }, ...UPLOAD_ZIP] as Step[])];
@@ -139,27 +147,25 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
       if (folder || method === "zip") return [look, ...whileOff(server, [zip]), VERIFY_ZIP, ...UPLOAD_ZIP];
     }
     if (folder) return [look, pre(sync ? "저장할 위치의 \"동기화\" 폴더" : "저장할 위치"), ...whileOff(server, [rest]), ...(sync ? [gone] : [OLD]), SIZE];
-    if (method === "zip") return [look, ...whileOff(server, [zip]), VERIFY_ZIP, OLD];
+    if (method === "zip") return [look, ...whileOff(server, [zip]), VERIFY_ZIP, ...PUT_ZIP];
     if (type === "perforce") return [look, pre("저장할 위치"),
       ...whileOff(server, [checkpoint, rest]), CHECKPOINT_TEST, OLD, SIZE];
     return [look,
       ...whileOff(server, [{ id: "dump", name: "압축 파일 만들기", short: "파일 하나로", about: "gitea dump로 중간 저장 폴더에 압축 파일 하나를 만듦", long: true }]),
       { ...VERIFY_ZIP, about: "압축 파일이 깨지지 않았는지 확인" },
-      ...(drive ? UPLOAD_ZIP : [
-        { id: "put", name: "저장할 위치로 복사", short: "만든 파일 옮김", about: "압축 파일을 저장할 위치로 복사", long: true },
-        { id: "compare", name: "원본과 비교", short: "똑같은지", about: "원본과 사본이 같은지 확인한 뒤 중간 저장 폴더의 압축 파일을 지움" }, OLD] as Step[])];
+      ...(drive ? UPLOAD_ZIP : PUT_ZIP)];
   }
 
   if (type === "forgejo") return [look,
     ...whileOff("Forgejo", [{ id: "dump", name: "덤프 받아 오기", short: "끈 채로", about: "Forgejo를 끈 채로 forgejo dump로 압축 파일을 만들면서 바로 이 PC로 가져옴. 서버에는 남지 않음", long: true }]),
-    { ...VERIFY_ZIP, about: "압축 파일을 끝까지 읽어 깨진 곳이 없고, 설정과 데이터베이스가 들어 있는지 확인" }, ...(drive ? UPLOAD_ZIP : [OLD])];
+    { ...VERIFY_ZIP, about: "압축 파일을 끝까지 읽어 깨진 곳이 없고, 설정과 데이터베이스가 들어 있는지 확인" }, ...(drive ? UPLOAD_ZIP : PUT_ZIP)];
   if (type === "gitlab") return [look,
     ...whileOff("GitLab", [{ id: "dump", name: "서버에서 백업 만들기", short: "끈 채로", about: "사람들이 쓰는 부분을 끈 채로 서버에서 gitlab-backup으로 백업 파일을 만듦", long: true }]),
     { id: "fetch", name: "이 PC로 가져오기", short: "만든 파일 받기", about: "백업 파일을 이 PC로 가져옴", long: true },
     { id: "config", name: "설정과 비밀키 가져오기", short: "되살릴 때 필요", about: "백업 파일에 들어가지 않는 설정과 비밀키(/etc/gitlab)도 따로 가져옴" },
-    { id: "compare", name: "원본과 비교", short: "똑같은지", about: "원본과 가져온 파일이 같은지 확인하고 서버의 백업 파일을 지움. 실패해도 지움" }, ...(drive ? uploadFolder : [OLD, SIZE])];
+    { id: "compare", name: "원본과 비교", short: "똑같은지", about: "원본과 가져온 파일이 같은지 확인하고 서버의 백업 파일을 지움. 실패해도 지움" }, ...(drive ? uploadFolder : PUT_FOLDER)];
 
-  if (isHeld(type)) return [...heldSteps({ ...job, type }), ...(drive ? uploadFolder : [OLD, SIZE])];
+  if (isHeld(type)) return [...heldSteps({ ...job, type }), ...(drive ? uploadFolder : PUT_FOLDER)];
 
   const diff: Step = { id: "diff", name: "바뀐 것 확인", short: "지난번과 비교", about: sync && type === "folder" ? "원본과 \"동기화\" 폴더를 비교. 날짜별로 만들지 않고 폴더 하나만 둠" : "지난 백업 뒤로 바뀐 것이 없으면 여기서 종료" };
   if (type === "folder" && job.latest) {
@@ -170,14 +176,14 @@ function stepsOf(job: Parameters<typeof steps>[0]): Step[] {
   if (type === "svn") {
     const off = (step: Step) => (job.service ? whileOff("SVN", [step], false) : [step]);
     if (method === "dump") return [look, drive ? same : diff, ...off({ id: "dump", name: "덤프 만들기", short: "저장소마다 하나", about: "svnadmin dump로 저장소마다 압축된 덤프 파일을 하나씩 만듦. 저장소 설정과 계정, 권한 파일도 옆에 복사", long: true }),
-      ...(!drive ? [OLD, SIZE] : drive.files ? uploadFolder : [{ id: "zip", name: "파일 하나로 묶기", short: "ZIP 파일로", about: "덤프 파일과 설정을 중간 저장 폴더에 ZIP 파일 하나로 묶음", long: true }, VERIFY_ZIP, ...UPLOAD_ZIP] as Step[])];
+      ...(!drive ? PUT_FOLDER : drive.files ? uploadFolder : [{ id: "zip", name: "파일 하나로 묶기", short: "ZIP 파일로", about: "덤프 파일과 설정을 중간 저장 폴더에 ZIP 파일 하나로 묶음", long: true }, VERIFY_ZIP, ...UPLOAD_ZIP] as Step[])];
     return [look, drive ? same : diff,
       ...off({ id: "copy", name: "저장소 복사", short: "하나씩", about: `svnadmin hotcopy로 저장소를 하나씩 복사. 이미 있는 기록은 건너뜀. ${drive ? "중간 저장 폴더에 복사" : sync ? goneAbout : "보관 개수가 차 있으면 가장 오래된 백업을 새 내용으로 바꿈"} 계정과 권한 파일도 복사`, long: true }),
       { id: "verify", name: "저장소 검사", short: "깨진 곳 찾기", about: "복사한 저장소가 깨지지 않았는지 svnadmin verify로 확인", long: true },
       ...(drive ? uploadFolder : [...(sync ? [] : [OLD]), SIZE])];
   }
   if (drive) return [look, same, { id: "zip", name: method === "zip" ? "폴더 압축" : "파일 하나로 묶기", short: "파일 하나로", about: `폴더 전체를 중간 저장 폴더에 ${method === "zip" ? "압축 파일" : "압축하지 않은 묶음 파일"} 하나로 만듦`, long: true }, VERIFY_ZIP, ...UPLOAD_ZIP];
-  if (method === "zip") return [look, diff, { id: "zip", name: "폴더 압축", short: "파일 하나로", about: "폴더 전체를 저장할 위치에 압축 파일 하나로 만듦", long: true }, VERIFY_ZIP, OLD];
+  if (method === "zip") return [look, diff, { id: "zip", name: "폴더 압축", short: "파일 하나로", about: `폴더 전체를 중간 저장 폴더에 ${"압축 파일"} 하나로 만듦`, long: true }, VERIFY_ZIP, ...PUT_ZIP];
   return [look, diff,
     { id: "copy", name: "파일 복사", short: "저장할 위치로", about: `${sync ? "새로 생기거나 바뀐 파일만 복사" : "저장할 위치로 복사. 이미 같은 파일은 건너뜀. 보관 개수가 차 있으면 가장 오래된 백업을 새 내용으로 바꿈"} 복사하지 못한 파일이 하나라도 있으면 실패로 처리`, long: true },
     ...(sync ? [gone] : [OLD]), SIZE];

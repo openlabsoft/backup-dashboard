@@ -6,7 +6,7 @@ import { ask } from "./drive";
 import { connection, DRIVE } from "./google";
 import { placesOf, spread } from "./places";
 import { alsoOf, needsTemp, packsTwice, signsIn } from "./steps";
-import { read, shared, tempHome } from "./store";
+import { read, shared, tempOf } from "./store";
 import type { Job, Room, RoomView, RunState } from "./types";
 import { isAway } from "./held";
 import { walk } from "./zip";
@@ -91,7 +91,7 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
     if (room !== undefined) all[id] = view(room, size && size * next, size && size * whole);
   };
   if (needsTemp(full)) {
-    const dir = full.tempDir || tempHome, times = (each.some(packsTwice) ? 2 : 1) * SPARE;
+    const dir = tempOf(full), times = (each.some(packsTwice) ? 2 : 1) * SPARE;
     add("temp", known(dir, DISK, () => onDisk(dir)), times, times);
   }
   placesOf(full).forEach(({ id }, i) => {

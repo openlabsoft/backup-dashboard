@@ -14,6 +14,12 @@ import type { Act, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Tr
 
 export const dataDir = process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "data");
 export const tempHome = path.resolve(dataDir, "temp"); // where backups are made first when nobody chose another folder
+// That of a backup. One that was set up before it needed one has none: then the usual folder, or beside the backups when the original is around that.
+export function tempOf(job: Pick<Job, "tempDir" | "source" | "also" | "dest">) {
+  if (job.tempDir) return job.tempDir;
+  const key = (at: string) => `${path.resolve(at)}${path.sep}`.toLowerCase();
+  return job.dest && [job.source, ...(job.also ?? [])].some((at) => at && key(tempHome).startsWith(key(at))) ? job.dest : tempHome;
+}
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };

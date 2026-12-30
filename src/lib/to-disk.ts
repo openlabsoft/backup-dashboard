@@ -2,17 +2,17 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { commit, sleep } from "./cancel";
-import { type Done, fillForgejo, fillGitlab, fillHeld, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, whileOff, zipStamp } from "./fill";
+import { type Done, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, zipStamp } from "./fill";
 import { zipStart } from "./filename";
-import { partsOf } from "./extra";
-import { isHeld } from "./held";
-import { backupGitea, byItself, copyChecked, giteaOff } from "./gitea";
+import { backupGitea, copyChecked, inTemp } from "./gitea";
 import { isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
 import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder, STRICT } from "./robocopy";
 import { folderSize } from "./status";
-import { checkSvn, dump, hotcopy } from "./svn";
+import { isMade } from "./steps";
+import { checkSvn, hotcopy } from "./svn";
 import { clear, dropper, MIRROR, names, tidy } from "./sync";
-import { fingerprint, readZip, zipFolder } from "./zip";
+import { makeFolder, makeZip } from "./to-cloud";
+import { fingerprint } from "./zip";
 import type { Job } from "./types";
 
 // Backups to a disk or a shared folder.
@@ -20,37 +20,6 @@ export const UNCHANGED = "바뀐 파일이 없어 새로 저장하지 않음";
 
 async function isFolder(p: string) {
   return (await fs.stat(p).catch(() => null))?.isDirectory() ?? false;
-}
-
-// The whole folder in one zip, as it is on the disk. A server is off until the zip is made.
-async function runZip(job: Job, phase: Phase, mark: Mark): Promise<Done> {
-  const marker = await openDest(job);
-  const server = job.type === "perforce" || job.type === "gitea";
-  let print: string | undefined;
-  if (!server) {
-    await phase("diff");
-    print = await fingerprint(job.source, job.skip ?? []);
-    if (isSame(marker, print) && marker.of?.endsWith(".zip")) return { message: UNCHANGED };
-  }
-  await saveMarker(job, marker);
-  const work = path.join(job.dest, WORK_ZIP);
-  // Left by a backup that was cut off, of this kind or of the other one.
-  await fs.rm(work, { force: true });
-  await fs.rm(path.join(job.dest, WORK), { recursive: true, force: true, maxRetries: 3 });
-  let count = 0;
-  try {
-    const make = async () => {
-      await phase("zip");
-      count = await zipFolder(partsOf(job), work, job.skip);
-    };
-    await (job.type === "perforce" ? whileOff(job, phase, mark, make) : job.type === "gitea" ? giteaOff(job, phase, mark, make) : make());
-    await phase("verify");
-    await readZip(work, { count });
-  } catch (e) {
-    await fs.rm(work, { force: true }).catch(console.error);
-    throw e;
-  }
-  return keepZip(job, marker, work, phase, print);
 }
 
 // Only files this program made and listed in the marker are ever removed.
@@ -176,39 +145,38 @@ async function fromNothing(job: Job, zip: boolean, fill: (work: string) => Promi
   return { marker, work };
 }
 
-async function runForgejo(job: Job, phase: Phase, mark: Mark): Promise<Done> {
-  const { marker, work } = await fromNothing(job, true, (zip) => fillForgejo(job, zip, phase, mark));
-  return keepZip(job, marker, work, phase);
-}
-
-// GitLab, databases, containers and Jenkins: a folder with what was made for it.
+// What the program makes itself: in the folder for that first, and copied to its place when it is finished. So nothing is ever half made there, and a server is off no longer than it takes here.
 async function runMade(job: Job, phase: Phase, mark: Mark): Promise<Done> {
-  const { marker, work } = await fromNothing(job, false, (folder) => (isHeld(job.type) ? fillHeld : fillGitlab)(job, folder, phase, mark));
-  return keepFolder(job, marker, work, phase);
-}
-
-async function runDump(job: Job, phase: Phase, mark: Mark, print: string): Promise<Done> {
-  const { marker, work } = await fromNothing(job, false, (folder) => dump(job.program, job.source, folder, phase, svnOff(job, phase, mark)));
-  return keepFolder(job, marker, work, phase, print);
-}
-
-// Gitea's own dump, into a folder.
-async function runGitea(job: Job, phase: Phase, mark: Mark): Promise<Done> {
   const marker = await openDest(job);
-  await saveMarker(job, marker);
-  const work = path.join(job.dest, WORK_ZIP);
-  await fs.rm(work, { force: true }); // left by a backup that was cut off
-  await backupGitea(job, phase, mark, (zip) => copyChecked(zip, work, phase));
-  return keepZip(job, marker, work, phase);
+  let print: string | undefined;
+  if (job.type === "svn" || job.type === "folder") {
+    if (job.type === "svn") checkSvn(job);
+    await phase("diff");
+    print = diskPrint(job, await fingerprint(job.source, job.skip ?? []));
+    if (isSame(marker, print) && (job.type === "svn" || marker.of?.endsWith(".zip"))) return { message: job.type === "svn" ? "바뀐 것이 없어 새로 저장하지 않음" : UNCHANGED };
+  }
+  if (job.type === "gitea") return backupGitea(job, phase, mark, (zip) => keepZipOf(job, zip, phase, print));
+  return inTemp(job, async (own) => {
+    if (job.type === "forgejo" || job.method === "zip") {
+      const zip = path.join(own, "backup.zip");
+      await makeZip(job, zip, phase, mark);
+      return keepZipOf(job, zip, phase, print);
+    }
+    const folder = path.join(own, "files");
+    await makeFolder(job, folder, phase, mark);
+    await phase("put");
+    const { marker, work } = await fromNothing(job, false, async (work) => {
+      await copy(job, folder, work, [], [], STRICT, true);
+      if (!(await sameFolder(folder, work, []))) throw new Error("저장한 파일이 원본과 다름");
+    });
+    return keepFolder(job, marker, work, phase, print);
+  });
 }
 
 // Every way of backing up to a disk. The rest of it is for folders with a date, of which the oldest is brought up to date when there are enough.
 export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done> {
-  if (job.type === "forgejo") return runForgejo(job, phase, mark);
-  if (job.type === "gitlab" || isHeld(job.type)) return runMade(job, phase, mark);
-  if (job.type === "gitea" && byItself(job)) return runGitea(job, phase, mark);
+  if (isMade(job)) return runMade(job, phase, mark);
   if (job.method === "sync") return runSync(job, phase, mark);
-  if (job.method === "zip") return runZip(job, phase, mark);
   const marker = await openDest(job);
   const work = path.join(job.dest, WORK);
   const unfinished = await isFolder(work);
@@ -227,7 +195,6 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
     await phase("diff");
     print = `${job.method} ${await fingerprint(job.source, [])}`;
     if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않음" };
-    if (job.method === "dump") return runDump(job, phase, mark, print);
   }
   await saveMarker(job, marker);
   if (!unfinished) await begin(job, marker, work);

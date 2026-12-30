@@ -16,7 +16,7 @@ import { lookPower, remoteAnswers, testRemote } from "./remote";
 import { isMany, spread } from "./places";
 import { readDest } from "./marker";
 import { unixMay } from "./services";
-import { gb, needsTemp, packsTwice, steps } from "./steps";
+import { gb, isMade, needsTemp, packsTwice, steps } from "./steps";
 import { findRepos } from "./svn";
 import type { Job, StepId } from "./types";
 import { isOn } from "./containers";
@@ -82,7 +82,7 @@ type Known = { size?: number; full: boolean }; // size: of the last backup; full
 export async function rehearse(job: Job, known: Known, checkPlace: () => Promise<unknown>, phase: (step: StepId) => Promise<void>, skip: (step: StepId) => void): Promise<string> {
   const server = job.type === "perforce" || job.type === "gitea";
   const many = isMany(job), twice = spread(job).some(packsTwice);
-  const work = needsTemp(job) && (job.drive || many) ? job.tempDir! : many ? "" : job.dest; // where the big files are written on this PC; nowhere when a folder goes to Google Drive from where it is
+  const work = needsTemp(job) ? job.tempDir! : many ? "" : job.dest; // where the big files are written on this PC; nowhere when a folder goes to Google Drive from where it is
   const notes: string[] = [];
   let heldSaid = "";
 
@@ -168,6 +168,10 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
       if (job.type === "gitea") await testHealth(job.healthUrl);
       else if (!(await answers(job.address))) throw new Error(`퍼포스 서버가 응답하지 않음: ${job.address}`);
     },
+    ...(!job.drive && !many && isMade(job) && { put: async () => {
+      const need = known.size ?? original, free = await freeAt(job.dest);
+      if (need !== undefined && free < need) notes.push(`${job.dest}에 남은 용량(${gb(free)})이 백업 용량(${gb(need)})보다 작아서 모자랄 수 있음`);
+    } }),
     drive: () => cloud(job),
     ...(job.type === "folder" && job.drive?.files && !many && { same: () => whole(false) }),
     ...(job.type === "svn" && {

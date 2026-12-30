@@ -20,7 +20,7 @@ import { REMOTE, startRemote } from "./remote";
 import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { alsoOf, placeName, stepEntry, steps, stepText } from "./steps";
-import { addAct, addLog, emptyTrash, read, shared, tempHome, tidyActs, update } from "./store";
+import { addAct, addLog, emptyTrash, read, shared, tempOf, tidyActs, update } from "./store";
 import { isMany, placesOf, spread } from "./places";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
@@ -42,7 +42,8 @@ async function checkSource(job: Job) {
   for (const also of alsoOf(job)) await fs.readdir(also).catch((e: NodeJS.ErrnoException) => { throw new Error(`추가한 폴더를 열 수 없음: ${also} (${e.code})`); });
 }
 
-async function run(job: Job, phase: Phase, auto: boolean): Promise<Done> {
+async function run(saved: Job, phase: Phase, auto: boolean): Promise<Done> {
+  const job = { ...saved, tempDir: tempOf(saved) };
   await phase("look");
   if (isHeld(job.type)) await testHeld(job);
   else if (!isRemote(job.type)) await checkSource(job);
@@ -226,7 +227,7 @@ export function tryOut(id: string): boolean {
           enter(current, step);
           shared.changed?.();
         };
-        return rehearse(mine, { size: state[id]?.size, get full() { return full; } }, place, phase, (step) => void (current.progress.skipped = [...current.progress.skipped!, step]));
+        return rehearse({ ...mine, tempDir: tempOf(mine) }, { size: state[id]?.size, get full() { return full; } }, place, phase, (step) => void (current.progress.skipped = [...current.progress.skipped!, step]));
       });
       await end({ ok: true, at: new Date().toISOString(), message }, `백업 테스트 통과 · ${message}`, "ok");
     } catch (e) {
@@ -277,7 +278,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
   const { jobs, state, logs, trials } = known ?? await read();
   const names = starts(jobs);
   return jobs.map((full) => {
-    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: full.tempDir || tempHome, ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
+    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: shown(full.drive) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) };
     const s = state[job.id] as RunState | undefined;
     const due = nextTime(job, s);
     const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));

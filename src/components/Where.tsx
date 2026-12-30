@@ -5,6 +5,7 @@ import { alsoOf, cloudName, needsTemp } from "@/lib/steps";
 import type { JobView, Saved } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
+import { Kept } from "./Eggs";
 import { Sign } from "./Icon";
 import Meter from "./Meter";
 import { may, opens } from "./me";
@@ -39,7 +40,7 @@ export default function Where({ job, onOpen }: { job: JobView; onOpen: (which: P
       {lines.map(({ of, key = of, label, at, cloud, left, web, went, room }) => (
         <div key={key}>
           <dt>{label}{cloud && <b>{cloud}</b>}</dt>
-          <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}{went && <small className={went.ok ? styles.ok : styles.failed} title={went.message}>{went.ok ? "저장 완료" : "저장 실패"}</small>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}</dd>
+          <dd className={at ? undefined : styles.none}><div className={styles.address}><span data-keep title={at}>{at || "\u00a0"}</span>{!!left?.length && <small title={left.join(", ")}>제외할 폴더 {left.length}개</small>}{went && <small className={went.ok ? styles.ok : styles.failed} title={went.message}>{went.ok ? "저장 완료" : "저장 실패"}</small>}</div>{room && <Meter room={job.rooms?.[room]} original={of === "source"} />}{of === "save" && places.length > 1 && !job.draft && <Kept job={job} id={key} />}</dd>
           {at && (
             <div className={styles.set}>
               {of === "save" && web ? <a href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>
