@@ -64,6 +64,7 @@
  "복원 테스트 성공 또는 실패": "Hersteltoets geslaag of misluk",
  "24시간 안에 만든 백업": "Rugsteun van die afgelope 24 uur",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Elke kaart hanteer een rugsteun. Kies wat, wanneer en waar, en die rugsteun loop outomaties.",
+ "백업 카드를 삭제해도 이미 백업한 파일은 그대로 남음": "Die rugsteunlêers bly behoue wanneer die kaart uitgevee word",
  "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "As die opstelling ingewikkeld is, kan ’n KI-agent (Claude, Codex) help (koppel via MCP in Paneelinstellings).",
  "저장소": "Berging",
  "백업 저장소": "Rugsteunberging",

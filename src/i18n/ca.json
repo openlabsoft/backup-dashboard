@@ -64,6 +64,7 @@
  "복원 테스트 성공 또는 실패": "Prova de restauració superada o fallida",
  "24시간 안에 만든 백업": "Còpia creada les últimes 24 hores",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Cada targeta s’encarrega d’un sol origen. Un cop definit què es copia, quan i on, la còpia es fa automàticament.",
+ "백업 카드를 삭제해도 이미 백업한 파일은 그대로 남음": "Els fitxers de còpia es conserven en suprimir la targeta",
  "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "Si la configuració és complexa, un agent d’IA (Claude, Codex) pot ajudar (connexió per MCP a «Configuració del tauler»).",
  "저장소": "Emmagatzematge",
  "백업 저장소": "Magatzem de còpies de seguretat",

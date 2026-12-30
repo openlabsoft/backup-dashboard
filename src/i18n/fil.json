@@ -338,6 +338,7 @@
  "복원 테스트 성공 또는 실패": "Tagumpay o kabiguan ng pagsubok sa pag-restore",
  "24시간 안에 만든 백업": "Backup na ginawa sa nakalipas na 24 na oras",
  "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.": "Bawat card ay para sa isang backup. Kapag nakatakda na kung ano, kailan at saan iba-back up, awtomatiko na ito.",
+ "백업 카드를 삭제해도 이미 백업한 파일은 그대로 남음": "Nananatili ang mga backup file kapag binura ang card",
  "설정할 것이 많아 복잡하면 AI 에이전트(클로드, 코덱스)의 도움을 받는 것이 편함 (대시보드 설정의 MCP에서 연결).": "Kung maraming setting at mahirap ang pag-setup, makakatulong ang AI agent (Claude o Codex) sa pamamagitan ng MCP sa Mga setting ng dashboard.",
  "저장소": "Imbakan",
  "백업 저장소": "Imbakan ng backup",
