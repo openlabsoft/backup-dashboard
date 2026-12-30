@@ -369,7 +369,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .address { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .address > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .address > :is(b, small) { flex: none; line-height: 1.6; }
-.where dt b { display: table; margin: 1px 0 3px; padding: 1px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.76rem; line-height: 1.6; white-space: nowrap; }
+.where dt b { display: table; margin: 1px 0; padding: 1px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.76rem; line-height: 1.6; white-space: nowrap; }
 .where dd b { margin-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
 .where dd small { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
 .where dd small.failed { color: var(--failed); font-weight: 700; }
