@@ -18,13 +18,6 @@ type Topic = { intro?: string; icon: Icon; title: string; restore?: typeof resto
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
-  { icon: "run", title: "처음 시작", items: [
-    ["add", "백업 추가", "폴더나 서버 선택 → 백업 카드 생성"],
-    ["settings", "설정", "백업 대상과 저장 위치, 주기 저장"],
-    ["try", "백업 테스트", "서버 중지나 파일 저장 없이 단계별 점검"],
-    ["run", "지금 백업", "예약과 별개로 한 번 실행"],
-    ["power", "자동 시작", "대시보드 설정 → 시작, 중지 → PC와 함께 실행"],
-  ] },
   { icon: "egg", title: "알", items: [
     ["egg-whole", "통 zip"],
     ["egg-split", "분할 zip"],
