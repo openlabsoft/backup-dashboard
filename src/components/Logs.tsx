@@ -28,6 +28,11 @@ const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYe
 const hour = (iso: string) => { const d = new Date(iso); return `${no2(d.getHours())}:${no2(d.getMinutes())}`; };
 // The year only where it is not this one.
 const dayOf = (iso: string) => date(Date.parse(iso), new Date(iso).getFullYear() !== new Date().getFullYear());
+const rowDate = new Intl.DateTimeFormat(language, { year: "numeric", month: "2-digit", day: "2-digit" });
+const timestamp = (iso: string) => {
+  const date = language === "ko" ? dayKey(iso).replaceAll("-", ".") : rowDate.format(Date.parse(iso));
+  return `${date} ${hour(iso)}`;
+};
 const clock = (iso: string) => `${dayOf(iso)} ${hour(iso)}`;
 const weekday = (iso: string) => new Date(iso).toLocaleDateString(language, { weekday: "long" });
 const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
@@ -281,7 +286,7 @@ function Lines({ items, several }: { items: (Row | Head)[]; several: boolean }) 
                   if (e.detail && selection && !selection.isCollapsed && selection.containsNode(e.currentTarget, true)) return;
                   toggle(id, e.currentTarget);
                 }}>
-                <time dateTime={rec.at}>{hour(rec.at)}</time>
+                <time dateTime={rec.at}>{timestamp(rec.at)}</time>
                 <span className={styles.kind}>{NAMES[rec.kinds[0]]}</span>
                 <em data-end={rec.end}>{rec.end ? END[rec.end] : ""}</em>
                 <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
