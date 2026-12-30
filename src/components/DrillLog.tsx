@@ -61,16 +61,16 @@ function told(r: DrillRecord): Told {
 // A drill as a picture: the how manyth of its backup it was, on the colour of how it ended, with the sign of that in the corner.
 const Drilled = ({ r, nth, inside }: { r: DrillRecord; nth: number; inside?: boolean }) => <Tip {...told(r)} inside={inside} className={styles.mark} data-r={r.result} data-long={nth > 99 ? (nth > 999 ? "4" : "3") : undefined}><b>{n(nth)}</b><i><Mark of={r.result} /></i></Tip>;
 
-// Every drill on the PCs that are shown, read anew when one begins or ends. missing: PCs that did not answer.
+// Every drill on the PCs that are shown, read anew when one begins or ends.
 function useRecords(list: PcView[], jobs: JobView[]) {
-  const [all, setAll] = useState<{ records: Rec[]; waits: string[]; left: Left[]; missing: string[] } | null>(null);
+  const [all, setAll] = useState<{ records: Rec[]; waits: string[]; left: Left[] } | null>(null);
   const [asked, again] = useState(0);
   const key = `${list.map((p) => `${p.id} ${p.online}`).join()} ${jobs.map((j) => `${j.id} ${j.drilled?.at ?? ""} ${!!j.drilling}`).join()}`;
   const now = useRef(list);
   useEffect(() => { now.current = list; });
   useEffect(() => {
     let left = false;
-    void Promise.all(now.current.map(async ({ id, name, online }) => {
+    void Promise.all(now.current.map(async ({ id, online }) => {
       const records: Rec[] = [];
       let rest: Left[] = [];
       try {
@@ -79,11 +79,11 @@ function useRecords(list: PcView[], jobs: JobView[]) {
           const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[] }>(at(id, `/api/drills?from=${records.length}`));
           records.push(...some.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id })));
           rest = some.left ?? rest;
-          if (!some.more || !some.records.length || left) return { records, waits: some.waits, left: rest, missing: [] };
+          if (!some.more || !some.records.length || left) return { records, waits: some.waits, left: rest };
         }
-      } catch { return { records, waits: [], left: rest, missing: [name] }; }
+      } catch { return { records, waits: [], left: rest }; }
     })).then((parts) => {
-      if (!left) setAll({ records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left), missing: parts.flatMap((p) => p.missing) });
+      if (!left) setAll({ records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left) });
     });
     return () => { left = true; };
   }, [key, asked]);
@@ -94,7 +94,7 @@ function useRecords(list: PcView[], jobs: JobView[]) {
     const timer = setInterval(() => again((i) => i + 1), 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  return { ...(all ?? { records: [], waits: [], left: [], missing: [] }), loaded: !!all, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
+  return { ...(all ?? { records: [], waits: [], left: [] }), loaded: !!all, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
 }
 
 const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drilling"] }) => {
@@ -366,7 +366,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
 
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
 export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: string; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
-  const { records, waits, left, missing, loaded, again } = useRecords(list, jobs);
+  const { records, waits, left, loaded, again } = useRecords(list, jobs);
   const [result, setResult] = useState<Result | "">("");
   const [of, setOf] = useState("");
   const [open, setOpen] = useState<string[]>([]);
@@ -470,7 +470,6 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         <div><dt>테스트 횟수</dt><dd><b>{loaded ? n(records.length) : NONE}</b><small>{records.length ? `마지막: ${day(records[0].at)}` : NONE}</small></dd></div>
         {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt><i aria-hidden="true" />{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
-      <p className={styles.note} role="status" data-bad={missing.length > 0 || undefined}>{missing.length ? `기록을 받지 못한 PC: ${missing.join(", ")}` : NONE}</p>
       {found.length > 0 && <div className={styles.list}>
         {days.map(([key, its]) => <section key={key}><h3>{dayOf(its[0].at)}</h3><ol>{its.map((r) => <Row key={r.id} r={r} nth={nth.get(r.id) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol></section>)}
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}

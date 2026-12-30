@@ -2523,7 +2523,6 @@
  "마지막: {0}": "Last: {0}",
  "테스트 횟수": "Tests",
  "테스트 결과": "Test result",
- "기록을 받지 못한 PC: {0}": "PCs that did not send their records: {0}",
  "더 보기 ({0}개 남음)": "Show more ({0} left)",
  "테스트 기록을 읽을 수 없음. ({0})": "The test records cannot be read. ({0})",
  "버전업 또는 대시보드 중지로 중단": "Stopped by an update or because the dashboard was stopped",

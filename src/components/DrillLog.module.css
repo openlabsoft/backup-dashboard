@@ -75,8 +75,8 @@
 .steps [data-l="here"] .node { border: 8px solid var(--accent); animation: beat 1.8s ease-out infinite; }
 @keyframes beat { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } to { box-shadow: 0 0 0 11px transparent; } }
 @media (prefers-reduced-motion: reduce) { .steps [data-l="here"] .node { animation: none; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
-.said, .note { min-height: 1.6em; padding: 3px 6px 0; color: var(--soft); font-size: 0.8rem; }
-.sums + .note:not([data-bad]) { height: var(--apart); min-height: 0; padding: 0; overflow: hidden; } /* nothing to tell: only as much as between all boxes */
+.said { min-height: 1.6em; padding: 3px 6px 0; color: var(--soft); font-size: 0.8rem; }
+.sums + .list { margin-top: var(--apart); }
 .drills [data-bad] { color: var(--failed); font-weight: 600; }
 
 /* All of them in numbers. */
