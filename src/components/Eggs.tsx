@@ -24,6 +24,7 @@ import { calledIn, EggTarget, Kinds, Marks, Shell } from "./Egg";
 import Mark from "./Mark";
 import { at as via, may, opens, pcNameOf, systemOf } from "./me";
 import Popup from "./Popup";
+import base from "./Backups.module.css";
 import styles from "./Eggs.module.css";
 import DisksDrop, { type DropPlace } from "./DisksDrop";
 import { useNowAndThen } from "./now-and-then";
@@ -197,12 +198,12 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
     const { id, web, at } = s, title = s.actionName || s.title;
     if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
     if (!at) return null;
-    if (canOpen(s)) return <button key={id} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
-    return <button key={id} type="button" title={spots.length > 1 ? title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, s)}>
+    if (canOpen(s)) return <button key={id} className={base.primary} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
+    return <button key={id} className={base.primary} type="button" title={spots.length > 1 ? title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, s)}>
       <Sign of="copy" />경로 복사
     </button>;
   }).filter((item) => item !== null);
-  if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, spots[0])}><Sign of="copy" />주소 복사</button>);
+  if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={base.primary} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, spots[0])}><Sign of="copy" />주소 복사</button>);
   return <>
     <div className={styles.told}>
       <header data-shape={lies[0]?.form.shape}>
