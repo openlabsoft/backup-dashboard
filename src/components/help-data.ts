@@ -14,7 +14,7 @@ const restore = {
   ],
 };
 
-type Topic = { intro?: string; icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
+type Topic = { cardPreview?: boolean; intro?: string; icon: Icon; title: string; restore?: typeof restore; items: [picture: Picture, name: string, meaning?: string][] };
 
 // Each row supplies its picture, searchable name and short meaning.
 export const HELP: Topic[] = [
@@ -27,11 +27,7 @@ export const HELP: Topic[] = [
     ["check", "왼쪽 아래 표시", "복원 테스트 성공 또는 실패"],
     ["egg", "NEW", "24시간 안에 만든 백업"],
   ] },
-  { icon: "cards", title: "백업 카드", intro: "백업할 것 하나마다 카드 하나", items: [
-    ["run", "지금 백업", "일정과 상관없이 바로 한 번 백업"],
-    ["try", "백업 테스트", "저장하지 않고 문제없이 되는지 확인"],
-    ["remove", "삭제", "카드만 휴지통으로, 백업 파일은 남음"],
-  ] },
+  { icon: "cards", title: "백업 카드", intro: "백업 카드는 백업할 것 하나를 맡는 카드. 무엇을, 언제, 어디에 백업할지 정해 두면 그대로 자동 백업.", cardPreview: true, items: [] },
   { icon: "settings", title: "설정", intro: "백업 카드마다 따로 정하는 것", items: [
     ["folder", "백업 대상", "백업할 폴더나 서버"],
     ["disk", "백업 파일 저장 위치", "백업 파일을 둘 곳, 여러 곳 가능"],

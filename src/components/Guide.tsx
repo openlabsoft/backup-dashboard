@@ -5,7 +5,7 @@ import { Shell } from "./Egg";
 import { CLOUDS } from "@/lib/steps";
 import { ALSO, TYPE_NAME } from "./kinds";
 import { HELP, type Picture } from "./help-data";
-import { Sign } from "./Icon";
+import Icon, { Sign } from "./Icon";
 import Popup from "./Popup";
 import Steady from "./Steady";
 import type { TourName } from "./Tour";
@@ -21,6 +21,20 @@ function SymbolFor({ of }: { of: Picture }) {
   return <Sign of={of} />;
 }
 
+// Static example using the folded card's title and status styles.
+function CardPreview() {
+  return (
+    <div className={`${styles.job} ${own.preview}`} data-kind="folder" inert aria-hidden="true">
+      <div className={`${styles.title} ${styles.line}`}>
+        <span className={styles.icon}><Icon type="folder" /></span>
+        <div className={styles.name}><strong data-keep>Studio 01</strong><div className={styles.soft}>{TYPE_NAME.folder}</div></div>
+        <span className={`${styles.pill} ${styles.ok}`}>성공</span>
+        <Sign of="down" />
+      </div>
+    </div>
+  );
+}
+
 const compact = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s/g, "");
 
 const services = { ...TYPE_NAME, ...CLOUDS, google: "구글 드라이브" };
@@ -32,7 +46,7 @@ function Help({ onStart }: { onStart: () => void }) {
   const field = useRef<HTMLInputElement>(null);
   const term = compact(query);
   const words = query.trim().split(/\s+/).map(compact);
-  const results = term ? HELP.map(({ title, items, restore, intro }) => {
+  const results = term ? HELP.map(({ title, items, restore, intro, cardPreview }) => {
     const matches = (...parts: string[]) => {
       const text = compact([title, ...parts].map(tr).join(" "));
       return words.every((word) => text.includes(word));
@@ -48,10 +62,11 @@ function Help({ onStart }: { onStart: () => void }) {
     return {
       title,
       intro,
+      cardPreview: cardPreview && showAll,
       items: showAll ? items : items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
       restore: restore && matches(restore.notice, restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
     };
-  }).filter(({ items, restore }) => items.length || restore) : [topic];
+  }).filter(({ items, restore, cardPreview }) => items.length || restore || cardPreview) : [topic];
 
   return (
     <div className={own.guide}>
@@ -71,10 +86,10 @@ function Help({ onStart }: { onStart: () => void }) {
       </div>
       <div className={own.page} key={term ? query : topic.title} tabIndex={0}>
         {!results.length && <p role="status" className={own.empty}>검색 결과 없음</p>}
-        {results.map(({ title, items, restore, intro }) => (
+        {results.map(({ title, items, restore, intro, cardPreview }) => (
           <section key={title}>
             {(!restore || term) && <h3>{title}</h3>}
-            {intro && <p className={own.intro}>{intro}</p>}
+            {cardPreview ? <div className={own.example}><p>{intro}</p><CardPreview /></div> : intro && <p className={own.intro}>{intro}</p>}
             {restore ? <div className={own.restore}>
               <div className={own.notice}><b>{restore.notice}</b><p>{restore.procedure}</p></div>
               {restore.steps.map(({ number, heading, groups }) => (
@@ -89,7 +104,7 @@ function Help({ onStart }: { onStart: () => void }) {
                   ))}
                 </div>
               ))}
-            </div> : <ul className={items.length > 6 ? own.dense : undefined}>
+            </div> : !!items.length && <ul className={items.length > 6 ? own.dense : undefined}>
               {items.map(([picture, name, meaning]) => (
                 <li key={name}>
                   <span className={own.icon} data-art={isEgg(picture) || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
