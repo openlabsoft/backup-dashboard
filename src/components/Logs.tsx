@@ -1,7 +1,7 @@
 import { restoreText } from "@/lib/words";
 import { block, buttonState, explain } from "./explain";
 import { language, tr } from "@/i18n";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Diff, drillRec, isGone, newest, type Selection, visibleDrills, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
 import { FIXED } from "@/lib/fixed";
 import type { DrillRecord, PcView } from "@/lib/types";
@@ -11,6 +11,7 @@ import form from "./Backups.module.css";
 import { bytes, date, dayKey, hour, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { at } from "./me";
+import Bubble from "./Bubble";
 import Popup from "./Popup";
 import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
@@ -95,6 +96,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [of, setOf] = useState("");
   const [bad, setBad] = useState(false);
   const [find, setFind] = useState("");
+  const clearFrame = useRef<HTMLDivElement>(null);
   const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
@@ -147,15 +149,15 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
       </div>
       <div className={`${styles.band} ${styles.room}`}>
         <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
-        <div>
+        <div ref={clearFrame}>
           <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨", !done)} onClick={() => setKeeping(true)}><Sign of="settings" />보관 기간 설정</button>
-          <button type="button" aria-haspopup="dialog" {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { removal.reset(); setClearing(true); }}><Sign of="remove" />기록 지우기</button>
+          <button type="button" aria-haspopup="dialog" aria-expanded={clearing} {...block(!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음", !done)} onClick={() => { if (!clearing) removal.reset(); setClearing(!clearing); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
       <Lines key={JSON.stringify([off, place, card, bad, word])} items={shown} several={several} />
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
       {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
-      {clearing && <Clear of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setClearing(false)} />}
+      {clearing && <Clear frame={clearFrame} of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setClearing(false)} />}
     </section>
   );
 }
@@ -390,7 +392,8 @@ async function checkSelection(pcs: PcView[], rows: Row[], retain: number) {
   return plans;
 }
 
-function Clear({ of, complete, removal, refreshing, onClose }: {
+function Clear({ frame, of, complete, removal, refreshing, onClose }: {
+  frame: RefObject<HTMLDivElement | null>;
   of: Reach; complete: boolean; removal: ReturnType<typeof useEach>; refreshing: boolean; onClose: () => void;
 }) {
   const { rows, pcs } = of;
@@ -501,16 +504,46 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
     );
   };
   const offline = !busy && deleted?.offline;
+  const panel = useRef<HTMLDivElement>(null);
+  // Keep the tail clear of the button even when the confirmation is taller than either side.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const anchor = frame.current?.querySelector('[aria-expanded="true"]')?.getBoundingClientRect();
+      const box = panel.current;
+      if (!anchor || !box) return;
+      const room = Math.max(anchor.top, window.innerHeight - anchor.bottom);
+      box.style.maxHeight = `${Math.max(0, Math.min(window.innerHeight, room) - 52)}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    document.addEventListener("scroll", fit, true);
+    return () => {
+      window.removeEventListener("resize", fit);
+      document.removeEventListener("scroll", fit, true);
+    };
+  }, [frame]);
+  useLayoutEffect(() => {
+    const box = panel.current, row = box?.querySelector("[data-asking]");
+    if (box && row) box.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom);
+  }, [pending]);
+  const dismiss = () => {
+    if (busy) return;
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && panel.current?.contains(field)) field.blur();
+    else if (pending) cancel();
+    else onClose();
+  };
   return (
-    <Popup title={
-      <span className={styles.clearTitle}>
-        기록 지우기
-        <span className={styles.remaining} role="status" aria-atomic="true">
-          남은 기록 <b>{complete ? many(rows.length) : "—"}</b>
-        </span>
-      </span>
-    } sign="remove" kept onClose={onClose}>
-      <div className={styles.clear} data-removal aria-busy={busy}>
+    <Bubble frame={frame} followSize onClose={dismiss}>
+      <div ref={panel} className={`${tidy.group} ${tidy.manage} ${styles.clear}`} data-removal role="dialog" aria-labelledby={hint} aria-busy={busy}>
+        <header className={styles.clearHead}>
+          <Sign of="remove" />
+          <strong id={hint}>기록 지우기</strong>
+          <span className={styles.remaining} role="status" aria-atomic="true">
+            남은 기록 <b>{complete ? many(rows.length) : "—"}</b>
+          </span>
+          <button type="button" className={form.quiet} aria-label="닫기" title="닫기" onClick={onClose}><Sign of="close" /></button>
+        </header>
         <div className={styles.rules}>
           {line("year")}
           {line("last")}
@@ -523,7 +556,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
           <button type="button" onClick={onClose}>닫기</button>
         </div>
       </div>
-    </Popup>
+    </Bubble>
   );
 }
 

@@ -33,7 +33,12 @@
 .logs .ways input[type="number"] { appearance: textfield; width: 3.5ch; min-width: 0; min-height: 0; height: auto; padding: 0; border: 0; border-bottom: 1px solid currentColor; border-radius: 0; background: transparent; box-shadow: none; color: var(--accent-strong); font: inherit; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .ways input::-webkit-inner-spin-button, .ways input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .logs .ways input[type="number"]:focus { box-shadow: 0 1px currentColor; }
-.clear[data-removal] { gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.clear[data-removal] { gap: 9px; grid-template-columns: minmax(0, 1fr); }
+.clearHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.clearHead > svg { width: 17px; height: 17px; color: var(--accent-strong); }
+.clearHead strong { font-size: 1rem; }
+.logs .clearHead button { display: grid; place-items: center; margin-inline-start: auto; padding: 5px; }
+.clearHead button svg { width: 16px; height: 16px; }
 .clearTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .remaining { display: flex; align-items: baseline; gap: 7px; color: var(--soft); font-size: .88rem; font-weight: 600; }
 .remaining b { color: var(--accent-strong); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -43,13 +48,13 @@
 .finish b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .logs .finish button { min-width: 86px; }
 .rules { display: grid; gap: 7px; }
-.rules > div { display: grid; grid-template-columns: minmax(0, 1fr) 258px; align-items: center; gap: 8px; min-height: 62px; padding: 9px 12px; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; }
+.rules > div { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 6px; min-height: 62px; padding: 8px 10px; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; }
 .rules > [data-asking] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, var(--solid)); }
 .ruleName { min-width: 0; font-weight: 650; word-break: keep-all; }
 .rules > div:not([data-asking]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 0; padding: 0; border: 0; background: none; min-height: 44px; }
 .rules > div:not([data-asking]) > :first-child { width: 100%; text-align: center; }
 .rules > div:not([data-asking]) > :last-child:has(b:empty) { display: none; }
-.ruleResult { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.ruleResult { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .rules b { text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; color: var(--soft); font-size: .85rem; line-height: 1.25; }
 .rules [data-asking] b, .rules [data-error] { font-size: .84rem; }
 .rules [data-error] { color: var(--failed); }
@@ -57,14 +62,11 @@
 .logs .rowActions button { padding: 0 8px; min-width: 58px; height: 34px; font-size: .86rem; }
 /* Keep Cancel on the right. */
 .rowActions button + button { order: -1; }
-@media (max-width: 660px) {
-  .rules > div { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
-}
 @media (max-width: 400px) {
   .finish { gap: 6px; }
   .finish span { font-size: .78rem; }
   .logs .finish button { min-width: 68px; }
-  .rules > div { grid-template-rows: auto 36px; padding: 8px; }
+  .rules > div { grid-template-rows: auto minmax(36px, auto); padding: 8px; }
   .logs .rowActions button { min-width: 51px; padding: 0 6px; font-size: .8rem; }
   .rules b { font-size: .85rem; }
   .rules [data-error], .rules [data-asking] b { font-size: .77rem; }
