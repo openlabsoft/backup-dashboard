@@ -537,7 +537,6 @@
  "파일 관리에서 다시 집계 (백업이 바뀌면 삭제 중단)": "File management recounts and stops if backups changed",
  "선택한 PC의 기록을 최근 몇 년만 보관": "Keep recent years of history on selected PCs",
  "여러 PC": "Multiple PCs",
- "알림과 로그인": "Notifications and sign-in",
  "대시보드 설정 → 로그인 → 다른 PC나 폰에서도 열기": "Dashboard settings → Sign-in → Access from another PC or phone",
  "변경 후 다른 기기는 다시 로그인 필요": "Other devices require sign-in after a change",
  "가입 승인과 회원별 권한": "Sign-up approval and individual permissions",
