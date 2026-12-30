@@ -148,6 +148,7 @@ const recordsOf = (job: JobView): Rec[] => (logs.get(job.id) ?? []).map((e) => {
 function aboutPc(id: string, url: string, method: string, body?: unknown): unknown {
   const pc = now.pcs.find((p) => p.id === id);
   if (!pc) throw new Error("없는 PC");
+  if (!pc.online && url.startsWith("/api/drills?") && url.includes("tests=1")) return drillsAnswer(pc, url, body);
   if (!pc.online) throw new Error("PC와 연결이 끊김");
   if (url === "/api/settings/pc") {
     const { spots } = disksAnswer(pc, "/api/disks") as { spots: { name: string; cloud?: unknown; total: number; free: number }[] };

@@ -17,6 +17,7 @@ import { nameOf } from "./kinds";
 import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
 import Bubble from "./Bubble";
+import { hideVirtualTests } from "./pretend-drills";
 import { OURS } from "./pretend-state";
 import { how, slide, still } from "./slide";
 import Steady from "./Steady";
@@ -73,14 +74,14 @@ function useRecords(list: PcView[], jobs: JobView[]) {
   useEffect(() => { now.current = list; });
   useEffect(() => {
     let left = false;
-    void Promise.all(now.current.map(async ({ id, online }) => {
+    void Promise.all(now.current.map(async ({ id }) => {
       const records: Rec[] = [];
       let rest: Left[] = [];
       const source: Source = {};
       try {
-        if (!online) throw new Error("연결 끊김");
+        const remote = id && !id.startsWith(OURS);
         for (;;) {
-          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[]; revision?: string }>(at(id, `/api/drills?from=${records.length}&tests=1`));
+          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[]; revision?: string }>(remote ? `/api/drills/remote?pc=${encodeURIComponent(id)}&from=${records.length}` : at(id, `/api/drills?from=${records.length}&tests=1`));
           if ((records.length && source.revision !== some.revision) || (some.more && !some.records.length)) throw new Error("삭제 대상 확인 불가");
           source.revision = some.revision;
           records.push(...some.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id })));
@@ -101,7 +102,7 @@ function useRecords(list: PcView[], jobs: JobView[]) {
     return () => clearInterval(timer);
   }, [waiting]);
   const discard = (ids: Set<string>) => {
-    setAll((old) => old && { ...old, key: "", records: old.records.filter((r) => !ids.has(r.id)) });
+    setAll((old) => old && { ...old, key: "", records: old.records.filter((r) => !ids.has(JSON.stringify([r.pc, r.id]))) });
     again((i) => i + 1);
   };
   return { ...(all ?? { records: [] as Rec[], waits: [] as string[], left: [] as Left[], sources: new Map<string, Source>() }), loaded: !!all, current: all?.key === key, discard, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
@@ -391,41 +392,36 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
   const [busy, setBusy] = useState(false);
   const counts = new Map<string, number>();
   for (const r of found) counts.set(r.pc, (counts.get(r.pc) ?? 0) + 1);
-  const plan = list.map(({ id, name, online }) => {
-    const source = sources.get(id);
-    const reason = !online ? "연결 끊김" : id.startsWith(OURS) ? "가상 PC에서는 안 됨" : source?.error || (!source?.revision && "프로그램 버전업 필요");
-    return { id, name, reason, body: { card, result, revision: source?.revision, count: counts.get(id) ?? 0 } };
-  });
-  const unavailable = plan.find((p) => p.reason);
-  const key = JSON.stringify(plan);
+  const parts = list.filter(({ id }) => !id.startsWith(OURS)).map(({ id }) =>
+    ({ pc: id, count: counts.get(id) ?? 0, revision: sources.get(id)?.revision }));
+  const virtual = found.filter((r) => r.pc.startsWith(OURS)).map((r) => r.id);
+  const count = found.length - virtual.length;
+  const key = JSON.stringify([card, result, parts, virtual]);
   const reason = busy ? "삭제 중" : !may("delete") ? "삭제 권한 없음" : !loaded ? "불러오는 중"
-    : unavailable ? `${unavailable.name}\n${unavailable.reason}` : !found.length ? "테스트 기록 없음"
-    : (plan.reduce((sum, p) => sum + p.body.count, 0) !== found.length || (asked && asked.key !== key)) && "삭제 대상 확인 불가";
+    : !found.length ? "테스트 기록 없음"
+    : (parts.reduce((sum, p) => sum + p.count, 0) !== count || (asked && asked.key !== key)) && "삭제 대상 확인 불가";
   const close = () => { if (!busy) setAsked(null); };
   const clear = async () => {
     if (reason || !asked) return;
     setBusy(true);
-    const removed = new Set<string>();
-    let failure = "";
-    for (const { id, name, body } of plan) {
-      if (!body.count) continue;
-      try {
-        const answer = await ask<{ gone: number }>(at(id, "/api/drills"), "DELETE", body);
-        if (answer?.gone !== body.count) throw new Error("삭제 대상 확인 불가");
-        removed.add(id);
-      } catch (e) {
-        failure = `${name}\n${(e as Error).message || "기록 삭제 실패"}`;
-        break;
+    try {
+      if (count) {
+        const answer = await ask<{ gone: number }>("/api/drills/selection", "DELETE", { card, result, parts });
+        if (answer?.gone !== count) throw new Error("삭제 대상 확인 불가");
       }
-    }
-    const finish = () => {
+      hideVirtualTests(virtual);
+      const finish = () => {
+        setBusy(false);
+        setAsked(null);
+        done(new Set(found.map((r) => JSON.stringify([r.pc, r.id]))));
+      };
+      if (rows.current) slide(rows.current, false, finish);
+      else finish();
+    } catch (e) {
       setBusy(false);
       setAsked(null);
-      done(new Set(found.filter((r) => removed.has(r.pc)).map((r) => r.id)));
-      if (failure && button.current) explain(button.current, failure);
-    };
-    if (!failure && rows.current) slide(rows.current, false, finish);
-    else finish();
+      if (button.current) explain(button.current, (e as Error).message || "기록 삭제 실패");
+    }
   };
   return <>
     <button type="button" ref={button} aria-haspopup="dialog" aria-expanded={!!asked} {...block(reason, busy)} onClick={() => setAsked({ key, count: found.length })}><Sign of="remove" />테스트 기록 삭제</button>

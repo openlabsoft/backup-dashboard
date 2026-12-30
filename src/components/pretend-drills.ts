@@ -11,12 +11,14 @@ const PACE: Record<DrillStepId, number> = { find: 700, fetch: 4000, room: 700, u
 export const HOME = `${MAKES}\\virtual\\drill`;
 const GROWS = 2.4, SPARE = 1.2; // how much bigger one is when it is unpacked, and what is wanted besides
 const OK: End = { result: "ok", message: "" };
+const hidden = new Set<string>();
+export function hideVirtualTests(ids: string[]) { for (const id of ids) hidden.add(id); }
 const records = new Map<string, DrillRecord[]>(); // by the PC, the newest first
 const waits = new Map<string, string | undefined>(); // and which kept backup, by when it was made: else the newest one
 const live = new Map<string, { plan: DrillRecord; began: number; since: number; i: number; steps: DrillStep[] }>(); // by the backup
 let made = 0;
 
-export function forgetDrills() { records.clear(); waits.clear(); live.clear(); made = 0; }
+export function forgetDrills() { records.clear(); hidden.clear(); waits.clear(); live.clear(); made = 0; }
 export const forgetDrill = (id: string) => { waits.delete(id); live.delete(id); };
 export const drillsOn = () => waits.size + live.size > 0;
 
@@ -125,7 +127,7 @@ export function stopDrill(id: string, message = "직접 중단") {
 
 // What the page for the drills asks. Undefined: it asked for something else.
 export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): unknown {
-  if (pc && /^\/api\/drills(\?|$)/.test(url)) return { records: records.get(pc.id) ?? [], more: false, waits: now.jobs.filter((j) => j.pc === pc.id && waits.has(j.id)).map((j) => j.id) };
+  if (pc && /^\/api\/drills(\?|$)/.test(url)) return { records: (records.get(pc.id) ?? []).filter((r) => !url.includes("tests=1") || !hidden.has(r.id)), more: false, waits: now.jobs.filter((j) => j.pc === pc.id && waits.has(j.id)).map((j) => j.id) };
   const [, id, what, query] = /^\/api\/drills\/([\w-]+)\/(now|stop|remove|ready)(?:\?(.*))?$/.exec(url) ?? [];
   if (!id) return;
   const job = now.jobs.find((j) => j.id === id);
