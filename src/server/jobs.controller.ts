@@ -8,7 +8,7 @@ import { asJob, depotOf } from "../lib/depot-place";
 import { carry } from "../lib/disks";
 import { afresh } from "../lib/changed";
 import { refresh, sharedFor } from "../lib/depots";
-import { stopDrill } from "../lib/drill";
+import { checkDrillRemoval, stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
@@ -122,7 +122,9 @@ export class JobsController {
       notCopying(id);
       if (shared.active.has(id) && !shared.runs.has(id)) throw new Error("백업 파일 정리 중. 끝난 뒤 가능");
       if (body.drill === true) {
+        checkDrillRemoval(id);
         const drill = drillOf(body, old);
+        delete old.drillRemoved;
         if (!old.drill) addAct(d, old, "복원 훈련 켜짐");
         const since = old.drill ? old.drill.since : scheduledFrom;
         old.drill = { ...drill, ...(since && { since }) };
@@ -138,7 +140,9 @@ export class JobsController {
         return;
       }
       const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined, { ...shares, depots: d.depots ?? [] });
-      const job = { ...input, id, enabled: old.enabled, scheduledFrom };
+      checkDrillRemoval(id);
+      const job: Job = { ...input, id, enabled: old.enabled, scheduledFrom };
+      if (!job.drill && old.drillRemoved) job.drillRemoved = true;
       if (job.drill) { const since = old.drill ? old.drill.since : scheduledFrom; if (since) job.drill.since = since; }
       // The one that runs goes on with the settings it began with. These count from the next one on.
       const run = shared.runs.get(id), state = d.state[id];

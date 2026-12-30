@@ -34,6 +34,11 @@ type Now = { id: string; run: Run; record: DrillRecord; asked: boolean; why?: st
 let now: Now | undefined;
 let line: Promise<unknown> = Promise.resolve();
 type Pick = { at?: string }; // which kept backup, by when it was made; else the newest one
+const removing = new Set<string>();
+const starting = new Map<string, Promise<void>>();
+export function checkDrillRemoval(id: string) {
+  if (removing.has(id)) throw new Error("진행 중");
+}
 const asked = new Map<string, Pick & { by: string }>(); // backups whose drill a person asked for and that has not begun, and who that was
 
 export const drillView = (id: string) => {
@@ -191,9 +196,14 @@ async function measure(own: string) {
 
 // False: a backup came first, it has to wait again.
 async function drill(id: string): Promise<boolean> {
+  if (removing.has(id)) return true;
+  // A scheduled turn waits for a manual request to finish saving before it takes that request.
+  const pending = starting.get(id);
+  if (pending) await pending.catch(() => {});
   const { jobs, state } = await read();
+  if (starting.has(id)) return false;
   const job = jobs.find((j) => j.id === id), wish = asked.get(id), by = wish?.by;
-  if (!job || shared.updating || (wish ? job.draft || job.method === "sync" : !drillDue(job, state[id]))) { asked.delete(id); return true; }
+  if (!job || removing.has(id) || shared.updating || (wish ? job.draft || job.method === "sync" : !drillDue(job, state[id]))) { asked.delete(id); return true; }
   if (shared.active.size || shared.reserved) return false;
   asked.delete(id);
   lined.delete(id);
@@ -308,6 +318,13 @@ export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
 
 // Without waiting for its day. Its turn comes like that of the others.
 export async function drillNow(id: string, pick: Pick = {}) {
+  checkDrillRemoval(id);
+  if (starting.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
+  const request = requestDrill(id, pick);
+  starting.set(id, request);
+  try { await request; } finally { starting.delete(id); }
+}
+async function requestDrill(id: string, pick: Pick) {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
@@ -315,9 +332,14 @@ export async function drillNow(id: string, pick: Pick = {}) {
   drillOf({ drillDir: homeOf(job) }, job); // the usual folder too must not lie around the original or the backups
   const { files } = await kept(job), file = pick.at ? files.find((f) => f.at === pick.at) : files[0];
   if (!file) throw new Error("훈련할 백업 파일 없음");
-  if (asked.has(id)) return; // pressed twice
+  await update((d) => {
+    const mine = d.jobs.find((j) => j.id === id);
+    if (!mine) throw new Error("없는 백업");
+    if (now?.id === id || asked.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
+    delete mine.drillRemoved;
+    addAct(d, mine, "지금 훈련 누름");
+  });
   asked.set(id, { ...pick, by: actor() });
-  await update((d) => addAct(d, job, "지금 훈련 누름"));
   drillLater(id, true);
 }
 export async function stopDrillNow(id: string) {
@@ -375,23 +397,34 @@ export async function leftDrills() {
 
 // No more regular drills of this backup, and nothing left of those there were. Its backup files and the records stay.
 export async function removeDrill(id: string) {
+  checkDrillRemoval(id);
+  if (starting.has(id)) throw new Error("진행 중");
+  removing.add(id);
+  try { await clearDrill(id); } finally { removing.delete(id); }
+}
+async function clearDrill(id: string) {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
+  if (job.drillRemoved && !job.drill && !asked.has(id) && now?.id !== id) return;
   const own = ownOf(job);
+  asked.delete(id);
+  await stopDrill(id, "복원 훈련 제거로 중단");
+  sizes.delete(own);
+  // A custom folder might not occur in any drill record.
+  const folder = await fs.lstat(own).then((s) => s.isDirectory(), (e) => {
+    if (e.code !== "ENOENT") throw new Error("지우지 못한 파일이 있음");
+    return false;
+  });
+  if (folder) await fs.rm(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => { throw new Error("지우지 못한 파일이 있음"); });
+  if (!await sweep(id)) throw new Error("지우지 못한 파일이 있음");
   await update((d) => {
     const mine = d.jobs.find((j) => j.id === id);
     if (!mine) throw new Error("없는 백업");
     addAct(d, mine, "복원 훈련 제거");
     delete mine.drill;
+    mine.drillRemoved = true;
   });
-  asked.delete(id);
-  await stopDrill(id, "복원 훈련 제거로 중단");
-  sizes.delete(own);
-  if ((await fs.lstat(own).then((s) => s.isDirectory(), () => false))) await fs.rm(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch((e) => console.error("restore drill not tidied up", own, e)); // in a folder that no record tells of
-  const all = await sweep(id);
-  shared.changed?.();
-  if (!all) throw new Error("지우지 못한 파일이 있음");
 }
 
 // What one left behind that was cut off with the program. It is written down too, and so is the last one from before there were records.

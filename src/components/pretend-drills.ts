@@ -137,10 +137,13 @@ export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): u
     const ready: DrillReady = { files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
     return isLost(job) ? { ...ready, problem: lostText(job) } : { ...ready, packed: entry.size, need: needOf(job, entry), exact: !job.drive };
   }
-  if (what === "remove") { stopDrill(id, "복원 훈련 제거로 중단"); change(id, { drill: undefined }); }
+  if (what === "remove") { stopDrill(id, "복원 훈련 제거로 중단"); change(id, { drill: undefined, drillRemoved: true }); }
   else if (what === "stop") stopDrill(id);
   else if (live.has(id) || waits.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
   else if (!keptOf(job).length) throw new Error("훈련할 백업 파일 없음");
-  else waits.set(id, (body as { at?: string } | undefined)?.at);
+  else {
+    change(id, { drillRemoved: undefined });
+    waits.set(id, (body as { at?: string } | undefined)?.at);
+  }
   return { ok: true };
 }

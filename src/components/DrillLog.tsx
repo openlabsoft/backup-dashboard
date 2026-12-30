@@ -1,5 +1,5 @@
 import { block, explain, buttonState } from "./explain";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
 import { cloudName } from "@/lib/steps";
@@ -14,6 +14,7 @@ import { bytes, time, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { at, may } from "./me";
+import { how, still } from "./slide";
 import Steady from "./Steady";
 import Tip, { type Told } from "./Tip";
 
@@ -220,15 +221,31 @@ const Recent = () => <><span>{`최근 훈련 ${DOTS}번`}</span><span>{`최근 �
 const locations = "저장 위치, 최종 훈련일";
 
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
-function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void> }) {
-  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [said, setSaid] = useState("");
-  const remove = () => { setSure(false); setBusy(true); setSaid(""); onRemove().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
+function Regular({ job, leaving, onGone, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void>; leaving: boolean; onGone: () => void }) {
+  const row = useRef<HTMLLIElement>(null);
+  const finish = useEffectEvent(onGone);
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    if (still()) { finish(); return; }
+    const box = row.current!;
+    const animation = box.animate([
+      { height: `${box.offsetHeight}px`, minHeight: 0, overflow: "hidden" },
+      { height: "0px", minHeight: 0, paddingBlock: 0, opacity: 0, overflow: "hidden" },
+    ], { ...how, fill: "forwards" });
+    animation.onfinish = () => finish();
+    return () => animation.cancel();
+  }, [leaving]);
+  const [busy, setBusy] = useState(false);
+  const remove = async (button: HTMLButtonElement) => {
+    setBusy(true);
+    try { await onRemove(); }
+    catch (e) { explain(button, (e as Error).message); }
+    finally { setBusy(false); }
+  };
   const active = job.drilling ? "훈련 중" : waits ? "차례 기다림" : "";
-  const nothing = !job.drill && !active && left === undefined;
-  const noRemoval = busy ? "진행 중" : nothing && "제거할 훈련 없음";
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
-    <li data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
+    <li ref={row} inert={leaving} data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
       <span className={styles.identity}>
         <Kind type={job.type} />
         <span className={styles.who}><b>{nameOf(job)}</b>{pc && <small>{`[${pc}]`}</small>}</span>
@@ -246,17 +263,13 @@ function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { 
         })}</span>
       </span>
       <span className={styles.plan}><small>훈련 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
-      <span className={styles.next}><small>다음 훈련</small><span data-why={!!said || !!why || undefined}>{said || (job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE))}</span></span>
+      <span className={styles.next}><small>다음 훈련</small><span data-why={!!why || undefined}>{job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE)}</span></span>
       <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
-      {may("edit") && <span className={styles.acts} onKeyDown={(e) => { if (e.key === "Escape") setSure(false); }}>
-        {sure
-          ? <><button key="no" type="button" autoFocus onClick={() => setSure(false)}>취소</button><button key="yes" type="button" className={styles.yes} {...block(noRemoval, busy)} onClick={(e) => { if (e.detail < 2) remove(); /* not the second half of a double click */ }}>확인</button></>
-          : <>
-            <button key="now" type="button" {...buttonState(busy ? "진행 중" : active || why, busy || active ? "busy" : "unavailable", !busy && !!active)}
-              onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button>
-            <button key="off" type="button" {...buttonState(noRemoval || active, busy || active ? "busy" : "unavailable", !noRemoval)} aria-label={`${nameOf(job)} 복원 훈련 제거`}
-              onClick={() => { setSaid(""); setSure(true); }}>제거</button>
-          </>}
+      {may("edit") && <span className={styles.acts}>
+        <button type="button" {...buttonState(busy ? "진행 중" : active || why, busy || active ? "busy" : "unavailable", !busy && !!active)}
+          onClick={(e) => { setBusy(true); void onPick(e.currentTarget).finally(() => setBusy(false)); }}>지금 훈련</button>
+        <button type="button" {...block(busy && "진행 중", busy)} aria-label={`${nameOf(job)} 복원 훈련 제거`}
+          onClick={(e) => { if (e.detail < 2) void remove(e.currentTarget); }}>제거</button>
       </span>}
     </li>
   );
@@ -341,18 +354,24 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
   const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] ?? jobs[0] : undefined); // the last: it says why there can be none
-  // Those with something to remove first. One that was just removed keeps its line until the page is opened anew.
-  const [removed, setRemoved] = useState<string[]>([]);
+  const known = new Map(jobs.map((job) => [job.id, job]));
   const lefts = new Map(left.map(({ job, bytes }) => [job, bytes]));
-  const has = (job: JobView) => !!job.drill || lefts.has(job.id) || removed.includes(job.id);
-  const lines = jobs.filter((job) => job.method !== "sync" || has(job)).toSorted((a, b) => Number(has(b)) - Number(has(a)) || lastAt(a) - lastAt(b));
+  const has = (job: JobView) => !!job.drill || lefts.has(job.id);
+  const lines = jobs.filter((job) => !job.drillRemoved && (job.method !== "sync" || has(job))).toSorted((a, b) => Number(has(b)) - Number(has(a)) || lastAt(a) - lastAt(b));
+  const shown = lines.slice(0, all ? undefined : LINES);
+  // Keep only previously visible rows in their original slots while the server marks them removed.
+  const [previous, setPrevious] = useState(shown);
+  const visible = [...shown];
+  previous.forEach((job, i) => {
+    if (known.get(job.id)?.drillRemoved) visible.splice(i, 0, job);
+  });
+  if (previous.length !== visible.length || previous.some((job, i) => job !== visible[i])) setPrevious(visible);
   const count = (which: Result) => records.filter((r) => r.result === which).length;
   const sums = { ok: count("ok"), failed: count("failed"), skipped: count("skipped"), stopped: count("stopped") };
   // All of them in one ring: a slice for each way they ended.
   const slices = RESULTS.filter((which) => sums[which]).map((which, i, those) => { const from = those.slice(0, i).reduce((n, one) => n + sums[one], 0); return `var(--${which}-tone) ${(from / records.length) * 100}% ${((from + sums[which]) / records.length) * 100}%`; });
   const lastOf = (which: Result) => { const last = records.find((r) => r.result === which); return last ? `마지막: ${day(last.at)}` : NONE; };
   // Backups that are gone can be chosen too: their drills are still there.
-  const known = new Map(jobs.map((job) => [job.id, job]));
   const nameFor = (r: Rec) => nameOf(known.get(r.job) ?? { ...NAMELESS, ...r });
   const choices = [...new Map([
     ...jobs.filter((j) => byJob.has(j.id)).map((j) => [j.id, { id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) }] as const),
@@ -363,7 +382,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const days = [...Map.groupBy(found.slice(0, rows), (r) => new Date(r.at).toDateString())];
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
-  const remove = async (job: JobView) => { setRemoved((ids) => [...ids, job.id]); try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
+  const remove = async (job: JobView) => { try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
   // Starts one in the list and shows it at the top. When it cannot be, only the button says why.
   const choose = async (job: JobView, button: HTMLElement) => {
     if (starting.current.has(job.id)) return explain(button, "진행 중");
@@ -396,7 +415,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
       <div ref={top}>{panel}</div>
 
-      {lines.length > 0 && <>
+      {visible.length > 0 && <>
       <h2 className={styles.lower}>자동 복원 훈련
         <span className={styles.legend}>
           {RESULTS.map((result) => <span key={result}><span className={styles.mark} data-r={result} aria-hidden="true"><i><Mark of={result} /></i></span>{WORD[result]}</span>)}
@@ -406,7 +425,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         <div className={styles.columns}>
           <span>백업 카드</span><span className={styles.recent}><Recent /></span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span><span>남은 파일</span>
         </div>
-        <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
+        <ul>{visible.map((job) => <Regular key={job.id} job={job} leaving={!!known.get(job.id)?.drillRemoved} onGone={() => setPrevious((rows) => rows.filter((r) => r.id !== job.id))} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
           {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
         </ul>
       </div></>}

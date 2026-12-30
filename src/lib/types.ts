@@ -94,7 +94,7 @@ export type JobInput = {
   drill?: { days: number; dir: string; since?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
-export type Job = JobInput & { id: string; enabled: boolean; scheduledFrom?: string; draft?: boolean; wrong?: string[] }; // wrong: what was wrong in the settings when they were saved; // draft: some settings are still empty, so it cannot run
+export type Job = JobInput & { id: string; drillRemoved?: boolean; enabled: boolean; scheduledFrom?: string; draft?: boolean; wrong?: string[] }; // wrong: what was wrong in the settings when they were saved; // draft: some settings are still empty, so it cannot run
 
 // One step of a backup; src/lib/steps.ts says which ones there are for a job.
 export type StepId = "look" | "latest" | "same" | "diff" | "pre" | "off" | "checkpoint" | "copy" | "zip" | "dump" | "on" | "answer" | "verify" | "put" | "fetch" | "config" | "compare" | "drive" | "upload" | "finish" | "gone" | "old" | "size" | `to${number}`; // to0, to1…: one of several places

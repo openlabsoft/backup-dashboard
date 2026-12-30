@@ -149,7 +149,6 @@
 .acts { display: grid; grid-template-columns: 72px 56px; gap: 4px; }
 .drills .regular .acts button { min-height: 30px; padding: 4px 2px; white-space: normal; font-size: 0.8rem; }
 .drills .regular .acts button:last-child { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-.drills .regular .acts .yes.yes { background: var(--accent); box-shadow: none; color: var(--on-accent); }
 .drills .regular .rest { display: block; min-height: 0; padding: 0; }
 
 /* The records, day by day. */
