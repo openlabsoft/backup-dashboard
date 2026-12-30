@@ -114,7 +114,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
     <section className={styles.stage} data-open={open || undefined} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(", ")}>
       <header>
         <div className={styles.mini} data-lies={open ? undefined : egg.id} aria-hidden="true"><OneEgg egg={egg} wide={38} big /></div>
-        <div className={styles.title}><Who job={job} />{pc && <small>{pc}</small>}{open && <strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong>}</div>
+        <div className={styles.title}><Who job={job} />{pc && <small>{pc}</small>}{open && <strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째 백업`}</strong>}</div>
         {!open && <><b title={egg.name}>{calledIn(egg.name, liesOf(egg))}</b><span>{egg.at ? time(egg.at) : NONE}</span><span>{size === undefined ? NONE : bytes(size)}</span></>}
         <Arrow open={open} name={egg.name} onTurn={() => onTurn(egg.id)} />
       </header>

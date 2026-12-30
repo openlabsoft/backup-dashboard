@@ -196,7 +196,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "Preuzimanje je počelo. Napredak prikazuje preglednik",
  "동기화": "Sinkronizacija",
  "가장 최근 백업": "Najnovija kopija",
- "{0}번째로 최근 백업": "Kopija {0}, brojeno od najnovije",
+ "{0}번째 백업": "Kopija {0}",
  "백업 날짜: {0}": "Kopirano {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Čuva se, ali nema zapisa o datumu izrade",
  "위치": "Mjesto",

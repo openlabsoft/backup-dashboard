@@ -196,7 +196,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "La baixada ha començat. El navegador en mostra el progrés",
  "동기화": "Sincronització",
  "가장 최근 백업": "Còpia més recent",
- "{0}번째로 최근 백업": "Còpia {0}, comptant des de la més recent",
+ "{0}번째 백업": "Còpia {0}",
  "백업 날짜: {0}": "Copiada el {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Es conserva, però no consta quan es va fer",
  "위치": "On",

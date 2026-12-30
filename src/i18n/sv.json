@@ -125,7 +125,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "Nedladdningen har startat. Webbläsaren visar förloppet",
  "동기화": "Synkronisering",
  "가장 최근 백업": "Nyaste kopian",
- "{0}번째로 최근 백업": "Kopia {0}, räknat från den nyaste",
+ "{0}번째 백업": "Kopia {0}",
  "백업 날짜: {0}": "Kopierad {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Den är sparad, men det är okänt när den gjordes",
  "위치": "Var",

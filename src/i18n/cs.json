@@ -125,7 +125,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "Stahování začalo. Průběh ukazuje prohlížeč",
  "동기화": "Synchronizace",
  "가장 최근 백업": "Nejnovější záloha",
- "{0}번째로 최근 백업": "Záloha {0}, počítáno od nejnovější",
+ "{0}번째 백업": "Záloha {0}",
  "백업 날짜: {0}": "Zálohováno {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Je uložena, ale není známo, kdy vznikla",
  "위치": "Kde",

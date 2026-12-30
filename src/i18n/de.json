@@ -125,7 +125,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "Download gestartet. Der Browser zeigt den Fortschritt",
  "동기화": "Synchronisierung",
  "가장 최근 백업": "Neueste Sicherung",
- "{0}번째로 최근 백업": "Sicherung {0}, ab der neuesten gezählt",
+ "{0}번째 백업": "Sicherung {0}",
  "백업 날짜: {0}": "Gesichert am {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Sie ist vorhanden, aber ihr Zeitpunkt ist nicht vermerkt",
  "위치": "Ort",

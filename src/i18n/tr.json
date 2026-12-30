@@ -125,7 +125,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "İndirme başladı. İlerlemeyi tarayıcı gösterir",
  "동기화": "Eşitleme",
  "가장 최근 백업": "En yeni yedek",
- "{0}번째로 최근 백업": "En yeniden sayınca {0}. yedek",
+ "{0}번째 백업": "{0}. yedek",
  "백업 날짜: {0}": "Yedek tarihi: {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Saklanıyor, ancak ne zaman yapıldığına dair kayıt yok",
  "위치": "Konum",

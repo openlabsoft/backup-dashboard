@@ -125,7 +125,7 @@
  "내려받기 시작. 진행은 브라우저에 표시": "Download er startet. Browseren viser forløbet",
  "동기화": "Synkronisering",
  "가장 최근 백업": "Nyeste kopi",
- "{0}번째로 최근 백업": "Kopi {0}, talt fra den nyeste",
+ "{0}번째 백업": "Kopi {0}",
  "백업 날짜: {0}": "Kopieret {0}",
  "저장되어 있음. 만든 날짜 기록은 없음": "Den er gemt, men det vides ikke, hvornår den blev lavet",
  "위치": "Hvor",
