@@ -61,7 +61,7 @@ export default function SignIn({ children }: { children: React.ReactNode }) {
         {state !== "wait" && (
           <form onSubmit={enter} key={state}>
             <label>아이디<input name="name" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40} required autoFocus /></label>
-            <label>{makes ? "비밀번호 (8자 이상)" : "비밀번호"}<input name="password" type="password" autoComplete={makes ? "new-password" : "current-password"} minLength={makes ? 8 : undefined} required /></label>
+            <label>비밀번호<input name="password" type="password" autoComplete={makes ? "new-password" : "current-password"} minLength={makes ? 8 : undefined} required /></label>
             {makes && <label>비밀번호 한 번 더<input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>}
             {state === "first" && <label className={styles.toggle}><input type="checkbox" name="stay" defaultChecked />PC를 켤 때 자동 시작</label>}
             {said && <p className={styles.alert} role="alert">{said}</p>}

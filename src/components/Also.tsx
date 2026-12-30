@@ -3,7 +3,6 @@ import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { Browse } from "./Finder";
 import { Sign } from "./Icon";
-import { forPc } from "./me";
 
 const same = (a: string, b: string) => a.replace(/[\\/]+$/, "").toLowerCase() === b.replace(/[\\/]+$/, "").toLowerCase();
 
@@ -30,7 +29,7 @@ export default function Also({ saved, source, configFile }: { saved: string[]; s
       {/* One that is added already stays in its place, dimmed, so that nothing moves. */}
       <p className={styles.often}><span>설정 파일에서 찾은 폴더</span>{found.map((one) => { const used = all.some((a) => same(a, one)); return <button key={one} type="button" className={used ? styles.dim : undefined} disabled={used} onClick={() => add(one)}><span data-keep>+ {one}</span></button>; })}</p>
       <span className={styles.plus}>
-        <input id="also-folder" ref={box} value={typed} placeholder={forPc("예: E:\\gitea-repositories", "예: /srv/gitea-repositories")} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
+        <input id="also-folder" ref={box} value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
           if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
           e.preventDefault(); // adds it and does not save the settings
           add(typed);

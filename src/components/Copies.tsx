@@ -13,7 +13,7 @@ import look from "./Copies.module.css";
 import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
-import { forPc, most } from "./me";
+import { most } from "./me";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import Popup from "./Popup";
@@ -115,7 +115,6 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
 }
 
 // One copy store in the settings: a folder for this backup alone, or one of the stores that all can use, as with the places. Other names for the fields, so that they are not taken for those of a place.
-export const COPIES = (job: JobView) => forPc("예: F:\\복사", "예: /mnt/copy", job);
 function OneStore({ job, store, called, first, onRemove }: { job: Job; store: Store; called: string; first: boolean; onRemove: () => void }) {
   const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
@@ -133,7 +132,7 @@ function OneStore({ job, store, called, first, onRemove }: { job: Job; store: St
           <label>복사 저장소 위치
             <select defaultValue="folder"><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name} disabled>{`${name} · 복사 저장소로 사용 불가`}</option>)}</select>
           </label>
-          <CheckField name="storeDest" text="복사 저장소 폴더" example={COPIES(job as JobView)} defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
+          <CheckField name="storeDest" text="복사 저장소 폴더" defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
           <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
         </>}
         shared={<>

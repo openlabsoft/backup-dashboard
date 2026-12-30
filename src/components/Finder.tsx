@@ -59,7 +59,7 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
     try {
       const { found } = await ask<{ found: Found[] }>("/api/check/find", "POST", { type });
       if (found.length === 1) take(found[0]);
-      else if (found.length) { setSaid(null); setSeveral(found); } else if (!quiet) setSaid({ text: "이 PC에서 찾지 못함. 직접 입력 필요", good: false });
+      else if (found.length) { setSaid(null); setSeveral(found); } else if (!quiet) setSaid({ text: "이 PC에서 찾지 못함", good: false });
     } catch (e) {
       if (!quiet) setSaid({ text: (e as Error).message, good: false });
     }

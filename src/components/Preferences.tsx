@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { chose, forget } from "@/i18n";
 import type { NotifyView } from "@/lib/types";
 import Autostart from "./Autostart";
@@ -22,6 +22,8 @@ const PARTS = [["start", "시작, 중지", "admin"], ["reach", "로그인", "vie
 export default function Preferences({ notify, waiting }: { notify?: NotifyView; waiting: number }) {
   const [open, setOpen] = useState(chose); // stays open when the language is changed
   const [part, setPart] = useState<(typeof PARTS)[number][0]>(() => (chose() ? "language" : may("admin") ? "start" : "reach"));
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [part]);
   useEffect(forget, []);
   const silent = !!notify && unheard(notify);
   const mark = <span className={styles.gap} title="카카오톡 연결 안 됨">!</span>;
@@ -36,7 +38,7 @@ export default function Preferences({ notify, waiting }: { notify?: NotifyView; 
             <div className={styles.tabs} role="group" aria-label="설정 종류">
               {PARTS.filter(([, , level]) => may(level)).map(([id, name]) => <button key={id} type="button" aria-pressed={part === id} onClick={() => setPart(id)}>{name}{id === "notify" && silent && mark}{id === "members" && waiting > 0 && <span className={styles.gap}> {waiting}</span>}</button>)}
             </div>
-            <div className={styles.part}>
+            <div ref={panel} className={styles.part}>
               {/* Kept while another part is looked at, so that nothing typed is lost. */}
               {may("admin") && <div hidden={part !== "start"}><Autostart /><Stop /></div>}
               {may("admin") && <div hidden={part !== "members"}><Members waiting={waiting} /></div>}

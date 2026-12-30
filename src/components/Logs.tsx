@@ -30,7 +30,7 @@ const weekday = (iso: string) => new Date(iso).toLocaleDateString(language, { we
 const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
 // Today and yesterday by their names.
 const called = (key: string) => { const n = [0, 1].find((n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d.toISOString()) === key; }); return n === undefined ? "" : near.format(-n, "day"); };
-const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경 (값은 남기지 않음)`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
+const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
 const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 · ${text}` : text);
 
 // All drills of a PC: they come in parts, the newest first.
@@ -323,7 +323,7 @@ function Told({ row: { rec, pc } }: { row: Row }) {
       <dl>{rows.map(([name, value], i) => value && <div key={`${name} ${i}`}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {!!diff?.length && <table>
         <thead><tr><th>설정</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead>
-        <tbody>{diff.map(([what, before, after]) => <tr key={what}><th>{what}</th>{before === null || after === null ? <td colSpan={2}>변경함. 값은 남기지 않음</td> : <><td>{before}</td><td>{after}</td></>}</tr>)}</tbody>
+        <tbody>{diff.map(([what, before, after]) => <tr key={what}><th>{what}</th>{before === null || after === null ? <td colSpan={2}>변경</td> : <><td>{before}</td><td>{after}</td></>}</tr>)}</tbody>
       </table>}
     </div>
   );
@@ -548,14 +548,13 @@ function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; agai
       <div className={styles.clear}>
         <Whose of={of} />
         <div className={styles.ways} role="radiogroup" aria-label="기록 보관 설정">
-          <label><input type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b><small>처음 값</small></label>
+          <label><input type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b></label>
           <label><input type="radio" name="keep" disabled={busy} checked={some === true} onChange={() => setSome(true)} /><b>최근 몇 년만 보관</b><span><input type="number" min={1} max={YEARS} disabled={busy} aria-label="보관할 햇수" value={years} onFocus={() => setSome(true)} onChange={(e) => setYears(e.target.value)} />년</span></label>
         </div>
         <div className={styles.sums}>
           <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
-          <div data-gone={gone.length > 0 || undefined} data-side><small>저장하면 바로 지워질 기록</small><b>{many(gone.length)}</b></div>
+          <div data-gone={gone.length > 0 || undefined} data-side><small>삭제 대상</small><b>{many(gone.length)}</b></div>
         </div>
-        <small>보관 기간이 지난 기록은 매일 자동 정리</small>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
         <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} disabled={busy || n === null} onClick={() => void go((id) => ask(at(id, "/api/logs/keep"), "PUT", { years: n }))}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
       </div>

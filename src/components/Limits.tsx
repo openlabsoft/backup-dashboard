@@ -45,7 +45,7 @@ function Form({ title, names }: { title: string; names: Names }) {
       <h3>{title}</h3>
       <form onSubmit={save}>
         <div className={styles.across}>
-          {names.map(([id, name]) => <label key={id}>{`${name} (${LOWEST[id]}~${HIGHEST[id]})`}<input key={now ? "known" : "asked"} name={id} type="number" min={LOWEST[id]} max={HIGHEST[id]} required disabled={!now} defaultValue={now?.[id]} /></label>)}
+          {names.map(([id, name]) => <label key={id}>{name}<input key={now ? "known" : "asked"} name={id} type="number" min={LOWEST[id]} max={HIGHEST[id]} required disabled={!now} defaultValue={now?.[id]} /></label>)}
         </div>
         <div className={styles.actions}><button disabled={busy || !now}>저장</button></div>
       </form>

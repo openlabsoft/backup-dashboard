@@ -62,7 +62,7 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
     <div ref={box}>
       {at && (
         <ol className={own.way}>
-          {at.code && <li>코드 <b>{at.code}</b> <button type="button" onClick={async () => setSaid((await copy(at.code!)) ? "코드 복사 완료" : "복사 실패. 코드 직접 입력 필요")}>코드 복사</button></li>}
+          {at.code && <li>코드 <b>{at.code}</b> <button type="button" onClick={async () => setSaid((await copy(at.code!)) ? "코드 복사 완료" : "복사 실패")}>코드 복사</button></li>}
           <li><a href={at.url} target="_blank" rel="noopener noreferrer">{name} 로그인 화면 열기</a>{at.code ? "에서 코드 입력, 로그인, 허용을 마치면 여기는 자동 연결" : "에서 로그인하고 허용"}</li>
           {!at.code && <li>드롭박스에 나온 코드 <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); finish(typed); } }} autoComplete="off" spellCheck={false} aria-label="드롭박스가 보여 준 코드" /> <button type="button" onClick={() => finish(typed)}>확인</button></li>}
         </ol>

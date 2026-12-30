@@ -7,7 +7,7 @@ import { TYPE_NAME } from "./kinds";
 export default function Process({ job, onClose }: { job: Job; onClose: () => void }) {
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 프로세스`} sign="steps" onClose={onClose}>
-      <ol className={styles.steps}>{steps(job).map(({ id, name, about }) => <li key={id}><b>{name}</b><br />{about}</li>)}</ol>
+      <ol className={styles.steps}>{steps(job).map(({ id, name }) => <li key={id}><b>{name}</b></li>)}</ol>
     </Popup>
   );
 }

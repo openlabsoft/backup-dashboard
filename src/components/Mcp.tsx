@@ -13,8 +13,8 @@ import Steady from "./Steady";
 const url = `${location.origin}/api/mcp`;
 // Where it is put, and what: with a key of its own that is told only this once.
 const TOOLS = {
-  Claude: { name: "클로드", where: "클로드가 있는 PC의 명령 창에 붙여 넣고 엔터", text: (key: string) => `claude mcp add --transport http backup-dashboard ${url} --header "Authorization: Bearer ${key}"` },
-  Codex: { name: "코덱스", where: "코덱스 설정 파일(config.toml) 맨 아래에 붙여 넣기", text: (key: string) => `[mcp_servers.backup-dashboard]\nurl = "${url}"\nhttp_headers = { "Authorization" = "Bearer ${key}" }` },
+  Claude: { name: "클로드", text: (key: string) => `claude mcp add --transport http backup-dashboard ${url} --header "Authorization: Bearer ${key}"` },
+  Codex: { name: "코덱스", text: (key: string) => `[mcp_servers.backup-dashboard]\nurl = "${url}"\nhttp_headers = { "Authorization" = "Bearer ${key}" }` },
 };
 type Tool = keyof typeof TOOLS;
 
@@ -43,7 +43,7 @@ export default function Mcp() {
     }
     const copied = await copy(TOOLS[tool].text(key));
     setDone(copied);
-    if (!copied) setSaid("자동 복사 실패. 위 칸의 글 직접 복사 필요");
+    if (!copied) setSaid("자동 복사 실패");
   });
   const cut = (id: string) => run(async () => setKeys((await ask<{ keys: KeyView[] }>(`/api/keys/${id}`, "DELETE")).keys));
   const now = made[tool];
@@ -53,12 +53,11 @@ export default function Mcp() {
         <div className={own.tools} role="group" aria-label="연결할 곳">
           {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setDone(false); setSaid(""); }}>{TOOLS[one].name}</button>)}
         </div>
-        <ol className={own.way}>
-          <li><button type="button" className={styles.primary} disabled={busy} onClick={give}><Steady of={["연결 명령 복사", "복사됨"]} now={done ? "복사됨" : "연결 명령 복사"} /></button></li>
-          <li>{TOOLS[tool].where}</li>
-        </ol>
-        <p className={own.text} data-keep>{now ? TOOLS[tool].text(now) : "\u00a0"}</p>
-        <p className={said ? styles.failed : styles.soft} role="status">{said || "비밀번호와 같은 값이 들어 있어 공개 금지"}</p>
+        <div className={own.way}>
+          <button type="button" className={styles.primary} disabled={busy} onClick={give}><Steady of={["연결 명령 복사", "복사됨"]} now={done ? "복사됨" : "연결 명령 복사"} /></button>
+        </div>
+        {now && <p className={own.text} data-keep>{TOOLS[tool].text(now)}</p>}
+        {said && <p className={styles.failed} role="status">{said}</p>}
       </div>
       {keys.length > 0 && (
         <div className={styles.group}>

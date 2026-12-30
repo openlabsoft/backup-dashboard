@@ -144,7 +144,7 @@ export default function Retention(props: { list: PcView[]; jobs: JobView[]; list
     <section className={`${look.pane} ${styles.pane}`} aria-label="파일 관리">
       <Line where="main" {...its} />
       <Line where="copies" {...its} />
-      <footer><p role="alert">{problem}</p><small>화면에 나열된 모든 저장소에 적용</small></footer>
+      <footer><p role="alert">{problem}</p></footer>
     </section>
   );
 }

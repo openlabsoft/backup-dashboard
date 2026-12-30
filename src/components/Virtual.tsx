@@ -7,7 +7,7 @@ import { may } from "./me";
 import { slide } from "./slide";
 import { offer } from "./pretend-mcp";
 import { PACE } from "./Version";
-import { addCards, addPcs, CARDS, clear, connect, type Ends, learnVersion, make, runAll, type Scene, setEnds, type Trouble, TROUBLES, useVirtual } from "./pretend";
+import { addCards, addPcs, clear, connect, type Ends, learnVersion, make, runAll, type Scene, setEnds, type Trouble, TROUBLES, useVirtual } from "./pretend";
 import look from "./Backups.module.css";
 import styles from "./Virtual.module.css";
 
@@ -103,7 +103,6 @@ export default function Virtual() {
             <div className={styles.choice}><b>문제 상황</b><div className={styles.checks}>{TROUBLES.map(([id, name]) => <label key={id}><input type="checkbox" checked={scene.troubles.includes(id)} onChange={(e) => trouble(id, e.target.checked)} />{name}</label>)}</div></div>
             <div className={styles.checks}><label><input type="checkbox" checked={scene.drills} onChange={(e) => choose({ drills: e.target.checked })} />복원 훈련 기록</label></div>
             <button type="button" className={styles.run} onClick={() => make(scene)}><Sign of="cards" />상황 만들기</button>
-            <small>{`PC마다 백업 카드 ${CARDS}개. 지금 있는 가상 자료는 삭제`}</small>
           </div>
           <div data-off={tab !== "by hand" || undefined} inert={tab !== "by hand"}>
             <p><b>가상 PC</b><output>{pcs.length}</output><button type="button" aria-label="가상 PC 추가" title="가상 PC 추가" onClick={() => addPcs(1)}>+1</button><button type="button" aria-label="가상 PC 10대 추가" title="가상 PC 10대 추가" onClick={() => addPcs(MANY)}>+10</button></p>

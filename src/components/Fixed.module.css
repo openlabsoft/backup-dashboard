@@ -2,4 +2,3 @@
 .rows div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .rows dt { color: var(--soft); }
 .rows dd { margin: 0; font-weight: 650; text-align: end; }
-.own { display: grid; gap: 7px; margin: 0; padding-inline-start: 18px; }

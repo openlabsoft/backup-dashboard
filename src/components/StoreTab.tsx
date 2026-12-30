@@ -79,13 +79,13 @@ function One({ id, pc, copy, depot, title, jobs, lender, onGone }: { id: string;
         title={<h4 className={look.name}><Mark drive={depot?.drive} size={20} /><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} /><span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined} title={depot?.lacks || undefined}>{word || NONE}</span></h4>}
         brief={<>{(!depot || state.dirty) && <em>저장 안 됨</em>}{depot && <span data-keep title={depot.drive ? undefined : depot.dest}>{depot.drive ? kindOf(depot) : depot.dest}</span>}{!!depot?.room?.total && <b>{`남은 용량 ${bytes(depot.room.free!)}`}</b>}</>}
         tools={admin && <span ref={head}><button type="button" disabled={busy || uses.length > 0} aria-expanded={sure || undefined} title={uses.length ? "쓰는 백업이 있어 삭제 불가" : undefined} onClick={() => (depot ? setSure(!sure) : void run(gone))}><Sign of="remove" />삭제</button></span>}>
-        {sure && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><p>목록에서만 삭제. 폴더와 클라우드의 파일은 유지</p><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
+        {sure && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
         <div className={look.facts}>
           <div><small>남은 용량</small><Meter room={depot?.room} /></div>
           <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <li key={`${u.job} ${u.copy}`} title={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>복사 저장소</i>}</li>)}</ul></div>
         </div>
         <fieldset className={look.lock} disabled={!admin || busy}>
-          <Keep value={save}><PlaceFields root copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
+          <Keep value={save}><PlaceFields copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
           <div data-more hidden={!moves && !going.length} className={look.more}>
             <h5>{going.length ? "옮기는 백업" : `함께 바뀌는 백업 ${uses.length}개`}</h5>
             {rows.length > 0 && <ul>{rows.map((u) => {

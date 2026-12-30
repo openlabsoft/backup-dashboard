@@ -36,7 +36,7 @@ export default function Ignored({ saved, at }: { saved: string[]; at: string }) 
       {/* One that is left out already stays in its place, dimmed, so that nothing moves. */}
       <p className={styles.often}><span>자주 쓰는 것</span>{often.map((o) => { const used = all.some((a) => same(a, o)); return <button key={o} type="button" className={used ? styles.dim : undefined} disabled={used} onClick={() => setAll([...all, o])}><span data-keep>+ {o}</span>{mark(o)}</button>; })}</p>
       <span className={styles.plus}>
-        <input id={id} ref={box} value={typed} placeholder="예: .git" autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
+        <input id={id} ref={box} value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => {
           if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
           e.preventDefault(); // adds it and does not save the settings
           add();

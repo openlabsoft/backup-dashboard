@@ -41,7 +41,7 @@ export default function Steps({ list, at, stopped = false, running = false, tria
           const state = i === again ? (running ? "now" : "done") : at < 0 ? "plain" : i > at ? "later" : i < at ? "done" : stopped ? "stopped" : "now";
           const only = !!skipped?.includes(step.id);
           const time = laps?.[step.id] ?? 0;
-          const note = i === again ? (running ? "다시 켜는 중" : "다시 켰음") : state === "plain" ? step.short : state === "later" ? (stopped ? "하지 않음" : "기다림") : state === "stopped" ? ("여기서 멈춤") : state === "now" ? `하는 중${typeof part === "number" ? ` ${part}%` : ""}` : skipped ? (only ? "실제 백업 때만" : "확인함") : time >= 1000 ? `끝남 · ${took(time)}` : "끝남";
+          const note = i === again ? (running ? "다시 켜는 중" : "다시 켰음") : state === "plain" ? "" : state === "later" ? (stopped ? "하지 않음" : "기다림") : state === "stopped" ? ("여기서 멈춤") : state === "now" ? `하는 중${typeof part === "number" ? ` ${part}%` : ""}` : skipped ? (only ? "실제 백업 때만" : "확인함") : time >= 1000 ? `끝남 · ${took(time)}` : "끝남";
           return (
             <li key={step.id} style={{ "--i": i } as CSSProperties} className={`${styles[state]} ${only && state === "done" ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
               <div className={`${styles.box} ${picked === step.id ? styles.picked : ""}`} role="button" tabIndex={0} aria-expanded={picked === step.id} onClick={() => press(step.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(step.id); } }}>
@@ -57,7 +57,6 @@ export default function Steps({ list, at, stopped = false, running = false, tria
       </ol>
       {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}>
         <b>{place(told.id) + 1}단계 · {told.name}</b>
-        <p>{told.about}</p>
         <dl>
           {where(told.id).length > 0 && <><dt>쓰는 곳</dt><dd>{where(told.id).map((one) => <span key={one}>{one}</span>)}</dd></>}
           {(before?.[told.id] ?? 0) >= 1000 && <><dt>지난번 걸린 시간</dt><dd>{took(before![told.id]!)}</dd></>}

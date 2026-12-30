@@ -1,7 +1,7 @@
 import { language } from "@/i18n";
 import { YEARS } from "@/lib/records";
 import { FIXED as F } from "@/lib/fixed";
-import { HIGHEST, MOST, START } from "@/lib/limits";
+import { HIGHEST, MOST } from "@/lib/limits";
 import { Longest } from "./Limits";
 import styles from "./Backups.module.css";
 import { bytes } from "./format";
@@ -88,37 +88,11 @@ export default function Fixed() {
       ["SVN 저장소를 찾는 깊이", `${F.svnDeep}단계`],
     ]],
   ];
-  const own = [
-    "보관 개수를 넘은 오래된 백업 파일은 휴지통 없이 삭제. 이 프로그램이 만든 파일만",
-    "휴지통이 가득 차면 가장 오래된 것부터 삭제",
-    "기록 탭의 기록은 처음 값에서는 지우지 않음. 보관 햇수를 정하면 하루 한 번 정리. 휴지통에서 완전히 삭제한 백업은 그 백업의 백업 기록도 함께 삭제",
-    "같은 백업이 진행 중일 때 온 백업 시각은 건너뜀",
-    "백업하려고 정지한 서버는 실패, 취소, 대시보드가 꺼진 뒤에도 다시 켬",
-    "도커: 같은 저장 공간을 쓰는 다른 컨테이너도 함께 정지하고 다시 켬",
-    "원본이나 저장 위치를 바꾸면 전에 남은 백업 상태를 지우고 새로 시작",
-    "구글을 새로 연결하면 같은 연결을 쓰던 다른 백업도 새 연결로 바뀜",
-    "카카오톡 연결은 끊기기 전에 자동 연장",
-    "처음 설치할 때 자동 시작과 다른 기기에서 열기가 켜진 상태",
-    `새 백업의 처음 값: 보관 ${START.keep}개, 시작 ${START.time}, 다시 할 간격 ${span(START.retryMinutes * 60_000)}`,
-    "새 버전 확인은 웹페이지가 열려 있을 때만",
-    "보이지 않는 화면의 움직임은 멈춤",
-    "탭의 NEW: 이 브라우저에서 마지막으로 본 뒤의 새 소식. 직접 한 일과 처음 열기 전의 일은 제외",
-    "탭의 NEW: 컴퓨터 연결 끊김은 1분 넘게 이어질 때, 같은 이유로 이어지는 실패는 하루 한 번",
-    "탭의 DISK FULL: 공간이 부족한 곳이 있는 동안 계속",
-    "복원 훈련: 최신 백업 파일을 먼저 찾은 저장 위치 한 곳에서 풀어 보고, 확인 뒤 바로 삭제",
-    "복원 훈련: 한 번에 하나씩만 진행. 백업이 모두 끝난 뒤 시작",
-    "복원 훈련: 같은 백업이 시작되거나 버전업, 중지를 하면 멈추고 다음 백업 뒤에 다시 함",
-    "복원 훈련: 실패하면 정한 날수와 상관없이 다음 백업 뒤에 다시 함. 백업 최대 시간을 넘으면 중단",
-  ];
   return <><Longest />{groups.map(([name, rows]) => (
     <div key={name} className={styles.group}>
       <h3>{name}</h3>
       <dl className={look.rows}>{rows.map(([what, value]) => <div key={what}><dt>{what}</dt><dd>{value}</dd></div>)}</dl>
     </div>
   ))}
-    <div className={styles.group}>
-      <h3>프로그램이 알아서 하는 일</h3>
-      <ul className={look.own}>{own.map((line) => <li key={line}>{line}</li>)}</ul>
-    </div>
   </>;
 }

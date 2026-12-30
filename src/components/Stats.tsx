@@ -221,8 +221,8 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
         {tile("이번 주", since("week"))}
         {tile("이번 달", since("month"))}
         {tile("올해", since("year"))}
-        <Tile name="지금 차지하는 용량" big={room.size ? bytes(room.size) : NONE} small={room.sure ? "남아 있는 백업 파일" : "크기를 모르는 백업 제외"} />
-        <Tile name="지금까지 백업한 용량" big={all.some((r) => r.size) ? bytes(all.reduce((n, r) => n + r.size, 0)) : NONE} small="지운 백업 파일 포함" />
+        <Tile name="지금 차지하는 용량" big={room.size ? bytes(room.size) : NONE} small={room.sure ? NONE : "일부 용량 미확인"} />
+        <Tile name="지금까지 백업한 용량" big={all.some((r) => r.size) ? bytes(all.reduce((n, r) => n + r.size, 0)) : NONE} small={NONE} />
       </dl>
       </div>
       <div ref={frame} className={styles.charts}>
@@ -252,7 +252,7 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
           </table></div>
         </section>
         <section className={styles.box}>
-          <h3 className={styles.title}><b>실패 이유</b><small>{range}</small><span className={styles.rest}>{why.length > REASONS ? `많은 것부터 ${REASONS}개 표시. 나머지 ${no(why.length - REASONS)}개` : NONE}</span></h3>
+          <h3 className={styles.title}><b>실패 이유</b><small>{range}</small><span className={styles.rest}>{why.length > REASONS ? `외 ${no(why.length - REASONS)}개` : NONE}</span></h3>
           <ol className={styles.why} style={{ minHeight: 12 + REASONS * 34 }}>{why.slice(0, REASONS).map((w) => <li key={w.key}><b>{`${no(w.n)}번`}</b><p title={w.message}><Why {...w} /></p></li>)}</ol>
         </section>
 

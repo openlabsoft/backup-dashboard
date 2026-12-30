@@ -2,7 +2,6 @@
 .pane.pane > div { grid-template-columns: 150px minmax(0, 1fr) minmax(0, auto) 150px; }
 .pane h4 { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
 .pane h4 svg { flex: none; }
-.pane footer small { color: var(--soft); font-size: 0.82rem; font-weight: 500; }
 @media (max-width: 760px) {
   .pane.pane > div { grid-template-columns: minmax(0, 1fr) 150px; }
   .pane.pane > div > :is(h4, p:first-of-type) { grid-column: 1 / -1; }

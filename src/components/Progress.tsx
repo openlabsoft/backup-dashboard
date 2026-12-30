@@ -45,9 +45,9 @@ function Running({ job, now }: { job: JobView; now: Now }) {
   const stopped = now.stopped ? list.findIndex((s) => s.id === now.stopped) : -1;
   return (
     <div className={styles.now} data-now data-keep>
-      <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트 · 저장하지 않음</span>}</p>
+      <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트</span>}</p>
       <div className={styles.whole} role="progressbar" aria-label="백업 진행" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
-      <p className={styles.times}><span>{took(Math.max(0, at - now.began))}째 하는 중</span>{!job.trying && stopped < 0 && left !== null && <span>{about(left)} (지난 백업 기준)</span>}</p>
+      <p className={styles.times}><span>{took(Math.max(0, at - now.began))}째 하는 중</span>{!job.trying && stopped < 0 && left !== null && <span>{about(left)}</span>}</p>
       <Fold open={show.steps}><Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} /></Fold>
       {here >= 0 && (step !== null || amount(now)) && (
         <div className={styles.own}>
@@ -123,7 +123,7 @@ function plan(job: JobView): [string, React.ReactNode][] {
     ["백업 방식", how],
     ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개`],
     ["삭제된 원본 파일", method !== "sync" ? "" : job.gone === "delete" ? "백업에서도 삭제" : job.gone === "keep" ? "백업에는 유지" : job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일 보관" : `${job.goneDays}일 보관`],
-    ["서버 정지", off ? (server && !long ? `${off}, 마지막 단계에서 잠시 정지 후 자동 시작` : `${off}, 백업 파일 생성 중 정지 후 자동 시작`) : type === "folder" ? "" : isHeld(type) ? "없음" : "없음 (서비스 이름 미설정)"],
+    ["서버 정지", off ? (server && !long ? `${off} · 마지막 단계` : `${off} · 백업 파일 생성 중`) : type === "folder" ? "" : isHeld(type) ? "없음" : "서비스 이름 미설정"],
   ].filter(([, text]) => text) as [string, React.ReactNode][];
 }
 

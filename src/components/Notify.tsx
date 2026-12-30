@@ -21,7 +21,7 @@ const call = (method: string, path: string, body?: unknown) => ask<{ url?: strin
 
 const Source = ({ url, of }: { url: string; of: string }) => <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of} 열기 (새 창)`}>열기</a>;
 
-type FieldProps = { text: string; example: string; children?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>;
+type FieldProps = { text: string; example?: string; children?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>;
 function Field({ text, example, children, ...input }: FieldProps) {
   return (
     <div className={styles.field}>
@@ -34,10 +34,10 @@ function Field({ text, example, children, ...input }: FieldProps) {
 const NAMES = { mail: "메일", slack: "슬랙", discord: "디스코드", telegram: "텔레그램", teams: "팀즈", webhook: "웹훅", kakao: "카카오톡" };
 type WayName = keyof typeof NAMES;
 
-type WayProps = { way: WayName; hidden: boolean; title: string; on: boolean; saved: boolean; about: string[]; children: React.ReactNode; more?: React.ReactNode };
+type WayProps = { way: WayName; hidden: boolean; title: string; on: boolean; saved: boolean; children: React.ReactNode; more?: React.ReactNode };
 
 // One way of being told: its switch, its fields, saving and a message to try it.
-function Way({ way, hidden, title, on, saved, about, children, more }: WayProps) {
+function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
   const [said, setSaid] = useState<{ text: string; good?: boolean }>();
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -85,7 +85,6 @@ function Way({ way, hidden, title, on, saved, about, children, more }: WayProps)
           {on ? "켜짐" : "꺼짐"}
         </label>
       </div>
-      {!!about.length && <div className={styles.about}><ul>{about.map((line) => <li key={line}>{line}</li>)}</ul></div>}
       <div key={round} className={styles.fields}>{children}</div>
       <div className={styles.connect}>
         <button type="submit" className={styles.primary} disabled={busy}>저장</button>
@@ -101,17 +100,11 @@ function Way({ way, hidden, title, on, saved, about, children, more }: WayProps)
 }
 
 // Those where only a secret address has to be pasted.
-const HOOKS: Record<HookName, { about: string[]; example: string; url: string }> = {
-  slack: { url: "https://api.slack.com/apps", example: "https://hooks.slack.com/services/…", about: [
-    "아래 열기에서 앱 생성 > Incoming Webhooks 켜기 > Add New Webhook > 채널 선택 > 나온 주소를 아래에 입력",
-  ] },
-  discord: { url: "https://support.discord.com/hc/en-us/articles/228383668", example: "https://discord.com/api/webhooks/…", about: [
-    "디스코드 채널 설정 > 연동 > 웹후크 > 새 웹후크 > 웹후크 URL을 아래에 입력",
-  ] },
-  teams: { url: "https://support.microsoft.com/office/8ae491c7-0394-4861-ba59-055e33f75498", example: "https://….powerplatform.com/…", about: [
-    "팀즈의 워크플로(Workflows) 앱에서 웹훅 알림을 채널이나 채팅에 보내는 서식 선택. 완료 후 나온 주소를 아래에 입력. 보낼 수 있는 사람은 \"누구나\"",
-  ] },
-  webhook: { url: "", example: "https://내주소/받는곳", about: [] },
+const HOOKS: Record<HookName, string> = {
+  slack: "https://api.slack.com/apps",
+  discord: "https://support.discord.com/hc/en-us/articles/228383668",
+  teams: "https://support.microsoft.com/office/8ae491c7-0394-4861-ba59-055e33f75498",
+  webhook: "",
 };
 const MARK: Record<HookName, string> = { slack: "슬랙", discord: "디스코드", teams: "팀즈", webhook: "웹훅" };
 
@@ -141,35 +134,28 @@ function Settings({ view }: { view: NotifyView }) {
       <div className={styles.tabs} role="group" aria-label="알림 종류">
         {(Object.keys(NAMES) as WayName[]).map((w) => <button key={w} type="button" aria-pressed={part === w} onClick={() => setPart(w)}>{NAMES[w]}{view[w].on && <span aria-label="켜짐"> ✓</span>}</button>)}
       </div>
-      <Way way="mail" hidden={part !== "mail"} title="메일 알림" on={mail.on} saved={!!mail.user} about={[
-        "구글 계정의 2단계 인증을 켠 뒤 만드는 \"앱 비밀번호\". 평소에 쓰는 구글 비밀번호와 다름",
-      ]}>
-        <Field name="user" text="보내는 메일 주소" example="" placeholder="이름@gmail.com" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
-        <Field name="password" data-secret="" text="앱 비밀번호" example={mail.hasPassword ? "저장되어 있음" : "16글자"} placeholder={mail.hasPassword ? "•".repeat(16) : undefined} className={styles.secret}><Source url={GOOGLE_PASSWORDS} of="앱 비밀번호" /></Field>
-        <Field name="to" text="받는 메일 주소" example="" placeholder="a@example.com, b@example.com" defaultValue={mail.to} inputMode="email" />
-        <div hidden={gmail}><Field name="host" text="메일 서버" example="" placeholder="smtp.naver.com" defaultValue={mail.host} /></div>
+      <Way way="mail" hidden={part !== "mail"} title="메일 알림" on={mail.on} saved={!!mail.user}>
+        <Field name="user" text="보내는 메일 주소" defaultValue={mail.user} onInput={(e) => setSender(e.currentTarget.value)} inputMode="email" />
+        <Field name="password" data-secret="" text="앱 비밀번호" example={mail.hasPassword ? "저장되어 있음" : ""} placeholder={mail.hasPassword ? "•".repeat(16) : undefined} className={styles.secret}><Source url={GOOGLE_PASSWORDS} of="앱 비밀번호" /></Field>
+        <Field name="to" text="받는 메일 주소" defaultValue={mail.to} inputMode="email" />
+        <div hidden={gmail}><Field name="host" text="메일 서버" defaultValue={mail.host} /></div>
       </Way>
-      <Way way="kakao" hidden={part !== "kakao"} title="카카오톡 알림" on={kakao.on} saved={!!kakao.restKey} more={<><button type="button" disabled={!kakao.restKey} onClick={connect}>카카오 연결</button><span className={`${styles.dot} ${STATE[kakao.connection].tone}`}>{STATE[kakao.connection].text}</span></>} about={[
-        "카카오 개발자 사이트에서 앱 생성 > 카카오 로그인 켜기 > 동의항목의 \"카카오톡 메시지 전송\" 켜기 > 아래 칸 저장 > 카카오 연결",
-      ]}>
-        <Field name="restKey" text="REST API 키" example="앱 > 플랫폼 키 > REST API 키" defaultValue={kakao.restKey}><Source url={KAKAO_APPS} of="REST API 키" /></Field>
-        <Field name="clientSecret" data-secret="" text="클라이언트 시크릿" example={kakao.hasSecret ? "저장되어 있음" : "REST API 키를 누르면 나오는 화면의 보안 칸"} placeholder={kakao.hasSecret ? "•".repeat(32) : undefined} className={styles.secret}><Source url={KAKAO_APPS} of="클라이언트 시크릿" /></Field>
+      <Way way="kakao" hidden={part !== "kakao"} title="카카오톡 알림" on={kakao.on} saved={!!kakao.restKey} more={<><button type="button" disabled={!kakao.restKey} onClick={connect}>카카오 연결</button><span className={`${styles.dot} ${STATE[kakao.connection].tone}`}>{STATE[kakao.connection].text}</span></>}>
+        <Field name="restKey" text="REST API 키" defaultValue={kakao.restKey}><Source url={KAKAO_APPS} of="REST API 키" /></Field>
+        <Field name="clientSecret" data-secret="" text="클라이언트 시크릿" example={kakao.hasSecret ? "저장되어 있음" : ""} placeholder={kakao.hasSecret ? "•".repeat(32) : undefined} className={styles.secret}><Source url={KAKAO_APPS} of="클라이언트 시크릿" /></Field>
         <div className={styles.field}>
-          <Caption text="리다이렉트 URI" example="같은 화면에 아래 주소를 글자 하나 다르지 않게 등록" />
+          <Caption text="리다이렉트 URI" />
           <p className={styles.copy}>{kakao.redirect}</p>
         </div>
         {note.text && note.at === kakao.connection && <p className={styles.soft} role="status">{note.text}</p>}
       </Way>
-      <Way way="telegram" hidden={part !== "telegram"} title="텔레그램 알림" on={telegram.on} saved={telegram.hasToken} about={[
-        "텔레그램 BotFather에 /newbot 전송 > 봇 생성 > 받은 토큰을 아래에 입력",
-        "만든 봇에 아무 메시지나 보낸 뒤 저장하면 대화방 자동 검색",
-      ]}>
+      <Way way="telegram" hidden={part !== "telegram"} title="텔레그램 알림" on={telegram.on} saved={telegram.hasToken}>
         <Field name="token" data-secret="" text="봇 토큰" example={telegram.hasToken ? "저장되어 있음" : ""} placeholder={telegram.hasToken ? "•".repeat(35) : undefined} className={styles.secret}><Source url="https://t.me/BotFather" of="봇 토큰" /></Field>
-        <Field key={telegram.chat} name="chat" text="대화방 번호" example="" defaultValue={telegram.chat} />
+        <Field key={telegram.chat} name="chat" text="대화방 번호" defaultValue={telegram.chat} />
       </Way>
       {(Object.keys(HOOKS) as HookName[]).map((w) => (
-        <Way key={w} way={w} hidden={part !== w} title={`${MARK[w]} 알림`} on={view[w].on} saved={view[w].hasUrl} about={HOOKS[w].about}>
-          <Field name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음" : `예: ${HOOKS[w].example}`} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w].url && <Source url={HOOKS[w].url} of="웹훅 주소" />}</Field>
+        <Way key={w} way={w} hidden={part !== w} title={`${MARK[w]} 알림`} on={view[w].on} saved={view[w].hasUrl}>
+          <Field name="url" data-secret="" text="웹훅 주소" example={view[w].hasUrl ? "저장되어 있음" : ""} placeholder={view[w].hasUrl ? "•".repeat(35) : undefined} className={styles.secret}>{HOOKS[w] && <Source url={HOOKS[w]} of="웹훅 주소" />}</Field>
         </Way>
       ))}
     </>

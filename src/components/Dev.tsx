@@ -17,7 +17,7 @@ export default function Dev() {
     <div className={styles.group}>
       <div className={styles.heading}>
         <h3>개발 모드</h3>
-        <label className={styles.toggle}><input type="checkbox" role="switch" checked={!!on} disabled={on === null} onChange={(e) => change(e.target.checked)} />개발 모드 {on ? "켜짐" : "꺼짐"}</label>
+        <label className={styles.toggle}><input type="checkbox" role="switch" checked={!!on} disabled={on === null} onChange={(e) => change(e.target.checked)} aria-label="개발 모드" />{on ? "켜짐" : "꺼짐"}</label>
       </div>
       <dl className={look.rows}>
         {([

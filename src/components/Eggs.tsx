@@ -6,7 +6,7 @@ import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { check } from "./check";
-import { copy, paste } from "./copy";
+import { copy } from "./copy";
 import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -89,14 +89,14 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
   const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
   const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
-  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
+  const take = async (at: string) => setSaid((await copy(at)) ? "주소 복사 완료" : "주소를 복사하지 못함");
 
   const fetchIt = async (name: string) => {
     setSaid("내려받기 준비 중");
     try {
       const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
       location.assign(via(job.pc, `/api/jobs/download/${pass}`)); // the browser saves it, and this page stays
-      setSaid("내려받기 시작. 진행은 브라우저에 표시");
+      setSaid("내려받기 시작");
     } catch (e) {
       setSaid((e as Error).message);
     }
@@ -124,7 +124,7 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
       </dl>
       <footer className={styles.ask} hidden={!sure}>
         <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
-        <p>{many ? "모든 저장 위치에서 삭제. 되돌릴 수 없음" : "되돌릴 수 없음"}</p>
+        <p>{many ? "모든 저장 위치에서 영구 삭제" : "되돌릴 수 없음"}</p>
         <button type="button" disabled={sure === "goes"} onClick={() => setSure("")}>취소</button>
         <button type="button" className={styles.danger} disabled={sure === "goes"} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
       </footer>

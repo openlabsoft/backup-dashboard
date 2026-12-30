@@ -10,7 +10,7 @@ import { ask } from "./ask";
 import base from "./Backups.module.css";
 import Carry, { holds, stays, type Way } from "./Carry";
 import { check } from "./check";
-import { copy, paste } from "./copy";
+import { copy } from "./copy";
 import { Depots, isCopy } from "./depots";
 import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
@@ -90,7 +90,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
   const show = async (s: Spot) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return setSaid((await copy(whole(s, job))) ? paste(job) : "주소를 복사하지 못함");
+    if (!canOpen(s)) return setSaid((await copy(whole(s, job))) ? "주소 복사 완료" : "주소를 복사하지 못함");
     setSaid((await check({ value: whole(s, job), use: s.file.name.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
   };
   const fetchIt = async () => {
@@ -362,7 +362,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
     const sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
     const filled = group.filter(({ group: cards }) => cards?.length).map(({ id }) => `store ${id}`), open = filled.some((id) => isOpen(id));
     return <section className={styles.stores} aria-label={title}>
-      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳 · 백업 파일 ${n(sum)}개`}</small>}{copy && drags && <em className={styles.hint}>알 끌기: 복사, 이동</em>}{group.length > 0 && <Arrow open={open} name={title} off={!filled.length} onTurn={() => fold(filled, !open)} />}</h3>
+      <h3><Sign of={copy ? "copy" : "disk"} />{title}{group.length > 0 && <small>{`${n(group.length)}곳 · 백업 파일 ${n(sum)}개`}</small>}{group.length > 0 && <Arrow open={open} name={title} off={!filled.length} onTurn={() => fold(filled, !open)} />}</h3>
       {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
       {group.map(({ id, pc, store, group: cards }) => {
         const eggs = cards?.flatMap((row) => row.eggs) ?? [];

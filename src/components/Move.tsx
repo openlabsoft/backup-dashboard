@@ -7,7 +7,7 @@ import CheckField from "./CheckField";
 import look from "./Copies.module.css";
 import { Going } from "./Copies";
 import { nameOf } from "./kinds";
-import { forPc, visit, visited } from "./me";
+import { visit, visited } from "./me";
 import Popup from "./Popup";
 
 const HOW = [
@@ -41,7 +41,7 @@ export default function Move({ job, place, onClose }: { job: JobView; place: Pla
     <Popup kept title={`${nameOf(job)} 저장 위치 변경`} sign="folder" onClose={onClose}>
       <form ref={form} className={styles.stack} onSubmit={go}>
         <dl className={look.now}><dt data-keep>{titleOf(job, place.id)}</dt><dd data-keep>{place.dest}</dd></dl>
-        <CheckField name="newDest" text="새 저장 위치" example={forPc("예: E:\\백업\\이름", "예: /mnt/backup/이름", job)} use="save" job={job.id} disabled={under} />
+        <CheckField name="newDest" text="새 저장 위치" use="save" job={job.id} disabled={under} />
         <fieldset className={look.how} disabled={under}>
           <legend>있던 백업 파일</legend>
           {HOW.map(([id, name]) => <label key={id}><input type="radio" name="how" checked={how === id} onChange={() => setHow(id)} /><b>{name}</b></label>)}

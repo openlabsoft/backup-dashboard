@@ -94,8 +94,7 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
           <button type="button" className={styles.size} disabled={!ready} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="run" />전체 지금 백업</button>
           {asks && <Bubble frame={every} onClose={() => setAsks(false)}>
             <div className={form.sure}>
-              <b>{`백업 카드 ${ready}개를 차례로 백업`}</b>
-              <p>{pcOf ? "전체 PC · 자동 백업 꺼짐 포함" : "자동 백업 꺼짐 포함"}</p>
+              <b>{`백업 카드 ${ready}개`}</b>
               <div>
                 <button type="button" onClick={() => setAsks(false)}>취소</button>
                 <button type="button" onClick={() => { setAsks(false); onAll(); }}>시작</button>
@@ -154,7 +153,7 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
       {one && <Bubble key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
       {said && !day && !one && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
-        <Popup title={`백업 일정 (앞으로 ${LIST}일)`} sign="queue" onClose={closeSchedule}>
+        <Popup title={`백업 일정 · ${LIST}일`} sign="queue" onClose={closeSchedule}>
             {!all.length && <p className={form.nothing}>예정된 백업 없음</p>}
             <ol ref={schedule} className={styles.list}>
               {full.map(({ day, n, list }) => (

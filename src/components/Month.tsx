@@ -70,7 +70,7 @@ function Told({ one: { job, at, state, entry }, pc }: { one: One; pc?: string })
 
 const MODES = [["month", "월별"], ["year", "연도별"]] as const;
 const RANK: State[] = ["running", "queued", "ok", "next"]; // what a day of the year is shown as, when there are several and none failed
-const DAYS = [["ok", "모두 성공"], ["few", "일부 실패 (다시 시도해서 성공한 백업 포함)"], ["failed", "백업 절반 이상 실패"], ["next", "예정"]] as const;
+const DAYS = [["ok", "모두 성공"], ["few", "일부 실패"], ["failed", "백업 절반 이상 실패"], ["next", "예정"]] as const;
 
 // A day of the year. One failure among many backups does not make the whole day a bad one: what counts is how each of them ended that day.
 function dayState(list: One[]) {

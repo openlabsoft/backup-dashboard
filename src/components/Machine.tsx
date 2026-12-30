@@ -25,7 +25,7 @@ function About({ pc, name }: { pc?: string; name: string }) {
   return (
     <div className={styles.about}>
       <h3>{name}</h3>
-      {error && <p role="alert">{error}{pc && <small>PC 정보는 그 PC도 206 버전부터 가능</small>}</p>}
+      {error && <p role="alert">{error}</p>}
       <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "\u00a0"}</dd></div>)}</dl>
       {seen && <ul><Bar name="메모리" {...seen.memory} />{seen.disks.map((d) => <Bar key={d.name} {...d} />)}</ul>}
     </div>

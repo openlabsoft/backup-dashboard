@@ -7,7 +7,6 @@ import Bubble from "./Bubble";
 import CheckField from "./CheckField";
 import { bytes } from "./format";
 import { Live } from "./keep";
-import { forPc } from "./me";
 import { Numbered } from "./Part";
 import { partOf } from "./parts";
 
@@ -41,7 +40,7 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
           <div className={styles.sure}>
             <b>자동 복원 훈련</b>
             {!!size && <p>마지막 백업 용량 <b>{bytes(size)}</b></p>}
-            {need && <p>훈련에 필요한 예상 여분 용량 <b>{need}</b></p>}
+            {need && <p>예상 필요 용량 <b>{need}</b></p>}
             <div>
               <button type="button" onClick={() => setAsks(false)}>취소</button>
               <button type="button" className={styles.turn} onClick={() => { setAsks(false); setOn(true); }}>켜기</button>
@@ -51,11 +50,11 @@ export default function Drill({ job, begun }: { job: Job; begun: boolean }) {
       </span>}>
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       {said && <p className={styles.failed} role="alert">{said}</p>}
-      <p>훈련에 필요한 예상 여분 용량 <b>{need || "\u00a0"}</b></p>
+      <p>예상 필요 용량 <b>{need || "\u00a0"}</b></p>
       <div className={styles.across} inert={!on} data-dim={!on}>
-        <label>{`며칠마다 (일, 1~${MOST.drillDays})`}<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} /></label>
+        <label>훈련 주기(일)<input name="drillDays" type="number" min={1} max={MOST.drillDays} defaultValue={job.drill?.days ?? START.drillDays} /></label>
       </div>
-      <div inert={!on} data-dim={!on}><CheckField name="drillDir" text="훈련 폴더" example={forPc("예: D:\\복원훈련", "예: /var/tmp/restore-drill")} defaultValue={job.drill?.dir || drillHome} use="save" /></div>
+      <div inert={!on} data-dim={!on}><CheckField name="drillDir" text="훈련 폴더" defaultValue={job.drill?.dir || drillHome} use="save" /></div>
     </Numbered>
   );
 }

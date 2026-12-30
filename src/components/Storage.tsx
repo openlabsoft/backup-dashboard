@@ -7,7 +7,6 @@ import type { Drive, Job, JobView, S3 } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Bucket from "./Bucket";
 import CheckField from "./CheckField";
-import { COPIES } from "./Copies";
 import { useComing } from "./coming";
 import { kindOf, useDepots } from "./depots";
 import Dim from "./Dim";
@@ -15,7 +14,7 @@ import { unfold, useFold } from "./folds";
 import GoogleDrive, { Connect } from "./GoogleDrive";
 import { Sign } from "./Icon";
 import Locked from "./Locked";
-import { forPc, systemOf, most } from "./me";
+import { most } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
@@ -27,10 +26,10 @@ import { travel } from "./travel";
 import { HowTo } from "./WebLink";
 
 // What is asked of one place.
-type One = { job: Job; place?: string; lender?: Drive; method: string; connection?: Drive["connection"]; root?: boolean; copy?: boolean; onStore: (store: string) => void }; // root: of a store that each backup gets a folder in; copy: for copies, which go only to folders
+type One = { job: Job; place?: string; lender?: Drive; method: string; connection?: Drive["connection"]; copy?: boolean; onStore: (store: string) => void }; // root: of a store that each backup gets a folder in; copy: for copies, which go only to folders
 
 // Where the backup goes: a folder, or a cloud. The unused half stays in the page, hidden, so switching does not lose what was typed. `job`: as if it went only here.
-export function PlaceFields({ job, place, lender, method, connection: known, root, copy, onStore }: One) {
+export function PlaceFields({ job, place, lender, method, connection: known, copy, onStore }: One) {
   const s3 = job.drive?.s3;
   const saved = s3 ? undefined : job.drive;
   const lent = !saved?.hasSecret && !lender?.s3 && lender; // another card has them already
@@ -42,7 +41,6 @@ export function PlaceFields({ job, place, lender, method, connection: known, roo
   const split = !only && chosen === "split";
   const drive = storage === "drive";
   const kind = Object.hasOwn(BUCKETS, storage) ? storage as S3["kind"] : undefined;
-  const on = job as JobView; // it knows its PC
 
   return (
     <>
@@ -56,7 +54,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, roo
       {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text={copy ? "복사 저장소 폴더" : "백업 파일 폴더"} example={copy ? COPIES(on) : root ? forPc("예: E:\\백업", systemOf(on) === "mac" ? "예: /Volumes/백업" : "예: /mnt/backup", on) : forPc("예: E:\\백업\\이름", systemOf(on) === "mac" ? "예: /Volumes/백업/이름" : "예: /mnt/backup/이름", on)} defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text={copy ? "복사 저장소 폴더" : "백업 파일 폴더"} defaultValue={job.dest} use="save" />
       </div>
       <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} beginRef={beginRef} />
       {/* Every kind has fields of its own; another one starts empty. */}
@@ -70,7 +68,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, roo
             <option value="split">분할 zip</option>
           </select>
         </label>
-        <Dim off={!split}><label>{`압축 파일 하나당 최대 용량 (GB, 1~${MOST.splitGb})`}<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
+        <Dim off={!split}><label>파일당 최대 용량(GB)<input name="splitGb" type="number" min={1} max={MOST.splitGb} defaultValue={job.drive?.split ? job.drive.splitGb : START.splitGb} disabled={!split} /></label></Dim>
       </div>
       {/* Who knows how needs none of this, so it comes last. */}
       {(drive || kind) && <HowTo of={kind ? CLOUDS[kind] : "구글 드라이브 API"} url={kind ? BUCKETS[kind].guide : GOOGLE.guide} />}

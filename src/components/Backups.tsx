@@ -370,7 +370,7 @@ export default function Backups() {
           <div className={styles.stack}>
           <p><b>{mistakes.name}</b></p>
           <ul className={styles.mistakes}>{mistakes.wrong.map((one) => <li key={one}>{one}</li>)}</ul>
-          <p className={styles.soft}>저장 완료. 바르게 바꾸기 전에는 백업 실행 안 됨</p>
+          <p className={styles.soft}>설정 오류 · 백업 불가</p>
           </div>
         </Popup>
       )}
