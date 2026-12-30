@@ -293,14 +293,16 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
 .main .title button[data-settings]:hover:enabled { background: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
-/* The base theme's primary green stays readable with white text in every theme. */
-.main .title button[data-settings].point { position: relative; isolation: isolate; background: #0c6b5e; color: #fff; }
-.main .title button[data-settings].point:hover:enabled { background: #08574c; }
+/* Switch both colours together to keep the text legible. */
+.main .title button[data-settings].point, .main .title button[data-settings].point:hover:enabled { background: #0c6b5e; color: #fff; transition: none; }
 @media (prefers-reduced-motion: no-preference) {
   .main .title button[data-settings] { transition: background-color .3s ease, color .3s ease; }
-  .main .title button.point::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: white; opacity: 0; animation: breathe 2.2s ease-in-out infinite; }
+  .main .title button[data-settings].point { animation: breathe 1.3s step-end infinite; }
 }
-@keyframes breathe { 50% { opacity: .12; } }
+@keyframes breathe {
+  0%, 100% { background-color: #0c6b5e; color: #fff; }
+  50% { background-color: #dcefeb; color: #08574c; }
+}
 .main .title .toggle + button[data-settings] { margin-inline-start: 0; }
 /* Where the buttons need a line of their own, the arrow stays at the end of the first one, beside the name. */
 @media (max-width: 520px) {
