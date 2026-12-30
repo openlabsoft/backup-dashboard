@@ -56,6 +56,7 @@ import type { Place } from "./Where";
 
 const POP = 900; // ms, a little longer than .pop in the styles
 const BRIEF = "backup-brief";
+const SCHEDULE = "backup-schedule-visible";
 const AWAY = "backup-list-folded"; // the PCs whose cards are folded away
 const ISSUES = "https://github.com/openlabsoft/backup-dashboard/issues/new";
 const HINT = 8000; // ms
@@ -129,7 +130,7 @@ export default function Backups() {
   // Which cards of the list are looked for. They do not jump while one looks: one that has turned into something else stays until something else is looked for.
   const wrongOne = useCallback((id: string) => !!checks[id]?.problems?.length, [checks]);
   const [sifting, setSifting] = useState(false); // whether what looks for them is shown; without it nothing is looked for
-  const [scheduled, setScheduled] = useState(true); // whether the queue is shown
+  const [scheduled, setScheduled] = useState(() => saved(SCHEDULE, (value) => value === "yes", false));
   const siftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(siftTimer.current), []);
   const [typed, setTyped] = useState("");
@@ -290,7 +291,7 @@ export default function Backups() {
   const [diskManage, setDiskManage] = useState(false);
   const siftBox = view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} /> : view === "files"
     ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} tools={{ on: fileTools, onChange: setFileTools }} />
-    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} schedule={{ on: scheduled, onChange: setScheduled }} />;
+    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} schedule={{ on: scheduled, onChange: (on) => { setScheduled(on); keep(SCHEDULE, on ? "yes" : "no"); } }} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
   const filterPane = (bar: React.ReactNode) => <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
@@ -387,7 +388,7 @@ export default function Backups() {
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
     </main>
-    {tour.length > 0 && <Tour key={tour.join()} names={tour} onClose={() => setTour([])} />}
+    {tour.length > 0 && <Tour key={tour.join()} names={tour} scheduled={scheduled} onClose={() => setTour([])} />}
     </Depots.Provider></StorePcs.Provider>
   );
 }

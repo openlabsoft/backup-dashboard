@@ -34,8 +34,8 @@ const remember = (name: TourName) => { try { localStorage.setItem(SEEN + name, "
 
 const find = (at?: string) => (at ? [...document.querySelectorAll<HTMLElement>(`[data-tour="${at}"]`)].find((e) => e.offsetParent) : undefined);
 
-export default function Tour({ names, onClose }: { names: TourName[]; onClose: () => void }) {
-  const [stops] = useState(() => names.flatMap<Stop>((name) => TOURS[name]).filter((stop) => !stop.at || find(stop.at))); // only what is on the page now
+export default function Tour({ names, scheduled, onClose }: { names: TourName[]; scheduled: boolean; onClose: () => void }) {
+  const [stops] = useState(() => names.flatMap<Stop>((name) => TOURS[name]).filter((stop) => !stop.at || ((scheduled || stop.at !== "queue") && find(stop.at)))); // only what is on the page now
   const [n, go] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const light = useRef<HTMLDivElement>(null);
