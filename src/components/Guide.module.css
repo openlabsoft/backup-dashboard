@@ -2,3 +2,14 @@
 .top p { font-weight: 600; }
 .title { margin-top: 18px; color: var(--accent-strong); font-size: 1rem; font-weight: 700; }
 .part ul { display: grid; gap: 6px; margin: 8px 0 0; padding-inline-start: 18px; }
+
+.key { display: grid; gap: 12px; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: var(--tint); }
+.shapes { display: flex; flex-wrap: wrap; gap: 8px 18px; font-weight: 600; }
+.shapes span { display: inline-flex; align-items: center; gap: 6px; }
+.shapes svg { flex: none; }
+.sample { display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: center; }
+.sample p + p { margin-top: 3px; }
+@media (max-width: 480px) {
+  .key { padding: 12px; }
+  .sample { gap: 10px; }
+}

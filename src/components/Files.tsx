@@ -16,13 +16,14 @@ import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { EggDetails } from "./Eggs";
-import { calledIn, Kinds, type Lies, Marks, Shell } from "./Egg";
+import { calledIn, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
 import Fold from "./Fold";
 import { useFolds } from "./folds";
-import { brief, bytes, time } from "./format";
+import FileEgg from "./FileEgg";
+import { bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
@@ -58,17 +59,11 @@ const allOf = ({ job, at, name, spots }: Egg, pc: string) => {
 };
 
 function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; big?: boolean; picked?: boolean; onPick?: () => void }) {
-  const { drill, nth, fresh } = egg, size = sizeOf(egg);
   const text = [nameOf(egg.job), egg.name, egg.at && long(egg.at)].filter(Boolean).join(" · ");
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
-        <g className={big ? shell.egg : styles.body}>
-          <Shell of={egg.shapes} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}
-        </g>
-        {drill && drill !== "skipped" && <g className={styles.drill} data-r={drill}><circle cx="-12" cy="17" r="4.8" /><path d={drill === "ok" ? "M-14.2 17.2l1.6 1.6 2.9-3.3" : "M-13.8 15.2l3.6 3.6M-10.2 15.2l-3.6 3.6"} /></g>}
-        {nth > 0 && <g className={styles.nth}><circle className={shell.dot} cx="14" cy="16" r={4 + String(nth).length * 1.5} /><text className={shell.number} x="14" y="19">{nth}</text></g>}
-        {fresh && !big && <g><rect className={styles.new} x="-15" y="-21" width="22" height="10" rx="5" /><text className={styles.newer} x="-4" y="-13.4">NEW</text></g>}
+        <FileEgg shapes={egg.shapes} places={egg.spots} drill={egg.drill} nth={egg.nth} fresh={egg.fresh} size={egg.size} big={big} />
       </g>
     </svg>
   );
