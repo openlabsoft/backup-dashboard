@@ -14,7 +14,7 @@ const SNAPSHOT = /^(\d{4}-\d\d-\d\d_\d{6}|[^\\/:*?"<>|]+-\d{8}-\d{6}(\.zip)?)$/;
 
 // Oldest first by the time in the name: the start of a name can change between backups.
 const madeAt = (name: string) => (name.match(/\d{8}-\d{6}(?=(\.zip)?$)/)?.[0] ?? name).replace(/\D/g, "");
-export type Marker = { jobId: string; type: string; source: string; snapshots: string[]; synced?: boolean; print?: string; of?: string }; // synced: there is a finished one that is kept equal; print: what the folder looked like for the backup named in `of`
+export type Marker = { jobId: string; type: string; source: string; snapshots: string[]; synced?: boolean; print?: string; of?: string; from?: string }; // from: the backup that is being brought up to date in WORK, or empty when that began with nothing; synced: there is a finished one that is kept equal; print: what the folder looked like for the backup named in `of`
 
 export async function openDest(job: Job): Promise<Marker> {
   if (!diskThere(job.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
@@ -46,6 +46,19 @@ export async function readDest(job: Job, strict = false): Promise<Marker> {
   if (strict && (marker.jobId !== job.id || marker.snapshots.some((s) => !SNAPSHOT.test(s) || !existsSync(path.join(job.dest, s))))) throw new Error("백업 파일 확인 불가");
   marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && existsSync(path.join(job.dest, s))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));
   return { ...marker, jobId: job.id, type: job.type, source: job.source };
+}
+
+// Takes away what a backup that did not finish left at its place. Not when it was made of the only backup there was: what is left of that is better than nothing, and the next backup goes on with it.
+export async function dropWork(job: Job, { snapshots, from }: Marker) {
+  const at = (name: string) => path.join(job.dest, name);
+  await fs.rm(at(WORK_ZIP), { force: true, maxRetries: 3 });
+  if (snapshots.length || from === "") await fs.rm(at(WORK), { recursive: true, force: true, maxRetries: 3 });
+}
+// The same of a backup that was cut off when this program was closed. The place has to say that it is this one's.
+export async function dropLeft(job: Job) {
+  const text = await fs.readFile(path.join(job.dest, MARKER), "utf8").catch(() => "");
+  if (!text || (JSON.parse(text) as Marker).jobId !== job.id) return;
+  if (existsSync(path.join(job.dest, WORK)) || existsSync(path.join(job.dest, WORK_ZIP))) await dropWork(job, await readDest(job));
 }
 
 // Nothing changed since the newest backup.

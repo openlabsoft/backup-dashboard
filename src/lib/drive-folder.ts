@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { commit, count as told, each, sleep } from "./cancel";
+import { always, commit, count as told, each, sleep } from "./cancel";
 import { ask, backups, FILES, FOLDER, json, list, patiently, remove, removeOld, sumOf, TAG, tree, TREE, upload, type Item } from "./drive";
 import { hash } from "./gitea";
 import type { Job, StepId } from "./types";
@@ -36,11 +36,23 @@ export function readable(e: unknown, at: string) {
 
 const above = (at: string) => at.slice(0, at.replace(/\/$/, "").lastIndexOf("/") + 1);
 
-// The folder as it is, file by file. What an earlier backup that was cut off has sent already is used, and when there are enough backups the oldest is brought up to date.
+// The folder as it is, file by file. A backup that fails leaves nothing there; what one left that was cut off is used. When there are enough backups the oldest is brought up to date.
 // `skip`: folders to leave out. `live`: somebody may be working in it. `alive`: for a path that is no longer there, whether it belongs to something that is; that is not kept.
 export type How = { skip?: string[]; live?: boolean; alive?: (at: string) => boolean };
 export type Saved = { note: string; count?: number; size: number; changed: number; gone: number; set: string; name?: string }; // name: when it goes on with an older one
-export async function saveFolderToDrive(job: Job, from: string, name: string, phase: Phase, { skip = [], live = false, alive = () => false }: How = {}): Promise<Saved> {
+export async function saveFolderToDrive(job: Job, from: string, name: string, phase: Phase, how: How = {}): Promise<Saved> {
+  const mine: { root?: string } = {};
+  try {
+    return await save(job, from, name, phase, how, mine);
+  } catch (e) {
+    const { root } = mine;
+    if (root) await always(() => ask(job, `${FILES}/${root}?supportsAllDrives=true`, { method: "DELETE" })).catch((problem) => console.error("unfinished upload not removed", job.id, problem)); // or else it is done later
+    throw e;
+  }
+}
+
+// `mine`: the folder that goes when it fails. Not one that is kept equal, and not when it was the only finished backup there.
+async function save(job: Job, from: string, name: string, phase: Phase, { skip = [], live = false, alive = () => false }: How, mine: { root?: string }): Promise<Saved> {
   const parent = driveFolderId(job.drive!.folder);
   const sync = job.method === "sync"; // always the same folder
   await phase("drive");
@@ -63,6 +75,8 @@ export async function saveFolderToDrive(job: Job, from: string, name: string, ph
   let root = into?.files[0].id;
   if (root) await change(job, root, { name: BUSY + name, appProperties: { done: null } });
   else root = (await make(job, { name: BUSY + name, parents: [parent], appProperties: { [TAG]: job.id, set, folder: "1", ...(sync && { sync: "1" }) } })).id;
+
+  if (!sync && (!into?.files[0].appProperties!.at || good.some((b) => b !== into))) mine.root = root;
 
   // What is there already and still the same stays; the rest goes.
   const ids = new Map([["", root]]);

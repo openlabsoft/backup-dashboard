@@ -158,6 +158,11 @@ export async function drop(job: Job, b: Backup) {
   await remove(s3, `${notes(job)}${b.set}.json`);
 }
 
+// What was left of an upload when this program was closed.
+export async function dropUnfinished(job: Job) {
+  for (const b of await backups(job)) if (!b.done && !b.sync) await drop(job, b);
+}
+
 // The new backup is safe by now: a problem with the old ones does not make it fail.
 export async function removeOldInBucket(job: Job, set: string, phase: Phase): Promise<{ note: string; count?: number }> {
   try {

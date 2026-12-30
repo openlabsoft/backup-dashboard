@@ -285,6 +285,13 @@ export async function removeOld(job: Job, folder: string, set: string, phase: Ph
   }
 }
 
+// What was left of an upload when this program was closed. Not of a folder that was the only finished backup there: the next one goes on with it.
+export async function dropUnfinished(job: Job) {
+  const sets = [...Map.groupBy(await own(job, driveFolderId(job.drive!.folder)), (f) => f.appProperties!.set ?? f.id).values()];
+  const done = (set: Stored[]) => set.some((f) => f.appProperties!.done), others = sets.some((set) => done(set) && !set[0].appProperties!.sync);
+  for (const set of sets) if (!done(set) && !set[0].appProperties!.sync && (others || !set[0].appProperties!.at)) for (const f of set) await remove(job, f.id);
+}
+
 export async function saveToDrive(job: Job, zip: string, name: string, phase: Phase): Promise<{ note: string; count?: number; parts: number; set: string }> {
   const folder = driveFolderId(job.drive!.folder);
   const { size } = await fs.stat(zip);

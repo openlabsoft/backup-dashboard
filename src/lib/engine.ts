@@ -32,6 +32,7 @@ import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
 import { shown } from "./depots";
 import { titled } from "./depot-place";
+import { tidyFailed } from "./tidy-failed";
 import type { Act, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
@@ -408,4 +409,5 @@ export async function startScheduler() {
     });
     for (const [id, entry] of cut) await report(id, entry);
   }
+  void tidyFailed().catch((e) => console.error("unfinished backups not tidied", e));
 }

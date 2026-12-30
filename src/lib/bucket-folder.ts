@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { commit, count as told, each, sleep } from "./cancel";
+import { always, commit, count as told, each, sleep } from "./cancel";
 import { readable, type How, type Saved } from "./drive-folder";
 import { hash } from "./gitea";
 import { backups, Changed, copy, COPY_MOST, drop, list, markOf, note, place, putText, remove, removeOldInBucket, rootOf, sumOf, unlike, upload, type Backup } from "./bucket";
@@ -10,8 +10,19 @@ import { walk } from "./zip";
 
 const GONE = "지운 파일";
 
-// The folder as it is, file by file. What an earlier backup that was cut off has sent already is used, and what did not change since the newest one is copied inside the storage.
-export async function saveFolderToBucket(job: Job, from: string, name: string, phase: (step: StepId) => Promise<void>, { skip = [], live = false, alive = () => false }: How = {}): Promise<Saved> {
+// The folder as it is, file by file. A backup that fails leaves nothing there; what one left that was cut off is used. What did not change since the newest one is copied inside the storage.
+export async function saveFolderToBucket(job: Job, from: string, name: string, phase: (step: StepId) => Promise<void>, how: How = {}): Promise<Saved> {
+  const mine: { b?: Backup } = {};
+  try {
+    return await save(job, from, name, phase, how, mine);
+  } catch (e) {
+    const { b } = mine;
+    if (b && !b.sync) await always(() => drop(job, b)).catch((problem) => console.error("unfinished upload not removed", job.id, problem)); // or else it is done later
+    throw e;
+  }
+}
+
+async function save(job: Job, from: string, name: string, phase: (step: StepId) => Promise<void>, { skip = [], live = false, alive = () => false }: How, mine: { b?: Backup }): Promise<Saved> {
   const s3 = job.drive!.s3!;
   const sync = job.method === "sync"; // always the same folder
   await phase("drive");
@@ -32,6 +43,7 @@ export async function saveFolderToBucket(job: Job, from: string, name: string, p
   const into = all.findLast((b) => b.folder && (sync || !b.done));
   for (const b of all) if (!b.done && b !== into) await drop(job, b);
   const b: Backup = { v: 1, set: into?.set ?? randomUUID(), name: into?.name ?? name, at: new Date().toISOString(), done: false, sync, folder: true, files: into?.files ?? {} };
+  mine.b = b;
   await note(job, b);
   const base = place(job, b);
 
