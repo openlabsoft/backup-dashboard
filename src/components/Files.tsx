@@ -220,16 +220,18 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
           {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
         </div>
       )}
-      <div className={styles.sums}>
+      <section className={styles.sums} aria-labelledby="files-summary">
         <svg viewBox="-22 -20 44 34" width="92" height="71" aria-hidden="true">{[[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]].map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.72)`}><Shell kinds={[(["dump", "folder", "zip"] as const)[i]]} /></g>)}</svg>
-        <p><small>백업 파일</small><b>{loaded ? n(files.length) : NONE}{loaded && <em>개</em>}</b></p>
+        <div>
+          <h3 id="files-summary">전체 요약</h3>
+          <p><small>백업 파일 총</small><b>{loaded ? `${n(files.length)}개` : NONE}</b>{loaded && <span>· {measuring ? "용량 재는 중" : bytes(sumOf(files))}</span>}</p>
+        </div>
         <dl>
-          <div><dt>전체 용량</dt><dd>{!loaded ? NONE : measuring ? "용량 재는 중" : bytes(sumOf(files))}</dd></div>
-          <div><dt>백업 카드</dt><dd>{`${n(shelves.length)}개`}</dd></div>
-          <div><dt>저장 위치</dt><dd>{loaded ? `${n(placed.length)}곳` : NONE}</dd></div>
+          <div><dt>총 백업 카드</dt><dd>{`${n(shelves.length)}개`}</dd></div>
+          <div><dt>총 저장 위치 수</dt><dd>{loaded ? `${n(placed.length)}곳` : NONE}</dd></div>
           <div><dt>가장 최근 백업</dt><dd>{last?.at ? time(last.at) : NONE}</dd></div>
         </dl>
-      </div>
+      </section>
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       <div className={styles.top} ref={top}><Stage key={egg?.id ?? ""} egg={egg} live={egg && jobs.find((job) => job.id === egg.job.id)} pc={egg && pcOf?.(egg.job)} names={egg ? every.filter((one) => one.job.id === egg.job.id && one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!) : []} onLog={onLog} onDrill={onDrill} onGone={() => { setPicked(""); again(); }} /></div>
       <ul className={styles.shelves} ref={frame}>
