@@ -38,36 +38,38 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
 export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
 
 // Above the backups. A PC that is looked after says from where.
-export function Tabs({ pcs: { bosses }, view, dev, onView }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void }) {
+export function Tabs({ pcs: { bosses }, view, dev, onView, sift }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; sift?: React.ReactNode }) {
   return (
     <div className={look.top}>
-      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => canView(id, dev)).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
+      <div className={styles.tabs} role="group" aria-label="보기">{VIEWS.filter(([id]) => canView(id, dev)).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)}>{name}</button>)}{sift}</div>
       {bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
     </div>
   );
 }
 
 // All PCs or one of them. Of all, those that are checked are shown: beside the choice, or in a list below it when they do not fit in one line.
-type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void };
+type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; sift?: React.ReactNode; children?: React.ReactNode }; // sift: stands at the end of the line; children: another line, in the same box
 export const Pick = (its: Picking) => <Picks key={its.list.map((p) => `${p.id} ${p.name}`).join()} {...its} />; // another list is measured anew
-function Picks({ list, one, off, onOne, onOff }: Picking) {
+function Picks({ list, one, off, onOne, onOff, sift, children }: Picking) {
   const frame = useRef<HTMLDivElement>(null);
   const need = useRef(0); // how wide it all is in one line
   const [long, setLong] = useState(false);
+  const sifts = !!sift;
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
   useEffect(() => {
     const at = frame.current!;
     const seen = new ResizeObserver(() => {
-      const parts = [...at.children] as HTMLElement[];
+      const all = [...at.children] as HTMLElement[], parts = all.filter((part) => !part.dataset.sift), more = all.find((part) => part.dataset.sift);
       if (parts.length > 1 && !at.dataset.long) need.current = parts.reduce((sum, part) => sum + part.offsetWidth + 8, -8);
-      setLong(need.current > at.clientWidth);
+      setLong(need.current + (more ? more.offsetWidth + 8 : 0) > at.clientWidth);
     });
     seen.observe(at);
     return () => seen.disconnect();
-  }, [one]);
+  }, [one, sifts]);
   const checks = list.map((pc) => <div key={pc.id} className={look.one} title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!off.includes(pc.id)} onChange={(e) => onOff(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>);
   const shown = list.filter((p) => !off.includes(p.id)).length;
   return (
+    <div className={look.pane}>
     <div ref={frame} className={look.pick} data-long={(long && one === null) || undefined}>
       <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
         <option value="all">전체 PC</option>
@@ -79,6 +81,9 @@ function Picks({ list, one, off, onOne, onOff }: Picking) {
           <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
         </div>
       ) : checks)}
+      {sift}
+    </div>
+    {children}
     </div>
   );
 }

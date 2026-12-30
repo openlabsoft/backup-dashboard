@@ -1,0 +1,19 @@
+/* At the end of the line of the PCs or, with one PC, of the tabs. */
+.sift.sift.sift { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; overflow: hidden; box-sizing: border-box; min-height: 38px; margin: 0; margin-inline-start: auto; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--solid); color: var(--ink); font-size: 0.88rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sift.sift svg { flex: none; width: 14px; height: 14px; color: var(--accent); }
+.sift.sift input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.sift.sift.sift:hover { border-color: var(--field); }
+.sift.sift.sift:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
+.sift.sift.sift:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* As high as the tabs, so that these stay as high as they were. */
+.sift.sift.sift[data-tabs] { align-self: stretch; min-height: 32px; padding-block: 0; border-radius: 9px; }
+.sift.sift.sift[data-away] { visibility: hidden; }
+/* Only the picture: filled while it is on. */
+.sift.sift.sift[data-tabs]:not([data-fit="full"]) { width: 42px; padding-inline: 0; }
+.sift[data-tabs]:not([data-fit="full"]) :is(span, input) { position: absolute; }
+.sift[data-tabs]:not([data-fit="full"]) span { visibility: hidden; }
+.sift.sift[data-tabs]:not([data-fit="full"]) input { inset: 0; width: 100%; height: 100%; opacity: 0; }
+.sift.sift[data-tabs]:not([data-fit="full"]) svg { width: 18px; height: 18px; }
+.sift.sift.sift[data-tabs]:not([data-fit="full"]):has(:checked) { background: var(--accent); }
+.sift.sift[data-tabs]:not([data-fit="full"]):has(:checked) svg { color: var(--on-accent); fill: currentColor; }
+:has(> .sift.sift.sift[data-fit="tight"]) > button { padding-inline: 8px; }

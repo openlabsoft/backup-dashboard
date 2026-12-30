@@ -36,6 +36,7 @@ import Restore from "./Restore";
 import Stats from "./Stats";
 import Stay from "./Stay";
 import { hold } from "./still";
+import Sift from "./Sift";
 import Title from "./Title";
 import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
@@ -117,6 +118,7 @@ export default function Backups() {
   const [checks, setChecks] = useState<Record<string, Checked>>({});
   // Which cards of the list are looked for. They do not jump while one looks: one that has turned into something else stays until something else is looked for.
   const wrongOne = (id: string) => !!checks[id]?.problems?.length;
+  const [sifting, setSifting] = useState(false); // whether what looks for them is shown; without it nothing is looked for
   const [typed, setTyped] = useState("");
   const [only, setOnly] = useState<Only>("all");
   const [met, setMet] = useState<string[]>([]);
@@ -264,6 +266,9 @@ export default function Backups() {
     </Live.Provider>
   );
 
+  const siftBox = (tabs?: boolean) => !!jobs?.length && <Sift on={sifting} tabs={tabs} away={view !== "all"} onChange={(on) => morph(() => { setSifting(on); if (!on) { setTyped(""); sift("all"); } })} />;
+  const siftBar = sifting && view === "all" && !!jobs?.length && <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
+
   return (
     <>
     <main className={styles.main}>
@@ -294,8 +299,9 @@ export default function Backups() {
       {((problem && !updating) || error) && <p className={styles.alert} role="alert">{(!updating && problem) || error}</p>}
       {may("admin") && <Stay />}
       {dev && <Virtual />}
-      <Tabs pcs={pcs} view={view} dev={dev} onView={(next) => morph(() => setView(next))} />
-      {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
+      <Tabs pcs={pcs} view={view} dev={dev} onView={(next) => morph(() => setView(next))} sift={!several && siftBox(true)} />
+      {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} sift={view === "all" && siftBox()}>{siftBar}</Pick>}
+      {!several && siftBar && <div className={look.pane}>{siftBar}</div>}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
 
       {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="일일 보고서" />}
@@ -305,7 +311,6 @@ export default function Backups() {
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
       {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={toCard} />}
-      {view === "all" && !!jobs?.length && <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />}
       {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
       {pcs.list.map((one) => { const mine = jobs?.filter((job) => (job.pc ?? "") === one.id) ?? [], here = view === "all" && shown(one.id) && ((!typed.trim() && only === "all") || mine.some(found)), folded = several && tucks.includes(one.id), seen = here && !folded; return (

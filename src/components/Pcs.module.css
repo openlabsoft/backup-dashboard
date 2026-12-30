@@ -3,7 +3,9 @@
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin-bottom: 20px; }
 .all .pc { display: grid; gap: 5px; min-width: 0; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-size: 0.82rem; font-weight: 500; text-align: start; }
 .all .pc:hover { border-color: var(--field); }
-.pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+/* Which PCs, and which of their backup cards: one box, a line for each. */
+.pane { display: grid; gap: 10px; margin-bottom: 14px; padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }
 .pick :is(label, input) { cursor: pointer; }
 .pick .one:has(:checked) { border-color: var(--accent); }
@@ -24,7 +26,7 @@
 .pick .every button:focus-visible { outline-offset: -3px; }
 .every svg { width: 16px; height: 16px; transition: transform 0.2s; }
 .every [aria-expanded="true"] svg { transform: rotate(180deg); }
-@media (max-width: 640px) { .pick[data-long] { flex-wrap: wrap; } .list { flex-basis: 100%; } }
+@media (max-width: 640px) { .pick[data-long] { flex-wrap: wrap; } .list { flex-basis: 100%; order: 1; } }
 .pick select { min-width: 190px; padding: 7px 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
 .pick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .pick b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

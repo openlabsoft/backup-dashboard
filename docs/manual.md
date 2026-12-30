@@ -121,7 +121,7 @@
 - **Next 24 hours:** on the board, a line for each PC with the planned backups and their times. The length of a bar is the time the backup took last time. A press on a backup shows its time, how long it took last time, the backups at the same time, and a link to the card
 - **At the same time:** backups that overlap are red, with their number, also when they are on different PCs. A press on the number lists them. Calculated from the time each took last time, or one minute when that is not known
 - **Old backup:** no success for longer than the interval that was set
-- **Backups:** the backup cards. Search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
+- **Backups:** the backup cards. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, there only as a funnel when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds
 - **Monthly plan:** a calendar of done, failed and planned backups, with the expected number for each week, month and year. A view of the whole year
