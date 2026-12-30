@@ -129,6 +129,7 @@ export default function Backups() {
   // Which cards of the list are looked for. They do not jump while one looks: one that has turned into something else stays until something else is looked for.
   const wrongOne = useCallback((id: string) => !!checks[id]?.problems?.length, [checks]);
   const [sifting, setSifting] = useState(false); // whether what looks for them is shown; without it nothing is looked for
+  const [scheduled, setScheduled] = useState(true); // whether the queue is shown
   const siftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(siftTimer.current), []);
   const [typed, setTyped] = useState("");
@@ -289,7 +290,7 @@ export default function Backups() {
   const [diskManage, setDiskManage] = useState(false);
   const siftBox = view === "disks" ? <Sift management={{ on: diskManage, onChange: setDiskManage, disks: true }} /> : view === "files"
     ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} management={{ on: fileManage, onChange: setFileManage }} tools={{ on: fileTools, onChange: setFileTools }} />
-    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} />;
+    : view === "all" && !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} onChange={setLooking} schedule={{ on: scheduled, onChange: setScheduled }} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
   const filterPane = (bar: React.ReactNode) => <Fold open={siftOpen} lazy><div className={look.pane}>{bar}</div></Fold>;
   const siftBar = <ListBar typed={typed} only={only} counts={counts} onType={setTyped} onOnly={(next) => morph(() => sift(next))} />;
@@ -335,7 +336,7 @@ export default function Backups() {
       {jobs && view === "disks" && <Disks management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
-      {jobs && view === "all" && <Queue jobs={stayed} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} />}
+      {jobs && view === "all" && <Fold open={scheduled}><Queue jobs={stayed} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} /></Fold>}
       {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those that are not shown are not in the page, but open settings always are and keep what was typed. */}
       {jobs && may("edit") && <Checks jobs={jobs} online={isOnline} onChecked={onChecked} />}
