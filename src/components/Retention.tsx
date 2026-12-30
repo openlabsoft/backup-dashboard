@@ -1,31 +1,27 @@
-import { useState } from "react";
-import type { Row, TaskView } from "@/lib/disks";
-import type { Preview } from "@/lib/retention";
+import { useEffect, useRef, useState } from "react";
+import type { TaskView } from "@/lib/disks";
+import type { Listed, Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
 import { language } from "@/i18n";
 import { ask } from "./ask";
-import Arrow from "./Arrow";
 import base from "./Backups.module.css";
-import Fold from "./Fold";
-import { time } from "./format";
-import Icon, { Sign } from "./Icon";
+import type { Spot } from "./files-of";
+import { bytes } from "./format";
+import { Sign } from "./Icon";
 import { at, may } from "./me";
-import Popup from "./Popup";
 import { OURS } from "./pretend-state";
 import styles from "./Retention.module.css";
 import Steady from "./Steady";
+import look from "./Tidy.module.css";
 
-// Keeps the newest files of every card and deletes the rest: of the places of the backups and of the copy stores, each by itself.
+// Keeps the newest files of every card and deletes the rest: in the backup stores and in the copy stores, each by itself. Only what is in the list of the page counts, and at each store by itself.
+// What is counted here is only shown. The server looks at everything anew when it is asked and once more when it is confirmed, and refuses when that is not the same.
 type Where = "main" | "copies";
-type Card = Preview["cards"][number];
 // What is only drawn on a real PC is unknown there.
-export const idsOf = (pc: PcView, jobs: JobView[]) => jobs.filter((j) => (j.pc ?? "") === pc.id && !j.draft && (pc.id.startsWith(OURS) || !j.id.startsWith(OURS))).map((j) => j.id);
-type Review = { pc: PcView; ids: string[]; preview?: Preview; error?: string; task?: TaskView };
-const NONE = "\u00a0", MOST = 999;
-const count = (r: Review) => r.preview?.cards.reduce((sum, card) => sum + card.remove.length, 0) ?? 0;
-const label = (pc: PcView) => pc.name || "이 PC";
+const known = (pc: string, job: string) => pc.startsWith(OURS) || !job.startsWith(OURS);
+export const idsOf = (pc: PcView, jobs: JobView[]) => jobs.filter((j) => (j.pc ?? "") === pc.id && !j.draft && known(pc.id, j.id)).map((j) => j.id);
+const NONE = "\u00a0", MOST = 999, POLL = 700; // ms between looks at how far it is
 const n = (many: number) => many.toLocaleString(language);
-const keyOf = (pc: PcView, card: Card) => JSON.stringify([pc.id, card.id, card.store]);
 
 // History validates the typed text on submission. File retention still normalizes to 1..999 on blur.
 export function Count({ value, name, disabled, onChange, validateOnSubmit = false, error }: {
@@ -43,108 +39,112 @@ export function Count({ value, name, disabled, onChange, validateOnSubmit = fals
   );
 }
 
-function CardLine({ card, job, pc, rows, open, onTurn }: { card: Card; job?: JobView; pc?: string; rows?: Row[]; open: boolean; onTurn: () => void }) {
-  const files = [...card.keep.map((f) => ({ ...f, goes: false })), ...card.remove.map((f) => ({ ...f, goes: true }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const rowOf = (f: (typeof files)[number]) => rows?.find((r) => r.job === card.id && r.name === f.name && r.place === f.place);
-  const bad = card.remove.map((f) => rowOf({ ...f, goes: true })).find((r) => r?.state === "failed");
-  return (
-    <li data-kind={job?.type}>
-      <header>
-        <i>{job && <Icon type={job.type} />}</i>
-        <div><b title={card.name}>{card.name}</b>{(card.store || pc) && <small>{[card.store, pc].filter(Boolean).join(" · ")}</small>}</div>
-        {card.reason ? <em title={card.reason}>{card.reason}</em> : <p><span>{`보관 ${n(card.keep.length)}`}</span><span data-goes={card.remove.length > 0 || undefined}>{`삭제 ${n(card.remove.length)}`}</span></p>}
-        {files.length > 0 ? <Arrow open={open} name={card.name} onTurn={onTurn} /> : <s />}
-      </header>
-      {bad && <p role="alert">{bad.why}</p>}
-      <Fold open={open} lazy><ol>{files.map((f) => { const state = rowOf(f)?.state; return <li key={`${f.place} ${f.name}`} data-goes={f.goes || undefined}><em>{!f.goes ? "보관" : state === "gone" ? "삭제됨" : state === "failed" ? "실패" : "삭제"}</em><span>{time(f.at)}</span><b title={f.name}>{f.name}</b></li>; })}</ol></Fold>
-    </li>
-  );
-}
+export type OneListed = { job: string; spot: Spot };
+type Sum = { files: number; size: number | null };
+type Part = { pc: PcView; ids: string[]; listed: Listed[]; preview?: Preview; problem?: string };
+const sizeOf = (files: { bytes?: number | null }[]): Sum => ({ files: files.length, size: files.some((f) => typeof f.bytes !== "number") ? null : files.reduce((sum, f) => sum + f.bytes!, 0) });
 
-function Side({ where, list, jobs, again }: { where: Where; list: PcView[]; jobs: JobView[]; again: () => void }) {
-  const [value, setValue] = useState("1"), [reviews, setReviews] = useState<Review[]>([]);
-  const [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false), [used, setUsed] = useState(false);
-  const [open, setOpen] = useState<string[]>([]);
-  const copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
-  const keep = Number(value), valid = Number.isSafeInteger(keep) && keep >= 1 && keep <= MOST;
-  const total = used ? 0 : reviews.reduce((sum, r) => sum + count(r), 0);
-  const lacks = may("delete") ? "" : "삭제 권한 없음";
-  const inspect = async () => {
-    setBusy(true);
-    setUsed(false);
-    setReviews([]);
-    setOpen([]);
-    const next = await Promise.all(list.map(async (pc): Promise<Review> => {
-      const ids = idsOf(pc, jobs);
-      if (!pc.online) return { pc, ids, error: "연결 끊김" };
-      try {
-        const preview = await ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { ids, n: keep, where });
-        if (!preview?.token || !Array.isArray(preview.cards)) throw new Error("처리 실패");
-        // An older version knows only the places of the backups, and would delete there.
-        if (copies && preview.where !== where) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
-        return { pc, ids, preview };
-      } catch (e) { return { pc, ids, error: (e as Error).message }; }
+type Props = { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; again: () => void };
+function Line({ where, list, jobs, listed, loaded, busy, onBusy, onProblem, again }: Props & { where: Where }) {
+  const [value, setValue] = useState("1");
+  const [asked, setAsked] = useState<{ key: string; parts: Part[]; sum: Sum } | null>(null); // what goes, once it was asked for
+  const [step, setStep] = useState<"" | "looks" | "goes">("");
+  const [told, setTold] = useState({ key: "", text: "" });
+  const left = useRef(false);
+  useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
+  const keep = Math.max(1, Number(value) || 1), lacks = !may("delete");
+  // One that cannot be deleted is not counted either.
+  const its = listed.filter(({ job, spot }) => spot.copy === (where === "copies") && !spot.file.no && known(spot.pc, job));
+  const groups = [...Map.groupBy(its, ({ job, spot }) => JSON.stringify([spot.pc, job, spot.id])).values()];
+  const old = groups.flatMap((group) => group.map(({ spot }) => spot.file).sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1)).slice(keep));
+  // Another choice above, or another number, is asked anew.
+  const key = JSON.stringify([keep, list.map((pc) => [pc.id, pc.online]), groups.map((group) => [group[0].job, group[0].spot.id, group.length, group.map(({ spot }) => spot.file.name)])]);
+  const now = useRef(key);
+  useEffect(() => { now.current = key; });
+  const asks = asked && (step === "goes" || asked.key === key) ? asked : null, said = told.key === key || step === "goes" ? told.text : "";
+  const sum = asks?.sum ?? sizeOf(old), several = list.length > 1;
+  const nameOf = (pc: PcView, text: string) => (several ? `${pc.name || "이 PC"}: ${text}` : text);
+
+  const press = async () => {
+    setStep("looks");
+    setTold({ key: "", text: "" });
+    onProblem("");
+    onBusy(true);
+    const parts = await Promise.all(list.flatMap((pc) => {
+      const mine = groups.filter((group) => group[0].spot.pc === pc.id);
+      if (!mine.length) return [];
+      const part = { pc, ids: idsOf(pc, jobs), listed: mine.map((group): Listed => ({ job: group[0].job, place: group[0].spot.id, names: group.map(({ spot }) => spot.file.name) })) };
+      return [ask<Preview>(at(pc.id, "/api/disks/retention/preview"), "POST", { n: keep, ids: part.ids, where, free: true, listed: part.listed }).then((preview): Part => {
+        // An older version would count what is not listed, too.
+        if (!preview?.listed || !preview.free || preview.where !== where) throw new Error("이 PC의 대시보드 버전이 낮아 정리할 수 없음");
+        return { ...part, preview };
+      }).catch((e: Error): Part => ({ ...part, problem: e.message }))];
     }));
-    setReviews(next);
-    setBusy(false);
+    onBusy(false);
+    if (left.current) return;
+    setStep("");
+    const cards = parts.flatMap(({ preview }) => preview?.cards ?? []), lost = cards.filter((card) => card.reason).length, sum = sizeOf(cards.flatMap((card) => card.remove));
+    onProblem([...new Set(parts.flatMap(({ pc, problem }) => (problem ? [nameOf(pc, problem)] : []))), ...(lost ? [`백업 카드 ${n(lost)}개 확인 불가`] : [])].join(" · "));
+    if (now.current !== key) return;
+    if (sum.files) setAsked({ key, parts, sum }); else setTold({ key, text: "지울 파일 없음" });
   };
   const apply = async () => {
-    setConfirm(false);
-    if (lacks || busy || used || !valid || !total) return;
-    setBusy(true);
-    setUsed(true);
-    await Promise.all(reviews.map(async (r) => {
-      if (!count(r)) return;
-      const report = (result: Partial<Review>) => setReviews((all) => all.map((one) => one.pc.id === r.pc.id ? { ...one, ...result } : one));
+    const { parts } = asks!;
+    let gone = 0, failed = 0;
+    const why = new Set<string>();
+    setStep("goes");
+    onBusy(true);
+    await Promise.all(parts.map(async ({ pc, ids, listed, preview }) => {
+      const wanted = preview?.cards.reduce((sum, card) => sum + card.remove.length, 0);
+      if (!wanted) return;
+      let done = 0, bad = 0;
       try {
-        let task = await ask<TaskView>(at(r.pc.id, "/api/disks/retention/apply"), "POST", { ids: r.ids, n: keep, where, token: r.preview!.token, confirmed: true });
-        while (!task.over) {
-          report({ task });
-          await new Promise((resolve) => setTimeout(resolve, 700));
-          task = await ask<TaskView>(at(r.pc.id, "/api/disks/task/" + task.id));
+        let task = await ask<TaskView>(at(pc.id, "/api/disks/retention/apply"), "POST", { n: keep, ids, where, free: true, listed, token: preview!.token, confirmed: true });
+        for (;;) {
+          const rows = task.rows.filter((r) => r.state === "gone").length, wrong = task.rows.filter((r) => r.state === "failed");
+          gone += rows - done; failed += wrong.length - bad;
+          done = rows; bad = wrong.length;
+          for (const r of wrong) if (r.why) why.add(r.why);
+          if (!left.current) setTold({ key, text: `${n(gone)}개 삭제됨` });
+          if (task.over) break;
+          await new Promise((resolve) => setTimeout(resolve, POLL));
+          task = await ask<TaskView>(at(pc.id, `/api/disks/task/${task.id}`));
         }
-        report({ task });
-      } catch (e) { report({ error: (e as Error).message }); }
+      } catch (e) { failed += wanted - done - bad; why.add(nameOf(pc, (e as Error).message)); }
     }));
+    onBusy(false);
     again();
-    setBusy(false);
+    if (left.current) return;
+    setAsked(null);
+    setStep("");
+    setTold({ key: DONE, text: [`${n(gone)}개 삭제됨`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · ") });
+    onProblem([...why].join(" · "));
   };
-  const rows = reviews.flatMap((r) => r.task?.rows ?? []), gone = rows.filter((r) => r.state === "gone").length, failed = rows.filter((r) => r.state === "failed").length;
-  const cards = reviews.flatMap((r) => (r.preview?.cards ?? []).map((card) => ({ pc: r.pc, card, rows: r.task?.rows })));
-  const errors = reviews.filter((r) => r.error);
-  const said = lacks || (!valid ? "1 이상의 수 필요" : busy ? (used ? `삭제 중 ${n(gone)}개` : "확인 중") : used ? [`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join(" · ") : !reviews.length ? "" : total ? `삭제 대상 ${n(total)}개` : cards.length ? "삭제 대상 없음" : errors.length ? "" : "백업 파일 없음");
+  const change = (next: string) => { onProblem(""); setTold({ key: "", text: "" }); setValue(next); };
+  const done = told.key === DONE && !asks ? told.text : "", copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
+  const count = <Count value={value} name={`${title} 보관할 개수`} disabled={busy || lacks || !!step} onChange={change} />;
   return (
-    <article className={styles.side} aria-label={title}>
+    <div>
       <h4><Sign of={copies ? "copy" : "disk"} />{title}</h4>
-      <div className={styles.set}>
-        <p>카드마다 최신<Count value={value} name={`${title} 보관 개수`} disabled={busy || !!lacks} onChange={(next) => { setReviews([]); setUsed(false); setValue(next); }} />개만 보관</p>
-        <p className={styles.said} role="status" data-bad={!!lacks || !valid || (used && failed > 0) || undefined}>{said || NONE}</p>
-        <button type="button" disabled={busy || !valid || !list.length || !!lacks} onClick={inspect}>미리보기</button>
-        <button type="button" className={styles.drop} disabled={!total || busy} onClick={() => setConfirm(true)}><Sign of="remove" /><Steady of={["나머지 모두 삭제", "삭제 중"]} now={busy && used ? "삭제 중" : "나머지 모두 삭제"} /></button>
-      </div>
-      {errors.map((r) => <p key={r.pc.id} className={styles.wrong} role="alert">{list.length > 1 ? `${label(r.pc)}: ${r.error}` : r.error}</p>)}
-      <Fold open={cards.length > 0} lazy>
-        <ul className={styles.cards}>{cards.map(({ pc, card, rows }) => {
-          const key = keyOf(pc, card);
-          return <CardLine key={key} card={card} rows={rows} pc={list.length > 1 ? label(pc) : undefined} job={jobs.find((j) => j.id === card.id && (j.pc ?? "") === pc.id)} open={open.includes(key)} onTurn={() => setOpen((all) => (all.includes(key) ? all.filter((one) => one !== key) : [...all, key]))} />;
-        })}</ul>
-      </Fold>
-      {confirm && <Popup kept title={`${title} 백업 파일 삭제 확인`} sign="remove" danger onClose={() => setConfirm(false)}>
-        <div className={styles.confirm}>
-          <b>{`백업 파일 ${n(total)}개 영구 삭제. 되돌릴 수 없음`}</b>
-          <ul>{reviews.filter(count).map((r) => <li key={r.pc.id}><Sign of="pc" /><span>{label(r.pc)}</span><b>{`${n(count(r))}개`}</b></li>)}</ul>
-          <footer><button type="button" onClick={() => setConfirm(false)}>취소</button><button type="button" className={base.danger} onClick={apply}>영구 삭제</button></footer>
-        </div>
-      </Popup>}
-    </article>
+      <p className={look.what}>카드마다 최신{count}개만 남기기</p>
+      <p className={look.sum} role="status">{done || said ? <b>{done || said}</b> : loaded ? <><b>{`${n(sum.files)}개`}</b>{sum.size !== null && ` · ${bytes(sum.size)}`}</> : NONE}</p>
+      <div className={look.acts}>{asks ? <>
+        <button type="button" disabled={step === "goes"} onClick={() => setAsked(null)}>취소</button>
+        <button type="button" className={base.primary} disabled={step === "goes" || busy} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+      </> : <button type="button" className={look.drop} disabled={busy || lacks || !!step} title={lacks ? "삭제 권한 없음" : undefined} onClick={() => void press()}>삭제</button>}</div>
+    </div>
   );
 }
+const DONE = "done"; // how the last one went stays until something is chosen or pressed
 
-export default function Retention(props: { list: PcView[]; jobs: JobView[]; again: () => void }) {
+export default function Retention(props: { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; again: () => void }) {
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  const its = { ...props, busy, onBusy: setBusy, onProblem: setProblem };
   return (
-    <section className={styles.manage} aria-label="파일 관리">
-      <Side where="main" {...props} />
-      <Side where="copies" {...props} />
+    <section className={`${look.pane} ${styles.pane}`} aria-label="파일 관리">
+      <Line where="main" {...its} />
+      <Line where="copies" {...its} />
+      <footer><p role="alert">{problem}</p><small>화면에 나열된 모든 저장소에 적용</small></footer>
     </section>
   );
 }

@@ -17,7 +17,7 @@ import { readDest } from "./marker";
 import { isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
 import { diskOf, windows } from "./platform";
 import { removeFile } from "./remove-file";
-import { type Card, confirmPlan, digest, plan, preview, ruleOf, scope, verifyRemaining } from "./retention";
+import { type Card, confirmPlan, digest, plan, preview, ruleOf, scope, verifyRemaining, listedIn, narrow, onlyListed } from "./retention";
 import { folderSize, MARKER } from "./status";
 import { cloudName, fileOf, placeName, needsTemp, signsIn } from "./steps";
 import { addAct, dataDir, read, readActs, readHistory, shared, tempOf, update } from "./store";
@@ -511,11 +511,11 @@ async function copied(job: Job, store: StoreView, locked = false, apart = false)
 // `where`: "copies" for the copy stores alone, else the places of the backups alone. `free`: by a rule of the page for the disks, which spares nothing.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
   const jobs = (await read()).jobs.filter((j) => !j.draft);
-  const ids = jobs.map((j) => j.id), free = body.free === true, n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
-  const cards = body.where === "copies"
+  const ids = jobs.map((j) => j.id), free = body.free === true, listed = listedIn(body.listed), n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
+  const cards = onlyListed(body.where === "copies"
     ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store, false, free))))).filter((c) => c.files.length || c.reason)
-    : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat();
-  if (!apply) return { ...preview(actor(), cards, n), where: body.where === "copies" ? "copies" : "main", ...(free && { free }) };
+    : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat(), listed);
+  if (!apply) return { ...preview(actor(), cards, n), where: body.where === "copies" ? "copies" : "main", ...(free && { free }), ...(listed && { listed: true }) };
   const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed);
   if (free) targets.reverse(); // the oldest first
   if (!targets.length) throw new Error("삭제할 백업 파일 선택 필요");
@@ -525,14 +525,14 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
     if (stopped.has(card)) throw new Error("앞선 삭제 실패로 정리 중단");
     try {
       if (place?.startsWith(STORE)) {
-        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => verifyRemaining(card, await copied(job, store, true, free), n, row.name));
+        row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => verifyRemaining(card, narrow(await copied(job, store, true, free), listed), n, row.name));
         card.files = card.files.filter((f) => f.name !== row.name);
         row.state = "gone";
         return;
       }
       const before = async (job: Job) => {
         const now = (await inventory(job, true, free)).find((one) => one.config === card.config);
-        verifyRemaining(card, now ?? { ...card, files: [] }, n, row.name);
+        verifyRemaining(card, now ? narrow(now, listed) : { ...card, files: [] }, n, row.name);
       };
       let bytes: number;
       if (place) bytes = await dropAt(row.job, place, row.name, false, false, before);

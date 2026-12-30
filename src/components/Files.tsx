@@ -289,6 +289,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
     setPicked("");
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
+  // Every file that is in the list now, folded away or not: at each place that is looked at.
+  const listed = (stores ? visible.flatMap((row) => row.eggs) : results).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const looksLike = new Set(visible.flatMap(({ eggs }) => eggs.flatMap((egg) => egg.shapes))), seen = SHAPES.filter(([shape]) => looksLike.has(shape)); // what the colours mean, only of those that are there
   // Copying all files still uses the entire backup card, regardless of the active filters.
   const live = new Map(jobs.map((job) => [job.id, job]));
@@ -374,7 +376,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
         </section>
       </Fold>
       <Fold open={management} lazy>
-        <Retention key={JSON.stringify([list.map((p) => [p.id, p.name, p.online]), jobs.map((j) => [j.pc, j.id, j.name, j.draft])])} list={list} jobs={jobs} again={again} />
+        <Retention list={list} jobs={jobs} listed={management ? listed : []} loaded={loaded} again={again} />
       </Fold>
       <Fold open={tools} lazy>
         <div className={styles.controls} role="group" aria-label="보기">

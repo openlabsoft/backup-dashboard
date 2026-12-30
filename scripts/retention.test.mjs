@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import retention from "../dist/lib/retention.js";
 
-const { ruleOf, scope, preview, confirmPlan, verifyRemaining } = retention;
+const { listedIn, narrow, onlyListed, ruleOf, scope, preview, confirmPlan, verifyRemaining } = retention;
 const files = [2, 1, 4, 3].map((day) => ({ name: String(day), at: "2026-01-0" + day, last: day === 1 || day === 4, stamp: "v1" }));
 const cards = ["a", "b"].map((id) => ({ id, name: "same", config: "one", files }));
 
@@ -57,4 +57,20 @@ test("reject a rule for another scope, or for less than a year", () => {
   for (const body of [{ n: 0 }, { before: "x" }, { before: 5 }, { before: null }, { before: new Date().toISOString() }]) assert.throws(() => ruleOf({ ids: ["a"], ...body }, ["a"]));
   assert.throws(() => ruleOf({ ids: ["b"], before: "2000-01-01" }, ["a"]));
   assert.deepEqual(ruleOf({ ids: ["a"], n: 2 }, ["a"]), { n: 2 });
+});
+
+test("only what is listed on the page is counted and deleted", () => {
+  const listed = listedIn([{ job: "a", place: "first", names: ["3", "2", "1"] }]), its = onlyListed(cards, listed), p = preview("p", its, { n: 1 });
+  assert.deepEqual(its.map((c) => c.id), ["a"]);
+  assert.deepEqual(confirmPlan("p", its, { n: 1 }, p.token, true).map((t) => `${t.job} ${t.name}`), ["a 2", "a 1"]); // 4 is not listed and does not count
+  assert.throws(() => confirmPlan("p", onlyListed(cards, listedIn([{ job: "a", place: "first", names: ["3", "2"] }])), { n: 1 }, preview("p", its, { n: 1 }).token, true));
+  verifyRemaining(its[0], narrow(cards[0], listed), { n: 1 }, "2");
+});
+
+test("refuse what is listed but not there, and a list that is not one", () => {
+  for (const sent of [[{ job: "a", place: "first", names: ["9"] }], [{ job: "a", place: "other", names: ["1"] }], [{ job: "x", place: "first", names: ["1"] }]]) assert.throws(() => onlyListed(cards, listedIn(sent)));
+  for (const sent of [null, {}, "a", [null], [{ job: "a", place: "first" }], [{ job: "a", place: "first", names: [] }], [{ job: "a", place: "first", names: [1] }], [{ job: "a", place: "first", names: ["1"] }, { job: "a", place: "first", names: ["2"] }]]) assert.throws(() => listedIn(sent));
+  assert.deepEqual(onlyListed(cards, listedIn([])), []);
+  assert.equal(onlyListed([{ ...cards[0], files: [], reason: "offline" }], listedIn([{ job: "a", place: "first", names: ["1"] }])).length, 1);
+  assert.equal(onlyListed(cards, undefined), cards);
 });

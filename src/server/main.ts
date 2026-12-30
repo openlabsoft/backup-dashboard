@@ -56,6 +56,7 @@ async function main() {
     as(by, next);
   });
   app.use((req: Request, res: Response, next: NextFunction) => (isHere(req) ? void googleReturn(req, res, next) : next()));
+  app.useBodyParser("json", { limit: "4mb" }); // the names of thousands of files, see retention.ts
   app.useStaticAssets(path.join(process.cwd(), "dist", "web"));
   app.useGlobalFilters(new ErrorFilter());
   const port = Number(process.env.PORT);

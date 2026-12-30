@@ -6,17 +6,40 @@ import { goes, type Rule, yearsAgo } from "./keep";
 export type Inventory = { name: string; at: string; last: boolean; stamp: string; place?: string; bytes?: number | null };
 export type Card = { id: string; name: string; store?: string; config: string; files: Inventory[]; reason?: string };
 type Shown = Pick<Inventory, "at" | "name" | "place" | "bytes">;
-// where: said again, for a page that asks a version which does not know of it.
-export type Preview = { token: string; where?: string; free?: true; cards: { id: string; name: string; store?: string; reason?: string; keep: Shown[]; remove: Shown[] }[] };
+// where, listed: said again, for a page that asks a version which does not know of it.
+export type Preview = { token: string; where?: string; free?: true; listed?: true; cards: { id: string; name: string; store?: string; reason?: string; keep: Shown[]; remove: Shown[] }[] };
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sure = (value: unknown) => digest(JSON.stringify(value, (key, one) => (key === "bytes" ? undefined : one)));
-const changed = "백업이나 선택 범위가 변경됨. 다시 미리보기 필요";
+const changed = "백업이나 선택 범위가 변경됨. 다시 확인 필요";
 
 export function scope(n: unknown, ids: unknown, actual: string[]) {
   if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 1) throw new Error("1 이상의 정수 입력 필요");
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || id.startsWith("virtual-")) ||
     new Set(ids).size !== ids.length || digest(ids.toSorted()) !== digest(actual.toSorted())) throw new Error(changed);
   return n;
+}
+
+// Only the files that are listed on the page are looked at; the others stay and are not counted. By the card and the place, which is "first" for the only one of a card.
+export type Listed = { job: string; place: string; names: string[] };
+const keyOf = (job: string, place = "first") => JSON.stringify([job, place]);
+export function listedIn(sent: unknown): Map<string, Set<string>> | undefined {
+  if (sent === undefined) return;
+  if (!Array.isArray(sent)) throw new Error(changed);
+  const all = new Map<string, Set<string>>();
+  for (const one of sent as Listed[]) {
+    if (typeof one?.job !== "string" || typeof one.place !== "string" || !Array.isArray(one.names) || !one.names.length || one.names.some((name) => typeof name !== "string") || all.has(keyOf(one.job, one.place))) throw new Error(changed);
+    all.set(keyOf(one.job, one.place), new Set(one.names));
+  }
+  return all;
+}
+export const narrow = (card: Card, listed?: Map<string, Set<string>>): Card => (listed ? { ...card, files: card.files.filter((f) => listed.get(keyOf(card.id, f.place))?.has(f.name)) } : card);
+// All that is listed has to be there, or the page shows something that is not so any more. Cards of which nothing is listed are left out.
+export function onlyListed(cards: Card[], listed?: Map<string, Set<string>>): Card[] {
+  if (!listed) return cards;
+  const jobs = new Set([...listed.keys()].map((key) => (JSON.parse(key) as string[])[0])), found = cards.map((card) => narrow(card, listed)).filter((card) => card.files.length || (card.reason && jobs.has(card.id)));
+  const lost = new Set(found.filter((card) => card.reason).map((card) => card.id)), there = new Set(found.flatMap((card) => card.files.map((f) => `${keyOf(card.id, f.place)} ${f.name}`)));
+  for (const [key, names] of listed) if (!lost.has((JSON.parse(key) as string[])[0])) for (const name of names) if (!there.has(`${key} ${name}`)) throw new Error(changed);
+  return found;
 }
 
 // Which backups go, as it was chosen on the page for the disks.
