@@ -564,7 +564,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
   const jobs = (await read()).jobs.filter((j) => !j.draft);
   const ids = jobs.map((j) => j.id), free = body.free === true, listed = listedIn(body.listed), n = free ? ruleOf(body, ids) : scope(body.n, body.ids, ids);
   const spot = typeof body.spot === "string" ? body.spot : undefined;
-  if (where === "spot" ? !spot || !free || !body.before : body.spot !== undefined) throw new Error("디스크 확인 불가");
+  if (where === "spot" ? !spot || !free : body.spot !== undefined) throw new Error("디스크 확인 불가");
   const cards = onlyListed(where === "spot" ? await diskCards(jobs, spot!, body.listed as Listed[]) : where === "copies"
     ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store, false, free))))).filter((c) => c.files.length || c.reason)
     : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat(), listed);

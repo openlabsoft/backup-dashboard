@@ -107,8 +107,9 @@ export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   if (url === "/api/disks/retention/preview") {
     const { n, before, where, free, listed, spot } = body as { n: number; before?: string; where?: string; free?: boolean; listed?: Listed[]; spot?: string };
     if (whereOf(where) === "spot") {
-      if (!spot || !pc.disks.some((d) => d.id === spot) || !listed?.length || !before || !free) throw new Error("디스크 확인 불가");
-      return preview(pc, { before }, spot === COPIES, true, listed, spot);
+      if (!spot || !pc.disks.some((d) => d.id === spot) || !listed?.length || !free) throw new Error("디스크 확인 불가");
+      if (!before && (!Number.isSafeInteger(n) || n < 1)) throw new Error("1 이상의 정수 입력 필요");
+      return preview(pc, before ? { before } : { n }, spot === COPIES, true, listed, spot);
     }
     return preview(pc, before ? { before } : { n }, where === "copies", !!free, listed);
   }

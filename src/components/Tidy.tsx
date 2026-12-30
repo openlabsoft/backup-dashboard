@@ -65,7 +65,7 @@ const sumOf = (parts: Part[], jobs: JobView[]): Sum => {
 
 type Props = { disk?: Disk; list: PcView[]; jobs: JobView[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onTotal?: (total: number | undefined) => void; onDone: () => void };
 function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, onDone }: Props & { by: "years" | "count" }) {
-  const [value, setValue] = useState(disk ? "2" : "1");
+  const [value, setValue] = useState(disk && by === "years" ? "2" : "1");
   const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule; jobs: JobView[] } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
   const [said, setSaid] = useState("");
@@ -143,9 +143,8 @@ function Line({ by, disk, list, jobs, where, busy, onBusy, onProblem, onTotal, o
     onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(", "));
   };
   const years = by === "years", name = years ? "보관할 햇수" : "보관할 개수";
-  const sentence = years
-    ? (chosen === 1 ? tr("최근 1년 것만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 것만 남기고 모두 삭제"))
-    : (chosen === 1 ? tr("저장소별 최근 1개만 남기고 모두 삭제").replace("1", "{0}") : tr("저장소별 최근{0}개만 남기고 모두 삭제"));
+  const pattern = years ? "최근{0}년 것만 남기고 모두 삭제" : disk ? "최근{0}개만 남기고 모두 삭제" : "저장소별 최근{0}개만 남기고 모두 삭제";
+  const sentence = chosen === 1 ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
   return (
     <CleanupAction rule={years ? "years" : "store"} sentence={sentence} name={name} value={value}
       busy={busy} step={step} said={said} sum={asks?.sum} change={change} press={press} apply={apply} close={close} />
@@ -161,6 +160,7 @@ export function ManageDisk({ pc, jobs, disk, title, onDone, onClose }: {
     <Popup title={title} sign="disk" onClose={onClose}>
       <div className={`${styles.group} ${styles.manage}`}>
         <Line by="years" where="spot" {...actions} />
+        <Line by="count" where="spot" {...actions} />
         {problem && <p role="alert">{problem}</p>}
       </div>
     </Popup>
