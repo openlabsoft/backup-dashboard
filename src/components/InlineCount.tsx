@@ -4,10 +4,10 @@ import styles from "./InlineCount.module.css";
 
 type Props = {
   rule: "years" | "store" | "records"; value: string; name: string; disabled: boolean;
-  limit: number; error?: string; onChange: (value: string) => void;
+  sentence?: string; limit: number; error?: string; onChange: (value: string) => void;
 };
 
-export default function InlineCount({ rule, value, name, disabled, limit, error, onChange }: Props) {
+export default function InlineCount({ rule, value, name, disabled, limit, error, onChange, sentence: action }: Props) {
   const input = useRef<HTMLInputElement>(null), previous = useRef(value);
   const step = (delta: number) => {
     const n = Number(value) || Number(previous.current);
@@ -26,13 +26,14 @@ export default function InlineCount({ rule, value, name, disabled, limit, error,
   });
 
   const pattern = rule === "years" ? "최근{0}년 것만 남기기" : rule === "store" ? "저장소별 최근{0}개만 남기기" : "최근{0}개만 남기기";
-  const sentence = value === "1" ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern);
+  const sentence = action ?? (value === "1" ? tr(pattern.replace("{0}", " 1")).replace("1", "{0}") : tr(pattern));
+  const Wrapper = action ? "span" : "label";
   const [start, end] = sentence.split("{0}");
   return (
-    <label className={styles.sentence}>{start.trimEnd()}{" "}
+    <Wrapper className={styles.sentence}>{start.trimEnd()}{" "}
       <input ref={input} type="text" inputMode="numeric" autoComplete="off" aria-label={name} disabled={disabled}
         aria-invalid={error ? true : undefined} aria-describedby={error} value={value}
-        style={{ width: Math.max(value.length, 1) + "ch" }}
+        style={{ width: (action ? 3 : Math.max(value.length, 1)) + "ch" }}
         onFocus={(e) => {
           if (Number(value) > 0 && Number(value) <= limit) previous.current = value;
           e.currentTarget.select();
@@ -53,6 +54,6 @@ export default function InlineCount({ rule, value, name, disabled, limit, error,
           step(e.key === "ArrowUp" ? 1 : -1);
         }} />
       {language === "ko" ? "" : " "}{end.trimStart()}
-    </label>
+    </Wrapper>
   );
 }

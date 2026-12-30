@@ -1,11 +1,12 @@
 import { block, buttonState } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
-import { goes, type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
+import { type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
 import type { Preview } from "@/lib/retention";
 import type { JobView, PcView } from "@/lib/types";
-import { language } from "@/i18n";
+import { language, tr } from "@/i18n";
 import { ask } from "./ask";
+import Bubble from "./Bubble";
 import base from "./Backups.module.css";
 import { bytes } from "./format";
 import { at, may } from "./me";
@@ -18,7 +19,7 @@ import styles from "./Tidy.module.css";
 // What is counted here is only shown. The server looks at everything anew, first when it is asked, and before every single one that it deletes.
 type Part = { pc: PcView; ids: string[]; preview?: Preview; problem?: string };
 type Sum = { files: number; size: number | null; skipped: number };
-const NONE = "\u00a0", AGAIN = 4000, POLL = 700, ALL = 1_000_000; // ms until it is asked again while something is still being measured; ms between looks at how far it is; more than there can be
+const AGAIN = 4000, POLL = 700, ALL = 1_000_000; // ms until it is asked again while something is still being measured; ms between looks at how far it is; more than there can be
 const n = (many: number) => many.toLocaleString(language);
 const ruleOf = (by: "years" | "count", value: number): Rule => (by === "years" ? { before: yearsAgo(value) } : { n: value });
 
@@ -37,9 +38,9 @@ async function look(list: PcView[], jobs: JobView[], rule: Rule, where: Where): 
 
 const problems = (parts: Part[]) => [...new Set(parts.flatMap(({ pc, problem }) => (problem ? [parts.length > 1 ? (pc.name || "이 PC") + ": " + problem : problem] : [])))];
 
-const sumOf = (parts: Part[], jobs: JobView[], rule?: Rule): Sum => {
+const sumOf = (parts: Part[], jobs: JobView[]): Sum => {
   const cards = parts.flatMap(({ pc, preview }) => (preview?.cards ?? []).map((card) => ({ card, pc })));
-  const files = cards.flatMap(({ card }) => (rule && !card.reason ? [...card.keep, ...card.remove].filter((f, i) => goes(f.at, i, rule)) : card.remove));
+  const files = cards.flatMap(({ card }) => card.remove);
   return {
     files: files.length,
     size: files.some((f) => typeof f.bytes !== "number") ? null : files.reduce((sum, f) => sum + f.bytes!, 0),
@@ -47,16 +48,31 @@ const sumOf = (parts: Part[], jobs: JobView[], rule?: Rule): Sum => {
   };
 };
 
-type Props = { list: PcView[]; jobs: JobView[]; parts?: Part[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onDone: () => void };
-function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }: Props & { by: "years" | "count" }) {
+type Props = { list: PcView[]; jobs: JobView[]; where: Where; busy: boolean; onBusy: (busy: boolean) => void; onProblem: (text: string) => void; onDone: () => void };
+function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props & { by: "years" | "count" }) {
   const [value, setValue] = useState("1");
-  const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule } | null>(null); // what goes, once it was asked for
+  const [asks, setAsks] = useState<{ parts: Part[]; sum: Sum; rule: Rule; jobs: JobView[] } | null>(null); // what goes, once it was asked for
   const [step, setStep] = useState<"" | "looks" | "goes">("");
   const [said, setSaid] = useState("");
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
   const chosen = Math.max(1, Number(value) || 1), lacks = !may("delete");
-  const now = asks?.sum ?? (parts?.some((part) => part.preview) && sumOf(parts, jobs, ruleOf(by, chosen)));
+  const frame = useRef<HTMLDivElement>(null);
+  const close = () => { if (step !== "goes") setAsks(null); };
+  // Sizes may arrive after the preview. Never replace the plan being confirmed.
+  useEffect(() => {
+    if (!asks || asks.sum.size !== null || step) return;
+    let stopped = false;
+    const update = async () => {
+      const fresh = await look(asks.parts.map(({ pc }) => pc), asks.jobs, asks.rule, where);
+      if (stopped || fresh.some((p, i) => p.preview?.token !== asks.parts[i].preview?.token)) return;
+      const sum = sumOf(fresh, asks.jobs);
+      if (sum.size !== null) setAsks({ ...asks, sum });
+      else timer = setTimeout(update, AGAIN);
+    };
+    let timer = setTimeout(update, AGAIN);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [asks, step, where]);
   const skipped = (sum: Sum) => (sum.skipped ? [`백업 카드 ${n(sum.skipped)}개 확인 불가`] : []);
   const change = (next: string) => { setAsks(null); setSaid(""); onProblem(""); setValue(next); };
 
@@ -70,7 +86,7 @@ function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }:
     if (left.current) return;
     const sum = sumOf(its, jobs);
     onProblem([...problems(its), ...skipped(sum)].join(", "));
-    if (sum.files) setAsks({ parts: its, sum, rule }); else if (its.some((part) => part.preview)) setSaid("지울 파일 없음");
+    if (sum.files) setAsks({ parts: its, sum, rule, jobs }); else if (its.some((part) => part.preview)) setSaid("지울 파일 없음");
     setStep("");
   };
   const apply = async () => {
@@ -107,38 +123,47 @@ function Line({ by, list, jobs, parts, where, busy, onBusy, onProblem, onDone }:
     setSaid([`${n(gone)}개 삭제 완료`, failed && `${n(failed)}개 실패`].filter(Boolean).join("\u2002"));
     onProblem([...why, ...problems(its), ...skipped(sumOf(its, jobs))].join(", "));
   };
-  const name = by === "years" ? "보관할 햇수" : "보관할 개수", off = busy;
+  const years = by === "years", name = years ? "보관할 햇수" : "보관할 개수";
+  const sentence = years
+    ? (chosen === 1 ? tr("최근 1년 것만 남기고 모두 삭제").replace("1", "{0}") : tr("최근{0}년 것만 남기고 모두 삭제"))
+    : (chosen === 1 ? tr("저장소별 최근 1개만 남기고 모두 삭제").replace("1", "{0}") : tr("저장소별 최근{0}개만 남기고 모두 삭제"));
+  const title = sentence.replace(language === "ko" ? / *\{0\}/ : "{0}", (language === "ko" ? " " : "") + chosen);
   return (
-    <div>
-      <p className={styles.what}><InlineCount rule={by === "years" ? "years" : "store"} value={value} name={name} limit={999} disabled={off || !!step} onChange={change} /></p>
-      <p className={styles.sum} role="status">{said ? <b>{said}</b> : now ? <><b>{`${n(now.files)}개`}</b><span>{now.size !== null ? bytes(now.size) : NONE}</span></> : NONE}</p>
-      <div className={styles.acts}>{asks ? <>
-        <button type="button" {...buttonState(step === "goes" && "삭제 중", "busy")} onClick={() => setAsks(null)}>취소</button>
-        <button type="button" className={base.primary} {...block(step === "goes" ? "삭제 중" : busy ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
-      </> : <button type="button" className={styles.drop} {...block(off || !!step ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void press()}>삭제</button>}</div>
+    <div className={styles.line} ref={frame}>
+      <div className={styles.action}>
+        <InlineCount rule={years ? "years" : "store"} sentence={sentence} value={value} name={name} limit={999} disabled={busy || !!step} onChange={change} />
+        <button type="button" aria-label={title} aria-haspopup="dialog" aria-expanded={!!asks}
+          {...block(busy || step ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void press()} />
+      </div>
+      <span role="status">{said}</span>
+      {asks && <Bubble frame={frame} confirm={title} onClose={close}>
+        <div className={styles.confirm}>
+          <p role="status"><b>{`${n(asks.sum.files)}개`}</b>{asks.sum.size === null ? tr("확인 중") : bytes(asks.sum.size)}</p>
+          <div className={styles.acts}>
+            <button type="button" {...buttonState(step === "goes" && "삭제 중", "busy")} onClick={close}>취소</button>
+            <button type="button" className={base.primary} {...block(step === "goes" ? "삭제 중" : busy ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void apply()}><Steady of={["확인", "삭제 중"]} now={step === "goes" ? "삭제 중" : "확인"} /></button>
+          </div>
+        </div>
+      </Bubble>}
     </div>
   );
 }
 
 type Selection = { list: PcView[]; jobs: JobView[]; again: () => void };
-function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "parts" | "onProblem"> & { turn: number }) {
+function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "onProblem"> & { turn: number }) {
   const [problem, setProblem] = useState("");
   const [parts, setParts] = useState<Part[]>();
   const now = useRef({ list, jobs });
   useEffect(() => { now.current = { list, jobs }; });
   const key = JSON.stringify([where, list.map((p) => [p.id, p.online]), jobs.map((j) => [j.pc, j.id, j.draft, j.log[0]?.at, j.count, j.stores?.map((s) => s.id)])]);
   useEffect(() => {
-    let left = false, timer: ReturnType<typeof setTimeout> | undefined;
-    const go = async () => {
-      const its = await look(now.current.list, now.current.jobs, { n: ALL }, where);
-      if (left) return;
-      setParts(its);
-      if (its.some((part) => part.preview?.cards.some((card) => card.keep.some((f) => f.bytes === null)))) timer = setTimeout(go, AGAIN);
-    };
-    void go();
-    return () => { left = true; clearTimeout(timer); };
+    let left = false;
+    void look(now.current.list, now.current.jobs, { n: ALL }, where).then((its) => {
+      if (!left) setParts(its);
+    });
+    return () => { left = true; };
   }, [key, where, turn]);
-  const its = { list, jobs, parts, where, busy, onBusy, onProblem: setProblem, onDone };
+  const its = { list, jobs, where, busy, onBusy, onProblem: setProblem, onDone };
   const name = where === "copies" ? "복사 저장소" : "백업 저장소";
   const issues = problem || problems(parts ?? []).join(", ");
   return (
