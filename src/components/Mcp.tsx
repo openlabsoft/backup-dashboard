@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
+import Fold from "./Fold";
 import { time } from "./format";
 import { may } from "./me";
 import Steady from "./Steady";
@@ -14,6 +15,13 @@ const TOOLS = {
   Claude: { name: "클로드", paste: "클로드 코드 앱 채팅창에 붙여 넣기" },
   Codex: { name: "코덱스", paste: "코덱스 앱 채팅창에 붙여 넣기" },
 };
+
+// What was copied. When there is none any more it closes with the last one still in it.
+function Result({ text, open }: { text?: string; open: boolean }) {
+  const [last, setLast] = useState(text);
+  if (text && text !== last) setLast(text);
+  return <Fold open={open && !!text} lazy><div className={own.result}><pre data-keep dir="ltr">{text ?? last}</pre></div></Fold>;
+}
 
 // Connects Claude or Codex: one button that makes a key and copies all that is to be pasted there.
 export default function Mcp() {
@@ -64,17 +72,18 @@ export default function Mcp() {
         <div className={own.tools} role="group" aria-label="연결할 곳">
           {(Object.keys(TOOLS) as Tool[]).map((one) => <button key={one} type="button" aria-pressed={one === tool} onClick={() => { setTool(one); setCopied(undefined); setSaid(""); }}>{TOOLS[one].name}</button>)}
         </div>
-        <div className={own.way}>
-          <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={(e) => void give(e.currentTarget)}>
-            <Steady of={["MCP 연결 명령어 복사", "복사됨"]} now={copied === tool ? "복사됨" : "MCP 연결 명령어 복사"} />
-          </button>
-        </div>
-        {made[tool] && (
-          <div key={tool} className={own.result}>
-            <pre data-keep dir="ltr">{made[tool].text}</pre>
-            <div className={own.hint}><span>{TOOLS[tool].paste}</span> <span>(<span>웹은 안 됨</span>)</span></div>
+        <div>
+          <div className={own.way}>
+            <button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={(e) => void give(e.currentTarget)}>
+              <Steady of={["MCP 연결 명령어 복사", "복사됨"]} now={copied === tool ? "복사됨" : "MCP 연결 명령어 복사"} />
+            </button>
+            {/* Its place is kept from the start, for the longer of the two. */}
+            <div className={own.hint}>
+              {(Object.keys(TOOLS) as Tool[]).map((one) => <div key={one} data-on={(one === tool && !!made[one]) || undefined}><span>{TOOLS[one].paste}</span> <span>(<span>웹은 안 됨</span>)</span></div>)}
+            </div>
           </div>
-        )}
+          {(Object.keys(TOOLS) as Tool[]).map((one) => <Result key={one} text={made[one]?.text} open={one === tool} />)}
+        </div>
         {said && <p className={styles.failed} role="status">{said}</p>}
       </div>
       {keys.length > 0 && (
