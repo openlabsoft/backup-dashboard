@@ -8,7 +8,6 @@ import { language } from "@/i18n";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
 import { bytes } from "./format";
-import { Sign } from "./Icon";
 import { at, may } from "./me";
 import InlineCount from "./InlineCount";
 import { idsOf } from "./Retention";
@@ -140,11 +139,11 @@ function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "p
     return () => { left = true; clearTimeout(timer); };
   }, [key, where, turn]);
   const its = { list, jobs, parts, where, busy, onBusy, onProblem: setProblem, onDone };
-  const copies = where === "copies";
+  const name = where === "copies" ? "복사 저장소" : "백업 저장소";
   const issues = problem || problems(parts ?? []).join(" · ");
   return (
-    <section className={styles.group} aria-label={copies ? "복사 저장소" : "백업 저장소"}>
-      <h3><Sign of={copies ? "copy" : "disk"} />{copies ? "복사 저장소" : "백업 저장소"}</h3>
+    <section className={styles.group} aria-label={name}>
+      <span className={styles.storeName}>{name}</span>
       <Line by="years" {...its} />
       <Line by="count" {...its} />
       {issues && <p role="alert">{issues}</p>}
