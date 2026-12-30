@@ -306,8 +306,8 @@ export default function Eggs({ job }: { job: JobView }) {
           <Shell of={ones[i] ? shapesOf(ones[i], at) : undefined} />
           <Marks places={at ? places.filter(({ id }) => id === at) : [...having(ones[i]), ...extra]} />
           {ones[i]?.size !== undefined && <text className={styles.size} x="-1" y="10">{brief(ones[i].size)}</text>}
+          <circle className={styles.dot} cx="13" cy="14" r={4 + String(i + 1).length * 1.5} /><text className={styles.number} x="13" y="17">{i + 1}</text>
         </g>
-        <circle className={styles.dot} cx="13" cy="14" r={4 + String(i + 1).length * 1.5} /><text className={styles.number} x="13" y="17">{i + 1}</text>
         {i === 0 && fresh && <g key={`new ${ones[0].at}`} className={styles.fresh}><rect x="-15" y="-21" width="22" height="10" rx="5" /><text x="-4" y="-13.4">NEW</text></g>}
         <path key={`flash ${ones[i]?.at}`} className={styles.flash} style={{ "--i": Math.min(i, 12) } as CSSProperties} d="M0-24V-31M12-19 17-24M17-6H24M-12-19-17-24M-17-6H-24" />
         <path className={styles.spark} style={{ "--i": Math.min(i, 12) } as CSSProperties} d="M11-19l1.3 3.2 3.2 1.3-3.2 1.3L11-10l-1.3-3.2-3.2-1.3 3.2-1.3z" />
