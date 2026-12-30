@@ -474,7 +474,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         <Retention list={list} jobs={jobs} listed={management ? listed : []} loaded={loaded} again={again} />
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
-      {view !== "stores" && loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
+      {view !== "stores" && loaded && looks && !results.length && <p className={base.empty} role="status">검색 결과 없음</p>}
       {view === "stores" ? <div className={styles.stack}>
         {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} (조회 불가)</p>)}
         {storeGroup(false)}
