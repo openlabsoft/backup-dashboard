@@ -34,7 +34,8 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .all .pc:hover { border-color: var(--field); }
 /* Which PCs, and which of their backup cards: one box, a line for each. */
 .pane { display: grid; margin-bottom: var(--apart); padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
-.pick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.pick { container: pc-panel / inline-size; grid-template-columns: minmax(0, 1fr); }
+.controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 /* Reserve only the compact PC controls before wrapping the view buttons. */
 .toolbar { container: picker / inline-size; display: flex; flex: 1 1 244px; min-width: 0; align-items: flex-start; gap: 8px; min-height: 38px; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }
@@ -42,20 +43,20 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 .pick .one:has(:checked) { border-color: var(--accent); }
 .boss > span { display: inline-flex; align-items: center; gap: 6px; }
 /* More of them than fit in one line. */
-.list { flex: 1; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.list { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--wash) 14%, var(--panel)); }
+.toolbar .list { flex: 1; }
+.list:has(> .rows) { margin-top: 8px; }
 .rows { max-height: 232px; overflow-y: auto; }
 .pick .list :is(label, .one) { display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; max-width: none; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 0; background: none; }
 .pick .list .one > :last-child { grid-column: 2 / -1; }
 .pick .rows .one + .one { border-top: 1px solid var(--line); }
 .pick .list label:hover { background: color-mix(in srgb, var(--wash) 9%, transparent); }
-.every { position: relative; z-index: 1; display: flex; align-items: center; background: color-mix(in srgb, var(--wash) 14%, var(--panel)); color: var(--accent-strong); }
-.every:has([aria-expanded="true"]) { box-shadow: inset 0 -1px var(--line); }
+.every { position: relative; z-index: 1; display: flex; align-items: center; color: var(--accent-strong); }
 .pick .list .every label { min-height: 36px; max-width: 55%; }
 .pick .every button { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; min-height: 36px; padding: 0 6px; border-radius: 0; background: none; color: inherit; font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pick .every button:hover:enabled { background: none; }
 .pick .every button:focus { outline: none; }
 .every:has(button:focus-visible:not([data-pointer])) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: inherit; }
-.every:has(button:focus-visible:not([data-pointer])[aria-expanded="true"]) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .every button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pick select { width: clamp(90px, 100cqi - 330px, 190px); min-width: 0; height: 38px; text-overflow: ellipsis; padding: 0 13px; padding-inline-end: 38px; border-radius: 10px; font: inherit; max-width: 100%; min-height: 38px; font-weight: 700; }
 .count { display: none; }
@@ -71,6 +72,8 @@ html:is(:lang(en), :lang(de)) .top .views button { font-size: 0.84375rem; paddin
 @container picker (width < 390px) {
   .every button > span:first-child { display: none; }
   .count { display: inline; }
+}
+@container pc-panel (width < 390px) {
   .pick .rows .one { padding-inline: 5px; gap: 4px; }
   .pick .rest { flex-wrap: wrap; gap: 2px 5px; font-size: 0.8125rem; }
 }
