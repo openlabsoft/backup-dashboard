@@ -28,6 +28,7 @@ import Icon, { Sign } from "./Icon";
 import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
 import { at as via, may, opens, systemOf } from "./me";
+import { Near, Tiles } from "./near";
 import Retention from "./Retention";
 import Store from "./Store";
 import { TIME } from "./slide";
@@ -35,6 +36,8 @@ import { TIME } from "./slide";
 const NONE = "\u00a0";
 const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["stores", "저장소별 보기", "folder"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
 type View = (typeof VIEWS)[number][0];
+const LOOKS = [["brief", "간략히 보기", "egg"], ["full", "자세히 보기", "report"]] as const, LOOK = "backup-files-look"; // how the files are shown in their view
+const readLook = () => { try { return localStorage.getItem(LOOK) === "brief" ? "brief" : "full"; } catch { return "full"; } };
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
@@ -79,13 +82,13 @@ const liesOf = ({ spots, job }: Egg): Lies[] => spots.map((s) => ({ id: s.id, ti
 const whyFixed = (egg: Egg, job: JobView) => holds(egg, job) || (!may("delete") ? "권한 없음" : egg.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
 
 // One detailed card per file in the file view.
-function Stage({ egg, live, pc, onCarry, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; onCarry: (egg: Egg, way: Way) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg: Egg; open: boolean; onTurn: (id: string) => void; live?: JobView; pc?: string; onCarry: (egg: Egg, way: Way) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
   const [popup, setPopup] = useState(false);
-  const { spots, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
+  const { spots, main } = egg, size = sizeOf(egg), job = live ?? egg.job, kept = spots.filter((s) => !s.copy), { sync } = egg;
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
-  const open = async (s: Spot) => {
+  const show = async (s: Spot) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
     if (!canOpen(s)) return setSaid((await copy(whole(s, job))) ? paste(job) : "주소를 복사하지 못함");
     setSaid((await check({ value: whole(s, job), use: s.file.name.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
@@ -115,20 +118,26 @@ function Stage({ egg, live, pc, onCarry, onDrill, onGone }: { egg: Egg; live?: J
   const facts: [string, React.ReactNode, string?][] = [
     ["파일 이름", calledIn(egg.name, liesOf(egg)), calledIn(egg.name, liesOf(egg))],
     ["백업 날짜", egg.at && time(egg.at)],
-    ["용량", egg.size === null || egg.size === undefined ? "" : bytes(egg.size)],
+    ["용량", size === undefined ? "" : bytes(size)],
     ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
-    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} · ${web(s) || canOpen(s) ? "열기" : "주소 복사"}`} onClick={() => void open(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
+    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} · ${web(s) || canOpen(s) ? "열기" : "주소 복사"}`} onClick={() => void show(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
     ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
   return (
-    <section className={styles.stage} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(" · ")}>
+    <section className={styles.stage} data-open={open || undefined} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(" · ")}>
+      <header>
+        <div className={styles.mini} data-lies={open ? undefined : egg.id} aria-hidden="true"><OneEgg egg={egg} wide={38} big /></div>
+        <div className={styles.title}><Who job={job} />{pc && <small>{pc}</small>}{open && <strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong>}</div>
+        {!open && <><b title={egg.name}>{calledIn(egg.name, liesOf(egg))}</b><span>{egg.at ? time(egg.at) : NONE}</span><span>{size === undefined ? NONE : bytes(size)}</span></>}
+        <Arrow open={open} name={egg.name} onTurn={() => onTurn(egg.id)} />
+      </header>
+      <Fold open={open} lazy><div className={styles.body}>
       <div className={styles.hero} data-lies={egg.id}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
       <div className={styles.about}>
-        <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
         <dl>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
       <div className={styles.acts}>
-        <button type="button" className={base.primary} disabled={!!not.open} title={not.open} onClick={() => first && void open(first)}><Sign of="folder" />저장된 곳 열기</button>
+        <button type="button" className={base.primary} disabled={!!not.open} title={not.open} onClick={() => first && void show(first)}><Sign of="folder" />저장된 곳 열기</button>
         <button type="button" disabled={!!not.copy} title={not.copy || undefined} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
         <button type="button" disabled={!!not.move} title={not.move || undefined} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
         <button type="button" disabled={!!not.fetch} title={not.fetch} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
@@ -136,6 +145,7 @@ function Stage({ egg, live, pc, onCarry, onDrill, onGone }: { egg: Egg; live?: J
         <button type="button" disabled={!!not.drop} title={not.drop} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
         <p role="status">{said || not.drop || NONE}</p>
       </div>
+      </div></Fold>
       {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} · 복사본` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
     </section>
   );
@@ -182,6 +192,26 @@ const Row = memo(function Row({ rowId, shelf: { job, eggs: all }, eggs, line, pc
     </li>
   );
 });
+
+// Only the eggs, next to each other, as many as fit in a line.
+function Eggs({ eggs, counts, picked, onPick, onGone, onCarry }: { eggs: Egg[]; counts: Map<string, number>; picked: string; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
+  const frame = useRef<HTMLElement>(null);
+  return (
+    <div className={styles.eggs}>
+      <Tiles count={eggs.length} wide={92} high={116}>{(from, to) => {
+        const its = eggs.slice(from, to), selected = its.find((egg) => egg.id === picked);
+        return <>
+          {its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={52} picked={egg === selected} onPick={() => onPick(egg)} /><figcaption><b title={nameOf(egg.job)}>{nameOf(egg.job)}</b>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}
+          {selected && <div className={shell.eggs} style={{ display: "contents" }}>
+            <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
+              <TimelineDetails stored={false} egg={selected} count={counts.get(selected.job.id) ?? 0} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
+            </Bubble>
+          </div>}
+        </>;
+      }}</Tiles>
+    </div>
+  );
+}
 
 // How many eggs stand next to each other: as many as fit, twelve at most.
 function useLine() {
@@ -245,6 +275,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   }, [filtering]);
   const { frame, line: regularLine, storeLine } = useLine();
   const [folded, setFolded] = useState<string[]>([]), [isOpen, setOpen] = useFolds();
+  const [look, setLook] = useState<(typeof LOOKS)[number][0]>(readLook), [closed, setClosed] = useState({ all: false, but: new Set<string>() }); // the detailed files that are folded: all or none, except some
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
@@ -271,6 +302,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
   const carry = useCallback((egg: Egg, way: Way) => { setPicked(""); setCarried({ egg, way }); }, []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
+  const turnFile = useCallback((id: string) => setClosed(({ all, but }) => { const next = new Set(but); if (!next.delete(id)) next.add(id); return { all, but: next }; }), []);
   const depots = useContext(Depots);
   const stores = useMemo(() => byStore(rows, (spot, job) => !place || placeOf(job, spot) === place), [rows, place]);
   const registered = list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => {
@@ -286,15 +318,20 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
   const foldAll = (close: boolean) => {
     fold(boxes, !close);
+    if (view === "files") setClosed({ all: close, but: new Set() });
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
   const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const live = new Map(jobs.map((job) => [job.id, job]));
-  const detail = (one: Egg) => (
-    <Stage key={one.id} egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} onCarry={carry}
-      onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
-  );
+  const detail = (one: Egg) => {
+    const open = closed.all === closed.but.has(one.id);
+    return <Near key={one.id} like={open ? "file" : "folded file"} first={open ? 256 : 62}>
+      <Stage egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} open={open} onTurn={turnFile} onCarry={carry}
+        onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
+    </Near>;
+  };
+  const sorted = view === "files" ? results.toSorted((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : (a.at ?? "") > (b.at ?? "") ? -1 : 0)) : [];
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   const timeline = (group: TimelineRow[], pc?: string, line = regularLine) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
@@ -367,8 +404,9 @@ export default function Files({ management, tools, summary, filtering, filterPan
       <Fold open={tools} lazy>
         <div className={styles.controls} role="group" aria-label="보기">
           <b>보기</b>
-          <button type="button" onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
-          <button type="button" onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
+          {view === "files" && LOOKS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => { setPicked(""); setLook(id); try { localStorage.setItem(LOOK, id); } catch { /* until the page closes */ } }}><Sign of={sign} />{title}</button>)}
+          <button type="button" className={styles.folds} data-off={(view === "files" && look === "brief") || undefined} onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
+          <button type="button" className={styles.folds} data-off={(view === "files" && look === "brief") || undefined} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
         </div>
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
@@ -378,7 +416,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>
-        {view === "files" ? <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
+        {view === "files" ? look === "full" ? <div className={styles.stack}>{sorted.map(detail)}</div>
+          : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} counts={new Map(shelves.map(({ job, eggs }) => [job.id, eggs.length]))} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
           : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
             return group && <section className={styles.group} key={pc.id}>
