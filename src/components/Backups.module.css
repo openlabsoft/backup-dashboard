@@ -422,8 +422,10 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .tabs button { padding: 6px 13px; border-radius: 9px; background: transparent; color: var(--soft); }
 .main .tabs button:hover:enabled { background: var(--tint); }
 .main .tabs button[aria-pressed="true"], .main .tabs button[aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.part { height: min(680px, calc(100dvh - 190px)); margin-right: -20px; padding-right: 5px; overflow-y: auto; scrollbar-gutter: stable; }
-.part > div { display: grid; gap: 14px; }
+.part { height: min(680px, calc(100dvh - 190px)); margin: 0 -14px -14px; padding: var(--apart) 14px 20px; overflow-y: auto; scrollbar-gutter: stable; }
+.part > div { display: grid; }
+.part > div, .form > .stack:has(> .group) { gap: var(--apart); }
+:is(.part > div, .form > .stack) > .group { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--solid); box-shadow: var(--rise); }
 .part > div[hidden] { display: none; }
 .form form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .form label { display: grid; gap: 5px; font-weight: 600; }
@@ -641,7 +643,8 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .guide { text-align: end; }
 .form form [data-storage] .connect { justify-content: flex-start; }
 .guide a:hover { background: color-mix(in srgb, var(--wash) 24%, var(--panel)); }
-.sweep { align-items: center; justify-content: flex-end; margin: 10px 0; font-size: 0.88rem; }
+.sweep { align-items: center; justify-content: flex-end; margin: 0; font-size: 0.88rem; }
+.sweep [role="alert"] { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
 .mistakes { display: grid; gap: 6px; padding-inline-start: 1.3em; color: var(--failed); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .needs { color: var(--soft); font-weight: 500; }
 .along { display: grid; gap: 8px; }

@@ -6,14 +6,30 @@ import Icon from "./Icon";
 import { nameOf, TYPE_NAME } from "./kinds";
 import Popup from "./Popup";
 import Steady from "./Steady";
-
-const ALL = "all"; // asked about the whole trash instead of one
+import Fold from "./Fold";
+import { block } from "./explain";
 
 // The backups that were removed last. Each can come back as it was.
 export default function Trash({ trash, pcOf, onRestore, onErase, onEmpty }: { trash: TrashView[]; pcOf: (one: TrashView) => string; onRestore: (id: string) => Promise<string>; onErase: (id: string) => Promise<string>; onEmpty: () => Promise<string> }) {
   const [open, setOpen] = useState(false);
   const [sure, setSure] = useState(""); // asked once more before it is gone for good
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Keep the last rows in place while the PCs reply and while the list folds away.
+  const [rows, setRows] = useState(trash);
+  if (!busy && rows !== trash && (trash.length || !open)) setRows(trash);
+  async function empty() {
+    setSure("");
+    setError("");
+    setBusy(true);
+    try {
+      setError(await onEmpty());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const close = () => { setOpen(false); setSure(""); setError(""); };
   return (
     <>
@@ -23,17 +39,13 @@ export default function Trash({ trash, pcOf, onRestore, onErase, onEmpty }: { tr
       </button>
       {open && (
         <Popup title="휴지통" sign="remove" onClose={close}>
-            {error && <p className={styles.alert} role="alert">{error}</p>}
-            {!trash.length && <p className={styles.nothing}>비어 있음</p>}
-            {trash.length > 0 && (
-              <div className={`${styles.actions} ${styles.sweep}`}>
-                {sure === ALL
-                  ? <><b>{trash.length}개 모두 완전히 삭제</b><button type="button" className={styles.danger} onClick={async () => { setSure(""); setError(await onEmpty()); }}>예</button><button type="button" onClick={() => setSure("")}>취소</button></>
-                  : <button type="button" onClick={() => setSure(ALL)}>휴지통 비우기</button>}
-              </div>
-            )}
+          <div className={`${styles.actions} ${styles.sweep}`}>
+            {error && <p className={styles.failed} role="alert">{error}</p>}
+            <button type="button" {...block(busy ? "진행 중" : !trash.length && "비어 있음", busy)} onClick={empty}>휴지통 비우기</button>
+          </div>
+          <Fold open={busy || trash.length > 0} lazy>
             <ul className={styles.trash}>
-              {trash.map((one) => (
+              {rows.map((one) => (
                 <li key={one.id}>
                   <span className={styles.icon}><Icon type={one.type} /></span>
                   <div className={styles.name}><b>{nameOf(one)}</b><p className={styles.soft}>{TYPE_NAME[one.type]} · {pcOf(one)} · {time(one.at)}에 삭제</p></div>
@@ -43,6 +55,7 @@ export default function Trash({ trash, pcOf, onRestore, onErase, onEmpty }: { tr
                 </li>
               ))}
             </ul>
+          </Fold>
         </Popup>
       )}
     </>

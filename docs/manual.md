@@ -178,6 +178,7 @@
 - Backup and restore drill records disappear only from History. Counts on other screens stay the same.
 - **Changed settings in the history:** value before, value after, and who changed it. For passwords and keys only that they were changed
 - **History retention:** Unlimited by default. Setting a period of 1–100 years clears expired records when saved and once a day thereafter. Permanently deleting a backup from the trash removes its backup records.
+- **Empty the trash** immediately deletes all cards in the trash and their backup records without confirmation. Deleting one card still requires confirmation. Saved backup files remain in place.
 - **History of other PCs:** shown on the managing PC. Both PCs need a version with this function
 - **Themes:** 14, in **Dashboard settings > Theme**
 
