@@ -159,6 +159,7 @@
 | Request | Example |
 |---|---|
 | New backup | "Back up D:\Work to E:\Backup every day." |
+| Server on another computer | "Back up the PostgreSQL container on root@192.168.0.10 to E:\Backup. The SSH key is D:\Keys\id_ed25519." Databases, Jenkins, TeamCity, Docker |
 | Change of settings | "Keep ten backups of my documents instead of three." |
 | Status | "Did all backups go well yesterday?" |
 | Schedule | "Which backups run next, and when?" |

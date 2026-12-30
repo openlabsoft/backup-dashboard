@@ -187,6 +187,13 @@ export async function containers(form: Record<string, unknown>) {
     .sort((a, b) => Number(b.best) - Number(a.best) || a.text.localeCompare(b.text));
 }
 
+// The same on another computer: only containers can be listed there.
+export async function findThere(type: JobType, where: { host: string; port?: number; keyFile?: string }): Promise<Found[]> {
+  if (!isHeld(type) || type === "sqlite") throw new Error("이 종류는 SSH로 찾을 수 없음");
+  const all = await containers({ ...where, via: "ssh", type });
+  return all.filter((c) => type === "docker" || c.best).map((c) => ({ title: `${c.text} (${c.note})`, values: { via: "ssh", container: c.value } }));
+}
+
 async function held(type: Held): Promise<Found[]> {
   const found: Found[] = [];
   if (type !== "sqlite" && type !== "docker") for (const s of await services(WANTED[type]!)) {

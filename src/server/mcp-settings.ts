@@ -1,10 +1,10 @@
 import * as z from "zod";
 import { HIGHEST, MOST } from "../lib/limits";
-import { findServers } from "../lib/find";
+import { containers, findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
 import { testAddress } from "../lib/perforce";
-import { FIRST_EXTRAS, type Held, HELD, isAway, isBuilder, isHeld } from "../lib/held";
+import { FIRST_EXTRAS, type Held, HELD, isAway, isBuilder, isHeld, viaOf } from "../lib/held";
 import { testHeld } from "../lib/test-held";
 import { free, starts } from "../lib/filename";
 import { drivesOf, placesOf } from "../lib/places";
@@ -15,10 +15,16 @@ import type { Found, Job, JobType, PathUse } from "../lib/types";
 import { JobsController } from "./jobs.controller";
 
 // Settings over MCP: what somebody asks for in words becomes the same form that the page sends, and is checked in the same way.
-// Secrets never come this way. A cloud is taken over from a backup that is connected already. Programs and services are only those found on this PC.
+// Secrets never come this way. A cloud is taken over from a backup that is connected already. Programs and services are only those found on this PC. On another computer, reached over SSH, it is a container that is there, or what was installed there under its usual name.
 const jobs = new JobsController();
 
 export const KINDS = ["folder", "perforce", "gitea", "svn", ...(Object.keys(HELD) as Held[])] as const;
+const SSH = {
+  ssh: z.string().max(200).optional().describe("Databases (not sqlite), jenkins, teamcity and docker only, when it is on another computer: account@server, as the person gave it. Never guess it. Signing in works with a key only. Empty: on this PC again"),
+  sshPort: z.number().int().min(1).max(MOST.port).optional().describe("With ssh, when it is not 22"),
+  sshKeyFile: z.string().optional().describe("With ssh: full path on this PC of the key file, never what is in it. Leave it out for the usual key of the account that the dashboard runs as"),
+};
+export const WHERE = z.object(SSH);
 export const SETTINGS = z.object({
   name: z.string().max(80).optional(),
   fileName: z.string().max(60).optional().describe("What the backup files are called; the date is put behind it. No two backups may share one. Leave it out for a name of its own such as perforce, perforce-02 or the name of the folder"),
@@ -38,7 +44,9 @@ export const SETTINGS = z.object({
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
   alsoFolders: z.array(z.string()).optional().describe("gitea with copy or zip only: full paths of all folders outside of its own that it uses, such as the repositories. test_backup names one that is missing"),
   updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
-  container: z.string().max(128).optional().describe("Databases, jenkins, teamcity and docker only: the name of the container, one of those that find_servers told of"),
+  container: z.string().max(128).optional().describe("Databases, jenkins, teamcity and docker only: the name of the container, one of those that find_servers told of. With ssh: one that is there; leave it out when it was installed there without Docker"),
+  ...SSH,
+  remoteFolder: z.string().max(500).optional().describe("With ssh, jenkins, teamcity and cassandra only: full path of its home or data folder there, when it is not the usual one"),
   include: z.array(z.enum(["image", "builds", "workspace", "caches", "logs", "artifacts"])).optional().describe("What goes along. docker: image (the image and what was changed outside of volumes). jenkins: builds (logs and results, big), workspace, caches. teamcity: logs and artifacts (what builds made), both can be big. Everything else always does"),
   deleted: z.enum(["trash", "delete", "keep"]).optional().describe("Only for older backups that follow the original (sync): what happens to files that were deleted from the source"),
   deletedDays: z.number().int().min(1).max(MOST.goneDays).optional(),
@@ -61,7 +69,19 @@ function pick(found: Found[], type: JobType, server?: string) {
   const one = server ? found.find((f) => f.title === server) : found.length === 1 ? found[0] : undefined;
   if (one) return one;
   if (found.length) throw new Error(`There are several here. Set "server" to one of: ${found.map((f) => `"${f.title}"`).join(", ")}`);
-  throw new Error(`No ${type} server was found on this PC. The person has to add it on the page of the dashboard and fill in the fields there.`);
+  throw new Error(`No ${type} server was found on this PC. The person has to add it on the page of the dashboard and fill in the fields there.${isHeld(type) ? " If it is on another computer, ask for its SSH address and set ssh." : ""}`);
+}
+
+const HOME: Partial<Record<JobType, [inside: string, installed: string]>> = { jenkins: ["/var/jenkins_home", "/var/lib/jenkins"], teamcity: ["/data/teamcity_server/datadir", "/home/teamcity/.BuildServer"] };
+
+// What runs on another computer. What is known of one computer or container says nothing about another.
+async function overSsh(job: Job, host: string, w: Wanted) {
+  const moved = viaOf(job) !== "ssh" || job.host !== host;
+  const where = { via: "ssh", host, port: w.sshPort ?? (moved ? "" : job.port), keyFile: w.sshKeyFile ?? (moved ? "" : job.keyFile) };
+  const container = w.container ?? (moved ? "" : job.container ?? "");
+  if (w.container && !(await containers({ ...where, type: job.type })).some((c) => c.value === w.container)) throw new Error(`There is no container called "${w.container}" on ${host}. Look at find_servers with ssh.`);
+  const other = moved || container !== (job.container ?? "");
+  return { ...where, container, source: "", remotePath: w.remoteFolder ?? (other || !job.remotePath ? HOME[job.type]?.[container ? 0 : 1] ?? "" : job.remotePath), ...(other && { service: "", tools: "", instance: "", dbPort: "" }) };
 }
 
 async function merge(job: Job, w: Wanted) {
@@ -69,7 +89,10 @@ async function merge(job: Job, w: Wanted) {
   const server = job.type === "perforce" || job.type === "gitea" || job.type === "svn";
   if (server && (w.server || !job.source)) for (const [key, value] of Object.entries(pick(await findServers(job.type), job.type, w.server).values)) if (value) form[key] = value;
   for (const key of ["name", "source", "tempDir", "method", "keep", "time", "retryMinutes"] as const) if (w[key] !== undefined) form[key] = w[key];
-  if (isHeld(job.type) && job.type !== "sqlite" && (w.server || w.container || job.draft)) {
+  const host = w.ssh !== undefined ? w.ssh.trim() : isHeld(job.type) && viaOf(job) === "ssh" && !w.server ? job.host : "";
+  if ((w.ssh || w.sshPort || w.sshKeyFile || w.remoteFolder) && (!isHeld(job.type) || job.type === "sqlite" || !host)) throw new Error(host ? "Only databases other than sqlite, jenkins, teamcity and docker can be on another computer here." : "Set ssh too: account@server.");
+  if (host) Object.assign(form, await overSsh(job, host, w));
+  else if (isHeld(job.type) && job.type !== "sqlite" && (w.server || w.container || job.draft || (w.ssh !== undefined && viaOf(job) === "ssh"))) {
     const all = await findServers(job.type);
     const one = w.container ? all.find((f) => f.values.container === w.container) : pick(all, job.type, w.server);
     if (!one) throw new Error(`There is no container called "${w.container}" for this kind on this PC. Look at find_servers.`);
@@ -105,6 +128,7 @@ async function report(id: string) {
   const job = (await read()).jobs.find((j) => j.id === id)!;
   const empty = [
     !job.source && !isAway(job) && "source",
+    job.type === "docker" && !job.container && "container",
     !job.dest && !job.drive && "saveTo or cloudOf",
     needsTemp(job) && !job.tempDir && "tempDir",
     (job.type === "perforce" || job.type === "gitea") && !job.service && "service (on the page)",
@@ -125,7 +149,7 @@ async function report(id: string) {
   const cloud = drivesOf([job]).some((drive) => !(drive.s3 ? drive.s3.secretKey : drive.refreshToken)) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
   return {
     id, name: job.name, ready: !job.draft && !cloud, ...(empty.length && { stillEmpty: empty }), ...(cloud && { cloud }), checks,
-    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
+    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, ...(isHeld(job.type) && viaOf(job) === "ssh" && { ssh: job.host, sshPort: job.port, sshKeyFile: job.keyFile, container: job.container, remoteFolder: job.remotePath }), savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
     next: job.draft ? "Fill in what is still empty with change_backup." : "Suggest test_backup. It stops nothing and saves nothing.",
   };
 }
