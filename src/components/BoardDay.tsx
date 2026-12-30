@@ -15,6 +15,7 @@ const EVERY = 3; // hours between two lines
 const LEAST = 780, FIRST = 800; // px: no narrower than this, then it is moved sideways; and what is taken until it was measured
 const TEXT = [84, 230]; // px a backup takes with its time and name: at least, at most
 const DATE = 96; // px for a date
+const TAIL = 150; // px after the last hour: what begins shortly before it has its name there, and still stands where it begins
 
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const day = (at: number) => new Date(at).toLocaleDateString(language, { month: "long", day: "numeric" });
@@ -96,7 +97,7 @@ export default function BoardDay({ list, jobs, now: exact, onShow }: { list: PcV
     seen.observe(track.current!);
     return () => seen.disconnect();
   }, []);
-  const x = (at: number) => ((Math.min(at, now + SPAN) - now) / SPAN) * room;
+  const x = (at: number) => ((Math.min(at, now + SPAN) - now) / SPAN) * (room - TAIL);
   const all = plan(list, jobs, now), meets = meetings(all);
   const pcName = (id: string) => list.find((p) => p.id === id)?.name ?? "";
   const several = list.length > 1;
@@ -105,12 +106,11 @@ export default function BoardDay({ list, jobs, now: exact, onShow }: { list: PcV
   const ticks = Array.from({ length: 24 + EVERY }, (_, n) => new Date(start.getFullYear(), start.getMonth(), start.getDate(), start.getHours() + 1 + n).getTime()).filter((at) => at <= now + SPAN && new Date(at).getHours() % EVERY === 0);
   const night = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1).getTime(), turn = x(night);
   const box = (one: One) => {
-    const from = x(one.at), bar = Math.max(4, x(one.end) - from);
-    const text = Math.min(TEXT[1], Math.max(TEXT[0], 78 + wide(nameOf(one.job)))), width = Math.min(room, Math.max(text, bar));
-    const left = Math.max(0, Math.min(from, room - width));
-    return { one, left, width, off: Math.min(from - left, width - 4), bar: Math.min(bar, room - from) };
+    const left = x(one.at), bar = Math.max(4, x(one.end) - left);
+    const text = Math.min(TEXT[1], Math.max(TEXT[0], 78 + wide(nameOf(one.job))));
+    return { one, left, width: Math.min(room - left, Math.max(text, bar)), bar };
   };
-  const top = lanes(meets.map((meet) => ({ meet, left: Math.max(0, Math.min(x(meet.at) - 23, room - 46)), width: 46 })));
+  const top = lanes(meets.map((meet) => ({ meet, left: x(meet.at), width: 46 })));
   const told = all.find((one) => one.key === open), group = meets.find((meet) => `meet ${meet.key}` === open);
   const turnTo = (key: string) => setOpen(open === key ? null : key);
   const show = (job: JobView) => { setOpen(null); onShow(job); };
@@ -120,6 +120,7 @@ export default function BoardDay({ list, jobs, now: exact, onShow }: { list: PcV
       <div ref={frame} className={look.scroll}>
         <div className={look.grid} style={{ "--least": `${LEAST}px` } as CSSProperties}>
           <div className={look.back} aria-hidden="true">
+            <b style={{ insetInlineStart: x(now + SPAN) }} />
             {ticks.map((at) => <i key={at} data-night={at === night || undefined} style={{ insetInlineStart: x(at) }} />)}
             {meets.flatMap(({ bands }) => bands).map(({ at, end }) => <em key={at} style={{ insetInlineStart: x(at), width: Math.max(4, x(end) - x(at)) }} />)}
           </div>
@@ -127,8 +128,8 @@ export default function BoardDay({ list, jobs, now: exact, onShow }: { list: PcV
             <div className={look.side}><span>겹침</span></div>
             <div ref={track} className={look.axis} style={{ height: 46 + top.count * 27 }}>
               {turn >= DATE && <b style={{ insetInlineStart: 0 }}>{day(now)}</b>}
-              <b style={{ insetInlineStart: Math.min(turn, room - DATE) }}>{day(night)}</b>
-              {ticks.filter((at) => x(at) >= 20 && x(at) <= room - 20).map((at) => <time key={at} style={{ insetInlineStart: x(at) - 22 }}>{hour(at)}</time>)}
+              <b style={{ insetInlineStart: turn }}>{day(night)}</b>
+              {ticks.filter((at) => x(at) >= 20).map((at) => <time key={at} style={{ insetInlineStart: x(at) - 22 }}>{hour(at)}</time>)}
               {top.put.map(({ meet, left, lane }) => <button key={meet.key} type="button" aria-expanded={open === `meet ${meet.key}`} title={`${hour(meet.at)} 겹치는 백업 ${meet.all.length}개`} style={{ insetInlineStart: left, top: 45 + lane * 27 }} onClick={() => turnTo(`meet ${meet.key}`)}>{`${meet.all.length}개`}</button>)}
             </div>
           </div>
@@ -138,9 +139,9 @@ export default function BoardDay({ list, jobs, now: exact, onShow }: { list: PcV
               <div key={pc.id} className={look.row} role="group" aria-label={pc.name} data-away={!pc.online || undefined}>
                 <div className={look.side}><b title={pc.name}>{pc.name}</b>{!pc.online && <small>연결 끊김</small>}</div>
                 <div className={look.line} style={{ height: 10 + mine.count * 34 }}>
-                  {mine.put.map(({ one, left, width, off, bar, lane }) => (
+                  {mine.put.map(({ one, left, width, bar, lane }) => (
                     <button key={one.key} type="button" data-kind={one.job.type} data-meets={one.meets || undefined} aria-expanded={open === one.key} title={[hour(one.at), nameOf(one.job), pc.name].join(" · ")} style={{ insetInlineStart: left, width, top: 5 + lane * 34 }} onClick={() => turnTo(one.key)}>
-                      <i style={{ marginInlineStart: off, width: bar }} />
+                      <i style={{ width: bar }} />
                       <span><Icon type={one.job.type} /><time>{one.state === "next" ? hour(one.at) : one.state === "running" ? "지금" : "대기"}</time><em>{nameOf(one.job)}</em></span>
                     </button>
                   ))}

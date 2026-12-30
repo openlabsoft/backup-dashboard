@@ -30,6 +30,7 @@
 .back { position: absolute; inset-block: 0; inset-inline: var(--side) 12px; }
 .back i { position: absolute; inset-block: 0; border-inline-start: 1px dashed var(--line); }
 .back i[data-night] { border-inline-start: 2px solid var(--field); }
+.back b { position: absolute; inset-block: 0; inset-inline-end: -12px; border-inline-start: 2px solid var(--field); background: color-mix(in srgb, var(--soft) 9%, transparent); } /* after the 24 hours */
 .back em { position: absolute; inset-block: 0; background: color-mix(in srgb, var(--failed) 20%, transparent); }
 
 .day .line > button { position: absolute; display: block; height: 30px; padding: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, var(--solid)); color: var(--ink); font-size: 0.78rem; line-height: 1.3; text-align: start; }

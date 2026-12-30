@@ -27,6 +27,24 @@ const isBusy = (job: JobView) => job.status === "running" || job.status === "que
 const lastFailed = (job: JobView) => !!job.log[0] && !job.log[0].ok && !job.log[0].cancelled;
 const pcOf = (job: JobView) => job.pc ?? "";
 
+// Each backup is counted once. Failed is only what was tried and failed, as in the daily report (see daily.ts); what cannot be backed up now though nothing failed has a count of its own.
+type Kind = "ok" | "bad" | "space" | "disconnected" | "late" | "busy";
+const KIND: Record<Kind, string> = { ok: "성공", bad: "실패", space: "공간 부족", disconnected: "연결 안 됨", late: "밀림", busy: "백업 중" };
+const STUCK = ["space", "disconnected", "late"] as const;
+function kindOf(job: JobView): Kind | undefined {
+  if (isBusy(job)) return "busy";
+  if (!trouble(job)) return job.status === "ok" ? "ok" : undefined;
+  if (job.status === "failed" || job.status === "retry" || job.log.find((e) => !e.cancelled)?.ok === false) return "bad";
+  return STUCK.find((kind) => kind === job.status);
+}
+type Sums = Record<Kind, number>;
+function sumsOf(jobs: JobView[]): Sums {
+  const all: Sums = { ok: 0, bad: 0, space: 0, disconnected: 0, late: 0, busy: 0 };
+  for (const kind of jobs.map(kindOf)) if (kind) all[kind]++;
+  return all;
+}
+const stuckIn = (sums: Sums) => STUCK.reduce((n, kind) => n + sums[kind], 0);
+
 // How far one is, in percent. A trial goes by its steps alone.
 function percentOf(job: JobView, at: number) {
   if (!job.progress) return 0;
@@ -73,8 +91,9 @@ type Todo = { key: string; pc: string; job?: JobView; word: string; urgent: bool
 type Held = Record<string, { todo: Todo; at?: string }>;
 function todos(list: PcView[], jobs: JobView[], now: number, held: Held): Todo[] {
   const all: Todo[] = [];
-  for (const { id: pc, online, bad } of list) {
+  for (const { id: pc, online } of list) {
     if (!online) {
+      const { bad } = sumsOf(jobs.filter((job) => pcOf(job) === pc));
       all.push({ key: `pc ${pc}`, pc, word: "PC 연결 끊김", urgent: true, why: bad ? `끊기기 전 실패 ${bad}개` : "끊긴 동안의 백업 상태는 알 수 없음" });
       continue;
     }
@@ -82,7 +101,7 @@ function todos(list: PcView[], jobs: JobView[], now: number, held: Held): Todo[]
     const clouds = new Set<string>();
     for (const job of own) {
       const before = isBusy(job) && held[job.id]?.at === job.log[0]?.at ? held[job.id]?.todo : undefined;
-      const word = trouble(job) ?? (isBusy(job) && lastFailed(job) ? "실패" : undefined), days = overdue(job, now);
+      const word = trouble(job) ? KIND[kindOf(job)!] : isBusy(job) && lastFailed(job) ? KIND.bad : undefined, days = overdue(job, now);
       if (before) all.push({ ...before, job, days });
       else if (word) all.push({ key: job.id, pc, job, word, urgent: true, why: whyOf(job), days, again: true });
       else if (days) all.push({ key: job.id, pc, job, word: "오래된 백업", urgent: false, why: job.lastSuccess ? `마지막 성공 ${time(job.lastSuccess)}` : "성공한 백업 없음", days, again: true });
@@ -157,15 +176,16 @@ function drillOf(jobs: JobView[]) {
 
 const Bar = ({ share, bad }: { share: number | null; bad?: boolean }) => <span className={look.bar} data-bad={bad || undefined} data-none={share === null || undefined}><i style={{ width: `${Math.round((share ?? 0) * 100)}%` }} /></span>;
 
-type Boxed = { pc: PcView; jobs: JobView[]; week: Day[]; version: number | null; old: boolean; now: number; onPick: (id: string) => void };
-function Box({ pc, jobs, week, version, old, now, onPick }: Boxed) {
+type Boxed = { pc: PcView; jobs: JobView[]; sums: Sums; week: Day[]; version: number | null; old: boolean; now: number; onPick: (id: string) => void };
+function Box({ pc, jobs, sums, week, version, old, now, onPick }: Boxed) {
   const runs = pc.online ? jobs.find((job) => job.status === "running") : undefined;
   const percent = runs && percentOf(runs, now), waits = jobs.filter((job) => job.status === "queued").length;
   const disks = disksOf(jobs), drill = drillOf(jobs), names = jobs.filter(trouble).map(nameOf).join(", ");
   return (
-    <button type="button" className={look.pc} data-away={!pc.online || undefined} data-bad={!pc.online || pc.bad > 0 || undefined} onClick={() => onPick(pc.id)}>
+    <button type="button" className={look.pc} data-away={!pc.online || undefined} data-bad={!pc.online || sums.bad + stuckIn(sums) > 0 || undefined} onClick={() => onPick(pc.id)}>
       <span className={look.name}><Sign of="pc" /><b title={pc.name}>{pc.name}</b><State online={pc.online} /></span>
-      <span className={look.sums}><span className={pc.ok ? styles.ok : undefined}>{`성공 ${pc.ok}`}</span><span className={pc.bad ? styles.failed : undefined}>{`실패 ${pc.bad}`}</span><span className={pc.busy ? styles.running : undefined}>{`백업 중 ${pc.busy}`}</span></span>
+      <span className={look.sums}><span className={sums.ok ? styles.ok : undefined}>{`성공 ${sums.ok}`}</span><span className={sums.bad ? styles.failed : undefined}>{`실패 ${sums.bad}`}</span><span className={sums.busy ? styles.running : undefined}>{`백업 중 ${sums.busy}`}</span></span>
+      <span className={`${look.sums} ${look.stuck}`}>{STUCK.map((kind) => <span key={kind} data-some={sums[kind] > 0 || undefined}><span>{KIND[kind]}</span> {sums[kind]}</span>)}</span>
       <span className={look.trouble} title={names}>{names || BLANK}</span>
       <span className={look.now} data-runs={!!runs || undefined}>
         {runs ? <span title={`${nameOf(runs)} · ${runs.detail}`}><b>{`${percent}%`}</b><em>{nameOf(runs)}</em>{waits > 0 && <small>{`대기 ${waits}개`}</small>}</span> : <span><small>다음 백업</small><em>{pc.next ? time(pc.next) : BLANK}</em></span>}
@@ -199,7 +219,7 @@ const Line = ({ job, word, tone, why, days, pc, children }: Lined) => (
   </li>
 );
 
-type Which = "pc" | "away" | "ok" | "bad" | "busy";
+type Which = "pc" | "away" | Kind;
 
 // How all of them stand, at one glance: first what wants to be seen to and why, then the sums, and under them every PC. A sum that is pressed shows only what it counts.
 export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: JobView[]; onPick: (id: string) => void }) {
@@ -237,11 +257,16 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
   const toCard = (job: JobView) => <button type="button" onClick={() => show(job)}><Sign of="open" />백업 카드로 이동</button>;
   const state = (job: JobView) => (job.status === "queued" ? "차례 기다림" : `${percentOf(job, now)}%`);
 
-  const sum = (of: "ok" | "bad" | "busy") => list.reduce((n, p) => n + p[of], 0);
-  const sums: [Which, string, number, string?][] = [["pc", "PC", list.length], ["away", "연결 끊김", list.filter((p) => !p.online).length, styles.failed], ["ok", "백업 성공", sum("ok"), styles.ok], ["bad", "백업 실패", sum("bad"), styles.failed], ["busy", "백업 중", sum("busy"), styles.running]];
-  const rank = (p: PcView) => (p.bad ? 0 : p.online ? 2 : 1);
+  const ofPc = new Map(list.map((p) => { const own = jobs.filter((job) => pcOf(job) === p.id); return [p.id, { own, sums: sumsOf(own) }] as const; }));
+  const known = jobs.filter((job) => ofPc.has(pcOf(job))), whole = sumsOf(known);
+  const TONE: Partial<Record<Which, string>> = { ok: styles.ok, busy: styles.running };
+  const groups: [string, [Which, string, number][]][] = [
+    ["PC", [["pc", "전체", list.length], ["away", "연결 끊김", list.filter((p) => !p.online).length]]],
+    ["백업", (["ok", "bad", ...STUCK, "busy"] as const).map((kind) => [kind, KIND[kind], whole[kind]])],
+  ];
+  const rank = (p: PcView) => { const { sums } = ofPc.get(p.id)!; return sums.bad ? 0 : stuckIn(sums) ? 1 : p.online ? 3 : 2; };
   const boxes = which === "pc" || which === "away" ? [...list].filter((p) => which === "pc" || !p.online).sort((a, b) => rank(a) - rank(b)) : [];
-  const picked = boxes.length || which === "pc" || which === "away" ? [] : jobs.filter((job) => (which === "ok" ? job.status === "ok" : which === "bad" ? trouble(job) : isBusy(job)));
+  const picked = known.filter((job) => kindOf(job) === which);
   return (
     <section aria-label="상황판">
       <section className={look.todo} aria-labelledby="todo-title" data-calm={!todo.length || undefined}>
@@ -257,13 +282,18 @@ export default function Board({ list, jobs, onPick }: { list: PcView[]; jobs: Jo
         })}</ul>
       </section>
       <BoardDay list={list} jobs={jobs} now={now} onShow={show} />
-      <div className={look.sum} role="group" aria-label="보기">{sums.map(([id, name, n, tone]) => <button key={id} type="button" aria-pressed={which === id} onClick={() => setWhich(which === id ? "pc" : id)}><span>{name}</span><b className={n ? tone : undefined}>{n}</b></button>)}</div>
+      <div className={look.sum}>{groups.map(([title, all]) => (
+        <div key={title} role="group" aria-label={title} style={{ flexGrow: all.length }}>
+          <h3>{title}</h3>
+          <div>{all.map(([id, name, n]) => <button key={id} type="button" title={name} aria-pressed={which === id} data-bad={(id === "bad" && n > 0) || undefined} onClick={() => setWhich(which === id ? "pc" : id)}><span>{name}</span><b className={n && id !== "pc" ? TONE[id] ?? styles.failed : undefined}>{n}</b></button>)}</div>
+        </div>
+      ))}</div>
       {picked.length > 0 && <ul className={look.picked}>{picked.map((job) => (
-        <Line key={job.id} job={job} pc={several ? pcName(pcOf(job)) : undefined} tone={which === "ok" ? "ok" : which === "bad" ? "bad" : "runs"} word={which === "ok" ? "성공" : which === "bad" ? trouble(job)! : state(job)}
-          why={which === "ok" ? (job.lastSuccess ? `마지막 성공 ${time(job.lastSuccess)}` : "") : which === "bad" ? whyOf(job) : job.detail}>{toCard(job)}</Line>
+        <Line key={job.id} job={job} pc={several ? pcName(pcOf(job)) : undefined} tone={which === "ok" ? "ok" : which === "busy" ? "runs" : which === "bad" ? "bad" : "soon"} word={which === "busy" ? state(job) : KIND[kindOf(job)!]}
+          why={which === "ok" ? (job.lastSuccess ? `마지막 성공 ${time(job.lastSuccess)}` : "") : which === "busy" ? job.detail : whyOf(job)}>{toCard(job)}</Line>
       ))}</ul>}
       <div className={look.all}>
-        {boxes.map((pc) => { const mine = jobs.filter((job) => pcOf(job) === pc.id), version = versionOf(pc); return <Box key={pc.id} pc={pc} jobs={mine} week={weekOf(mine, logs, now)} version={version} old={version !== null && version < latest} now={now} onPick={onPick} />; })}
+        {boxes.map((pc) => { const { own: mine, sums } = ofPc.get(pc.id)!, version = versionOf(pc); return <Box key={pc.id} pc={pc} jobs={mine} sums={sums} week={weekOf(mine, logs, now)} version={version} old={version !== null && version < latest} now={now} onPick={onPick} />; })}
       </div>
     </section>
   );
