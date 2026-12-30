@@ -88,7 +88,7 @@
 .eggs .told footer :is(a, button):first-child { background: var(--accent); color: var(--solid); }
 .eggs .told footer :is(a, button):hover { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .eggs .told footer :is(a, button):first-child:hover { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
-.eggs .told footer .danger, .eggs .told footer .danger:hover { border-color: var(--failed); background: var(--failed); color: var(--on-accent); }
+.eggs .told footer .danger, .eggs .told footer .danger:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .eggs .told .ask button:first-of-type, .eggs .told .ask button:first-of-type:hover { background: var(--solid); color: var(--accent-strong); }
 .eggs .told footer .drop, .eggs .told footer .drop:hover { border-color: var(--failed); background: var(--solid); color: var(--failed); }
 .eggs .told footer button:disabled { opacity: 0.5; cursor: default; }

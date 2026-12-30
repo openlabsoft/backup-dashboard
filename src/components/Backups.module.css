@@ -103,8 +103,9 @@
 .main button:disabled { opacity: 0.5; cursor: default; }
 .main button.primary { background: var(--accent); color: var(--on-accent); }
 .main button.primary:hover:enabled { background: var(--accent-strong); }
-.main button.danger { background: var(--failed); color: var(--on-accent); }
-.main button.danger:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
+/* The one that deletes looks like the main one: red is for what failed. */
+.main button.danger { background: var(--accent); color: var(--on-accent); }
+.main button.danger:hover:enabled { background: var(--accent-strong); }
 .main button.quiet { background: transparent; color: var(--soft); font-weight: 500; }
 .main button.quiet:hover:enabled { background: var(--well); color: var(--ink); }
 
@@ -411,7 +412,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .sure { width: 290px; font-size: 0.86rem; }
 .sure b { color: var(--ink); font-size: 0.93rem; }
 .sure > p { color: var(--soft); font-size: 0.82rem; }
-.main .sure button.danger.danger { background: var(--failed); }
+.main .sure button.danger.danger { background: var(--accent); }
 .sure > div { display: flex; justify-content: flex-end; gap: 7px; margin-top: 9px; }
 .main .sure button { padding: 5px 14px; font-size: 0.82rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }

@@ -1,7 +1,5 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import type { CardView, DisksView, KeptView, PlaceView, SpotView } from "@/lib/disks";
-import { FIXED } from "@/lib/fixed";
-import { STORE_PLACE } from "@/lib/places";
 import type { JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
@@ -76,7 +74,7 @@ function File({ file, onDrop }: { file: KeptView; onDrop: () => void }) {
 
 // One disk or account: how full it is and with what, and below it every backup that is there.
 type Opened = [string[], (keys: string[]) => void]; // the backups of which every file is shown
-const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOpen], onDone, onShow }: { view: DisksView; spot: SpotView; jobs: JobView[]; on: string; pc?: string; opened: Opened; onDone: () => void; onShow: (job: JobView) => void }) {
+const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOpen], onDone }: { view: DisksView; spot: SpotView; jobs: JobView[]; on: string; pc?: string; opened: Opened; onDone: () => void }) {
   const uses = usesOf(view, spot), others = othersOf(view, spot);
   const ours = sumOf([...uses.map((u) => u.place), ...others]);
   const { total, free } = spot, { low, more } = lowOf(view, spot);
@@ -105,12 +103,12 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
       {uses.length + others.length > 0 && (
         <ul>
           {uses.map(({ card, place }) => {
-            const job = jobs.find((j) => j.id === card.id), key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
+            const key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
             const its = files.filter((k) => k.job === card.id && k.place === place.id);
             return (
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
                 <span className={styles.icon}><Icon type={card.type} /></span>
-                <span className={styles.name}>{job ? <button type="button" title="백업 카드로 이동" onClick={() => onShow(job)}>{nameOf(card)}</button> : <b>{nameOf(card)}</b>}{place.problem ? <small className={styles.problem} title={`${place.problem} · ${place.at}`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} · ${place.at}` : place.at}</small>}</span>
+                <span className={styles.name}><b>{nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} · ${place.at}`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} · ${place.at}` : place.at}</small>}</span>
                 <span className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
                 <span className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
                 <Arrow open={shown} off={!its.length} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />
@@ -127,13 +125,13 @@ const Spot = memo(function Spot({ view, spot, jobs, on, pc, opened: [open, setOp
           ))}
         </ul>
       )}
-      {drop && <DisksDrop file={drop} copies={view.kept?.filter((k) => k.job === drop.job && k.at === drop.at && k.place.startsWith(STORE_PLACE)).length} spot={spot} type={view.cards.find((c) => c.id === drop.job)!.type} card={nameAt(drop.job)} on={on} onDone={onDone} onClose={() => setDrop(null)} />}
+      {drop && <DisksDrop file={drop} spot={spot} type={view.cards.find((c) => c.id === drop.job)!.type} card={nameAt(drop.job)} on={on} onDone={onDone} onClose={() => setDrop(null)} />}
     </article>
   );
 });
 
 // How much room the backups take, on every PC and in every cloud. Only files that this program made are ever listed or deleted here.
-export default function Disks({ list, jobs, pcOf, onShow, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; label: string }) {
+export default function Disks({ list, jobs, pcOf, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
   const opened = useState<string[]>([]);
   const [known, again] = useDisks(list, jobs, opened[0]);
   const several = !!pcOf;
@@ -149,17 +147,16 @@ export default function Disks({ list, jobs, pcOf, onShow, label }: { list: PcVie
           <section key={pc.id} className={styles.group} data-away={!pc.online || undefined}>
             <h2><Sign of="pc" /><span title={pc.name}>{pc.name}</span>{several && <State online={pc.online} />}<em>백업 전체<b>{typeof all?.bytes === "number" ? (all.more ? `${bytes(all.bytes)} 이상` : bytes(all.bytes)) : NONE}</b></em></h2>
             {problem && <p role="alert">{problem}</p>}
-            <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} onShow={onShow} />)}</div>
+            <div className={styles.spots}>{disks.map((spot) => <Spot key={spot.id} view={view!} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} />)}</div>
           </section>
         );
       })}
       {clouds.length > 0 && (
         <section className={styles.group}>
           <h2><Sign of="up" /><span>클라우드</span></h2>
-          <div className={styles.spots}>{clouds.map(({ pc, view, spot }) => <Spot key={`${pc.id} ${spot.id}`} view={view} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} pc={several ? pc.name : undefined} onShow={onShow} />)}</div>
+          <div className={styles.spots}>{clouds.map(({ pc, view, spot }) => <Spot key={`${pc.id} ${spot.id}`} view={view} spot={spot} jobs={jobs} on={pc.id} opened={opened} onDone={again} pc={several ? pc.name : undefined} />)}</div>
         </section>
       )}
-      <p className={styles.note}>{`디스크는 ${FIXED.disk / 1000}초, 클라우드는 ${FIXED.cloud / 60_000}분마다 다시 확인`}<br />{`파일 상태는 목록을 펼치면 확인하고, ${FIXED.original / 3_600_000}시간이 지나면 다시 확인`}<br />가득 차는 날은 최근 30일 동안 남은 용량이 줄어든 만큼으로 계산한 예상값. 하루 한 번 기록하고, 3일 치부터 표시</p>
     </section>
   );
 }

@@ -1,9 +1,7 @@
 /* Every line that is filled later has its place from the start, so that nothing moves. */
 .disks { display: grid; gap: var(--apart); margin-bottom: var(--apart); }
-.rule { display: flex; flex: 1 1 340px; align-items: center; gap: 9px; margin: 0; padding: 10px 15px; border: 1.5px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--solid)); color: var(--ink); font-size: 0.92rem; line-height: 1.45; }
-.rule svg { flex: none; width: 19px; height: 19px; color: var(--accent-strong); }
 
-.group { overflow: hidden; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); }
+.group { overflow: clip; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); }
 .group { content-visibility: auto; contain-intrinsic-size: auto 420px; } /* out of sight nothing of it is laid out */
 .group > h2 { display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 16px; background: color-mix(in srgb, var(--wash) 20%, var(--solid)); color: var(--accent-strong); font-size: 1rem; font-weight: 700; line-height: 1.5; }
 
@@ -14,7 +12,7 @@
 .group > p { padding: 10px 16px 0; color: var(--failed); font-size: 0.86rem; }
 .group[data-away] .spots { opacity: 0.55; }
 .spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: var(--apart); align-items: start; min-height: 60px; padding: 14px; }
-.spot { min-width: 0; overflow: hidden; border: 1.5px solid var(--line); border-radius: 12px; background: var(--well); }
+.spot { min-width: 0; overflow: clip; border: 1.5px solid var(--line); border-radius: 12px; background: var(--well); }
 .spot[data-low] { border-color: #a34a00; }
 .spot[data-low="2"] { border-color: #c62f27; }
 /* A disk that runs out of space says so across its top. */
@@ -48,15 +46,11 @@
 .name { display: grid; min-width: 0; }
 .name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name b { font-weight: 600; }
-.disks .name button { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; }
-.disks.disks .name button:enabled { box-shadow: none; }
-.disks .name button:hover:enabled { background: none; color: var(--accent-strong); text-decoration: underline; }
 .name small { color: var(--soft); font-size: 0.76rem; }
 .count { max-width: 9em; overflow: hidden; color: var(--soft); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .size { font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .size em { color: var(--failed); font-style: normal; }
 .size small { color: var(--soft); font-weight: 500; }
-.note { margin: 0; color: var(--soft); font-size: 0.8rem; }
 
 /* Every file of a backup, below its line. */
 .sum { display: flex; align-items: center; justify-content: space-between; padding: 5px 20px 5px 14px; border-top: 1px solid var(--line); font-size: 0.84rem; }
@@ -78,11 +72,8 @@
 
 /* Before one is deleted. */
 .ask { display: grid; gap: 13px; }
-.ask .rule { flex: none; }
 .which { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); }
 .which b { font-size: 0.95rem; }
-.ask .warn { display: grid; margin: 0; padding: 10px 14px; border: 1.5px solid var(--failed); border-radius: 11px; background: color-mix(in srgb, var(--failed) 9%, var(--solid)); }
-.warn b { color: var(--failed); }
 .ask fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .ask legend { margin-bottom: 6px; font-weight: 700; }
 .ask fieldset label { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 11px; cursor: pointer; }
@@ -94,7 +85,6 @@
 .ask footer { display: flex; align-items: center; gap: 8px; }
 .ask footer p { flex: 1; margin: 0; }
 .ask footer button { min-width: 84px; min-height: 40px; }
-.ask footer .danger.danger, .ask footer .danger.danger:hover:enabled { background: var(--failed); color: var(--solid); }
 @media (max-width: 640px) {
   .spot dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
