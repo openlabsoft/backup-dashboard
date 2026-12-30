@@ -522,6 +522,8 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 /* What is wrong goes in the gap under the field, so that nothing moves when it comes. */
 .field { position: relative; }
 .field > .head > p.below { position: absolute; top: 100%; inset-inline: 2px; overflow: hidden; font-size: 0.72rem; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+/* On a phone there is no room beside the buttons for what the check on opening says. */
+@media (max-width: 680px) { .field > .head > p[data-preview] { position: absolute; top: 100%; inset-inline: 2px; overflow: hidden; font-size: 0.72rem; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; } }
 .about { margin: 0; padding: 11px 15px 12px; border-radius: 10px; background: var(--panel); color: var(--soft); font-size: 0.84rem; line-height: 1.55; }
 /* A line that opens. */
 .about p { margin-bottom: 3px; color: var(--ink); font-weight: 600; }

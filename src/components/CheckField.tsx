@@ -95,7 +95,7 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
         {(browse || FILES.includes(use)) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
         {opens(pc) && FILES.includes(use) && <button type="button" {...buttonState(busy && "확인 중", "busy")} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
         <button type="button" data-test {...buttonState(busy && "확인 중", "busy")} aria-label={`${text} 테스트`} className={result === false ? styles.bad : undefined} onClick={(e) => void test(e.nativeEvent.isTrusted)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
-        <p data-preview={now?.preview || undefined} className={now?.tone === styles.failed || now?.preview ? `${now.tone ?? ""} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>
+        <p data-preview={now?.preview || undefined} className={now?.tone === styles.failed ? `${styles.failed} ${styles.below}` : now?.tone} title={now?.text} role="status">{now?.text}</p>
       </div>
       {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} make={use === "save"} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void ask(false); }} />}
       <input id={id} ref={box} {...input} onChange={(e) => { setSaid(null); setPassed(null); onTested?.(null); onChange?.(e); }} />

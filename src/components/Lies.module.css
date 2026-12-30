@@ -30,9 +30,11 @@
 /* Under the field for an address: the line is there from the start. */
 .real { display: flex; align-items: center; gap: 7px; min-width: 0; height: 22px; margin-top: 7px; padding-inline: 2px; color: var(--ink); font-size: 0.86rem; opacity: 0; transition: opacity var(--slide); }
 .real[data-on] { opacity: 1; }
-/* The saved path and the opening check share the space below the Drive address. */
-div:has(+ .real[data-on]) [data-preview] { max-width: 32%; }
-div:has([data-preview]) + .real[data-on] { padding-inline-start: 34%; }
+/* On a phone the saved path and the opening check share the space below the Drive address. */
+@media (max-width: 680px) {
+  div:has(+ .real[data-on]) [data-preview] { max-width: 32%; }
+  div:has([data-preview]) + .real[data-on] { padding-inline-start: 34%; }
+}
 .real svg { flex: none; width: 16px; height: 16px; }
 .real > span { display: block; min-width: 0; }
 

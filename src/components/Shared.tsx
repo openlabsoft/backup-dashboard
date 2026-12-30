@@ -69,7 +69,7 @@ export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job;
   return (
     <>
       <label className={look.checked}>공용 저장소
-        {result?.id === id && <span role="status" title={result.text} className={result.good === false ? styles.failed : result.good ? styles.ok : undefined}>{result.text}</span>}
+        {result?.id === id && <span role="status" title={result.text} data-failed={result.good === false || undefined} className={result.good === false ? styles.failed : result.good ? styles.ok : undefined}>{result.text}</span>}
         <span className={look.choice}>
           <select ref={select} title={depot && option(depot)} name={name} value={depot ? id : ""} onChange={(e) => { const next = depots.find((d) => d.id === e.target.value), reason = next && why(next); if (reason) explain(e.currentTarget, reason); else onPick(e.target.value); }}>
             <option value="">{depots.length ? "저장소 선택" : "등록된 공용 저장소 없음"}</option>
