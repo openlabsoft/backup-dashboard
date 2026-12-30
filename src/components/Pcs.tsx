@@ -17,7 +17,7 @@ import Steady from "./Steady";
 const VIEW = "backup-pc-view";
 const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
-const VIEWS = [["board", "상황판"], ["all", "백업 목록"], ["month", "월별 계획 보기"], ["drills", "복원 훈련"], ["disks", "디스크 관리"], ["stats", "통계"], ["logs", "기록"]] as const;
+const VIEWS = [["board", "상황판"], ["daily", "일일 보고서"], ["all", "백업 목록"], ["month", "월별 계획 보기"], ["drills", "복원 훈련"], ["disks", "디스크 관리"], ["stats", "통계"], ["logs", "기록"]] as const;
 export type View = (typeof VIEWS)[number][0];
 const MAKING: View[] = []; // not finished: only in developer mode
 

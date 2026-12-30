@@ -1,3 +1,4 @@
+import { DAILY } from "./daily";
 import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { dictionary, compose, composeCut, composeDrill, composePcs, composeRoom, type Ended, type Short, speaker, type Words } from "./notify-words";
@@ -18,10 +19,10 @@ const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 const connection = (k?: KakaoWay): NotifyView["kakao"]["connection"] => (!k?.refreshToken ? "none" : k.expired ? "expired" : "ok");
 
 // What the page gets: never a secret.
-export function notifyView({ language = "ko", kakao, mail, telegram, ...hooks }: NotifySettings = {}): NotifyView {
+export function notifyView({ language = "ko", kakao, mail, telegram, daily, ...hooks }: NotifySettings = {}): NotifyView {
   const hook = (name: HookName) => ({ on: !!hooks[name]?.on, hasUrl: !!hooks[name]?.url });
   return {
-    language,
+    language, daily: { ...DAILY, ...daily, last: undefined } as NotifyView["daily"], // when it was last sent is of no use there
     slack: hook("slack"), discord: hook("discord"), teams: hook("teams"), webhook: hook("webhook"),
     telegram: { on: !!telegram?.on, hasToken: !!telegram?.token, chat: telegram?.chat ?? "" },
     kakao: { on: !!kakao?.on, restKey: kakao?.restKey ?? "", hasSecret: !!kakao?.clientSecret, connection: connection(kakao), redirect: kakaoReturn() },
@@ -98,7 +99,8 @@ const send = async (way: Way, words: Words) => {
 async function persist(way: Way, words: Words, job: Pick<Job, "id" | "name">) {
   for (let i = 0; ; i++) {
     try {
-      return await send(way, words);
+      await send(way, words);
+      return true;
     } catch (e) {
       if (!(e instanceof Final) && i < WAITS.length) {
         warn("notice by", way, "not sent, trying again:", (e as Error).message);
@@ -106,9 +108,25 @@ async function persist(way: Way, words: Words, job: Pick<Job, "id" | "name">) {
         continue;
       }
       console.error("not told", way, (e as Error).message);
-      return update((d) => addAct(d, job, `${NAME[way]} 알림 전송 실패. ${(e as Error).message}`, "failed"));
+      await update((d) => addAct(d, job, `${NAME[way]} 알림 전송 실패. ${(e as Error).message}`, "failed"));
+      return false;
     }
   }
+}
+
+// The daily report goes to the ways chosen for it, also to one that is off for the single backups. None chosen yet: to those that are on.
+export function dailyWays(notify: NotifySettings = {}): Way[] {
+  return WAYS.filter((way) => notify[way] && (way !== "kakao" || notify.kakao?.refreshToken) && (notify.daily?.ways?.includes(way) ?? notify[way].on));
+}
+// Tried again for a while where that can help. Gives back the ways that took it.
+export async function deliver(ways: Way[], words: Words): Promise<Way[]> {
+  const went = await Promise.all(ways.map((way) => persist(way, words, { id: "", name: "" })));
+  return ways.filter((_, i) => went[i]);
+}
+// Once, for somebody who waits for the answer.
+export async function deliverNow(ways: Way[], words: Words) {
+  const went = await Promise.allSettled(ways.map((way) => send(way, words)));
+  return ways.map((way, i) => ({ way, error: went[i].status === "rejected" ? ((went[i] as PromiseRejectedResult).reason as Error).message : null }));
 }
 
 // Returns at once. Nothing that goes wrong here reaches the backup.

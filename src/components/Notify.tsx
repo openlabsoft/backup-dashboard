@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { LANGUAGES } from "@/i18n/languages";
+import { DAILY_PARTS, DAILY_WAIT, type DailySettings } from "@/lib/daily";
 import type { HookName, NotifyView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Caption from "./Caption";
+import look from "./Daily.module.css";
 
 const GMAIL = "smtp.gmail.com";
 const KAKAO_APPS = "https://developers.kakao.com/console/app";
@@ -188,6 +190,43 @@ function Settings({ view }: { view: NotifyView }) {
   );
 }
 
+// Where the daily report can go: every way that is set up, also one that is off for the single backups. And where it goes.
+const isSet = (view: NotifyView, w: WayName) => (w === "mail" ? !!view.mail.user : w === "kakao" ? view.kakao.connection === "ok" : w === "telegram" ? view.telegram.hasToken : view[w].hasUrl);
+const chosenWays = (view: NotifyView) => (Object.keys(NAMES) as WayName[]).filter((w) => isSet(view, w) && (view.daily.ways?.includes(w) ?? view[w].on));
+export const dailyWays = (view: NotifyView) => chosenWays(view).map((w) => NAMES[w]);
+
+// One notice a day about the day before. It goes to the ways chosen here.
+function DailyReport({ view }: { view: NotifyView }) {
+  const [said, setSaid] = useState("");
+  const { on, time, skip, parts } = view.daily, ways = chosenWays(view);
+  const save = (next: Partial<DailySettings>) => { setSaid(""); ask("/api/daily", "PUT", next).catch((e: Error) => setSaid(e.message)); };
+  return (
+    <div className={styles.group} aria-label="일일 보고서" role="group">
+      <div className={styles.heading}>
+        <h3>일일 보고서 받기</h3>
+        <label className={styles.toggle}><input type="checkbox" role="switch" aria-label="일일 보고서" checked={on} onChange={(e) => save({ on: e.target.checked })} />{on ? "켜짐" : "꺼짐"}</label>
+      </div>
+      <p className={styles.soft}>하루 한 번, 전날 백업의 성공 개수, 실패 개수, 남은 용량 전송. 연결된 PC는 하나로 묶어서 전송</p>
+      <p className={styles.soft}>{`받을 시각에 대시보드가 꺼져 있었으면 그날 켜진 뒤 ${DAILY_WAIT / 60_000}분 후 전송`}</p>
+      <div className={look.set}>
+        <label>받을 시각<input type="time" value={time} onChange={(e) => e.target.value && save({ time: e.target.value })} /></label>
+        <label className={look.skip}><input type="checkbox" checked={!!skip} onChange={(e) => save({ skip: e.target.checked })} /><span>아무 일 없는 날은 건너뛰기<small>확인 필요한 것이 하나도 없는 날</small><small>켜면 보고서가 안 온 날이 정상인지, 대시보드가 꺼진 것인지 구분 안 됨. 건너뛴 날은 최근 활동에 표시</small></span></label>
+      </div>
+      <fieldset className={look.parts}>
+        <legend>받을 곳 <small>아래에서 설정을 마친 알림만 선택 가능</small></legend>
+        {(Object.keys(NAMES) as WayName[]).map((w) => <label key={w} data-off={!isSet(view, w) || undefined}><input type="checkbox" checked={ways.includes(w)} disabled={!isSet(view, w)} onChange={(e) => save({ ways: e.target.checked ? [...ways, w] : ways.filter((one) => one !== w) })} />{NAMES[w]}</label>)}
+      </fieldset>
+      <fieldset className={look.parts}>
+        <legend>넣을 내용</legend>
+        <label><input type="checkbox" checked disabled />성공, 실패 개수</label>
+        <label><input type="checkbox" checked disabled />남은 용량</label>
+        {DAILY_PARTS.map(([id, name]) => <label key={id}><input type="checkbox" checked={parts.includes(id)} onChange={(e) => save({ parts: e.target.checked ? [...parts, id] : parts.filter((p) => p !== id) })} />{name}</label>)}
+      </fieldset>
+      <p className={styles.failed} role="alert">{said || "\u00a0"}</p>
+    </div>
+  );
+}
+
 // Something is on that cannot send.
 export const unheard = ({ kakao }: NotifyView) => kakao.on && kakao.connection !== "ok";
 
@@ -213,6 +252,7 @@ export default function Notify({ view }: { view: NotifyView }) {
       <p className={styles.soft}>백업 성공과 실패의 결과와 다음 백업 날짜 전송. 모든 백업에 적용. 직접 취소한 백업은 제외</p>
       <p className={styles.soft}>복원 훈련은 실패만 전송</p>
       <Speech language={view.language} />
+      <DailyReport view={view} />
       <Settings view={view} />
     </>
   );

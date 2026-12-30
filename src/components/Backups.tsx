@@ -8,6 +8,7 @@ import styles from "./Backups.module.css";
 import Board from "./Board";
 import { check } from "./check";
 import type { Checked } from "./Checkup";
+import Daily from "./Daily";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
 import Guide from "./Guide";
@@ -314,6 +315,7 @@ export default function Backups() {
       {several && view !== "board" && view !== "logs" && <Pick list={pcs.list} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => morph(() => setWhich({ off }))} />}
       {view === "board" && <Board list={pcs.list} jobs={jobs ?? []} onPick={(id) => morph(() => { setWhich({ one: id }); setView("all"); setTyped(""); sift("all"); tuck(tucks.filter((one) => one !== id)); })} />}
 
+      {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="일일 보고서" />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}

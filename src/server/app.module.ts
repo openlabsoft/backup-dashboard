@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ActivityController } from "./activity.controller";
 import { CheckController } from "./check.controller";
+import { DailyController } from "./daily.controller";
 import { DisksController } from "./disks.controller";
 import { DrillsController } from "./drills.controller";
 import { JobsController } from "./jobs.controller";
@@ -15,7 +16,7 @@ import { SettingsController } from "./settings.controller";
 import { VersionController } from "./version.controller";
 
 @Module({
-  controllers: [ActivityController, JobsController, CheckController, DisksController, DrillsController, LoginController, LogsController, McpController, NotifyController, PcsController, SettingsController, VersionController],
+  controllers: [ActivityController, JobsController, CheckController, DailyController, DisksController, DrillsController, LoginController, LogsController, McpController, NotifyController, PcsController, SettingsController, VersionController],
   providers: [SchedulerService, LiveGateway, LinkGateway],
 })
 export class AppModule {}
