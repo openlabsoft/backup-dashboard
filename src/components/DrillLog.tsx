@@ -9,7 +9,6 @@ import shared from "./Backups.module.css";
 import Arrow from "./Arrow";
 import Bubble from "./Bubble";
 import styles from "./DrillLog.module.css";
-import { granted, wished } from "./drill-wish";
 import { nextOf } from "./Drills";
 import Fold from "./Fold";
 import { bytes, time, took } from "./format";
@@ -280,7 +279,7 @@ function Row({ r, name, pc, open, onOpen }: { r: Rec; name: string; pc?: string;
 }
 
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
-export default function DrillLog({ list, jobs, pcOf, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
+export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: string; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
   const { records, waits, missing, loaded, again } = useRecords(list, jobs);
   const [result, setResult] = useState<Result | "">("");
   const [of, setOf] = useState("");
@@ -288,10 +287,8 @@ export default function DrillLog({ list, jobs, pcOf, label }: { list: PcView[]; 
   const [rows, setRows] = useState(ROWS);
   const byJob = useMemo(() => Map.groupBy(records, (r) => r.job), [records]);
   const can = jobs.filter((job) => job.method !== "sync");
-  const [asked] = useState(wished); // on another tab
-  useEffect(granted, []);
-  const [picked, setPicked] = useState(asked?.job ?? "");
-  const [begun, setBegun] = useState({ id: asked?.job ?? "", n: 0 }); // the last one that was pressed in the list, and how many times that was done
+  const [picked, setPicked] = useState(file !== undefined ? jobs[0]?.id ?? "" : "");
+  const [begun, setBegun] = useState({ id: "", n: 0 }); // the last one that was pressed in the list, and how many times that was done
   const [all, setAll] = useState(false);
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
@@ -317,9 +314,19 @@ export default function DrillLog({ list, jobs, pcOf, label }: { list: PcView[]; 
   const tell = (id: string) => { setResult(""); setOf(""); setRows((most) => Math.max(most, records.findIndex((r) => r.id === id) + 1)); setOpen((ids) => (ids.includes(id) ? ids : [...ids, id])); setTimeout(() => document.getElementById(`drill-${id}`)?.scrollIntoView({ block: "center" }), 60); };
   const pick = (change: () => void) => { change(); setRows(ROWS); };
 
+  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} first={file} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} />;
+  // A file selected in the backup files tab keeps its drill and its result in that window.
+  if (file !== undefined) {
+    const result = records.find((r) => r.job === stage?.id && open.includes(r.id));
+    return <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
+      {panel}
+      {result && <div id={`drill-${result.id}`}><Detail r={result} pc={pcOf?.(result)} /></div>}
+    </section>;
+  }
+
   return (
     <section className={styles.drills} aria-label={label} aria-busy={!loaded}>
-      <div ref={top}><Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begin={begun.id === stage?.id} first={asked && !begun.n && stage?.id === asked.job ? asked.file : ""} pcOf={pcOf} records={(stage && byJob.get(stage.id)) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} onTell={tell} /></div>
+      <div ref={top}>{panel}</div>
 
       {lines.length > 0 && <>
       <h2 className={styles.lower}>정기 훈련

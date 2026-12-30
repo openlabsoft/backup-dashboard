@@ -4,6 +4,7 @@ import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { bytes, time, took } from "./format";
+import { backupFacts } from "./Going";
 import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -24,7 +25,7 @@ export function nextOf({ drill, drilled, enabled, draft }: JobView) {
   return at > Date.now() ? `${new Date(at).toLocaleDateString(language, { month: "short", day: "numeric" })} 이후 백업 뒤` : "다음 백업 뒤";
 }
 
-function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow?: () => void }) {
+function Told({ job, pc }: { job: JobView; pc?: string }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const { drill, drilled } = job;
@@ -34,6 +35,7 @@ function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow?: () => v
     ...(drilled?.message ? [["이유", drilled.message]] as [string, string][] : []),
     ["다음 훈련", nextOf(job)],
     ["훈련 주기", `${drill!.days}일마다`],
+    ...backupFacts(job),
     ["훈련 폴더", drill!.dir || job.drillHome || ""],
   ];
   return (
@@ -41,7 +43,6 @@ function Told({ job, pc, onShow }: { job: JobView; pc?: string; onShow?: () => v
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : ""}</strong></header>
       <dl>{rows.map(([name, value]) => <div key={name} className={styles.pair}><dt>{name}</dt><dd>{value || "\u00a0"}</dd></div>)}</dl>
       <footer>
-        {onShow && <button type="button" className={styles.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button>}
         {may("edit") && <button type="button" disabled={busy} onClick={() => { setBusy(true); setSaid(""); ask(`/api/jobs/${job.id}`, "PUT", { drill: false }).catch((e: Error) => { setSaid(e.message); setBusy(false); }); }}><Sign of="stop" />복원 훈련 취소</button>}
         {said && <span>{said}</span>}
       </footer>
@@ -62,7 +63,7 @@ export function Mark({ job }: { job: JobView }) {
 }
 
 // The line of the schedule under what is done, there as long as a backup has its restore drill switched on: which ones do, and how the last drill went.
-export default function Drills({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
+export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const all = jobs.filter((job) => job.drill);
@@ -80,7 +81,7 @@ export default function Drills({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?:
           })}
         </div>
       </div>
-      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><Told job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
+      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><Told job={told} pc={pcOf?.(told)} /></Bubble>}
     </div>
   );
 }

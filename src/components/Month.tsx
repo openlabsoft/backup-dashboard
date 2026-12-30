@@ -4,9 +4,9 @@ import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { took } from "./format";
-import { About } from "./Going";
+import { About, backupFacts } from "./Going";
 import look from "./Going.module.css";
-import Icon, { Sign } from "./Icon";
+import Icon from "./Icon";
 import { nameOf } from "./kinds";
 import { Line } from "./Log";
 import styles from "./Month.module.css";
@@ -57,14 +57,13 @@ function useLogs(jobs: JobView[]) {
   return logs;
 }
 
-function Told({ one: { job, at, state, entry }, pc, onShow }: { one: One; pc?: string; onShow: () => void }) {
-  if (state === "running" || state === "queued") return <About job={job} pc={pc} onShow={onShow} />;
-  const plan: [string, string][] = [["예정 시각", new Date(at).toLocaleString(language, { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })], ["지난번 걸린 시간", job.durationMs ? took(job.durationMs) : "\u00a0"]];
+function Told({ one: { job, at, state, entry }, pc }: { one: One; pc?: string }) {
+  if (state === "running" || state === "queued") return <About job={job} pc={pc} />;
+  const plan: [string, string][] = [["예정 시각", new Date(at).toLocaleString(language, { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })], ["지난번 걸린 시간", job.durationMs ? took(job.durationMs) : "\u00a0"], ...backupFacts(job)];
   return (
     <div className={look.about} data-kind={job.type}>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}</header>
       {entry ? <Line job={job} entry={entry} /> : <dl>{plan.map(([name, value]) => <div key={name} className={look.pair}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
-      <footer><button type="button" className={look.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button></footer>
     </div>
   );
 }
@@ -89,7 +88,7 @@ function sheet(year: number, month: number) {
 }
 
 // A month as in a calendar, or a whole year: what was backed up is filled, what is to come has only an edge. With how many backups the plan makes.
-export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void }) {
+export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
   const [now, setNow] = useState(Date.now);
   const [away, setAway] = useState(0); // months from this one
   const [mode, setMode] = useState<"month" | "year">("month");
@@ -214,7 +213,7 @@ export default function Month({ jobs, pcOf, onShow }: { jobs: JobView[]; pcOf?: 
             <div>{listed.map((one) => <button key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} title={label(one)} onClick={() => setOpen({ ...open, key: one.key })}>{chip(one)}</button>)}</div>
           </div>
         </Bubble>}
-        {told && <Bubble key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} onShow={() => { setOpen(null); onShow(told.job); }} /></Bubble>}
+        {told && <Bubble key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}
       </section>
       {plan.length > 0 && <section className={`${styles.month} ${styles.each}`} aria-labelledby="month-each">
         <header className={styles.band}><h2 id="month-each">백업 카드별 예상 횟수</h2></header>

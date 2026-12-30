@@ -12,7 +12,6 @@ import Daily from "./Daily";
 import { Depots } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
-import { wish } from "./drill-wish";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Hint, type Telling } from "./JobCard";
@@ -167,8 +166,8 @@ export default function Backups() {
   const [added, setAdded] = useState<string[]>([]); // marked as new until the page is left
   const [popping, setPopping] = useState(""); // the one that is just appearing
 
-  const [destination, setDestination] = useState<{ id: string; pc: string; file?: string } | null>(null);
-  const target = destination && jobs?.find((job) => job.id === destination.id);
+  const [notice, setNotice] = useState<{ id: string; file?: string } | null>(null);
+  const target = notice && jobs?.find((job) => job.id === notice.id);
 
   // Added without settings: they are filled in from the settings button of the card. A new card goes to the end of the list, which can be out of sight.
   async function add(type: JobType, onto: string) {
@@ -177,7 +176,7 @@ export default function Backups() {
       const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
       setAdded((ids) => [...ids, id]);
       if (view === "all") showNew(id, onto);
-      else setDestination({ id, pc: onto });
+      else setNotice({ id });
     } catch (e) {
       wrong(e);
     }
@@ -187,7 +186,8 @@ export default function Backups() {
     show(null);
     setTyped("");
     sift("all");
-    uncover(pc);
+    if (!shown(pc)) setWhich({ one: null, off: which.off.filter((one) => one !== pc) });
+    if (tucks.includes(pc)) tuck(tucks.filter((one) => one !== pc));
     setPopping(id);
     setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
   }
@@ -240,29 +240,6 @@ export default function Backups() {
   const seenJobs = jobs?.filter((j) => !leaving.includes(j.id) && shown(j.pc)) ?? [];
 
   const news = useNews({ list: pcs.list, jobs, acts, view }), full = useFull(pcs.list.filter((p) => shown(p.id)), seenJobs);
-  // Scrolling to a card never changes tabs. Only a labelled navigation button does.
-  function uncover(pc: string) {
-    if (!shown(pc)) setWhich({ one: null, off: which.off.filter((one) => one !== pc) });
-    if (tucks.includes(pc)) tuck(tucks.filter((one) => one !== pc));
-  }
-  function toCard(job: JobView) {
-    setView("all");
-    uncover(job.pc ?? "");
-    if (!found(job)) { setTyped(""); sift("all"); }
-    showCard(job.id);
-  }
-  function goToTarget() {
-    if (!destination) return;
-    const { id, pc, file } = destination;
-    setDestination(null);
-    if (file !== undefined) {
-      wish({ job: id, file });
-      morph(() => setView("drills"));
-    } else {
-      setView("all");
-      showNew(id, pc);
-    }
-  }
   const listed = seenJobs.filter((j) => finds(j, typed, pcName(j)));
   const counts = Object.fromEntries(ONLY.map(([id]) => [id, listed.filter((j) => isA(j, id, wrongOne(j.id))).length])) as Record<Only, number>;
   const editingNow = jobs?.find((j) => j.id === editing?.id);
@@ -341,13 +318,13 @@ export default function Backups() {
 
       {jobs && view === "daily" && <Daily notify={notify} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="일일 보고서" />}
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} />}
-      {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
+      {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 훈련" />}
-      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setDestination({ id: job.id, pc: job.pc ?? "", file })} label="백업 파일" />}
+      {jobs && view === "files" && <Files management={fileManage} tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => setNotice({ id: job.id, file })} label="백업 파일" />}
       {jobs && view === "disks" && <Disks management={diskManage} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
-      {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} onShow={toCard} />}
+      {jobs && view === "all" && <Queue jobs={jobs.filter((j) => !leaving.includes(j.id))} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); } : undefined} ready={ready.length} />}
       {jobs?.length === 0 && !several && view === "all" && <p className={styles.empty}>등록된 백업 없음</p>}
       {/* PC by PC. With one there is no title over them: its name stands at the top and on every card. Those not shown stay in the page, so that open settings keep what was typed. */}
       {pcs.list.map((one) => { const mine = jobs?.filter((job) => (job.pc ?? "") === one.id) ?? [], here = view === "all" && shown(one.id) && ((!typed.trim() && only === "all") || mine.some(found)), folded = several && tucks.includes(one.id); return (
@@ -397,12 +374,12 @@ export default function Backups() {
           </div>
         </Popup>
       )}
-      {destination && <Popup title={destination.file !== undefined ? "복원 훈련" : "백업 추가 완료"} sign={destination.file !== undefined ? "restore" : "cards"} onClose={() => setDestination(null)}>
+      {notice && notice.file === undefined && <Popup title="백업 추가 완료" sign="cards" onClose={() => setNotice(null)}>
         {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
-        <div className={styles.actions}>
-          <button type="button" onClick={() => setDestination(null)}>닫기</button>
-          <button type="button" className={styles.primary} onClick={goToTarget}>{destination.file !== undefined ? "복원 훈련 탭으로 이동" : "백업 카드로 이동"}</button>
-        </div>
+        <div className={styles.actions}><button type="button" onClick={() => setNotice(null)}>닫기</button></div>
+      </Popup>}
+      {notice?.file !== undefined && target && <Popup wide title="복원 훈련" sign="restore" onClose={() => setNotice(null)}>
+        <DrillLog list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} jobs={[target]} pcOf={several ? pcName : undefined} file={notice.file} label="복원 훈련" />
       </Popup>}
       {told && telling.what === "log" && <All job={told} onClose={close} />}
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}

@@ -3,12 +3,12 @@ import { language } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import styles from "./Queue.module.css";
 import form from "./Backups.module.css";
-import { date, time, took } from "./format";
+import { bytes, date, time, took } from "./format";
 import Arrow from "./Arrow";
 import Bubble, { Says } from "./Bubble";
 import { useChatter } from "./chatter";
 import Icon, { Sign } from "./Icon";
-import Going, { About, Done } from "./Going";
+import Going, { About, backupFacts, Done } from "./Going";
 import Drills from "./Drills";
 import Fold from "./Fold";
 import look from "./Going.module.css";
@@ -34,22 +34,21 @@ const idOf = (t: Turn) => `${t.job.id}-${t.at}`;
 const placeOf = (t: Turn, day: Turn[]) => `${t.job.id} ${new Date(t.at).toDateString()} ${day.filter((o) => o.job === t.job).indexOf(t)}`;
 
 // What is told of one backup of a day, or of one that is done.
-function Told({ job, pc, onShow, facts }: { job: JobView; pc?: string; onShow: () => void; facts: [string, string][] }) {
+function Told({ job, pc, facts }: { job: JobView; pc?: string; facts: [string, string][] }) {
   return (
     <div className={look.about} data-kind={job.type}>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}</header>
       <dl>{facts.map(([name, value]) => <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment>)}</dl>
-      <footer><button type="button" className={look.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button></footer>
     </div>
   );
 }
-function Turned({ turn: { job, at, state }, pc, day, onShow }: { turn: Turn; pc?: string; day: string; onShow: () => void }) {
-  if (state !== "next") return <About job={job} pc={pc} onShow={onShow} />;
-  return <Told job={job} pc={pc} onShow={onShow} facts={[["다음 백업", `${day} ${hour(at)}`], ["걸린 시간", job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"]]} />;
+function Turned({ turn: { job, at, state }, pc, day }: { turn: Turn; pc?: string; day: string }) {
+  if (state !== "next") return <About job={job} pc={pc} />;
+  return <Told job={job} pc={pc} facts={[["다음 백업", `${day} ${hour(at)}`], ["걸린 시간", job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"], ...backupFacts(job)]} />;
 }
 
 // The queue of all backups, of every PC whatever is shown below: a line of the coming days at the top, and in a popup what comes after.
-export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; onAll?: () => void; ready: number }) {
+export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onAll?: () => void; ready: number }) {
   const [asks, setAsks] = useState(false); // before all of them begin
   const every = useRef<HTMLSpanElement>(null);
   const [now, setNow] = useState(Date.now);
@@ -107,9 +106,14 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
         <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => setOpen(true)}>더보기</button>
         <Arrow open={!brief} onTurn={() => { closeDay(); setBrief(!brief); try { localStorage.setItem(BRIEF, brief ? "no" : "yes"); } catch { /* until the page closes */ } }} />
       </header>
-      <Going jobs={jobs} pcOf={pcOf} onShow={onShow} onMore={() => setOpen(true)} />
-      <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, e) => <Told job={job} pc={pcOf?.(job)} onShow={() => onShow(job)} facts={[["결과", e.ok ? "성공" : "실패"], ["시작 시각", time(e.at)], ["걸린 시간", took(e.durationMs)], ...(e.ok ? [] : [["이유", e.message] as [string, string]])]} />} />
-      <Drills jobs={jobs} pcOf={pcOf} onShow={onShow} />
+      <Going jobs={jobs} pcOf={pcOf} onMore={() => setOpen(true)} />
+      <Done jobs={jobs} now={now} pcOf={pcOf} tell={(job, e) => {
+        const facts: [string, string][] = [["결과", e.ok ? "성공" : "실패"], ["시작 시각", time(e.at)], ["걸린 시간", took(e.durationMs)]];
+        if (!e.ok) facts.push(["이유", e.message]);
+        else if (e.size !== undefined) facts.push(["백업 용량", bytes(e.size)]);
+        return <Told job={job} pc={pcOf?.(job)} facts={[...facts, ...backupFacts(job, false)]} />;
+      }} />
+      <Drills jobs={jobs} pcOf={pcOf} />
       {!line.length && <div className={brief ? styles.little : styles.none} />}
       {line.length > 0 && <Fold open={brief} lazy><ol ref={small} className={styles.brief}>
         {line.map(({ day, n, list }, i) => (
@@ -147,7 +151,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
           ))}</li></ul>
         </div>
       </Bubble>}
-      {one && <Bubble key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} onShow={() => { closeDay(); onShow(one.job); }} /></Bubble>}
+      {one && <Bubble key={picked} frame={brief ? small : row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
       {said && !day && !one && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
         <Popup title={`백업 일정 (앞으로 ${LIST}일)`} sign="queue" onClose={closeSchedule}>
@@ -168,7 +172,7 @@ export default function Queue({ jobs, pcOf, onShow, onAll, ready }: { jobs: JobV
               ))}
             </ol>
             {selected && <Bubble key={detail} frame={schedule} onClose={() => setDetail(null)}>
-              <Turned turn={selected} pc={pcOf?.(selected.job)} day={dayName(selected.at)} onShow={() => { closeSchedule(); onShow(selected.job); }} />
+              <Turned turn={selected} pc={pcOf?.(selected.job)} day={dayName(selected.at)} />
             </Bubble>}
         </Popup>
       )}

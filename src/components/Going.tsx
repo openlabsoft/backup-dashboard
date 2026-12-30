@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
-import { outlook, steps } from "@/lib/steps";
+import { placesOf } from "@/lib/places";
+import { cloudName, outlook, steps } from "@/lib/steps";
 import { FIXED } from "@/lib/fixed";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
-import { about, date, took } from "./format";
+import { about, bytes, date, time, took } from "./format";
 import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -31,8 +32,17 @@ function useClock(runs: boolean) {
   return at;
 }
 
+// Current destinations and the last good backup, even while the next one is running.
+export function backupFacts(job: JobView, includeLast = true): [string, string][] {
+  const locations = placesOf(job).map((p) => job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest)).filter(Boolean);
+  const facts: [string, string][] = [];
+  if (locations.length) facts.push(["저장 위치", locations.join(" · ")]);
+  if (includeLast && job.lastSuccess) facts.push(["마지막 성공", [time(job.lastSuccess), job.size != null && bytes(job.size)].filter(Boolean).join(" · ")]);
+  return facts;
+}
+
 // What is told of one of them, and what can be done with it from here.
-export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: () => void }) {
+export function About({ job, pc }: { job: JobView; pc?: string }) {
   const at = useClock(true);
   const [said, setSaid] = useState("");
   const list = steps(job);
@@ -47,9 +57,9 @@ export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: 
         <dt>지금 단계</dt><dd>{!seen ? "차례 기다림" : <>{seen.here >= 0 && `${seen.here + 1}/${list.length} `}{job.detail}</>}</dd>
         <dt>걸린 시간</dt><dd>{now ? took(Math.max(0, at - now.began)) : "\u00a0"}</dd>
         <dt>남은 시간</dt><dd>{seen && !job.trying && seen.left !== null ? about(seen.left) : "\u00a0"}</dd>
+        {backupFacts(job).map(([key, value]) => <div key={key} className={styles.pair}><dt>{key}</dt><dd>{value}</dd></div>)}
       </dl>
       <footer>
-        <button type="button" className={styles.first} onClick={onShow}><Sign of="open" />백업 카드로 이동</button>
         {job.cancel && may("edit") && <button type="button" disabled={job.cancel === "going"} onClick={() => { setSaid(""); ask(`/api/jobs/${job.id}/cancel`, "POST").catch((e: Error) => setSaid(e.message)); }}><Sign of="stop" />{job.cancel === "going" ? "취소 중" : "취소"}</button>}
         {said && <span>{said}</span>}
       </footer>
@@ -58,7 +68,7 @@ export function About({ job, pc, onShow }: { job: JobView; pc?: string; onShow: 
 }
 
 // A thin line that is always there: how many backups run right now, on all PCs, and for each its picture and how far it is: a press tells the rest. Those that wait for their turn are pale.
-export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onShow: (job: JobView) => void; onMore: () => void }) {
+export default function Going({ jobs, pcOf, onMore }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onMore: () => void }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const busy = [...jobs.filter((j) => j.status === "running"), ...jobs.filter((j) => j.status === "queued")];
@@ -76,7 +86,7 @@ export default function Going({ jobs, pcOf, onShow, onMore }: { jobs: JobView[];
       })}
       {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
       </div>
-      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} onShow={() => { pick(null); onShow(told); }} /></Bubble>}
+      {told && <Bubble key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} /></Bubble>}
     </div>
   );
 }
