@@ -3,6 +3,7 @@
 .part.part > header { justify-content: flex-start; min-height: 48px; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
 .part.part[data-shut] > header { border-bottom-color: transparent; border-radius: 10px; }
 .part > header > h4 { display: flex; flex: none; align-items: center; gap: 4px 8px; width: 142px; min-width: 0; } /* the same in every line, so that what comes after it begins at one spot */
+[data-storage] .part > header > h4 > input { min-height: 0; }
 .part[data-named] > header > h4 { width: 168px; }
 .none { visibility: hidden; display: inline-flex; flex: none; align-items: center; gap: 5px; margin-inline-start: 4px; padding: 5px 12px; font-size: 0.82rem; font-weight: 600; } /* as wide as the button to delete, on the one that cannot be deleted */
 .part > header > h4 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

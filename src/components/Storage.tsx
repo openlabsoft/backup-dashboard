@@ -1,5 +1,5 @@
 import { block } from "./explain";
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { FIRST_PLACE } from "@/lib/places";
 import { flushSync } from "react-dom";
 import { MOST, START } from "@/lib/limits";
@@ -15,7 +15,10 @@ import { unfold, useFold } from "./folds";
 import GoogleDrive, { Connect } from "./GoogleDrive";
 import { Sign } from "./Icon";
 import Locked from "./Locked";
-import { most } from "./me";
+import { ask } from "./ask";
+import { Live } from "./keep";
+import Label from "./Label";
+import { may, most } from "./me";
 import { BUCKETS, GOOGLE } from "./places";
 import Lies from "./Lies";
 import { EMPTY, filledIn, filledOf, inDepot, useWay, wayIn } from "./folder-names";
@@ -81,7 +84,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
 }
 
 // One place of a backup: its own, or one of the stores that all can use. fresh: nothing was ever saved or chosen for it. What was typed for the other one stays in the page.
-function OnePlace({ place = FIRST_PLACE, called, first, isNew, fresh = isNew, onStore, onRemove, ...its }: One & { called: string; first: boolean; isNew?: boolean; fresh?: boolean; onRemove?: () => void }) {
+function OnePlace({ place = FIRST_PLACE, called, ownName, onName, first, isNew, fresh = isNew, onStore, onRemove, ...its }: One & { called: string; ownName: string; onName?: (name: string) => Promise<void>; first: boolean; isNew?: boolean; fresh?: boolean; onRemove?: () => void }) {
   const { job } = its, { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${place}`, first, first);
   const [share, setShare] = useState(() => !!job.depot || (!!fresh && startsShared(depots, false)));
@@ -96,9 +99,10 @@ function OnePlace({ place = FIRST_PLACE, called, first, isNew, fresh = isNew, on
   const stays = share && !!job.depot?.id && job.depot.id === id, where = share ? depot && (stays ? filledOf(job) : inDepot(depot, job)) : filled; // where it is, or would be
   const way = useWay(job.id, where?.address ?? "", stays || !share ? job.drive : undefined);
   return (
-    <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4><span data-keep>{called}</span>{isNew && <New />}</h4>}
+    <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4><Label name={called} own={ownName} about="저장 위치 이름 변경" onKeep={may("edit") ? onName ?? ((called) => ask(`/api/jobs/${jobId}`, "PUT", { place, called })) : undefined} />{isNew && <New />}</h4>}
       brief={<Lies filled={where} way={share && depot ? (stays ? way : undefined) ?? wayIn(depot, job) : way} called={share ? depot?.title : undefined} room={share ? depot?.room : kept ? rooms?.[place] : undefined} />}
       tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove ? <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button> : <span className={part.none} aria-hidden="true"><Sign of="remove" />삭제</span>}</>}>
+      {onName && ownName && <input type="hidden" name="placeName" value={ownName} />}
       <Either share={share}
         own={<div className={styles.fields} ref={fields} onInput={look} onChange={look}>
           <PlaceFields {...its} place={place} onStore={(store) => { setOwn(store); onStore(store); look(); }} />
@@ -122,7 +126,11 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
   // Another place of this backup that has a client for Google already lends it, as another backup does.
   const own = [first.job, ...more.map((p) => p.job)].find(({ drive }) => drive?.hasSecret && !drive.s3)?.drive;
   const { list, isNew, drop } = useComing(more, onRemove);
-  const names = [first.job.called?.first || `저장 위치 ${1}`, ...more.map(({ id }, i) => first.job.called?.[id] || `저장 위치 ${i + 2}`)];
+  const live = useContext(Live) ?? first.job;
+  const [pending, setPending] = useState<Record<string, string>>({});
+  const unsaved = (id: string) => id !== FIRST_PLACE && isNew(id) && !live.more?.some((p) => p.id === id);
+  const nameOf = (id: string) => (unsaved(id) ? pending[id] : live.called?.[id]) ?? "";
+  const names = [nameOf(FIRST_PLACE) || `저장 위치 ${1}`, ...more.map(({ id }, i) => nameOf(id) || `저장 위치 ${i + 2}`)];
   function add(e: React.MouseEvent<HTMLElement>) {
     const all = e.currentTarget.closest<HTMLElement>("[data-storage]")!;
     let id = "";
@@ -136,10 +144,11 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
       tools={<button type="button" {...block(more.length + 1 >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>}>
       {temp}
       <Rows>
-        <Row gone={false} fresh={false}><OnePlace {...first} first={begun} fresh={untouched} called={names[0]} lender={own ?? first.lender} /></Row>
+        <Row gone={false} fresh={false}><OnePlace {...first} first={begun} fresh={untouched} called={names[0]} ownName={nameOf(FIRST_PLACE)} lender={own ?? first.lender} /></Row>
         {list.map(({ id, job, gone }, i) => (
           <Row key={id} gone={gone} fresh={isNew(id)}>
-            <OnePlace job={job} place={id} first={begun || isNew(id)} isNew={isNew(id)} called={first.job.called?.[id] || `저장 위치 ${i + 2}`} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
+            <OnePlace job={job} place={id} first={begun || isNew(id)} isNew={isNew(id)} called={names[i + 1]} ownName={nameOf(id)}
+              onName={unsaved(id) ? async (name) => setPending((all) => ({ ...all, [id]: name })) : undefined} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
           </Row>
         ))}
       </Rows>

@@ -467,6 +467,13 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const choice: Choice = { ...shared, job: { id: old?.id ?? "", name }, paths, jobs: others };
   const { dest, drive, depot } = b.share === "yes" ? sharedPlace(b.depot, gaps, old && placesOf(old)[0], cloudFiles, choice) : placeFields(b, gaps, old ? [...lenders, { ...old, drive: undefined }] : lenders, old?.drive, cloudFiles);
   const more = moreFields(b, gaps, lenders, old, cloudFiles, choice);
+  let called = old?.called;
+  if (Array.isArray(b.more)) {
+    for (const [i, place] of more.entries()) {
+      const name = text(b.more[i]?.placeName).slice(0, 40);
+      if (name && !old?.more?.some((p) => p.id === place.id)) called = { ...called, [place.id]: name };
+    }
+  }
   const all = [{ dest, drive }, ...more], dests = all.map((p) => p.dest).filter(Boolean);
   apart(all, gaps);
   const address = type === "perforce" ? text(b.address) : "";
@@ -499,7 +506,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const taken_ = [depot, ...more.map((p) => p.depot), ...(stores ?? []).map((s) => s.depot)].flatMap((d) => d?.id || []);
   if (new Set(taken_).size < taken_.length) throw new Error("한 백업에서 같은 공용 저장소는 한 번만 사용 가능");
   wrong?.push(...new Set(gaps.wrong));
-  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(depot && { depot }), ...(more.length && { more }), ...(old?.called && { called: old.called }), ...(stores?.length && { stores }), ...extra, days, keep, ...(gaps.found && { draft: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
+  return { type, name, source, dest, address, ...(method && { method }), program, ...(drive && { drive }), ...(depot && { depot }), ...(more.length && { more }), ...(called && { called }), ...(stores?.length && { stores }), ...extra, days, keep, ...(gaps.found && { draft: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
 }
 
 // Why a store cannot be used yet. Empty: it can.
