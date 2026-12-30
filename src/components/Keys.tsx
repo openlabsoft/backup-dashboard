@@ -1,8 +1,8 @@
 import { block } from "./explain";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
-import { placesOf } from "@/lib/places";
-import type { JobView, S3 } from "@/lib/types";
+import { FIRST_PLACE, placesOf } from "@/lib/places";
+import type { Job, JobView, S3 } from "@/lib/types";
 import { CLOUDS } from "@/lib/steps";
 import styles from "./Backups.module.css";
 import Look from "./Look";
@@ -11,6 +11,8 @@ import { googlePictures, lostPictures, type Picture, PICTURES } from "./pictures
 import { BUCKETS, GOOGLE } from "./places";
 import Popup from "./Popup";
 import Renew from "./Renew";
+import { Live } from "./keep";
+import { placeOf } from "./values";
 import { HowTo } from "./WebLink";
 
 const Steps = ({ steps, pictures }: { steps: string[]; pictures: Record<number, Picture> }) => <ol className={styles.steps}>{steps.map((step, i) => <li key={step}>{step}{pictures[i] && <Look of={pictures[i]} />}</li>)}</ol>;
@@ -25,6 +27,23 @@ export function Ends({ job, place, className }: { job: Pick<JobView, "id" | "des
     <>
       {next && <button type="button" className={className} aria-haspopup="dialog" {...block(!may("edit") && "권한 없음")} onClick={() => setOpen(next.id)}>{`구글 드라이브 API 연결 ${daysLeft(next.drive!.ends!)}일 뒤 끊김`}{may("edit") && <b>해결하러 가기</b>}</button>}
       {open && createPortal(<Popup title="구글 드라이브 API 7일 끊김 해결" sign="help" kept onClose={() => setOpen(null)}><Renew job={job.id} place={open} drive={all.find(({ id }) => id === open)?.drive} onDone={() => setOpen(null)} /></Popup>, document.querySelector(`.${styles.main}`) ?? document.body)}
+    </>
+  );
+}
+
+export function GoogleKeys({ job, secret }: { job: Job; secret?: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const live = useContext(Live);
+  const close = () => setOpen(null);
+  const of = secret ? GOOGLE.secret : GOOGLE.access;
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" aria-label={`${of} 받는 방법`} onClick={(e) => setOpen(placeOf(e.currentTarget) ?? FIRST_PLACE)}>받는 방법</button>
+      {open && createPortal(
+        <Popup title={<>구글 드라이브 API: {of} 받는 방법</>} sign="help" kept onClose={close}>
+          <Renew job={job.id} place={open} drive={live ? placesOf(live).find(({ id }) => id === open)?.drive : job.drive} onDone={close} />
+        </Popup>, document.querySelector(`.${styles.main}`) ?? document.body
+      )}
     </>
   );
 }

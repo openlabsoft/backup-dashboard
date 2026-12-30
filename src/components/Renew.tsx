@@ -20,7 +20,9 @@ export default function Renew({ job, place = FIRST_PLACE, drive, onDone }: { job
   const [said, setSaid] = useState("");
   const pictures = googlePictures();
   const number = ID.exec(id.trim())?.[1]; // the project it belongs to
-  const wrong = !id.trim() ? "" : !number ? "클라이언트 ID는 .apps.googleusercontent.com 으로 끝나는 값" : id.trim() === old ? "7일마다 끊기는 지금 ID와 같은 값" : "";
+  const [opened] = useState(Date.now);
+  const sevenDays = drive?.connection === "ok" && drive.joined && drive.ends && Date.parse(drive.ends) > opened && Math.round((Date.parse(drive.ends) - Date.parse(drive.joined)) / 60_000) === 7 * 24 * 60;
+  const wrong = !id.trim() ? "" : !number ? "클라이언트 ID는 .apps.googleusercontent.com 으로 끝나는 값" : sevenDays && id.trim() === drive.clientId ? "7일마다 끊기는 지금 ID와 같은 값" : "";
   const ready = !!number && !wrong && !!secret.trim();
   const done = !!drive && drive.clientId !== old && drive.connection === "ok";
   const key = useRef<HTMLInputElement>(null), password = useRef<HTMLInputElement>(null);
