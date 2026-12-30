@@ -2614,7 +2614,7 @@
  "잠금 화면에서 지원 현황": "Lock screen support",
  "방화벽 포트 {0}": "Firewall port {0}",
  "본부 (다른 PC 관리)": "Hub (Manage other PCs)",
- "일꾼 (본부 연결)": "Worker (Connect to hub)",
+ "일꾼 (본부에서 요청한 업무를 수행)": "Worker (Runs tasks requested by the hub)",
  "pg_dumpall 덤프": "pg_dumpall dump",
  "mongodump 덤프": "mongodump dump",
  "mysqldump 덤프": "mysqldump dump",

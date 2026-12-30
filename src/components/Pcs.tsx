@@ -208,7 +208,7 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
         {said?.at === "list" && note("list")}
       </div>
       <div className={styles.group}>
-        <h3>일꾼 (본부 연결)</h3>
+        <h3>일꾼 (본부에서 요청한 업무를 수행)</h3>
         <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
         {note("take")}
         <section className={look.linked} aria-label="연결된 본부">
