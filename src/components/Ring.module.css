@@ -1,6 +1,15 @@
 .edge { position: absolute; inset: -1px; border: 2px solid var(--live); border-radius: 99px; pointer-events: none; }
 .wide { inset: -5px -9px; border-radius: 16px; }
 
+/* Outside of what it goes round, so that nothing moves. It turns only while it is seen, also while it fades. */
+.around { display: none; position: absolute; inset: -3px; padding: 2px; border-radius: 15px; background: var(--live); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; pointer-events: none; }
+.around[data-on] { display: block; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .around { background: conic-gradient(from var(--turn), color-mix(in srgb, var(--live) 17%, transparent) 40%, var(--live) 85%, color-mix(in srgb, var(--live) 17%, transparent)); transition: opacity 0.5s, display 0.5s allow-discrete; animation: around 3.6s linear infinite; }
+  @starting-style { .around[data-on] { opacity: 0; } }
+}
+@keyframes around { to { --turn: 1turn; } }
+
 /* A single soft crest travels only over the completed portion of the bar. */
 .progress { border-radius: 99px; background: color-mix(in srgb, var(--live) 17%, transparent); overflow: hidden; }
 .progress > * { display: block; height: 100%; border-radius: inherit; background: var(--live); }

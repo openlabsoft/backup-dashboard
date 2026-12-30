@@ -12,6 +12,7 @@ import Name from "./Name";
 import State from "./Online";
 import OpenPc from "./OpenPc";
 import look from "./Pcs.module.css";
+import { Around } from "./Ring";
 import Steady from "./Steady";
 
 // What stands at the top of a card.
@@ -66,6 +67,7 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
         <div className={styles.nameRow}>
           <span className={styles.icon}>
             <Icon type={job.type} />
+            <Around on={job.status === "running"} />
             {wrong && <Tip head="설정 잘못됨" tone="failed" className={styles.warn}>!</Tip>}
           </span>
           <div className={beside ? styles.caption : undefined}><Name job={job} />{beside && status}</div>
