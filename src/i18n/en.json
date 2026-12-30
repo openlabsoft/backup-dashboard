@@ -1,4 +1,5 @@
 {
+ "이미 테스트한 파일": "File already tested",
  "테스트 시작 시각": "Test start time",
  "테스트 시작 시각이 올바르지 않음": "Invalid test start time",
  "복원 테스트 주기 필요": "A restore test schedule is required",

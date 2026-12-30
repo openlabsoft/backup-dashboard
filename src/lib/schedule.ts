@@ -41,15 +41,19 @@ export function timedDrill(job: Job, plan: NonNullable<Job["drill"]>, last?: str
 // Advance on the original calendar even when a busy PC ran a slot late.
 // Manual tests leave the regular slot alone. Failed and skipped slots count.
 export function nextDrill(job: Job, state?: Pick<RunState, "drill">): number | null {
+  const last = state?.drill?.regular === undefined ? state?.drill : state.drill.regular;
+  return drillSlot(job, last?.at);
+}
+
+export function drillSlot(job: Job, after?: string): number | null {
   const plan = job.drill;
   if (!plan?.time || job.draft || job.method === "sync") return null;
-  const last = state?.drill?.regular === undefined ? state?.drill : state.drill.regular;
-  const from = plan.from ?? plan.since ?? last?.at;
+  const from = plan.from ?? plan.since ?? after;
   if (!from || (plan.weekdays && !plan.weekdays.length)) return null;
   const first = plan.weekdays
     ? following(plan, atTime(Date.parse(from), -1, plan.time), Date.parse(from) - 1)
     : dueTime({ ...plan, scheduledFrom: from });
-  return last ? following(plan, first, Date.parse(last.at)) : first;
+  return after ? following(plan, first, Date.parse(after)) : first;
 }
 
 function dueTime(job: Period, state?: Partial<RunState>): number {

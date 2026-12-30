@@ -12,14 +12,14 @@ process.env.BACKUP_DATA_DIR = home;
 const require = createRequire(import.meta.url);
 const { shared, update, read, addLog, dataDir } = require("../dist/lib/store.js");
 assert.equal(dataDir, home);
-const { migrateDrills, drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
+const { drillNow, stopDrill, migrateDrills, drillDue, scheduleDrills, drillsLeft, drilling } = require("../dist/lib/drill.js");
 const { nextDrill } = require("../dist/lib/schedule.js");
 const { drillOf } = require("../dist/lib/validate.js");
 const { drillTime } = require("../dist/lib/limits.js");
 const at = (day, hour = 9) => +new Date(2026, 0, day, hour);
 const iso = (...args) => new Date(at(...args)).toISOString();
 const plan = { days: 7, time: "09:00", from: iso(5, 8), dir: join(home, "tests") };
-const job = { id: "mock", name: "mock", type: "folder", method: "copy", source: join(home, "original"), dest: join(home, "copies"), drill: plan };
+const job = { id: "mock", keep: 4, name: "mock", type: "folder", method: "copy", source: join(home, "original"), dest: join(home, "copies"), drill: plan };
 const state = { lastSuccess: iso(5, 7) };
 const done = { at: iso(5), result: "ok" };
 
@@ -102,8 +102,43 @@ test("a busy backup delays one queued test which reads the latest file after rel
   for (let i = 0; i < 100 && (drillsLeft().length || drilling()); i++) await wait(50);
   const repeated = (await read()).state.mock.drill;
   assert.equal(repeated.at, iso(26));
-  assert.equal(repeated.file, result.file);
-  assert.equal(repeated.result, "ok");
+  assert.equal(repeated.result, "skipped");
+  assert.equal(repeated.message, "이미 테스트한 파일");
+  assert.equal(nextDrill(job, { drill: repeated }), at(33));
+  const { readDrills, addDrill } = require("../dist/lib/drill-log.js");
+  const records = async () => (await readDrills()).filter((r) => r.job === job.id);
+  assert.equal((await records()).length, 2);
+  const finish = async () => {
+    for (let i = 0; i < 100 && (drillsLeft().length || drilling()); i++) await wait(50);
+    return (await records())[0];
+  };
+  const run = async (day) => {
+    t.mock.timers.setTime(at(day));
+    const data = await read();
+    scheduleDrills(data.jobs.filter((j) => j.id === job.id), data.state);
+    return finish();
+  };
+  assert.equal((await run(33)).message, "이미 테스트한 파일");
+  t.mock.timers.setTime(at(34));
+  await drillNow(job.id);
+  assert.equal((await finish()).result, "ok");
+  assert.equal(nextDrill(job, (await read()).state.mock), at(40));
+  assert.equal((await run(40)).result, "skipped");
+  for (const [day, outcome] of [[47, "failed"], [54, "stopped"]]) {
+    await addDrill({ ...(await records())[0], id: "mock-" + outcome, at: iso(day - 1), result: outcome, message: outcome });
+    const retry = await run(day);
+    assert.equal(retry.result, "ok");
+    assert.equal(retry.file, result.file);
+  }
+  shared.changed = () => { if (drilling()) void stopDrill(job.id, "직접 중단"); };
+  try {
+    assert.equal((await run(61)).result, "stopped");
+  } finally {
+    shared.changed = undefined;
+  }
+  const data = await read();
+  const saved = data.jobs.find((j) => j.id === job.id);
+  assert.equal(nextDrill(saved, data.state.mock), at(68));
 });
 
 test("no backup file consumes the slot without creating a backup state", async (t) => {

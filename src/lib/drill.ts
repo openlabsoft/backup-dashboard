@@ -1,4 +1,4 @@
-import { nextDrill, timedDrill } from "./schedule";
+import { drillSlot, nextDrill, timedDrill } from "./schedule";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
@@ -8,12 +8,12 @@ import { pipeline } from "node:stream/promises";
 import { actor } from "./actor";
 import { always, check, count, newRun, type Run, signal, watch, within } from "./cancel";
 import { type Bit, locate } from "./download";
-import { addDrill, markDrill, markedDrill, readDrills } from "./drill-log";
+import { ALREADY_TESTED, addDrill, markDrill, markedDrill, readDrills } from "./drill-log";
 import { FIXED } from "./fixed";
 import { limitsNow } from "./limits";
 import { log } from "./log";
 import { tellDrill } from "./notify";
-import { only, placesOf } from "./places";
+import { FIRST_PLACE, only, placesOf } from "./places";
 import { cloudName, fileOf } from "./steps";
 import { addAct, dataDir, read, readHistory, shared, update } from "./store";
 import type { Drilled, DrillReady, DrillRecord, DrillStep, DrillStepId, Job, RunState } from "./types";
@@ -30,7 +30,7 @@ const GROWS = 4; // how much bigger a backup is reckoned to get when it is unpac
 const NO_ROOM = "훈련 폴더의 빈 용량이 모자라 건너뜀";
 
 class Little extends Error {}
-class NoBackup extends Error {}
+class SkipTest extends Error {}
 type Now = { id: string; run: Run; record: DrillRecord; asked: boolean; why?: string; ended: Promise<void> };
 let now: Now | undefined;
 let line: Promise<unknown> = Promise.resolve();
@@ -111,17 +111,18 @@ async function enough(dir: string, bytes: number) {
 }
 
 // The places of a backup, the one that was looked at the longest ago first.
-async function inTurn(job: Job) {
+async function inTurn(job: Job, records?: DrillRecord[]) {
   const places = placesOf(job);
   if (places.length < 2) return places;
   const last = new Map<string, number>();
-  for (const r of await readDrills()) if (r.job === job.id && r.place && (r.result === "ok" || r.result === "failed") && !last.has(r.place)) last.set(r.place, Date.parse(r.at));
+  for (const r of records ?? await readDrills()) if (r.job === job.id && r.place && (r.result === "ok" || r.result === "failed") && !last.has(r.place)) last.set(r.place, Date.parse(r.at));
   return places.toSorted((a, b) => (last.get(a.id) ?? 0) - (last.get(b.id) ?? 0));
 }
 
 // Scheduled tests use the newest remaining backup. A manual selection must never be substituted.
 async function newest(job: Job, pick: Pick) {
-  const places = await inTurn(job);
+  const records = now!.asked ? undefined : await readDrills();
+  const places = await inTurn(job, records);
   for (const entry of await readHistory(job.id)) {
     if (pick.at && entry.at !== pick.at) continue;
     const name = entry.ok && !entry.gone && fileOf(entry.message);
@@ -134,11 +135,14 @@ async function newest(job: Job, pick: Pick) {
       if (!found && !now!.asked) continue;
       Object.assign(now!.record, { place: place.id, where: job.called?.[place.id] || (place.drive ? cloudName(place.drive) : place.dest), file: called });
       if (!found) throw new Error("백업 파일이 저장 위치에 없음");
+      // A skip is not a new verdict. A later failure or interruption needs another try.
+      const previous = records?.find((r) => r.job === job.id && (r.place ?? FIRST_PLACE) === place.id && r.file === called && r.result !== "skipped");
+      if (previous?.result === "ok") throw new SkipTest(ALREADY_TESTED);
       return found;
     }
     if (now!.asked) break;
   }
-  throw new NoBackup("테스트할 백업 파일 없음");
+  throw new SkipTest("테스트할 백업 파일 없음");
 }
 
 async function unpack(job: Job, pick: Pick) {
@@ -206,6 +210,17 @@ async function measure(own: string) {
   return { files, size, most: size + zip, ...(last && { last }) };
 }
 
+// A stopped automatic test consumes its slot without replacing the last result.
+async function consumeStopped(record: DrillRecord) {
+  if (record.by !== undefined) return;
+  await update((d) => {
+    const job = d.jobs.find((j) => j.id === record.job);
+    if (!job?.drill || (job.drill.from && Date.parse(job.drill.from) > Date.parse(record.at))) return;
+    const next = drillSlot(job, record.at);
+    if (next) job.drill.from = new Date(next).toISOString();
+  }).catch((e) => console.error("stopped restore test not rescheduled", e));
+}
+
 // False: a backup came first, it has to wait again.
 async function drill(id: string): Promise<boolean> {
   if (removing.has(id)) return true;
@@ -222,7 +237,7 @@ async function drill(id: string): Promise<boolean> {
   const run = newRun(), began = Date.now();
   run.name = `${job.name || id} (restore drill)`;
   run.tell = () => shared.changed?.();
-  const record: DrillRecord = { id: randomUUID(), job: id, name: job.name, type: job.type, result: "stopped", at: new Date(began).toISOString(), durationMs: 0, message: "", ...(by && { by }), dir: homeOf(job), steps: [] };
+  const record: DrillRecord = { id: randomUUID(), job: id, name: job.name, type: job.type, result: "stopped", at: new Date(began).toISOString(), durationMs: 0, message: "", ...(wish && { by }), dir: homeOf(job), steps: [] };
   let over = () => {};
   const mine: Now = { id, run, record, asked: !!wish, ended: new Promise((done) => { over = done; }) };
   now = mine;
@@ -238,12 +253,12 @@ async function drill(id: string): Promise<boolean> {
     await within(run, () => unpack(job, wish ?? {}));
     record.result = "ok";
   } catch (e) {
-    const empty = !wish && e instanceof NoBackup;
+    const skip = !wish && e instanceof SkipTest;
     const little = e instanceof Little || (e as NodeJS.ErrnoException).code === "ENOSPC";
     if (run.abort.signal.aborted && !run.late) Object.assign(record, { result: "stopped", message: mine.why ?? "" });
-    else Object.assign(record, { result: little || empty ? "skipped" : "failed", message: run.late ? "최대 시간을 넘어서 중단" : little ? NO_ROOM : (e as Error).message });
+    else Object.assign(record, { result: little || skip ? "skipped" : "failed", message: run.late ? "최대 시간을 넘어서 중단" : little ? NO_ROOM : (e as Error).message });
     if (record.result === "stopped") log(`${run.name}: stopped`);
-    else if (!empty) console.error("restore drill", record.result, run.name, e);
+    else if (!skip) console.error("restore drill", record.result, run.name, e);
     close(record.result);
     Object.assign(record, await measure(own).catch(() => ({})));
   } finally {
@@ -255,7 +270,8 @@ async function drill(id: string): Promise<boolean> {
     await addDrill(record).then(() => remember(null)).catch((e) => console.error("restore drill not written down", e));
     const { result, at, message, file, files, size, durationMs } = record;
     let next: number | null = null;
-    if (result !== "stopped") await update((d) => {
+    if (result === "stopped") await consumeStopped(record);
+    else await update((d) => {
       const its = d.jobs.find((j) => j.id === id);
       if (!its) return;
       const before = d.state[id]?.drill;
@@ -459,6 +475,7 @@ export async function tidyDrills() {
     const cut = await markedDrill();
     const known = await readDrills();
     if (cut && !known.some((r) => r.id === cut.id)) await addDrill({ ...cut, result: "stopped", message: "프로그램이 꺼져서 중간에 멈춤", steps: cut.steps.map((s) => (s.ms || s.result === "none" ? s : { ...s, result: "stopped" as const })) });
+    if (cut && !known.some((r) => r.id === cut.id && r.result !== "stopped")) await consumeStopped(cut);
     if (cut) await markDrill(null);
     for (const job of jobs) {
       const old = state[job.id]?.drill;

@@ -9,7 +9,7 @@ import { titled } from "./depot-place";
 import { depotViews } from "./depots";
 import { type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
-import { readDrills } from "./drill-log";
+import { ALREADY_TESTED, readDrills } from "./drill-log";
 import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
 import { list } from "./engine";
 import { FIXED } from "./fixed";
@@ -248,7 +248,7 @@ export async function view(open = false): Promise<DisksView> {
       for (const k of its) {
         const entry = k.sync ? undefined : madeBy(log, place, k.name) ?? (place.startsWith(STORE) ? log.findLast((e) => e.ok && (fileOf(e.message) === k.name || Object.values(e.names ?? {}).includes(k.name))) : undefined);
         const state = k.sync ? undefined : stateOf(k, open), elsewhere = place.startsWith(STORE) ? [] : besides(job, log, found, place, k.name), last = !place.startsWith(STORE) && isLast(job, log, found, place, k.name);
-        const drill = drills.find((d) => d.job === job.id && d.file === k.name && d.place === place && d.result !== "stopped")?.result;
+        const drill = drills.find((d) => d.job === job.id && d.file === k.name && d.place === place && d.result !== "stopped" && d.message !== ALREADY_TESTED)?.result;
         const no = k.sync ? "동기화 백업은 삭제 불가" : trashed ? "휴지통에 있는 백업 카드의 파일은 삭제 불가" : state === "unknown" || !entry ? "백업 기록으로 확인할 수 없어 삭제 불가" : state === "other" ? "백업할 때와 내용이 달라 삭제 불가" : undefined;
         kept.push({ ...(depot && { depot }), spot, job: job.id, place, name: k.name, ...(entry && { at: entry.at }), bytes: k.bytes, state, last, others: elsewhere.length, ...(k.parts && { parts: k.parts }), ...(drill && drill !== "stopped" && { drill }), ...(no && { no }) });
       }
