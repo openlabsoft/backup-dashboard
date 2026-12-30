@@ -1,4 +1,4 @@
-import { block, buttonState } from "./explain";
+import { block, buttonState, explain } from "./explain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TaskView } from "@/lib/disks";
 import { type Rule, scoped, tooOld, type Where, yearsAgo } from "@/lib/keep";
@@ -76,7 +76,7 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
   const skipped = (sum: Sum) => (sum.skipped ? [`백업 카드 ${n(sum.skipped)}개 확인 불가`] : []);
   const change = (next: string) => { setAsks(null); setSaid(""); onProblem(""); setValue(next); };
 
-  const press = async () => {
+  const press = async (button: HTMLButtonElement) => {
     if (lacks) return;
     setStep("looks");
     setSaid("");
@@ -86,7 +86,8 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
     if (left.current) return;
     const sum = sumOf(its, jobs);
     onProblem([...problems(its), ...skipped(sum)].join(", "));
-    if (sum.files) setAsks({ parts: its, sum, rule, jobs }); else if (its.some((part) => part.preview)) setSaid("지울 파일 없음");
+    if (sum.files) setAsks({ parts: its, sum, rule, jobs });
+    else if (its.some((part) => part.preview)) explain(button, "삭제할 파일 없음");
     setStep("");
   };
   const apply = async () => {
@@ -133,7 +134,7 @@ function Line({ by, list, jobs, where, busy, onBusy, onProblem, onDone }: Props 
       <div className={styles.action}>
         <InlineCount rule={years ? "years" : "store"} sentence={sentence} value={value} name={name} limit={999} disabled={busy || !!step} onChange={change} />
         <button type="button" aria-label={title} aria-haspopup="dialog" aria-expanded={!!asks}
-          {...block(busy || step ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={() => void press()} />
+          {...block(busy || step ? "진행 중" : lacks && "삭제 권한 없음", busy || !!step)} onClick={(e) => void press(e.currentTarget)} />
       </div>
       <span role="status">{said}</span>
       {asks && <Bubble frame={frame} confirm={title} onClose={close}>
