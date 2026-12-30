@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { tr } from "@/i18n";
 import type { Shape } from "@/lib/file-kind";
 import { Shell } from "./Egg";
+import FileEgg from "./FileEgg";
 import { CLOUDS } from "@/lib/steps";
 import { ALSO, TYPE_NAME } from "./kinds";
 import { HELP, type Picture } from "./help-data";
@@ -13,10 +14,12 @@ import styles from "./Backups.module.css";
 import own from "./Guide.module.css";
 
 // Eggs that show what a colour means.
-const EGGS: Record<Extract<Picture, `egg-${string}`>, Shape[]> = { "egg-whole": ["whole"], "egg-split": ["split"], "egg-folder": ["folder"] };
+const EGGS: Record<"egg-whole" | "egg-split" | "egg-folder", Shape[]> = { "egg-whole": ["whole"], "egg-split": ["split"], "egg-folder": ["folder"] };
 const isEgg = (of: Picture): of is keyof typeof EGGS => of in EGGS;
 
 function SymbolFor({ of }: { of: Picture }) {
+  // An egg as the file view draws it, large enough for its size to be read.
+  if (of === "egg-inside") return <svg className={own.inside} width="46" height="58" viewBox="-14 -18 28 35.5"><FileEgg shapes={["whole"]} places={[{ id: "folder" }]} nth={0} fresh={false} size={8.5 * 1024 ** 3} /></svg>;
   if (isEgg(of)) return <svg width="22" height="28" viewBox="-15 -21.5 31 39.5"><Shell of={EGGS[of]} /></svg>;
   return <Sign of={of} />;
 }
@@ -49,7 +52,7 @@ function Help({ onStart }: { onStart: () => void }) {
       title,
       intro,
       items: showAll ? items : items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
-      restore: restore && matches(restore.notice, restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
+      restore: restore && matches(restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
     };
   }).filter(({ items, restore }) => items.length || restore) : [topic];
 
@@ -76,13 +79,13 @@ function Help({ onStart }: { onStart: () => void }) {
             <h3>{title}</h3>
             {intro && <p className={own.intro}>{intro}</p>}
             {restore ? <div className={own.restore}>
-              <div className={own.notice}><b>{restore.notice}</b><p>{restore.procedure}</p></div>
+              <div className={own.notice}><p>{restore.procedure}</p></div>
               {restore.steps.map(({ number, heading, groups }) => (
                 <div key={number} className={own.step}>
                   <h4><span>{number}</span>{heading}</h4>
                   <div>
                     {groups.flatMap((group) => group.links.map(({ key, name, href }) => (
-                      <a key={key} href={href} target="_blank" rel="noopener noreferrer">{name}</a>
+                      <p key={key} className={own.address}><b>{name}:</b> <a dir="ltr" href={href} target="_blank" rel="noopener noreferrer">{href}</a></p>
                     )))}
                   </div>
                 </div>
@@ -90,8 +93,8 @@ function Help({ onStart }: { onStart: () => void }) {
             </div> : <ul className={items.length > 6 ? own.dense : undefined}>
               {items.map(([picture, name, meaning]) => (
                 <li key={name}>
-                  <span className={own.icon} data-art={isEgg(picture) || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
-                  <div><b>{name}</b>{meaning && <p>{meaning}</p>}</div>
+                  <span className={own.icon} data-art={isEgg(picture) || picture === "egg-inside" || undefined} aria-hidden="true"><SymbolFor of={picture} /></span>
+                  {meaning ? <p className={own.line}><b><>{name}</>:</b> <>{meaning}</></p> : <div><b>{name}</b></div>}
                 </li>
               ))}
             </ul>}

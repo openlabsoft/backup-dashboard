@@ -29,17 +29,21 @@
 .page b:only-child::first-letter { text-transform: uppercase; }
 .page .dense li { padding-block: 5px; }
 .page b { display: block; font-size: 0.92rem; margin-bottom: 2px; }
+.page .line b { display: inline; margin: 0; }
 .icon { display: flex; align-items: center; justify-content: center; color: var(--accent-strong); }
 .icon:not([data-art]) > svg { box-sizing: content-box; background: var(--tint); border-radius: 11px; padding: 9px; }
+.inside { flex: none; }
+.inside [fill="var(--accent)"] { fill: var(--egg-mark); }
 .notice { padding: 10px 12px; border-radius: 9px; background: var(--tint); }
-.notice b { color: var(--accent-strong); }
 .notice p { font-size: .84rem; text-wrap: pretty; }
 .step { margin-top: 12px; }
 .step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .94rem; font-weight: 700; }
 .step h4 span { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .82rem; }
-.step > div { display: flex; flex-wrap: wrap; gap: 5px 6px; }
-.restore a { border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; background: var(--solid); color: var(--accent-strong); font-size: .82rem; font-weight: 550; line-height: 1.3; text-decoration: none; }
-.restore a:is(:hover, :focus-visible) { background: var(--tint); border-color: var(--accent); }
+.step > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.step .address { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.step .address b { flex: none; margin: 0; }
+.restore a { min-width: 0; overflow: hidden; text-overflow: ellipsis; border-radius: 3px; color: var(--accent-strong); text-underline-offset: 3px; }
+.restore a:is(:hover, :focus-visible) { background: var(--tint); }
 .empty { margin-top: 20px; text-align: center; color: var(--soft); }
 .guide footer { grid-area: foot; display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
 .guide footer button { display: flex; align-items: center; gap: 6px; }
@@ -52,7 +56,6 @@
   .page { padding-inline-end: 2px; }
   .step { margin-top: 10px; }
   .step > div { gap: 4px; }
-  .restore a { padding: 3px 6px; font-size: .78rem; }
   .page li { gap: 8px; padding-block: 8px; }
   .guide footer { padding-top: 8px; }
 }
