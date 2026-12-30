@@ -5,16 +5,16 @@
 .move { display: flex; gap: 5px; }
 .month .move button { display: grid; place-items: center; min-width: 34px; height: 32px; padding: 0 11px; background: var(--solid); font-size: 0.84rem; line-height: 1; }
 .month .move button:is(:first-child, :last-child) { padding: 0 0 3px; font-size: 1.3rem; }
-.band ul { display: flex; gap: 16px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: 0.86rem; }
+.band ul { display: flex; gap: 10px; margin: 0; margin-inline-start: auto; padding: 0; list-style: none; font-size: 0.86rem; }
 .band li { display: flex; align-items: center; gap: 6px; }
-.band li b { min-width: 2.2em; font-variant-numeric: tabular-nums; }
+.band li b { min-width: 2.7em; font-variant-numeric: tabular-nums; }
 .band li i { width: 15px; height: 15px; border: 1.5px solid var(--accent); border-radius: 5px; }
 .band li .ok { background: var(--accent); }
 .band li .failed { border-color: var(--failed); background: var(--failed); }
 .band li .next { background: var(--solid); }
 
-.names, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.names { padding: 7px 0; color: var(--soft); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.names, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 54px; }
+.names { align-items: center; height: 34px; color: var(--soft); font-size: 0.8rem; font-weight: 700; text-align: center; }
 .names [data-day="0"], .day[data-day="0"] p { color: var(--failed); }
 .days { gap: 1px; border-top: 1px solid var(--line); background: var(--line); }
 .day { display: flex; flex-direction: column; gap: 3px; min-width: 0; height: calc(35px + var(--fit) * 27px); padding: 4px 5px; background: var(--solid); }
@@ -26,7 +26,7 @@
 .day[data-other] > * { opacity: 0.55; }
 
 /* Done is filled with the colour of its kind, what is to come has only its edge. */
-.month .one { --tone: var(--own, var(--accent)); display: flex; flex: none; align-items: center; gap: 5px; width: 100%; min-width: 0; height: 24px; padding: 0 6px; border: 1.5px solid var(--tone); border-radius: 7px; background: var(--tone); color: var(--solid); font-size: 0.75rem; font-weight: 600; line-height: 1; text-align: start; }
+.month .one { --tone: var(--own, var(--accent)); display: flex; flex: none; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 24px; padding: 0 5px; border: 1.5px solid var(--tone); border-radius: 7px; background: var(--tone); color: var(--solid); font-size: 0.75rem; font-weight: 600; line-height: 1; text-align: start; }
 .month .one.one:hover:enabled { background: color-mix(in srgb, var(--tone) 84%, var(--ink)); }
 .one i { display: grid; flex: none; }
 .one svg { width: 13px; height: 13px; }
@@ -47,8 +47,68 @@
 .whole h3 small { color: var(--soft); }
 .whole > div { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; }
 .month .whole .one { height: 32px; font-size: 0.84rem; }
+
+/* How many backups the plan makes. */
+.spans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.spans > div { padding: 13px 18px 12px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); }
+.spans dt { display: flex; justify-content: space-between; gap: 10px; font-size: 0.92rem; font-weight: 700; }
+.spans small { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
+.spans dd { margin: 0; }
+.spans dd > b { font-size: 2rem; font-weight: 750; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.spans dd > b + span { margin-inline-start: 4px; color: var(--soft); }
+.spans .how { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; color: var(--soft); font-size: 0.84rem; }
+.how span b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.how > i { flex: 0 0 100%; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); overflow: hidden; }
+.how i i { display: block; height: 100%; background: var(--accent); }
+
+.modes { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--solid); }
+.month .modes button { min-width: 44px; height: 28px; padding: 0 10px; border-radius: 8px; background: transparent; color: var(--soft); font-size: 0.86rem; line-height: 1; }
+.month .modes button:hover { background: var(--tint); }
+.month .modes button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.band .sum { font-weight: 700; }
+.week { display: flex; align-items: center; justify-content: center; gap: 2px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); font-variant-numeric: tabular-nums; }
+.week[data-now] { background: color-mix(in srgb, var(--accent) 16%, var(--solid)); }
+
+/* The year is as high as a month. Every day is a small box: filled when it was backed up, round and red with a failure, only an edge when it is to come. */
+.year { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1px; min-height: calc(6 * (35px + var(--fit) * 27px) + 40px); border-top: 1px solid var(--line); background: var(--line); }
+.month .year > button { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 0 !important; background: var(--solid); color: var(--ink); font-weight: 500; text-align: start; box-shadow: none; }
+.month .year > button:hover { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
+.month .year > button:focus-visible { outline-offset: -3px; }
+.month .year > button[data-now] { box-shadow: inset 0 0 0 2px var(--accent); }
+.head, .sums { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+.head { font-size: 0.86rem; }
+.head > b { font-size: 1.05rem; }
+.sums { color: var(--soft); font-size: 0.8rem; }
+.sums b { font-variant-numeric: tabular-nums; }
+.sums [data-state] b { color: var(--ink); }
+.sums [data-state="failed"], .sums [data-state="failed"] b { color: var(--failed); }
+.dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dots i { height: 25px; border: 1.5px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--wash) 13%, var(--solid)); }
+.dots .ok { background: var(--accent); }
+.dots .failed { justify-self: center; width: min(25px, 100%); border-radius: 50%; background: var(--failed); }
+.dots .next { border-color: color-mix(in srgb, var(--accent) 60%, var(--solid)); background: var(--solid); }
+.dots :is(.running, .queued) { background: var(--running); }
+.dots [data-out] { background: none; }
+.dots [data-today] { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.rule { padding: 9px 16px 11px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8rem; }
+
+.each table { width: 100%; border-collapse: collapse; background: var(--solid); font-size: 0.9rem; }
+.each :is(th, td) { height: 38px; padding: 0 16px; border-top: 1px solid var(--line); text-align: start; }
+.each thead th { color: var(--soft); font-size: 0.8rem; }
+.each :is(th, td):nth-last-child(-n + 3) { width: 110px; text-align: end; font-variant-numeric: tabular-nums; }
+.each tbody th button { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px; margin-inline-start: -8px; border-radius: 8px; background: none; color: var(--ink); font-weight: 600; box-shadow: none; }
+.each tbody th button:hover { background: var(--tint); }
+.each tbody i { display: grid; flex: none; color: var(--own, var(--accent)); }
+.each tbody svg { width: 17px; height: 17px; }
 @media (max-width: 860px) {
-  .names, .days { grid-template-columns: repeat(7, 132px); }
+  .names, .days { grid-template-columns: repeat(7, 132px) 54px; }
+  .spans { grid-template-columns: minmax(0, 1fr); }
+  .year { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .month { overflow-x: auto; }
   .band { position: sticky; inset-inline-start: 0; }
+  .band ul { flex-wrap: wrap; gap: 4px 14px; margin: 0; }
+  .month .year > button { padding: 12px 10px; }
+  .each :is(th, td) { padding: 0 8px; }
+  .each :is(th, td):nth-last-child(-n + 3) { width: 58px; }
 }
