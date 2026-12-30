@@ -40,7 +40,7 @@ export type ButtonState = "busy" | "unavailable";
 // Keep exact message keys: a missing permission or prerequisite is still a restriction.
 const nothingToDo = new Set([
   "비어 있음", "제거할 훈련 없음", "훈련 기록 없음", "등록된 백업 없음", "백업 파일 없음", "훈련할 백업 파일 없음",
-  "지울 파일 없음", "지울 기록 없음", "접을 항목 없음", "펼칠 항목 없음", "성공한 백업 없음", "시작할 가상 백업 없음",
+  "지울 파일 없음", "지울 기록 없음", "성공한 백업 없음", "시작할 가상 백업 없음",
   "이전 기간 기록 없음", "최신 기간 표시 중", "오늘 표시 중", "복사 중이 아님", "이미 있음", "열려 있음", "중지 완료", "완료",
 ]);
 

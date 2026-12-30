@@ -340,12 +340,6 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const boxes = [...(byPc ? list.filter((pc) => byPc.has(pc.id)).map((pc) => `files ${pc.id}`) : []), ...registered.filter(({ store, group }) => group?.length && (view === "stores" || isCopy(store))).map(({ id }) => `store ${id}`)];
   const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
   const detailRows = view === "files" && look === "full";
-  const nothing = (close: boolean) => {
-    if (boxes.some((id) => isOpen(id) === close) || longRows.some((id) => folded.includes(id) !== close)) return "";
-    if (detailRows && results.some(({ id }) => (closed.all === closed.but.has(id)) === close)) return "";
-    return close ? "접을 항목 없음" : "펼칠 항목 없음";
-  };
-  const noClose = nothing(true), noOpen = nothing(false);
   const foldAll = (close: boolean) => {
     fold(boxes, !close);
     if (detailRows) setClosed({ all: close, but: new Set() });
@@ -459,8 +453,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
         <div className={styles.controls} role="group" aria-label="보기">
           <b>보기</b>
           {view === "files" && LOOKS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => { setPicked(""); setLook(id); try { localStorage.setItem(LOOK, id); } catch { /* until the page closes */ } }}><Sign of={sign} />{title}</button>)}
-          <button type="button" className={noClose ? shell.unavailable : undefined} {...buttonState(noClose, "unavailable")} onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
-          <button type="button" className={noOpen ? shell.unavailable : undefined} {...buttonState(noOpen, "unavailable")} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
+          <button type="button" onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
+          <button type="button" onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
         </div>
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
