@@ -2,9 +2,10 @@ import { useLayoutEffect, useMemo } from "react";
 import type { Rec } from "@/lib/records";
 import { cloudName, fileOf, stepEntry, steps, stepText } from "@/lib/steps";
 import type { DepotView, JobType, JobView, LogEntry, PcView, StepId } from "@/lib/types";
+import { missing } from "./missing-settings";
 import { disksAnswer, removeFile, stopTasks } from "./pretend-disks";
 import { drillsAnswer, drillsOn, drillTick, forgetDrill, forgetDrills, HOME, stopDrill } from "./pretend-drills";
-import { build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
+import { blankCard, build, card, CARDS, failure, good, newPc, next, type Scene, startOver, typeAt } from "./pretend-scene";
 import { bring, carry, copyTargets, depotsOf, forgetStores, forgetTransfers, stopBringing, storesAnswer } from "./pretend-stores";
 import { between, change, type Ends, isBusy, keepLog, logs, now, OURS, set, useVirtual, withRooms } from "./pretend-state";
 
@@ -30,7 +31,7 @@ export const make = (scene: Scene) => { clear(); build(scene); };
 
 function run(id: string, trial: boolean) {
   const job = now.jobs.find((j) => j.id === id);
-  if (!job || isBusy(job)) return;
+  if (!job || job.draft || isBusy(job)) return;
   if (!trial) stopDrill(id, "같은 백업이 시작되어 양보");
   change(id, { status: "queued", detail: "", trying: trial, cancel: "can", stopped: null });
   go();
@@ -83,6 +84,34 @@ function tick() {
   if (!now.jobs.some(isBusy) && !drillsOn()) { clearInterval(timer); timer = undefined; }
 }
 
+// Only manually added virtual cards take settings. Never keep passwords or send this form to a PC.
+function savedCard(job: JobView, values: Record<string, unknown>): JobView {
+  const text = (key: string) => String(values[key] ?? "").trim();
+  const pc = now.pcs.find((p) => p.id === job.pc)!;
+  const depots = depotsOf(pc, now.jobs.filter((j) => j.pc === pc.id));
+  const place = (v: Record<string, unknown>) => {
+    if (v.share !== "yes") {
+      if (v.storage && v.storage !== "folder") throw new Error("가상 백업 카드에서는 안 됨");
+      return { dest: String(v.dest ?? "").trim(), depot: undefined, drive: undefined };
+    }
+    const d = depots.find((item) => !item.copy && item.id === v.depot);
+    return d ? { dest: d.dest, drive: d.drive, depot: { id: d.id, name: d.name, sub: job.name } } : { dest: "", depot: undefined, drive: undefined };
+  };
+  const updated: JobView = {
+    ...job, ...place(values),
+    more: (values.more as Record<string, unknown>[]).map((v) => ({ id: String(v.id), ...place(v) })),
+    method: values.method as JobView["method"], via: values.via as JobView["via"], gone: values.gone as JobView["gone"],
+    goneDays: Number(values.goneDays) || undefined, time: text("time"), days: Number(values.days) || 0,
+    weekdays: values.repeat === "weekdays" ? (values.weekdays as string[]).map(Number) : undefined,
+    keep: Number(values.keep) || 0, retryMinutes: Number(values.retryMinutes) || 0,
+  };
+  for (const key of ["prefix", "source", "address", "program", "service", "tempDir", "configFile", "healthUrl", "host", "container", "remotePath"] as const) updated[key] = text(key);
+  updated.draft = missing(updated).length > 0;
+  if (!isBusy(job) && (job.draft || updated.draft)) updated.status = updated.draft ? "draft" : job.enabled ? "waiting" : "off";
+  updated.next = !updated.draft && job.enabled ? next(text("time")) : null;
+  return updated;
+}
+
 function aboutJob(id: string, what: string, method: string, body?: unknown): unknown {
   const job = now.jobs.find((j) => j.id === id);
   if (!job) throw new Error("백업을 찾을 수 없음");
@@ -98,11 +127,13 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
   else if (!what && method === "DELETE") { plan.delete(id); logs.delete(id); forgetDrill(id); forgetTransfers(id); set({ jobs: now.jobs.filter((j) => j.id !== id) }); }
   else if (!what && method === "PUT") {
     const { enabled, rename, drill } = body as { enabled?: boolean; rename?: string; drill?: boolean };
-    if (enabled !== undefined) change(id, { enabled, next: enabled ? next(job.time ?? "02:00") : null });
+    if (enabled !== undefined) change(id, { enabled, next: enabled && !job.draft ? next(job.time ?? "02:00") : null });
     else if (rename !== undefined) change(id, { name: rename });
     else if (drill !== undefined && Object.keys(body as object).every((key) => key.startsWith("drill")) && (!drill || job.pc)) {
       if (!drill) stopDrill(id, "테스트가 꺼졌거나 백업이 삭제되어 중단");
       change(id, { ...(drill && { drillRemoved: undefined }), drill: drill ? { days: Number((body as { drillDays?: string }).drillDays) || 30, dir: "", since: new Date().toISOString() } : undefined, drillHome: HOME });
+    } else if (job.manual && (body as { loose?: boolean }).loose) {
+      change(id, savedCard(job, body as Record<string, unknown>));
     } else throw new Error("가상 백업 카드는 설정 저장 안 됨");
   } else throw new Error("가상 백업 카드에서는 안 됨");
   return { ok: true };
@@ -123,8 +154,8 @@ function aboutPc(id: string, url: string, method: string, body?: unknown): unkno
     return { system: "가상", cpu: "가상 CPU", cores: 8, memory: { total: 32e9, free: 12e9 }, disks: spots.filter((s) => !s.cloud).map(({ name, total, free }) => ({ name, total, free })), addresses: [], since: new Date().toISOString(), folder: "/virtual", node: "" };
   }
   if (url === "/api/jobs" && method === "POST") {
-    const made = card((body as { type: JobType }).type, id);
-    set({ jobs: [...now.jobs, made] });
+    const made = blankCard((body as { type: JobType }).type, id);
+    set({ jobs: [...now.jobs, { ...made, manual: true }] });
     return { id: made.id };
   }
   if (url === "/api/logs/records") return { records: now.jobs.filter((j) => j.pc === id).flatMap(recordsOf).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) };

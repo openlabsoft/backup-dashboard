@@ -10,7 +10,7 @@ export type Ends = "ok" | "failed" | "mixed"; // how their backups end
 // A disk, or an account in a cloud. rest: what is on it that is no backup; used: how much was copied there by hand.
 export type Disk = { id: string; name: string; cloud?: { s3?: Pick<S3, "kind"> }; total: number; rest: number; used?: (jobs: JobView[]) => number };
 export type Pc = { id: string; name: string; online: boolean; behind: number; disks: Disk[] }; // behind: by how many versions it is older
-type State = { transfers: { pc: string; act: Act; rec: Rec }[]; pcs: Pc[]; jobs: JobView[]; ends: Ends; version: number | null }; // version: of this PC, which the others are told to have too
+type State = { transfers: { pc: string; act: Act; rec: Rec }[]; pcs: Pc[]; jobs: (JobView & { manual?: boolean })[]; ends: Ends; version: number | null }; // version: of this PC, which the others are told to have too
 
 export let now: State = { transfers: [], pcs: [], jobs: [], ends: "mixed", version: null };
 export const logs = new Map<string, LogEntry[]>(); // all there is of each, the newest first: the cards only have the latest

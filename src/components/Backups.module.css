@@ -164,7 +164,8 @@
 .unset .title .icon { background: color-mix(in srgb, var(--unset) 14%, var(--panel)); color: var(--unset); }
 .title .icon { position: relative; }
 .warn { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--panel); border-radius: 50%; background: var(--failed); color: var(--panel); font-size: 0.7rem; font-weight: 800; line-height: 1; }
-.unset .warn { background: var(--unset); }
+.main .title .setup { flex: none; padding: 0; border: 0; background: none; box-shadow: none; color: var(--unset, var(--failed)); font-size: .85rem; font-weight: 750; white-space: nowrap; }
+.main .title button.setup:hover { background: none; text-decoration: underline; }
 /* It comes up as the page arrives at it: see travel.ts. */
 .pop { animation: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.95s backwards; }
 .badges .tight { animation: pulse 1.8s ease-in-out infinite; }

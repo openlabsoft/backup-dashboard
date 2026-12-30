@@ -47,6 +47,17 @@ export function failure(job: JobView): { step: StepId; message: string } {
   return { step, message };
 }
 
+// A single card added from the dashboard starts without settings or history.
+export function blankCard(type: JobType, pc: string): JobView {
+  const n = ++made;
+  return {
+    id: OURS + n, pc, type, name: "가상 " + TYPE_NAME[type] + " " + n, prefix: "virtual-" + type + "-" + n,
+    source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, enabled: true,
+    status: "draft", detail: "", calm: null, next: null, lastSuccess: null, count: 0, size: null, durationMs: null,
+    progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, rooms: {}, log: [],
+  };
+}
+
 type Past = { runs: number; keep: number; ends: Ends; size: [number, number]; drive?: Drive };
 export function card(type: JobType, pc: string, { runs, keep, ends, size: [least, most], drive }: Past = { runs: 6, keep: 3, ends: "mixed", size: [2e7, 9e10] }): JobView {
   const n = ++made, time = `${no2((n * 7) % 24)}:${n % 2 ? "30" : "00"}`, whole = Math.round(between(least, most));

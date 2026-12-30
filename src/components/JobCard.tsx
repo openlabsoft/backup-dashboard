@@ -61,13 +61,16 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         {added && <span className={`${styles.new} ${styles.newCard}`}>NEW<span>백업 카드</span></span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
         <Ends job={job} className={`${styles.new} ${styles.need} ${styles.tight}`} />
-        {(bad || job.draft) && (may("edit")
-          ? <button type="button" className={`${styles.new} ${bad ? styles.bad : styles.need}`} title="설정 열기" {...settings} onClick={onSettings}>{bad ? "BAD" : "설정 필요"}</button>
-          : <span className={`${styles.new} ${bad ? styles.bad : styles.need}`}>{bad ? "BAD" : "설정 필요"}</span>)}
+        {bad && (may("edit")
+          ? <button type="button" className={styles.new + " " + styles.bad} title="설정 열기" {...settings} onClick={onSettings}>BAD</button>
+          : <span className={styles.new + " " + styles.bad}>BAD</span>)}
       </div>
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
       <div className={`${styles.title} ${short ? styles.line : ""}`}>
         <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
+        {job.draft && (may("edit")
+          ? <button type="button" className={styles.setup} title="설정 열기" {...settings} onClick={onSettings}>설정 필요</button>
+          : <span className={styles.setup}>설정 필요</span>)}
         {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} {...start} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
