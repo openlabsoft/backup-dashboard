@@ -1,6 +1,8 @@
 import Tip from "./Tip";
 import Guard from "./Guard";
-import { block, buttonState } from "./explain";
+import { tr } from "@/i18n";
+import { nameOf } from "./kinds";
+import { block, buttonState, explainText } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DepotView, Job, JobView, PcView } from "@/lib/types";
@@ -52,6 +54,7 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
   const name = depot ? title : called || title;
   const [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
   const uses = depot?.uses ?? [], admin = may("admin");
+  const inUse = uses.length ? [tr("쓰는 백업이 있어 삭제 불가"), uses.map(nameOf).join(", ")].join("\n") : undefined;
   const job = { id: `depot-${id}`, pc: pc || undefined, type: "folder", method: "zip", name: "", source: "", address: "", program: "", dest: depot?.dest ?? "", drive: depot?.drive, days: 0, keep: 0, enabled: false } as Job;
   const values = () => valuesIn(form.current!, form.current!.querySelector("[data-place]"));
   const rest = () => { const now = values(); before.current = { all: JSON.stringify(now), spot: spot(now) }; setState({ dirty: false, moved: false, dest: "" }); };
@@ -85,8 +88,14 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
       <Part arrow data-place={id} open={open} onOpen={setOpen}
         title={<h4 className={look.name}><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}{depot?.lacks && depot.lacks !== word ? <Tip className={look.pill} data-bad head={depot.lacks}>{word}</Tip> : <span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined}>{word || NONE}</span>}</h4>}
         brief={<Lies filled={lies} way={way} room={depot?.room} note={(!depot || state.dirty) && <em>저장 안 됨</em>} />}
-        tools={admin && <span ref={head}><button type="button" {...block(busy ? "저장하는 중" : uses.length > 0 && "쓰는 백업이 있어 삭제 불가", busy)} aria-expanded={sure || undefined} onClick={() => (depot ? setSure(!sure) : void run(gone))}><Sign of="remove" />삭제</button></span>}>
-        {sure && !uses.length && admin && <Bubble frame={head} onClose={() => setSure(false)}><div className={styles.sure}><b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b><div><button type="button" onClick={() => setSure(false)}>취소</button><button type="button" className={styles.danger} onClick={() => void run(gone)}>삭제</button></div></div></Bubble>}
+        tools={admin && <span ref={head}>
+          <button type="button" aria-description={inUse} {...block(busy && "저장하는 중", busy)}
+            aria-expanded={sure || undefined} onClick={(e) => {
+              if (inUse) return explainText(e.currentTarget, inUse, 3500, 420);
+              if (depot) setSure(!sure);
+              else void run(gone);
+            }}><Sign of="remove" />삭제</button>
+        </span>}>
         <div className={look.facts}>
           <div><small>남은 용량</small><Meter room={depot?.room} /></div>
           <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <Tip as="li" key={`${u.job} ${u.copy}`} head={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>복사 저장소</i>}</Tip>)}</ul></div>
@@ -106,6 +115,15 @@ function One({ id, pc, copy, isNew, depot, title, jobs, lender, onGone }: { id: 
         </fieldset></Guard>
         {admin && <footer className={look.foot}><p className={state.dirty && said?.good !== false ? styles.soft : said?.good ? styles.ok : styles.failed} role="status">{(said?.good === false && said.text) || (state.dirty ? "저장하지 않은 내용 있음" : said?.text) || NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button className={styles.primary} title={name} {...buttonState(busy && "저장하는 중", "busy")}>{`${name.length > LONG ? `${name.slice(0, LONG).trimEnd()}…` : name} 저장`}</button></footer>}
       </Part>
+      {sure && !inUse && admin && <Bubble frame={head} onClose={() => setSure(false)}>
+        <div className={styles.sure}>
+          <b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b>
+          <div>
+            <button type="button" onClick={() => setSure(false)}>취소</button>
+            <button type="button" className={styles.primary} onClick={() => void run(gone)}>확인</button>
+          </div>
+        </div>
+      </Bubble>}
     </form>
   );
 }
