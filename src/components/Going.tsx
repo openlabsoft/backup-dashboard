@@ -35,11 +35,11 @@ export function useClock(runs: boolean) {
 }
 
 // Current destinations and the last good backup, even while the next one is running.
-export function backupFacts(job: JobView, includeLast = true): [string, string][] {
+export function backupFacts(job: JobView, includeLast = true, lastLabel = "마지막 성공"): [string, string][] {
   const locations = placesOf(job).map((p) => job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest)).filter(Boolean);
   const facts: [string, string][] = [];
   if (locations.length) facts.push(["저장 위치", locations.join(", ")]);
-  if (includeLast && job.lastSuccess) facts.push(["마지막 성공", [time(job.lastSuccess), job.size != null && bytes(job.size)].filter(Boolean).join("\u2002")]);
+  if (includeLast && job.lastSuccess) facts.push([lastLabel, [time(job.lastSuccess), job.size != null && bytes(job.size)].filter(Boolean).join("\u2002")]);
   return facts;
 }
 
@@ -59,7 +59,7 @@ export function About({ job, pc }: { job: JobView; pc?: string }) {
         <dt>지금 단계</dt><dd>{!seen ? "차례 기다림" : <>{seen.here >= 0 && `${seen.here + 1}/${list.length} `}{job.detail}</>}</dd>
         <dt>걸린 시간</dt><dd>{now ? took(Math.max(0, at - now.began)) : "\u00a0"}</dd>
         <dt>남은 시간</dt><dd>{seen && !job.trying && seen.left !== null ? about(seen.left) : "\u00a0"}</dd>
-        {backupFacts(job).map(([key, value]) => <div key={key} className={styles.pair}><dt>{key}</dt><dd>{value}</dd></div>)}
+        {backupFacts(job, true, "최근 백업").map(([key, value]) => <div key={key} className={styles.pair}><dt>{key}</dt><dd>{value}</dd></div>)}
       </dl>
       <footer>
         {job.cancel && may("edit") && <button type="button" {...buttonState(job.cancel === "going" ? "취소 중" : job.status === "queued" ? "차례 기다림" : "백업 중", "busy", job.cancel !== "going")} onClick={() => { setSaid(""); ask(`/api/jobs/${job.id}/cancel`, "POST").catch((e: Error) => setSaid(e.message)); }}><Sign of="stop" />{job.cancel === "going" ? "취소 중" : "취소"}</button>}

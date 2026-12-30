@@ -81,7 +81,7 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
   if (trouble) return <div className={styles.brief}><p className={styles.failed} title={trouble}>{trouble}</p></div>;
   return (
     <dl className={styles.brief}>
-      <div><dt>마지막 성공</dt><dd>{job.lastSuccess ? time(job.lastSuccess) : "\u00a0"}</dd></div>
+      <div><dt>최근 백업</dt><dd>{job.lastSuccess ? time(job.lastSuccess) : "\u00a0"}</dd></div>
       <div><dt>다음 백업</dt><dd>{job.next ? time(job.next) : "\u00a0"}</dd></div>
       <div><dt title={language === "de" ? "마지막 백업 용량" : undefined}>{language === "de" ? "용량" : "마지막 백업 용량"}</dt><dd>{job.size === null ? "\u00a0" : bytes(job.size)}</dd></div>
     </dl>
