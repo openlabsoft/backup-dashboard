@@ -4,6 +4,7 @@ import { FIXED } from "@/lib/fixed";
 import { placesOf, titleOf } from "@/lib/places";
 import { cloudName, fileOf, stepText } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
+import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import { bytes, time, took } from "./format";
 import Arrow from "./Arrow";
@@ -105,10 +106,8 @@ function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; 
       {!log && !error && <p className={styles.nothing}>불러오는 중</p>}
       {log?.length === 0 && <p className={styles.nothing}>백업 기록 없음</p>}
       {many && !!log?.length && <label className={look.of}>백업 카드
-        <select value={of} onChange={(e) => { setOf(e.target.value); setMost(FIRST); }}>
-          <option value="">전체</option>
-          {jobs.map((job) => <option key={job.id} value={job.id}>{[nameOf(job), pcOf?.(job)].filter(Boolean).join(" · ")}</option>)}
-        </select>
+        <CardPicker value={of} empty="전체" onPick={(next) => { setOf(next); setMost(FIRST); }}
+          cards={jobs.map((job) => ({ id: job.id, name: nameOf(job), pc: job.pc, pcName: pcOf?.(job) }))} />
       </label>}
       {!!log?.length && <div className={look.two}>
         <div className={look.days} role="group" aria-label="날짜">

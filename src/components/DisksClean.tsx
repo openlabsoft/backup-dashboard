@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardView, FileView, Row, TaskView } from "@/lib/disks";
 import type { JobView } from "@/lib/types";
+import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import styles from "./Disks.module.css";
 import { bytes, time } from "./format";
@@ -130,7 +131,10 @@ export default function Clean({ start, items, jobs, onDone, onClose, onShow }: {
   };
   const back = () => { setStage("choose"); setChosen([]); setPicked([]); setTasks({}); setError(""); };
 
-  const pickCard = <label>백업 카드<select value={now?.card.id ?? ""} onChange={(e) => { setCard(e.target.value); setCount(1); setKeep(null); }}>{cards.map((i) => <option key={i.card.id} value={i.card.id}>{[nameOf(i.card), i.pcName].filter(Boolean).join(" · ")}</option>)}</select></label>;
+  const pickCard = <label>백업 카드
+    <CardPicker className={styles.cardPicker} value={now?.card.id ?? ""} onPick={(next) => { setCard(next); setCount(1); setKeep(null); }}
+      cards={cards.map((i) => ({ id: i.card.id, name: nameOf(i.card), pc: i.pc, pcName: i.pcName }))} />
+  </label>;
   const step = (value: number, least: number, most: number, set: (n: number) => void, name: string) => (
     <span className={styles.step} role="group" aria-label={name}>
       <button type="button" aria-label="줄이기" disabled={value <= least} onClick={() => set(value - 1)}>−</button><b>{`${value}개`}</b><button type="button" aria-label="늘리기" disabled={value >= most} onClick={() => set(value + 1)}>+</button>

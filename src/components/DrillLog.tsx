@@ -3,6 +3,7 @@ import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
 import { cloudName } from "@/lib/steps";
 import type { DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, PcView } from "@/lib/types";
+import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import shared from "./Backups.module.css";
 import Arrow from "./Arrow";
@@ -147,7 +148,11 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
         <p>원본에는 복원하지 않음. 푼 파일은 확인 뒤 바로 삭제</p>
       </header>
       <div className={styles.picks}>
-        <label><small>백업</small><select value={id ?? ""} onChange={(e) => change(() => { setFile(""); onPick(e.target.value); })}>{!job && <option value="">{NONE}</option>}{jobs.map((j) => <option key={j.id} value={j.id} disabled={!!cannot(j)}>{[nameOf(j), pcOf?.(j), cannot(j)].filter(Boolean).join(" · ")}</option>)}</select></label>
+        <label><small>백업 카드</small>
+          <CardPicker className={styles.target} value={id ?? ""} empty={job ? undefined : NONE}
+            cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j), reason: cannot(j) }))}
+            onPick={(next) => change(() => { setFile(""); onPick(next); })} />
+        </label>
         <label><small>백업 파일</small><select value={file} disabled={!!live || waits || !ready?.files.length} onChange={(e) => change(() => setFile(e.target.value))}><option value="">최신 백업</option>{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join(" · ")}</option>)}</select></label>
         <div><small>저장 위치</small><p title={where}>{where || NONE}</p></div>
       </div>
@@ -285,8 +290,11 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
   // Backups that are gone can be chosen too: their drills are still there.
   const known = new Map(jobs.map((job) => [job.id, job]));
   const nameFor = (r: Rec) => nameOf(known.get(r.job) ?? { ...NAMELESS, ...r });
-  const choices = [...new Map([...jobs.filter((j) => byJob.has(j.id)).map((j) => [j.id, [nameOf(j), pcOf?.(j)].filter(Boolean).join(" · ")] as const), ...records.filter((r) => !known.has(r.job)).map((r) => [r.job, [nameFor(r), pcOf?.(r)].filter(Boolean).join(" · ")] as const)])];
-  const chosen = choices.some(([id]) => id === of) ? of : "";
+  const choices = [...new Map([
+    ...jobs.filter((j) => byJob.has(j.id)).map((j) => [j.id, { id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) }] as const),
+    ...records.filter((r) => !known.has(r.job)).map((r) => [r.job, { id: r.job, name: nameFor(r), pc: r.pc, pcName: pcOf?.(r) }] as const),
+  ]).values()];
+  const chosen = choices.some(({ id }) => id === of) ? of : "";
   const found = records.filter((r) => (!result || r.result === result) && (!chosen || r.job === chosen));
   const days = [...Map.groupBy(found.slice(0, rows), (r) => new Date(r.at).toDateString())];
   const top = useRef<HTMLDivElement>(null);
@@ -306,10 +314,7 @@ export default function DrillLog({ list, jobs, pcOf, onShow, label }: { list: Pc
 
       <h2 className={styles.head}>훈련 기록
         <span role="group" aria-label="훈련 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
-        <select className={shared.choose} aria-label="백업 카드" value={chosen} onChange={(e) => pick(() => setOf(e.target.value))}>
-          <option value="">전체 백업 카드</option>
-          {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
+        <CardPicker className={styles.filter} cards={choices} value={chosen} empty="전체 백업 카드" onPick={(next) => pick(() => setOf(next))} />
       </h2>
       <dl className={styles.sums}>
         <div className={styles.rate}><dt>성공률</dt><dd style={{ "--p": rate ?? 100 } as React.CSSProperties} data-none={rate === null || undefined}><b>{rate === null ? NONE : `${rate}%`}</b></dd></div>
