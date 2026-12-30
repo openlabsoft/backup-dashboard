@@ -126,7 +126,7 @@
 - **DISK FULL:** on the disks tab as long as any place is running out of space. Pointing at it shows which disk of which PC, and how much is left
 - **N** and **FULL** on a narrow screen
 - **Backups:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
-- In **Backup files**, turn on **Show filter** to search by file name, backup name or date and see counts by type, failures and files older than 30 days. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
+- In **Backup files**, turn on **Show filter** to search by file name, backup name or date. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds
 - **Board:** what needs attention at the top with its reason (failed backups, PCs that are away, low room, cloud connections about to end, old backups), with **Back up now** and a link to the card. A box for each PC with its state, disks, running backups, restore drills, version and the last 7 days. A press on a total shows only those

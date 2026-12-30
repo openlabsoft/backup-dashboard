@@ -214,17 +214,10 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
   return (
     <section className={styles.files} aria-label={label} aria-busy={!loaded}>
       {filterPane(
-        <div className={styles.bar}>
-          <div className={styles.tools}>
-            <label data-looks={showCount || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{showCount ? `${n(found)}개 찾음` : NONE}</span></label>
-            {several && <select className={base.choose} aria-label="저장 위치" value={place} onChange={(e) => setWhere(e.target.value)}><option value="">전체 저장 위치</option>{placed.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
-            {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
-          </div>
-          <ul className={styles.kinds}>
-            {FILE_KINDS.map(([kind, name]) => ({ kind, name, many: files.filter((one) => one.kinds.includes(kind)).length })).filter(({ many }) => many).map(({ kind, name, many }) => <li key={kind}><Tiny kind={kind} />{name}<b>{n(many)}</b></li>)}
-            <li><Tiny broken />실패<b>{n(every.length - files.length)}</b></li>
-            <li><Tiny kind="dump" old />{`${OLD}일 지남`}<b>{n(files.filter((one) => one.old).length)}</b></li>
-          </ul>
+        <div className={styles.tools}>
+          <label data-looks={showCount || undefined}><Sign of="search" /><input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="파일 이름, 백업 이름, 날짜 찾기" aria-label="백업 파일 찾기" autoComplete="off" spellCheck={false} /><span role="status">{showCount ? `${n(found)}개 찾음` : NONE}</span></label>
+          {several && <select className={base.choose} aria-label="저장 위치" value={place} onChange={(e) => setWhere(e.target.value)}><option value="">전체 저장 위치</option>{placed.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
+          {several && <select className={base.choose} aria-label="기간" value={within[0]} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
         </div>
       )}
       <div className={styles.sums}>

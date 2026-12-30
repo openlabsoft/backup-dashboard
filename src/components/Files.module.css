@@ -27,8 +27,7 @@
 .sums dt { color: var(--soft); font-size: 0.8rem; font-weight: 600; }
 .sums dd { font-size: 1.06rem; font-weight: 700; white-space: nowrap; }
 
-/* What is looked for, and what the colours mean. */
-.bar { display: grid; gap: 9px; }
+/* Search, location and period. */
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tools label { position: relative; flex: 1 1 220px; min-width: 0; }
 .tools label svg { position: absolute; top: 12px; inset-inline-start: 12px; color: var(--soft); pointer-events: none; }
@@ -36,9 +35,6 @@
 .files .tools [data-looks] input { padding-inline-end: 112px; } /* beside how many were found */
 .files .tools select { flex: 0 1 172px; min-width: 0; height: 38px; padding: 0 13px; padding-inline-end: 34px; border-radius: 10px; font-size: 0.86rem; font-weight: 700; text-overflow: ellipsis; }
 .tools label span { position: absolute; top: 9px; inset-inline-end: 36px; pointer-events: none; color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; text-align: end; }
-.kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 20px; padding: 0 6px; list-style: none; color: var(--soft); font-size: 0.82rem; font-weight: 600; }
-.kinds li { display: inline-flex; align-items: center; gap: 6px; }
-.kinds b { color: var(--ink); }
 .wrong { margin: 0 4px var(--apart); color: var(--failed); font-size: 0.86rem; font-weight: 600; }
 
 /* The picked one: the biggest part. */
