@@ -54,7 +54,7 @@ html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
 .list:has(> .rows) { margin-top: 8px; }
 .rows { max-height: 232px; overflow-y: auto; }
 .pick .list :is(label, .one) { display: grid; grid-template-columns: auto minmax(0, max-content) 1fr auto; max-width: none; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 0; background: none; }
-.pick .list .one > :last-child { grid-column: 2 / -1; }
+.pick .list .one > .rest { grid-column: 2 / -1; }
 .pick .rows * + .one { border-top: 1px solid var(--line); }
 .pick .list label:hover { background: color-mix(in srgb, var(--wash) 9%, transparent); }
 .every { position: relative; z-index: 1; display: flex; align-items: center; color: var(--accent-strong); }
