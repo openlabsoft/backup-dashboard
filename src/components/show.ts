@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 
-// What a card shows of its steps, chosen on the card itself and remembered by this browser.
-export type Show = { steps: boolean; detail: boolean };
+// Which parts a card shows, chosen on the card itself and remembered by this browser.
+export type Show = { steps: boolean; folders: boolean; log: boolean; detail: boolean };
 const KEY = "backup-show";
-const USUAL: Show = { steps: true, detail: false };
+const USUAL: Show = { steps: true, folders: true, log: true, detail: false };
 
 let all: Record<string, Show> = {};
-try { all = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}; } catch { /* as usual then */ }
+try { all = Object.fromEntries(Object.entries<Partial<Show>>(JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}).map(([id, show]) => [id, { ...USUAL, ...show }])); } catch { /* as usual then */ }
 const listeners = new Set<() => void>();
 const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
 

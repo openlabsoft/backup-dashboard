@@ -18,12 +18,14 @@ const amount = ({ done, total, unit, more }: Now) => {
 
 // About how long is left: exact seconds would only jump about.
 
-// Switches for what the card shows of its steps. They stand with the other switches at the top of the card.
+// Switches for the parts of the card. They stand with the other switches at the top of the card.
 function Views({ id }: { id: string }) {
   const [show, change] = useShow(id);
   return (
     <div className={styles.views}>
-      <label className={styles.view}><input type="checkbox" checked={show.steps} onChange={(e) => change({ steps: e.target.checked })} />단계 보기</label>
+      <label className={styles.view}><input type="checkbox" checked={show.steps} onChange={(e) => change({ steps: e.target.checked })} />{language === "ko" ? "백업 순서 보기" : "단계 보기"}</label>
+      <label className={styles.view}><input type="checkbox" checked={show.folders} onChange={(e) => change({ folders: e.target.checked })} />폴더 보기</label>
+      <label className={styles.view}><input type="checkbox" checked={show.log} onChange={(e) => change({ log: e.target.checked })} />백업 기록 보기</label>
       <label className={styles.view}><input type="checkbox" checked={show.detail} onChange={(e) => change({ detail: e.target.checked })} />자세히 보기</label>
     </div>
   );

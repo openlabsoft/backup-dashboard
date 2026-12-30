@@ -3,6 +3,7 @@ import styles from "./Backups.module.css";
 import { Heading, Info, Switch } from "./Card";
 import { type Checked, Checkup, Faults, Todo } from "./Checkup";
 import Eggs from "./Eggs";
+import Fold from "./Fold";
 import { Sign } from "./Icon";
 import { Ends } from "./Keys";
 import { nameOf } from "./kinds";
@@ -11,6 +12,7 @@ import { may } from "./me";
 import Progress, { Brief, News } from "./Progress";
 import Remove from "./Remove";
 import { Flow } from "./Ring";
+import { useShow } from "./show";
 import Steady from "./Steady";
 import { trouble } from "./trouble";
 import Where, { type Place } from "./Where";
@@ -42,6 +44,7 @@ type Props = {
 
 // The card of one backup.
 export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, onAct, onChecked, onSettings, onFold, onNeeds, onPlace, onTell, onRemove }: Props) {
+  const [show] = useShow(job.id);
   const busy = job.status === "running" || job.status === "queued";
   const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
   const bad = problems.length > 0;
@@ -93,10 +96,10 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
         </div>
       </div>
       <Info job={job} />
-      <Where job={job} onOpen={onPlace} />
+      <Fold open={show.folders}><Where job={job} onOpen={onPlace} /></Fold>
       {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
-      {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Log job={job} />}
+      {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Fold open={show.log}><Log job={job} /></Fold>}
       </>}
       {form && <div className={`${styles.unfold} ${open ? "" : styles.fold}`} hidden={short} inert={!open}><div><div className={styles.settings} data-form>{form}</div></div></div>}
       {!short && may("delete") && <Remove name={nameOf(job)} disabled={busy} onRemove={onRemove} />}
