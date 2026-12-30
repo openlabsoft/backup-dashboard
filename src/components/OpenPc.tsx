@@ -22,7 +22,7 @@ export default function OpenPc({ id, name, brief }: { id: string; name: string; 
   }
   return (
     <>
-      <button type="button" className={brief ? `${look.open} ${look.small}` : look.open} title="대시보드 열기" aria-label="대시보드 열기" onClick={open}><Sign of="open" /><span>대시보드 열기</span></button>
+      <button type="button" data-open-pc className={brief ? `${look.open} ${look.small}` : look.open} onClick={open}><Sign of="pc" /><span>이 PC의 대시보드 열기</span></button>
       {said && <Popup title={name} sign="pc" onClose={() => setSaid("")}><p className={styles.failed} role="status">{said}</p></Popup>}
     </>
   );

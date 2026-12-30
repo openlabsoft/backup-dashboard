@@ -531,7 +531,7 @@
  "현재 OS 언어": "Idioma actual del sistema",
  "현재 OS 언어 ({0})": "Idioma actual del sistema ({0})",
  "연결 끊김": "Desconnectat",
- "대시보드 열기": "Obre el tauler",
+ "이 PC의 대시보드 열기": "Obre el tauler d'aquest PC",
  "대상 폴더 위치": "Carpeta que es copia",
  "{0} 위치 설정": "On és {0}",
  "퍼포스": "Perforce",

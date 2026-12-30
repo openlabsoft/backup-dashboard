@@ -317,6 +317,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .name { min-width: 0; }
 /* Progress shares the name row so the PC details and controls stay in place. */
 .title:not(.line) > .name:has(.caption) { flex: 1 1 0; }
+@media (min-width: 521px) {
+  .title:not(.line) > .name:has([data-open-pc]) { flex: 1 1 100px; }
+}
 .caption { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 28px; }
 .caption h2 { min-width: 0; max-width: 100%; }
 .caption .pill { font-size: 0.8rem; }

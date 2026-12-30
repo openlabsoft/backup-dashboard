@@ -219,7 +219,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 - **Developer mode over MCP:** situations, virtual backups and restore tests, results and removal, with a key of an administrator that may change settings. Only while developer mode is on and the page is open, signed in as that administrator
 - **Forgotten administrator password:** `reset-login.bat` (Windows), `./reset-login.sh` (macOS, Linux). Settings and backups are kept
 - **Access from other devices:** address in **Dashboard settings > Sign in**, open firewall port
-- **Open dashboard:** a button on the backup card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
+- **Open this PC's dashboard:** a button on the backup card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
 - **Clouds:** every kind can be connected for another PC from the managing PC. The connection is kept on that PC only. Google needs the page opened at `http://localhost` on the managing PC
 - **Encryption:** none (http). For a private network only, not for the internet
 
@@ -272,7 +272,7 @@ The preview and clipboard include the API key. The dashboard logs the key name o
 - **PC away:** a notification from the managing PC after 5 minutes without connection, and one when it is back
 - **Managing PC off:** the other PCs go on with their backups
 - **Google Drive:** connecting the account only on the PC itself
-- **Open dashboard:** a button on the backup card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
+- **Open this PC's dashboard:** a button on the backup card of a backup of another PC. Opens the dashboard of that PC in a new tab, when it can be opened from other devices and its firewall lets the port through
 - **Clouds:** every kind can be connected for another PC from the managing PC. The connection is kept on that PC only. Google needs the page opened at `http://localhost` on the managing PC
 - **Encryption:** everything between the PCs is encrypted (TLS), with the key in the connection text. The key itself is never sent
 - **Connection text:** no time limit. Whoever has it can add a PC to the page

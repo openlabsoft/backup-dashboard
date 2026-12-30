@@ -181,11 +181,20 @@ html:is(:lang(en), :lang(de)) .tight > .pair { order: -1; }
 .half .state { margin-inline-start: auto; }
 @media (max-width: 600px) { .halves { grid-template-columns: 1fr; } .halves section > div { height: auto; max-height: 230px; } }
 /* Under the name on a card of another PC. */
-button.open.open { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-size: 0.8rem; }
-button.small.small { padding: 4px 7px; }
-.small span { display: none; }
-@media (max-width: 600px) { button.open.open { padding: 4px 7px; } .open span { display: none; } }
-.open svg { width: 14px; height: 14px; }
+.line:has(.open) { container: pc-line / inline-size; flex-wrap: wrap; row-gap: 5px; }
+.tight .pair:has(.open) { display: contents; }
+.pair:has(.open) .on > [aria-pressed] { flex: none; max-width: 100%; }
+.pair:has(.open) .on { flex: none; max-width: 100%; }
+.pair:has(.open) .on > span[data-keep] { white-space: normal; overflow-wrap: anywhere; }
+.line button.open.open { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; line-height: 1.35; white-space: normal; }
+.line button.small.small { padding-inline: 7px; }
+.open span { min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+.open svg { flex: none; width: 15px; height: 15px; }
+@container pc-line (max-width: 245px) {
+  .line button.open.open { padding-inline: 7px; }
+  .line:not(.tight) .pair:has(.open) .both, .tight .pair:has(.open) .both:has(.state:not([data-online])) { display: grid; grid-template-columns: 13px minmax(0, auto); row-gap: 2px; }
+  .pair:has(.open) .on > [aria-pressed], .pair:has(.open) .on .state { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+}
 /* The kinds of backups, in groups. The window keeps its height, whatever is searched for. */
 .uneven { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
 .single { grid-template-columns: minmax(0, 1fr); }
