@@ -1,4 +1,4 @@
-import { block } from "./explain";
+import { buttonState } from "./explain";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { JobView, LogEntry } from "@/lib/types";
 import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
@@ -86,6 +86,12 @@ type EggDetailsProps = {
 export function EggDetails({ allowDelete = true, more, job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
+  const noEdit = !may("edit") && "권한 없음";
+  const noOpen = noEdit || (!opens(job) && "대시보드가 켜진 PC의 화면에서만 가능");
+  const noFetch = !may("admin") && "권한 없음";
+  const busy = !!job.cancel || job.status === "running" || job.status === "queued";
+  const noDrop = !may("delete") ? "삭제 권한 없음" : !allowDelete || !main ? "백업 기록으로 확인할 수 없음"
+    : busy && "백업 중. 끝난 뒤 가능";
   const file = !!name?.endsWith(".zip");
   const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
@@ -126,15 +132,15 @@ export function EggDetails({ allowDelete = true, more, job, i, count, many, driv
       <footer className={styles.ask} hidden={!sure}>
         <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
         <p>{many ? "모든 저장 위치에서 영구 삭제" : "되돌릴 수 없음"}</p>
-        <button type="button" {...block(sure === "goes" && "삭제 중")} onClick={() => setSure("")}>취소</button>
-        <button type="button" className={styles.danger} {...block(sure === "goes" && "삭제 중")} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
+        <button type="button" className={sure === "goes" ? styles.unavailable : undefined} {...buttonState(sure === "goes" && "삭제 중", "busy")} onClick={() => setSure("")}>취소</button>
+        <button type="button" className={sure === "goes" || noDrop ? styles.unavailable : styles.danger} {...buttonState(sure === "goes" ? "삭제 중" : noDrop, sure === "goes" || (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
       </footer>
       <footer hidden={!!sure}>
         {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>
-          : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
-        {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
-        {main && may("admin") && <button type="button" onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
-        {allowDelete && main && may("delete") && <button type="button" className={styles.drop} {...block((!!job.cancel || job.status === "queued") && "백업 중. 끝난 뒤 가능")} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
+          : dest && <button key={id} type="button" className={noOpen ? styles.unavailable : undefined} {...buttonState(noOpen, "unavailable")} onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
+        {!many && spots[0]?.at && <button type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
+        {main && <button type="button" className={noFetch ? styles.unavailable : undefined} {...buttonState(noFetch, "unavailable")} onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
+        {allowDelete && main && <button type="button" className={noDrop ? styles.unavailable : styles.drop} {...buttonState(noDrop, (busy && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
         {more}
         {said && <span>{said}</span>}
       </footer>

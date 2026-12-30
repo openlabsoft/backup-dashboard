@@ -1106,6 +1106,8 @@
  "백업 파일 정리 중. 끝난 뒤 가능": "Backup files are being deleted. Possible when it is done",
  "백업 중에는 저장 위치 변경 불가": "The location cannot be changed during a backup",
  "백업 카드 {0}개 확인 불가": "{0} backup cards could not be checked",
+ "접을 항목 없음": "Nothing to collapse",
+ "펼칠 항목 없음": "Nothing to expand",
  "지울 파일 없음": "No files to delete",
  "{0}개 삭제됨": "{0} deleted",
  "보관할 햇수": "Years to keep",

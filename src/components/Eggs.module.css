@@ -126,3 +126,11 @@
 .nest:hover .lies { animation: wobble 0.7s ease-in-out calc(var(--i) * 0.09s); }
 .nest:active .lies { transform: scale(1.05, 0.92); }
 @media (prefers-reduced-motion: reduce) { .nest .lies { animation: none !important; } }
+
+/* Keep the dashboard status dot outside the button's text flow. */
+button.unavailable { position: relative; justify-content: center; }
+.unavailable { composes: dot from "./Backups.module.css"; }
+button.unavailable::before { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; background: var(--state-edge); box-shadow: 0 0 0 1px var(--solid); }
+@media (max-width: 380px) {
+  .eggs .told footer:not(.ask) button { padding-inline: 5px; gap: 3px; }
+}

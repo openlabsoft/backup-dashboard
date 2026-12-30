@@ -1,10 +1,11 @@
-import { block, explain } from "./explain";
+import { buttonState, explain } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
 import styles from "./Carry.module.css";
 import { Depots, isCopy } from "./depots";
+import shell from "./Eggs.module.css";
 import { Tiny } from "./Egg";
 import type { Egg, Spot } from "./files-of";
 import { bytes, time } from "./format";
@@ -21,8 +22,9 @@ export type Way = "copy" | "move";
 const NOT: Record<string, string> = { "백업 기록으로 확인할 수 없어 삭제 불가": "백업 기록으로 확인할 수 없어 이동 불가", "백업할 때와 내용이 달라 삭제 불가": "백업할 때와 내용이 달라 이동 불가" };
 // Why this one cannot be taken from there; nothing when it can. `gone`: whether the original would go.
 export const stays = (spot: Spot, gone: boolean) => (!gone ? "" : spot.file.no ? NOT[spot.file.no] ?? spot.file.no : "");
+export const BACKING_UP = "백업 중. 끝난 뒤 가능";
 // What keeps the whole backup from it.
-export const holds = (egg: Egg, job: JobView) => (egg.sync ? "동기화 백업은 복사와 이동 불가" : !may("edit") ? "권한 없음" : job.status === "running" || job.status === "queued" ? "백업 중. 끝난 뒤 가능" : "");
+export const holds = (egg: Egg, job: JobView) => (!may("edit") ? "권한 없음" : egg.sync ? "동기화 백업은 복사와 이동 불가" : job.status === "running" || job.status === "queued" ? BACKING_UP : "");
 
 // `way`: what was pressed; without it an egg was put on a store, and both can be done from here.
 export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: { egg: Egg; live?: JobView; pc?: string; way: Way | ""; to?: string; onDone: () => void; onClose: () => void }) {
@@ -38,7 +40,7 @@ export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: 
   const free = stores.filter((s) => !s.off), store = stores.find((s) => s.id === picked && !s.off) ?? (free.length === 1 ? free[0] : undefined);
   const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = may("delete") ? sources.filter((s) => !stays(s, true)) : []; // able: what can go from where it is
   const from = (one: Way) => (one === "copy" ? sources[0] : able.find((s) => s.id === place) ?? able[0]);
-  const no = (one: Way) => holds(egg, job) || (from(one) ? "" : may("delete") ? stays(sources[0], true) : "권한 없음");
+  const no = (one: Way) => (one === "move" && !may("delete") && "삭제 권한 없음") || holds(egg, job) || (from(one) ? "" : sources.length ? stays(sources[0], true) : "백업 파일 없음");
   const ended = job.copying?.ended, over = began !== null && ended && ended.at !== began ? ended : undefined, under = began !== null && !over;
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
@@ -59,8 +61,11 @@ export default function Carry({ egg, live, pc, way, to: put, onDone, onClose }: 
   };
   const stop = () => { ask(`/api/jobs/${job.id}/copies/stop`, "POST").catch((e: Error) => setSaid(e.message)); };
   const now = under && job.copying && !job.copying.ended ? job.copying : undefined, share = now?.share ?? 0;
-  const text = said || (under ? (now?.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? (way ? no(way) : ""));
-  const button = (one: Way) => <button type="button" className={one === (way || "copy") ? base.primary : undefined} {...block(under ? "진행 중" : over?.good ? over.text || "완료" : no(one) || (!store && (free.length ? "저장소 선택" : "놓을 수 있는 저장소 없음")))} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
+  const text = said || (under ? (now?.waiting ? "대기 중" : `${Math.floor(share * 100)}%`) : over?.text ?? "");
+  const button = (one: Way) => {
+    const reason = over?.good ? "완료" : no(one) || (!store && (free.length ? "저장소 선택" : "놓을 수 있는 저장소 없음"));
+    return <button type="button" className={under || reason ? shell.unavailable : one === (way || "copy") ? base.primary : undefined} {...buttonState(under ? "진행 중" : reason, under || reason === BACKING_UP ? "busy" : "unavailable")} onClick={() => void go(one)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && goes === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
+  };
   return (
     <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소로 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>

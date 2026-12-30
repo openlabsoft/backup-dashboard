@@ -8,13 +8,14 @@ import { language } from "@/i18n";
 import Arrow from "./Arrow";
 import { ask } from "./ask";
 import base from "./Backups.module.css";
-import Carry, { holds, stays, type Way } from "./Carry";
+import Carry, { BACKING_UP, holds, stays, type Way } from "./Carry";
 import { check } from "./check";
 import { copy } from "./copy";
 import { Depots, isCopy } from "./depots";
 import { useDrag } from "./drag-egg";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
+import { buttonState } from "./explain";
 import { EggDetails } from "./Eggs";
 import { calledIn, Kinds, type Lies, Shell } from "./Egg";
 import shell from "./Eggs.module.css";
@@ -108,7 +109,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const lacks = "권한 없음";
   // Why something cannot be done with this one; nothing when it can.
   const not = {
-    open: first ? "" : "대시보드가 켜진 PC의 화면에서만 가능",
+    open: first ? "" : !may("edit") ? lacks : "대시보드가 켜진 PC의 화면에서만 가능",
     fetch: !may("admin") ? lacks : sync ? "동기화 백업은 내려받기 없음" : !main || !kept.length ? "백업 기록으로 확인할 수 없음" : "",
     copy: holds(egg, job),
     move: whyFixed(egg, job),
@@ -137,13 +138,13 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         <dl>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
       <div className={styles.acts}>
-        <button type="button" className={base.primary} disabled={!!not.open} title={not.open} onClick={() => first && void show(first)}><Sign of="folder" />저장된 곳 열기</button>
-        <button type="button" disabled={!!not.copy} title={not.copy || undefined} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
-        <button type="button" disabled={!!not.move} title={not.move || undefined} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
-        <button type="button" disabled={!!not.fetch} title={not.fetch} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
-        <button type="button" disabled={!!not.drill} title={not.drill} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
-        <button type="button" disabled={!!not.drop} title={not.drop} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
-        <p role="status">{said || not.drop || NONE}</p>
+        <button type="button" className={not.open ? shell.unavailable : base.primary} {...buttonState(not.open, "unavailable")} onClick={() => first && void show(first)}><Sign of="folder" />저장된 곳 열기</button>
+        <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+        <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+        <button type="button" className={not.fetch ? shell.unavailable : undefined} {...buttonState(not.fetch, "unavailable")} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
+        <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
+        <button type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, busy && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
+        <p role="status">{said || NONE}</p>
       </div>
       </div></Fold>
       {popup && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} · 복사본` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup(false)} />}
@@ -162,8 +163,8 @@ function TimelineDetails({ egg, count, onDeleted, onCarry, stored }: { egg: Egg;
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   return (
     <EggDetails more={<>
-      <button type="button" data-pair="first" disabled={!!no} title={no || undefined} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
-      <button type="button" data-pair="second" disabled={!!fixed} title={fixed || undefined} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+      <button type="button" data-pair="first" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소로 복사</button>
+      <button type="button" data-pair="second" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
     </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
@@ -314,11 +315,19 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const visible = view === "stores" ? registered.flatMap(({ group }) => group ?? []) : rows, below = view === "stores" ? [] : registered.filter(({ store }) => isCopy(store)).flatMap(({ group }) => group ?? []);
   // Only the rows that currently have a fold button, preserving hidden rows.
   const longRows = [...(view === "files" ? [] : visible).filter(({ eggs }) => eggs.length > (view === "stores" ? storeLine : regularLine)), ...below.filter(({ eggs }) => eggs.length > storeLine)].map(({ id }) => id);
-  const boxes = [...(view === "pcs" ? list.map((pc) => `files ${pc.id}`) : []), ...registered.filter(({ store, group }) => group?.length && (view === "stores" || isCopy(store))).map(({ id }) => `store ${id}`)];
+  const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
+  const boxes = [...(byPc ? list.filter((pc) => byPc.has(pc.id)).map((pc) => `files ${pc.id}`) : []), ...registered.filter(({ store, group }) => group?.length && (view === "stores" || isCopy(store))).map(({ id }) => `store ${id}`)];
   const fold = (ids: string[], open: boolean) => { setPicked(""); setOpen(ids, open); };
+  const detailRows = view === "files" && look === "full";
+  const nothing = (close: boolean) => {
+    if (boxes.some((id) => isOpen(id) === close) || longRows.some((id) => folded.includes(id) !== close)) return "";
+    if (detailRows && results.some(({ id }) => (closed.all === closed.but.has(id)) === close)) return "";
+    return close ? "접을 항목 없음" : "펼칠 항목 없음";
+  };
+  const noClose = nothing(true), noOpen = nothing(false);
   const foldAll = (close: boolean) => {
     fold(boxes, !close);
-    if (view === "files") setClosed({ all: close, but: new Set() });
+    if (detailRows) setClosed({ all: close, but: new Set() });
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
   };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
@@ -332,7 +341,6 @@ export default function Files({ management, tools, summary, filtering, filterPan
     </Near>;
   };
   const sorted = view === "files" ? results.toSorted((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : (a.at ?? "") > (b.at ?? "") ? -1 : 0)) : [];
-  const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   const timeline = (group: TimelineRow[], pc?: string, line = regularLine) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
       <Row key={id} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
@@ -405,8 +413,8 @@ export default function Files({ management, tools, summary, filtering, filterPan
         <div className={styles.controls} role="group" aria-label="보기">
           <b>보기</b>
           {view === "files" && LOOKS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => { setPicked(""); setLook(id); try { localStorage.setItem(LOOK, id); } catch { /* until the page closes */ } }}><Sign of={sign} />{title}</button>)}
-          <button type="button" className={styles.folds} data-off={(view === "files" && look === "brief") || undefined} onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
-          <button type="button" className={styles.folds} data-off={(view === "files" && look === "brief") || undefined} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
+          <button type="button" className={noClose ? shell.unavailable : undefined} {...buttonState(noClose, "unavailable")} onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
+          <button type="button" className={noOpen ? shell.unavailable : undefined} {...buttonState(noOpen, "unavailable")} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
         </div>
       </Fold>
       {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
