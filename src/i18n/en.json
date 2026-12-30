@@ -887,6 +887,7 @@
  "{0}일째 성공 없음": "{0} days without success",
  "백업 목록 보기": "Show backups",
  "백업 목록": "Backups",
+  "{0} 백업 파일 보기": "Show the backup files at {0}",
   "자동 꺼짐": "Auto off",
   "필터 표시": "Show filter",
   "이름, 종류, PC 찾기": "Find name, kind, PC",

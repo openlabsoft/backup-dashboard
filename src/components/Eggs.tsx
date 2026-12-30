@@ -51,11 +51,25 @@ function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEn
   return [log[0]?.at === newest ? log : [...job.log, ...log], setLog];
 }
 
-// What is kept at one of several places, in words: for its line on the card.
+// Said by the line of a place: the popup with all of them opens, at that place.
+const SHOW = "backup-eggs";
+const GROUP = [[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]]; // where each egg of the picture lies, and how it leans; the last one is in front
+function Nest({ job, id }: { job: JobView; id: string }) {
+  const text = `${titleOf(job, id)} 백업 파일 보기`;
+  return (
+    <button type="button" className={styles.nest} aria-haspopup="dialog" aria-label={text} title={text} onClick={() => window.dispatchEvent(new CustomEvent(SHOW, { detail: { job: job.id, id } }))}>
+      <svg viewBox="-20 -13.5 40 27" width="37" height="25" aria-hidden="true">
+        {GROUP.map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.68)`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><path className={styles.shell} d={EGG} /><path className={styles.shine} d="M-7-5C-6-9.5-4-12-1.5-13.2" /></g></g>)}
+      </svg>
+    </button>
+  );
+}
+
+// What is kept at one of several places, in words, and a button that shows it: for its line on the card.
 export function Kept({ job, id }: { job: JobView; id: string }) {
   const [log] = useLog(job, false);
   const all = keptAt(job, log, id);
-  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span></>}</p>;
+  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} />}</>}</p>;
 }
 
 // The marks of the places that have it, together in the middle of the egg.
@@ -69,6 +83,7 @@ function Marks({ places }: { places: Place[] }) {
 export default function Eggs({ job }: { job: JobView }) {
   const [picked, pick] = useState<{ i: number; at: string } | null>(null); // at: the place it is shown under in the popup; empty on the card
   const [all, setAll] = useState(false); // every one of them, in a popup
+  const [asked, setAsked] = useState(""); // the place whose line it was opened from
   const [ticked, setTicked] = useState<string[]>([]); // to be copied, by their names
   const [said, setSaid] = useState("");
   const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
@@ -79,6 +94,15 @@ export default function Eggs({ job }: { job: JobView }) {
   const places = placesOf(job), many = places.length > 1;
   const counts = places.map(({ id }) => countAt(job, id)).filter((n) => n !== null);
   const count = counts.length ? Math.max(...counts) : null;
+
+  useEffect(() => {
+    const show = (e: Event) => { const { job: of, id } = (e as CustomEvent<{ job: string; id: string }>).detail; if (of === job.id) { pick(null); setAsked(id); setAll(true); } };
+    window.addEventListener(SHOW, show);
+    return () => window.removeEventListener(SHOW, show);
+  }, [job.id]);
+  // Once the popup is open, and again when the older ones of the places above it have come in.
+  const known = log.length;
+  useEffect(() => { if (all && asked) frame.current?.querySelector("[data-asked]")?.scrollIntoView({ block: "start" }); }, [all, asked, known]);
 
   const laid = `${count} ${job.keep} ${job.draft} ${newest}`;
   useNowAndThen(() => frame.current?.getElementsByClassName(styles.egg), "stir", (i) => ({ first: 3000 + i * 3600, every: 18000, lasts: 720 }), laid);
@@ -196,14 +220,14 @@ export default function Eggs({ job }: { job: JobView }) {
     <div className={styles.eggs} ref={all ? undefined : frame}>
       <b className={styles.label}>{"백업 파일"}{job.keep > 0 && !sync && <small>{count ? `${count} / ${job.keep}개` : `최대 ${job.keep}개`}</small>}<small className={styles.total} title={many ? "모든 저장 위치의 합계" : undefined}>{total || "\u00a0"}</small></b>
       <div className={styles.few}>{Array.from({ length: Math.min(MOST, eggs) }, (_, i) => egg(i))}</div>
-      {eggs > MOST && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAll(true); }}>모두 보기</button>}
+      {eggs > MOST && <button type="button" className={styles.every} aria-haspopup="dialog" onClick={() => { pick(null); setAsked(""); setAll(true); }}>모두 보기</button>}
       {!all && bubble}
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
           {many && <p className={styles.sum}><b>{`저장 위치 ${places.length}곳`}</b>{total}</p>}
           <div className={styles.places} ref={frame}>
             {groups.map(({ place: { id, dest, drive }, kept: its, list }) => (
-              <section key={id} aria-label={titleOf(job, id)}>
+              <section key={id} aria-label={titleOf(job, id)} data-asked={id === asked || undefined}>
                 <header>
                   <Mark drive={drive} size={22} />
                   <h3>{titleOf(job, id)}<small>{drive ? cloudName(drive) : "폴더"}</small></h3>

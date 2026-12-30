@@ -72,6 +72,9 @@
 .places { display: grid; gap: 14px; }
 .sum + .places { margin-top: 12px; }
 .places section { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+/* The one it was opened for. */
+.places [data-asked] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); scroll-margin: 12px; }
+.places [data-asked] header { background: color-mix(in srgb, var(--accent) 18%, var(--solid)); }
 .places header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .places h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--ink); font-size: 0.95rem; overflow-wrap: anywhere; }
 .places h3 small { padding: 0 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--solid); color: var(--soft); font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
@@ -81,7 +84,16 @@
 .all figure { display: grid; justify-items: center; gap: 6px; margin: 0; }
 .all figcaption { display: flex; align-items: center; gap: 6px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .all figcaption input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-/* In the line of a place. */
+/* In the line of a place. The button is lower than the line, so the line is as high with it as without. */
 .kept { margin: 6px 0 0; color: var(--soft); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .kept b { color: var(--accent-strong); font-weight: 700; }
 .kept span { margin-inline-start: 6px; color: var(--ink); font-weight: 600; }
+/* Some eggs together: one picture for a place, however many there are. */
+.kept .nest.nest.nest { display: inline-grid; place-items: center; width: 50px; height: 28px; margin-block: -4px; margin-inline-start: 10px; vertical-align: middle; padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 9px; background: color-mix(in srgb, var(--accent) 9%, var(--solid)); transition: border-color 0.15s, background 0.15s; }
+.kept .nest.nest.nest:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, var(--solid)); }
+.nest svg { display: block; overflow: visible; }
+.nest .shell { stroke-width: 1.7; }
+.lies { transform-box: fill-box; transform-origin: 50% 100%; }
+.nest:hover .lies { animation: wobble 0.7s ease-in-out calc(var(--i) * 0.09s); }
+.nest:active .lies { transform: scale(1.05, 0.92); }
+@media (prefers-reduced-motion: reduce) { .nest .lies { animation: none !important; } }
