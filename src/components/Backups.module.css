@@ -44,7 +44,6 @@
 @keyframes call { 0%, 4% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent); } 32%, 100% { box-shadow: 0 0 0 13px transparent; } }
 @media (prefers-reduced-motion: reduce) { .newer:enabled, .newer:enabled::before { animation: none; } }
 .main .version button.turning { position: relative; opacity: 1; }
-.main .version button.turning[data-button-state="busy"] { background-image: none !important; }
 .turning span { visibility: hidden; }
 .turning::after { content: ""; position: absolute; inset: 0; width: 1.15em; height: 1.15em; margin: auto; border: 2.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: wheel 0.8s linear infinite; }
 @keyframes wheel { to { transform: rotate(1turn); } }

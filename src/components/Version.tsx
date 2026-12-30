@@ -35,7 +35,7 @@ const waitsOf = (jobs: JobView[], at: number) => jobs.flatMap((job): Wait[] => {
 });
 
 // The version, and in its place a button when the repository has a newer one. Nothing is taken without the button.
-// While something runs on this PC the button has a dot, and a press books the update; another one calls that off.
+// While something runs on this PC a press books the update; another one calls that off.
 export default function Version({ jobs, pc, update: told, updating, onUpdating }: { jobs: JobView[]; pc: string; update: UpdateView; updating: boolean; onUpdating: (on: boolean) => void }) {
   // A response can reach this page before the live announcement, or after it.
   const [receipt, setReceipt] = useState<{ before: UpdateView; reserved: boolean }>();
@@ -146,7 +146,7 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
     <div ref={frame} className={styles.version}>
       {/* While it is updated the button stays as it is, only with a wheel on it, so that nothing around it moves. */}
       {active || booked || told.offline || !seen || seen.behind > 0
-          ? <button className={active ? styles.turning : booked ? look.booked : styles.newer}
+          ? <button className={active ? styles.turning : booked ? undefined : styles.newer}
             {...statusProps(state, other || (!active && (blocked || (!booked && waits.length))) ? "unavailable" : "busy")}
             aria-label={active ? "버전업 중" : undefined} aria-expanded={!!open}
             title={active ? undefined : booked ? "예약 취소" : seen?.commits.join("\n")} onClick={press}>

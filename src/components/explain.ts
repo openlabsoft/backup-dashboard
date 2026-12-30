@@ -46,7 +46,7 @@ const nothingToDo = new Set([
 
 export function statusProps(reason: Reason, state: ButtonState) {
   if (!reason || (state === "unavailable" && nothingToDo.has(reason))) return {};
-  return { "data-button-state": state, "aria-description": tr(reason) };
+  return { "aria-description": tr(reason) };
 }
 
 // Spread on a button. Only allow an action to continue when the status is informational.
