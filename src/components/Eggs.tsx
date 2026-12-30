@@ -181,8 +181,8 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
     if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
     if (!at) return null;
     if (canOpen(s)) return <button key={id} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
-    return <button key={id} type="button" {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, pcNameOf(s.pc ?? job.pc))}>
-      <Sign of="copy" />{many ? `${title} 경로 복사` : "저장 경로 복사"}
+    return <button key={id} type="button" title={spots.length > 1 ? title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, at, pcNameOf(s.pc ?? job.pc))}>
+      <Sign of="copy" />경로 복사
     </button>;
   }).filter((item) => item !== null);
   if (!many && spots[0]?.at && (spots[0].web || canOpen(spots[0]))) paths.push(<button key="address" type="button" className={noEdit ? styles.unavailable : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyPath(e.currentTarget, spots[0].at, "주소 복사됨")}><Sign of="copy" />주소 복사</button>);
