@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { titleOf } from "@/lib/places";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { cloudName } from "@/lib/steps";
@@ -9,6 +9,7 @@ import base from "./Backups.module.css";
 import { check } from "./check";
 import Copies from "./Copies";
 import { copy, paste } from "./copy";
+import { Depots, isCopy } from "./depots";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { EggDetails } from "./Eggs";
@@ -28,7 +29,7 @@ import { TIME } from "./slide";
 import Steady from "./Steady";
 
 const NONE = "\u00a0";
-const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"]] as const;
+const VIEWS = [["cards", "백업 카드별 보기", "cards"], ["files", "파일별 보기", "egg"], ["pcs", "PC별 보기", "pc"], ["stores", "저장소별 보기", "folder"]] as const;
 type View = (typeof VIEWS)[number][0];
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
 const EACH = 50, BUTTON = 74; // px, the same as in the styles
@@ -190,8 +191,37 @@ function useLine() {
 }
 
 // Every backup file as an egg: a shelf for each backup card.
+function Stores({ list, checked, spots }: { list: PcView[]; checked: Map<string, Set<string>>; spots: Spot[] }) {
+  const depots = useContext(Depots);
+  const key = (pc: string, id: string) => JSON.stringify([pc, id]);
+  const counts = new Map<string, number>();
+  for (const spot of spots) {
+    const id = spot.file.depot;
+    if (!id) continue;
+    const k = key(spot.pc, id);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  const all = list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => ({ pc, store })));
+  return <div className={styles.stack}>
+    {list.filter((pc) => !depots[pc.id]).map((pc) => <p key={pc.id}>{pc.name || "이 PC"} · 조회 불가</p>)}
+    {[false, true].map((copy) => {
+      const group = all.filter(({ store }) => isCopy(store) === copy);
+      return <section key={String(copy)} className={styles.stores}>
+        <h3>{copy ? "복사 저장소" : "백업 저장소"}</h3>
+        {!group.length && <p>{list.some((pc) => !depots[pc.id]) ? "조회 불가" : "등록된 저장소 없음"}</p>}
+        <dl>{group.map(({ pc, store }) => {
+          const id = key(pc.id, store.id), same = group.filter((item) => item.store.title === store.title);
+          const suffix = same.length < 2 ? "" : same.filter((item) => item.pc.name === pc.name).length > 1 ? pc.id || "이 PC" : pc.name || "이 PC";
+          const known = pc.online && !store.lacks && checked.get(pc.id)?.has(store.id);
+          return <div key={id}><dt>{store.title}{suffix && " · " + suffix}</dt><dd>{known ? `${n(counts.get(id) ?? 0)}개` : "조회 불가"}</dd></div>;
+        })}</dl>
+      </section>;
+    })}
+  </div>;
+}
+
 export default function Files({ management, tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { management: boolean; tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
-  const { shelves, loaded, problems, again } = useFiles(list, jobs);
+  const { shelves, loaded, problems, again, checked } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
   useEffect(() => {
@@ -228,7 +258,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   // Only the rows that currently have a fold button, preserving hidden rows.
-  const longRows = view === "files" ? [] : rows.filter(({ eggs }) => eggs.length > line).map(({ shelf }) => shelf.job.id);
+  const longRows = view === "files" || view === "stores" ? [] : rows.filter(({ eggs }) => eggs.length > line).map(({ shelf }) => shelf.job.id);
   const foldAll = (close: boolean) => {
     setPicked("");
     setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
@@ -284,9 +314,11 @@ export default function Files({ management, tools, summary, filtering, filterPan
           <button type="button" disabled={!longRows.some((id) => folded.includes(id))} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
         </div>
       </Fold>
-      {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
-      {loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
-      {view === "files" ? (
+      {view !== "stores" && problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
+      {view !== "stores" && loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
+      {view === "stores" ? (
+        <Stores list={list} checked={checked} spots={results.flatMap((egg) => egg.spots.filter((s) => !place || placeOf(egg.job, s) === place))} />
+      ) : view === "files" ? (
         <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
       ) : byPc ? list.map((pc) => {
         const group = byPc.get(pc.id);

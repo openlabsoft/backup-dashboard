@@ -13,10 +13,20 @@
 .new { fill: #e5484d; }
 .newer { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }
 
-/* Three ways to browse the same filtered files. */
-.files .views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--apart); }
+/* Four ways to browse the same filtered files. */
+.files .views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--apart); }
 .files .views.views button { display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 5px; white-space: normal; overflow-wrap: anywhere; }
 .views svg { flex: none; }
+@media (max-width: 660px) {
+  .files .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.stores { padding: 14px 20px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.stores h3 { margin: 0 0 6px; font-size: 1rem; color: var(--accent-strong); }
+.stores dl > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
+.stores dl > div + div { border-top: 1px solid var(--line); }
+.stores dt { overflow-wrap: anywhere; }
+.stores dd { font-weight: 700; white-space: nowrap; }
+.stores p { color: var(--soft); font-size: .9rem; }
 .stack { display: grid; gap: var(--apart); grid-template-columns: minmax(0, 1fr); }
 .group + .group { margin-top: var(--apart); }
 .group > h3 { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--accent-strong); font-size: 1rem; overflow-wrap: anywhere; }

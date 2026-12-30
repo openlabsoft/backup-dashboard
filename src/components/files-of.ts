@@ -12,14 +12,14 @@ const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and w
 const DAY = 24 * 60 * 60 * 1000;
 export const OLD = 30; // days, then an egg is pale
 
-export type Spot = { id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
+export type Spot = { pc: string; id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
 export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean };
 export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
 
 const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${job.status === "running"}`;
 
-export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; loaded: boolean; problems: string[]; again: () => void } {
+export function useFiles(list: PcView[], jobs: JobView[]): { checked: Map<string, Set<string>>; shelves: Shelf[]; loaded: boolean; problems: string[]; again: () => void } {
   const [known, setKnown] = useState<Known>({ views: {}, logs: {}, problems: {} });
   const [asked, setAsked] = useState(false);
   const [turn, setTurn] = useState(0);
@@ -61,7 +61,8 @@ export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; l
     void look();
     return () => { left = true; clearTimeout(timer); };
   }, [key, turn]);
-  const { shelves, problems } = useMemo(() => {
+  const { shelves, problems, checked } = useMemo(() => {
+    const checked = new Map<string, Set<string>>();
     const shelves: Shelf[] = [], problems = new Set<string>();
     const available = new Map<string, Map<string, KeptView[]>>();
     for (const pc of list) {
@@ -72,6 +73,7 @@ export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; l
       }
       const view = known.views[pc.id];
       if (!view?.kept) continue;
+      checked.set(pc.id, new Set(view.checkedDepots));
       // Failed scans may include a previous inventory. Ignore only those locations.
       const failed = new Map(view.cards.map((card) => [card.id, card.places.filter((place) => place.problem)]));
       const kept = view.kept.filter((file) => !failed.get(file.job)?.some((place) => place.id === file.place));
@@ -84,9 +86,9 @@ export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; l
       const pc = job.pc ?? "", kept = available.get(pc)?.get(job.id);
       if (!job.draft && kept?.length) shelves.push(shelfAgain(job, known.views[pc], kept, known.logs[job.id] ?? job.log));
     }
-    return { shelves, problems: [...problems] };
+    return { shelves, problems: [...problems], checked };
   }, [known, jobs, list]);
-  return { shelves, loaded: asked, problems, again: useCallback(() => setTurn((n) => n + 1), []) };
+  return { shelves, checked, loaded: asked, problems, again: useCallback(() => setTurn((n) => n + 1), []) };
 }
 
 // While a backup runs the cards are told anew all the time. A shelf stays the very same as long as nothing of it is different, so it is not drawn again either.
@@ -104,7 +106,7 @@ function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[
   const placeOf = (id: string) => places.find((p) => p.id === id);
   const spotOf = (file: KeptView): Spot => {
     const place = placeOf(file.place), there = card?.places.find((p) => p.id === file.place), dir = there?.at ?? place?.dest ?? "";
-    return { id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, spot: view.spots.find((s) => s.id === file.spot)! };
+    return { pc: job.pc ?? "", id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, spot: view.spots.find((s) => s.id === file.spot)! };
   };
   const order = (file: KeptView) => { const i = places.findIndex((p) => p.id === file.place); return i < 0 ? places.length : i; };
   // Which entry of the log made it: the first one that gave it that name. A later one can name it again when nothing had changed.
