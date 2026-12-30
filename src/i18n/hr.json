@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Vrijeme početka testa",
+ "테스트 시작 시각이 올바르지 않음": "Vrijeme početka testa (00:00–23:59)",
+ "복원 테스트 주기 필요": "Koliko često (Svakih nekoliko dana / Dani u tjednu)",
  "백업 대시보드": "Pregled sigurnosnih kopija",
  "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Radi s programima Claude i Codex. Primjer: \"Postavi kopiju za Perforce\", \"Pokreni kopiju\"",
  "대시보드 설정": "Postavke pregleda",

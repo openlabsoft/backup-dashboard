@@ -10,7 +10,7 @@ import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import Arrow from "./Arrow";
 import styles from "./DrillLog.module.css";
-import { nextOf } from "./Drills";
+import { nextOf, testPeriod } from "./Drills";
 import Fold from "./Fold";
 import { bytes, time, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
@@ -298,7 +298,7 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
           return <Tip key={p.id} pin activateOnly head={name} sub={last && time(last.at)} rows={rows} tone={last?.result} data-r={last?.result}><i /><span>{name || NONE}</span><em>{last ? day(last.at) : NONE}</em></Tip>;
         })}</span>
       </span>
-      <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
+      <span className={styles.plan}><small>테스트 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? testPeriod(job.drill) : "꺼짐"}</b></span>
       <span className={styles.next}><small>다음 테스트</small><span data-why={!!why || undefined}>{job.drilling ? `테스트 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE)}</span></span>
       <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
       {may("edit") && <span className={styles.acts}>

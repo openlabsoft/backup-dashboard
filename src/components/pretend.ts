@@ -1,3 +1,5 @@
+import { nextDrill } from "@/lib/schedule";
+import { START } from "@/lib/limits";
 import { useLayoutEffect, useMemo } from "react";
 import type { Rec } from "@/lib/records";
 import { cloudName, fileOf, stepEntry, steps, stepText } from "@/lib/steps";
@@ -85,6 +87,20 @@ function tick() {
 }
 
 // Only manually added virtual cards take settings. Never keep passwords or send this form to a PC.
+function testSettings(job: JobView, values: Record<string, unknown>) {
+  if (values.drill === undefined) return {};
+  if (!values.drill || values.drill === "no") return { drill: undefined, drillNext: null };
+  const since = job.drill?.since ?? new Date().toISOString();
+  const weekdays = values.drillRepeat === "weekdays" ? (values.drillWeekdays as string[]).map(Number) : undefined;
+  if (!weekdays?.length && weekdays) throw new Error("요일 필요");
+  const drill = {
+    since, dir: String(values.drillDir ?? ""), days: Number(values.drillDays) || START.drillDays,
+    time: values.drillTime as string | undefined, weekdays, from: new Date().toISOString(),
+  };
+  const drillNext = nextDrill({ ...job, drill }, { lastSuccess: job.lastSuccess ?? undefined, drill: job.drilled ?? undefined });
+  return { drill, drillNext, drillRemoved: undefined };
+}
+
 function savedCard(job: JobView, values: Record<string, unknown>): JobView {
   const text = (key: string) => String(values[key] ?? "").trim();
   const pc = now.pcs.find((p) => p.id === job.pc)!;
@@ -109,7 +125,7 @@ function savedCard(job: JobView, values: Record<string, unknown>): JobView {
   updated.draft = missing(updated).length > 0;
   if (!isBusy(job) && (job.draft || updated.draft)) updated.status = updated.draft ? "draft" : job.enabled ? "waiting" : "off";
   updated.next = !updated.draft && job.enabled ? next(text("time")) : null;
-  return updated;
+  return Object.assign(updated, testSettings(updated, values));
 }
 
 function aboutJob(id: string, what: string, method: string, body?: unknown): unknown {
@@ -131,7 +147,7 @@ function aboutJob(id: string, what: string, method: string, body?: unknown): unk
     else if (rename !== undefined) change(id, { name: rename });
     else if (drill !== undefined && Object.keys(body as object).every((key) => key.startsWith("drill")) && (!drill || job.pc)) {
       if (!drill) stopDrill(id, "테스트가 꺼졌거나 백업이 삭제되어 중단");
-      change(id, { ...(drill && { drillRemoved: undefined }), drill: drill ? { days: Number((body as { drillDays?: string }).drillDays) || 30, dir: "", since: new Date().toISOString() } : undefined, drillHome: HOME });
+      change(id, { ...testSettings(job, body as Record<string, unknown>), drillHome: HOME });
     } else if (job.manual && (body as { loose?: boolean }).loose) {
       change(id, savedCard(job, body as Record<string, unknown>));
     } else throw new Error("가상 백업 카드는 설정 저장 안 됨");

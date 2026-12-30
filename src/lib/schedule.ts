@@ -4,7 +4,7 @@ import type { Job, RunState } from "./types";
 // When a backup is due.
 const DAY = 24 * 60 * 60 * 1000;
 const RETRY = 60 * 60 * 1000; // after a failure, try again an hour later
-const QUIET = Number(process.env.BACKUP_QUIET_MS ?? FIXED.quiet); // no backup this soon after the dashboard came on: the servers and the network may still be starting
+const QUIET = typeof process === "undefined" ? FIXED.quiet : Number(process.env.BACKUP_QUIET_MS ?? FIXED.quiet); // no backup this soon after the dashboard came on: the servers and the network may still be starting
 let awake = Date.now(); // when the dashboard came on, or the PC woke up
 
 // Waits until the dashboard has been on long enough: a backup asked for before that is booked.
@@ -26,7 +26,20 @@ function atTime(from: number, days: number, time: string): number {
   return d.setHours(hour, minute, 0, 0);
 }
 
-function dueTime(job: Job, state?: RunState): number {
+type Period = Pick<Job, "time" | "days" | "weekdays" | "scheduledFrom">;
+
+// Count only automatic tests. A missed slot stays due until there is a new backup.
+// Taking the actual start as the last run consumes all missed slots in one go.
+export function nextDrill(job: Job, state?: Pick<RunState, "lastSuccess" | "drill">, at = Date.now()): number | null {
+  const plan = job.drill;
+  if (!plan?.time || job.draft || job.method === "sync") return null;
+  const last = state?.drill?.regular === undefined ? state?.drill : state.drill.regular;
+  const next = dueTime({ ...plan, scheduledFrom: plan.from }, { lastSuccessStart: last?.at });
+  if (next <= at && (!state?.lastSuccess || (last && Date.parse(state.lastSuccess) <= Date.parse(last.at)))) return null;
+  return next;
+}
+
+function dueTime(job: Period, state?: Partial<RunState>): number {
   if (!job.time && state?.status === "cancelled" && state.finishedAt) return Date.parse(state.finishedAt) + job.days * DAY;
   if (!job.time) return state?.lastSuccess ? Date.parse(state.lastSuccess) + job.days * DAY : 0;
   const last = state?.lastSuccessStart;
@@ -49,7 +62,7 @@ function dueTime(job: Job, state?: RunState): number {
 }
 
 // The first set time after a moment, counted on from one that is known.
-function following(job: Job, known: number, after: number): number {
+function following(job: Period, known: number, after: number): number {
   let t = known;
   for (let i = 1; t <= after; i++) {
     if (!job.weekdays) t = atTime(known, i * Math.max(1, job.days), job.time!);

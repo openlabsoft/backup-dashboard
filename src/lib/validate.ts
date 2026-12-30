@@ -207,13 +207,30 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   const wanted = text(b.drillDir) || drillHome;
   const dir = gaps.ask(() => folder(wanted, "테스트 폴더"), wanted);
   if ([...sources, ...dests].filter(Boolean).some((p) => key(dir).startsWith(key(p)) || key(p).startsWith(key(dir)))) gaps.bad("테스트 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
+  const previous = old?.drill;
+  if (b.drillRepeat !== undefined || b.drillTime !== undefined || b.drillWeekdays !== undefined) {
+    const time = text(b.drillTime);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("테스트 시작 시각이 올바르지 않음");
+    if (b.drillRepeat !== "days" && b.drillRepeat !== "weekdays") throw new Error("복원 테스트 주기 필요");
+    let weekdays: number[] | undefined;
+    if (b.drillRepeat === "weekdays") {
+      if (!Array.isArray(b.drillWeekdays) || !b.drillWeekdays.length || b.drillWeekdays.some((d) => !/^[0-6]$/.test(text(d)))) throw new Error("요일 필요");
+      weekdays = [...new Set(b.drillWeekdays.map(Number))].sort();
+    }
+    const days = weekdays ? previous?.days || START.drillDays : whole(text(b.drillDays), "복원 테스트 주기", MOST.drillDays);
+    const same = previous?.time === time && previous.days === days && String(previous.weekdays) === String(weekdays);
+    const from = (same && previous?.from) || new Date().toISOString();
+    return { drill: { days, dir, time, weekdays, from } };
+  }
+  // An older client editing another setting cannot erase the clock or weekdays.
+  if (previous?.time) return { drill: { ...previous, dir } };
   return { drill: { days: gaps.fill(b.drillDays, 0, () => whole(b.drillDays, "복원 테스트 주기", MOST.drillDays)), dir } };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.
 export function drillOf(b: Record<string, unknown>, job: Job) {
   if (job.method === "sync") throw new Error("동기화 백업에는 복원 테스트 없음");
-  const { drill } = drillField({ drill: "yes", drillDays: text(b.drillDays) || String(START.drillDays), drillDir: b.drillDir }, [job.source, ...(job.also ?? [])], placesOf(job).map((p) => p.dest), job, new Gaps());
+  const { drill } = drillField({ ...b, drill: "yes", drillDays: b.drillDays ?? START.drillDays }, [job.source, ...(job.also ?? [])], placesOf(job).map((p) => p.dest), job, new Gaps());
   return drill!;
 }
 

@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Sinov boshlanish vaqti",
+ "테스트 시작 시각이 올바르지 않음": "Sinov boshlanish vaqti (00:00–23:59)",
+ "복원 테스트 주기 필요": "Qanchalik tez-tez (Necha kunda bir / Hafta kunlari)",
  "백업 대시보드": "Zaxira nusxalar paneli",
  "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Claude va Codex bilan ishlaydi. Masalan: \"Perforce nusxasini sozla\", \"Nusxalashni boshla\"",
  "대시보드 설정": "Panel sozlamalari",

@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Test start time",
+ "테스트 시작 시각이 올바르지 않음": "Invalid test start time",
+ "복원 테스트 주기 필요": "A restore test schedule is required",
  "{0}개 삭제?": "Delete {0}?",
  "{0}개 삭제": "{0} deleted",
  "삭제 안 됨 (연결 안 됨):": "Not deleted (offline):",

@@ -103,7 +103,9 @@ export function settingsOf(d: Settings): Known {
     put(job.id, "wait", "실패하거나 못 했을 때", job.wait ? "다음 백업까지 기다림" : "다시 함");
     put(job.id, "weekdays", "요일", job.weekdays?.map((n) => WEEKDAYS[n]));
     put(job.id, "drill", "복원 훈련", YES(job.drill));
-    put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
+    put(job.id, "drillTime", "테스트 시작 시각", job.drill?.time);
+    put(job.id, "drillWeekdays", "요일", job.drill?.weekdays?.map((n) => WEEKDAYS[n]));
+    if (!job.drill?.weekdays) put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir);
     (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `복사 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `복사 저장소 ${i + 1} 위치`, dest); });
     placesOf(job).forEach(({ id, dest, drive }, i) => {

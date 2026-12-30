@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Masa mula ujian",
+ "테스트 시작 시각이 올바르지 않음": "Masa mula ujian (00:00–23:59)",
+ "복원 테스트 주기 필요": "Kekerapan (Setiap beberapa hari / Hari dalam minggu)",
  "활동 없음": "Tiada aktiviti",
  "백업 중": "sedang menyandar",
  "최근 활동": "Aktiviti",

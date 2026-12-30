@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Giờ bắt đầu kiểm tra",
+ "테스트 시작 시각이 올바르지 않음": "Giờ bắt đầu kiểm tra (00:00–23:59)",
+ "복원 테스트 주기 필요": "Tần suất (Vài ngày một lần / Thứ trong tuần)",
  "활동 없음": "Không có hoạt động",
  "백업 중": "đang sao lưu",
  "최근 활동": "Hoạt động",

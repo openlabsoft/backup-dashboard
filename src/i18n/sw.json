@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Muda wa kuanza jaribio",
+ "테스트 시작 시각이 올바르지 않음": "Muda wa kuanza jaribio (00:00–23:59)",
+ "복원 테스트 주기 필요": "Mara ngapi (Kila siku kadhaa / Siku za wiki)",
  "백업 대시보드": "Dashibodi ya nakala rudufu",
  "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Hufanya kazi na Claude na Codex. Mfano: \"Sanidi nakala ya Perforce\", \"Anza nakala\"",
  "대시보드 설정": "Mipangilio ya dashibodi",

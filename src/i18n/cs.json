@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Čas zahájení testu",
+ "테스트 시작 시각이 올바르지 않음": "Čas zahájení testu (00:00–23:59)",
+ "복원 테스트 주기 필요": "Jak často (Jednou za několik dní / Dny v týdnu)",
  "활동 없음": "Žádná aktivita",
  "백업 중": "zálohuje se",
  "최근 활동": "Aktivita",

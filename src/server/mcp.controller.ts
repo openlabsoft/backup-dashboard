@@ -18,7 +18,7 @@ import { browse, findServers, findThere } from "../lib/find";
 import { folder } from "../lib/validate";
 import { JobsController } from "./jobs.controller";
 import { addVirtual, forOwner, mayVirtual } from "./pretend-mcp";
-import { addBackup, changeBackup, KINDS, SETTINGS, WHERE } from "./mcp-settings";
+import { addBackup, changeBackup, restoreTest, KINDS, SETTINGS, WHERE } from "./mcp-settings";
 
 // The dashboard for programs such as Claude and Codex, over MCP. They can look, set up, start, try and cancel backups, as far as their key goes.
 // Secrets, members and deleting stay with the page.
@@ -67,7 +67,7 @@ function build(level: "view" | "edit", virtual = false) {
     return {
       ...brief(say, j), source: j.source || j.host || j.container, saves: placesOf(j).map((p) => (p.drive ? say(cloudName(p.drive)) : p.dest)).join(", "), method: j.method, keep: j.keep, fileName: j.prefix, afterFailure: j.wait ? "wait" : "retry", retryMinutes: j.retryMinutes, stopsServer: !!offOf(j),
       ...(j.type === "folder" && { skip: j.skip ?? [], updateFirst: !!j.latest }),
-      schedule: { time: j.time, everyDays: j.days, weekdays: j.weekdays }, steps: steps(j).map((s) => ({ name: say(s.name), about: say(s.about) })), latest: j.log.map((e) => entry(say, e)),
+      schedule: { time: j.time, everyDays: j.days, weekdays: j.weekdays }, restoreTest: restoreTest(j, j.drillNext), steps: steps(j).map((s) => ({ name: say(s.name), about: say(s.about) })), latest: j.log.map((e) => entry(say, e)),
       lastTest: j.trial && tested(say, j, j.trial),
     };
   });

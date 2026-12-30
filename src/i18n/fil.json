@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Oras ng pagsisimula ng pagsubok",
+ "테스트 시작 시각이 올바르지 않음": "Oras ng pagsisimula ng pagsubok (00:00–23:59)",
+ "복원 테스트 주기 필요": "Gaano kadalas (Bawat ilang araw / Mga araw ng linggo)",
  "활동 없음": "Walang aktibidad",
  "백업 중": "nagba-backup",
  "최근 활동": "Aktibidad",

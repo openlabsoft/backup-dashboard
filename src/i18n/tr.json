@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Test başlangıç saati",
+ "테스트 시작 시각이 올바르지 않음": "Test başlangıç saati (00:00–23:59)",
+ "복원 테스트 주기 필요": "Sıklık (Birkaç günde bir / Haftanın günleri)",
  "활동 없음": "Etkinlik yok",
  "백업 중": "yedekleniyor",
  "최근 활동": "Etkinlik",

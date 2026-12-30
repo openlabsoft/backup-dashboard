@@ -1,5 +1,6 @@
+import { nextDrill } from "../lib/schedule";
 import * as z from "zod";
-import { HIGHEST, MOST } from "../lib/limits";
+import { drillTime, HIGHEST, MOST, START } from "../lib/limits";
 import { containers, findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
@@ -39,6 +40,13 @@ export const SETTINGS = z.object({
   time: z.string().optional().describe("HH:MM, 24 hours"),
   weekdays: z.array(z.number().int().min(0).max(6)).optional().describe("0 is Sunday. Instead of everyDays"),
   everyDays: z.number().int().min(1).max(MOST.days).optional(),
+  restoreTest: z.object({
+    enabled: z.boolean().optional(),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    everyDays: z.number().int().min(1).max(MOST.drillDays).optional(),
+    weekdays: z.array(z.number().int().min(0).max(6)).min(1).optional(),
+    dir: z.string().optional(),
+  }).strict().optional().describe("Automatic restore test, local HH:MM, everyDays or weekdays (Sunday 0). Set enabled to true to turn on."),
   afterFailure: z.enum(["retry", "wait"]).optional().describe("What happens when a backup failed, or was missed because the PC was off. retry: again after retryMinutes until it works, and a missed one as soon as the PC is on. wait: not before the next set time"),
   retryMinutes: z.number().int().min(1).max(MOST.retryMinutes).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
@@ -108,6 +116,17 @@ async function merge(job: Job, w: Wanted) {
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;
   if (w.afterFailure) form.miss = w.afterFailure;
+  const test = w.restoreTest;
+  if (test?.enabled === false) form.drill = "no";
+  else if (test) {
+    if (form.method === "sync" || (!job.drill && !test.enabled)) throw new Error("자동 복원 테스트 꺼짐");
+    if (test.weekdays && test.everyDays) throw new Error("복원 테스트 주기 필요");
+    const weekdays = test.everyDays ? undefined : test.weekdays ?? job.drill?.weekdays;
+    Object.assign(form, {
+      drill: "yes", drillDir: test.dir ?? job.drill?.dir, drillDays: test.everyDays ?? job.drill?.days ?? START.drillDays,
+      drillTime: test.time ?? job.drill?.time ?? drillTime(String(form.time)), drillRepeat: weekdays ? "weekdays" : "days", drillWeekdays: weekdays,
+    });
+  }
   if (w.weekdays) Object.assign(form, { repeat: "weekdays", weekdays: w.weekdays });
   else if (w.everyDays) Object.assign(form, { repeat: "days", days: w.everyDays });
   if (w.saveTo || w.cloudOf || w.cloudFolder) form.share = "no"; // a place of its own
@@ -125,8 +144,13 @@ async function merge(job: Job, w: Wanted) {
 }
 
 // How it stands after saving: what is still empty, and whether what is there is right.
+export function restoreTest({ drill }: Job, next?: number | null) {
+  return drill ? { enabled: true, dir: drill.dir, time: drill.time ?? null, ...(drill.weekdays ? { weekdays: drill.weekdays } : { everyDays: drill.days }), next: next ? new Date(next).toISOString() : null } : { enabled: false };
+}
+
 async function report(id: string) {
-  const job = (await read()).jobs.find((j) => j.id === id)!;
+  const { jobs, state } = await read();
+  const job = jobs.find((j) => j.id === id)!;
   const empty = [
     !job.source && !isAway(job) && "source",
     job.type === "docker" && !job.container && "container",
@@ -150,7 +174,7 @@ async function report(id: string) {
   const cloud = drivesOf([job]).some((drive) => !(drive.s3 ? drive.s3.secretKey : drive.refreshToken)) ? "The cloud is not connected. The person has to connect it on the page." : undefined;
   return {
     id, name: job.name, ready: !job.draft && !cloud, ...(empty.length && { stillEmpty: empty }), ...(cloud && { cloud }), checks,
-    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, ...(isHeld(job.type) && viaOf(job) === "ssh" && { ssh: job.host, sshPort: job.port, sshKeyFile: job.keyFile, container: job.container, remoteFolder: job.remotePath }), savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), automatic: job.enabled },
+    settings: { ...(job.prefix && { fileName: job.prefix }), source: job.source, ...(isHeld(job.type) && viaOf(job) === "ssh" && { ssh: job.host, sshPort: job.port, sshKeyFile: job.keyFile, container: job.container, remoteFolder: job.remotePath }), savesTo: placesOf(job).map((p) => p.drive?.folder ?? p.dest).join(", "), method: job.method, keep: job.keep, time: job.time, ...(job.weekdays ? { weekdays: job.weekdays } : { everyDays: job.days }), restoreTest: restoreTest(job, nextDrill(job, state[id])), automatic: job.enabled },
     next: job.draft ? "Fill in what is still empty with change_backup." : "Suggest test_backup. It stops nothing and saves nothing.",
   };
 }

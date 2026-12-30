@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Ora e fillimit të testit",
+ "테스트 시작 시각이 올바르지 않음": "Ora e fillimit të testit (00:00–23:59)",
+ "복원 테스트 주기 필요": "Sa shpesh (Çdo disa ditë / Ditët e javës)",
  "백업 대시보드": "Paneli i kopjeve rezervë",
  "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Punon me Claude dhe Codex. Për shembull: “Konfiguro një kopje të Perforce”, “Nise kopjen”",
  "대시보드 설정": "Cilësimet e panelit",

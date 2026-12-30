@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Heure de début du test",
+ "테스트 시작 시각이 올바르지 않음": "Heure de début du test (00:00–23:59)",
+ "복원 테스트 주기 필요": "Fréquence (Tous les quelques jours / Jours de la semaine)",
  "활동 없음": "Aucune activité",
  "백업 중": "sauvegarde en cours",
  "최근 활동": "Activité",

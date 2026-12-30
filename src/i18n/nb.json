@@ -1,4 +1,7 @@
 {
+ "테스트 시작 시각": "Starttid for test",
+ "테스트 시작 시각이 올바르지 않음": "Starttid for test (00:00–23:59)",
+ "복원 테스트 주기 필요": "Hvor ofte (Med noen dagers mellomrom / Ukedager)",
  "백업 대시보드": "Sikkerhetskopier",
  "클로드, 코덱스 연결 지원. 예: \"퍼포스 백업 설정해 줘\", \"백업 시작해 줘\"": "Virker med Claude og Codex. For eksempel: «Sett opp en kopi av Perforce», «Start kopieringen»",
  "대시보드 설정": "Innstillinger for oversikten",

@@ -1,3 +1,4 @@
+import { nextDrill } from "./schedule";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
@@ -69,7 +70,7 @@ export async function stopDrill(id?: string, why?: string) {
 
 // Half a day less, so that a backup that ran a little earlier than the last time is not passed over. One that failed is tried again after the next backup.
 export const drillDue = (job: Job, state: RunState | undefined, at = Date.now()) =>
-  !!job.drill && !job.draft && job.method !== "sync" && overdue(job.drill.days, state?.drill, at);
+  !!job.drill && !job.draft && job.method !== "sync" && (job.drill.time ? (nextDrill(job, state, at) ?? Infinity) <= at : overdue(job.drill.days, state?.drill, at));
 function overdue(days: number, drill: Drilled | undefined, at: number) {
   const last = drill?.regular === undefined ? drill : drill.regular;
   return !last || last.result === "failed" || at - Date.parse(last.at) >= (days - 0.5) * DAY;
@@ -256,6 +257,12 @@ async function drill(id: string): Promise<boolean> {
     shared.changed?.();
   }
   return true;
+}
+
+export function scheduleDrills(jobs: Job[], state: Record<string, RunState>, at = Date.now()) {
+  for (const job of jobs) {
+    if (job.drill?.time && now?.id !== job.id && !lined.has(job.id) && drillDue(job, state[job.id], at)) drillLater(job.id);
+  }
 }
 
 // As soon as no backup runs, one after the other.

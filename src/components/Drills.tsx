@@ -21,9 +21,16 @@ const WORD = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 // One that was switched on today has the same N as the button of the recent backups.
 const Fresh = ({ job }: { job: JobView }) => (job.drill?.since && new Date(job.drill.since).toDateString() === new Date().toDateString() ? <Tip inside className={styles.fresh} head="오늘 켬" at={job.drill.since}>N</Tip> : null);
 
+export function testPeriod(plan: NonNullable<JobView["drill"]>) {
+  const days = ["일", "월", "화", "수", "목", "금", "토"];
+  const period = plan.weekdays ? [1, 2, 3, 4, 5, 6, 0].filter((d) => plan.weekdays!.includes(d)).map((d) => tr(days[d])).join(" ") : tr(`${plan.days}일마다`);
+  return [plan.weekdays?.length === 7 || (!plan.weekdays && plan.days === 1) ? tr("매일") : period, plan.time].filter(Boolean).join(" ");
+}
+
 // When the next one is: it follows a backup, the first one after so many days.
-export function nextOf({ drill, drilled, enabled, draft }: JobView) {
+export function nextOf({ drill, drilled, enabled, draft, drillNext }: JobView) {
   if (draft) return "설정을 마친 뒤 첫 백업 뒤";
+  if (drill?.time) return drillNext ? time(new Date(drillNext).toISOString()) : "다음 백업 뒤";
   const last = drilled?.regular === undefined ? drilled : drilled.regular; // one that was asked for does not count
   const at = last && last.result !== "failed" ? Date.parse(last.at) + drill!.days * DAY : 0;
   if (!enabled) return "다음 백업 뒤";
@@ -39,7 +46,7 @@ function Told({ job, pc }: { job: JobView; pc?: string }) {
     ...(drilled?.result === "ok" ? [["확인한 백업", drilled.file ?? ""], ["풀어 본 파일", `${(drilled.files ?? 0).toLocaleString(language)}개, ${bytes(drilled.size ?? 0)}`], ["걸린 시간", took(drilled.durationMs)]] as [string, string][] : []),
     ...(drilled?.message ? [["이유", restoreText(drilled.message)]] as [string, string][] : []),
     ["다음 테스트", nextOf(job)],
-    ["테스트 주기", `${drill!.days}일마다`],
+    ["테스트 주기", testPeriod(drill!)],
     ...backupFacts(job),
     ["테스트 폴더", drill!.dir || job.drillHome || ""],
   ];

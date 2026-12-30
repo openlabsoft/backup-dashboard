@@ -17,7 +17,7 @@ import { lookAgain, roomsOf, shortOnes, together } from "./room";
 import { rehearse } from "./rehearse";
 import { fetchLatest } from "./latest";
 import { REMOTE, startRemote } from "./remote";
-import { nextTime, quietUntil, settled, wokeUp } from "./schedule";
+import { nextDrill, nextTime, quietUntil, settled, wokeUp } from "./schedule";
 import { judge, probe, QUEUED } from "./status";
 import { alsoOf, placeName, stepEntry, steps, stepText } from "./steps";
 import { addAct, addLog, emptyTrash, read, shared, tempOf, tidyActs, update } from "./store";
@@ -26,7 +26,7 @@ import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
 import { copyView } from "./copies";
-import { drillAgain, drillHome, drillLater, drillView, stopDrill, tidyDrills } from "./drill";
+import { drillAgain, drillHome, drillLater, drillView, scheduleDrills, stopDrill, tidyDrills } from "./drill";
 import { isHeld } from "./held";
 import { testHeld } from "./test-held";
 import { isRemote } from "./validate";
@@ -340,6 +340,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       laps: s?.laps ?? null,
       cancel: cancelView(job.id),
       saved: isMany(job) ? s?.saved ?? {} : null,
+      drillNext: nextDrill(job, s),
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),
       drillHome,
@@ -405,6 +406,7 @@ export async function startScheduler() {
         planned(job, state[job.id], next);
         if (next !== null && next <= Date.now()) await start(job.id, true);
       }
+      scheduleDrills(jobs, state);
       await tellCuts();
       await tellRooms();
     } catch (e) {
@@ -415,7 +417,7 @@ export async function startScheduler() {
   await switchOnAgain();
   await tidyDrills();
   // A backup that was running when the program closed did not finish.
-  const { state, resume, reserve } = await read(), ran = Object.values(state).flatMap((s) => (s.status === "running" && s.ran) || []);
+  const { jobs, state, resume, reserve } = await read(), ran = Object.values(state).flatMap((s) => (s.status === "running" && s.ran) || []);
   // What only waited for its turn when an update began, or while one was booked, goes on now.
   const waited = (id: string) => state[id]?.status === "running" && state[id].phase === QUEUED && (!!reserve || !!resume?.runs.some((r) => r.id === id));
   const again = [...(resume?.runs ?? []), ...Object.keys(state).filter((id) => waited(id) && !resume?.runs.some((r) => r.id === id)).map((id) => ({ id, auto: true, by: "", trial: false }))];
@@ -438,6 +440,7 @@ export async function startScheduler() {
   }
   for (const { id, auto, trial, by = "" } of again) if ((await read()).jobs.some((j) => j.id === id)) await as(by, async () => { if (trial) tryOut(id); else await start(id, auto); }).catch((e) => console.error("did not go on after the update", id, e));
   for (const { id, at, by = "" } of resume?.drills ?? []) as(by, () => drillAgain(id, at));
+  scheduleDrills(jobs, state);
   if (resume) await update((d) => { delete d.resume; });
   void tidyFailed(ran).catch((e) => console.error("unfinished backups not tidied", e));
 }
