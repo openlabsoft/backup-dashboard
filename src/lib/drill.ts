@@ -232,6 +232,8 @@ async function drill(id: string): Promise<boolean> {
     if (result === "failed") tellDrill(job, message, durationMs);
     now = undefined;
     over();
+    sizes.delete(own);
+    await sweep().catch((e) => console.error("restore drills not tidied up", e)); // a file that was held is let go of soon after
     shared.changed?.();
   }
   return true;
@@ -311,18 +313,81 @@ export async function stopDrillNow(id: string) {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (now?.id !== id && !asked.has(id)) return;
-  await update((d) => addAct(d, job, "훈련 중단 누름"));
+  await update((d) => addAct(d, job, "복원 훈련 직접 중단"));
   asked.delete(id);
-  await stopDrill(id, "훈련 중단 누름");
+  await stopDrill(id, "직접 중단");
+}
+
+// Where drills of a backup were ever held, also before another folder was chosen, or of one that is gone: only a folder named after that backup is ever looked at there.
+type Rest = { job: string; at: string };
+async function restsOf(id?: string): Promise<Rest[]> {
+  const { jobs, trash } = await read();
+  const places = new Map<string, Rest>();
+  const add = (job: string, dir: string) => { if ((!id || job === id) && /^[\w-]+$/.test(job) && path.isAbsolute(dir)) { const at = path.join(dir, `restore-drill-${job}`); places.set(at, { job, at }); } };
+  for (const job of [...jobs, ...(trash ?? []).map((t) => t.job)]) { add(job.id, drillHome); add(job.id, homeOf(job)); }
+  for (const r of [...(await readDrills()), ...[await markedDrill()].flatMap((r) => r ?? [])]) add(r.job, r.dir ?? drillHome);
+  const there = await Promise.all([...places.values()].map(async (rest) => (await fs.lstat(rest.at).then((s) => s.isDirectory(), () => false)) ? [rest] : []));
+  return there.flat().filter(({ job }) => job !== now?.id); // that of the one that runs is no rest
+}
+
+// Takes the rests away. False: some could not be, they are tried again later.
+const AGAIN = 10 * 60 * 1000;
+let later: NodeJS.Timeout | undefined;
+async function sweep(id?: string) {
+  let all = true;
+  for (const { at } of await restsOf(id)) {
+    sizes.delete(at);
+    await fs.rm(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).then(() => log(`restore drill: deleted what was left in ${at}`), (e) => { all = false; console.error("restore drill not tidied up", at, e); });
+  }
+  if (!all) {
+    clearTimeout(later);
+    later = setTimeout(() => void (line = line.then(() => sweep()).then(() => shared.changed?.(), console.error)), AGAIN);
+    later.unref();
+  }
+  return all;
+}
+
+// How much is left of each backup. A rest does not change by itself, so it is measured once.
+const sizes = new Map<string, number>();
+export async function leftDrills() {
+  const left = new Map<string, number>();
+  for (const { job, at } of await restsOf()) {
+    if (!sizes.has(at)) {
+      let sum = 0;
+      try { for await (const e of walk(at, [])) if (!e.folder) sum += await fs.stat(path.join(at, e.name)).then((s) => s.size, () => 0); } catch { /* it is being taken away */ }
+      sizes.set(at, sum);
+    }
+    left.set(job, (left.get(job) ?? 0) + sizes.get(at)!);
+  }
+  return [...left].map(([job, bytes]) => ({ job, bytes }));
+}
+
+// No more regular drills of this backup, and nothing left of those there were. Its backup files and the records stay.
+export async function removeDrill(id: string) {
+  if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
+  const job = (await read()).jobs.find((j) => j.id === id);
+  if (!job) throw new Error("없는 백업");
+  const own = ownOf(job);
+  await update((d) => {
+    const mine = d.jobs.find((j) => j.id === id);
+    if (!mine) throw new Error("없는 백업");
+    addAct(d, mine, "복원 훈련 제거");
+    delete mine.drill;
+  });
+  asked.delete(id);
+  await stopDrill(id, "복원 훈련 제거로 중단");
+  sizes.delete(own);
+  if ((await fs.lstat(own).then((s) => s.isDirectory(), () => false))) await fs.rm(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch((e) => console.error("restore drill not tidied up", own, e)); // in a folder that no record tells of
+  const all = await sweep(id);
+  shared.changed?.();
+  if (!all) throw new Error("지우지 못한 파일이 있음");
 }
 
 // What one left behind that was cut off with the program. It is written down too, and so is the last one from before there were records.
 export async function tidyDrills() {
   const { jobs, state } = await read();
-  for (const job of jobs) if (job.drill) await fs.rm(ownOf(job), { recursive: true, force: true, maxRetries: 3 }).catch((e) => console.error("restore drill not tidied up", e));
   try {
     const cut = await markedDrill();
-    if (cut?.dir && cut.job) await fs.rm(path.join(cut.dir, `restore-drill-${cut.job}`), { recursive: true, force: true, maxRetries: 3 }).catch((e) => console.error("restore drill not tidied up", e));
     const known = await readDrills();
     if (cut && !known.some((r) => r.id === cut.id)) await addDrill({ ...cut, result: "stopped", message: "프로그램이 꺼져서 중간에 멈춤", steps: cut.steps.map((s) => (s.ms || s.result === "none" ? s : { ...s, result: "stopped" as const })) });
     if (cut) await markDrill(null);
@@ -333,4 +398,5 @@ export async function tidyDrills() {
   } catch (e) {
     console.error("restore drills not written down", e);
   }
+  await sweep().catch((e) => console.error("restore drills not tidied up", e));
 }

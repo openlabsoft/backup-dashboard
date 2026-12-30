@@ -10,7 +10,7 @@ const mark = path.join(home, "drill-now.json"); // the one that is under way: st
 const PAGE = 2000; // as many go in one answer; the page asks again for older ones
 
 const missing = (e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return ""; throw new Error(`훈련 기록을 읽을 수 없음. (${e.code})`); };
-const lines = (text: string) => text.split("\n").flatMap((line) => { try { return [JSON.parse(line) as DrillRecord]; } catch { return []; } }); // empty, or cut short by a power loss
+const lines = (text: string) => text.split("\n").flatMap((line) => { try { const r = JSON.parse(line) as DrillRecord; return [r.message === "훈련 중단 누름" ? { ...r, message: "직접 중단" } : r]; } catch { return []; } }); // caught: empty, or cut short by a power loss. The message: what it was called up to version 455
 
 // Newest first.
 export const readDrills = async () => lines(await fs.readFile(file, "utf8").catch(missing)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

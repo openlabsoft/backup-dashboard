@@ -31,7 +31,7 @@ const PATTERNS: [RegExp, Kind[]][] = [
   [/^휴지통(에서 (완전히 삭제|복구)$| 비움 |이 500개)/, ["trash"]],
   [/^버전업 누름$/, ["version"]],
   // Done by hand, but none of the kinds; and a member who only asks to come in.
-  [/^(지금 백업 누름|취소 누름|지금 훈련 누름|훈련 중단 누름|백업 파일 내려받기 |백업 파일 삭제 |백업 파일이 저장 위치에 없어|최신 버전 있음$|오래된 로그 삭제 |복원 훈련 (성공|실패|건너뜀) )| 가입 신청$/, []],
+  [/^(지금 백업 누름|취소 누름|지금 훈련 누름|훈련 중단 누름|복원 훈련 직접 중단|백업 파일 내려받기 |백업 파일 삭제 |백업 파일이 저장 위치에 없어|최신 버전 있음$|오래된 로그 삭제 |복원 훈련 (성공|실패|건너뜀) )| 가입 신청$/, []],
   [/ (가입 거절|회원 삭제)$| MCP API 키 삭제 \(|^관리자 초기화$|^다른 기기에서 열기를 /, ["settings"]],
 ];
 // What a member changed belongs to the settings, unless it is something else. What the program did by itself is told only when it is one of the kinds.

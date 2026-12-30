@@ -19,9 +19,10 @@ import Steady from "./Steady";
 
 type Result = DrillRecord["result"];
 type Rec = DrillRecord & { pc: string };
+type Left = { job: string; bytes: number }; // what drills left behind on the disk
 const WORD: Record<Result, string> = { ok: "성공", failed: "실패", skipped: "건너뜀", stopped: "중단" };
 const RESULTS = Object.keys(WORD) as Result[];
-const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "풀면서 검사"], ["clear", "훈련 파일 삭제"]];
+const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["clear", "훈련 파일 삭제"]];
 const DOTS = 12; // the last ones on a card
 const LINES = 6; // backups in the list of the regular drills, until all are asked for
 const ROWS = 30; // of the list, until more are asked for
@@ -41,7 +42,7 @@ const NAMELESS = { name: "" };
 
 // Every drill on the PCs that are shown, read anew when one begins or ends. missing: PCs that did not answer.
 function useRecords(list: PcView[], jobs: JobView[]) {
-  const [all, setAll] = useState<{ records: Rec[]; waits: string[]; missing: string[] } | null>(null);
+  const [all, setAll] = useState<{ records: Rec[]; waits: string[]; left: Left[]; missing: string[] } | null>(null);
   const [asked, again] = useState(0);
   const key = `${list.map((p) => `${p.id} ${p.online}`).join()} ${jobs.map((j) => `${j.id} ${j.drilled?.at ?? ""} ${!!j.drilling}`).join()}`;
   const now = useRef(list);
@@ -50,16 +51,18 @@ function useRecords(list: PcView[], jobs: JobView[]) {
     let left = false;
     void Promise.all(now.current.map(async ({ id, name, online }) => {
       const records: Rec[] = [];
+      let rest: Left[] = [];
       try {
         if (!online) throw new Error();
         for (;;) {
-          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[] }>(at(id, `/api/drills?from=${records.length}`));
+          const some = await ask<{ records: DrillRecord[]; more: boolean; waits: string[]; left?: Left[] }>(at(id, `/api/drills?from=${records.length}`));
           records.push(...some.records.map((r) => ({ ...r, pc: id })));
-          if (!some.more || !some.records.length || left) return { records, waits: some.waits, missing: [] };
+          rest = some.left ?? rest;
+          if (!some.more || !some.records.length || left) return { records, waits: some.waits, left: rest, missing: [] };
         }
-      } catch { return { records, waits: [], missing: [name] }; }
+      } catch { return { records, waits: [], left: rest, missing: [name] }; }
     })).then((parts) => {
-      if (!left) setAll({ records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), missing: parts.flatMap((p) => p.missing) });
+      if (!left) setAll({ records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left), missing: parts.flatMap((p) => p.missing) });
     });
     return () => { left = true; };
   }, [key, asked]);
@@ -70,7 +73,7 @@ function useRecords(list: PcView[], jobs: JobView[]) {
     const timer = setInterval(() => again((i) => i + 1), 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  return { ...(all ?? { records: [], waits: [], missing: [] }), loaded: !!all, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
+  return { ...(all ?? { records: [], waits: [], left: [], missing: [] }), loaded: !!all, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
 }
 
 const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drilling"] }) => {
@@ -136,7 +139,7 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
   const word = live ? "훈련 중단" : waits ? "대기 취소" : done ? "다시 훈련" : "훈련 시작";
   const press = () => { if (live || waits) go(onStop); else if (done) change(() => {}); else setSure(!sure); };
   const facts: [string, string][] = done
-    ? [["쓴 용량", done.most ? bytes(done.most) : ""], ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], ["저장 위치", done.where ?? ""]]
+    ? [["훈련에 쓴 공간", done.most ? bytes(done.most) : ""], ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], ["저장 위치", done.where ?? ""]]
     : live
       ? [["백업 파일", live.packed ? bytes(live.packed) : ""], ["저장 위치", live.where ?? ""], ["지난 시간", gone > 0 ? took(gone) : ""], ["남은 시간", left ? `약 ${took(left)}` : ""]]
       : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)]];
@@ -168,7 +171,7 @@ function Stage({ jobs, job, begin, first = "", pcOf, records, waits, onPick, onN
         </div>
       </div>
       <p className={styles.where}><small>훈련 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
-      <p className={styles.said} role="status" data-bad={!!problem || (done && done.result !== "ok") || undefined}>{problem || (waits ? "대기 중" : done ? done.message || "확인 완료" : job && idle && !job.drill ? "정기 훈련 꺼짐" : NONE)}</p>
+      <p className={styles.said} role="status" data-bad={!!problem || (done && done.result !== "ok") || undefined}>{problem || (waits ? "대기 중" : done ? done.message || "확인 완료" : job && idle && !job.drill ? "자동 복원 훈련 꺼짐" : NONE)}</p>
       {sure && known && <Bubble frame={frame} onClose={() => setSure(false)}>
         <div className={shared.sure}>
           <b>지금 훈련</b>
@@ -190,7 +193,9 @@ function ResultMark({ result, at }: { result: Result; at?: string }) {
 }
 
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
-function Regular({ job, pc, records, picked, onPick }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; onPick: () => void }) {
+function Regular({ job, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: () => void; onRemove: () => Promise<void> }) {
+  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [said, setSaid] = useState("");
+  const remove = () => { setSure(false); setBusy(true); setSaid(""); onRemove().catch((e: Error) => setSaid(e.message)).finally(() => setBusy(false)); };
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
     <li data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
@@ -210,8 +215,13 @@ function Regular({ job, pc, records, picked, onPick }: { job: JobView; pc?: stri
         })}</span>
       </span>
       <span className={styles.plan}><small>훈련 주기</small><b data-on={!!job.drill || undefined}>{job.drill ? `${job.drill.days}일마다` : "꺼짐"}</b></span>
-      <span className={styles.next}><small>다음 훈련</small><span data-why={!!why || undefined}>{job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : "—")}</span></span>
-      {may("edit") && <button type="button" className={styles.choose} disabled={!!why} title={why || undefined} onClick={onPick}>지금 훈련</button>}
+      <span className={styles.next}><small>다음 훈련</small><span data-why={!!said || !!why || undefined}>{said || (job.drilling ? `훈련 중 ${Math.floor(job.drilling.share * 100)}%` : why || (job.drill ? nextOf(job) : NONE))}</span></span>
+      <span className={styles.left}><small>남은 파일</small><b>{left === undefined ? NONE : bytes(left)}</b></span>
+      {may("edit") && <span className={styles.acts} onKeyDown={(e) => { if (e.key === "Escape") setSure(false); }}>
+        {sure
+          ? <><button key="no" type="button" autoFocus onClick={() => setSure(false)}>취소</button><button key="yes" type="button" className={styles.yes} onClick={(e) => { if (e.detail < 2) remove(); /* not the second half of a double click */ }}>확인</button></>
+          : <><button key="now" type="button" disabled={busy || !!why} title={why || undefined} onClick={onPick}>지금 훈련</button><button key="off" type="button" disabled={busy || !(job.drill || job.drilling || waits || left !== undefined)} aria-label={`${nameOf(job)} 복원 훈련 제거`} onClick={() => { setSaid(""); setSure(true); }}>제거</button></>}
+      </span>}
     </li>
   );
 }
@@ -251,7 +261,7 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
         })}</ol>
       </section>
       <section>
-        <h4>쓴 용량</h4>
+        <h4>훈련에 쓴 공간</h4>
         <div className={styles.room}>{room.map(([name, size, id]) => <div key={id}><span>{name}</span><u><i data-of={id} style={{ width: `${((size ?? 0) / top) * 100}%` }} /></u><b>{size === undefined ? NONE : bytes(size)}</b></div>)}</div>
         <h4>훈련 정보</h4>
         <dl>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
@@ -269,7 +279,7 @@ function Row({ r, name, pc, open, onOpen }: { r: Rec; name: string; pc?: string;
         <Kind type={r.type} />
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span title={r.where}>{r.where || NONE}</span></small></span>
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <i key={s.id} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} title={STEPS.find(([id]) => id === s.id)![1]} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small title={r.message || r.file}>{r.message || r.file || NONE}</small></span>
-        <span className={styles.much}><b>{r.most ?? r.size ? bytes((r.most ?? r.size)!) : NONE}</b><small>쓴 용량</small></span>
+        <span className={styles.much}><b>{r.most ?? r.size ? bytes((r.most ?? r.size)!) : NONE}</b><small>훈련에 쓴 공간</small></span>
         <span className={styles.much}><b>{r.durationMs ? took(r.durationMs) : NONE}</b><small>{clock(r.at)}</small></span>
         <Arrow open={open} />
       </button>
@@ -280,7 +290,7 @@ function Row({ r, name, pc, open, onOpen }: { r: Rec; name: string; pc?: string;
 
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
 export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: string; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
-  const { records, waits, missing, loaded, again } = useRecords(list, jobs);
+  const { records, waits, left, missing, loaded, again } = useRecords(list, jobs);
   const [result, setResult] = useState<Result | "">("");
   const [of, setOf] = useState("");
   const [open, setOpen] = useState<string[]>([]);
@@ -293,10 +303,15 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
   const lastAt = (job: JobView) => Date.parse(byJob.get(job.id)?.[0]?.at ?? "") || 0;
   const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] ?? jobs[0] : undefined); // the last: it says why there can be none
-  const lines = can.toSorted((a, b) => Number(!!b.drill) - Number(!!a.drill) || lastAt(a) - lastAt(b));
+  // Those with something to remove first. One that was just removed keeps its line until the page is opened anew.
+  const [removed, setRemoved] = useState<string[]>([]);
+  const lefts = new Map(left.map(({ job, bytes }) => [job, bytes]));
+  const has = (job: JobView) => !!job.drill || lefts.has(job.id) || removed.includes(job.id);
+  const lines = jobs.filter((job) => job.method !== "sync" || has(job)).toSorted((a, b) => Number(has(b)) - Number(has(a)) || lastAt(a) - lastAt(b));
   const count = (which: Result) => records.filter((r) => r.result === which).length;
   const sums = { ok: count("ok"), failed: count("failed"), skipped: count("skipped"), stopped: count("stopped") };
-  const judged = sums.ok + sums.failed, rate = judged ? (sums.failed ? Math.min(99, Math.floor((sums.ok / judged) * 100)) : 100) : null;
+  // All of them in one ring, like that of the board: a slice for each way they ended.
+  const slices = RESULTS.filter((which) => sums[which]).map((which, i, those) => { const from = those.slice(0, i).reduce((n, one) => n + sums[one], 0); return `var(--${which}-tone) ${(from / records.length) * 100}% ${((from + sums[which]) / records.length) * 100}%`; });
   const lastOf = (which: Result) => { const last = records.find((r) => r.result === which); return last ? `마지막: ${day(last.at)}` : NONE; };
   // Backups that are gone can be chosen too: their drills are still there.
   const known = new Map(jobs.map((job) => [job.id, job]));
@@ -310,6 +325,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
   const days = [...Map.groupBy(found.slice(0, rows), (r) => new Date(r.at).toDateString())];
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body); again(); };
+  const remove = async (job: JobView) => { setRemoved((ids) => [...ids, job.id]); try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
   const choose = (job: JobView) => { setPicked(job.id); if (!job.drilling && !waits.includes(job.id)) setBegun(({ n }) => ({ id: job.id, n: n + 1 })); top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   const tell = (id: string) => { setResult(""); setOf(""); setRows((most) => Math.max(most, records.findIndex((r) => r.id === id) + 1)); setOpen((ids) => (ids.includes(id) ? ids : [...ids, id])); setTimeout(() => document.getElementById(`drill-${id}`)?.scrollIntoView({ block: "center" }), 60); };
   const pick = (change: () => void) => { change(); setRows(ROWS); };
@@ -329,16 +345,16 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
       <div ref={top}>{panel}</div>
 
       {lines.length > 0 && <>
-      <h2 className={styles.lower}>정기 훈련
+      <h2 className={styles.lower}>자동 복원 훈련
         <span className={styles.legend}>
           {RESULTS.map((result) => <span key={result}><ResultMark result={result} />{WORD[result]}</span>)}
         </span>
       </h2>
       <div className={styles.regular} data-edit={may("edit") || undefined}>
         <div className={styles.columns}>
-          <span>백업 카드</span><span>{recent}</span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span>
+          <span>백업 카드</span><span>{recent}</span><span>{locations}</span><span>훈련 주기</span><span>다음 훈련</span><span>남은 파일</span>
         </div>
-        <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} onPick={() => choose(job)} />)}
+        <ul>{lines.slice(0, all ? undefined : LINES).map((job) => <Regular key={job.id} job={job} pc={pcOf?.(job)} records={byJob.get(job.id) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={() => choose(job)} onRemove={() => remove(job)} />)}
           {lines.length > LINES && <li className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(lines.length - LINES)}개 남음)`}</button></li>}
         </ul>
       </div></>}
@@ -348,9 +364,9 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         <CardPicker className={styles.filter} cards={choices} value={chosen} empty="전체 백업 카드" onPick={(next) => pick(() => setOf(next))} />
       </h2>
       <dl className={styles.sums}>
-        <div className={styles.rate}><dt>성공률</dt><dd style={{ "--p": rate ?? 100 } as React.CSSProperties} data-none={rate === null || undefined}><b>{rate === null ? NONE : `${rate}%`}</b></dd></div>
+        <div className={styles.rate}><dt>성공</dt><dd style={{ "--slices": slices.length ? slices.join(", ") : "var(--line) 0 100%" } as React.CSSProperties}><b>{loaded ? <>{n(sums.ok)}<small>/{n(records.length)}</small></> : NONE}</b></dd></div>
         <div><dt>훈련 횟수</dt><dd><b>{loaded ? n(records.length) : NONE}</b><small>{records.length ? `마지막: ${day(records[0].at)}` : NONE}</small></dd></div>
-        {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt>{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
+        {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt><i aria-hidden="true" />{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
       <p className={styles.note} role="status" data-bad={missing.length > 0 || undefined}>{missing.length ? `기록을 받지 못한 PC: ${missing.join(", ")}` : NONE}</p>
       {found.length > 0 && <div className={styles.list}>

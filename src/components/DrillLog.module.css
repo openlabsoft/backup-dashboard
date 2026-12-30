@@ -80,10 +80,14 @@
 .sums dd b { display: block; font-size: 1.7rem; line-height: 1.25; }
 .sums dd small { white-space: nowrap; }
 .sums [data-r="failed"][data-any] dd b { color: var(--failed); }
-.rate { display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; }
-.rate dd { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(closest-side, var(--solid) 77%, transparent 78%), conic-gradient(var(--ok) calc(var(--p) * 1%), var(--failed) 0); }
-.rate dd[data-none] { background: radial-gradient(closest-side, var(--solid) 77%, transparent 78%), conic-gradient(var(--line) 100%, var(--line) 0); }
-.rate dd b { font-size: 1rem; }
+.sums { --ok-tone: var(--ok); --failed-tone: var(--failed); --skipped-tone: light-dark(#8a5a00, #f0c260); --stopped-tone: var(--soft); }
+.sums dt i { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border-radius: 3px; background: var(--c); }
+.sums [data-r="stopped"] dt i { background: var(--stopped-tone); }
+.rate { position: relative; display: grid; place-items: center; }
+.rate dt { position: absolute; z-index: 1; top: 62px; font-size: 0.8rem; }
+.rate dd { display: grid; justify-items: center; width: 108px; height: 108px; padding-top: 24px; border-radius: 50%; clip-path: circle(); background: radial-gradient(closest-side, var(--solid) 80%, transparent 81%), conic-gradient(var(--slices)); }
+.sums .rate dd b { font-size: 1.65rem; font-weight: 750; }
+.sums .rate dd small { font-size: 0.95rem; font-weight: 600; }
 
 /* The regular drills, small: one line for each backup. */
 .drills .lower { font-size: 0.98rem; }
@@ -97,11 +101,11 @@
 .mark[data-r="stopped"] { background: var(--soft); }
 .regular { overflow: hidden; }
 .regular ul { list-style: none; }
-.regular[data-edit] { --action: 84px; }
+.regular[data-edit] { --action: 132px; }
 .columns, .regular li {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) 190px minmax(0, 1fr) 66px 126px var(--action, 0px);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.1fr) 190px minmax(0, 1fr) 54px 92px 62px var(--action, 0px);
+  gap: 9px;
   align-items: center;
   padding: 8px 14px;
 }
@@ -114,7 +118,7 @@
 .regular .who small, .regular .who b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .regular .who small { color: var(--accent-strong); font-weight: 600; }
 .regular .who b { color: var(--ink); font-size: 0.9rem; font-weight: 700; }
-.regular :is(.history, .storage, .plan, .next) > small { display: none; }
+.regular :is(.history, .storage, .plan, .next, .left) > small { display: none; }
 .dots { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-height: 18px; }
 .dots .mark:hover { outline: 1px solid var(--ink); outline-offset: 1px; }
 .storage { min-width: 0; }
@@ -130,7 +134,13 @@
 .next { font-size: 0.79rem; line-height: 1.4; overflow-wrap: anywhere; }
 .next [data-why] { color: var(--failed); }
 .plan b[data-on] { color: var(--accent-strong); font-weight: 700; }
-.drills .regular .choose { min-height: 29px; padding: 4px 8px; white-space: normal; font-size: 0.8rem; }
+.left { text-align: end; }
+.columns > :nth-child(6) { text-align: end; }
+.left b { font-size: 0.86rem; font-weight: 700; white-space: nowrap; }
+.acts { display: grid; grid-template-columns: 72px 56px; gap: 4px; }
+.drills .regular .acts button { min-height: 30px; padding: 4px 2px; white-space: normal; font-size: 0.8rem; }
+.drills .regular .acts button:last-child { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.drills .regular .acts .yes.yes { background: var(--accent); box-shadow: none; color: var(--on-accent); }
 .drills .regular .rest { display: block; min-height: 0; padding: 0; }
 
 /* The records, day by day. */
@@ -145,7 +155,7 @@
 .rec { box-shadow: inset 4px 0 0 var(--c); }
 .rec + .rec { border-top: 1px solid var(--line); }
 .rec[data-open] { background: color-mix(in srgb, var(--c) 5%, var(--solid)); }
-.drills.drills .rec > button { display: grid; grid-template-columns: 94px 32px minmax(0, 180px) minmax(0, 1fr) 76px 108px 38px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 9px 20px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 400; text-align: start; }
+.drills.drills .rec > button { display: grid; grid-template-columns: 94px 32px minmax(0, 180px) minmax(0, 1fr) 92px 108px 38px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 9px 20px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 400; text-align: start; }
 .drills.drills .rec > button:hover { background: color-mix(in srgb, var(--c) 7%, transparent); }
 .drills.drills .rec > button:focus-visible { outline-offset: -3px; }
 .who, .how, .much { display: block; min-width: 0; line-height: 1.4; }
@@ -197,9 +207,9 @@
   .regular li { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; padding: 12px 14px; }
   .identity { grid-row: 1; grid-column: 1 / -1; }
   .regular[data-edit] .identity { grid-column: 1; }
-  .regular .choose { grid-row: 1; grid-column: 2; }
-  .regular :is(.history, .storage, .plan, .next) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; }
-  .regular :is(.history, .storage, .plan, .next) > small { display: block; }
+  .regular .acts { grid-row: 1; grid-column: 2; }
+  .regular :is(.history, .storage, .plan, .next, .left) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; }
+  .regular :is(.history, .storage, .plan, .next, .left) > small { display: block; }
   .regular .storage { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .dots, .places { margin-inline-start: auto; }
   .places { justify-content: flex-end; }

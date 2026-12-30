@@ -22,7 +22,7 @@ export const drillsOn = () => waits.size + live.size > 0;
 
 const failure = (job: JobView): End => one<End>([{ result: "failed", message: "압축 파일이 깨짐", at: "unpack" }, { result: "failed", message: "백업 파일이 저장 위치에 없음", at: "find" }, ...(job.drive ? [{ result: "failed", message: job.drive.s3 ? `${cloudName(job.drive)}에 연결할 수 없음. 인터넷 문제` : "구글에 연결할 수 없음. 인터넷 문제", at: "fetch" } as End] : [])]);
 const SKIPPED: End = { result: "skipped", message: "훈련 폴더의 빈 용량이 모자라 건너뜀", at: "room" };
-const stopped = (): End => ({ result: "stopped", message: one(["같은 백업이 시작되어 양보", "버전업 또는 대시보드 중지로 중단", "훈련 중단 누름"]), at: "unpack" });
+const stopped = (): End => ({ result: "stopped", message: one(["같은 백업이 시작되어 양보", "버전업 또는 대시보드 중지로 중단", "직접 중단"]), at: "unpack" });
 
 // All there is to tell about one, from its beginning to its end.
 function record(job: JobView, entry: LogEntry | undefined, began: number, { result, message, at: stop }: End, by?: string): DrillRecord {
@@ -113,7 +113,7 @@ function finish(job: JobView, record: DrillRecord) {
   change(job.id, { drilling: null, ...(record.result !== "stopped" && { drilled: { ...drilled(record), regular: before ? (before.regular === undefined ? { at: before.at, result: before.result } : before.regular) : null } }) });
 }
 // Also when its own backup begins: that comes first.
-export function stopDrill(id: string, message = "훈련 중단 누름") {
+export function stopDrill(id: string, message = "직접 중단") {
   waits.delete(id);
   const it = live.get(id), job = now.jobs.find((j) => j.id === id);
   if (!it || !job) return;
@@ -126,7 +126,7 @@ export function stopDrill(id: string, message = "훈련 중단 누름") {
 // What the page for the drills asks. Undefined: it asked for something else.
 export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): unknown {
   if (pc && /^\/api\/drills(\?|$)/.test(url)) return { records: records.get(pc.id) ?? [], more: false, waits: now.jobs.filter((j) => j.pc === pc.id && waits.has(j.id)).map((j) => j.id) };
-  const [, id, what, query] = /^\/api\/drills\/([\w-]+)\/(now|stop|ready)(?:\?(.*))?$/.exec(url) ?? [];
+  const [, id, what, query] = /^\/api\/drills\/([\w-]+)\/(now|stop|remove|ready)(?:\?(.*))?$/.exec(url) ?? [];
   if (!id) return;
   const job = now.jobs.find((j) => j.id === id);
   if (!job) throw new Error("백업을 찾을 수 없음");
@@ -137,7 +137,8 @@ export function drillsAnswer(pc: Pc | undefined, url: string, body?: unknown): u
     const ready: DrillReady = { files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
     return isLost(job) ? { ...ready, problem: lostText(job) } : { ...ready, packed: entry.size, need: needOf(job, entry), exact: !job.drive };
   }
-  if (what === "stop") stopDrill(id);
+  if (what === "remove") { stopDrill(id, "복원 훈련 제거로 중단"); change(id, { drill: undefined }); }
+  else if (what === "stop") stopDrill(id);
   else if (live.has(id) || waits.has(id)) throw new Error("이미 훈련 중이거나 차례를 기다리는 중");
   else if (!keptOf(job).length) throw new Error("훈련할 백업 파일 없음");
   else waits.set(id, (body as { at?: string } | undefined)?.at);
