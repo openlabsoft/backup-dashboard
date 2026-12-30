@@ -1,10 +1,12 @@
 import { language } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { FIXED } from "@/lib/fixed";
-import { stepText } from "@/lib/steps";
+import { placesOf } from "@/lib/places";
+import { cloudName, fileOf, stepText } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import { bytes, time, took } from "./format";
+import Bubble from "./Bubble";
 import Icon, { Sign } from "./Icon";
 import Popup from "./Popup";
 import styles from "./Backups.module.css";
@@ -13,11 +15,34 @@ import { nameOf } from "./kinds";
 
 const ROWS = 3; // on a card, always: the lines without a backup stay empty
 
-function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string }) {
+// What is told of one line when it is pressed.
+function Line({ job, entry: e }: { job: JobView; entry: LogEntry }) {
+  const places = placesOf(job);
+  const at = places.map((p, i) => ({ word: places.length > 1 ? `저장 위치 ${i + 1}` : "저장 위치", where: p.drive ? [cloudName(p.drive), p.drive.folder].filter(Boolean).join(" ") : p.dest, file: e.names ? e.names[p.id] : fileOf(e.message) }));
+  const facts: [string, string | undefined][] = [
+    ["결과", WORD[endOf(e)]],
+    ["시작 시각", time(e.at)],
+    ["끝난 시각", e.durationMs > 0 ? time(new Date(Date.parse(e.at) + e.durationMs).toISOString()) : undefined],
+    ["걸린 시간", e.durationMs > 0 ? took(e.durationMs) : undefined],
+    ["멈춘 단계", e.step ? `${stepText(e)}${e.stepOf ? ` (${e.stepOf}단계 중)` : ""}` : undefined],
+    ["백업 파일", e.ok ? (e.gone ? "삭제됨" : at.find((p) => p.file)?.file) : undefined],
+    ["백업 용량", e.size !== undefined ? bytes(e.size) : undefined],
+    ...(e.ok && !e.gone ? at.filter((p) => p.file).map((p) => [p.word, p.where] as [string, string]) : []),
+    [e.ok || e.cancelled ? "내용" : "이유", e.message],
+  ];
+  return <dl className={look.told}>{facts.map(([name, value]) => value && <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
+}
+
+function Rows({ job, when }: { job: JobView; when: (iso: string) => string }) {
+  const { log } = job;
+  const [picked, pick] = useState<string | null>(null);
+  const frame = useRef<HTMLOListElement>(null);
+  const told = log.slice(0, ROWS).find((e) => e.at === picked);
   return (
-    <ol>
+    <>
+    <ol ref={frame}>
       {log.slice(0, ROWS).map((entry) => (
-        <li key={entry.at}>
+        <li key={entry.at} role="button" tabIndex={0} aria-expanded={picked === entry.at} onClick={() => pick(picked === entry.at ? null : entry.at)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(picked === entry.at ? null : entry.at); } }}>
           <span className={`${styles.dot} ${entry.ok ? styles.ok : entry.cancelled ? styles.off : styles.failed}`}>{entry.ok ? "성공" : entry.cancelled ? "취소됨" : "실패"}</span>
           <p title={entry.message}>{entry.step && <b className={styles.failed}>{stepText(entry)}에서 멈춤 · </b>}{entry.message}</p>
           <span className={styles.soft}>{[entry.size !== undefined && bytes(entry.size), entry.durationMs > 0 && `백업 시간 (${took(entry.durationMs)})`].filter(Boolean).join(", ")}</span>
@@ -26,6 +51,8 @@ function Rows({ log, when }: { log: LogEntry[]; when: (iso: string) => string })
       ))}
       {Array.from({ length: Math.max(0, ROWS - log.length) }, (_, i) => <li key={i} aria-hidden="true"><span>{"\u00a0"}</span></li>)}
     </ol>
+    {told && <Bubble key={told.at} frame={frame} onClose={() => pick(null)}><Line job={job} entry={told} /></Bubble>}
+    </>
   );
 }
 
@@ -42,7 +69,7 @@ const endOf = (e: LogEntry): End => (e.ok ? "ok" : e.cancelled ? "off" : "failed
 const WORD: Record<End, string> = { ok: "성공", failed: "실패", off: "취소됨" };
 
 const FIRST = FIXED.lines; // lines, before more are asked for
-type Line = LogEntry & { job: JobView };
+type Listed = LogEntry & { job: JobView };
 
 // All of them, in a popup: of one backup card, or with a choice of them. The days are at the side, and only the one that is chosen is told. Read again when a backup ends while this is open.
 function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; pcOf?: (job: JobView) => string; onClose: () => void }) {
@@ -64,11 +91,11 @@ function Told({ jobs, title, pcOf, onClose }: { jobs: JobView[]; title: string; 
     });
     return () => { left = true; };
   }, [newest]);
-  const lines: Line[] = (log ?? []).flatMap((e) => { const job = jobs.find((j) => j.id === e.of); return job && (!of || of === e.of) ? [{ ...e, job }] : []; });
+  const lines: Listed[] = (log ?? []).flatMap((e) => { const job = jobs.find((j) => j.id === e.of); return job && (!of || of === e.of) ? [{ ...e, job }] : []; });
   const days = [...Map.groupBy(lines, (e) => dayOf(e.at))].map(([key, its]) => ({ key, at: its[0].at, bad: its.filter((e) => endOf(e) === "failed").length, ok: its.filter((e) => e.ok).length, its: its.filter((e) => endOf(e) !== "off"), off: its.filter((e) => endOf(e) === "off") }));
   const chosen = days.find((one) => one.key === day) ?? days[0];
   const many = !!pcOf || jobs.length > 1;
-  const name = (e: Line) => <span className={look.who}><strong>{nameOf(e.job)}</strong>{pcOf && <small>{pcOf(e.job)}</small>}</span>;
+  const name = (e: Listed) => <span className={look.who}><strong>{nameOf(e.job)}</strong>{pcOf && <small>{pcOf(e.job)}</small>}</span>;
   return (
     <Popup broad title={title} sign="log" onClose={onClose}>
       {error && <p className={styles.alert} role="alert">{error}</p>}
@@ -134,11 +161,11 @@ export function History({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView)
 }
 
 // The latest backups on the card.
-export default function Log({ job }: { job: JobView }) {
+export default function Log({ job, onAll }: { job: JobView; onAll: () => void }) {
   return (
     <section className={`${styles.log} ${styles.slab}`}>
-      <div className={styles.head}><h3>백업 기록</h3></div>
-      <Rows log={job.log} when={time} />
+      <div className={`${styles.head} ${look.open}`}><h3><button type="button" aria-haspopup="dialog" title="백업 기록 모두 보기" onClick={onAll}>백업 기록</button></h3></div>
+      <Rows job={job} when={time} />
     </section>
   );
 }

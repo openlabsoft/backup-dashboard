@@ -41,3 +41,9 @@
   .day ol li { grid-template-columns: 42px 30px minmax(0, 1fr) auto; gap: 4px 9px; }
   .facts { display: none; }
 }
+/* On a card: the whole band opens all of them, and a line tells more about itself. */
+.open.open { position: relative; }
+.open.open.open.open button { padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+.open button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
+.open.open:hover { background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
+.told > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
