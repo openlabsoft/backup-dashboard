@@ -476,6 +476,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file }: { file?: str
         {RESULTS.map((which) => <div key={which} data-r={which} data-any={sums[which] > 0 || undefined}><dt><i aria-hidden="true" />{WORD[which]}</dt><dd><b>{loaded ? n(sums[which]) : NONE}</b><small>{lastOf(which)}</small></dd></div>)}
       </dl>
       {found.length > 0 && <div className={styles.list}>
+        <h3>테스트 기록</h3>
         <ol>{found.slice(0, rows).map((r) => <Row key={r.id} r={r} nth={nth.get(r.id) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
         {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
       </div>}

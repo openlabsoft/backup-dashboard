@@ -159,6 +159,7 @@
 .head .filter { width: 270px; height: 34px; font-size: 0.86rem; }
 .head .filter:has(optgroup) { width: 300px; }
 .list { overflow: hidden; }
+.list h3 { padding: 8px 20px; background: color-mix(in srgb, var(--wash) 18%, var(--solid)); color: var(--soft); font-size: 0.84rem; }
 .list ol { list-style: none; }
 .rec { box-shadow: inset 4px 0 0 var(--c); }
 .rec + .rec { border-top: 1px solid var(--line); }
