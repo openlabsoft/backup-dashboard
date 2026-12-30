@@ -202,8 +202,14 @@ button.small.small { padding: 4px 7px; }
 /* The kinds of backups, in groups. The window keeps its height, whatever is searched for. */
 .uneven { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
 .single { grid-template-columns: minmax(0, 1fr); }
-dialog:has(.choosePc) { width: min(420px, calc(100vw - 32px)); }
-.halves.choosePc section > div { height: auto; max-height: min(420px, 60dvh); }
+.halves.choosePc { width: min(300px, calc(100vw - 60px)); }
+.halves.choosePc section { display: flex; flex-direction: column; max-height: min(420px, calc(var(--anchor-room) - 28px)); border: 0; border-radius: 0; background: none; }
+.halves.choosePc h3 { flex: none; height: auto; padding: 0 0 8px; background: none; }
+.choosePc h3 button { display: grid; place-items: center; margin-inline-start: auto; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: transparent; color: var(--soft); }
+.choosePc h3 button:hover { background: var(--well); color: var(--ink); }
+.halves.choosePc section > div { height: auto; max-height: none; padding: 9px 3px 3px; overscroll-behavior: contain; }
+.halves.choosePc section .half { min-height: 42px; }
+.choosePc .half b { color: var(--ink); }
 @media (max-width: 400px) {
   .halves.choosePc section .half { gap: 6px; padding-inline: 8px; }
 }

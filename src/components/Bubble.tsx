@@ -7,6 +7,8 @@ export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at
   const box = (at ? frame?.querySelector(at) : frame)?.getBoundingClientRect(); // without `at`: over the frame itself
   if (!bubble || !box) return;
   if (bubble instanceof HTMLDialogElement) {
+    // A scrollable picker can fit its contents on the larger side of the button.
+    if (!at) bubble.style.setProperty("--anchor-room", `${Math.max(box.top, window.innerHeight - box.bottom) - 24}px`);
     if (!bubble.open) bubble.showModal();
   } else if (!bubble.matches(":popover-open")) bubble.showPopover();
   const { offsetWidth: width, offsetHeight: height } = bubble;

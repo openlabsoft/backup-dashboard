@@ -9,6 +9,8 @@ import { at } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
 import Popup from "./Popup";
+import Bubble from "./Bubble";
+import { tr } from "@/i18n";
 
 const plain = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
 
@@ -17,6 +19,7 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
   const several = pcs.length > 1;
   const [pc, setPc] = useState<string | null>(null);
   const on = several ? pcs.find((p) => p.id === pc && p.online) : { id: "", name: "" };
+  const anchor = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState<JobType | null>(null);
   const [open, setOpen] = useState(false);
   const [word, setWord] = useState("");
@@ -51,9 +54,12 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
       {groups.map(({ name, types }) => (
         <section key={name} aria-label={name}>
           <h4>{name}</h4>
-          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} aria-haspopup={several && pc === null ? "dialog" : undefined} onClick={(e) => {
+          <div>{types.map((type) => <button key={type} type="button" className={look.half} data-kind={type} aria-expanded={several && pc === null ? pending === type : undefined} aria-haspopup={several && pc === null ? "dialog" : undefined} onClick={(e) => {
             if (on) return finish(type, on.id);
-            if (pc === null) return setPending(type);
+            if (pc === null) {
+              anchor.current = e.currentTarget;
+              return setPending(type);
+            }
             explain(e.currentTarget, "연결 끊김");
           }}><Icon type={type} /><b>{TYPE_NAME[type]}</b>{on && there[on.id]?.includes(type) && <em>설치되어 있음</em>}</button>)}</div>
         </section>
@@ -66,11 +72,14 @@ export default function Add({ pcs, first, onPick }: { pcs: PcView[]; first: stri
     <div className={styles.add}>
       <button data-tour="add" className={styles.primary} aria-haspopup="dialog" onClick={start}>+ 백업 추가</button>
       {open && pending && (
-        <Popup title="백업할 PC" sign="pc" onClose={() => setPending(null)}>
+        <Bubble frame={anchor} at="" confirm={tr("백업할 PC")} onClose={() => setPending(null)}>
           <div className={`${look.halves} ${look.single} ${look.choosePc}`}>
-            <section>{choices((id) => finish(pending, id))}</section>
+            <section>
+              <h3><Sign of="pc" />백업할 PC<button type="button" aria-label="닫기" onClick={() => setPending(null)}><Sign of="close" /></button></h3>
+              {choices((id) => finish(pending, id))}
+            </section>
           </div>
-        </Popup>
+        </Bubble>
       )}
       {open && (
         <Popup wide sized="backup-add-size" title="백업 추가" sign="add" onClose={() => setOpen(false)}>
