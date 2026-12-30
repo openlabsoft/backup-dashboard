@@ -255,6 +255,8 @@ function byStore(rows: TimelineRow[], selected: (spot: Spot, job: JobView) => bo
   return groups;
 }
 
+const CHOOSE_STORE = "choose"; // Real store keys are JSON pairs.
+
 // Keep the targets still until release. The drop handler checks their current availability.
 function Dock({ targets, over, several }: { targets: () => { id: string; store: DepotView; pc: PcView }[]; over?: string; several: boolean }) {
   const [items] = useState(() => targets().map(({ id, store, pc }) => ({ id, store, name: several ? pc.name : "" })));
@@ -267,7 +269,7 @@ function Dock({ targets, over, several }: { targets: () => { id: string; store: 
             <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
           </span>
         )) : <small>놓을 수 있는 저장소 없음</small>}
-        {items.length > 2 && <b aria-hidden="true">...</b>}
+        {items.length > 2 && <span data-store={CHOOSE_STORE} data-drop={over === CHOOSE_STORE ? "over" : "yes"}>선택</span>}
       </div>
     </div>
   );
@@ -311,7 +313,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const results = rows.flatMap((row) => row.eggs);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
-  const carry = useCallback((egg: Egg, way: Way) => { setPicked(""); setCarried({ egg, way }); }, []);
+  const carry = useCallback((egg: Egg, way: Way | "") => { setPicked(""); setCarried({ egg, way }); }, []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const turnFile = useCallback((id: string) => setClosed(({ all, but }) => { const next = new Set(but); if (!next.delete(id)) next.add(id); return { all, but: next }; }), []);
   const depots = useContext(Depots);
@@ -363,6 +365,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   // An older version neither sends nor takes. Those that are only drawn have nothing to send.
   const cannot = (pc: PcView, from: string, cloud: boolean) => (!pc.online ? "연결 끊김" : pc.id === from && !cloud ? "" : [pc.id, from].some((id) => id.startsWith("virtual-")) ? "가상 PC에서는 안 됨" : ships.has(pc.id) && ships.has(from) ? "" : "프로그램 버전업 필요");
   const refuses = (egg: Egg, id: string) => {
+    if (id === CHOOSE_STORE) return "";
     const to = registered.find((one) => one.id === id);
     if (!to || !isCopy(to.store)) return "복사 저장소에만 놓을 수 있음";
     if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
@@ -380,6 +383,7 @@ export default function Files({ management, tools, summary, filtering, filterPan
   const drag = useDrag(frame, ghost, drags, (id) => { const egg = eggOf(id); return !!egg && !holds(egg, live.get(egg.job.id) ?? egg.job); }, (id, store, node) => {
     const egg = eggOf(id);
     if (!egg) return;
+    if (store === CHOOSE_STORE) return carry(egg, "");
     const reason = refuses(egg, store);
     if (reason) {
       explain(node, reason);

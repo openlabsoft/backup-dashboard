@@ -46,7 +46,6 @@
 [data-theme="retro"] .dock:lang(ko) > h3 { font-size: min(1rem, 3.45vw); }
 [data-theme="retro"] .dock:not(:lang(ko)) > h3 { font-size: min(1rem, 2.6vw); }
 .dock small { color: var(--soft); font-weight: 600; }
-.dock b { color: var(--soft); font-size: 1.15rem; line-height: 1; letter-spacing: .08em; padding-block-end: .35em; }
 @media (max-width: 400px) {
   .dock > div { gap: 6px; }
   .dock span[data-store] { padding-inline: 8px; }
