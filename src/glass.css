@@ -3,7 +3,7 @@
 [data-theme="glass"] main > ul > li {
   --panel: rgb(255 255 255 / 0.6); --well: rgb(255 255 255 / 0.4); --tint: rgb(208 230 255 / 0.74); --line: rgb(60 100 150 / 0.26);
 }
-[data-theme="glass"] main > ul { gap: 20px; }
+[data-theme="glass"] main > ul { gap: var(--apart); }
 [data-theme="glass"] main > ul > li {
   border-radius: 26px;
   background: linear-gradient(165deg, rgb(255 255 255 / 0.74), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0.62));
@@ -32,7 +32,7 @@
 }
 :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) body { background: none; }
 :root:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) { background: var(--bg); }
-:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul { gap: 20px; }
+:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul { gap: var(--apart); }
 :is([data-theme="waves"], [data-theme="space"], [data-theme="neon"]) main > ul > li {
   border-radius: 24px;
   background: linear-gradient(165deg, rgb(26 34 74 / 0.8), rgb(10 15 38 / 0.74));
@@ -71,7 +71,7 @@
 [data-theme="retro"] body::after { content: ""; position: fixed; z-index: 90; inset: 0; pointer-events: none; background: repeating-linear-gradient(rgb(0 0 0 / 0.16) 0 1px, transparent 1px 4px); }
 [data-theme="retro"] main > header::before { border-bottom: 4px solid var(--line); background: var(--panel); }
 [data-theme="retro"] h1 { color: var(--accent); text-shadow: 3px 3px 0 #b3261e; }
-[data-theme="retro"] main > ul { gap: 28px; margin-top: 26px; }
+[data-theme="retro"] main > ul { gap: 28px; margin-top: calc(var(--apart) + 12px); } /* its frames are 12px thick and lie outside of the cards */
 [data-theme="retro"] main > ul > li { box-shadow: 0 0 0 4px #0b0726, 0 0 0 8px #ffffff, 0 0 0 12px #0b0726; }
 [data-theme="retro"] main ol > li > div { border-width: 3px; box-shadow: 4px 4px 0 #0b0726; }
 [data-theme="retro"] main ol > li[aria-current] > div { animation: retro-blink 0.9s steps(2, jump-none) infinite; }

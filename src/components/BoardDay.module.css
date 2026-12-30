@@ -1,5 +1,5 @@
 /* The coming day. A line grows with what is in it: nothing lies over anything else. */
-.day { --side: 148px; margin-bottom: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
+.day { --side: 148px; margin-bottom: var(--apart); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
 .day > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 7px 16px; background: color-mix(in srgb, var(--wash) 14%, var(--solid)); color: var(--accent-strong); }
 .day > header svg { flex: none; width: 19px; height: 19px; }
 .day h2 { font-size: 1.02rem; font-weight: 700; }

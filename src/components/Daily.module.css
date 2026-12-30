@@ -1,5 +1,5 @@
 /* One day on one sheet. The top has its place from the start; only the lists grow with what there was. */
-.daily { margin-bottom: 20px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; font-variant-numeric: tabular-nums; }
+.daily { margin-bottom: var(--apart); border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; font-variant-numeric: tabular-nums; }
 .band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
 .move, .act { display: flex; gap: 5px; }
 .act { margin-inline-start: auto; }
@@ -26,7 +26,7 @@
 .tiles [data-bad] b { color: var(--failed); }
 .cut { min-height: 34px; padding: 8px 16px 0; color: var(--failed); font-size: 0.84rem; font-weight: 600; }
 
-.part { margin: 0 14px 14px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.part { margin: 0 14px var(--apart); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .part h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; background: color-mix(in srgb, var(--wash) 14%, var(--solid)); font-size: 0.95rem; }
 .part h3 b { color: var(--soft); font-size: 0.82rem; font-weight: 600; }
 .part[data-bad] { border-color: color-mix(in srgb, var(--failed) 50%, var(--line)); }

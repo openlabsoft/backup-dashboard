@@ -1,5 +1,5 @@
 /* A month like in a calendar. Every day has room for the same number of backups, so nothing moves from month to month. */
-.month { margin-bottom: 20px; border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); box-shadow: var(--lift); overflow: hidden; }
+.month { margin-bottom: var(--apart); border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); box-shadow: var(--lift); overflow: hidden; }
 .band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
 .band h2 { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
 .move { display: flex; gap: 5px; }
@@ -54,7 +54,7 @@
 .whole .one time { font-size: 0.82rem; }
 
 /* How many backups the plan makes. */
-.spans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.spans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--apart); margin: 0 0 var(--apart); }
 .spans > div { padding: 13px 18px 12px; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); }
 .spans dt { display: grid; font-size: 0.92rem; font-weight: 700; }
 .spans small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 0.8rem; font-weight: 500; }

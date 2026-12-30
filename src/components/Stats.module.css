@@ -1,5 +1,5 @@
 /* What was backed up. Everything has its place from the start: another span or another backup card moves nothing. */
-.stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 20px; }
+.stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); margin-bottom: var(--apart); }
 /* Each thing in a box of its own, with what it is called at the top, as on the other tabs. */
 .box { min-width: 0; border-radius: 14px; background: var(--solid); box-shadow: var(--lift); overflow: hidden; }
 .title { display: flex; align-items: center; gap: 14px; min-height: 42px; padding: 6px 16px; background: color-mix(in srgb, var(--wash) 20%, var(--solid)); font-size: 0.92rem; font-weight: 500; white-space: nowrap; }
@@ -23,7 +23,7 @@
 .tiles small { display: flex; gap: 10px; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
 
 /* The three charts stand over each other with the same spans, so that one can be read down. */
-.charts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.charts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); }
 .chart { display: grid; grid-template-columns: 78px minmax(0, 1fr); column-gap: 8px; padding-bottom: 9px; }
 .chart figcaption { grid-column: 1 / -1; margin-bottom: 18px; }
 .chart output { display: flex; gap: 10px; margin-inline-start: auto; color: var(--soft); font-size: 0.84rem; font-variant-numeric: tabular-nums; }

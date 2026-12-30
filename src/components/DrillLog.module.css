@@ -1,11 +1,11 @@
 /* The restore drills, as wide as the rest of the page. What is filled in later has its place from the start. */
-.drills { margin-bottom: 20px; font-variant-numeric: tabular-nums; }
+.drills { margin-bottom: var(--apart); font-variant-numeric: tabular-nums; }
 .drills [data-r="ok"] { --c: var(--ok); }
 .drills [data-r="failed"] { --c: var(--failed); }
 .drills [data-r="skipped"] { --c: light-dark(#8a5a00, #f0c260); }
 .drills [data-r="stopped"] { --c: var(--off); }
 .drills small { color: var(--soft); font-size: 0.8rem; font-weight: 500; }
-.drills h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 14px 4px 10px; font-size: 1.06rem; }
+.drills h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: calc(var(--apart) * 1.6) 4px var(--apart); font-size: 1.06rem; }
 .kind { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--own, var(--accent)); color: var(--solid); }
 .kind svg { width: 18px; height: 18px; }
 .node { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 2px solid var(--line); border-radius: 50%; background: var(--solid); }
@@ -71,6 +71,7 @@
 @keyframes beat { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } to { box-shadow: 0 0 0 11px transparent; } }
 @media (prefers-reduced-motion: reduce) { .steps [data-l="here"] .node { animation: none; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 .said, .note { min-height: 1.6em; padding: 3px 6px 0; color: var(--soft); font-size: 0.8rem; }
+.sums + .note:not([data-bad]) { height: var(--apart); min-height: 0; padding: 0; overflow: hidden; } /* nothing to tell: only as much as between all boxes */
 .drills [data-bad] { color: var(--failed); font-weight: 600; }
 
 /* All of them in numbers. */
@@ -86,7 +87,7 @@
 .rate dd b { font-size: 1rem; }
 
 /* The regular drills, small: one line for each backup. */
-.drills .lower { margin-top: 22px; font-size: 0.98rem; }
+.drills .lower { font-size: 0.98rem; }
 .regular { overflow: hidden; list-style: none; }
 .regular > li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 150px minmax(0, 1.5fr) 132px auto; align-items: center; gap: 12px; min-height: 46px; padding: 6px 16px; }
 .regular > li + li { border-top: 1px solid var(--line); }
@@ -118,7 +119,7 @@
 .drills .regular > .rest { display: block; min-height: 0; padding: 0; }
 
 /* The records, day by day. */
-.drills .head { min-height: 34px; margin-top: 22px; }
+.drills .head { min-height: 34px; }
 .head > span { display: flex; flex-wrap: wrap; gap: 5px; margin-inline-start: auto; }
 .head > span button { height: 32px; padding: 0 14px; border-radius: 99px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); color: var(--soft); font-size: 0.83rem; }
 .drills .head > span button[aria-pressed="true"] { background: var(--accent); box-shadow: none; color: var(--on-accent); }

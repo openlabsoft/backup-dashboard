@@ -1,5 +1,5 @@
 /* The queue: a band like that of a card, and below it a box for each coming day that has a backup, over the whole width. */
-.queue { margin-bottom: 20px; border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); box-shadow: var(--lift); overflow: hidden; }
+.queue { margin-bottom: var(--apart); border-radius: 14px; background: color-mix(in srgb, var(--wash) 9%, var(--solid)); box-shadow: var(--lift); overflow: hidden; }
 .band { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 16px; background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
 .sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--solid); }
 .sign svg { width: 17px; height: 17px; }

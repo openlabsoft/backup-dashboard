@@ -3,6 +3,7 @@
 /* The themes. A part of the page can wear one too: that is how the pictures in Themes.tsx are made. */
 :root { --lift: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent), 0 2px 3px rgb(8 40 34 / 0.1), 0 8px 16px rgb(8 40 34 / 0.1), 0 20px 40px rgb(8 40 34 / 0.13); } /* the big parts of the page stand out from what is behind them */
 :root { --wash: var(--accent); } /* the colour that bands are tinted with */
+:root { --apart: 10px; } /* between the boxes that stand under one another, on every tab. Over a title without a box it is 1.6 times as much */
 :root { --solid: var(--panel); } /* cards of clear glass have another --panel; what lies over them must not */
 :root, [data-theme="base"] {
   --sky: none;

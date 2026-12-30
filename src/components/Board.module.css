@@ -1,5 +1,5 @@
 /* What wants to be seen to, at the very top. */
-.todo { margin-bottom: 14px; overflow: hidden; border: 1.5px solid var(--failed); border-radius: 14px; background: var(--solid); }
+.todo { margin-bottom: var(--apart); overflow: hidden; border: 1.5px solid var(--failed); border-radius: 14px; background: var(--solid); }
 .todo[data-calm] { border-color: var(--line); }
 .todo header { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 7px 16px; background: color-mix(in srgb, var(--failed) 11%, var(--solid)); color: var(--failed); }
 .todo[data-calm] header { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); color: var(--ok); }
@@ -8,7 +8,7 @@
 .todo header b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .todo ul, .picked { margin: 0; padding: 0; list-style: none; }
 .todo ul { max-height: 440px; overflow-y: auto; } /* eight lines, more of them are scrolled to */
-.picked { margin-bottom: 20px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
+.picked { margin-bottom: var(--apart); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
 .todo li, .picked li { display: grid; grid-template-columns: 9.9em minmax(0, 12em) minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; min-height: 54px; padding: 7px 16px; font-size: 0.86rem; }
 .todo li { border-top: 1px solid var(--line); }
 .picked li + li { border-top: 1px solid var(--line); }
@@ -30,7 +30,7 @@
 .act > button.again:disabled { opacity: 1; background: var(--tint); color: var(--running); }
 
 /* The sums: the PCs, and beside them the backups, each in a frame of its own. The one whose own are shown below has a thick edge: that takes no room. */
-.sum { display: flex; gap: 12px; margin-bottom: 14px; }
+.sum { display: flex; gap: var(--apart); margin-bottom: var(--apart); }
 .sum > div { flex: 1 1 0; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
 .sum h3 { padding: 5px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--wash) 14%, var(--solid)); color: var(--accent-strong); font-size: 0.8rem; font-weight: 700; }
 .sum > div > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; background: var(--line); }
@@ -44,7 +44,7 @@
 .sum b { font-size: 1.6rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }
 
 /* Every PC. All of its lines are always there, so that no box changes its size. */
-.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 12px; margin-bottom: 20px; }
+.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: var(--apart); margin-bottom: var(--apart); }
 .all > .pc { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 13px 15px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--solid); color: var(--ink); font-size: 0.82rem; font-weight: 500; line-height: 1.5; text-align: start; }
 .all > .pc:hover:enabled { border-color: var(--field); background: var(--solid); }
 .all > .pc[data-bad] { border-color: var(--failed); }

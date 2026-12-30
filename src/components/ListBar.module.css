@@ -14,7 +14,7 @@
 .only [aria-pressed="true"] b { color: inherit; }
 
 /* The title over the backups of one PC. */
-.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 26px 0 12px; padding-inline: 4px; color: var(--soft); font-size: 0.86rem; }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: calc(var(--apart) * 1.6) 0 var(--apart); padding-inline: 4px; color: var(--soft); font-size: 0.86rem; }
 .group h2 { margin: 0; }
 /* Readable over a moving picture. */
 :global(:is([data-theme="waves"], [data-theme="space"], [data-theme="neon"], [data-theme="retro"], [data-theme="sky"], [data-theme="snow"])) .group { padding: 7px 10px; border-radius: 12px; background: color-mix(in srgb, var(--solid) 82%, transparent); }

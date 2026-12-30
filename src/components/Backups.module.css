@@ -1,5 +1,5 @@
 .main { max-width: 1000px; margin: 0 auto; padding: 20px 20px 96px; }
-.header { position: relative; display: grid; gap: 11px; margin: -20px 0 20px; padding: 16px 0; }
+.header { position: relative; display: grid; gap: 11px; margin: -20px 0 var(--apart); padding: 16px 0; }
 /* The band behind it goes from one edge of the window to the other. */
 .header::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); border-bottom: 1px solid var(--line); background: var(--solid); }
 .top, .tools { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -22,7 +22,7 @@
 .told li + li { border-top: 1px solid var(--line); }
 .told li span { color: var(--soft); }
 .told li em { margin-inline-end: 4px; color: var(--accent-strong); font-style: normal; font-weight: 700; }
-.stay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; padding: 10px 14px; border: 1.5px solid color-mix(in srgb, #e08a1e 60%, var(--line)); border-radius: 12px; background: color-mix(in srgb, #e08a1e 13%, var(--solid)); font-size: 0.88rem; }
+.stay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: var(--apart); padding: 10px 14px; border: 1.5px solid color-mix(in srgb, #e08a1e 60%, var(--line)); border-radius: 12px; background: color-mix(in srgb, #e08a1e 13%, var(--solid)); font-size: 0.88rem; }
 .stay p { flex: 1 1 260px; }
 .main .stay button { background: #a85a00; color: #fff; }
 .main .stay button:hover:enabled { background: #8d4b00; }
@@ -122,16 +122,16 @@
 .pick button + button::before { content: ""; position: absolute; top: -4px; left: 10px; right: 10px; height: 1px; background: var(--line); }
 
 .soft { color: var(--soft); font-size: 0.9rem; font-weight: 400; }
-.alert { color: var(--failed); margin-bottom: 16px; overflow-wrap: anywhere; }
+.alert { color: var(--failed); margin-bottom: var(--apart); overflow-wrap: anywhere; }
 .empty { padding: 17px 20px; border: 1.5px dashed var(--field); border-radius: 16px; color: var(--soft); text-align: center; }
 
-.list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--apart); }
 .list[hidden] { display: none; }
 .job, .form { padding: 16px 20px; background: var(--panel); border-radius: 14px; box-shadow: 0 1px 2px rgb(8 40 34 / 0.06), 0 6px 20px rgb(8 40 34 / 0.05); }
 
 .job { position: relative; box-shadow: var(--lift); }
 .job[hidden] { display: none; }
-.list[data-brief] { gap: 10px; }
+.list[data-brief] { gap: var(--apart); }
 /* A line round the whole card while its backup runs: it is seen on a folded card too. */
 .round { position: absolute; inset: -3px; border: 3px solid var(--accent); border-radius: 17px; pointer-events: none; }
 /* A card that was just added: it pops up, then its mark does. */

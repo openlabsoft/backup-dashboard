@@ -1,5 +1,5 @@
 /* Every line that is filled later has its place from the start, so that nothing moves. */
-.disks { display: grid; gap: 14px; margin-bottom: 20px; }
+.disks { display: grid; gap: var(--apart); margin-bottom: var(--apart); }
 .top { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
 .rule { display: flex; flex: 1 1 340px; align-items: center; gap: 9px; margin: 0; padding: 10px 15px; border: 1.5px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--solid)); color: var(--ink); font-size: 0.92rem; line-height: 1.45; }
 .rule svg { flex: none; width: 19px; height: 19px; color: var(--accent-strong); }
@@ -27,7 +27,7 @@
 .group > h2 em b { min-width: 4.2em; font-variant-numeric: tabular-nums; text-align: end; }
 .group > p { padding: 10px 16px 0; color: var(--failed); font-size: 0.86rem; }
 .group[data-away] .spots { opacity: 0.55; }
-.spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 12px; align-items: start; min-height: 60px; padding: 14px; }
+.spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: var(--apart); align-items: start; min-height: 60px; padding: 14px; }
 .spot { min-width: 0; overflow: hidden; border: 1.5px solid var(--line); border-radius: 12px; background: var(--well); }
 .spot[data-low] { border-color: #d97a00; }
 .spot[data-low="2"] { border-color: var(--failed); }
