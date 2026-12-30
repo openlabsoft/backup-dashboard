@@ -69,7 +69,8 @@ export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>;
     const shelves: Shelf[] = [], problems = new Set<string>();
     const available = new Map<string, Map<string, KeptView[]>>();
     for (const pc of list) {
-      const issue = pc.online ? known.problems[pc.id] : "연결 끊김";
+      if (!pc.online) continue;
+      const issue = known.problems[pc.id];
       if (issue) {
         problems.add(list.length > 1 ? `${pc.name}: ${issue}` : issue);
         continue;
