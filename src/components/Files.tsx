@@ -65,10 +65,14 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
   );
 }
 
-const Who = ({ job, onShow }: { job: JobView; onShow: () => void }) => <button type="button" className={styles.who} title={`${nameOf(job)} · 백업 카드로 이동`} data-kind={job.type} onClick={onShow}><i><Icon type={job.type} /></i><b>{nameOf(job)}</b></button>;
+function Who({ job, onShow }: { job: JobView; onShow?: () => void }) {
+  const name = <><i><Icon type={job.type} /></i><b>{nameOf(job)}</b></>;
+  if (!onShow) return <h3 className={styles.who} data-kind={job.type}>{name}</h3>;
+  return <button type="button" className={styles.who} title={`${nameOf(job)} · 백업 카드로 이동`} data-kind={job.type} onClick={onShow}>{name}</button>;
+}
 
 // The picked one, large, with all there is to do with it. It keeps its size whatever is picked, and stays in sight where there is room for it.
-function Stage({ egg, live, pc, names, onShow, onLog, onDrill, onGone }: { egg?: Egg; live?: JobView; pc?: string; names: string[]; onShow: (job: JobView) => void; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg?: Egg; live?: JobView; pc?: string; names: string[]; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
   const [popup, setPopup] = useState<"" | "copy" | "drop">("");
   const [all, setAll] = useState(false); // every file of the card is to be copied
@@ -116,7 +120,7 @@ function Stage({ egg, live, pc, names, onShow, onLog, onDrill, onGone }: { egg?:
     <section className={styles.stage} data-kind={job.type} aria-label="고른 백업 파일">
       <div className={styles.hero}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
       <div className={styles.about}>
-        <header><Who job={job} onShow={() => onShow(job)} />{pc && <small>{pc}</small>}<strong>{fails ? "실패한 백업" : egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
+        <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{fails ? "실패한 백업" : egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
         <dl data-few={!!fails || undefined}>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
       <div className={styles.acts}>
@@ -233,7 +237,7 @@ export default function Files({ filtering, filterPane, list, jobs, pcOf, onShow,
         </dl>
       </div>
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
-      <div className={styles.top} ref={top}><Stage key={egg?.id ?? ""} egg={egg} live={egg && jobs.find((job) => job.id === egg.job.id)} pc={egg && pcOf?.(egg.job)} names={egg ? every.filter((one) => one.job.id === egg.job.id && one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!) : []} onShow={onShow} onLog={onLog} onDrill={onDrill} onGone={() => { setPicked(""); again(); }} /></div>
+      <div className={styles.top} ref={top}><Stage key={egg?.id ?? ""} egg={egg} live={egg && jobs.find((job) => job.id === egg.job.id)} pc={egg && pcOf?.(egg.job)} names={egg ? every.filter((one) => one.job.id === egg.job.id && one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!) : []} onLog={onLog} onDrill={onDrill} onGone={() => { setPicked(""); again(); }} /></div>
       <ul className={styles.shelves} ref={frame}>
         {rows.map(({ shelf, eggs }) => <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")} picked={egg?.job.id === shelf.job.id ? egg.id : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} />)}
       </ul>

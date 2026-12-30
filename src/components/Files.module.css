@@ -80,7 +80,7 @@
 .who i { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--own, var(--accent)); color: var(--solid); }
 .who svg { width: 17px; height: 17px; }
 .who b { overflow: hidden; font-size: 0.98rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.who:hover b { text-decoration: underline; text-underline-offset: 3px; }
+button.who:hover b { text-decoration: underline; text-underline-offset: 3px; }
 
 /* A shelf for each card: its name, twelve eggs at most, and the button for the rest. */
 .shelves { --name: 204px; padding: 4px 18px 14px; list-style: none; }
