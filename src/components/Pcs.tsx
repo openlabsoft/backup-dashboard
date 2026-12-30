@@ -80,7 +80,18 @@ export function Pick({ list, one, off, onOne, onOff, fixed, sift }: Picking) {
           </select>
           {checks && (
             <div className={look.list}>
-              <div className={look.every}><label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label><button type="button" aria-expanded={!folded} aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"} onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}><span>{`${list.length}대 중 ${shown}대 표시`}</span><span className={look.count}>{shown}/{list.length}</span><Arrow open={!folded} /></button></div>
+              <div className={look.every}>
+                <label><input type="checkbox" checked={shown === list.length} ref={(box) => { if (box) box.indeterminate = shown > 0 && shown < list.length; }} onChange={() => onOff(shown === list.length ? list.map((p) => p.id) : [])} /><b>전체 PC 선택</b></label>
+                <button type="button" aria-expanded={!folded}
+                  onPointerDown={(e) => { e.currentTarget.dataset.pointer = "yes"; }}
+                  onBlur={(e) => { delete e.currentTarget.dataset.pointer; }}
+                  onKeyDown={(e) => { delete e.currentTarget.dataset.pointer; }}
+                  aria-label={`${list.length}대 중 ${shown}대 표시. ${folded ? "펼치기" : "접기"}`} title={folded ? "펼치기" : "접기"}
+                  onClick={() => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* until the page closes */ } }}
+                >
+                  <span>{`${list.length}대 중 ${shown}대 표시`}</span><span className={look.count}>{shown}/{list.length}</span><Arrow open={!folded} />
+                </button>
+              </div>
               <Fold open={!folded}><div className={look.rows}>{checks}</div></Fold>
             </div>
           )}
