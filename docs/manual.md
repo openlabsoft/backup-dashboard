@@ -41,7 +41,7 @@
 | **Cassandra** | `nodetool snapshot` of one server. The server stays on. One backup for each server of a cluster |
 | **Jenkins** | Home folder. Settings, jobs, plugins and secrets always; build records, workspaces, logs and caches by choice. Jenkins is stopped, and builds that run are cut off |
 | **TeamCity** | `maintainDB` with settings, projects, database and plugins; build logs and what builds made by choice. TeamCity is stopped, build agents stay on |
-| **Docker** | Every volume of one container, its settings, `restore.txt` with the commands to bring it back, and by choice the image. This container is stopped, with others that write to the same volumes. The commands restore into a container, volumes and folders with new names and leave the original data alone |
+| **Docker** | Every volume of one container, its settings, `restore.txt` with the commands to bring it back (`restore.cmd` for Windows), and by choice the image. This container is stopped, with others that write to the same volumes. The commands restore into a container, volumes and folders with new names and leave the original data alone |
 
 - **Server restart:** automatic after the backup, also after a failure or cancellation
 - **SVN service name:** required for stopping the server. Empty only for a repository folder without a server

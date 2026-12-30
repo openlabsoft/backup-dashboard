@@ -8,7 +8,7 @@ import { jenkinsLeft, viaOf } from "./held";
 import { windows } from "./platform";
 import { inWsl, quote } from "./docker";
 import { readTar, Tar } from "./tar";
-import { inBox, isFile, tarOf } from "./there";
+import { inBox, isFile, tarOf, winThere } from "./there";
 import type { Job } from "./types";
 import { readZip, zipFolder } from "./zip";
 
@@ -58,41 +58,67 @@ export const isOn = async (job: Job) => (await inspect(job)).all.State.Running;
 
 const parent = (at: string) => path.posix.dirname(at.replace(/\/+$/, "") || "/");
 
-// How to make it again, to be copied line by line. The container, its volumes and its folders all get new names, so that nothing is written over what is still there.
+// For a file that cmd runs: every sign that means something to cmd itself is marked, so that a password with one in it stays as it is.
+const forCmd = (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`.replace(/[()^"<>&|!]/g, "^$&").replaceAll("%", "%%"));
+
+// How to make it again. The container, its volumes and its folders all get new names, so that nothing is written over what is still there.
+// `text` is for Linux and macOS, to be copied line by line. `cmd` does the same on Windows, from PowerShell as well, which has no "<".
 type Saved = { mount: Mount; file: string; single: boolean }; // single: one file of the computer, not a folder
-function recipe(job: Job, all: Inside, image: string | undefined, files: Saved[]) {
-  const q = windows && viaOf(job) === "docker" && !inWsl() ? (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : `"${s.replace(/(["\\])/g, "\\$1")}"`) : (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : quote(s));
+type Step = { args: string[]; from?: string; net?: string };
+const MARK = /(-restored-\d{8}-\d{6})+$/;
+function recipe(job: Job, all: Inside, image: string | undefined, files: Saved[]): { text: string; cmd?: string } {
+  const q = (s: string) => (/^[\w./:=@,-]+$/.test(s) ? s : quote(s));
   const { Config: c, HostConfig: h } = all, old = all.Name.slice(1), from = image ?? c.Image;
-  const mark = `-restored-${zipStamp()}`, name = `${old}${mark}`;
-  const fresh = (m: Mount) => (m.Type === "volume" ? `${m.Name}${mark}` : `${m.Source.replace(/[\\/]+$/, "").replace(/^([A-Za-z]:)$/, "$1\\data")}${mark}`);
+  const mark = `-restored-${zipStamp()}`, name = `${old.replace(MARK, "")}${mark}`;
+  // What was restored before loses the mark of that time, unless two of them would then be called the same.
+  const full = ({ mount: m, single }: Saved) => (m.Type === "volume" ? m.Name! : (single ? m.Source.replace(/(-restored-\d{8}-\d{6})[\\/][^\\/]+$/, "$1") : m.Source.replace(/[\\/]+$/, "")).replace(/^([A-Za-z]:)$/, "$1\\data"));
+  const fresh = (one: Saved) => {
+    const whole = full(one), bare = whole.replace(MARK, "");
+    return `${files.some((o) => full(o) !== whole && full(o).replace(MARK, "") === bare) ? whole : bare}${mark}`;
+  };
   // Docker makes a folder of what is not there yet, so a single file comes back inside of one.
   const source = (m: Mount) => {
     const one = files.find(({ mount }) => mount === m);
     if (!one) return m.Type === "volume" ? m.Name : m.Source; // a part of the computer itself
-    return one.single ? `${fresh(m)}${/^([A-Za-z]:)?\\/.test(m.Source) ? "\\" : "/"}${path.posix.basename(m.Destination)}` : fresh(m);
+    return one.single ? `${fresh(one)}${/^([A-Za-z]:)?\\/.test(m.Source) ? "\\" : "/"}${path.posix.basename(m.Destination)}` : fresh(one);
   };
-  const at = (m: Mount) => ["-v", q(`${source(m)}:${m.Destination}${m.RW ? "" : ":ro"}`)];
+  const at = (m: Mount) => ["-v", `${source(m)}:${m.Destination}${m.RW ? "" : ":ro"}`];
   const inside = (i: number) => `/restore-${no2(i + 1)}`;
   const net = h.NetworkMode && !["default", "bridge"].includes(h.NetworkMode) ? h.NetworkMode : "";
-  const ports = Object.entries(h.PortBindings ?? {}).flatMap(([inside, all]) => (all ?? []).flatMap(({ HostIp, HostPort }) => ["-p", q(`${HostIp ? `${HostIp}:` : ""}${HostPort}:${inside}`)]));
+  const ports = Object.entries(h.PortBindings ?? {}).flatMap(([inside, all]) => (all ?? []).flatMap(({ HostIp, HostPort }) => ["-p", `${HostIp ? `${HostIp}:` : ""}${HostPort}:${inside}`]));
   const [entry, ...words] = c.Entrypoint ?? [];
-  const set = image ? [] : [...(c.Env ?? []).flatMap((e) => ["-e", q(e)]), ...(c.User ? ["-u", q(c.User)] : []), ...(c.WorkingDir ? ["-w", q(c.WorkingDir)] : []), ...(entry ? ["--entrypoint", q(entry)] : [])];
-  const run = image ? [] : [...words, ...(c.Cmd ?? [])].map(q);
+  const set = image ? [] : [...(c.Env ?? []).flatMap((e) => ["-e", e]), ...(c.User ? ["-u", c.User] : []), ...(c.WorkingDir ? ["-w", c.WorkingDir] : []), ...(entry ? ["--entrypoint", entry] : [])];
+  const run = image ? [] : [...words, ...(c.Cmd ?? [])];
   const restart = h.RestartPolicy?.Name && h.RestartPolicy.Name !== "no" ? ["--restart", h.RestartPolicy.Name + (h.RestartPolicy.MaximumRetryCount ? `:${h.RestartPolicy.MaximumRetryCount}` : "")] : [];
   const compose = c.Labels?.["com.docker.compose.project.config_files"];
   const helper = `${name}-copy`;
-  return [
+  const steps: Step[] = [
+    ...(image ? [{ args: ["load", "-i", "image.tar.gz"] }] : []),
+    ...(files.length ? [{ args: ["create", "--name", helper, ...files.flatMap((one, i) => ["-v", `${fresh(one)}:${one.single ? inside(i) : one.mount.Destination}`]), from] },
+      ...files.map(({ mount, file, single }, i) => ({ args: ["cp", "-", `${helper}:${single ? inside(i) : parent(mount.Destination)}`], from: file })), { args: ["rm", helper] }] : []),
+    ...(net && !["host", "none"].includes(net) && !net.startsWith("container:") ? [{ args: ["network", "create", net], net }] : []),
+    { args: ["create", "--name", name, ...restart, ...(net ? ["--network", net] : []), ...(h.Privileged ? ["--privileged"] : []), ...(h.CapAdd ?? []).flatMap((one) => ["--cap-add", one]), ...ports, ...all.Mounts.filter((m) => m.Type === "volume" || m.Type === "bind").flatMap(at), ...set, from, ...run] },
+    { args: ["start", name] },
+  ];
+  const line = ({ args, from }: Step, q: (s: string) => string) => `docker ${args.map(q).join(" ")}${from ? ` < ${from}` : ""}`;
+  const text = [
     `# ${old}`,
     ...(compose ? [`# docker compose: ${compose}`] : []),
-    ...(image ? ["docker load -i image.tar.gz"] : []),
-    ...(files.length ? [["docker create --name", q(helper), ...files.flatMap(({ mount, single }, i) => ["-v", q(`${fresh(mount)}:${single ? inside(i) : mount.Destination}`)]), q(from)].join(" "),
-      ...files.map(({ mount, file, single }, i) => `docker cp - ${q(`${helper}:${single ? inside(i) : parent(mount.Destination)}`)} < ${file}`), `docker rm ${q(helper)}`] : []),
-    ...(net && !["host", "none"].includes(net) && !net.startsWith("container:") ? [`docker network create ${q(net)}`] : []),
-    ["docker create --name", q(name), ...restart, ...(net ? ["--network", q(net)] : []), ...(h.Privileged ? ["--privileged"] : []), ...(h.CapAdd ?? []).flatMap((one) => ["--cap-add", one]), ...ports, ...all.Mounts.filter((m) => m.Type === "volume" || m.Type === "bind").flatMap(at), ...set, q(from), ...run].join(" "),
-    `docker start ${q(name)}`,
+    ...steps.map((one) => line(one, q)),
     `# docker rename ${q(old)} ${q(`${old}-old`)}`,
     `# docker rename ${q(name)} ${q(old)}`, "",
   ].join("\n");
+  const cmd = [
+    "@echo off", "setlocal", "chcp 65001 >nul", 'pushd "%~dp0"',
+    `docker container inspect ${name} >nul 2>nul && goto there`,
+    ...steps.map((one) => `${one.net ? `docker network inspect ${forCmd(one.net)} >nul 2>nul || ` : ""}${line(one, forCmd)} || goto failed`),
+    "echo.", `echo Restored: ${name}`, "pause", "exit /b 0",
+    ":there", `echo Already restored: ${name}`, "pause", "exit /b 1",
+    ":failed", `docker rm ${helper} >nul 2>nul`, "echo.", "echo Failed. The original container and its data were not changed.", "pause", "exit /b 1", "",
+  ];
+  // Where Docker is only inside of WSL, Windows has no such command. cmd takes no line that is longer, and none with a break in it.
+  const works = (winThere(job) || (windows && !(viaOf(job) === "docker" && inWsl()))) && cmd.every((l) => l.length < 8000 && !/[\r\n]/.test(l));
+  return { text, cmd: works ? cmd.join("\r\n") : undefined };
 }
 
 export type Off = (work: () => Promise<void>) => Promise<void>;
@@ -126,7 +152,9 @@ export async function fillContainer(job: Job, dir: string, id: string, phase: Ph
     await always(tidy);
   }
   await fs.writeFile(path.join(dir, "container.json"), text);
-  await fs.writeFile(path.join(dir, "restore.txt"), recipe(job, all, wanted ? image : undefined, files.map((one) => ({ ...one, single: tars.get(one.file)!.first !== "5" }))));
+  const how = recipe(job, all, wanted ? image : undefined, files.map((one) => ({ ...one, single: tars.get(one.file)!.first !== "5" })));
+  await fs.writeFile(path.join(dir, "restore.txt"), how.text);
+  if (how.cmd) await fs.writeFile(path.join(dir, "restore.cmd"), how.cmd);
   await phase("verify");
   for (const [file, tar] of tars) await readTar(path.join(dir, file), tar);
 }
