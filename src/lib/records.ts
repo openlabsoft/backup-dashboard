@@ -108,7 +108,7 @@ export function settingsOf(d: Settings): Known {
     if (!job.drill?.weekdays) put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
     if (job.drill) put(job.id, "drillSkipTested", "이미 테스트한 파일이면 건너뛰기", YES(job.drill.skipTested !== false));
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir ?? job.drillDir);
-    (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `복사 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `복사 저장소 ${i + 1} 위치`, dest); });
+    (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `영구 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `영구 저장소 ${i + 1} 위치`, dest); });
     placesOf(job).forEach(({ id, dest, drive }, i) => {
       const n = i + 1;
       put(job.id, `place ${id}`, `저장 위치 ${n}`, drive ? cloud(drive) : dest);
@@ -123,8 +123,8 @@ export function settingsOf(d: Settings): Known {
   put("", "records", "기록 보관", d.records?.years ? `최근 ${d.records.years}년` : "삭제 안 함");
   for (const [key, value] of Object.entries(d.limits ?? {})) if (LIMITS[key]) put("", `limit ${key}`, LIMITS[key], value);
   for (const copy of [false, true]) (d.depots ?? []).filter((one) => !one.copy === !copy).forEach(({ id, name, dest, drive }, i) => {
-    put("", `depot ${id} name`, copy ? `공용 복사 저장소 ${i + 1} 이름` : `공용 백업 저장소 ${i + 1} 이름`, name);
-    put("", `depot ${id}`, copy ? `공용 복사 저장소 ${i + 1} 위치` : `공용 백업 저장소 ${i + 1} 위치`, drive ? cloud(drive) : dest);
+    put("", `depot ${id} name`, copy ? `공용 영구 저장소 ${i + 1} 이름` : `공용 백업 저장소 ${i + 1} 이름`, name);
+    put("", `depot ${id}`, copy ? `공용 영구 저장소 ${i + 1} 위치` : `공용 백업 저장소 ${i + 1} 위치`, drive ? cloud(drive) : dest);
     if (drive) put("", `depot ${id} keys`, `공용 백업 저장소 ${i + 1} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""].filter(Boolean), true);
   });
   const { language, chosen } = d.notify ?? {};

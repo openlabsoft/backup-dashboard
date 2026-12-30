@@ -70,13 +70,13 @@ export function storesAnswer(job: JobView) {
 export function bring(job: JobView, names: string[], store: string, move = false, overwrite = false) {
   const link = job.stores?.find((s) => s.id === store)?.depot;
   const target = targets.get(link ? keyOf(job.pc ?? "", link.id) : store);
-  if (!target) throw new Error("없는 복사 저장소");
+  if (!target) throw new Error("없는 영구 저장소");
   transfer(job.id, [...new Set(names)], FIRST_PLACE, job.pc ?? "", target.pc, target.id, move, undefined, overwrite);
 }
 
 export function carry(job: JobView, { from, name, store, depot }: { from: string; name: string; store?: string; depot?: string }, move: boolean) {
   const to = depot ?? job.stores?.find((s) => s.id === store)?.depot?.id;
-  if (!to) throw new Error("없는 복사 저장소");
+  if (!to) throw new Error("없는 영구 저장소");
   transfer(job.id, [name], from, job.pc ?? "", job.pc ?? "", to, move);
 }
 
@@ -184,7 +184,7 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     const text = [action, tr(tone === "ok" ? "완료" : tone === "off" ? "취소됨" : "실패"), tone === "failed" && tr(reason), targetName].filter(Boolean).join("  ");
     const act = { id: key, job: id, name, at, text, tone };
     const rec: Rec = { id: key, at, name, type: job.type, kinds: ["copy"], text, end: tone, ms: Date.now() - began, size,
-      facts: [["파일 이름", names.join(", ")], [primary ? "원본 파일" : "복사본", sourceName], ["복사 저장소", targetName ?? title]] };
+      facts: [["파일 이름", names.join(", ")], [primary ? "원본 파일" : "복사본", sourceName], ["영구 저장소", targetName ?? title]] };
     set({ transfers: [{ pc: home, act, rec }, ...now.transfers] });
     return at;
   };

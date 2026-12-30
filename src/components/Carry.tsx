@@ -1,3 +1,4 @@
+import { permanentName } from "@/lib/words";
 import { buttonState, explain } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Copying, JobView, PcView } from "@/lib/types";
@@ -62,7 +63,7 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   const stores = [
     ...[...list].sort((a, b) => Number(b.id === home) - Number(a.id === home)).flatMap((p) => (all[p.id] ?? []).filter(isCopy).map((d) => ({ id: `${p.id} ${d.id}`, pc: p.id, depot: d.id, drive: d.drive, title: d.title, where: [several && p.name, d.drive ? "" : whereIs(d)].filter(Boolean).join("\u2002"), body: { depot: d.id },
       off: virtual ? "" : here.has(`${p.id} ${d.id}`) ? "이미 있음" : egg.spots.map((s) => cannot(p, s.pc, !!d.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || d.lacks, fresh: !virtual && p.id === home && egg.spots.some((s) => s.pc === home && !s.file.guest) && !d.drive && !job.stores?.some((s) => s.depot?.id === d.id) }))),
-    ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, pc: home, depot: "", drive: undefined, title: s.name || `복사 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: egg.spots.some((one) => one.id.startsWith(`store ${s.id} `)) ? "이미 있음" : "", fresh: false }])),
+    ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, pc: home, depot: "", drive: undefined, title: permanentName(s.name) || `영구 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: egg.spots.some((one) => one.id.startsWith(`store ${s.id} `)) ? "이미 있음" : "", fresh: false }])),
   ];
   // A dropped file must never fall back to another store if its destination changes.
   const free = stores.filter((s) => !s.off);
@@ -165,14 +166,14 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     return <button type="button" className={under || reason ? shell.unavailable : one === (way || "copy") ? base.primary : undefined} {...buttonState(under ? "진행 중" : reason, under || reason === BACKING_UP ? "busy" : "unavailable")} onClick={(e) => void go(one, e.currentTarget)}><Sign of={one === "move" ? "open" : "copy"} /><Steady of={one === "move" ? ["이동", "이동 중"] : ["복사", "복사 중"]} now={under && (now?.kind ?? goes) === one ? (one === "move" ? "이동 중" : "복사 중") : one === "move" ? "이동" : "복사"} /></button>;
   };
   return (
-    <Popup kept title={moves ? "복사 저장소로 이동" : way ? "복사 저장소에 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
+    <Popup kept title={moves ? "영구 저장소로 이동" : way ? "영구 저장소에 복사" : "복사, 이동"} sign={moves ? "open" : "copy"} onClose={onClose}>
       <div className={styles.carry}>
         <div className={styles.which}><Tiny of={egg.shapes[0]} /><b title={egg.name}>{egg.name}</b><small>{[nameOf(job), pc, egg.at && time(egg.at), typeof egg.size === "number" && bytes(egg.size)].filter(Boolean).join("\u2002")}</small></div>
         <fieldset disabled={under}>
-          <legend>복사 저장소</legend>
+          <legend>영구 저장소</legend>
           <div className={styles.list}>
             {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" checked={store?.id === s.id} onChange={(e) => { if (s.off) return explain(e.currentTarget, s.off); setPicked(s.id); setSaid(""); }} /><Mark drive={s.drive} size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
-            {!stores.length && <p>등록된 복사 저장소 없음</p>}
+            {!stores.length && <p>등록된 영구 저장소 없음</p>}
           </div>
         </fieldset>
         {moves && able.length > 1 && <fieldset disabled={under}>

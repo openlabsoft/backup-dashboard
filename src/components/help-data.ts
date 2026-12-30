@@ -45,7 +45,7 @@ export const HELP: Topic[] = [
   ] },
   { icon: "folder", title: "저장소", items: [
     ["disk", "백업 저장소", "백업 파일이 처음 저장되는 곳입니다."],
-    ["copy", "복사 저장소", "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳입니다."],
+    ["copy", "영구 저장소", "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳입니다."],
   ] },
   { icon: "restore", title: "복원 방법", items: [], restore },
   { icon: "pc", title: "여러 PC", intro: "다른 PC와 연결해서 그 PC의 백업까지 이 화면에서 보고 관리하는 기능입니다.", items: [

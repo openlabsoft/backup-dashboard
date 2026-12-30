@@ -1,3 +1,4 @@
+import { permanentName } from "@/lib/words";
 import Tip from "./Tip";
 import { block } from "./explain";
 import { useEffect, useState } from "react";
@@ -50,7 +51,7 @@ export default function Where({ job, onOpen, unreadable }: { job: JobView; unrea
     ...(needsTemp(job) ? [{ of: "temp" as const, label: "중간 저장 폴더", at: job.tempDir, room: "temp" }] : []),
     ...places.map(({ id, dest, drive }, i) => ({ of: "save" as const, key: id, label: titleOf(job, id), place: places[i], at: drive ? drive.folder : dest, cloud: drive && cloudName(drive), web: drive?.folder.startsWith("https://") ? drive.folder : "", went: job.saved?.[id], room: id })),
   ];
-  const stores = job.method === "sync" ? [] : (job.stores ?? []).map((one, i): StoreView => ({ ...one, title: one.name || `복사 저장소 ${i + 1}` })), copyTo = stores.find((s) => s.id === copying);
+  const stores = job.method === "sync" ? [] : (job.stores ?? []).map((one, i): StoreView => ({ ...one, title: permanentName(one.name) || `영구 저장소 ${i + 1}` })), copyTo = stores.find((s) => s.id === copying);
   return (
     <dl className={styles.where}>
       <div>
@@ -73,7 +74,7 @@ export default function Where({ job, onOpen, unreadable }: { job: JobView; unrea
       ))}
       {stores.map((store) => (
         <div key={store.id}>
-          <dt><Label name={store.title} own={store.name} about="복사 저장소 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { store: store.id, called }) : undefined} /><b>폴더</b>{store.depot && <b>{/^복사 저장소 \d+$/.test(store.depot.name ?? "") ? `공용 ${store.depot.name}` : `공용 복사 저장소 ${store.depot.name ?? ""}`}</b>}</dt>
+          <dt><Label name={store.title} own={permanentName(store.name)} about="영구 저장소 이름 변경" onKeep={may("edit") ? (called) => ask(`/api/jobs/${job.id}`, "PUT", { store: store.id, called }) : undefined} /><b>폴더</b>{store.depot && <b>{/^영구 저장소 \d+$/.test(permanentName(store.depot.name ?? "")) ? `공용 ${permanentName(store.depot.name ?? "")}` : `공용 영구 저장소 ${store.depot.name ?? ""}`}</b>}</dt>
           <dd><div className={styles.address}><span data-keep title={storeFolder(job, store)}>{storeFolder(job, store)}</span></div><Meter room={job.rooms?.[`store ${store.id}`]} /></dd>
           {may("edit") && (
             <div className={styles.set}>

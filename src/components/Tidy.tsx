@@ -218,7 +218,7 @@ function Group({ list, jobs, where, busy, onBusy, turn, onDone }: Omit<Props, "o
   };
   const its = { list, jobs, where, busy, onBusy, onProblem: setProblem, onTotal, onDone };
   const current = summary?.scope === scope ? summary : undefined;
-  const [name, unit] = tr(where === "copies" ? "복사 저장소 파일 {0}개" : "백업 저장소 파일 {0}개").split("{0}");
+  const [name, unit] = tr(where === "copies" ? "영구 저장소 파일 {0}개" : "백업 저장소 파일 {0}개").split("{0}");
   const issues = problem || current?.issues;
   return (
     <section className={styles.group} aria-label={name.trim()}>

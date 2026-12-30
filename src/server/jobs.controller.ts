@@ -33,7 +33,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["백업할 곳", ["source", "address", "via", "container", "host", "port", "keyFile", "remotePath", "user", "password", "dbPort", "instance"]],
   ["함께 백업할 것", ["extras"]],
   ["저장할 위치", ["dest", "drive", "depot", "more"]],
-  ["복사 저장소", ["stores"]],
+  ["영구 저장소", ["stores"]],
   ["백업 파일 양식", ["method"]],
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["제외할 폴더", ["skip"]],
@@ -102,11 +102,11 @@ export class JobsController {
       }
       if (typeof body.called === "string" && body.store !== undefined) {
         const at = old.stores?.findIndex((s) => s.id === text(body.store)) ?? -1;
-        if (at < 0) throw new Error("없는 복사 저장소");
+        if (at < 0) throw new Error("없는 영구 저장소");
         const before = storesOf(old.stores)[at].title;
         old.stores![at].name = text(body.called).slice(0, 40);
         const now = storesOf(old.stores)[at].title;
-        if (before !== now) addAct(d, old, `복사 저장소 이름 변경 ${before} → ${now}`);
+        if (before !== now) addAct(d, old, `영구 저장소 이름 변경 ${before} → ${now}`);
         return;
       }
       if (typeof body.called === "string") {

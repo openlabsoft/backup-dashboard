@@ -1,3 +1,4 @@
+import { permanentName } from "./words";
 import path from "node:path";
 import { folderFor, placesOf, storeSub, type Place } from "./places";
 import { fold, windows } from "./platform";
@@ -11,9 +12,9 @@ export const asJob = ({ id, name, dest, drive }: Depot): Job => ({ id: DEPOT + i
 export const depotOf = (depots: Depot[] | undefined, id: unknown) => (typeof id === "string" && id.startsWith(DEPOT) ? depots?.find((one) => DEPOT + one.id === id) : undefined);
 // The two kinds are counted each by itself.
 export const titled = (depots: Depot[], { id, name, copy }: Depot) => {
-  if (name) return name;
+  if (name) return copy ? permanentName(name) : name;
   const nth = depots.filter((one) => !one.copy === !copy).findIndex((one) => one.id === id) + 1;
-  return copy ? `복사 저장소 ${nth}` : `백업 저장소 ${nth}`;
+  return copy ? `영구 저장소 ${nth}` : `백업 저장소 ${nth}`;
 };
 
 const slash = windows ? "\\" : "/";

@@ -112,9 +112,9 @@ export function Give({ job, called, what, onDone }: { job: Job; called: string; 
   const copy = "store" in what;
   return (
     <div className={look.give} ref={frame}>
-      <button type="button" {...buttonState(busy && "등록 중", "busy")} aria-expanded={name !== null} onClick={() => { setSaid(""); setName(name === null ? called : null); }}><Sign of="add" />{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</button>
+      <button type="button" {...buttonState(busy && "등록 중", "busy")} aria-expanded={name !== null} onClick={() => { setSaid(""); setName(name === null ? called : null); }}><Sign of="add" />{copy ? "공용 영구 저장소로 등록" : "공용 백업 저장소로 등록"}</button>
       {name !== null && <Bubble frame={frame} onClose={() => { if (!busy) setName(null); }}><div className={`${styles.sure} ${look.naming}`}>
-        <b>{copy ? "공용 복사 저장소로 등록" : "공용 백업 저장소로 등록"}</b>
+        <b>{copy ? "공용 영구 저장소로 등록" : "공용 백업 저장소로 등록"}</b>
         <label>저장소 이름<input ref={input} autoFocus value={name} maxLength={40} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => { setSaid(""); setName(e.target.value); }} onKeyDown={(e) => { if (e.key !== "Enter" || e.nativeEvent.isComposing) return; e.preventDefault(); void go(); }} /></label>
         <p className={styles.failed} role="status">{said || "\u00a0"}</p>
         <div><button type="button" {...buttonState(busy && "등록 중", "busy")} onClick={() => setName(null)}>취소</button><button type="button" className={styles.primary} {...buttonState(busy && "등록 중", "busy")} onClick={() => void go()}>등록</button></div>

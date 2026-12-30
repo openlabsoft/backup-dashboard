@@ -51,7 +51,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
 
   return (
     <>
-      <label>{copy ? "복사 저장소 위치" : "백업 파일 저장 위치"}
+      <label>{copy ? "영구 저장소 위치" : "백업 파일 저장 위치"}
         <select name="storage" value={storage} onChange={(e) => { const { value } = e.target; resize(e.currentTarget, () => { setStorage(value); onStore(value); }); }}>
           <option value="folder">폴더</option>
           <option value="drive">구글 드라이브 API</option>
@@ -61,7 +61,7 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
       {drive && <Connect job={job} place={place} saved={saved} lent={lent} connection={connection} beginRef={beginRef} />}
       {(kind === "onedrive" || kind === "dropbox") && <SignAt key={`sign ${kind}`} job={job} kind={kind} connection={connection} beginRef={beginRef} />}
       <div hidden={drive || !!kind}>
-        <CheckField name="dest" text={copy ? "복사 저장소 폴더" : "백업 파일 폴더"} defaultValue={job.dest} use="save" />
+        <CheckField name="dest" text={copy ? "영구 저장소 폴더" : "백업 파일 폴더"} defaultValue={job.dest} use="save" />
       </div>
       <GoogleDrive job={job} saved={saved} lent={lent} connection={connection} hidden={!drive} beginRef={beginRef} />
       {/* Every kind has fields of its own; another one starts empty. */}

@@ -355,7 +355,7 @@
  "저장소": "Archiviazione",
  "백업 저장소": "Archivio dei backup",
  "백업 파일이 처음 저장되는 곳": "Dove viene salvato inizialmente il file di backup",
- "복사 저장소": "Archivio delle copie",
+ "영구 저장소": "Archivio delle copie",
  "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳": "Dove si copiano di nuovo i file dell’archivio dei backup per avere un backup aggiuntivo",
  "백업 카드 삭제": "Eliminazione della scheda di backup",
  "PC 연결 방법": "Come collegare i PC",

@@ -1,3 +1,4 @@
+import { permanentName } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import Bubble from "./Bubble";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -85,7 +86,7 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
   const why = (moving: boolean) => {
     if (under) return activity(job);
     if (!selected.length) return moving ? "이동할 백업 파일 선택 필요" : "복사할 백업 파일 선택 필요";
-    if (!chosen) return error || (stores ? "등록한 복사 저장소 없음" : "불러오는 중");
+    if (!chosen) return error || (stores ? "등록한 영구 저장소 없음" : "불러오는 중");
     if (overwrite && !supported) return "프로그램 버전업 필요";
     if ((moving || overwrite) && !may("delete")) return "삭제 권한 없음";
     return moving && !moves && "프로그램 버전업 필요";
@@ -159,7 +160,7 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
       <label className={look.tick}><input type="checkbox" checked={all} disabled={under} onChange={(e) => onAll(e.target.checked)} />모두 선택</label>
       <div className={look.box}>
         <div className={look.heading}>
-          <h3>선택한 파일을 복사 저장소에 복사 또는 이동</h3>
+          <h3>선택한 파일을 영구 저장소에 복사 또는 이동</h3>
           <div className={look.policy} inert={under}>
             있는 파일
             <div className={part.whose} role="radiogroup" aria-label="있는 파일">
@@ -174,7 +175,7 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
         </div>
         <div className={look.switcher}>
           <div className={look.actions} inert={under}>
-            <select aria-label="복사 저장소" value={to} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{error || (stores ? "등록한 복사 저장소 없음" : "불러오는 중")}</option>}</select>
+            <select aria-label="영구 저장소" value={to} onChange={(e) => setTo(e.target.value)}>{stores?.length ? stores.map((s) => <option key={s.id} value={s.id}>{s.title}</option>) : <option value="">{error || (stores ? "등록한 영구 저장소 없음" : "불러오는 중")}</option>}</select>
             <button type="button" ref={copy} className={styles.primary} {...block(why(false))} onClick={() => void go(false)}><Sign of="copy" />{`복사 (${selected.length})`}</button>
             <button type="button" ref={move} className={styles.primary} aria-haspopup="dialog" aria-expanded={!!confirm} {...block(why(true))} onClick={() => setConfirm(selected)}><Sign of="open" />{`이동 (${selected.length})`}</button>
           </div>
@@ -185,7 +186,7 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
           </div>
         </div>
       </div>
-      {confirm && <Bubble frame={move} at="" confirm="복사 저장소로 이동" onClose={() => setConfirm(null)}>
+      {confirm && <Bubble frame={move} at="" confirm="영구 저장소로 이동" onClose={() => setConfirm(null)}>
         <div className={look.confirm}>
           <strong>{`${confirm.length}개 이동?`}</strong>
           <button type="button" onClick={() => setConfirm(null)}>취소</button>
@@ -258,10 +259,10 @@ function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; st
       tools={<><Whose share={share} name="storeShare" onShare={(next) => { setShare(next); if (!open) setOpen(true); }} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
       <Either share={share}
         own={<>
-          <label>복사 저장소 위치
-            <select value="folder" onChange={(e) => explain(e.currentTarget, "클라우드는 복사 저장소로 사용 불가")}><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name}>{`${name} (복사 저장소로 사용 불가)`}</option>)}</select>
+          <label>영구 저장소 위치
+            <select value="folder" onChange={(e) => explain(e.currentTarget, "클라우드는 영구 저장소로 사용 불가")}><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name}>{`${name} (영구 저장소로 사용 불가)`}</option>)}</select>
           </label>
-          <CheckField name="storeDest" text="복사 저장소 폴더" defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
+          <CheckField name="storeDest" text="영구 저장소 폴더" defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
           <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
         </>}
         shared={<>
@@ -282,13 +283,13 @@ export function CopyStores({ job, sync, begun }: { job: Job; sync: boolean; begu
     arrive(all.querySelector<HTMLElement>(`[data-store="${id}"]`));
   }
   return (
-    <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title="복사 저장소 설정"
-      brief={() => (sync ? ["동기화 백업은 복사 저장소 사용 불가"] : stores.length ? [stores[0].name || `복사 저장소 ${1}`, ...(stores.length > 1 ? [`외 ${stores.length - 1}곳`] : [])] : [])}
-      tools={<button type="button" {...block(sync ? "동기화 백업은 복사 저장소 사용 불가" : stores.length >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`복사 저장소 추가 (${stores.length}/${most().places})`}</button>}>
-      {sync && <p className={styles.soft}>동기화 백업은 복사 저장소 사용 불가</p>}
+    <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title="영구 저장소 설정"
+      brief={() => (sync ? ["동기화 백업은 영구 저장소 사용 불가"] : stores.length ? [permanentName(stores[0].name) || `영구 저장소 ${1}`, ...(stores.length > 1 ? [`외 ${stores.length - 1}곳`] : [])] : [])}
+      tools={<button type="button" {...block(sync ? "동기화 백업은 영구 저장소 사용 불가" : stores.length >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`영구 저장소 추가 (${stores.length}/${most().places})`}</button>}>
+      {sync && <p className={styles.soft}>동기화 백업은 영구 저장소 사용 불가</p>}
       <Rows>
         {list.map(({ gone, ...store }, i) => (
-          <Row key={store.id} gone={gone} fresh={isNew(store.id)}><Dim off={sync}><OneStore job={job} store={store} first={begun || isNew(store.id)} isNew={isNew(store.id)} called={store.name || `복사 저장소 ${i + 1}`} onRemove={() => drop(store.id)} /></Dim></Row>
+          <Row key={store.id} gone={gone} fresh={isNew(store.id)}><Dim off={sync}><OneStore job={job} store={store} first={begun || isNew(store.id)} isNew={isNew(store.id)} called={permanentName(store.name) || `영구 저장소 ${i + 1}`} onRemove={() => drop(store.id)} /></Dim></Row>
         ))}
       </Rows>
     </Numbered>

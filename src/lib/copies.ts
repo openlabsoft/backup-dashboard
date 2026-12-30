@@ -1,3 +1,4 @@
+import { permanentName } from "./words";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
@@ -225,7 +226,7 @@ async function hashOfBits(bits: Bit[], one: Pick<Under, "to">) {
 
 // ---- Copy stores
 
-export const storesOf = (stores: Store[] = []): StoreView[] => stores.map((one, i) => ({ ...one, title: one.name || `복사 저장소 ${i + 1}` }));
+export const storesOf = (stores: Store[] = []): StoreView[] => stores.map((one, i) => ({ ...one, title: permanentName(one.name) || `영구 저장소 ${i + 1}` }));
 // The folder of a backup there. One that is only for this backup has it called after it, too.
 export const storeDir = (job: Job, store: Store) => path.join(store.dest, storeSub(job, store));
 
@@ -254,7 +255,7 @@ export async function moveStores() {
     if (!stores.length) return;
     d.depots = [...(d.depots ?? []), ...stores.filter((s) => !d.depots?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest, copy: true as const }))];
     for (const job of [...d.jobs, ...(d.trash ?? []).map((t) => t.job)]) if (job.method !== "sync") job.stores = [...(job.stores ?? []), ...stores.filter((s) => !job.stores?.some((o) => o.id === s.id)).map(({ id, name, dest }) => ({ id, name, dest, depot: { id, sub: folderFor(job) } }))];
-    addAct(d, null, "대시보드 설정의 복사 저장소를 공용 저장소 설정 탭으로 옮기고 모든 백업에 연결", "did", "");
+    addAct(d, null, "대시보드 설정의 영구 저장소를 공용 저장소 설정 탭으로 옮기고 모든 백업에 연결", "did", "");
   });
 }
 
@@ -347,8 +348,8 @@ export async function copyFiles(id: string, names: string[], store: string, over
   const { jobs } = await read();
   const job = jobs.find((j) => j.id === id), to = storesOf(job?.stores).find((s) => s.id === store);
   if (!job) throw new Error("없는 백업");
-  if (!to) throw new Error("없는 복사 저장소");
-  if (job.method === "sync") throw new Error("동기화 백업은 복사 저장소로 복사 불가");
+  if (!to) throw new Error("없는 영구 저장소");
+  if (job.method === "sync") throw new Error("동기화 백업은 영구 저장소로 복사 불가");
   const history = await readHistory(id);
   const chosen = [...new Set(names)];
   if (!chosen.length) throw new Error("복사할 백업 파일 선택 필요");
@@ -479,19 +480,19 @@ export async function changeStore(id: string, store: string, root: string, files
   notCopying(id);
   if (shared.active.has(id)) throw new Error("백업 중에는 저장 위치 변경 불가");
   const job = (await read()).jobs.find((j) => j.id === id), now = storesOf(job?.stores).find((s) => s.id === store);
-  if (!job || !now) throw new Error("없는 복사 저장소");
+  if (!job || !now) throw new Error("없는 영구 저장소");
   const to = path.join(root, link.sub);
-  const facts: [string, string][] = [["복사 저장소", now.title], ["원래 위치", from], ["새 위치", to], ["방법", { move: "백업 파일 옮기기", copy: "백업 파일 복사하기", leave: "백업 파일 안 옮기기" }[files]]];
+  const facts: [string, string][] = [["영구 저장소", now.title], ["원래 위치", from], ["새 위치", to], ["방법", { move: "백업 파일 옮기기", copy: "백업 파일 복사하기", leave: "백업 파일 안 옮기기" }[files]]];
   const change = () => as("", () => update((d) => {
     const mine = d.jobs.find((j) => j.id === id)?.stores?.find((s) => s.id === store);
-    if (!mine) throw new Error("그 사이에 복사 저장소가 바뀜");
+    if (!mine) throw new Error("그 사이에 영구 저장소가 바뀜");
     const depot = still(d.depots, link, to);
     if (!depot) throw new Error("그 사이에 공용 저장소가 바뀜");
     Object.assign(mine, { dest: root, depot });
   }));
   if (files === "leave") {
     await change();
-    return void (await update((d) => addAct(d, job, `복사 저장소 위치 변경 완료 ${now.title} → ${to}`, "ok", actor(), { kind: "move", facts })));
+    return void (await update((d) => addAct(d, job, `영구 저장소 위치 변경 완료 ${now.title} → ${to}`, "ok", actor(), { kind: "move", facts })));
   }
   begin(id, "move", `${now.title} → ${to}`, facts, async (one) => {
     if (!diskThere(root)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
@@ -507,6 +508,6 @@ export async function changeStore(id: string, store: string, root: string, files
     one.run.final = true;
     await change();
     if (files === "move") for (const name of names) await fs.rm(path.join(from, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch((e) => console.error("old copy not removed", name, e));
-    return files === "move" ? `백업 파일 ${names.length}개 옮기고 복사 저장소 위치 변경 완료` : `백업 파일 ${names.length}개 복사하고 복사 저장소 위치 변경 완료`;
+    return files === "move" ? `백업 파일 ${names.length}개 옮기고 영구 저장소 위치 변경 완료` : `백업 파일 ${names.length}개 복사하고 영구 저장소 위치 변경 완료`;
   });
 }

@@ -1,4 +1,4 @@
-import { restoreText } from "@/lib/words";
+import { permanentName, restoreText } from "@/lib/words";
 import { block, buttonState, explain } from "./explain";
 import { language, tr } from "@/i18n";
 import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -107,7 +107,10 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
     const rec: Rec = {
       ...raw, text: restoreText(raw.text),
       diff: raw.diff?.map(([label, a, b]) => [restoreText(label), a, b]),
-      facts: raw.facts?.map(([label, value]) => [restoreText(label), value]),
+      facts: raw.facts?.map(([label, value]) => {
+        const name = restoreText(label);
+        return [name, name === "영구 저장소" ? permanentName(value) : value];
+      }),
     };
     const day = dayKey(rec.at), what = lineOf(rec);
     return { rec, pc: name, on: id, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };

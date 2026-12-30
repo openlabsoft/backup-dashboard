@@ -81,7 +81,7 @@ export const addGuest = (one: Guest, quiet = false, previous?: Guest) => update(
   } else (d.guests ??= []).push(one);
   if (quiet) return;
   const depot = d.depots?.find((o) => rootOf(o) === one.root && o.copy);
-  addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 받음 ${one.name}`, "ok", undefined, { kind: "copy", facts: [["복사 저장소", depot ? titled(d.depots!, depot) : one.sub], ["원래 PC", one.job.pc]], size: one.bytes });
+  addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 받음 ${one.name}`, "ok", undefined, { kind: "copy", facts: [["영구 저장소", depot ? titled(d.depots!, depot) : one.sub], ["원래 PC", one.job.pc]], size: one.bytes });
 });
 
 // Deletes one, under the same rule as every backup file: only when it is as it was brought there.

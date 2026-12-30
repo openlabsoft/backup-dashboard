@@ -148,8 +148,8 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
             {web(spot) || canOpen(spot) ? <><Sign of="folder" />저장된 곳 열기</> : <><Sign of="copy" />저장 경로 복사</>}
           </button>
         </div>
-        <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소에 복사</button>
-        <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+        <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>
+        <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>
         <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main, true, source)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!, source)}><Sign of="restore" />복원 테스트</button>
         <button ref={remove} type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, (busy || waiting) && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
@@ -177,8 +177,8 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   return (
     <EggDetails transfers={<>
-      <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />복사 저장소에 복사</button>
-      <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />복사 저장소로 이동</button>
+      <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>
+      <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>
     </>} allowDelete={!stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가")} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
@@ -284,14 +284,14 @@ function Dock({ targets, over, several }: { targets: () => { id: string; store: 
   const [items] = useState(() => targets().map(({ id, store, pc }) => ({ id, store, name: several ? pc.name : "" })));
   return (
     <div className={styles.dock} data-dock="yes">
-      <h3>마우스 드래그하여 복사 저장소에 복사 또는 이동</h3>
+      <h3>마우스 드래그하여 영구 저장소에 복사 또는 이동</h3>
       <div>
         {items.length ? items.slice(0, 2).map(({ id, store, name }) => (
           <span key={id} data-store={id} data-drop={over === id ? "over" : "yes"}>
             <Mark drive={store.drive} size={18} />{store.title}{name && <small>{name}</small>}
           </span>
         )) : <small>놓을 수 있는 저장소 없음</small>}
-        {items.length > 2 && <span data-store={CHOOSE_STORE} data-drop={over === CHOOSE_STORE ? "over" : "yes"}>복사 저장소 선택</span>}
+        {items.length > 2 && <span data-store={CHOOSE_STORE} data-drop={over === CHOOSE_STORE ? "over" : "yes"}>영구 저장소 선택</span>}
       </div>
     </div>
   );
@@ -411,7 +411,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const refuses = (egg: Egg, id: string) => {
     if (id === CHOOSE_STORE) return "";
     const to = registered.find((one) => one.id === id);
-    if (!to || !isCopy(to.store)) return "복사 저장소에만 놓을 수 있음";
+    if (!to || !isCopy(to.store)) return "영구 저장소에만 놓을 수 있음";
     if (egg.spots.some((spot) => spot.pc === to.pc.id && spot.file.depot === to.store.id)) return "지금 있는 저장소";
     if (!to.pc.online) return "연결 끊김";
     const reason = egg.job.id.startsWith("virtual-") ? "" : egg.spots.map((s) => cannot(to.pc, s.pc, !!to.store.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0];
@@ -444,7 +444,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const dropOf = (id: string) => (!dragged || !drag ? undefined : refuses(dragged, id) ? "no" : drag.over === id ? "over" : "yes");
   // The stores with what lies in them. Those for copies are at the bottom of every view.
   const storeGroup = (copy: boolean) => {
-    const group = registered.filter(({ store }) => isCopy(store) === copy), title = copy ? "복사 저장소" : "백업 저장소";
+    const group = registered.filter(({ store }) => isCopy(store) === copy), title = copy ? "영구 저장소" : "백업 저장소";
     if (copy && !group.length) return null;
     const sum = group.reduce((all, { group: cards }) => all + (cards ?? []).reduce((n, row) => n + row.eggs.length, 0), 0);
     const groupId = copy ? "store group copies" : "store group backups", open = isOpen(groupId);

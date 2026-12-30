@@ -219,7 +219,7 @@ export default function Backups() {
   async function openPlace(job: JobView, which: Place, at: string) {
     const folder = { save: at, source: at, store: at, temp: job.tempDir ?? "" }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true, job: job.id });
-    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : which === "store" && text === "폴더 없음" ? "복사 저장소 폴더는 처음 복사할 때 자동 생성" : `폴더를 열지 못함. ${text}` });
+    if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : which === "store" && text === "폴더 없음" ? "영구 저장소 폴더는 처음 복사할 때 자동 생성" : `폴더를 열지 못함. ${text}` });
   }
   useEffect(() => {
     if (!hint) return;

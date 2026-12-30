@@ -82,9 +82,18 @@ export function translator(...from: Texts[]): (text: string) => string {
   };
 }
 
+export const permanentName = (name: string) => name.replace(/^복사(?= 저장소 [1-9]\d*$)/, "영구");
+
 // Only for program messages, never names, paths or the values stored in history.
 // Older PCs and the activity log still use the original wording.
 export function restoreText(text: string): string {
+  if (text.includes("복사")) {
+    text = text.replace(/^(공용 |대시보드 설정의 |공용 저장소를 백업 저장소와 |백업 파일 \d+개 (?:옮기고|복사하고) )?복사(?= 저장소)/, "$1영구");
+    if (text.startsWith("설정 변경 (")) text = text.replace(/([(,] ?)복사(?= 저장소[,)])/, "$1영구");
+    text = text.replace(/^((?:공용 )?영구 저장소 (?:등록|변경|삭제|이름 변경|위치 변경(?: 완료)?) )복사(?= 저장소 [1-9]\d*(?:$| → | \())/, "$1영구");
+    if (/^(공용 )?영구 저장소 이름 변경 /.test(text)) text = text.replace(/ → 복사(?= 저장소 [1-9]\d*$)/, " → 영구");
+    if (text.startsWith("백업 파일 삭제 ")) text = text.replace(/\(복사(?= 저장소 [1-9]\d*\)$)/, "(영구");
+  }
   if (!text.includes("훈련")) return text;
   if (text.startsWith("설정 변경 (")) return text.replace("복원 훈련", "복원 테스트");
   const result = /^(복원 훈련 (?:실패|건너뜀) )(.+)$/.exec(text);

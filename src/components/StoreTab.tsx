@@ -1,3 +1,4 @@
+import { permanentName } from "@/lib/words";
 import { useOpeningChecks } from "./opening-check";
 import Tip from "./Tip";
 import Guard from "./Guard";
@@ -51,7 +52,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
   const [going, setGoing] = useState<Along[]>([]); // the backups that are on their way to the new folder
   const saveButton = useRef<HTMLButtonElement>(null);
   const [called, setCalled] = useState(""); // of one that is not saved yet; the program has the others
-  const name = depot ? title : called || title;
+  const name = depot ? title : called || title, own = depot ? depot.name : called;
   const [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
   const uses = depot?.uses ?? [], admin = may("admin");
   const inUse = uses.length ? [tr("쓰는 백업이 있어 삭제 불가"), uses.map(nameOf).join(", ")].join("\n") : undefined;
@@ -91,7 +92,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
   return (
     <form ref={form} noValidate onInput={() => setTimeout(look_)} onSubmit={(e) => { e.preventDefault(); if (admin && !busy && (!depot || state.dirty)) void run(save); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       <Part arrow data-place={id} open={open} onOpen={setOpen}
-        title={<h4 className={look.name}><Label name={name} own={depot ? depot.name : called} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}{depot?.lacks && depot.lacks !== word ? <Tip className={look.pill} data-bad head={depot.lacks}>{word}</Tip> : <span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined}>{word || NONE}</span>}</h4>}
+        title={<h4 className={look.name}><Label name={copy ? permanentName(name) : name} own={copy ? permanentName(own) : own} about="공용 저장소 이름 변경" onKeep={!admin ? undefined : depot ? (called) => ask(at(pc, `/api/depots/${id}`), "PUT", { called }) : async (called) => setCalled(called)} />{isNew && <New />}{depot?.lacks && depot.lacks !== word ? <Tip className={look.pill} data-bad head={depot.lacks}>{word}</Tip> : <span className={look.pill} data-bad={!!depot?.lacks || undefined} data-none={!word || undefined}>{word || NONE}</span>}</h4>}
         brief={<Lies filled={lies} way={way} room={depot?.room} note={(!depot || state.dirty) && <em>저장 안 됨</em>} />}
         tools={admin && <span ref={head}>
           <button type="button" aria-description={inUse} {...block(busy && "저장하는 중", busy)}
@@ -103,7 +104,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
         </span>}>
         <div className={look.facts}>
           <div><small>남은 용량</small><Meter room={depot?.room} /></div>
-          <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <Tip as="li" key={`${u.job} ${u.copy}`} head={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>복사 저장소</i>}</Tip>)}</ul></div>
+          <div><small>{`쓰는 백업 ${uses.length}개`}</small><ul>{uses.map((u) => <Tip as="li" key={`${u.job} ${u.copy}`} head={u.at}><Icon type={u.type} /><span data-keep>{u.name}</span>{u.copy && !copy && <i>영구 저장소</i>}</Tip>)}</ul></div>
         </div>
         <Guard busy={admin && busy} reason={!admin ? "권한 없음" : busy && "저장하는 중"}><fieldset className={look.lock}>
           <Keep value={save}><PlaceFields copy={copy} job={job} place={id} lender={lender} method="zip" connection={depot?.drive?.connection} onStore={() => setTimeout(look_)} /></Keep>
@@ -122,7 +123,7 @@ function One({ shown, id, pc, copy, isNew, depot, title, jobs, lender, onGone }:
       </Part>
       {sure && !inUse && admin && <Bubble frame={head} onClose={() => setSure(false)}>
         <div className={styles.sure}>
-          <b>{copy ? "공용 복사 저장소 삭제" : "공용 백업 저장소 삭제"}</b>
+          <b>{copy ? "공용 영구 저장소 삭제" : "공용 백업 저장소 삭제"}</b>
           <div>
             <button type="button" onClick={() => setSure(false)}>취소</button>
             <button type="button" className={styles.primary} onClick={() => void run(gone)}>확인</button>
@@ -171,7 +172,7 @@ function Side({ shown, pc, copy, told, jobs }: { shown: boolean; pc: PcView; cop
   }, [going, rows]);
   const lender = [...jobs, ...(told ?? [])].map((one) => one.drive).filter((d) => d?.hasSecret && !d.s3).sort((a, b) => Number(b!.connection === "ok") - Number(a!.connection === "ok"))[0];
   const old = !told || told.some((one) => one.copy === undefined); // an older version has one list for both
-  const called = (n: number) => (copy ? `복사 저장소 ${n}` : `백업 저장소 ${n}`);
+  const called = (n: number) => (copy ? `영구 저장소 ${n}` : `백업 저장소 ${n}`);
   function add() {
     const id = Math.random().toString(36).slice(2).padEnd(8, "0").slice(0, 8);
     belongs(`depot-${id}`, pc.id);
@@ -184,7 +185,7 @@ function Side({ shown, pc, copy, told, jobs }: { shown: boolean; pc: PcView; cop
   return (
     <section ref={all} className={look.side} data-storage data-side={copy ? "copy" : "backup"}>
       <header className={look.top}>
-        <h3><Sign of={copy ? "copy" : "disk"} />{copy ? "복사 저장소 설정" : "백업 저장소 설정"}</h3>
+        <h3><Sign of={copy ? "copy" : "disk"} />{copy ? "영구 저장소 설정" : "백업 저장소 설정"}</h3>
         {may("admin") && <button type="button" {...block(old && (pc.online ? "이 PC의 프로그램 버전업 필요" : "연결 끊김"))} onClick={add}><Sign of="add" />{`저장소 추가 (${stay.length}개)`}</button>}
       </header>
       {/* The room between the boxes is inside of what folds, so that it goes with them. */}

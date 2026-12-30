@@ -30,7 +30,7 @@ const sizeOf = (files: { bytes?: number | null }[]): Sum => ({ files: files.leng
 
 type Props = { list: PcView[]; jobs: JobView[]; listed: OneListed[]; loaded: boolean; busy: boolean; onBusy: (busy: boolean) => void; again: () => void };
 function StoreRows({ where, listed, ...props }: Props & { where: Where }) {
-  const copies = where === "copies", title = copies ? "복사 저장소" : "백업 저장소";
+  const copies = where === "copies", title = copies ? "영구 저장소" : "백업 저장소";
   // Both rules see the same visible, deletable files, grouped by PC, card and place.
   const its = listed.filter(({ job, spot }) => spot.copy === copies && !spot.file.no && known(spot.pc, job));
   const groups = [...Map.groupBy(its, ({ job, spot }) => JSON.stringify([spot.pc, job, spot.id])).values()];

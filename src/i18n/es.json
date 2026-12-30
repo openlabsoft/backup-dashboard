@@ -355,7 +355,7 @@
  "저장소": "Almacenamiento",
  "백업 저장소": "Almacén de copias de seguridad",
  "백업 파일이 처음 저장되는 곳": "Donde se guarda primero el archivo de copia de seguridad",
- "복사 저장소": "Almacén de réplicas",
+ "영구 저장소": "Almacén de réplicas",
  "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳": "Donde se vuelven a copiar los archivos del almacén de copias de seguridad para tener un respaldo adicional",
  "백업 카드 삭제": "Eliminar una tarjeta de copia de seguridad",
  "PC 연결 방법": "Cómo conectar los PC",

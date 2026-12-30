@@ -1,3 +1,4 @@
+import { permanentName } from "./words";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -136,7 +137,7 @@ async function inStore(job: Job, dest: string, names: string[], log: LogEntry[],
   }));
 }
 // What the activity tells of a backup: what it was called, and when copying ended.
-const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => isCopied(a.text) || (a as Act & More).facts?.[0]?.[0] === "복사 저장소").map((a) => Date.parse(a.at)) }; };
+const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) => a.job === job.id); return { names: [job.name, ...its.map((a) => a.name)], ends: its.filter((a) => isCopied(a.text) || /^(?:복사|영구) 저장소$/.test((a as Act & More).facts?.[0]?.[0] ?? "")).map((a) => Date.parse(a.at)) }; };
 
 const ready = ({ drive }: Pick<Job, "drive">) => !drive || (drive.s3 ? !!drive.s3.secretKey && !drive.s3.expired : connection(drive) === "ok");
 
@@ -531,7 +532,7 @@ async function inventory(job: Job, locked = false, apart = false): Promise<Card[
 // The same of one copy store of a card: only what lies there, and nothing of it is counted for the places of the backup.
 async function copied(job: Job, store: StoreView, locked = false, apart = false): Promise<Card> {
   const depot = (await read()).depots?.find((d) => d.id === store.depot?.id); // called as it is called everywhere, when it has a name
-  const card = { id: job.id, name: job.name, store: depot?.name || store.title, config: digest([store.id, store.dest, storeSub(job, store)]) };
+  const card = { id: job.id, name: job.name, store: depot?.name ? permanentName(depot.name) : store.title, config: digest([store.id, store.dest, storeSub(job, store)]) };
   try {
     notCopying(job.id);
     if (!locked && shared.active.has(job.id)) throw new Error("busy");
@@ -741,7 +742,7 @@ export async function moveFiles(id: string, names: string[], store: string, over
   if (!job) throw new Error("없는 백업");
   if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
   const to = storesOf(job.stores).find((s) => s.id === store);
-  if (!to) throw new Error("없는 복사 저장소");
+  if (!to) throw new Error("없는 영구 저장소");
   if (!names.length) throw new Error("이동할 백업 파일 선택 필요");
   const log = await readHistory(id);
   const selected = [...new Set(names)];
@@ -772,11 +773,11 @@ export async function carry(id: string, { from = "", name = "", store: wanted = 
   if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
   const depot = depots.find((d) => d.id === shelf);
   if (shelf && !depot) throw new Error("없는 공용 저장소");
-  if (depot && !depot.copy) throw new Error("복사 저장소로만 복사와 이동 가능");
+  if (depot && !depot.copy) throw new Error("영구 저장소로만 복사와 이동 가능");
   let stores = job.stores ?? [];
   const known = stores.find((s) => (shelf ? s.depot?.id === shelf : s.id === wanted));
   if (!known) {
-    if (!depot) throw new Error("없는 복사 저장소");
+    if (!depot) throw new Error("없는 영구 저장소");
     stores = storeFields([...stores.map((s) => ({ id: s.id, ...(s.depot ? { share: "yes", depot: s.depot.id } : { dest: s.dest }) })), { share: "yes", depot: shelf }], job, jobs.filter((j) => j.id !== id), { depots, gone: trash.map((t) => t.job), job }, stores);
   }
   const to = storesOf(stores).find((s) => (known ? s.id === known.id : s.depot?.id === shelf))!, title = depot ? titled(depots, depot) : to.title;

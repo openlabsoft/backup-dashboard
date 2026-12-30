@@ -174,7 +174,7 @@ const isText = (what: unknown, most = 300): what is string => typeof what === "s
 export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true; overwrite?: boolean } = {}): Promise<{ pass: string; cloud: boolean; title: string; replaced?: boolean }> {
   const { depot: id, name, folder, count, bytes, made, job } = body, { depots = [], guests = [] } = await read();
   const depot = depots.find((d) => d.id === id && d.copy);
-  if (!depot) throw new Error("없는 복사 저장소");
+  if (!depot) throw new Error("없는 영구 저장소");
   if (lacking(depot)) throw new Error(`"${titled(depots, depot)}" 사용 불가. ${lacking(depot)}`);
   if (!isText(name) || proper(name).includes("/") || !isText(job?.id, 60) || !/^[\w-]+$/.test(job.id) || !isText(job.name) || !isText(job.type, 30) || typeof job.pc !== "string" || !Number.isInteger(count) || count < 0 || !Number.isSafeInteger(bytes) || bytes < 0 || (made !== undefined && Number.isNaN(Date.parse(made)))) throw new Error("백업 파일 정보가 올바르지 않음");
   const root = rootOf(depot), mine = guests.filter((g) => g.root === root), pass = randomUUID();
@@ -207,7 +207,7 @@ export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true;
     await fs.mkdir(path.dirname(target), { recursive: true });
     // Not out of it through a link that somebody put there.
     const [real, top] = await Promise.all([fs.realpath(path.dirname(target)), fs.realpath(depot.dest)]);
-    if (path.dirname(real) !== path.resolve(top)) throw new Error("복사 저장소 밖의 폴더");
+    if (path.dirname(real) !== path.resolve(top)) throw new Error("영구 저장소 밖의 폴더");
 
   } else {
     // Upload into a separate namespace. Only the verified set becomes visible.
@@ -299,7 +299,7 @@ export async function finish(pass: string, sum: string) {
 }
 async function complete(one: In, sum: string, run: Run) {
   const depot = (await read()).depots?.find((d) => d.id === one.depot && d.copy && rootOf(d) === one.root);
-  if (!depot) throw new Error("그 사이에 복사 저장소가 바뀜");
+  if (!depot) throw new Error("그 사이에 영구 저장소가 바뀜");
   await closeIn(one);
   {
     if (one.folder) await fs.mkdir(one.work, { recursive: true });

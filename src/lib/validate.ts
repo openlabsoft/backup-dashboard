@@ -414,24 +414,24 @@ export function checkPlace(job: Job, id: string, wanted: unknown, others: Job[])
 
 // The copy stores of a backup, as they are entered. One without a folder is left out. What is wrong is told at once and nothing is saved: a copy store must never keep a backup from running.
 export function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "dest" | "more" | "tempDir">, others: Job[], { depots, gone = [], job: self }: Pick<Choice, "depots" | "gone" | "job">, old: Store[] = []): Store[] {
-  if (!Array.isArray(sent)) throw new Error("복사 저장소 목록 필요");
+  if (!Array.isArray(sent)) throw new Error("영구 저장소 목록 필요");
   const of = (j: Pick<Job, "source" | "also" | "dest" | "more">) => [j.source, ...(j.also ?? []), j.dest, ...(j.more ?? []).map((p) => p.dest)];
   const all = (sent as Record<string, unknown>[]).filter((one) => (one?.share === "yes" ? text(one.depot) : text(one?.dest))).map((one): Store => {
     const id = /^[\da-z-]{8,36}$/.test(text(one.id)) ? text(one.id) : randomUUID(), known = old.find((s) => s.id === id), name = known?.name ?? text(one.name).slice(0, 40);
-    if (one.share !== "yes") return { id, name, dest: folder(one.dest, "복사 저장소 폴더") };
+    if (one.share !== "yes") return { id, name, dest: folder(one.dest, "영구 저장소 폴더") };
     const depot = depots.find((d) => d.id === text(one.depot) && d.copy);
     if (!depot) throw new Error("없는 공용 저장소");
     const lack = depot.drive ? "클라우드는 백업 파일에서 선택" : lacking(depot); // a folder cannot get lost later
-    if (lack) throw new Error(`공용 복사 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`);
+    if (lack) throw new Error(`공용 영구 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`);
     return { id, name, dest: depot.dest, depot: { id: depot.id, sub: known?.depot?.id === depot.id ? known.depot.sub : freeSub(depot, self, [...others, ...gone], of(job)) } };
   });
-  if (all.length > MOST.places) throw new Error(`복사 저장소는 ${MOST.places}곳까지`);
+  if (all.length > MOST.places) throw new Error(`영구 저장소는 ${MOST.places}곳까지`);
   const dir = (s: Store) => (s.depot ? path.join(s.dest, storeSub(self, s)) : s.dest); // of one for this backup alone the whole folder
   for (const [i, dest] of all.map(dir).entries()) {
-    if (all.some((o, n) => n !== i && within(dir(o), dest))) throw new Error("복사 저장소끼리 서로 같거나 안에 들어 있을 수 없음");
-    if ([...of(job), job.tempDir].some((at) => at && within(at, dest))) throw new Error(`이 백업의 원본 폴더, 저장 위치, 중간 저장 폴더와 겹치는 복사 저장소: ${dest}`);
+    if (all.some((o, n) => n !== i && within(dir(o), dest))) throw new Error("영구 저장소끼리 서로 같거나 안에 들어 있을 수 없음");
+    if ([...of(job), job.tempDir].some((at) => at && within(at, dest))) throw new Error(`이 백업의 원본 폴더, 저장 위치, 중간 저장 폴더와 겹치는 영구 저장소: ${dest}`);
     const other = others.find((j) => of(j).some((at) => at && within(at, dest)));
-    if (other) throw new Error(`"${other.name}" 백업의 원본 폴더나 저장 위치와 겹치는 복사 저장소: ${dest}`);
+    if (other) throw new Error(`"${other.name}" 백업의 원본 폴더나 저장 위치와 겹치는 영구 저장소: ${dest}`);
   }
   return all;
 }
