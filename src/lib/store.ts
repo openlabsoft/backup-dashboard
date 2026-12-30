@@ -1,5 +1,5 @@
 import { learn, log, mask, warn } from "./log";
-import { changesOf, kindsOf, type Kept, type More, settingsOf } from "./records";
+import { changesOf, kindsOf, type Kept, type More, settingsOf, type Keeping, yearsAgo } from "./records";
 import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { type Limits, limitsNow, setLimits } from "./limits";
@@ -24,14 +24,13 @@ export function tempOf(job: Pick<Job, "tempDir" | "source" | "also" | "dest">) {
 const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
-type Data = { dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; stores?: { id: string; name: string; dest: string }[]; told?: string; cuts?: Record<string, 1 | 2> }; // cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); told: the commit that was installed when a newer version was last announced
+type Data = { records?: Partial<Keeping>; dev?: boolean; jobs: Job[]; state: Record<string, RunState>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; stores?: { id: string; name: string; dest: string }[]; told?: string; cuts?: Record<string, 1 | 2> }; // cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); told: the commit that was installed when a newer version was last announced
 
-const ACTS_KEEP = 50; // sent with every change; the file below has a year of them
+const ACTS_KEEP = 50; // sent with every change; the file below has them all
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
 const historyFile = (id: string) => path.join(dataDir, "history", `${id}.jsonl`);
 
 const actsFile = path.join(dataDir, "history", "activity.jsonl");
-const YEAR = FIXED.activity;
 
 const lines = <T>(text: string): T[] => text.split("\n").flatMap((line) => {
   try {
@@ -41,13 +40,13 @@ const lines = <T>(text: string): T[] => text.split("\n").flatMap((line) => {
   }
 });
 
-// Newest first, for a year; `whole`: what is kept longer too, see tidyActs.
-export async function readActs(whole = false): Promise<Act[]> {
+// Newest first.
+export async function readActs(): Promise<Act[]> {
   const text = await fs.readFile(actsFile, "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return "";
     throw new Error(`로그를 읽을 수 없음. (${e.code})`);
   });
-  return lines<Act>(text).filter((a) => whole || Date.now() - Date.parse(a.at) < YEAR).reverse();
+  return lines<Act>(text).reverse();
 }
 
 // Only what was really saved gets here. The first time it takes over the ones there already are.
@@ -59,19 +58,42 @@ async function keepActs(before: Act[], now: Act[]) {
   await fs.appendFile(actsFile, fresh.map((a) => `${JSON.stringify(a)}\n`).join(""));
 }
 
-// Takes out what is older than a year, once a day. What the page "기록" tells of stays for good.
+// Takes the records away that are older. Of what was done here they are deleted; what is not one of the kinds goes only with the years. The files of the backups are never touched, and neither
+// is what the backups and the restore drills wrote down: the page "기록" does not tell of it any more, but the other pages count it, and the backup files are found by it.
+export function forgetRecords(before: number, all: boolean) {
+  const next = shared.lock.then(async () => {
+    const data = await read();
+    const known = new Set([...data.jobs, ...(data.trash ?? []).map((t) => t.job)].map((job) => job.id)), names = new Set<string>();
+    // What was copied to a store is found by when that was, and by every name the backup ever had: one act of each stays. See pastOf in disks.ts.
+    const needed = (act: Act) => {
+      if (!known.has(act.job)) return false;
+      const name = `${act.job} ${act.name}`, first = !names.has(name);
+      names.add(name);
+      return first || act.text.startsWith("백업 파일 복사 ");
+    };
+    const stays = (act: Act) => { const need = needed(act); return need || Date.parse(act.at) >= before || (!all && !kindsOf(act).length); };
+    const acts = await readActs(), kept = acts.filter(stays);
+    if (kept.length < acts.length) {
+      await fs.writeFile(`${actsFile}.tmp`, [...kept].reverse().map((a) => `${JSON.stringify(a)}\n`).join(""));
+      await replace(`${actsFile}.tmp`, actsFile);
+    }
+    return new Set(kept.map((a) => a.id));
+  });
+  shared.lock = next.catch(() => {});
+  return next.then((kept) => update((data) => {
+    // An act that came in between is newer.
+    data.acts = data.acts?.filter((a) => kept.has(a.id) || Date.parse(a.at) >= before);
+    const was = Date.parse(data.records?.before ?? "") || 0;
+    if (before > was) data.records = { ...data.records, before: new Date(before).toISOString(), done: new Date().toISOString() };
+  }));
+}
+
+// Once a day, and only when somebody chose for how many years the records are kept.
 let tidied = 0;
 export function tidyActs() {
   if (Date.now() - tidied < 24 * 60 * 60 * 1000) return;
   tidied = Date.now();
-  const next = shared.lock.then(async () => {
-    const all = lines<Act>(await fs.readFile(actsFile, "utf8").catch(() => ""));
-    const kept = all.filter((a) => Date.now() - Date.parse(a.at) < YEAR || kindsOf(a).length > 0);
-    if (kept.length === all.length) return;
-    await fs.writeFile(`${actsFile}.tmp`, kept.map((a) => `${JSON.stringify(a)}\n`).join(""));
-    await replace(`${actsFile}.tmp`, actsFile);
-  }).catch((e) => console.error("activity not tidied", e));
-  shared.lock = next;
+  void read().then(({ records }) => (records?.years ? forgetRecords(yearsAgo(records.years), true) : undefined)).catch((e) => console.error("records not tidied", e));
 }
 
 // The name is kept with it: the backup can be renamed or removed later.

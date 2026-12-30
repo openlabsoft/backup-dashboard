@@ -1,4 +1,5 @@
 import { language } from "@/i18n";
+import { YEARS } from "@/lib/records";
 import { FIXED as F } from "@/lib/fixed";
 import { HIGHEST, MOST, START } from "@/lib/limits";
 import { Longest } from "./Limits";
@@ -64,7 +65,6 @@ export default function Fixed() {
     ]],
     ["보관", [
       ["휴지통", `${F.trash}개`],
-      ["최근 활동", span(F.activity)],
       ["로그 파일 (data/logs)", span(F.logDays)],
       ["로그 파일 전체 용량", bytes(F.logs)],
       ["로그 파일 하나의 용량", bytes(F.logFile)],
@@ -74,6 +74,7 @@ export default function Fixed() {
       ["백업 파일 보관 개수", String(HIGHEST.keep)],
       ["제외할 폴더 개수", String(HIGHEST.skip)],
       ["저장 위치 개수", String(HIGHEST.places)],
+      ["기록 보관 햇수", `${YEARS}년`],
       ["백업 주기", span(MOST.days * 86_400_000)],
       ["복원 훈련 주기", span(MOST.drillDays * 86_400_000)],
       ["다시 할 간격", span(MOST.retryMinutes * 60_000)],
@@ -90,7 +91,7 @@ export default function Fixed() {
   const own = [
     "보관 개수를 넘은 오래된 백업 파일은 휴지통 없이 삭제. 이 프로그램이 만든 파일만",
     "휴지통이 가득 차면 가장 오래된 것부터 삭제",
-    "기록 탭의 기록은 지우지 않음. 휴지통에서 완전히 삭제한 백업은 그 백업의 백업 기록도 함께 삭제",
+    "기록 탭의 기록은 처음 값에서는 지우지 않음. 보관 햇수를 정하면 하루 한 번 정리. 휴지통에서 완전히 삭제한 백업은 그 백업의 백업 기록도 함께 삭제",
     "같은 백업이 진행 중일 때 온 백업 시각은 건너뜀",
     "백업하려고 정지한 서버는 실패, 취소, 대시보드가 꺼진 뒤에도 다시 켬",
     "도커: 같은 저장 공간을 쓰는 다른 컨테이너도 함께 정지하고 다시 켬",

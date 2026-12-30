@@ -13,18 +13,59 @@
 .kinds { gap: 6px 16px; padding-block: 7px; border-bottom: 1px solid var(--line); background: var(--well); font-size: 0.84rem; }
 .kinds .check:has(:not(:checked)) { color: var(--soft); }
 .kinds .check:first-child { padding-inline-end: 14px; border-inline-end: 1px solid var(--line); }
-.count { min-width: 62px; text-align: end; font-variant-numeric: tabular-nums; }
+
+.room { gap: 6px 22px; padding-block: 5px; border-bottom: 1px solid var(--line); background: var(--solid); font-size: 0.84rem; }
+.room span b { margin-inline-start: 8px; font-variant-numeric: tabular-nums; }
+.logs .room button { display: inline-flex; align-items: center; gap: 6px; height: 29px; padding: 0 11px; }
+.room div { display: flex; gap: 8px; margin-inline-start: auto; }
+.room svg { width: 15px; height: 15px; }
+
+.clear { display: grid; gap: 15px; font-size: 0.92rem; }
+.whose { display: grid; gap: 4px; }
+.whose div { display: flex; gap: 14px; }
+.whose dt { flex: none; }
+.whose dd { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.bad { color: var(--failed); font-weight: 600; overflow-wrap: anywhere; }
+.ways { display: grid; gap: 8px; }
+.logs .ways label { display: flex; align-items: center; gap: 11px; min-height: 50px; padding: 6px 15px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); cursor: pointer; }
+.logs .ways label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
+.logs .ways input[type="radio"] { flex: none; width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: var(--accent); }
+.ways :is(small, span) { display: flex; align-items: center; gap: 7px; margin-inline-start: auto; font-size: 0.86rem; font-weight: 500; }
+.ways span { white-space: nowrap; }
+.logs .ways input[type="number"] { width: 100px; min-height: 0; height: 34px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.share { height: 12px; border-radius: 99px; background: var(--failed); overflow: hidden; }
+.share i { display: block; height: 100%; background: var(--accent); }
+.sums { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.sums div { display: grid; min-height: 84px; align-content: start; }
+.sums small { font-size: 0.84rem; font-weight: 600; }
+.sums b { color: var(--accent-strong); font-size: 1.45rem; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.sums :is([data-gone], [data-side]) { text-align: end; }
+.sums [data-gone] b { color: var(--failed); }
+.sums span { font-size: 0.82rem; white-space: nowrap; }
+.clear ul { display: grid; gap: 3px; padding-inline-start: 18px; }
+.act { display: flex; justify-content: flex-end; gap: 8px; }
+.logs .act button { min-width: 86px; }
 
 .lines { flex: 1; min-height: 0; overflow: hidden scroll; overscroll-behavior: contain; }
 .lines:focus-visible { outline-offset: -2px; }
 .lines ol { position: relative; list-style: none; }
 .lines li { position: absolute; inset-inline: 0; height: 36px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-.logs .lines button { --end: 78px; --kind: 134px; display: grid; grid-template-columns: 122px var(--kind) var(--end) 180px minmax(0, 1fr) 54px 82px; align-items: center; gap: 9px; width: 100%; height: 100%; padding: 0 14px; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.86rem; font-weight: 400; text-align: start; }
-.logs .lines [data-pcs] button { grid-template-columns: 122px var(--kind) var(--end) 128px 88px minmax(0, 1fr) 54px 82px; }
+.logs .lines button { --end: 78px; --kind: 134px; --when: 50px; display: grid; grid-template-columns: var(--when) var(--kind) var(--end) 180px minmax(0, 1fr) 54px 82px; align-items: center; gap: 9px; width: 100%; height: 100%; padding: 0 14px; border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-size: 0.86rem; font-weight: 400; text-align: start; }
+.logs .lines [data-pcs] button { grid-template-columns: var(--when) var(--kind) var(--end) 128px 88px minmax(0, 1fr) 54px 82px; }
 .logs .lines button:lang(ko) { --end: 40px; --kind: 98px; }
 .logs .lines button:hover:enabled { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .logs .lines button:focus-visible { outline-offset: -2px; }
-.lines time, .size { color: var(--soft); font-variant-numeric: tabular-nums; }
+.size { color: var(--soft); font-variant-numeric: tabular-nums; }
+/* When: a column of its own colour from the top to the bottom, with dark letters on it. */
+.lines time { display: flex; align-items: center; align-self: stretch; margin-inline: -14px 0; padding-inline: 14px 10px; background: color-mix(in srgb, var(--accent) 11%, var(--solid)); color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lines li:has(time) { border-bottom-color: var(--line); }
+.day { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px; background: color-mix(in srgb, var(--accent) 26%, var(--solid)); color: var(--ink); font-size: 0.86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day b { font-size: 1rem; font-weight: 800; }
+.day i { padding: 1px 9px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.76rem; font-style: normal; font-weight: 700; }
+.day small { font-size: 0.8rem; font-weight: 600; }
+.day small:first-of-type { margin-inline-start: auto; }
+.day small[data-bad] { padding: 1px 9px; border-radius: 99px; background: var(--solid); color: var(--failed); font-weight: 700; }
+.held { position: sticky; z-index: 1; top: 0; margin-bottom: -36px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
 .lines em { overflow: hidden; text-overflow: ellipsis; font-style: normal; font-weight: 700; color: var(--ok); }
 .lines em[data-end="failed"], .lines li:has([data-end="failed"]) .what { color: var(--failed); }
 .lines em:is([data-end="off"], [data-end="skipped"], [data-end="stopped"]) { color: var(--off); }
@@ -48,6 +89,6 @@
 .told dt { color: var(--soft); }
 .told dd { font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
-  .logs .lines button, .logs .lines [data-pcs] button { grid-template-columns: 118px minmax(0, 1fr) var(--end) minmax(0, 1.2fr); --end: 38px; gap: 6px; font-size: 0.8rem; }
+  .logs .lines button, .logs .lines [data-pcs] button { grid-template-columns: var(--when) minmax(0, 1fr) var(--end) minmax(0, 1.2fr); --end: 38px; gap: 6px; font-size: 0.8rem; }
   .lines :is(.what, .size, .pc) { display: none; }
 }

@@ -1,24 +1,33 @@
-import { tr } from "@/i18n";
+import { language, tr } from "@/i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Diff, drillRec, type Kind, KINDS, type Rec } from "@/lib/records";
+import { type Diff, drillRec, isGone, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
 import { FIXED } from "@/lib/fixed";
 import type { DrillRecord, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import form from "./Backups.module.css";
-import { bytes, took } from "./format";
+import { bytes, date, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { at } from "./me";
 import Popup from "./Popup";
 import styles from "./Logs.module.css";
 
-type Row = { rec: Rec; pc: string; at: string; what: string; text: string }; // at: on the clock of this browser; what: said in the line; text: all that is looked through
+type Head = { head: string; rec: Rec; many: number; bad: number }; // before the lines of a day
+type Row = { rec: Rec; pc: string; on: string; day: string; what: string; text: string }; // on: the id of that PC; day: on the clock of this browser; what: said in the line; text: all that is looked through
 const ROW = 36, MORE = 12; // px of a line, and how many are drawn above and below those that are seen
 const CHECKED = "backup-records-kinds";
 const NAMES = Object.fromEntries(KINDS) as Record<Kind, string>;
 const SIGNS: Partial<Record<Kind, React.ComponentProps<typeof Sign>["of"]>> = { pc: "pc", job: "cards", trash: "remove", settings: "settings", version: "restore" };
 const END = { ok: "성공", failed: "실패", off: "취소됨", skipped: "건너뜀", stopped: "중단" };
 const no2 = (n: number) => String(n).padStart(2, "0");
-const clock = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())} ${no2(d.getHours())}:${no2(d.getMinutes())}`; };
+const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${no2(d.getMonth() + 1)}-${no2(d.getDate())}`; }; // as the field for a date has it
+const hour = (iso: string) => { const d = new Date(iso); return `${no2(d.getHours())}:${no2(d.getMinutes())}`; };
+// The year only where it is not this one.
+const dayOf = (iso: string) => date(Date.parse(iso), new Date(iso).getFullYear() !== new Date().getFullYear());
+const clock = (iso: string) => `${dayOf(iso)} ${hour(iso)}`;
+const weekday = (iso: string) => new Date(iso).toLocaleDateString(language, { weekday: "long" });
+const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+// Today and yesterday by their names.
+const called = (key: string) => { const n = [0, 1].find((n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d.toISOString()) === key; }); return n === undefined ? "" : near.format(-n, "day"); };
 const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경 (값은 남기지 않음)`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
 const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 · ${text}` : text);
 
@@ -35,6 +44,7 @@ async function drillsOf(id: string) {
 // Everything on every PC, read anew when one of them begins or ends a backup, or something else was done there. Of a PC that cannot be asked it is told what was read before.
 function useAll(list: PcView[]) {
   const [all, setAll] = useState<Record<string, Rec[]>>({}); // by PC and where it was read from
+  const [keeps, setKeeps] = useState<Record<string, Keeping | undefined>>({}); // by PC. None: its version is older
   const [done, setDone] = useState(false);
   const [wrong, setWrong] = useState("");
   const [state, setState] = useState(0); // another number reads anew
@@ -50,7 +60,11 @@ function useAll(list: PcView[]) {
     if (!state) return;
     let left = false;
     void Promise.all(now.current.filter((p) => p.online).flatMap(({ id, name }) => [
-      { key: `${id} records`, read: async () => (await ask<{ records: Rec[] }>(at(id, "/api/logs/records"))).records },
+      { key: `${id} records`, read: async () => {
+        const { records, keep } = await ask<{ records: Rec[]; keep?: Keeping }>(at(id, "/api/logs/records"));
+        if (!left) setKeeps((before) => ({ ...before, [id]: keep }));
+        return records;
+      } },
       { key: `${id} drills`, read: () => drillsOf(id) },
     ].map(({ key, read }) => read().then((recs) => ({ key, recs, wrong: undefined }), (e: Error) => ({ key, recs: undefined, wrong: `${name}: ${e.message}` }))))).then((read) => {
       if (left) return;
@@ -60,7 +74,8 @@ function useAll(list: PcView[]) {
     });
     return () => { left = true; };
   }, [state]);
-  return { all, done, wrong };
+  const again = () => { last.current = Date.now(); setState((n) => n + 1); };
+  return { all, keeps, done, wrong, again };
 }
 
 // Which kinds are shown, as it was the last time in this browser. A kind that is new is shown.
@@ -71,7 +86,7 @@ function useKinds() {
 
 // What was done, the newest first, one line for each. However many there are: only the lines that are seen are drawn.
 export default function Logs({ list }: { list: PcView[]; label: string }) {
-  const { all, done, wrong } = useAll(list);
+  const { all, keeps, done, wrong, again } = useAll(list);
   const several = list.length > 1;
   const [off, setOff] = useKinds();
   const [pc, setPc] = useState("all");
@@ -80,19 +95,39 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const [bad, setBad] = useState(false);
   const [find, setFind] = useState("");
   const [open, setOpen] = useState<Row | null>(null);
+  const [clearing, setClearing] = useState(false), [keeping, setKeeping] = useState(false);
   const [top, setTop] = useState(0);
   const [high, setHigh] = useState(0);
   const frame = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null);
 
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
-  const rows = useMemo(() => [...names].filter(([id]) => place === "all" || id === place).flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...(all[`${id} drills`] ?? [])].map((rec): Row => {
-    const when = clock(rec.at), what = lineOf(rec);
-    return { rec, pc: name, at: when, what, text: [when, ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
-  })).sort((a, b) => Date.parse(b.rec.at) - Date.parse(a.rec.at)), [names, place, all]);
+  const rows = useMemo(() => [...names].filter(([id]) => place === "all" || id === place).flatMap(([id, name]) => [...(all[`${id} records`] ?? []), ...(all[`${id} drills`] ?? []).filter((rec) => {
+    // The drills are kept for their own page: what was taken away here is only left out.
+    const { before, done } = keeps[id] ?? {};
+    return !before || !done || !isGone(rec, Date.parse(before), Date.parse(done));
+  })].map((rec): Row => {
+    const day = dayKey(rec.at), what = lineOf(rec);
+    return { rec, pc: name, on: id, day, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
+  })).sort((a, b) => Date.parse(b.rec.at) - Date.parse(a.rec.at)), [names, place, all, keeps]);
   const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
   const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
-  const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!day || r.at.startsWith(day)) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
+  const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!day || r.day === day) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
+
+  const items: (Row | Head)[] = [];
+  for (const r of shown) {
+    const last = items.at(-1);
+    if (!last || !("day" in last) || last.day !== r.day) items.push({ head: r.day, rec: r.rec, many: 0, bad: 0 });
+    items.push(r);
+  }
+  let head: Head | undefined;
+  for (const one of items) if ("head" in one) head = one; else if (head) { head.many++; if (one.rec.end === "failed") head.bad++; }
+  const first = items[Math.min(top, items.length - 1)], key = first && ("head" in first ? first.head : first.day), now = items.find((one): one is Head => "head" in one && one.head === key);
+
+  // What can be taken away: only from the PCs that answer.
+  const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
+  const mine: Reach = { rows: rows.filter((r) => reach.some((p) => p.id === r.on)), pcs: reach, out, several };
+  const kept = [...new Set(reach.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
 
   // The rest of the window belongs to the lines.
   useLayoutEffect(() => {
@@ -108,7 +143,7 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   // Another choice is told from its newest one on.
   useLayoutEffect(() => { box.current!.scrollTop = 0; }, [off, place, card, day, bad, word]);
 
-  const from = Math.max(0, Math.min(top, shown.length) - MORE);
+  const from = Math.max(0, Math.min(top, items.length) - MORE);
   return (
     <section ref={frame} className={styles.logs} aria-label="기록" aria-busy={!done}>
       <div className={styles.band}>
@@ -123,20 +158,29 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         <label>날짜<input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
         <label className={styles.check}><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} />실패만 보기</label>
         <input type="search" aria-label="찾기" placeholder="찾기" value={find} onChange={(e) => setFind(e.target.value)} />
-        <b className={styles.count}>{done ? `${shown.length}개` : "\u00a0"}</b>
       </div>
       <div className={`${styles.band} ${styles.kinds}`} role="group" aria-label="주제">
         <label className={styles.check}><input type="checkbox" checked={!off.length} ref={(box) => { if (box) box.indeterminate = off.length > 0 && off.length < KINDS.length; }} onChange={() => setOff(off.length ? [] : KINDS.map(([id]) => id))} />모두</label>
         {KINDS.map(([id, name]) => <label key={id} className={styles.check}><input type="checkbox" checked={!off.includes(id)} onChange={(e) => setOff(e.target.checked ? off.filter((one) => one !== id) : [...off, id])} />{name}</label>)}
       </div>
+      <div className={`${styles.band} ${styles.room}`}>
+        <span>기록<b>{done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
+        <span>보관<b>{!done || !reach.length ? "\u00a0" : keepNow === null ? "PC마다 다름" : keepNow ? `최근 ${keepNow}년` : "삭제 안 함"}</b></span>
+        <div>
+          <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setKeeping(true)}><Sign of="settings" />보관 설정</button>
+          <button type="button" aria-haspopup="dialog" disabled={!done || !reach.length} onClick={() => setClearing(true)}><Sign of="remove" />기록 지우기</button>
+        </div>
+      </div>
       <div ref={box} className={styles.lines} tabIndex={0} onScroll={(e) => setTop(Math.floor(e.currentTarget.scrollTop / ROW))}>
-        <ol data-pcs={several || undefined} style={{ height: shown.length * ROW }}>
-          {shown.slice(from, top + Math.ceil(high / ROW) + MORE).map((r, i) => {
+        {now && <Day head={now} held />}
+        <ol data-pcs={several || undefined} style={{ height: items.length * ROW }}>
+          {items.slice(from, top + Math.ceil(high / ROW) + MORE).map((r, i) => {
+            if ("head" in r) return <li key={r.head} style={{ top: (from + i) * ROW }}><Day head={r} /></li>;
             const { rec } = r, sign = SIGNS[rec.kinds[0]];
             return (
               <li key={`${r.pc} ${rec.id}`} style={{ top: (from + i) * ROW }}>
                 <button type="button" aria-haspopup="dialog" onClick={() => setOpen(r)}>
-                  <time dateTime={rec.at}>{r.at}</time>
+                  <time dateTime={rec.at}>{hour(rec.at)}</time>
                   <span className={styles.kind}>{NAMES[rec.kinds[0]]}</span>
                   <em data-end={rec.end}>{rec.end ? END[rec.end] : ""}</em>
                   <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
@@ -153,10 +197,20 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         </ol>
       </div>
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
+      {keeping && <Keep of={mine} was={keepNow} again={again} onClose={() => setKeeping(false)} />}
+      {clearing && <Clear of={mine} again={again} onClose={() => setClearing(false)} />}
       {open && <Told row={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }
+
+// The band over the lines of one day. The one that is held stays at the top while they go by.
+const Day = ({ head: { head, rec, many, bad }, held }: { head: Head; held?: boolean }) => (
+  <div className={`${styles.day} ${held ? styles.held : ""}`} aria-hidden={held || undefined}>
+    <b>{dayOf(rec.at)}</b><span>{weekday(rec.at)}</span>{called(head) && <i>{called(head)}</i>}
+    <small>{`${many.toLocaleString(language)}개`}</small>{bad > 0 && <small data-bad>{`실패 ${bad.toLocaleString(language)}개`}</small>}
+  </div>
+);
 
 // All that is known of one of them.
 function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) {
@@ -166,6 +220,7 @@ function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) 
   const rows: [string, string | undefined][] = [
     ["주제", kinds.map((kind) => NAMES[kind]).join(", ")],
     ["PC", pc],
+    ["백업 카드", rec.card || rec.type ? rec.name : undefined],
     ["결과", end && END[end]],
     ...(began === null ? [["시각", clock(at)] as [string, string]] : [["시작 시각", clock(new Date(began).toISOString())], ["끝난 시각", ms ? clock(new Date(began + ms).toISOString()) : undefined]] as [string, string | undefined][]),
     ["걸린 시간", ms ? took(ms) : undefined],
@@ -183,6 +238,99 @@ function Told({ row: { rec, pc }, onClose }: { row: Row; onClose: () => void }) 
           <thead><tr><th>설정</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead>
           <tbody>{diff.map(([what, before, after]) => <tr key={what}><th>{what}</th>{before === null || after === null ? <td colSpan={2}>변경함. 값은 남기지 않음</td> : <><td>{before}</td><td>{after}</td></>}</tr>)}</tbody>
         </table>}
+      </div>
+    </Popup>
+  );
+}
+
+// ---- Taking records away
+
+const FIRST = 1000; // how many stay, before another number is entered
+type Reach = { rows: Row[]; pcs: PcView[]; out: PcView[]; several: boolean }; // out: those that do not answer now
+const many = (n: number) => `${n.toLocaleString(language)}개`;
+const wholeNumber = (text: string, most = Infinity) => { const n = Number(text); return Number.isInteger(n) && n > 0 && n <= most ? n : null; };
+
+// Asks each of these PCs. What went wrong is told by the PC it was on; those that did it are done.
+function useEach({ pcs, several }: Reach, again: () => void, onClose: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState("");
+  const go = async (method: string, url: string, body: unknown) => {
+    setBusy(true);
+    setWrong("");
+    const bad = (await Promise.all(pcs.map((p) => ask(at(p.id, url), method, body).then(() => "", (e: Error) => (several ? `${p.name}: ${e.message}` : e.message))))).filter(Boolean);
+    again();
+    setBusy(false);
+    if (bad.length) setWrong(bad.join(" · "));
+    else onClose();
+  };
+  return { busy, wrong, go };
+}
+
+const Whose = ({ of: { pcs, out, several } }: { of: Reach }) => several && (
+  <dl className={styles.whose}>
+    <div><dt>대상 PC</dt><dd>{pcs.map((p) => p.name).join(", ")}</dd></div>
+    {out.length > 0 && <div><dt>연결이 끊겨 제외</dt><dd>{out.map((p) => p.name).join(", ")}</dd></div>}
+  </dl>
+);
+
+// Once, and only when it is pressed. How many that are is said before.
+function Clear({ of, again, onClose }: { of: Reach; again: () => void; onClose: () => void }) {
+  const { rows } = of;
+  const [way, setWay] = useState<"year" | "last" | "all">("year");
+  const [count, setCount] = useState(String(FIRST));
+  const [now] = useState(Date.now);
+  const { busy, wrong, go } = useEach(of, again, onClose);
+  const n = wholeNumber(count), good = way !== "last" || n !== null;
+  // Those of the very same moment as the last one that stays do too.
+  const before = !good ? 0 : way === "all" ? now : way === "year" ? yearsAgo(1, now) : rows.length > n! ? Date.parse(rows[n! - 1].rec.at) : 0;
+  const gone = rows.filter((r) => isGone(r.rec, before, now));
+  const share = rows.length ? gone.length / rows.length : 0;
+  return (
+    <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
+      <div className={styles.clear}>
+        <Whose of={of} />
+        <div className={styles.ways} role="radiogroup" aria-label="기록 지우기">
+          <label><input type="radio" name="way" disabled={busy} checked={way === "year"} onChange={() => setWay("year")} /><b>최근 1년만 남기기</b><small>{`${dayOf(new Date(yearsAgo(1, now)).toISOString())}부터`}</small></label>
+          <label><input type="radio" name="way" disabled={busy} checked={way === "last"} onChange={() => setWay("last")} /><b>최근 몇 개만 남기기</b><span><input type="number" min={1} disabled={busy} aria-label="남길 개수" value={count} onFocus={() => setWay("last")} onChange={(e) => setCount(e.target.value)} />개 남김</span></label>
+          <label><input type="radio" name="way" disabled={busy} checked={way === "all"} onChange={() => setWay("all")} /><b>모두 지우기</b></label>
+        </div>
+        <div className={styles.share} aria-hidden="true"><i style={{ width: `${(1 - share) * 100}%` }} /></div>
+        <div className={styles.sums}>
+          <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
+          <div data-gone><small>지워질 기록</small><b>{many(gone.length)}</b><span>{gone.length ? `${dayOf(gone.at(-1)!.rec.at)} ~ ${dayOf(gone[0].rec.at)}` : "\u00a0"}</span></div>
+        </div>
+        <ul><li>백업 파일은 지우지 않음</li><li>백업과 복원 훈련 기록은 이 탭에서만 없앰. 다른 화면의 숫자는 그대로</li><li>골라 보기와 상관없이 대상의 모든 주제에 적용</li><li>되돌릴 수 없음. 지운 개수는 기록 한 줄로 남음</li></ul>
+        {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
+        <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={form.danger} disabled={busy || !gone.length} onClick={() => void go("POST", "/api/logs/clear", { before: new Date(before).toISOString() })}>{busy ? "지우는 중" : `${many(gone.length)} 지우기`}</button></div>
+      </div>
+    </Popup>
+  );
+}
+
+// For good, or for how many years from now on. was: null where the PCs do not have the same.
+function Keep({ of, was, again, onClose }: { of: Reach; was: number | null; again: () => void; onClose: () => void }) {
+  const { rows } = of;
+  const [some, setSome] = useState(was === null ? null : was > 0);
+  const [years, setYears] = useState(String(was || 3));
+  const [now] = useState(Date.now);
+  const { busy, wrong, go } = useEach(of, again, onClose);
+  const n = some === false ? 0 : some ? wholeNumber(years, YEARS) : null;
+  const gone = n ? rows.filter((r) => isGone(r.rec, yearsAgo(n, now), now)) : [];
+  return (
+    <Popup title="기록 보관 설정" sign="settings" kept onClose={onClose}>
+      <div className={styles.clear}>
+        <Whose of={of} />
+        <div className={styles.ways} role="radiogroup" aria-label="기록 보관 설정">
+          <label><input type="radio" name="keep" disabled={busy} checked={some === false} onChange={() => setSome(false)} /><b>삭제 안 함</b><small>처음 값</small></label>
+          <label><input type="radio" name="keep" disabled={busy} checked={some === true} onChange={() => setSome(true)} /><b>최근 몇 년만 보관</b><span><input type="number" min={1} max={YEARS} disabled={busy} aria-label="보관할 햇수" value={years} onFocus={() => setSome(true)} onChange={(e) => setYears(e.target.value)} />년</span></label>
+        </div>
+        <div className={styles.sums}>
+          <div><small>남는 기록</small><b>{many(rows.length - gone.length)}</b></div>
+          <div data-gone={gone.length > 0 || undefined} data-side><small>저장하면 바로 지워질 기록</small><b>{many(gone.length)}</b></div>
+        </div>
+        <ul><li>{`햇수는 1에서 ${YEARS} 사이. 그보다 오래된 기록은 하루 한 번 자동 정리`}</li><li>백업 파일은 지우지 않음</li><li>백업과 복원 훈련 기록은 이 탭에서만 없앰. 다른 화면의 숫자는 그대로</li><li>지운 기록은 되돌릴 수 없음</li></ul>
+        {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
+        <div className={styles.act}><button type="button" disabled={busy} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} disabled={busy || n === null} onClick={() => void go("PUT", "/api/logs/keep", { years: n })}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
       </div>
     </Popup>
   );

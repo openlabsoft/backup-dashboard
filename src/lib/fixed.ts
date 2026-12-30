@@ -11,7 +11,7 @@ export const FIXED = {
   notifyAgain: [10 * S, M, 5 * M], pcGone: 5 * M, cutSoon: 2 * D,
   spare: 0.2, little: 0.05, disk: 30 * S, cloud: 5 * M, original: 6 * H,
   members: 50, keys: 20, password: 8, tries: 5, rest: M, stay: 30 * D,
-  trash: 500, activity: 365 * D, logDays: 30 * D, logFile: 10 * 1024 ** 2, logs: 200 * 1024 ** 2, records: 5 * S, // the log in data/logs: how long, how big one file and all of them; how often the page "기록" is read anew at most
+  trash: 500, logDays: 30 * D, logFile: 10 * 1024 ** 2, logs: 200 * 1024 ** 2, records: 5 * S, // the log in data/logs: how long, how big one file and all of them; how often the page "기록" is read anew at most
   repoDeep: 6, svnDeep: 5,
   going: 10, done: 50, lines: 200, recent: 30 * D, // icons in the lines of those that run and of those that are done, and lines of the backup history before more are asked for; how long a backup counts as recent
 };

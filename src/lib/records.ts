@@ -9,7 +9,16 @@ export type Diff = [what: string, before: string | null, after: string | null]; 
 export type More = { kind?: Kind; diff?: Diff[]; facts?: [string, string][]; size?: number; ms?: number };
 export type Kept = Act & More;
 export type End = "ok" | "failed" | "off" | "skipped" | "stopped"; // the last two: only a restore drill
-export type Rec = More & { id: string; kinds: Kind[]; at: string; end?: End; name: string; type?: JobType; text: string; by?: string; step?: string };
+export type Rec = More & { id: string; kinds: Kind[]; at: string; end?: End; name: string; type?: JobType; text: string; by?: string; step?: string; card?: boolean }; // card: it is about a backup card, whose name it has
+
+// ---- How long they are kept
+
+// years: only so many are kept, 0 for good. before: what is older was taken away by a person, or by the years; done: when that was, for what was still under way then.
+export type Keeping = { years: number; before?: string; done?: string };
+export const YEARS = 100; // the most that can be entered
+export const yearsAgo = (years: number, now = Date.now()) => { const d = new Date(now); d.setFullYear(d.getFullYear() - years); return d.getTime(); };
+// A backup and a drill are told with when they began: one that was not over yet stays.
+export const isGone = ({ at, ms = 0, kinds }: Pick<Rec, "at" | "ms" | "kinds">, before: number, done: number) => Date.parse(at) < before && (!["backup", "drill"].includes(kinds[0]) || Date.parse(at) + ms <= done);
 
 // ---- Which kind an act is
 
@@ -34,8 +43,8 @@ export function kindsOf(act: Kept): Kind[] {
 
 // A restore drill has a log of its own, see drill-log.ts. Its steps are told on the page of the drills.
 export function drillRec({ id, name, type, result, at, durationMs, message, by, where, dir, file, packed, files, size }: DrillRecord, bytes: (n: number) => string): Rec {
-  const facts: [string, string | undefined][] = [["저장 위치", where], ["백업 파일", file], ["백업 파일 용량", packed === undefined ? undefined : bytes(packed)], ["훈련 폴더", dir], ["푼 파일", files === undefined ? undefined : `${files}개`]];
-  return { id: `drill ${id}`, kinds: ["drill"], at, end: result, name, type, text: message, ms: durationMs || undefined, size, by: by ?? "", facts: facts.flatMap(([what, value]): [string, string][] => (value ? [[what, value]] : [])) };
+  const facts: [string, string | undefined][] = [["저장 위치", where], ["백업 파일", file], ["백업 파일 용량", packed === undefined ? undefined : bytes(packed)], ["훈련 폴더", dir], ["푼 파일", files === undefined ? undefined : `${files.toLocaleString("ko")}개`]];
+  return { id: `drill ${id}`, kinds: ["drill"], at, end: result, name, card: true, type, text: message, ms: durationMs || undefined, size, by: by ?? "", facts: facts.flatMap(([what, value]): [string, string][] => (value ? [[what, value]] : [])) };
 }
 
 // "…을 켜짐." says both what it was and what it is.
@@ -61,7 +70,7 @@ const FIELDS: [keyof Job, string][] = [
   ["time", "백업 시작 시각"], ["days", "백업 주기 (일)"], ["retryMinutes", "다시 할 간격 (분)"], ["keep", "백업 파일 최대 보관 개수"],
 ];
 type Known = Map<string, { job: string; what: string; value: string; secret?: boolean }>;
-type Settings = { dev?: boolean; jobs: Job[]; notify?: NotifySettings; limits?: object; stores?: { id: string; name: string; dest: string }[]; login?: { open: boolean; members?: { id: string; name: string; hash: string; level: string; waits?: boolean }[] } };
+type Settings = { records?: { years?: number }; dev?: boolean; jobs: Job[]; notify?: NotifySettings; limits?: object; stores?: { id: string; name: string; dest: string }[]; login?: { open: boolean; members?: { id: string; name: string; hash: string; level: string; waits?: boolean }[] } };
 const LIMITS: Record<string, string> = { keep: "백업 파일 최대 보관 개수 제한", skip: "제외할 폴더 개수 제한", places: "저장 위치 개수 제한", hours: "백업 최대 시간", again: "새 버전 확인 재시도 횟수" };
 const WAYS: Record<string, string> = { kakao: "카카오톡", mail: "메일", telegram: "텔레그램", slack: "슬랙", discord: "디스코드", teams: "팀즈", webhook: "웹훅" };
 const LEVELS: Record<string, string> = { view: "보기만", edit: "설정까지", delete: "삭제까지", admin: "관리자" };
@@ -92,6 +101,7 @@ export function settingsOf(d: Settings): Known {
     });
   }
   put("", "dev", "개발 모드", YES(d.dev));
+  put("", "records", "기록 보관", d.records?.years ? `최근 ${d.records.years}년` : "삭제 안 함");
   for (const [key, value] of Object.entries(d.limits ?? {})) if (LIMITS[key]) put("", `limit ${key}`, LIMITS[key], value);
   (d.stores ?? []).forEach(({ id, name, dest }, i) => { put("", `store ${id} name`, `복사 저장소 ${i + 1} 이름`, name); put("", `store ${id}`, `복사 저장소 ${i + 1} 위치`, dest); });
   put("", "language", "알림 언어", d.notify?.language);
