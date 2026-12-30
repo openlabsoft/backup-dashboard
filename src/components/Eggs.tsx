@@ -59,13 +59,13 @@ function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEn
 
 // Said by the line of a place: the popup with all of them opens, at that place.
 const SHOW = "backup-eggs";
-const GROUP = [[-9.6, -1.4, -10], [9.6, -1.4, 10], [0, 2.2, 0]]; // where each egg of the picture lies, and how it leans; the last one is in front
+const GROUP = [[-9.6, -1.4, -10, 0.54], [9.6, -1.4, 10, 0.54], [0, 0.2, 0, 0.76]]; // x, y, tilt, scale. Draw the front egg last.
 function Nest({ job, id, last }: { job: JobView; id: string; last?: LogEntry }) {
   const text = `${titleOf(job, id)} 백업 파일 보기`, place = placesOf(job).find((p) => p.id === id), shape = last && place && formAt(job, last, place).shape;
   return (
     <button type="button" className={styles.nest} aria-haspopup="dialog" aria-label={text} title={text} onClick={() => window.dispatchEvent(new CustomEvent(SHOW, { detail: { job: job.id, id } }))}>
       <svg viewBox="-20 -13.5 40 27" width="37" height="25" aria-hidden="true">
-        {GROUP.map(([x, y, lean], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(0.68)`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><Shell of={shape && [shape]} /></g></g>)}
+        {GROUP.map(([x, y, lean, scale], i) => <g key={x} transform={`translate(${x} ${y}) rotate(${lean}) scale(${scale})`}><g className={styles.lies} style={{ "--i": i } as CSSProperties}><Shell of={shape && [shape]} /></g></g>)}
       </svg>
     </button>
   );
