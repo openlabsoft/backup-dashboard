@@ -124,12 +124,12 @@
 ## Tabs
 
 - **NEW:** on a tab with something new since it was last looked at. Gone once the tab is opened. Kept for each browser, and never for what you did yourself
-  - **Backups:** a backup added by somebody else or on another PC
+  - **Backup cards:** a backup added by somebody else or on another PC
   - **Restore drill:** a drill that just ended
   - **Daily report:** a new report of yesterday
 - **DISK FULL:** on the disks tab as long as any place is running out of space. Pointing at it shows which disk of which PC, and how much is left
 - **N** and **FULL** on a narrow screen
-- **Backups:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
+- **Backup cards:** the backup cards. **Fold cards**, beside **Show filter**, makes each one line, **Unfold cards** all of it again; it is remembered by the browser. **Show filter** (off at first; at the end of the line of the PCs, or of the tabs with one PC, both only as pictures when room is short) shows a line for them, and switched off it shows all again: search by name, kind and PC. Choice of all, failed, backing up, set up needed and automatic off, each with its number
 - **Backup files** shows and counts files and folders from the latest storage inventory for the selected PCs. It skips failed runs without files, empty cards, offline PCs and locations with scan errors. A failed restore drill is marked on the file.
 - In **Backup files**, turn on **Show filter** to search by file name, backup name or date. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
 - **Show summary** is on by default. Turn it off to hide the overall summary without changing the view or filters.
