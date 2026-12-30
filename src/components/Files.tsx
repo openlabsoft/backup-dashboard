@@ -1,4 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { titleOf } from "@/lib/places";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { cloudName } from "@/lib/steps";
 import type { FileKind, JobView, PcView } from "@/lib/types";
@@ -9,6 +10,8 @@ import { check } from "./check";
 import Copies from "./Copies";
 import { copy, paste } from "./copy";
 import DisksDrop from "./DisksDrop";
+import Bubble from "./Bubble";
+import { EggDetails } from "./Eggs";
 import { Broken, Marks, Shell, Tiny } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, OLD, type Shelf, type Spot, useFiles } from "./files-of";
@@ -55,7 +58,7 @@ function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; bi
   const text = [nameOf(egg.job), fails ? "실패" : egg.name, egg.at && long(egg.at)].filter(Boolean).join(" · ");
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
-      <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-pressed": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
+      <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
         <g className={big ? shell.egg : styles.body}>
           {fails ? <Broken /> : <><Shell kinds={egg.kinds} old={egg.old} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}</>}
         </g>
@@ -140,10 +143,35 @@ function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; liv
   );
 }
 
+// Use the exact files on this shelf, even when the log has gaps or the search hides newer backups.
+function TimelineDetails({ egg, count, onDeleted }: { egg: Egg; count: number; onDeleted: () => void }) {
+  const { job, fails } = egg;
+  if (fails) return (
+    <div className={shell.told}>
+      <header><b>실패한 백업</b></header>
+      {egg.at && <p>{time(egg.at)}</p>}
+      <dl><dt>실패 이유</dt><dd>{egg.why?.map((why) => <span key={why}>{why}</span>)}</dd><dt>실패 횟수</dt><dd>{`${fails}번`}</dd></dl>
+    </div>
+  );
+  const spots = egg.spots.map((s) => {
+    const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
+    return { id: s.id, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
+      web, dest: s.drive ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, s.file.name].filter(Boolean).join("/") : whole(s, job)) };
+  });
+  const sync = egg.kinds.includes("sync");
+  return (
+    <EggDetails job={job} i={egg.nth - 1} count={count} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+      name={sync ? "동기화" : egg.name} main={!sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined}
+      size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
+  );
+}
+
 // The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which are folded away.
-const Row = memo(function Row({ shelf: { job, problem }, eggs, line, pc, away, picked, open, onOpen, onPick, onShow }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; away: boolean; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg) => void; onShow: (job: JobView) => void }) {
+const Row = memo(function Row({ shelf: { job, problem, eggs: all }, eggs, line, pc, away, picked, open, onOpen, onPick, onShow, onGone }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; away: boolean; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onShow: (job: JobView) => void; onGone: () => void }) {
   const files = eggs.filter(isFile), more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
-  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} data-bad={!!egg.fails || undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
+  const frame = useRef<HTMLElement>(null);
+  const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
+  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} ref={egg === selected ? frame : undefined} data-bad={!!egg.fails || undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
   return (
     <li className={styles.shelf} data-away={away || undefined}>
       <div className={styles.first}>
@@ -152,6 +180,11 @@ const Row = memo(function Row({ shelf: { job, problem }, eggs, line, pc, away, p
         {more > 0 && <button type="button" className={styles.more} aria-expanded={open} aria-label={open ? "접기" : `${n(more)}개 더 보기`} onClick={() => onOpen(job.id)}><Steady of={[`+${n(more)}개`, "접기"]} now={open ? "접기" : `+${n(more)}개`} /></button>}
       </div>
       <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
+      {selected && <div className={shell.eggs} style={{ display: "contents" }}>
+        <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
+          <TimelineDetails egg={selected} count={all.filter(isFile).length} onDeleted={() => { onPick(null); onGone(); }} />
+        </Bubble>
+      </div>}
     </li>
   );
 });
@@ -205,7 +238,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const matches = rows.flatMap((row) => row.eggs), results = matches.filter(isFile);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
   const online = new Set(list.filter((p) => p.online).map((p) => p.id));
-  const pick = useCallback((one: Egg) => setPicked((id) => id === one.id ? "" : one.id), []);
+  const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
   const turn = useCallback((id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   const showing = useRef(onShow);
   useEffect(() => { showing.current = onShow; });
@@ -221,14 +254,14 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const timeline = (group: typeof rows) => (
     <Shelves>{(line) => group.map(({ shelf, eggs }) => (
       <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")}
-        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} />
+        picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={open.includes(shelf.job.id)} onOpen={turn} onPick={pick} onShow={show} onGone={again} />
     ))}</Shelves>
   );
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
     <section className={styles.files} aria-label={label} aria-busy={!loaded}>
       <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
-        {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}><Sign of={sign} />{title}</button>)}
+        {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setPicked(""); setView(id); }}><Sign of={sign} />{title}</button>)}
       </div>
       {filterPane(
         <div className={styles.tools}>

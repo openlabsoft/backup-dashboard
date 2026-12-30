@@ -15,7 +15,7 @@ const FAILS = 12; // of a backup that has no file at all
 
 export type Spot = { id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
 // One egg. `fails`: how often it failed on that day, one after the other; there is no file then.
-export type Egg = { id: string; job: JobView; nth: number; at?: string; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean; fails?: number; why?: string[] };
+export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean; fails?: number; why?: string[] };
 export type Shelf = { job: JobView; eggs: Egg[]; problem: string }; // eggs: the newest first, with those that failed at their place between them
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
 
@@ -112,7 +112,7 @@ function shelfOf(job: JobView, view: DisksView | undefined, kept: KeptView[], lo
     const from: Pick<Place, "id" | "drive">[] = spots.flatMap((s) => placeOf(s.id) ?? []);
     const at = alike ? job.lastSuccess ?? undefined : entry?.at ?? first.file.at, kinds: FileKind[] = alike ? ["sync"] : (from.length ? from : [{ id: "" }]).map((p) => kindAt(job, entry ?? { message: first.file.name }, p));
     return {
-      id: `${job.id} ${entry?.at ?? `${first.id} ${first.file.name}`}`, job, nth: 0, at, name: first.file.name, main: entry && fileOf(entry.message), size: entry?.size ?? first.file.bytes, kinds: [...new Set(kinds)], spots,
+      id: `${job.id} ${entry?.at ?? `${first.id} ${first.file.name}`}`, job, nth: 0, at, durationMs: entry?.durationMs, name: first.file.name, main: entry && fileOf(entry.message), size: entry?.size ?? first.file.bytes, kinds: [...new Set(kinds)], spots,
       drill: spots.map((s) => s.file.drill).find(Boolean), old: !!at && !alike && now - Date.parse(at) > OLD * DAY, fresh: false,
     };
   }).sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1));

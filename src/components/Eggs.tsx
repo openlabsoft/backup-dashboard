@@ -72,14 +72,77 @@ export function Kept({ job, id }: { job: JobView; id: string }) {
   return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} />}</>}</p>;
 }
 
+// The list and file timelines share the same details and permission checks.
+// Only a name verified by the backup log can be used for a download or deletion.
+type EggDetailsProps = {
+  job: JobView; i: number; count: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
+  spots: { id: string; title: string; word: string; web: string; dest: string; at: string }[];
+  name?: string; main?: string; size?: number; at?: string; durationMs?: number;
+  onDeleted: (name: string) => void;
+};
+export function EggDetails({ job, i, count, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+  const [said, setSaid] = useState("");
+  const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
+  const file = !!name?.endsWith(".zip");
+  const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
+  const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
+  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
+
+  const fetchIt = async (name: string) => {
+    setSaid("내려받기 준비 중");
+    try {
+      const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
+      location.assign(via(job.pc, `/api/jobs/download/${pass}`)); // the browser saves it, and this page stays
+      setSaid("내려받기 시작. 진행은 브라우저에 표시");
+    } catch (e) {
+      setSaid((e as Error).message);
+    }
+  };
+  const drop = async (name: string) => {
+    setSaid("");
+    setSure("goes");
+    try {
+      await ask(to(`/api/jobs/${job.id}/files`), "DELETE", { name });
+      onDeleted(name);
+    } catch (e) {
+      setSaid((e as Error).message);
+    }
+    setSure("");
+  };
+  return (
+    <div className={styles.told}>
+      <header><Mark drive={drive} size={18} /><b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
+      {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있음. 만든 날짜 기록은 없음</p>}
+      <dl>
+        {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd>{s.word}</dd></Fragment>)}
+        {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{name}</dd></>}
+        {size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(size)}</dd></>}
+        {durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(durationMs)}</dd></>}
+      </dl>
+      <footer className={styles.ask} hidden={!sure}>
+        <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
+        <p>{many ? "모든 저장 위치에서 삭제. 되돌릴 수 없음" : "되돌릴 수 없음"}</p>
+        <button type="button" disabled={sure === "goes"} onClick={() => setSure("")}>취소</button>
+        <button type="button" className={styles.danger} disabled={sure === "goes"} onClick={() => drop(main!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
+      </footer>
+      <footer hidden={!!sure}>
+        {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>
+          : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
+        {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
+        {main && may("admin") && <button type="button" onClick={() => fetchIt(main)}><Sign of="down" />내려받기</button>}
+        {main && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
+        {said && <span>{said}</span>}
+      </footer>
+    </div>
+  );
+}
+
 // The backups that are kept, as eggs, the newest first: one for each, wherever it was saved. Its marks say where; a press tells the rest.
 export default function Eggs({ job }: { job: JobView }) {
   const [picked, pick] = useState<{ i: number; at: string } | null>(null); // at: the place it is shown under in the popup; empty on the card
   const [all, setAll] = useState(false); // every one of them, in a popup
   const [asked, setAsked] = useState(""); // the place whose line it was opened from
   const [ticked, setTicked] = useState<string[]>([]); // to be copied, by their names
-  const [said, setSaid] = useState("");
-  const [sure, setSure] = useState<"" | "asks" | "goes">(""); // before a backup is deleted
   const [now] = useState(Date.now);
   const frame = useRef<HTMLDivElement>(null);
   const [log, setLog] = useLog(job, picked !== null || all);
@@ -111,70 +174,25 @@ export default function Eggs({ job }: { job: JobView }) {
   const having = (e?: LogEntry, at = "") => (many && !sync && (e || at) ? places.filter(({ id }) => (e ? calledAt(e, id) : id === at)) : places);
   const kindsOf = (e?: LogEntry, at = "") => (e ? (at ? places.filter(({ id }) => id === at) : having(e)).map((place) => kindAt(job, e, place)) : places.slice(0, 1).map((place) => kindAt(job, { message: "" }, place)));
   const isPicked = (i: number, at: string) => picked?.i === i && picked.at === at;
-  const press = (i: number, at: string) => { setSaid(""); setSure(""); pick(isPicked(i, at) ? null : { i, at }); };
+  const press = (i: number, at: string) => { pick(isPicked(i, at) ? null : { i, at }); };
   const wordOf = ({ dest, drive }: Place) => (drive ? cloudName(drive) : dest);
-  const open = async (at: string) => setSaid((await check({ value: at, use: at.endsWith(".zip") ? "file" : "save", open: true, job: job.id })).text);
-  const take = async (at: string) => setSaid((await copy(at)) ? (job.dest ? paste(job) : "주소 복사 완료") : "주소를 복사하지 못함");
-
-  const fetchIt = async (name: string) => {
-    setSaid("내려받기 준비 중");
-    try {
-      const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", { name });
-      location.assign(via(job.pc, `/api/jobs/download/${pass}`)); // the browser saves it, and this page stays
-      setSaid("내려받기 시작. 진행은 브라우저에 표시");
-    } catch (e) {
-      setSaid((e as Error).message);
-    }
-  };
-  const drop = async (name: string) => {
-    setSaid("");
-    setSure("goes");
-    try {
-      await ask(to(`/api/jobs/${job.id}/files`), "DELETE", { name });
-      setLog((all) => all.map((e) => (fileOf(e.message) === name ? { ...e, gone: true } : e)));
-      pick(null);
-    } catch (e) {
-      setSaid((e as Error).message);
-    }
-    setSure("");
-  };
-
   const tell = (i: number, at: string) => {
     const one = ones[i];
     const name = one && (sync ? "동기화" : fileOf(one.message));
-    const file = !!name?.endsWith(".zip");
     // The backup itself, where it lies.
     const spots = having(one, at).map((place) => {
       const called = one && !sync ? calledAt(one, place.id) : undefined, { dest, drive } = place;
       const web = drive?.folder.startsWith("https://") ? drive.folder : "";
       return { id: place.id, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
     });
-    const done = one && time(new Date(Date.parse(one.at) + one.durationMs).toISOString());
     return (
-      <div className={styles.told}>
-        <header><Mark drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive} size={18} /><b>{i === 0 ? "가장 최근 백업" : `${i + 1}번째로 최근 백업`}</b></header>
-        {done ? <p>{`백업 날짜: ${done}`}</p> : <p>저장되어 있음. 만든 날짜 기록은 없음</p>}
-        <dl>
-          {spots.map((s) => <Fragment key={s.id}><dt>{many ? s.title : "위치"}</dt><dd>{s.word}</dd></Fragment>)}
-          {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{name}</dd></>}
-          {one?.size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(one.size)}</dd></>}
-          {one && one.durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(one.durationMs)}</dd></>}
-        </dl>
-        <footer className={styles.ask} hidden={!sure}>
-          <b>{count === 1 ? "하나뿐인 백업 파일 완전히 삭제" : "이 백업 파일 완전히 삭제"}</b>
-          <p>{many ? "모든 저장 위치에서 삭제. 되돌릴 수 없음" : "되돌릴 수 없음"}</p>
-          <button type="button" disabled={sure === "goes"} onClick={() => setSure("")}>취소</button>
-          <button type="button" className={styles.danger} disabled={sure === "goes"} onClick={() => drop(name!)}><Steady of={["삭제", "삭제 중"]} now={sure === "goes" ? "삭제 중" : "삭제"} /></button>
-        </footer>
-        <footer hidden={!!sure}>
-          {spots.map(({ id, title, web, dest, at }) => (web ? <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>
-            : dest && opens(job) && may("edit") && <button key={id} type="button" onClick={() => open(at)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>))}
-          {!many && spots[0]?.at && may("edit") && <button type="button" onClick={() => take(spots[0].at)}><Sign of="copy" />주소 복사</button>}
-          {name && !sync && may("admin") && <button type="button" onClick={() => fetchIt(name)}><Sign of="down" />내려받기</button>}
-          {name && !sync && may("delete") && <button type="button" className={styles.drop} disabled={!!job.cancel || job.status === "queued"} onClick={() => { setSaid(""); setSure("asks"); }}><Sign of="remove" />백업 파일 삭제</button>}
-          {said && <span>{said}</span>}
-        </footer>
-      </div>
+      <EggDetails job={job} i={i} count={count} many={many} spots={spots}
+        drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive}
+        name={name} main={sync ? undefined : name} size={one?.size} at={one?.at} durationMs={one?.durationMs}
+        onDeleted={(removed) => {
+          setLog((all) => all.map((e) => (fileOf(e.message) === removed ? { ...e, gone: true } : e)));
+          pick(null);
+        }} />
     );
   };
 
