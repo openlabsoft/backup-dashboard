@@ -12,7 +12,7 @@ import { copy, paste } from "./copy";
 import DisksDrop from "./DisksDrop";
 import Bubble from "./Bubble";
 import { EggDetails } from "./Eggs";
-import { Broken, Marks, Shell, Tiny } from "./Egg";
+import { Marks, Shell, Tiny } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type Egg, OLD, type Shelf, type Spot, useFiles } from "./files-of";
 import styles from "./Files.module.css";
@@ -37,7 +37,6 @@ const PERIODS: [string, string, (days: number) => boolean][] = [["", "전체 기
 const n = (many: number) => many.toLocaleString(language);
 const DRILL = { ok: "성공", failed: "실패", skipped: "건너뜀" };
 
-const isFile = (egg: Egg) => !egg.fails;
 const sumOf = (eggs: Egg[]) => eggs.reduce((all, egg) => all + egg.spots.reduce((sum, s) => sum + (s.file.bytes ?? 0), 0), 0);
 const sizeOf = (egg: Egg) => egg.size ?? undefined;
 const whole = (s: Spot, job: JobView) => (s.drive ? [s.dir, s.file.name].filter(Boolean).join("/") : `${s.dir.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${s.file.name}`);
@@ -54,16 +53,16 @@ const allOf = ({ job, at, name, spots, kinds }: Egg, pc: string) => {
 };
 
 function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; big?: boolean; picked?: boolean; onPick?: () => void }) {
-  const { fails, drill, nth, fresh } = egg, size = sizeOf(egg);
-  const text = [nameOf(egg.job), fails ? "실패" : egg.name, egg.at && long(egg.at)].filter(Boolean).join(" · ");
+  const { drill, nth, fresh } = egg, size = sizeOf(egg);
+  const text = [nameOf(egg.job), egg.name, egg.at && long(egg.at)].filter(Boolean).join(" · ");
   return (
     <svg className={styles.egg} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, onClick: onPick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
         <g className={big ? shell.egg : styles.body}>
-          {fails ? <Broken /> : <><Shell kinds={egg.kinds} old={egg.old} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}</>}
+          <Shell kinds={egg.kinds} old={egg.old} /><Marks places={egg.spots} />{size !== undefined && <text className={shell.size} x="-1" y="10">{brief(size)}</text>}
         </g>
         {drill && drill !== "skipped" && <g className={styles.drill} data-r={drill}><circle cx="-12" cy="17" r="4.8" /><path d={drill === "ok" ? "M-14.2 17.2l1.6 1.6 2.9-3.3" : "M-13.8 15.2l3.6 3.6M-10.2 15.2l-3.6 3.6"} /></g>}
-        {(nth > 0 || fails! > 1) && <g data-bad={!!fails || undefined} className={styles.nth}><circle className={shell.dot} cx="14" cy="16" r={4 + String(nth || fails).length * 1.5} /><text className={shell.number} x="14" y="19">{nth || fails}</text></g>}
+        {nth > 0 && <g className={styles.nth}><circle className={shell.dot} cx="14" cy="16" r={4 + String(nth).length * 1.5} /><text className={shell.number} x="14" y="19">{nth}</text></g>}
         {fresh && !big && <g><rect className={styles.new} x="-15" y="-21" width="22" height="10" rx="5" /><text className={styles.newer} x="-4" y="-13.4">NEW</text></g>}
       </g>
     </svg>
@@ -75,11 +74,11 @@ function Who({ job }: { job: JobView }) {
 }
 
 // One detailed card per file in the file view.
-function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; names: string[]; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
+function Stage({ egg, live, pc, names, onDrill, onGone }: { egg: Egg; live?: JobView; pc?: string; names: string[]; onDrill: (job: JobView, at: string) => void; onGone: () => void }) {
   const [said, setSaid] = useState("");
   const [popup, setPopup] = useState<"" | "copy" | "drop">("");
   const [all, setAll] = useState(false); // every file of the card is to be copied
-  const { spots, fails, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), sync = egg.kinds[0] === "sync";
+  const { spots, main } = egg, job = live ?? egg.job, kept = spots.filter((s) => !s.copy), sync = egg.kinds[0] === "sync";
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && opens(job) && may("edit");
   const open = async (s: Spot) => {
@@ -108,32 +107,28 @@ function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; liv
     drill: !may("edit") ? lacks : sync ? "동기화 백업은 훈련 없음" : !main || !kept.length || !egg.at ? "백업 기록으로 확인할 수 없음" : "",
     drop: !may("delete") ? lacks : stays ?? (busy ? "백업 중에는 백업 파일 삭제 불가" : ""),
   };
-  const facts: [string, React.ReactNode, string?][] = fails
-    ? [["백업 날짜", egg.at && time(egg.at)], ["실패 이유", <em key="why">{egg.why!.map((text) => <span key={text}>{text}</span>)}</em>], ["실패 횟수", `${n(fails)}번`]]
-    : [
-      ["파일 이름", egg.name, egg.name],
-      ["백업 날짜", egg.at && time(egg.at)],
-      ["용량", egg.size === null || egg.size === undefined ? "" : bytes(egg.size)],
-      ["파일 종류", egg.kinds.map((k) => <span key={k}><Tiny kind={k} />{KIND[k]}</span>)],
-      ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} · ${web(s) || canOpen(s) ? "열기" : "주소 복사"}`} onClick={() => void open(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
-      ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
-    ];
+  const facts: [string, React.ReactNode, string?][] = [
+    ["파일 이름", egg.name, egg.name],
+    ["백업 날짜", egg.at && time(egg.at)],
+    ["용량", egg.size === null || egg.size === undefined ? "" : bytes(egg.size)],
+    ["파일 종류", egg.kinds.map((k) => <span key={k}><Tiny kind={k} />{KIND[k]}</span>)],
+    ["저장 위치", spots.map((s) => <button key={s.id} type="button" title={`${whole(s, job)} · ${web(s) || canOpen(s) ? "열기" : "주소 복사"}`} onClick={() => void open(s)}><Mark drive={s.drive} size={14} /><span>{s.name}</span>{s.copy && <small>복사본</small>}</button>)],
+    ["복원 훈련", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
+  ];
   return (
     <section className={styles.stage} data-kind={job.type} aria-label={[pc, nameOf(job), egg.name].filter(Boolean).join(" · ")}>
       <div className={styles.hero}><OneEgg key={egg.id} egg={egg} wide={150} big /></div>
       <div className={styles.about}>
-        <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{fails ? "실패한 백업" : egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
-        <dl data-few={!!fails || undefined}>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
+        <header><Who job={job} />{pc && <small>{pc}</small>}<strong>{egg.nth === 1 ? "가장 최근 백업" : `${egg.nth}번째로 최근 백업`}</strong></header>
+        <dl>{facts.map(([name, value, title]) => <div key={name}><dt>{name}</dt><dd title={title}>{value || NONE}</dd></div>)}</dl>
       </div>
       <div className={styles.acts}>
-        {fails ? <button type="button" className={base.primary} onClick={() => onLog(job)}><Sign of="log" />백업 기록 보기</button> : <>
-          <button type="button" className={base.primary} disabled={!!not.open} title={not.open} onClick={() => first && void open(first)}><Sign of="folder" />저장된 곳 열기</button>
-          <button type="button" disabled={!!not.fetch} title={not.fetch} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
-          <button type="button" disabled={!!not.copy} title={not.copy} onClick={() => { setAll(false); setPopup("copy"); }}><Sign of="copy" />파일 복사</button>
-          <button type="button" disabled={!!not.drill} title={not.drill} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
-          <button type="button" className={styles.drop} disabled={!!not.drop} title={not.drop} onClick={() => setPopup("drop")}><Sign of="remove" />삭제</button>
-        </>}
-        <p role="status">{said || (fails ? NONE : not.drop) || NONE}</p>
+        <button type="button" className={base.primary} disabled={!!not.open} title={not.open} onClick={() => first && void open(first)}><Sign of="folder" />저장된 곳 열기</button>
+        <button type="button" disabled={!!not.fetch} title={not.fetch} onClick={() => void fetchIt()}><Sign of="down" />내려받기</button>
+        <button type="button" disabled={!!not.copy} title={not.copy} onClick={() => { setAll(false); setPopup("copy"); }}><Sign of="copy" />파일 복사</button>
+        <button type="button" disabled={!!not.drill} title={not.drill} onClick={() => onDrill(job, egg.at!)}><Sign of="restore" />복원 훈련</button>
+        <button type="button" className={styles.drop} disabled={!!not.drop} title={not.drop} onClick={() => setPopup("drop")}><Sign of="remove" />삭제</button>
+        <p role="status">{said || not.drop || NONE}</p>
       </div>
       {popup === "copy" && main && <Popup kept title={`${nameOf(job)} 백업 파일 복사`} sign="copy" onClose={() => setPopup("")}><p className={styles.what}><Tiny kind={egg.kinds[0]} />{all ? `백업 파일 ${n(names.length)}개` : egg.name}</p><Copies job={job} names={all ? names : [main]} all={all} onAll={setAll} /></Popup>}
       {popup === "drop" && free[0] && <DisksDrop file={(free.find((s) => !s.copy) ?? free[0]).file} at={spots.length > 1 ? spots.map((s) => ({ file: s.file, name: s.copy ? `${s.name} (복사본)` : s.name })) : undefined} spot={spots[0].spot} type={job.type} card={[nameOf(job), pc].filter(Boolean).join(" · ")} on={job.pc ?? ""} onDone={onGone} onClose={() => setPopup("")} />}
@@ -143,14 +138,7 @@ function Stage({ egg, live, pc, names, onLog, onDrill, onGone }: { egg: Egg; liv
 
 // Use the exact files on this shelf, even when the log has gaps or the search hides newer backups.
 function TimelineDetails({ egg, count, onDeleted }: { egg: Egg; count: number; onDeleted: () => void }) {
-  const { job, fails } = egg;
-  if (fails) return (
-    <div className={shell.told}>
-      <header><b>실패한 백업</b></header>
-      {egg.at && <p>{time(egg.at)}</p>}
-      <dl><dt>실패 이유</dt><dd>{egg.why?.map((why) => <span key={why}>{why}</span>)}</dd><dt>실패 횟수</dt><dd>{`${fails}번`}</dd></dl>
-    </div>
-  );
+  const { job } = egg;
   const spots = egg.spots.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
     return { id: s.id, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
@@ -165,22 +153,22 @@ function TimelineDetails({ egg, count, onDeleted }: { egg: Egg; count: number; o
 }
 
 // The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which can be folded away.
-const Row = memo(function Row({ shelf: { job, problem, eggs: all }, eggs, line, pc, away, picked, open, onOpen, onPick, onGone }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; away: boolean; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void }) {
-  const files = eggs.filter(isFile), more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
+const Row = memo(function Row({ shelf: { job, eggs: all }, eggs, line, pc, picked, open, onOpen, onPick, onGone }: { shelf: Shelf; eggs: Egg[]; line: number; pc?: string; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void }) {
+  const more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
   const frame = useRef<HTMLElement>(null);
   const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
-  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} ref={egg === selected ? frame : undefined} data-bad={!!egg.fails || undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
+  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
   return (
-    <li className={styles.shelf} data-away={away || undefined}>
+    <li className={styles.shelf}>
       <div className={styles.first}>
-        <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(files.length)}개`}</b><span>{files.length ? bytes(sumOf(files)) : NONE}</span></p>{problem && <p className={styles.problem} title={problem}>{problem}</p>}</div>
+        <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(eggs.length)}개`}</b><span>{bytes(sumOf(eggs))}</span></p></div>
         {board(eggs.slice(0, line))}
         {more > 0 && <button type="button" className={styles.more} aria-expanded={open} aria-label={open ? "접기" : `${n(more)}개 더 보기`} onClick={() => onOpen(job.id)}><Steady of={[`+${n(more)}개`, "접기"]} now={open ? "접기" : `+${n(more)}개`} /></button>}
       </div>
       <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
       {selected && <div className={shell.eggs} style={{ display: "contents" }}>
         <Bubble key={selected.id} frame={frame} onClose={() => onPick(null)}>
-          <TimelineDetails egg={selected} count={all.filter(isFile).length} onDeleted={() => { onPick(null); onGone(); }} />
+          <TimelineDetails egg={selected} count={all.length} onDeleted={() => { onPick(null); onGone(); }} />
         </Bubble>
       </div>}
     </li>
@@ -201,7 +189,7 @@ function Shelves({ children }: { children: (line: number) => React.ReactNode }) 
 }
 
 // Every backup file as an egg: a shelf for each backup card.
-export default function Files({ summary, filtering, filterPane, list, jobs, pcOf, onLog, onDrill, label }: { summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onLog: (job: JobView) => void; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
@@ -232,10 +220,9 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
     return shelves.map((shelf) => ({ shelf, eggs: looks ? shelf.eggs.filter(isIt) : shelf.eggs })).filter(({ eggs }) => !looks || eggs.length);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the names of the PCs come with their shelves
   }, [shelves, wanted, place, within, looks, now]);
-  const files = shelves.flatMap((shelf) => shelf.eggs.filter(isFile));
-  const matches = rows.flatMap((row) => row.eggs), results = matches.filter(isFile);
+  const files = shelves.flatMap((shelf) => shelf.eggs);
+  const results = rows.flatMap((row) => row.eggs);
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
-  const online = new Set(list.filter((p) => p.online).map((p) => p.id));
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
   // Copying all files still uses the entire backup card, regardless of the active filters.
@@ -243,12 +230,12 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
   const detail = (one: Egg) => (
     <Stage key={one.id} egg={one} live={live.get(one.job.id)} pc={pcOf?.(one.job)} names={names.get(one.job.id) ?? []}
-      onLog={onLog} onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
+      onDrill={onDrill} onGone={() => { setPicked((id) => id === one.id ? "" : id); again(); }} />
   );
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   const timeline = (group: typeof rows) => (
     <Shelves>{(line) => group.map(({ shelf, eggs }) => (
-      <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)} away={!online.has(shelf.job.pc ?? "")}
+      <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)}
         picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(shelf.job.id)} onOpen={turn} onPick={pick} onGone={again} />
     ))}</Shelves>
   );
@@ -280,7 +267,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
         </section>
       </Fold>
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
-      {loaded && !(view === "files" ? results : matches).length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
+      {loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
       {view === "files" ? (
         <div className={styles.stack}>{results.toSorted((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).map(detail)}</div>
       ) : byPc ? list.map((pc) => {

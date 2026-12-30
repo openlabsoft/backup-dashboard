@@ -8,8 +8,7 @@
 @keyframes wobble { 0%, 60%, 100% { transform: rotate(0); } 12%, 36% { transform: rotate(-9deg); } 24%, 48% { transform: rotate(9deg); } }
 @media (prefers-reduced-motion: reduce) { .egg g { animation: none !important; } }
 .drill circle { fill: var(--ok); stroke: var(--solid); stroke-width: 1.3; }
-.drill[data-r="failed"] circle, .nth[data-bad] circle { fill: var(--failed); }
-.nth[data-bad] text { fill: var(--solid); }
+.drill[data-r="failed"] circle { fill: var(--failed); }
 .drill path { fill: none; stroke: var(--solid); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .new { fill: #e5484d; }
 .newer { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }
@@ -61,11 +60,8 @@
 .about dd { display: flex; gap: 12px; min-width: 0; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .about dd > span { display: inline-flex; flex: none; align-items: center; gap: 5px; }
 .about dd em { font-style: normal; }
-.about dl:not([data-few]) [data-r="ok"] { color: var(--ok); }
-.about [data-r="failed"], .about [data-few] em { color: var(--failed); }
-.about [data-few] dd { white-space: normal; }
-.about [data-few] em { display: -webkit-box; overflow: hidden; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
-.about [data-few] em span + span::before { content: " · "; }
+.about dl [data-r="ok"] { color: var(--ok); }
+.about [data-r="failed"] { color: var(--failed); }
 .files.files .about dd button { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0; background: none; box-shadow: none; color: var(--ink); font-size: inherit; font-weight: 650; }
 .files .about dd button span { overflow: hidden; text-overflow: ellipsis; }
 .files .about dd button:hover span { text-decoration: underline; text-underline-offset: 3px; }
@@ -86,21 +82,17 @@
 
 /* A shelf for each card: its name, twelve eggs at most, and the button for the rest. */
 .shelves { --name: 204px; padding: 4px 18px 14px; list-style: none; }
-.shelves:empty { min-height: 90px; }
 .shelf { padding-top: 14px; }
 .files > .shelves > .shelf + .shelf { margin-top: 8px; border-top: 1px solid var(--line); }
-.shelf[data-away] { opacity: 0.55; }
 .first { display: grid; grid-template-columns: calc(var(--name) - 12px) minmax(0, 1fr) 62px; align-items: start; gap: 12px; }
 .name { min-width: 0; padding-top: 6px; }
 .name p { display: flex; gap: 8px; min-width: 0; padding-inline-start: 39px; color: var(--soft); font-size: 0.79rem; white-space: nowrap; }
 .name p b { color: var(--accent-strong); }
 .name p span:first-child:not(:last-child) { overflow: hidden; text-overflow: ellipsis; }
-.name .problem { display: block; overflow: hidden; color: var(--failed); font-weight: 600; text-overflow: ellipsis; }
 .board { position: relative; display: grid; grid-template-columns: repeat(auto-fill, 50px); min-height: 72px; padding: 0 4px; }
 .board::after { content: ""; position: absolute; inset: 47px 0 auto; height: 8px; border-radius: 2px; background: linear-gradient(light-dark(#d8b27c, #7a5b33) 3px, light-dark(#b88b50, #59411f) 3px); }
 .board figure { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; margin: 0; }
 .board figcaption { color: var(--soft); font-size: 0.72rem; line-height: 1.3; white-space: nowrap; }
-.board [data-bad] figcaption { color: var(--failed); font-weight: 600; }
 .files .more { justify-self: stretch; margin-top: 8px; padding: 7px 2px; font-size: 0.78rem; text-align: center; }
 .rest { display: grid; gap: 12px; padding-top: 12px; padding-inline: var(--name) 74px; }
 

@@ -7,16 +7,14 @@ import type { Drive, FileKind, JobView, LogEntry, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import { at } from "./me";
 
-// The backup files of every card, put together from what is really there (see lib/disks.ts) and from the log, which knows how each was made and what failed.
+// The backup files of every card, put together from what is really there (see lib/disks.ts) with the log used only to describe files found in storage.
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const DAY = 24 * 60 * 60 * 1000;
 export const OLD = 30; // days, then an egg is pale
-const FAILS = 12; // of a backup that has no file at all
 
 export type Spot = { id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
-// One egg. `fails`: how often it failed on that day, one after the other; there is no file then.
-export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean; fails?: number; why?: string[] };
-export type Shelf = { job: JobView; eggs: Egg[]; problem: string }; // eggs: the newest first, with those that failed at their place between them
+export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; kinds: FileKind[]; spots: Spot[]; drill?: KeptView["drill"]; old: boolean; fresh: boolean };
+export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
 type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
 
 const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${job.status === "running"}`;
@@ -41,8 +39,10 @@ export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; l
           const [view] = await Promise.all([ask<DisksView>(at(id, "/api/disks")), ...mine.map(async (job) => {
             const mark = `${markOf(job)} ${turn}`;
             if (read.current.get(job.id) === mark) return;
-            const { log } = await ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`);
-            logs[job.id] = log ?? [];
+            // A missing log must not hide the files found on disk. Retry on the next poll.
+            const history = await ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).catch(() => null);
+            logs[job.id] = history?.log ?? job.log;
+            if (!history) return;
             marks.set(job.id, mark);
           })]);
           soon ||= !!view.kept?.some((k) => k.bytes === null);
@@ -51,7 +51,6 @@ export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; l
           setKnown((all) => ({ views: { ...all.views, [id]: view }, logs: { ...all.logs, ...logs }, problems: { ...all.problems, [id]: view.kept ? "" : "이 PC의 대시보드 버전이 낮아 백업 파일을 볼 수 없음" } }));
         } catch (e) {
           if (left) return;
-          got();
           setKnown((all) => ({ ...all, logs: { ...all.logs, ...logs }, problems: { ...all.problems, [id]: (e as Error).message } }));
         }
       }));
@@ -62,32 +61,50 @@ export function useFiles(list: PcView[], jobs: JobView[]): { shelves: Shelf[]; l
     void look();
     return () => { left = true; clearTimeout(timer); };
   }, [key, turn]);
-  const shelves = useMemo(() => {
-    const byJob = new Map(Object.values(known.views).flatMap((view) => [...Map.groupBy(view.kept ?? [], (k) => k.job)].map(([id, kept]) => [id, { view, kept }] as const)));
-    return jobs.filter((job) => !job.draft).map((job) => {
-      const view = known.views[job.pc ?? ""];
-      return shelfAgain(job, view, byJob.get(job.id)?.kept ?? [], known.logs[job.id] ?? job.log);
-    });
-  }, [known, jobs]);
-  return { shelves, loaded: asked, problems: list.flatMap((p) => (p.online && known.problems[p.id] ? [`${list.length > 1 ? `${p.name}: ` : ""}${known.problems[p.id]}`] : [])), again: useCallback(() => setTurn((n) => n + 1), []) };
+  const { shelves, problems } = useMemo(() => {
+    const shelves: Shelf[] = [], problems = new Set<string>();
+    const available = new Map<string, Map<string, KeptView[]>>();
+    for (const pc of list) {
+      const issue = pc.online ? known.problems[pc.id] : "연결 끊김";
+      if (issue) {
+        problems.add(list.length > 1 ? `${pc.name}: ${issue}` : issue);
+        continue;
+      }
+      const view = known.views[pc.id];
+      if (!view?.kept) continue;
+      // Failed scans may include a previous inventory. Ignore only those locations.
+      const failed = new Map(view.cards.map((card) => [card.id, card.places.filter((place) => place.problem)]));
+      const kept = view.kept.filter((file) => !failed.get(file.job)?.some((place) => place.id === file.place));
+      available.set(pc.id, Map.groupBy(kept, (file) => file.job));
+      for (const card of view.cards) {
+        if (!card.trashed) for (const place of failed.get(card.id) ?? []) problems.add(`${card.name}: ${place.problem}`);
+      }
+    }
+    for (const job of jobs) {
+      const pc = job.pc ?? "", kept = available.get(pc)?.get(job.id);
+      if (!job.draft && kept?.length) shelves.push(shelfAgain(job, known.views[pc], kept, known.logs[job.id] ?? job.log));
+    }
+    return { shelves, problems: [...problems] };
+  }, [known, jobs, list]);
+  return { shelves, loaded: asked, problems, again: useCallback(() => setTurn((n) => n + 1), []) };
 }
 
 // While a backup runs the cards are told anew all the time. A shelf stays the very same as long as nothing of it is different, so it is not drawn again either.
 const drawn = new WeakMap<LogEntry[], { view?: DisksView; key: string; shelf: Shelf }>();
-function shelfAgain(job: JobView, view: DisksView | undefined, kept: KeptView[], log: LogEntry[]): Shelf {
-  const key = JSON.stringify([job.pc, job.name, job.type, job.method, job.called, job.lastSuccess, placesOf(job).map((p) => [p.id, p.dest, p.drive?.folder, p.drive?.split, p.drive?.splitGb])]), last = drawn.get(log);
+function shelfAgain(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[]): Shelf {
+  const key = JSON.stringify([job.id, job.pc, job.name, job.type, job.method, job.called, job.lastSuccess, placesOf(job).map((p) => [p.id, p.dest, p.drive?.folder, p.drive?.split, p.drive?.splitGb])]), last = drawn.get(log);
   if (last && last.view === view && last.key === key) return last.shelf;
   const shelf = shelfOf(job, view, kept, log);
   drawn.set(log, { view, key, shelf });
   return shelf;
 }
 
-function shelfOf(job: JobView, view: DisksView | undefined, kept: KeptView[], log: LogEntry[]): Shelf {
-  const now = Date.now(), card = view?.cards.find((c) => c.id === job.id), places = placesOf(job);
+function shelfOf(job: JobView, view: DisksView, kept: KeptView[], log: LogEntry[]): Shelf {
+  const now = Date.now(), card = view.cards.find((c) => c.id === job.id), places = placesOf(job);
   const placeOf = (id: string) => places.find((p) => p.id === id);
   const spotOf = (file: KeptView): Spot => {
     const place = placeOf(file.place), there = card?.places.find((p) => p.id === file.place), dir = there?.at ?? place?.dest ?? "";
-    return { id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, spot: view!.spots.find((s) => s.id === file.spot)! };
+    return { id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, spot: view.spots.find((s) => s.id === file.spot)! };
   };
   const order = (file: KeptView) => { const i = places.findIndex((p) => p.id === file.place); return i < 0 ? places.length : i; };
   // Which entry of the log made it: the first one that gave it that name. A later one can name it again when nothing had changed.
@@ -119,16 +136,5 @@ function shelfOf(job: JobView, view: DisksView | undefined, kept: KeptView[], lo
   eggs.forEach((egg, i) => { egg.nth = i + 1; });
   if (eggs[0]?.at) eggs[0].fresh = now - Date.parse(eggs[0].at) < DAY;
 
-  // Those that failed since the oldest file that is still there. It is tried again and again, so the ones of one day that follow each other are one egg.
-  const oldest = eggs.at(-1)?.at, bad: Egg[] = [];
-  let last: Egg | undefined;
-  for (const e of log) {
-    if (oldest && e.at < oldest) break;
-    if (e.ok) { last = undefined; continue; }
-    if (e.cancelled) continue;
-    if (last && new Date(last.at!).toDateString() === new Date(e.at).toDateString()) { last.fails!++; continue; }
-    if (!oldest && bad.length === FAILS) break;
-    bad.push(last = { id: `${job.id} failed ${e.at}`, job, nth: 0, at: e.at, name: "", kinds: [], spots: [], old: false, fresh: false, fails: 1, why: [e.step && `${e.step}에서 멈춤`, e.message].filter((text): text is string => !!text) });
-  }
-  return { job, eggs: [...eggs, ...bad].sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1)), problem: card?.places.map((p) => p.problem).find(Boolean) ?? "" };
+  return { job, eggs };
 }
