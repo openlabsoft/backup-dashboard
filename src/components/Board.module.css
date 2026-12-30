@@ -1,0 +1,90 @@
+/* What wants to be seen to, at the very top. */
+.todo { margin-bottom: 14px; overflow: hidden; border: 1.5px solid var(--failed); border-radius: 14px; background: var(--solid); }
+.todo[data-calm] { border-color: var(--line); }
+.todo header { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 7px 16px; background: color-mix(in srgb, var(--failed) 11%, var(--solid)); color: var(--failed); }
+.todo[data-calm] header { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); color: var(--ok); }
+.todo header svg { flex: none; width: 19px; height: 19px; }
+.todo h2 { font-size: 1.02rem; font-weight: 700; }
+.todo header b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.todo ul, .picked { margin: 0; padding: 0; list-style: none; }
+.todo ul { max-height: 440px; overflow-y: auto; } /* eight lines, more of them are scrolled to */
+.picked { margin-bottom: 20px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
+.todo li, .picked li { display: grid; grid-template-columns: 9.9em minmax(0, 12em) minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; min-height: 54px; padding: 7px 16px; font-size: 0.86rem; }
+.todo li { border-top: 1px solid var(--line); }
+.picked li + li { border-top: 1px solid var(--line); }
+.word { justify-self: start; max-width: 100%; padding: 2px 10px; overflow: hidden; border: 1.5px solid var(--failed); border-radius: 99px; color: var(--failed); font-size: 0.78rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.word[data-tone="bad"] { background: var(--failed); color: var(--solid); }
+.word[data-tone="ok"] { border-color: var(--ok); color: var(--ok); }
+.word[data-tone="runs"] { border-color: var(--running); color: var(--running); }
+.who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 9px; min-width: 0; line-height: 1.35; }
+.who svg { grid-row: span 2; width: 21px; height: 21px; color: var(--own, var(--accent-strong)); }
+.who b, .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who b:last-child { grid-row: span 2; }
+.who small { color: var(--soft); font-size: 0.78rem; }
+.why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.days { color: var(--failed); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.act { display: flex; justify-content: flex-end; gap: 7px; }
+.act > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 5px 11px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.act > button.again { min-width: 7.6em; background: var(--accent); color: var(--on-accent); }
+.act > button.again:hover:enabled { background: var(--accent-strong); }
+.act > button.again:disabled { opacity: 1; background: var(--tint); color: var(--running); }
+
+/* The sums. The one whose own are shown below has a thick edge: that takes no room. */
+.sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sum > button { display: grid; gap: 0; min-width: 0; padding: 10px 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--solid); color: var(--ink); text-align: start; }
+.sum > button:hover:enabled { background: color-mix(in srgb, var(--wash) 9%, var(--solid)); }
+.sum > button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sum span { overflow: hidden; color: var(--soft); font-size: 0.8rem; font-weight: 500; text-overflow: ellipsis; }
+.sum b { font-size: 1.65rem; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }
+
+/* Every PC. All of its lines are always there, so that no box changes its size. */
+.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 12px; margin-bottom: 20px; }
+.all > .pc { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 13px 15px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--solid); color: var(--ink); font-size: 0.82rem; font-weight: 500; line-height: 1.5; text-align: start; }
+.all > .pc:hover:enabled { border-color: var(--field); background: var(--solid); }
+.all > .pc[data-bad] { border-color: var(--failed); }
+.all > .pc[data-bad], .all > .pc[data-bad]:hover:enabled { background: color-mix(in srgb, var(--failed) 6%, var(--solid)); }
+.pc[data-away] > :not(.name) { opacity: 0.55; }
+.name { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--accent-strong); }
+.name b { flex: 1; min-width: 0; overflow: hidden; font-size: 0.98rem; text-overflow: ellipsis; }
+.name svg { flex: none; width: 17px; height: 17px; }
+.sums { display: flex; gap: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.trouble { overflow: hidden; color: var(--failed); font-weight: 600; text-overflow: ellipsis; }
+.now { display: grid; gap: 4px; }
+.now > span:first-child { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.now b { color: var(--running); font-variant-numeric: tabular-nums; }
+.pc em { min-width: 0; overflow: hidden; font-style: normal; font-weight: 600; text-overflow: ellipsis; }
+.pc small { flex: none; color: var(--soft); font-size: inherit; }
+.now[data-runs] small { margin-inline-start: auto; }
+.now .bar i { background: var(--running); }
+.now .bar[data-none] { visibility: hidden; }
+.bar { display: block; height: 7px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--soft) 24%, transparent); }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.bar[data-bad] i { background: var(--failed); }
+.bar[data-none] { opacity: 0.45; }
+.disks { display: grid; gap: 3px; padding: 7px 0; border-block: 1px solid var(--line); }
+.disk { display: grid; grid-template-columns: minmax(0, 6.2em) minmax(0, 1fr) 6.6em; align-items: center; gap: 9px; min-height: 1.5em; }
+.disk b { overflow: hidden; text-overflow: ellipsis; }
+.disk small { overflow: hidden; text-align: end; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.disk[data-bad] small { color: var(--failed); font-weight: 700; }
+.fact { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 22px; }
+.fact > small { min-width: 5em; }
+.fact b { flex: none; font-variant-numeric: tabular-nums; }
+.fact .old { padding: 0 9px; border: 1.5px solid var(--failed); border-radius: 99px; color: var(--failed); font-size: 0.74rem; font-weight: 700; }
+.week { display: flex; gap: 4px; }
+.week i { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 6px; font-size: 0.74rem; font-style: normal; font-weight: 800; line-height: 1; }
+.week i[data-how="ok"] { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 20%, var(--solid)); color: var(--ok); }
+.week i[data-how="bad"] { border-color: var(--failed); background: var(--failed); color: var(--solid); }
+
+/* The glass theme makes every button a pill, which these are too big for. The old game has only corners. */
+:root:not([data-theme="retro"]) .all > .pc { border-radius: 14px; }
+:root:not([data-theme="retro"]) .sum > button { border-radius: 12px; }
+
+@media (max-width: 860px) {
+  .todo li, .picked li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .who { grid-column: 2 / -1; }
+  .why { grid-column: 1 / -1; -webkit-line-clamp: 4; line-clamp: 4; }
+  .days { grid-column: 1 / 3; }
+  .act { grid-column: 1 / -1; }
+  .todo ul { max-height: none; }
+}
+@media (max-width: 560px) { .sum { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sum > button { padding: 8px 11px; } }
