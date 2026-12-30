@@ -64,19 +64,46 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
     assert.equal(await bar.evaluate((el) => el.matches(":last-child")), !first);
   };
 
+  // Observe the whole switch, including intermediate renders, before checking the final state.
+  const switchViews = async (name, views) => {
+    await expectBar(name);
+    await bar.evaluate((button) => {
+      const read = () => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return [button.ariaLabel, button.querySelector('[data-now="true"]').textContent, x, y, width, height];
+      };
+      const before = read(), changes = [];
+      const observer = new MutationObserver((records) => {
+        const after = read();
+        if (!button.isConnected || JSON.stringify(after) !== JSON.stringify(before) ||
+            records.some(({ target }) => button.contains(target))) changes.push(after);
+      });
+      observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-label", "data-now"], childList: true, characterData: true });
+      window.finishSwitch = () => { observer.disconnect(); return changes; };
+    });
+    for (const view of views) {
+      await click(view);
+      await expectBar(name);
+    }
+    assert.deepEqual(await page.evaluate(() => window.finishSwitch()), []);
+  };
+  const views = ["저장소별 보기", "파일별 보기", "PC별 보기", "백업 카드별 보기"];
+  const eggs = page.locator("figure[data-lies] figcaption").first();
   await page.goto(origin);
   await expectBar("카드 접기", true);
   await bar.click();
   await expectBar("카드 펼치기", true);
   await click("백업 파일");
   await check(arrow("Alpha"), true);
-  await expectBar("전체 접기");
+  await switchViews("전체 접기", views);
   await bar.click();
+  await switchViews("전체 펴기", views);
   await check(arrow("Alpha"), false);
   await click("저장소별 보기");
   await check(arrow("백업 저장소"), false);
   await click("파일별 보기");
-  await expectBar("자세히 보기");
+  await expectBar("전체 펴기");
+  await eggs.waitFor();
   await click("PC별 보기");
   await check(arrow("Home"), false);
   late = true;
@@ -89,7 +116,8 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await click("백업 카드별 보기");
   await check(arrow("Beta"), false);
   await arrow("Alpha").click();
-  await expectBar("전체 접기");
+  await switchViews("전체 펴기", views);
+  await check(arrow("Alpha"), true);
   await click("백업 목록");
   const card = (id) => page.locator("#" + id + " [data-arrow]").first();
   await check(card("alpha"), false);
@@ -108,20 +136,28 @@ test("bulk folding survives tab and view changes, reloads, overrides and late in
   await click("저장소별 보기");
   await check(arrow("Vault"), true);
   await check(arrow("New vault"), false);
-  await bar.click();
   await expectBar("전체 펴기");
   await bar.click();
+  await expectBar("전체 접기");
   await check(arrow("New vault"), true);
   await click("PC별 보기");
   await check(arrow("Remote"), true);
   await click("파일별 보기");
-  await expectBar("간략히 보기");
+  await expectBar("전체 접기");
   const detail = arrow("alpha0.zip");
   await check(detail, true);
   await detail.click();
   await page.reload();
   await click("파일별 보기");
   await check(detail, false);
+  await switchViews("전체 접기", ["백업 카드별 보기", "저장소별 보기", "파일별 보기"]);
+  await check(detail, false);
+  await bar.click();
+  await eggs.waitFor();
+  await expectBar("전체 펴기");
+  await bar.click();
+  await check(detail, true);
+  await expectBar("전체 접기");
   await bar.click();
   await click("백업 카드별 보기");
   await check(arrow("Alpha"), false);

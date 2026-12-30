@@ -337,17 +337,9 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   // Outside of the view by store the copies are there twice: on the shelf of their card and in their store below. They count once.
   const visible = view === "stores" ? registered.flatMap(({ group }) => group ?? []) : rows, below = view === "stores" ? [] : registered.filter(({ store }) => isCopy(store)).flatMap(({ group }) => group ?? []);
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
-  const pcBoxes = byPc ? list.filter((pc) => byPc.has(pc.id)).map((pc) => `files ${pc.id}`) : [];
-  const shownStores = view === "stores" ? registered : registered.filter(({ store }) => loaded && isCopy(store));
-  const storeGroups = [...new Set(shownStores.map(({ store }) => isCopy(store) ? "store group copies" : "store group backups"))];
-  // Count visible top-level controls only. A hidden child cannot change the button on its parent.
-  const boxes = [...pcBoxes, ...storeGroups];
-  if (view === "cards") for (const { id, eggs } of rows) if (eggs.length > regularLine) boxes.push(id);
-  const byFile = view === "files";
-  const anyOpen = byFile || !boxes.length ? defaultOpen : boxes.some(isOpen);
-  const brief = !anyOpen;
-  const action = byFile ? (brief ? "자세히 보기" : "간략히 보기") : (anyOpen ? "전체 접기" : "전체 펴기");
-  const toggle = () => { setPicked(""); setAll(!anyOpen); };
+  // All views use the bulk choice, even before the inventory arrives or when a row is an exception.
+  const action = defaultOpen ? "전체 접기" : "전체 펴기";
+  const toggle = () => { setPicked(""); setAll(!defaultOpen); };
   const fold = (id: string) => { setPicked(""); turn(id); };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
   const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
@@ -427,8 +419,9 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   return (
     <section ref={frame} className={styles.files} data-drags={drags || undefined} aria-label={label} aria-busy={!loaded}>
       {bar && createPortal(
-        <button type="button" aria-label={action} aria-pressed={brief} onClick={toggle}>
-          <Sign of={byFile ? (brief ? "report" : "egg") : (anyOpen ? "lines" : "cards")} />
+        <button type="button" aria-label={action} aria-pressed={!defaultOpen} onClick={toggle}>
+          <Sign of={defaultOpen ? "lines" : "cards"} />
+          {/* Retain the original width in every language without showing the former file labels. */}
           <span data-word="yes"><Steady of={["전체 접기", "전체 펴기", "간략히 보기", "자세히 보기"]} now={action} /></span>
         </button>, bar,
       )}
@@ -466,7 +459,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {storeGroup(false)}
         {storeGroup(true)}
       </div> : <>
-        {view === "files" ? !brief ? <div className={styles.stack}>{sorted.map(detail)}</div>
+        {view === "files" ? defaultOpen ? <div className={styles.stack}>{sorted.map(detail)}</div>
           : results.length > 0 && <Eggs key={`${wanted} ${place} ${within[0]}`} eggs={sorted} picked={picked} onPick={pick} onGone={again} onCarry={carry} />
           : byPc ? list.map((pc) => {
             const group = byPc.get(pc.id), id = `files ${pc.id}`, open = isOpen(id);
