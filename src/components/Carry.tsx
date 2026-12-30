@@ -45,18 +45,18 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     return pc.ships && list.find((item) => item.id === from)?.ships ? "" : "프로그램 버전업 필요";
   };
   const job = drawn ?? live ?? egg.job, all = useContext(Depots), home = job.pc ?? "", several = list.length > 1;
-  // Reopen only the file and action in this dialog, never a batch or another file of the card.
   const [resume] = useState(() => {
+    if (anchor) return drawn?.copying && !drawn.copying.ended ? { now: drawn.copying } : null;
     const same = (copying: Copying) => !copying.ended && (!way || way === copying.kind) && egg.spots.some((spot) => spot.file.name === copying.file);
     const ship = activeShip(job.id);
     if (ship && same(ship.copying)) return { pc: ship.pc, now: ship.copying };
     return job.copying && same(job.copying) ? { now: job.copying } : null;
   });
-  const [goes, setGoes] = useState<Way>(resume?.now.kind ?? (way || "copy")), [said, setSaid] = useState("");
-  const [began, setBegan] = useState<string | null>(resume && resume.pc === undefined ? "" : null);
+  const [goes, setGoes] = useState<Way>(resume?.now.kind ?? "copy"), [said, setSaid] = useState("");
+  const [began, setBegan] = useState<string | null>(resume && resume.pc === undefined ? "" : null); // the end of the one before it, while this one goes
   const [file, setFile] = useState(resume?.now.file ?? egg.name);
   const [picked, setPicked] = useState(put ? `${there} ${put}` : ""), [place, setPlace] = useState("");
-  const [sent, setSent] = useState<{ pc: string; starting?: boolean; now?: Copying } | null>(resume?.pc !== undefined ? { pc: resume.pc, now: resume.now } : null);
+  const [sent, setSent] = useState<{ pc: string; starting?: boolean; now?: Copying } | null>(resume?.pc !== undefined ? { pc: resume.pc, now: resume.now } : null); // it goes to another PC or into a cloud: which PC does that, and how far it is
   const here = new Set(egg.spots.map((s) => `${s.pc} ${s.file.depot}`)), moves = way === "move";
   // The stores for all, then those of this backup alone.
   const stores = [
@@ -89,7 +89,7 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     return holds(egg, job);
   };
   const going = sent ? sent.now : job.copying, ended = going?.ended, over = sent ? ended : began !== null && ended && ended.at !== began ? ended : undefined, under = (!!sent || began !== null) && !over;
-  const source = anchor ? null : sent ? "ship" : began === null ? null : virtual ? "virtual" : "card";
+  const source = anchor || (over && !over.good) ? null : sent ? "ship" : began === null ? null : virtual ? "virtual" : "card";
   useTransferDialog(source, job.id, sent?.pc ?? home, goes, file, over?.at);
   // Closed and opened again: one that is still on its way is shown.
   useEffect(() => {
@@ -97,11 +97,12 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     let left = false;
     ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => {
       if (left || !copying || copying.ended || (way && way !== copying.kind)) return;
+      if (anchor) return setSent((was) => was ?? { pc: home, now: copying });
       const spot = egg.spots.find((s) => s.file.name === copying.file);
       if (spot) { setFile(spot.file.name); setGoes(copying.kind); setSent({ pc: spot.pc, now: copying }); }
     }, () => { /* nothing is */ });
     return () => { left = true; };
-  }, [job.id, virtual, sent, began, egg, way]);
+  }, [job.id, virtual, sent, began, egg, way, anchor, home]);
   const origin = sent?.pc;
   const runs = !virtual && !!sent && !sent.starting && !sent.now?.ended;
   useEffect(() => {

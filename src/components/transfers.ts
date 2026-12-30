@@ -12,10 +12,8 @@ const listeners = new Set<() => void>();
 const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
 export const useTransfers = () => useSyncExternalStore(subscribe, () => rows);
 
-// Only the toast yields to the open dialog. Deletion guards still see the full list.
 let inDialog: ((item: Transfer) => boolean) | undefined;
-let toasts = { rows, hidden: false };
-export const useToasts = () => useSyncExternalStore(subscribe, () => toasts);
+export const showToast = (item: Transfer) => !inDialog?.(item);
 export const activeShip = (id: string) => rows.find((item) => item.source === "ship" && item.id === id && !item.copying.ended);
 
 export function useTransferDialog(source: Source | null, id: string, pc: string, kind: Copying["kind"], file: string, ended?: string) {
@@ -23,7 +21,6 @@ export function useTransferDialog(source: Source | null, id: string, pc: string,
     if (!source) return;
     const key = keyOf(source, pc, id);
     const matches = (item: Transfer) => item.key === key && item.copying.kind === kind && (!item.copying.file || item.copying.file === file);
-    // The dialog can see the shipment finish on its poll before the next live update.
     if (ended) {
       if (source === "ship") last.set(key, ended);
       const running = shown.get(key);
@@ -51,9 +48,6 @@ export function deleteWait(job: JobView | undefined, transfers: Transfer[]) {
 
 function publish() {
   rows = Array.from(shown.values());
-  const hidden = inDialog;
-  const visible = hidden ? rows.filter((item) => !hidden(item)) : rows;
-  toasts = { rows: visible, hidden: visible.length !== rows.length };
   for (const tell of listeners) tell();
 }
 
@@ -76,8 +70,8 @@ function record(source: Source, job: Shipment | JobView, copying: Copying, initi
   const { at } = copying.ended;
   const previous = last.get(key);
   if (source !== "virtual") last.set(key, at);
-  const running = shown.delete(key);
-  if (previous === at || inDialog?.(item) || (!running && initial)) return running;
+  if (!shown.delete(key) && (initial || previous === at)) return false;
+  if (copying.ended.good && inDialog?.(item)) return true;
   const result = { ...item, key: key + at };
   shown.set(result.key, result);
   if (copying.ended.good || copying.ended.text === "취소됨") setTimeout(() => dismiss(result), 3000);
