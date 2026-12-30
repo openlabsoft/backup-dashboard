@@ -17,9 +17,10 @@ import { valuesIn } from "./values";
 import styles from "./Backups.module.css";
 
 // `live`: as the program has it now; `job`: as it was when the settings were opened.
-type Props = { job: Job; live?: Job; lender?: Drive; connections: Record<string, Drive["connection"]>; locked?: boolean; wrong: string[]; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void>; onKeep: (values: Record<string, unknown>) => Promise<unknown> };
+type Props = { job: Job; live?: Job; lender?: Drive; connections: Record<string, Drive["connection"]>; later?: boolean; wrong: string[]; onClose: () => void; onSave: (values: Record<string, unknown>) => Promise<void>; onKeep: (values: Record<string, unknown>) => Promise<unknown> };
 
-export default function JobForm({ job, live, lender, connections, locked, wrong, onClose, onSave, onKeep }: Props) {
+// `later`: a backup of it runs, with the settings it began with.
+export default function JobForm({ job, live, lender, connections, later, wrong, onClose, onSave, onKeep }: Props) {
   const { type } = job;
   const begun = !!job.draft; // new, or with blanks: all its parts are open. The others start folded, or as they were left
   const untouched = job.draft && job.time === undefined; // never saved from this form
@@ -70,7 +71,7 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
   const [asks, setAsks] = useState(false);
   const filled = () => JSON.stringify([...new FormData(form.current!)].filter(([name]) => name !== "drill")); // that one is saved by itself
   useEffect(() => { before.current = filled(); }, []);
-  const leave = () => (locked || filled() === before.current ? onClose() : setAsks(!asks));
+  const leave = () => (filled() === before.current ? onClose() : setAsks(!asks));
 
   // Presses the test button of every field that is in use; each shows its own result. `fresh`: only of those that show none yet.
   function testAll(blanks: boolean, fresh = false) {
@@ -104,9 +105,8 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
             </div>
           </Bubble>
         )}
-        {locked && <p className={styles.locked} role="status">백업 중에는 설정 변경 불가</p>}
         {wrong.length > 0 && <Wrong form={form} problems={wrong} />}
-        <Keep value={keep}><fieldset className={styles.lock} disabled={locked}>
+        <Keep value={keep}><fieldset className={styles.lock}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
         <Schedule begun={begun} job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={places.every((p) => p.store === "drive")} />
         <Page begun={begun} job={job} lender={lender} method={method} untouched={!!untouched} connections={connections} places={places} onStore={(id, store) => setPlaces((all) => all.map((p) => (p.id === id ? { ...p, store } : p)))} onAdd={add} onRemove={(id) => setPlaces((all) => all.filter((p) => p.id !== id))} onAll={() => testAll(true)} onFilled={tested}>
@@ -117,8 +117,9 @@ export default function JobForm({ job, live, lender, connections, locked, wrong,
         </fieldset></Keep>
         {error && <p className={styles.alert} role="alert">{error}</p>}
         <div className={styles.actions}>
-          <button type="submit" className={styles.primary} disabled={saving || locked}>저장</button>
-          <button type="button" className={styles.quiet} onClick={onClose}>{locked ? "닫기" : "취소"}</button>
+          <span className={styles.later} role="status">{later ? "다음 백업부터 적용" : ""}</span>
+          <button type="submit" className={styles.primary} disabled={saving}>저장</button>
+          <button type="button" className={styles.quiet} onClick={onClose}>취소</button>
         </div>
       </form>
     </section>

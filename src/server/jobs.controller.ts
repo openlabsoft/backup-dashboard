@@ -6,6 +6,7 @@ import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
 import { changePlace, copyFiles, notCopying, stopCopy, storesOf, storesView } from "../lib/copies";
 import { asJob, depotOf } from "../lib/depot-place";
 import { carry } from "../lib/disks";
+import { afresh } from "../lib/changed";
 import { refresh, sharedFor } from "../lib/depots";
 import { stopDrill } from "../lib/drill";
 import { cancel, list, start, tryOut } from "../lib/engine";
@@ -118,7 +119,7 @@ export class JobsController {
         return;
       }
       notCopying(id);
-      if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
+      if (shared.active.has(id) && !shared.runs.has(id)) throw new Error("백업 파일 정리 중. 끝난 뒤 가능");
       if (body.drill === true) {
         const drill = drillOf(body, old);
         if (!old.drill) addAct(d, old, "복원 훈련 켜짐");
@@ -138,18 +139,11 @@ export class JobsController {
       const input = parseJob({ ...body, type: old.type }, d.jobs.filter((j) => j.id !== id), old, body.loose === true ? wrong : undefined, { ...shares, depots: d.depots ?? [] });
       const job = { ...input, id, enabled: old.enabled, scheduledFrom };
       if (job.drill) { const since = old.drill ? old.drill.since : scheduledFrom; if (since) job.drill.since = since; }
-      // A different source or place starts over: nothing has been backed up there yet.
-      if (job.source !== old.source || job.dest !== old.dest || job.drive?.folder !== old.drive?.folder || job.host !== old.host || job.container !== old.container) delete d.state[id];
-      const state = d.state[id];
-      if (state) {
-        // Other files or another original: all places get the next one. What was known of a place goes with it.
-        if (job.method !== old.method || JSON.stringify([job.skip, job.also, job.extras]) !== JSON.stringify([old.skip, old.also, old.extras])) delete state.round;
-        const where = (j: Job) => new Map(placesOf(j).map((p) => [p.id, p.drive?.folder ?? p.dest]));
-        const now = where(job), before = where(old);
-        const gone = (at: string) => now.get(at) !== before.get(at);
-        for (const at of Object.keys(state.saved ?? {})) if (gone(at)) delete state.saved![at];
-        if (state.round) state.round.done = state.round.done.filter((at) => !gone(at));
-      }
+      // The one that runs goes on with the settings it began with. These count from the next one on.
+      const run = shared.runs.get(id), state = d.state[id];
+      if (run?.trial && run.begun) run.stale = true;
+      if (run?.job && state?.status === "running") state.ran ??= run.job;
+      else afresh(d, id, old, job);
       const what = changes(old, job);
       if (what) addAct(d, job, what);
       d.jobs[i] = job;
@@ -345,7 +339,6 @@ export class JobsController {
   @HttpCode(200)
   async connect(@Param("id") id: string, @Headers("host") host: string, @Body() body: Record<string, unknown> = {}) {
     const job = await find(id), at = text(body.place) || undefined;
-    if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
     const port = text(body.port); // of the PC in front of the person, when that is another one
     const clientId = text(body.clientId);
     return { url: beginLogin(placed(job, at), at, /^\d{1,5}$/.test(port) ? port : host.split(":")[1] ?? "80", clientId ? { clientId, clientSecret: text(body.clientSecret) } : undefined) };
@@ -363,9 +356,7 @@ export class JobsController {
   @Post(":id/signin")
   @HttpCode(200)
   async signin(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
-    const job = await find(id);
-    if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
-    return beginSignIn(placed(job, body.place));
+    return beginSignIn(placed(await find(id), body.place));
   }
 
   // Whether the sign-in at OneDrive is done, or the code that Dropbox showed.

@@ -39,12 +39,14 @@ async function tidy(job: Job, failed: boolean) {
   });
 }
 
-export async function tidyFailed() {
+// `ran`: the settings of those that were cut off, when others were saved while they ran.
+export async function tidyFailed(ran: Job[] = []) {
   const { jobs, state } = await read();
   await Promise.all(jobs.filter((j) => !j.draft && !shared.active.has(j.id)).map(async (job) => {
     shared.active.add(job.id); // no backup of it begins meanwhile
     try {
       await tidy(job, ["failed", "cancelled"].includes(state[job.id]?.status));
+      for (const one of ran) if (one.id === job.id) await tidy(one, true);
     } catch (e) {
       warn(`${job.name || job.id}: not tidied`, (e as Error).message);
     } finally {

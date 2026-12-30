@@ -134,6 +134,7 @@ export type RunState = {
   stoppedService?: string; // switched off for a backup and not on again yet
   durationMs?: number; // last successful run
   drill?: Drilled;
+  ran?: Job; // the settings of the backup that runs, when others were saved meanwhile
 };
 
 // How the last restore drill went. skipped: there was no room for it.
@@ -227,6 +228,7 @@ export type PcsView = { list: PcView[]; bosses: { id: string; name: string; onli
 
 export type JobStatus = "draft" | "waiting" | "queued" | "running" | "ok" | "failed" | "cancelled" | "retry" | "late" | "off" | "disconnected" | "space";
 
+export type During = Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more" | "via" | "extras" | "called">>;
 export type JobView = Job & {
   pc?: string; // the id of the PC it is on; none for the one that was asked
   status: JobStatus;
@@ -239,6 +241,7 @@ export type JobView = Job & {
   size: number | null;
   durationMs: number | null;
   progress: Progress | null; // while it runs
+  during?: During; // what its steps depend on, when other settings were saved while it runs
   trying: boolean; // what runs or waits is only a trial
   trial: Trial | null; // until the next backup or change of the settings
   stopped: StepId | null; // where the last one failed or was cancelled

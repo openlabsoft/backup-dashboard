@@ -274,7 +274,7 @@ export type Files = "move" | "copy" | "leave";
 const still = (depots: Depot[] | undefined, link: In | undefined, dest: string) => { const depot = link && depots?.find((d) => d.id === link.id); return depot && inside(depot, link!.sub, false).dest === dest ? link : undefined; };
 export async function changePlace(id: string, place: string, wanted: unknown, files: Files, link?: In) {
   notCopying(id);
-  if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
+  if (shared.active.has(id)) throw new Error("백업 중에는 저장 위치 변경 불가");
   const { jobs } = await read();
   const job = jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
@@ -348,7 +348,7 @@ export async function changePlace(id: string, place: string, wanted: unknown, fi
 // A copy store of a backup goes along with a store that all can use. Only what has the name of a backup from the log is taken there.
 export async function changeStore(id: string, store: string, root: string, files: Files, link: In, from: string) {
   notCopying(id);
-  if (shared.active.has(id)) throw new Error("백업 중에는 설정 변경 불가");
+  if (shared.active.has(id)) throw new Error("백업 중에는 저장 위치 변경 불가");
   const job = (await read()).jobs.find((j) => j.id === id), now = storesOf(job?.stores).find((s) => s.id === store);
   if (!job || !now) throw new Error("없는 복사 저장소");
   const to = path.join(root, link.sub);

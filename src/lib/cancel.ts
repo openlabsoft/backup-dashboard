@@ -1,9 +1,9 @@
 import { log } from "./log";
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Progress, StepId } from "./types";
+import type { Job, Progress, StepId } from "./types";
 
 // The backup that is running, known to everything it calls.
-export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; late?: string; tell?: () => void; name?: string }; // name: of the backup, for the log
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; job?: Job; stale?: boolean; late?: string; tell?: () => void; name?: string }; // name: of the backup, for the log; job: the settings it began with, once it did; stale: they were changed while it was only tried out
 
 const current = new AsyncLocalStorage<Run | undefined>();
 

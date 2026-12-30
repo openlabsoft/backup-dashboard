@@ -33,7 +33,8 @@ import { isRemote } from "./validate";
 import { shown } from "./depots";
 import { titled } from "./depot-place";
 import { tidyFailed } from "./tidy-failed";
-import type { Act, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
+import { settle } from "./changed";
+import type { Act, During, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
 const TICK = Number(process.env.BACKUP_TICK_MS) || FIXED.tick;
@@ -73,6 +74,7 @@ const setState = (id: string, change: Partial<RunState>, entry?: LogEntry) =>
     if (change.status === "running") delete d.trials?.[id]; // the real one says more
     d.state[id] = { ...d.state[id], ...change } as RunState;
     if (entry) addLog(d, id, entry);
+    if (change.status && change.status !== "running") settle(d, id);
   });
 
 // Told once the state is saved, so that the next time is the right one.
@@ -92,6 +94,7 @@ const setCancelled = (id: string, began: number, step?: StepId) =>
     d.state[id] = { ...d.state[id], status: "cancelled", phase: undefined, step, message, noSpace: false, finishedAt: now };
     job.scheduledFrom = now;
     addLog(d, id, { ok: false, cancelled: true, at: new Date(began).toISOString(), message, durationMs: Date.now() - began });
+    settle(d, id);
   });
 
 export async function cancel(id: string) {
@@ -152,13 +155,15 @@ export async function start(id: string, auto = false): Promise<boolean> {
       return setState(id, { phase: current.abort.signal.aborted ? `취소하는 중 (${text})` : text, step: current.progress.stopped ?? step });
     };
     try {
-      const job = (await read()).jobs.find((j) => j.id === id);
+      // What is saved from here on is for the next one.
+      const job = await update((d) => (current.job = d.jobs.find((j) => j.id === id)));
       if (!job) return;
       current.name = job.name || id;
       log(`${current.name}: backup begins (${job.type}, ${job.method ?? "copy"}, ${id}), ${auto ? "its time had come" : `asked for by ${actor() || "the program"}`}${began - Date.parse(startedAt) > 5000 ? `, waited ${Math.round((began - Date.parse(startedAt)) / 1000)} s` : ""}`);
       list = steps(job);
       current.progress.began = current.progress.since = began;
       current.tell = () => shared.changed?.();
+      if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정에 빈칸이 있음"); // saved while it waited
       const { size, count, same, names, ...done } = await within(current, () => run(job, phase, auto));
       const message = [done.message, ...current.notes].join(". ");
       const saved = isMany(job) ? (await read()).state[id]?.saved : undefined, kinds = kindsOf(job, { message, names, size }, saved), parts = partsOf(job, { message, names, size }, saved);
@@ -210,7 +215,7 @@ export function tryOut(id: string): boolean {
     const end = (trial: Trial | null, text: string, tone: Act["tone"]) => update((d) => {
       const job = d.jobs.find((j) => j.id === id);
       if (!job) return;
-      if (trial) (d.trials ??= {})[id] = trial;
+      if (trial && !current.stale) (d.trials ??= {})[id] = trial;
       addAct(d, job, text, tone);
     }).catch(console.error);
     let job: Job | undefined;
@@ -279,6 +284,9 @@ async function tellRooms() {
   }
 }
 
+// Only what the steps depend on, and nothing that is secret.
+const duringOf = ({ type, method, drive, gone, configFile, latest, service, dest, more, via, extras, called }: Job): During => ({ type, method, gone, configFile, latest, service, dest, via, extras, called, ...(drive && { drive: shown(drive) }), ...(more && { more: more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) });
+
 export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
   const { jobs, state, logs, trials, depots = [] } = known ?? await read();
   const called = (link: In): In => { const depot = depots.find((d) => d.id === link.id); return { ...link, ...(depot && { name: titled(depots, depot) }) }; };
@@ -311,6 +319,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       size: s?.size ?? null,
       durationMs: s?.durationMs ?? null,
       progress: run?.begun && (run.trial || s?.status === "running") ? run.progress : null,
+      ...(s?.status === "running" && s.ran && { during: duringOf(s.ran) }),
       trying: !!run?.trial,
       trial: trials?.[job.id] ?? null,
       stopped: s?.status === "failed" || s?.status === "cancelled" ? s.step ?? null : null,
@@ -331,12 +340,12 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
 async function switchOnAgain() {
   const { state, jobs } = await read();
   for (const [id, s] of Object.entries(state)) {
-    const service = s.stoppedService;
+    const service = s.stoppedService, ran = s.ran;
     if (!service) continue;
     warn(`the program ended while "${service}" was off for a backup: switching it on again`);
     shared.queue = shared.queue.then(async () => {
       try {
-        const job = jobs.find((j) => j.id === id);
+        const job = ran ?? jobs.find((j) => j.id === id);
         const [kind, ...names] = service.split(" ");
         if (kind !== REMOTE) await startService(service);
         else if (job) await (names.length ? startContainers(job, names) : startRemote(job));
@@ -392,7 +401,7 @@ export async function startScheduler() {
   await switchOnAgain();
   await tidyDrills();
   // A backup that was running when the program closed did not finish.
-  const { state } = await read();
+  const { state } = await read(), ran = Object.values(state).flatMap((s) => (s.status === "running" && s.ran) || []);
   if (Object.values(state).some((s) => s.status === "running")) {
     const cut = await update((d) => {
       const cut: [string, LogEntry][] = [];
@@ -400,14 +409,15 @@ export async function startScheduler() {
         if (s.status !== "running") continue;
         const message = "프로그램이 꺼져서 중간에 멈춤";
         Object.assign(s, { status: "failed", phase: undefined, noSpace: false, message, finishedAt: new Date().toISOString() });
-        const job = d.jobs.find((j) => j.id === id);
+        const job = s.ran ?? d.jobs.find((j) => j.id === id);
         const entry = { ok: false, at: s.startedAt, message, ...(job && stepEntry(steps(job), s.step)), durationMs: 0 }; // when it stopped is not known
         addLog(d, id, entry);
+        settle(d, id);
         cut.push([id, entry]);
       }
       return cut;
     });
     for (const [id, entry] of cut) await report(id, entry);
   }
-  void tidyFailed().catch((e) => console.error("unfinished backups not tidied", e));
+  void tidyFailed(ran).catch((e) => console.error("unfinished backups not tidied", e));
 }

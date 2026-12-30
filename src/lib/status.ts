@@ -72,8 +72,8 @@ export function judge(job: Job, state: RunState | undefined, due: number | null,
 }
 
 function judgeOne(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null, short: string): { status: JobStatus; detail: string } {
-  if (job.draft) return { status: "draft", detail: "" };
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
+  if (job.draft) return { status: "draft", detail: "" };
   if (seen?.missing) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${seen.missing}` };
   if (job.drive && job.drive.connection !== "ok") {
     if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결 끊김. 설정에서 다시 연결 필요` : `${cloudName(job.drive)} 연결 안 됨. 설정에서 연결 필요` };

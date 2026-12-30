@@ -114,6 +114,7 @@
 | **Cloudflare R2** | Bucket and R2 API token |
 
 - **Upload while the PC is locked or signed out:** supported
+- **Settings:** can be changed and saved at any time. A backup that waits for its turn uses them at once. One that runs goes on with those it began with, and they count from the next one on. Deleting the card and moving a location wait until the backup is done
 - **Failed or cancelled backup:** what it had made so far is deleted at once at its location, in the folder for work in progress, in copy stores and in the cloud, or at the next start when the program was closed. The log keeps the failure and its reason. Locations that succeeded keep their files. When the only backup there was being brought up to date, what is left of it stays and the next backup goes on with it. Not for sync
 - **Verification:** every file, before the oldest backup is deleted
 - **Backblaze B2:** deleted files stay hidden and are charged, except with the bucket setting **Lifecycle Settings > Keep only the last version of the file**

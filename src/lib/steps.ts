@@ -1,6 +1,6 @@
 import { type Held, HELD, isAway, isBuilder, isHeld, viaOf } from "./held";
 import { isMany, placesOf, titleOf } from "./places";
-import type { Drive, Job, JobType, Progress, S3, StepId } from "./types";
+import type { During, Drive, Job, JobType, Progress, S3, StepId } from "./types";
 
 // What the place on the internet is called.
 export const CLOUDS = { aws: "아마존 S3", naver: "네이버 클라우드", b2: "백블레이즈 B2", wasabi: "와사비", r2: "클라우드플레어 R2", azure: "마이크로소프트 애저", onedrive: "원드라이브", dropbox: "드롭박스" };
@@ -65,7 +65,8 @@ export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Git
 // Whether something is switched off for the backup, and what it is called.
 export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (job.type === "forgejo" ? "Forgejo" : job.type === "gitlab" ? "GitLab" : job.type === "docker" ? "컨테이너" : isBuilder(job.type) ? HELD[job.type as Held] : job.type === "svn" && job.service ? "SVN" : null);
 
-export function steps(job: Pick<Job, "type" | "method" | "drive" | "gone" | "configFile" | "latest" | "service"> & Partial<Pick<Job, "dest" | "more" | "via" | "extras" | "called">>): Step[] {
+export function steps(given: During & { during?: During }): Step[] {
+  const job: During = given.during ?? given; // of one that runs: those it began with
   if (isMany(job)) return stepsOfMany(job);
   const list = stepsOf(job);
   return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
