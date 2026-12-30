@@ -129,6 +129,7 @@
 - **Backup files** shows and counts files and folders from the latest storage inventory for the selected PCs. It skips failed runs without files, empty cards, offline PCs and locations with scan errors. A failed restore drill is marked on the file.
 - In **Backup files**, turn on **Show filter** to search by file name, backup name or date. With multiple PCs you can also filter by storage location and period. Turn it off to clear the filters.
 - **Show summary** is on by default. Turn it off to hide the overall summary without changing the view or filters.
+- Turn on **View** for **Collapse all** and **Expand all**. These affect only visible timelines with multiple lines. Hiding the controls keeps each row as it is.
 - Under **View mode**, **By backup card** (the default) shows a timeline for each backup. **By file** lists details and actions for each file, newest first. **By PC** groups the timelines by computer. All rows start expanded. Collapse a long row to show only its first line, then select the plus sign and count to expand it again. Select an egg to open its backup details in a bubble. Select it again, click outside or press Esc to close it. Only **By file** shows detailed cards. Switching views keeps your PC selection and filters.
 - **Title line of a PC:** with several PCs. Numbers of successful, failed and running backups, and the next backup. Each PC can be folded
 - **New backup:** from any tab the page goes to the backups, and the edge of the new card is marked for 3 seconds

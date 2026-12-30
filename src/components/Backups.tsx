@@ -283,8 +283,9 @@ export default function Backups() {
   };
   const [fileFilter, setFileFilter] = useState(false);
   const [fileSummary, setFileSummary] = useState(true);
+  const [fileTools, setFileTools] = useState(false);
   const siftBox = (tabs?: boolean) => view === "files"
-    ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} tabs={tabs} />
+    ? <Sift on={fileFilter} onChange={setFileFilter} summary={{ on: fileSummary, onChange: setFileSummary }} tools={{ on: fileTools, onChange: setFileTools }} tabs={tabs} />
     : !!jobs?.length && <Sift on={sifting} brief={brief} onBrief={() => { setBrief(!brief); setTurned([]); keep(BRIEF, brief ? "no" : "yes"); }} tabs={tabs} away={view !== "all"} onChange={setLooking} />;
   const siftOpen = view === "files" ? fileFilter : sifting && view === "all" && !!jobs?.length;
   const filterPane = (bar: React.ReactNode) => several ? (
@@ -331,7 +332,7 @@ export default function Backups() {
       {jobs && view === "stores" && <Stores list={real.list.filter((p) => shown(p.id))} jobs={jobs} several={several} onShow={toCard} />}
       {jobs && view === "month" && <Month jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} />}
       {jobs && view === "drills" && <DrillLog list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="복원 훈련" />}
-      {jobs && view === "files" && <Files summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}
+      {jobs && view === "files" && <Files tools={fileTools} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onDrill={(job, file) => { wish({ job: job.id, file }); morph(() => setView("drills")); }} label="백업 파일" />}
       {jobs && view === "disks" && <Disks list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="디스크 관리" />}
       {jobs && view === "stats" && <Stats list={pcs.list.filter((p) => shown(p.id))} jobs={seenJobs} pcOf={several ? pcName : undefined} onShow={toCard} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}

@@ -176,20 +176,20 @@ const Row = memo(function Row({ shelf: { job, eggs: all }, eggs, line, pc, picke
 });
 
 // How many eggs stand next to each other: as many as fit, twelve at most.
-function Shelves({ children }: { children: (line: number) => React.ReactNode }) {
-  const frame = useRef<HTMLUListElement>(null);
+function useLine() {
+  const frame = useRef<HTMLElement>(null);
   const [line, setLine] = useState(LINE);
   useEffect(() => {
     const at = frame.current!;
-    const seen = new ResizeObserver(() => { const board = parseFloat(getComputedStyle(at).getPropertyValue("--name")) || 0; setLine(Math.max(LEAST, Math.min(LINE, Math.floor((at.clientWidth - 36 - board - BUTTON) / EACH)))); });
+    const seen = new ResizeObserver(() => { const board = parseFloat(getComputedStyle(at).getPropertyValue("--shelf-name")) || 0; setLine(Math.max(LEAST, Math.min(LINE, Math.floor((at.clientWidth - 36 - board - BUTTON) / EACH)))); });
     seen.observe(at);
     return () => seen.disconnect();
   }, []);
-  return <ul className={styles.shelves} ref={frame}>{children(line)}</ul>;
+  return { frame, line };
 }
 
 // Every backup file as an egg: a shelf for each backup card.
-export default function Files({ summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
+export default function Files({ tools, summary, filtering, filterPane, list, jobs, pcOf, onDrill, label }: { tools: boolean; summary: boolean; filtering: boolean; filterPane: (bar: React.ReactNode) => React.ReactNode; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; onDrill: (job: JobView, at: string) => void; label: string }) {
   const { shelves, loaded, problems, again } = useFiles(list, jobs);
   const [picked, setPicked] = useState("");
   const [typed, setTyped] = useState(""), [where, setWhere] = useState(""), [period, setPeriod] = useState("");
@@ -199,6 +199,7 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
     const timer = setTimeout(() => { setTyped(""); setWhere(""); setPeriod(""); }, TIME);
     return () => clearTimeout(timer);
   }, [filtering]);
+  const { frame, line } = useLine();
   const [folded, setFolded] = useState<string[]>([]);
   const [now] = useState(Date.now);
   const [view, setView] = useState<View>("cards");
@@ -225,6 +226,12 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   const newest = (eggs: Egg[]) => eggs.reduce<Egg | undefined>((best, egg) => (egg.at && egg.at > (best?.at ?? "") ? egg : best), undefined);
   const pick = useCallback((one: Egg | null) => setPicked((id) => !one || id === one.id ? "" : one.id), []);
   const turn = useCallback((id: string) => setFolded((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])), []);
+  // Only the rows that currently have a fold button, preserving hidden rows.
+  const longRows = view === "files" ? [] : rows.filter(({ eggs }) => eggs.length > line).map(({ shelf }) => shelf.job.id);
+  const foldAll = (close: boolean) => {
+    setPicked("");
+    setFolded((ids) => close ? [...new Set([...ids, ...longRows])] : ids.filter((id) => !longRows.includes(id)));
+  };
   // Copying all files still uses the entire backup card, regardless of the active filters.
   const live = new Map(jobs.map((job) => [job.id, job]));
   const names = new Map(shelves.map(({ job, eggs }) => [job.id, eggs.filter((one) => one.main && one.spots.some((s) => !s.copy)).map((one) => one.main!)]));
@@ -234,14 +241,14 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
   );
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   const timeline = (group: typeof rows) => (
-    <Shelves>{(line) => group.map(({ shelf, eggs }) => (
+    <ul className={styles.shelves}>{group.map(({ shelf, eggs }) => (
       <Row key={shelf.job.id} shelf={shelf} eggs={eggs} line={line} pc={byPc ? undefined : pcOf?.(shelf.job)}
         picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={!folded.includes(shelf.job.id)} onOpen={turn} onPick={pick} onGone={again} />
-    ))}</Shelves>
+    ))}</ul>
   );
   const measuring = files.some((one) => one.spots.some((s) => s.file.bytes === null)), last = newest(files);
   return (
-    <section className={styles.files} aria-label={label} aria-busy={!loaded}>
+    <section ref={frame} className={styles.files} aria-label={label} aria-busy={!loaded}>
       <div role="group" aria-label="보기 방식" className={`${base.tabs} ${styles.views}`}>
         {VIEWS.map(([id, title, sign]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setPicked(""); setView(id); }}><Sign of={sign} />{title}</button>)}
       </div>
@@ -265,6 +272,13 @@ export default function Files({ summary, filtering, filterPane, list, jobs, pcOf
             <div><dt>가장 최근 백업</dt><dd>{last?.at ? time(last.at) : NONE}</dd></div>
           </dl>
         </section>
+      </Fold>
+      <Fold open={tools} lazy>
+        <div className={styles.controls} role="group" aria-label="보기">
+          <b>보기</b>
+          <button type="button" disabled={!longRows.some((id) => !folded.includes(id))} onClick={() => foldAll(true)}><Sign of="lines" />전체 접기</button>
+          <button type="button" disabled={!longRows.some((id) => folded.includes(id))} onClick={() => foldAll(false)}><Sign of="cards" />전체 펴기</button>
+        </div>
       </Fold>
       {problems.map((text) => <p key={text} className={styles.wrong} role="alert">{text}</p>)}
       {loaded && !results.length && <p className={base.empty} role="status">{looks ? "검색 결과 없음" : "백업 파일 없음"}</p>}
