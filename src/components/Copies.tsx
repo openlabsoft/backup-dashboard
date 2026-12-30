@@ -10,7 +10,7 @@ import CheckField from "./CheckField";
 import { useComing } from "./coming";
 import part from "./Part.module.css";
 import { OURS } from "./pretend-state";
-import { Depots, StorePcs, useDepots } from "./depots";
+import { Depots, startsShared, StorePcs, useDepots } from "./depots";
 import Dim from "./Dim";
 import { unfold, useFold } from "./folds";
 import look from "./Copies.module.css";
@@ -248,7 +248,7 @@ function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; st
   const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
   const [there, setThere] = useState("");
-  const [share, setShare] = useState(!!store.depot);
+  const [share, setShare] = useState(() => !!store.depot || (isNew && startsShared(depots, true)));
   const [id, setId] = useState(store.depot?.id ?? "");
   const [typed, setTyped] = useState(store.depot ? "" : store.dest);
   const depot = depots.find((d) => d.id === id);

@@ -9,7 +9,7 @@ import { placeOf } from "./values";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
-import { canTake, join, kindOf, useDepots } from "./depots";
+import { join, kindOf, offered, useDepots } from "./depots";
 import { Sign } from "./Icon";
 import { Keep } from "./keep";
 import { at, may } from "./me";
@@ -41,7 +41,7 @@ export function swap(at: Element, change: () => void) {
 
 // Which of them. `copy`: for copies made by hand, which go only to folders. `now`: where it lies there already.
 export function Choice({ job, id, name, copy = false, now, onPick }: { job: Job; id: string; name: string; copy?: boolean; now?: { dest: string; drive?: Drive }; onPick: (id: string) => void }) {
-  const { pc } = job as JobView, depots = useDepots(pc).filter((d) => canTake(d, copy) && !(copy && d.drive)), depot = depots.find((d) => d.id === id);
+  const { pc } = job as JobView, depots = offered(useDepots(pc), copy), depot = depots.find((d) => d.id === id);
   const select = useRef<HTMLSelectElement>(null);
   const [result, setResult] = useState<{ id: string; text: string; good?: boolean }>();
   useOpeningCheck(select, (owner) => {

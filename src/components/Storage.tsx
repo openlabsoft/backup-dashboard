@@ -9,7 +9,7 @@ import styles from "./Backups.module.css";
 import Bucket from "./Bucket";
 import CheckField from "./CheckField";
 import { useComing } from "./coming";
-import { useDepots } from "./depots";
+import { startsShared, useDepots } from "./depots";
 import Dim from "./Dim";
 import { unfold, useFold } from "./folds";
 import GoogleDrive, { Connect } from "./GoogleDrive";
@@ -80,11 +80,11 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
   );
 }
 
-// One place of a backup: its own, or one of the stores that all can use. What was typed for the other one stays in the page.
-function OnePlace({ place = FIRST_PLACE, called, first, isNew, onStore, onRemove, ...its }: One & { called: string; first: boolean; isNew?: boolean; onRemove?: () => void }) {
+// One place of a backup: its own, or one of the stores that all can use. fresh: nothing was ever saved or chosen for it. What was typed for the other one stays in the page.
+function OnePlace({ place = FIRST_PLACE, called, first, isNew, fresh = isNew, onStore, onRemove, ...its }: One & { called: string; first: boolean; isNew?: boolean; fresh?: boolean; onRemove?: () => void }) {
   const { job } = its, { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${place}`, first, first);
-  const [share, setShare] = useState(!!job.depot);
+  const [share, setShare] = useState(() => !!job.depot || (!!fresh && startsShared(depots, false)));
   const [id, setId] = useState(job.depot?.id ?? "");
   const [there, setThere] = useState("");
   const [own, setOwn] = useState<string>(storeOf(job));
@@ -114,11 +114,11 @@ function OnePlace({ place = FIRST_PLACE, called, first, isNew, onStore, onRemove
 
 export type Extra = { id: string; job: Job }; // one of the places after the first
 
-// `temp`: a field that all places share; begun: every part starts open.
-type Props = One & { temp: React.ReactNode; more: Extra[]; connections: Record<string, Drive["connection"]>; onMore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; locked: boolean; begun: boolean };
+// `temp`: a field that all places share; begun: every part starts open; untouched: a new backup that was never saved.
+type Props = One & { temp: React.ReactNode; more: Extra[]; connections: Record<string, Drive["connection"]>; onMore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; locked: boolean; begun: boolean; untouched: boolean };
 
 // All places the backup goes to. The button for one more stands above them, so that it stays where it is.
-export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, temp, begun, ...first }: Props) {
+export default function Storage({ more, connections, onMore, onAdd, onRemove, locked, temp, begun, untouched, ...first }: Props) {
   // Another place of this backup that has a client for Google already lends it, as another backup does.
   const own = [first.job, ...more.map((p) => p.job)].find(({ drive }) => drive?.hasSecret && !drive.s3)?.drive;
   const { list, isNew, drop } = useComing(more, onRemove);
@@ -136,7 +136,7 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
       tools={<button type="button" {...block(more.length + 1 >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>}>
       {temp}
       <Rows>
-        <Row gone={false} fresh={false}><OnePlace {...first} first={begun} called={names[0]} lender={own ?? first.lender} /></Row>
+        <Row gone={false} fresh={false}><OnePlace {...first} first={begun} fresh={untouched} called={names[0]} lender={own ?? first.lender} /></Row>
         {list.map(({ id, job, gone }, i) => (
           <Row key={id} gone={gone} fresh={isNew(id)}>
             <OnePlace job={job} place={id} first={begun || isNew(id)} isNew={isNew(id)} called={first.job.called?.[id] || `저장 위치 ${i + 2}`} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
