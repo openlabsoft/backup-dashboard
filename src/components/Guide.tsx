@@ -6,6 +6,7 @@ import { CLOUDS } from "@/lib/steps";
 import { ALSO, TYPE_NAME } from "./kinds";
 import FileEgg from "./FileEgg";
 import { HELP, type Picture } from "./help-data";
+import HelpSteps from "./HelpSteps";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
 import Steady from "./Steady";
@@ -38,7 +39,7 @@ function Help({ onStart }: { onStart: () => void }) {
   const field = useRef<HTMLInputElement>(null);
   const term = compact(query);
   const words = query.trim().split(/\s+/).map(compact);
-  const results = term ? HELP.map(({ title, items, restore }) => {
+  const results = term ? HELP.map(({ title, items, restore, walkthrough }) => {
     const matches = (...parts: string[]) => {
       const text = compact([title, ...parts].map(tr).join(" "));
       return words.every((word) => text.includes(word));
@@ -50,12 +51,14 @@ function Help({ onStart }: { onStart: () => void }) {
         links: group.links.filter(({ key, name }) => matches(step.heading, group.title, name, key, services[key], aliases[key] ?? "")),
       })).filter((group) => group.links.length),
     })).filter((step) => step.groups.length);
+    const illustrated = walkthrough && matches(walkthrough.intro, ...walkthrough.steps.flatMap(({ title, picture }) => [title, ...picture.map(([, label]) => label)]));
     return {
       title,
+      walkthrough: illustrated ? walkthrough : undefined,
       items: items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
       restore: restore && matches(restore.notice, restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
     };
-  }).filter(({ items, restore }) => items.length || restore) : [topic];
+  }).filter(({ items, restore, walkthrough }) => items.length || restore || walkthrough) : [topic];
 
   return (
     <div className={own.guide}>
@@ -75,10 +78,10 @@ function Help({ onStart }: { onStart: () => void }) {
       </div>
       <div className={own.page} key={term ? query : topic.title} tabIndex={0}>
         {!results.length && <p role="status" className={own.empty}>검색 결과 없음</p>}
-        {results.map(({ title, items, restore }) => (
+        {results.map(({ title, items, restore, walkthrough }) => (
           <section key={title}>
-            {(!restore || term) && <h3>{title}</h3>}
-            {restore ? <div className={own.restore}>
+            {((!restore && !walkthrough) || term) && <h3>{title}</h3>}
+            {walkthrough ? <HelpSteps {...walkthrough} /> : restore ? <div className={own.restore}>
               <div className={own.notice}><b>{restore.notice}</b><p>{restore.procedure}</p></div>
               {restore.steps.map(({ number, heading, groups }) => (
                 <div key={number} className={own.step}>
