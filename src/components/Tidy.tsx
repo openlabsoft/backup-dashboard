@@ -238,7 +238,7 @@ export default function Tidy({ list, jobs, again, turn }: Selection) {
     <Group key={JSON.stringify([where, pcs.map((p) => p.id)])} list={pcs} jobs={jobs} where={where} busy={busy} onBusy={setBusy} turn={turn} onDone={again} />
   );
   return (
-    <section className={styles.pane} aria-label="디스크 관리">
+    <section className={styles.pane} aria-label="파일 관리">
       {group("main", list)}
       {copies.length > 0 && <><hr className={base.storeDivider} />{group("copies", copies)}</>}
     </section>
