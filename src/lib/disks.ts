@@ -192,7 +192,7 @@ export async function view(open = false): Promise<DisksView> {
   const all = [...jobs.map((job) => ({ job, trashed: false })), ...trash.map(({ job }) => ({ job, trashed: true }))].filter(({ job }) => !job.draft);
   await Promise.all(all.map(async ({ job, trashed }) => {
     const log = await readHistory(job.id).catch(() => []), places = placesOf(job), one = places.length === 1;
-    const rooms = views.get(job.id)?.rooms ?? {}, size = (trashed ? trash.find((t) => t.job === job)?.state : state[job.id])?.size;
+    const rooms = views.get(job.id)?.rooms ?? {}, past = trashed ? trash.find((t) => t.job === job)?.state : state[job.id], size = past?.size;
     const found = await Promise.all(places.map((place) => keptAt(only(job, place), place.id, one, log, size)));
     const at: PlaceView[] = [];
     for (const [i, { id, dest, drive }] of places.entries()) {
@@ -205,8 +205,9 @@ export async function view(open = false): Promise<DisksView> {
         if (!spots.has(spot)) spots.set(spot, { id: spot, name: cloudName(drive), cloud: s3 ? { s3: { kind: s3.kind } } : {}, ...(s3 && !signsIn(s3) && { about: s3.bucket }), total: null, free: null, days: null });
         if (room?.total) Object.assign(spots.get(spot)!, { total: room.total, free: room.free });
       }
-      const whole = its?.kept.every((k) => k.bytes !== null);
-      at.push({ id, spot, at: drive ? drive.folder : dest, bytes: whole ? its!.kept.reduce((n, k) => n + k.bytes!, 0) : null, count: its?.kept.filter((k) => k.name !== GONE).length ?? 0, short: room?.short ?? 0, more: room?.more ?? 0, ...(its?.problem && { problem: its.problem }) });
+      const lost = !!its?.problem && !its.kept.length; // nothing was ever seen there since the program began: then it is what the last backup said
+      const whole = !lost && its?.kept.every((k) => k.bytes !== null);
+      at.push({ id, spot, at: drive ? drive.folder : dest, bytes: whole ? its!.kept.reduce((n, k) => n + k.bytes!, 0) : null, count: lost ? past?.saved?.[id]?.count ?? (i ? 0 : past?.count ?? 0) : its?.kept.filter((k) => k.name !== GONE).length ?? 0, short: room?.short ?? 0, more: room?.more ?? 0, ...(its?.problem && { problem: its.problem }) });
     }
     const tell = (its: Kept[], place: string, spot: string) => {
       for (const k of its) {
@@ -218,9 +219,9 @@ export async function view(open = false): Promise<DisksView> {
       }
     };
     places.forEach(({ id }, i) => tell(found[i]?.kept ?? [], id, at[i].spot));
-    const past = stores?.length ? pastOf(job, acts) : undefined;
+    const told = stores?.length ? pastOf(job, acts) : undefined;
     for (const store of storesOf(stores)) {
-      const its = await inStore(job, store.dest, past!.names, log, past!.ends).catch(() => []); // a store that is not there now is only left out
+      const its = await inStore(job, store.dest, told!.names, log, told!.ends).catch(() => []); // a store that is not there now is only left out
       for (const { dir, kept: mine } of its) {
         if (!mine.length) continue;
         const id = `${STORE}${store.id} ${path.basename(dir)}`, spot = await spotOf(store.dest);

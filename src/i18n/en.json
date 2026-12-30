@@ -1196,6 +1196,7 @@
  "번호가 붙은 파일(.001, .002 …)이면 모두 한 폴더에 내려받기": "Numbered files (.001, .002 …): all of them into one folder",
  "그 파일 내려받기": "Download that file",
  "디스크 관리": "Disks",
+ "목록 확인 불가": "List not available",
  "백업할 때와 내용이 다름": "Differs from what was backed up",
  "복원 훈련 성공": "Restore drill passed",
  "복원 훈련 건너뜀": "Restore drill skipped",

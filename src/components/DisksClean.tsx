@@ -24,7 +24,7 @@ function Line({ item, row, box }: { item: Item; row?: Row; box?: React.ReactNode
   const { card, file } = item, n = row && row.state !== "waits" && row.bytes ? row.bytes : item.bytes;
   const said = !row ? "" : row.state === "gone" ? "삭제됨" : row.state === "ok" ? "확인됨" : row.why ?? "";
   return (
-    <li data-kind={card.type} data-state={row?.state}>
+    <li className={styles.line} data-kind={card.type} data-state={row?.state}>
       {box}
       <span className={styles.icon}><Icon type={card.type} /></span>
       <span className={styles.name}><b title={file.name}>{file.name}</b><small>{[nameOf(card), item.pcName, file.places.length > 1 ? `${file.places.length}곳에 저장` : ""].filter(Boolean).join(" · ")}</small></span>
@@ -32,6 +32,32 @@ function Line({ item, row, box }: { item: Item; row?: Row; box?: React.ReactNode
       <span className={styles.size}>{n === null ? NONE : bytes(n)}</span>
       <small className={styles.said}>{said || (file.last ? "마지막 성공. 삭제 불가" : NONE)}</small>
     </li>
+  );
+}
+
+// Of a long list only the lines in sight are made, with some room above and below. Every line is as high as the others.
+const NEAR = 12; // lines out of sight on each side
+function Long({ of, className, children }: { of: number; className: string; children: (from: number, to: number) => React.ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [{ from, to, high }, setPart] = useState({ from: 0, to: 40, high: 54 });
+  const look = () => {
+    const it = list.current!, high = it.querySelector<HTMLElement>(`.${styles.line}`)?.offsetHeight || 54;
+    const from = Math.max(0, Math.floor(it.scrollTop / high) - NEAR), to = Math.ceil((it.scrollTop + it.clientHeight) / high) + NEAR;
+    setPart((now) => (now.from === from && now.to === to && now.high === high ? now : { from, to, high }));
+  };
+  useEffect(() => {
+    look();
+    const seen = new ResizeObserver(look);
+    seen.observe(list.current!);
+    return () => seen.disconnect();
+  }, [of]);
+  const begin = Math.min(from, Math.max(0, of - NEAR)), end = Math.min(to, of);
+  return (
+    <ul ref={list} className={className} onScroll={look}>
+      {begin > 0 && <li className={styles.gap} aria-hidden="true" style={{ height: begin * high }} />}
+      {children(begin, end)}
+      {end < of && <li className={styles.gap} aria-hidden="true" style={{ height: (of - end) * high }} />}
+    </ul>
   );
 }
 
@@ -51,13 +77,15 @@ export default function Clean({ start, items, jobs, onDone, onClose, onShow }: {
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
 
   const can = (i: Item) => !i.file.last && i.online;
+  const free = new Set(items.filter(can).map((i) => i.card.id));
   const cards = [...new Map(items.map((i) => [i.card.id, i])).values()];
-  const now = cards.find((i) => i.card.id === card) ?? cards.find((i) => items.some((o) => o.card.id === i.card.id && can(o))) ?? cards[0];
+  const now = cards.find((i) => i.card.id === card) ?? cards.find((i) => free.has(i.card.id)) ?? cards[0];
   const mine = items.filter((i) => i.card.id === now?.card.id).sort((a, b) => (a.file.at < b.file.at ? -1 : 1)); // the oldest first
   const old = mine.filter(can), n = Math.min(count, old.length);
   const stay = Math.min(keep ?? Math.max(1, mine.length - 1), Math.max(1, now?.card.keep ?? 1)), over = mine.slice(0, Math.max(0, mine.length - stay));
   const sorted = [...items].sort((a, b) => (big ? (b.bytes ?? 0) - (a.bytes ?? 0) : a.file.at < b.file.at ? -1 : 1));
-  const wanted = way === "old" ? old.slice(0, n) : way === "pick" ? items.filter((i) => picked.includes(i.key) && can(i)) : [];
+  const marked = new Set(picked);
+  const wanted = way === "old" ? old.slice(0, n) : way === "pick" ? items.filter((i) => marked.has(i.key) && can(i)) : [];
   const shown = way === "old" ? wanted : way === "keep" ? over : sorted;
 
   const rowOf = (i: Item) => tasks[i.pc]?.rows.find((r) => r.job === i.file.job && r.name === i.file.name);
@@ -122,10 +150,10 @@ export default function Clean({ start, items, jobs, onDone, onClose, onShow }: {
             : <div className={styles.ways} role="group" aria-label="순서">{([[true, "큰 것부터"], [false, "오래된 것부터"]] as const).map(([on, name]) => <button key={name} type="button" aria-pressed={big === on} onClick={() => setBig(on)}>{name}</button>)}</div>}
         </div>
         {/* Another list each time, which begins at its top: see still.ts. */}
-        <ul key={asks ? "asks" : `${way} ${big} ${now?.card.id}`} className={styles.files}>
-          {asks ? rows.map(({ item, row }) => <Line key={item.key} item={item} row={row} />)
-            : shown.map((item) => <Line key={item.key} item={item} box={way === "pick" && may("delete") ? <input type="checkbox" aria-label={item.file.name} disabled={!can(item)} checked={can(item) && picked.includes(item.key)} onChange={(e) => setPicked(e.target.checked ? [...picked, item.key] : picked.filter((k) => k !== item.key))} /> : undefined} />)}
-        </ul>
+        <Long of={asks ? rows.length : shown.length} key={asks ? "asks" : `${way} ${big} ${now?.card.id}`} className={styles.files}>{(from, to) => (asks
+          ? rows.slice(from, to).map(({ item, row }) => <Line key={item.key} item={item} row={row} />)
+            : shown.slice(from, to).map((item) => <Line key={item.key} item={item} box={way === "pick" && may("delete") ? <input type="checkbox" aria-label={item.file.name} disabled={!can(item)} checked={can(item) && marked.has(item.key)} onChange={(e) => setPicked(e.target.checked ? [...picked, item.key] : picked.filter((k) => k !== item.key))} /> : undefined} />)
+        )}</Long>
         <footer>
           <p role="status">{error ? <em>{error}</em> : asks ? NONE : way === "keep" ? `지워질 백업 ${over.length}개, 비는 용량 ${bytes(total(over))}. 변경은 백업 설정에서` : may("delete") ? `고른 백업 ${wanted.length}개, 비는 용량 ${bytes(total(wanted))}` : NONE}</p>
           {stage === "done" ? <button type="button" onClick={back}>목록으로</button>
