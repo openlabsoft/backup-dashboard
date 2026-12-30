@@ -3,11 +3,12 @@ import type { Job } from "@/lib/types";
 import { placed, placesOf, titleOf } from "@/lib/places";
 import { alsoOf, cloudName, packsTwice } from "@/lib/steps";
 import { forPc, type On } from "./me";
+import RestoreLinks from "./RestoreLinks";
 import Popup from "./Popup";
 import { TYPE_NAME } from "./kinds";
 import styles from "./Backups.module.css";
 
-type Guide = { caution?: string; steps: string[]; command?: string; note?: string; url?: string };
+type Guide = { caution?: string; steps: string[]; command?: string; note?: string };
 
 const RIGHTS = "실행 계정에 맞게 파일 소유자와 권한 설정";
 const CHECK = "복원한 데이터와 접속 확인";
@@ -34,7 +35,6 @@ function gitea(job: Job): Guide {
     ],
     caution: dump ? "서버 중지 후 기존 데이터는 따로 보관하고 빈 경로에 복원" : undefined,
     note: dump ? "MySQL, PostgreSQL 등은 같은 시점의 전용 백업 우선, 없으면 gitea-db.sql" : undefined,
-    url: "https://docs.gitea.com/administration/backup-and-restore",
   };
 }
 
@@ -59,37 +59,30 @@ const GUIDES: Record<string, Guide> = {
   oracle: {
     steps: [...TARGET, "대상 서버의 DATA_PUMP_DIR에 dump_*.dmp 파일 모두 복사", "대상 서비스에 연결해 impdp로 전체 가져오기", CHECK],
     command: "impdp USER@SERVICE full=y directory=DATA_PUMP_DIR dumpfile=dump_%U.dmp",
-    url: "https://docs.oracle.com/en/database/oracle/oracle-database/23/sutil/oracle-data-pump-import-utility.html",
   },
   postgres: {
     steps: [...TARGET, "all.sql.gz의 압축 풀기", "대상 연결 정보로 아래 명령 실행", CHECK],
     command: "psql -h HOST -U USER -d postgres -f all.sql",
-    url: "https://www.postgresql.org/docs/current/app-pg-dumpall.html",
   },
   mssql: {
     steps: [...TARGET, "서버에서 읽을 수 있는 위치에 대상 .bak 파일 복사", "파일 경로가 다르면 WITH MOVE로 새 경로 지정", "대상 DB 이름과 실제 .bak 경로로 아래 SQL 실행", CHECK],
     command: "RESTORE DATABASE [<database>] FROM DISK = N'<backup-path>'",
     note: "시스템 DB는 원본과 같은 SQL Server 버전 필요",
-    url: "https://learn.microsoft.com/sql/t-sql/statements/restore-statements-transact-sql",
   },
   mongodb: {
     steps: ["백업할 때와 같은 버전의 MongoDB를 빈 상태로 준비", "대상 서버 주소와 복원 권한이 있는 계정 확인", "all.archive.gz의 압축 풀기", "oplog가 포함된 전체 백업이면 --oplogReplay 추가", "대상 연결 정보로 아래 명령 실행", CHECK],
     command: 'mongorestore --uri="<uri>" --archive=all.archive',
-    url: "https://www.mongodb.com/docs/database-tools/mongorestore/",
   },
   mysql: {
     steps: ["같은 버전의 MySQL을 빈 상태로 준비", "대상 서버 주소와 복원 권한이 있는 계정 확인", "all.sql.gz의 압축 풀기", "대상 서버의 SQL 클라이언트에서 all.sql 불러오기", "서버 재시작 후 로그인 계정과 권한 확인", CHECK],
     command: "source all.sql",
-    url: "https://dev.mysql.com/doc/refman/8.4/en/reloading-sql-format-dumps.html",
   },
   mariadb: {
     steps: ["같은 버전의 MariaDB를 빈 상태로 준비", "대상 서버 주소와 복원 권한이 있는 계정 확인", "all.sql.gz의 압축 풀기", "대상 서버의 SQL 클라이언트에서 all.sql 불러오기", "서버 재시작 후 로그인 계정과 권한 확인", CHECK],
     command: "source all.sql",
-    url: "https://mariadb.com/kb/en/restoring-data-from-dump-files/",
   },
   redis: {
     steps: ["Redis 끄기", "기존 데이터는 별도 위치에 보관", "dump.rdb.gz를 풀어 dir과 dbfilename 설정에 맞게 배치", RIGHTS, "기존 AOF를 따로 보관하고 AOF를 끈 상태로 Redis 시작", "데이터 확인 후 AOF 사용 시 CONFIG SET appendonly yes 실행과 설정 저장"],
-    url: "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/",
   },
   sqlite: {
     steps: ["그 파일을 쓰는 프로그램 끄기", "기존 DB 파일과 해당 -wal, -shm 파일을 함께 별도 보관", "백업의 파일을 원래 위치에 넣기", RIGHTS, "프로그램 켜기", CHECK],
@@ -97,18 +90,15 @@ const GUIDES: Record<string, Guide> = {
   elasticsearch: {
     steps: [...TARGET, "path.repo 아래 빈 restore 폴더에 snapshot 압축 풀기", "같은 이름의 열린 인덱스가 없는지 확인", "대상 인덱스 이름으로 아래 API 요청을 순서대로 실행", CHECK],
     command: 'PUT _snapshot/restore\n{ "type": "fs", "settings": { "location": "restore" } }\n\nPOST _snapshot/restore/all/_restore\n{ "indices": "<indices>" }',
-    url: "https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/restore-snapshot",
   },
   cassandra: {
     steps: [...TARGET, "data.tar.gz를 빈 임시 폴더에 풀기", "원본과 같은 키스페이스와 테이블 구조 준비", "테이블별로 스냅샷의 SSTable 파일을 키스페이스/테이블 폴더에 복사", "sstableloader로 각 테이블 폴더를 대상 클러스터에 불러오기", CHECK],
-    url: "https://cassandra.apache.org/doc/latest/cassandra/managing/operating/bulk_loading.html",
   },
   docker: {
     steps: ["도커를 실행할 환경에서 백업 폴더 열기", "restore.txt에서 새 컨테이너와 볼륨 이름, 폴더 경로 확인", "restored가 없으면 명령에 새 볼륨 이름과 경로 지정", "같은 포트를 쓰는 기존 컨테이너 중지", "restore.txt 명령을 순서대로 실행 (윈도우는 동봉된 restore.cmd도 가능)", "새 컨테이너의 동작과 연결된 데이터 확인", "원래 이름이 필요하면 restore.txt 끝의 docker rename 두 줄 실행"],
   },
   jenkins: {
     steps: ["백업할 때와 같은 버전의 젠킨스 준비", "젠킨스 중지 후 빈 JENKINS_HOME 준비", "jenkins-home 압축을 풀어 config.xml이 JENKINS_HOME 바로 아래에 오도록 배치", RIGHTS, "젠킨스를 켠 뒤 로그인과 작업 목록 확인"],
-    url: "https://www.jenkins.io/doc/book/system-administration/backing-up/",
   },
   "svn hotcopy": { steps: ["SVN 서버 끄기", "백업의 저장소 폴더를 원래 위치로 복사", "SVN 서버 켜기"] },
   "svn sync": { steps: ["SVN 서버 끄기", "\"동기화\" 폴더에 있는 저장소 폴더를 원래 위치로 복사", "SVN 서버 켜기"] },
@@ -119,9 +109,8 @@ const GUIDES: Record<string, Guide> = {
   teamcity: {
     steps: ["같은 버전이거나 더 새로운 팀시티 설치. 켜지 않은 상태", "빈 데이터 폴더와 빈 데이터베이스 준비", "팀시티 프로그램의 bin 폴더에서 아래 명령 실행. 다른 데이터베이스를 쓰면 뒤에 -T database.properties 위치 추가", "artifacts 파일이 있으면 압축을 풀어 데이터 폴더의 system 폴더 안에 artifacts로 넣기", "팀시티 켜기"],
     command: 'maintainDB restore -A "새 데이터 폴더" -F "백업 폴더\\teamcity.zip"',
-    url: "https://www.jetbrains.com/help/teamcity/restoring-teamcity-data-from-backup.html",
   },
-  forgejo: { steps: ["Forgejo 끄기", "압축 파일 풀기", "data, repos, app.ini를 원래 위치에 넣기", "Forgejo 켜기"], url: "https://forgejo.org/docs/latest/admin/setup/backup/" },
+  forgejo: { steps: ["Forgejo 끄기", "압축 파일 풀기", "data, repos, app.ini를 원래 위치에 넣기", "Forgejo 켜기"] },
   gitlab: {
     steps: ["백업할 때와 똑같은 버전, 같은 종류(CE/EE)의 GitLab 준비", "etc-gitlab.tar 안의 gitlab-secrets.json과 gitlab.rb를 서버의 /etc/gitlab에 넣기", "이름이 _gitlab_backup.tar로 끝나는 파일을 서버의 백업 폴더에 넣기", "서버에서 아래 명령 실행"],
     command: "gitlab-backup restore",
@@ -161,8 +150,8 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{forPc(guide.command, guide.command.replaceAll("\\", "/"), job)}</pre>}
       {guide.note && <p className={styles.soft}>{guide.note}</p>}
-      {guide.url && <p className={styles.soft}>자세한 순서: <a href={guide.url} target="_blank" rel="noopener noreferrer">{guide.url}</a></p>}
       <p className={styles.soft}>클로드나 코덱스에 이 순서를 보여 주면 함께 복구 가능</p>
+      <RestoreLinks job={whole} />
     </Popup>
   );
 }

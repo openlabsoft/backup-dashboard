@@ -1,0 +1,15 @@
+.docs { margin-top: 16px; border-bottom: 1px solid var(--line); container-type: inline-size; }
+.group { border-top: 1px solid var(--line); }
+.docs .group > button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 42px; padding: 5px 0 5px 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--ink); font: inherit; font-weight: 650; text-align: start; cursor: pointer; }
+.docs .group > button:hover { color: var(--accent-strong); background: var(--tint); }
+.panel { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--slide); }
+.panel[inert] { grid-template-rows: 0fr; }
+.panel > div { min-height: 0; overflow: hidden; }
+.links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; padding: 2px 2px 12px; }
+.links a { display: flex; align-items: center; min-height: 34px; padding: 5px 9px; border-radius: 6px; color: var(--accent-strong); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 38%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.links a[data-match] { background: var(--tint); font-weight: 700; }
+.links a:hover, .links a:focus-visible { background: var(--tint); text-decoration-color: currentColor; }
+@container (max-width: 505px) { .links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 360px) { .links { column-gap: 4px; } .links a { padding-inline: 5px; min-height: 38px; font-size: 0.8rem; } }
+@container (max-width: 282px) { .links { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
