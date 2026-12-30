@@ -417,7 +417,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
   const [pending, setPending] = useState<Rule | null>(null);
   const [notice, setNotice] = useState<Rule | null>(null);
   const [attempted, setAttempted] = useState(false);
-  const [deleted, setDeleted] = useState<number | null>(null);
+  const [deleted, setDeleted] = useState<{ rule: Rule; count: number } | null>(null);
   const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
   const failure = wrong || (attempted && !complete ? "삭제 대상 확인 불가" : "");
   const hint = useId();
@@ -471,7 +471,7 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         document.getElementById(hint + rule)?.querySelector("input")?.focus();
       } else if (!complete) setAttempted(true);
       else if (amount) setPending(rule);
-      else setDeleted(0);
+      else setDeleted({ rule, count: 0 });
     };
     const confirm = async () => {
       if (busy || !complete || !asking || invalid || !amount) return;
@@ -491,26 +491,27 @@ function Clear({ of, complete, removal, refreshing, onClose }: {
         plans = await checkSelection(pcs, rows, kept);
         return current.current === source;
       });
-      if (success) setDeleted(removed);
+      if (success) setDeleted({ rule, count: removed });
       setNow(Date.now());
     };
     return (
       <div role="group" aria-labelledby={hint + rule} data-asking={asking || undefined}
         onClickCapture={() => { if (pending && !asking) setPending(null); }}>
         <div id={hint + rule} className={styles.ruleName}>{titles[rule]}</div>
-        <b role="status" id={hint + rule + "-status"} data-error={notice === rule || undefined}>
-          {notice === rule ? error : asking ? `${many(amount)} 삭제?` : null}
-        </b>
-        <div className={styles.rowActions}>
-          <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
-          {asking && <button type="button" disabled={busy} className={form.danger} onClick={() => void confirm()}>확인</button>}
+        <div className={styles.ruleResult}>
+          <b role="status" id={hint + rule + "-status"} data-error={notice === rule || undefined}>
+            {notice === rule ? error : asking ? `${many(amount)} 삭제?`
+              : !busy && !failure && deleted?.rule === rule ? `${many(deleted.count)} 삭제됨` : null}
+          </b>
+          <div className={styles.rowActions}>
+            <button type="button" disabled={busy} onClick={asking ? cancel : press}>{asking ? "취소" : "삭제"}</button>
+            {asking && <button type="button" disabled={busy} className={form.danger} onClick={() => void confirm()}>확인</button>}
+          </div>
         </div>
       </div>
     );
   };
-  const summary = !complete ? "기록 조회 불가" : deleted === null || busy
-    ? `기록 ${many(rows.length)}`
-    : `${many(rows.length)} 남음 · ${many(deleted)} 삭제됨`;
+  const summary = complete ? `${many(rows.length)} 남음` : "기록 조회 불가";
   return (
     <Popup title="기록 지우기" sign="remove" kept danger onClose={onClose}>
       <div className={styles.clear} data-removal aria-busy={busy}>
