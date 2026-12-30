@@ -15,7 +15,7 @@ import { may, opens } from "./me";
 import styles from "./Store.module.css";
 
 const NONE = "\u00a0", STAYS = 2000, FADES = 300; // ms that something small is said, and until it is gone after that
-type Said = { at: "go" | "copy"; text: string; where?: string; away?: boolean };
+type Said = { at: "go" | "copy"; text: string; took?: "pc" | "store"; away?: boolean }; // took: its address was copied, and `text` is whose it is
 
 // The way to the folder of a store: opens it, and copies its address. What came of it is said over the button for a moment.
 function Links({ pc, store }: { pc: PcView; store: DepotView }) {
@@ -35,14 +35,15 @@ function Links({ pc, store }: { pc: PcView; store: DepotView }) {
   };
   const take = async () => {
     const good = await copy(address);
-    say({ at: "copy", ...(!good ? { text: "주소를 복사하지 못함" } : drive ? { text: web ? `${cloudName(drive)} 링크 복사됨` : `${cloudName(drive)} 경로 복사됨` } : { text: `${pc.name || "이 PC"} 경로 복사됨`, where: address }) });
+    say({ at: "copy", ...(!good ? { text: "주소를 복사하지 못함" } : { text: drive ? cloudName(drive) : pc.name || "이 PC", took: drive ? "store" : "pc" }) });
   };
+  const adds = said?.took === "pc" && !/\bPC\b/i.test(said.text), whose = said && (adds ? `${said.text} PC` : said.text); // not twice
   return (
     <span ref={frame} className={styles.links}>
       {(web || (!drive && opens({ pc: pc.id }) && may("edit"))) && <button type="button" data-said={said?.at === "go" ? "yes" : undefined} aria-label={`${store.title} 바로가기`} onClick={() => void go()}>바로가기</button>}
       {address && <button type="button" data-said={said?.at === "copy" ? "yes" : undefined} aria-label={web ? `${store.title} 링크 복사` : `${store.title} 경로 복사`} onClick={() => void take()}>{web ? "링크 복사" : "경로 복사"}</button>}
-      <span className={styles.told} role="status">{said && [said.text, said.where].filter(Boolean).join(" ")}</span>
-      {said && <Says frame={frame} at="[data-said]" away={said.away}><span className={styles.said}><b>{said.where && <Sign of="pc" />}{said.text}</b>{said.where && <span>{said.where}</span>}</span></Says>}
+      <span className={styles.told} role="status">{said && whose}</span>
+      {said && <Says frame={frame} at="[data-said]" away={said.away}><span className={styles.said} data-took={said.took}>{said.took && <Sign of="check" />}<b>{said.text}</b>{adds && " PC"}</span></Says>}
     </span>
   );
 }
