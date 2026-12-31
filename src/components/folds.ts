@@ -43,7 +43,7 @@ export function useFolds(scope: "cards" | "files") {
     else next.add(id);
     save(state.open, next);
   }, [save, state]);
-  return { defaultOpen: state.open, isOpen, setOne, setAll: (open: boolean) => save(open, new Set()) };
+  return { defaultOpen: state.open, isOpen, setOne, setAll: (open: boolean, exceptions?: string[]) => save(open, new Set(exceptions)) };
 }
 
 // Something in folded boxes has to be seen: all that are around it open. It is not remembered, for nobody asked for it.

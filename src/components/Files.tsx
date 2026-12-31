@@ -355,7 +355,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const byPc = view === "pcs" ? Map.groupBy(rows, ({ shelf }) => shelf.job.pc ?? "") : undefined;
   // All views use the bulk choice, even before the inventory arrives or when a row is an exception.
   const action = defaultOpen ? "전체 접기" : "전체 펴기";
-  const toggle = () => { setPicked(""); setAll(!defaultOpen); };
+  const toggle = () => { setPicked(""); setAll(!defaultOpen, defaultOpen && view === "stores" ? ["store group copies"] : []); };
   const fold = (id: string) => { setPicked(""); turn(id); };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
   const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
@@ -427,7 +427,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
         {group.map(({ id, pc, store, group: cards }) => {
           const eggs = cards?.flatMap((row) => row.eggs) ?? [];
           return <Store key={id} id={id} pc={pc} store={store} several={several} files={cards && eggs.length} size={sumOf(eggs)} drop={dropOf(id)}
-            open={eggs.length > 0 && isOpen(`store ${id}`)} onTurn={() => fold(`store ${id}`)}>{timeline(cards ?? [], "", storeLine)}</Store>;
+            folded={copy && view === "stores" && !defaultOpen} open={isOpen(`store ${id}`)} onTurn={() => fold(`store ${id}`)}>{timeline(cards ?? [], "", storeLine)}</Store>;
         })}
       </Fold>
     </section>;

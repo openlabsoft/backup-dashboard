@@ -49,11 +49,12 @@ function Links({ pc, store }: { pc: PcView; store: DepotView }) {
 }
 
 // One store with what lies in it. Folded, its title line still tells how much that is. `files`: undefined when it cannot be read. `drop`: how it takes the egg that is dragged now.
-export default function Store({ id, pc, store, several, files, size, drop, open, onTurn, children }: { id: string; pc: PcView; store: DepotView; several: boolean; files?: number; size: number; drop?: string; open: boolean; onTurn: () => void; children: React.ReactNode }) {
+export default function Store({ id, pc, store, several, files, size, drop, folded, open, onTurn, children }: { id: string; pc: PcView; store: DepotView; several: boolean; files?: number; size: number; drop?: string; folded: boolean; open: boolean; onTurn: () => void; children: React.ReactNode }) {
   const { room, drive, title } = store, address = drive ? kindOf(store) : whereIs(store), known = files !== undefined;
   // One without files opens and closes too, and says so itself: open at first like the others, but not while it is still being looked through. Its files leave it as it was.
-  const [turned, setTurned] = useState<boolean | null>(null), shown = files ? open : turned ?? (known || !pc.online || !!store.lacks);
-  if (files && turned !== open) setTurned(open);
+  const [turned, setTurned] = useState<boolean | null>(null), shown = files || folded ? open : turned ?? (known || !pc.online || !!store.lacks);
+  if (folded && turned !== null) setTurned(null);
+  else if (!folded && files && turned !== open) setTurned(open);
   return (
     <section className={styles.store} data-store={id} data-drop={drop} data-open={shown || undefined} aria-label={[title, several && pc.name].filter(Boolean).join(", ")}>
       <header>
@@ -67,7 +68,7 @@ export default function Store({ id, pc, store, several, files, size, drop, open,
           <div><dt>용량</dt><dd>{known ? bytes(size) : NONE}</dd></div>
           <div><dt>남은 용량</dt><dd>{room?.total ? bytes(room.free!) : NONE}</dd></div>
         </dl>
-        <Arrow open={shown} name={title} onTurn={files ? onTurn : () => setTurned(!shown)} />
+        <Arrow open={shown} name={title} onTurn={files || folded ? onTurn : () => setTurned(!shown)} />
       </header>
       <Fold open={shown} lazy>{files ? children : <div className={styles.blank} />}</Fold>
     </section>
