@@ -171,21 +171,29 @@ export default function Backups() {
   }
 
   const [added, setAdded] = useState<string[]>([]); // marked as new until the page is left
+  const additions = useRef({ pending: 0, shown: false });
   const [popping, setPopping] = useState(""); // the one that is just appearing
 
-  const [notice, setNotice] = useState<{ id: string; file?: string; source?: FileSource } | null>(null);
+  const [notice, setNotice] = useState<{ id: string; file: string; source?: FileSource } | null>(null);
   const target = notice && jobs?.find((job) => job.id === notice.id);
 
   // Added without settings: they are filled in from the settings button of the card. A new card goes to the end of the list, which can be out of sight.
   async function add(type: JobType, onto: string) {
+    const batch = additions.current;
+    batch.pending++;
     setError("");
     try {
       const { id } = await ask<{ id: string }>(at(onto, "/api/jobs"), "POST", { type, draft: true });
       setAdded((ids) => [...ids, id]);
       if (view === "all") showNew(id, onto);
-      else setNotice({ id });
+      else if (!batch.shown) {
+        batch.shown = true;
+        morph(() => { setView("all"); showNew(id, onto); });
+      }
     } catch (e) {
       wrong(e);
+    } finally {
+      if (--batch.pending === 0) batch.shown = false;
     }
   }
 
@@ -387,11 +395,7 @@ export default function Backups() {
           </div>
         </Popup>
       )}
-      {notice && notice.file === undefined && <Popup title="백업 추가 완료" sign="cards" onClose={() => setNotice(null)}>
-        {target && <p className={styles.caption}><b>{nameOf(target)}</b>{several && <small>{`[${pcName(target)}]`}</small>}</p>}
-        <div className={styles.actions}><button type="button" onClick={() => setNotice(null)}>닫기</button></div>
-      </Popup>}
-      {notice?.file !== undefined && target && <DrillWindow job={target} list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} pcOf={several ? pcName : undefined} file={notice.file} source={notice.source} onWrong={wrong} onClose={() => setNotice(null)} />}
+      {notice && target && <DrillWindow job={target} list={pcs.list.filter((p) => p.id === (target.pc ?? ""))} pcOf={several ? pcName : undefined} file={notice.file} source={notice.source} onWrong={wrong} onClose={() => setNotice(null)} />}
       {told && telling.what === "log" && <All job={told} onClose={close} />}
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
