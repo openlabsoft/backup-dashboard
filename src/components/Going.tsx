@@ -1,6 +1,7 @@
+import { useClock } from "./visible-clock";
 import { TipButton } from "./Tip";
 import { buttonState } from "./explain";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
 import { placesOf } from "@/lib/places";
 import { cloudName, outlook, steps } from "@/lib/steps";
@@ -24,14 +25,13 @@ export function percentOf(job: JobView, at: number) {
   const list = steps(job), seen = outlook(list, job.progress, job.laps ?? null, at);
   return job.trying ? Math.floor((Math.max(0, seen.here) / list.length) * 100) : seen.percent;
 }
-export function useClock(runs: boolean) {
-  const [at, setAt] = useState(Date.now);
-  useEffect(() => {
-    if (!runs) return;
-    const timer = setInterval(() => setAt(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [runs]);
-  return at;
+// Only an estimated percentage changes between server events.
+export const estimates = (job: JobView) => job.status === "running" && !!job.progress && !job.trying && !!job.laps && !job.progress.total;
+
+export function progressText(job: JobView, at: number) {
+  const now = job.progress!;
+  const { percent, left } = outlook(steps(job), now, job.laps ?? null, at);
+  return [took(at - now.began), !job.trying && percent, !job.trying && !now.stopped && left !== null && about(left)].join();
 }
 
 // Current destinations and the last good backup, even while the next one is running.
@@ -45,14 +45,15 @@ export function backupFacts(job: JobView, includeLast = true, lastLabel = "ë§ˆì§
 
 // What is told of one of them, and what can be done with it from here.
 export function About({ job, pc }: { job: JobView; pc?: string }) {
-  const at = useClock(true);
+  const box = useRef<HTMLDivElement>(null);
+  const at = useClock(box, job.status === "running" && !!job.progress, (t) => progressText(job, t), (job.progress?.began ?? 0) + 500);
   const [said, setSaid] = useState("");
   const list = steps(job);
   const now = job.status === "running" ? job.progress : null;
   const seen = now && outlook(list, now, job.laps ?? null, at);
   const percent = percentOf(job, at);
   return (
-    <div className={styles.about} data-kind={job.type} data-keep>
+    <div ref={box} className={styles.about} data-kind={job.type} data-keep>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{seen ? `${percent}%` : ""}</strong></header>
       <div className={styles.whole}><i style={{ width: `${percent}%` }} /></div>
       <dl>
@@ -77,7 +78,7 @@ export default function Going({ jobs, pcOf, onMore }: { jobs: JobView[]; pcOf?: 
   const shown = busy.slice(0, MOST);
   const told = shown.find((j) => j.id === picked);
   const runs = busy.some((j) => j.status === "running");
-  const at = useClock(runs);
+  const at = useClock(frame, shown.some(estimates), (t) => shown.map((j) => percentOf(j, t)).join());
   return (
     <div className={styles.going} ref={frame} data-going>
       <div className={styles.group}>

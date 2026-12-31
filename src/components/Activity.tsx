@@ -1,3 +1,4 @@
+import { useClock } from "./visible-clock";
 import { restoreText } from "@/lib/words";
 import Tip from "./Tip";
 import { useEffect, useRef, useState } from "react";
@@ -5,18 +6,18 @@ import type { Act, JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { ago, time } from "./format";
 import { nameOf } from "./kinds";
-import { percentOf, useClock } from "./Going";
+import { estimates, percentOf } from "./Going";
 import { useVirtual } from "./pretend-state";
 
 function Progress({ job }: { job: JobView }) {
-  const percent = percentOf(job, useClock(true));
-  return <span className={styles.reading}><span className={styles.mini}><span style={{ width: `${percent}%` }} /></span><strong>{percent}%</strong></span>;
+  const box = useRef<HTMLSpanElement>(null);
+  const percent = percentOf(job, useClock(box, estimates(job), (t) => percentOf(job, t)));
+  return <span ref={box} className={styles.reading}><span className={styles.mini}><span style={{ width: `${percent}%` }} /></span><strong>{percent}%</strong></span>;
 }
 
 // One line at the top: the backup that is running, or the last thing that happened. Opens the list of what happened before.
 export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts: Act[]; pcName: (job: JobView) => string }) {
   const [open, setOpen] = useState(false);
-  const [, tick] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const [older, setOlder] = useState<Act[]>([]); // read from the program as the list is scrolled down
   const [end, setEnd] = useState(false);
@@ -41,11 +42,6 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
   }
   const low = (e: React.UIEvent<HTMLUListElement>) => { const at = e.currentTarget; if (at.scrollHeight - at.scrollTop - at.clientHeight < 200) void readOn(); };
 
-  // "1분 전" gets older by itself.
-  useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), 30000);
-    return () => clearInterval(timer);
-  }, []);
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -60,6 +56,8 @@ export default function Activity({ jobs, acts, pcName }: { jobs: JobView[]; acts
 
   const running = jobs.find((j) => j.status === "running");
   const last = transfers.length ? all[0] : acts[0];
+  const since = last ? Date.parse(last.at) : 0;
+  useClock(box, !!last && !running, (t) => ago(since, t), since, 60000);
   const name = running ? nameOf(running) : last?.name;
   const what = running ? running.detail : restoreText(last?.text ?? "활동 없음");
   const pc = running && pcName(running);

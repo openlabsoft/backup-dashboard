@@ -1,5 +1,7 @@
+import { useClock } from "./visible-clock";
+import { estimates, percentOf, progressText } from "./Going";
 import Tip from "./Tip";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
 import { EXTRAS, isAway, isHeld, viaOf } from "@/lib/held";
 import { placesOf, titleOf } from "@/lib/places";
@@ -35,17 +37,14 @@ function Views({ id }: { id: string }) {
 // While a backup runs: how far it is as a whole, and which step it is at.
 function Running({ job, now }: { job: JobView; now: Now }) {
   const [show] = useShow(job.id);
-  const [at, setAt] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setAt(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const box = useRef<HTMLDivElement>(null);
+  const at = useClock(box, true, (t) => progressText(job, t), now.began + 500);
   const list = steps(job);
   const { here, step, percent: whole, left } = outlook(list, now, job.laps ?? null, at);
   const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole; // the steps of a trial are all short
   const stopped = now.stopped ? list.findIndex((s) => s.id === now.stopped) : -1;
   return (
-    <div className={styles.now} data-now data-keep>
+    <div ref={box} className={styles.now} data-now data-keep>
       <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트</span>}</p>
       <div className={styles.whole} role="progressbar" aria-label="백업 진행" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
       <p className={styles.times}><span>{took(Math.max(0, at - now.began))}째 하는 중</span>{!job.trying && stopped < 0 && left !== null && <span>{about(left)}</span>}</p>
@@ -64,18 +63,13 @@ function Running({ job, now }: { job: JobView; now: Now }) {
 
 // The same card in one line: what runs now or went wrong, or else when it was last and is next.
 export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
-  const [at, setAt] = useState(Date.now);
-  const runs = !!job.progress;
-  useEffect(() => {
-    if (!runs) return;
-    const timer = setInterval(() => setAt(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [runs]);
+  const box = useRef<HTMLDivElement>(null);
+  const at = useClock(box, estimates(job), (t) => percentOf(job, t));
   if (job.progress) {
     const list = steps(job);
     const { here, percent: whole } = outlook(list, job.progress, job.laps ?? null, at);
     const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole;
-    return <div className={styles.brief}><p className={styles.going}><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
+    return <div ref={box} className={styles.brief}><p className={styles.going}><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
   }
   if (wrong.length) return <div className={styles.brief}><Tip as="p" className={styles.failed} head={wrong.join("\n")}>{wrong[0]}{wrong.length > 1 && ` 외 ${wrong.length - 1}개`}</Tip></div>;
   if (job.draft) return <div className={styles.brief}><p className={styles.soft}><Needs job={job} /></p></div>;
@@ -138,27 +132,17 @@ const place = (list: { id: string }[], id?: string | null) => list.findIndex((s)
 const stoppedAt = (job: JobView) => { const list = steps(job); return job.trial ? (job.trial.ok ? -1 : place(list, job.trial.step)) : job.status === "cancelled" ? -1 : place(list, job.stopped); }; // where somebody cancelled is only in the log
 const isFirst = (job: JobView) => !job.draft && !job.lastSuccess && !job.stopped && job.status !== "queued";
 
-// The seconds left of the first minute after the dashboard came on.
-function useLeft(until: string | null) {
-  const [at, setAt] = useState(Date.now);
-  const left = until ? Math.max(0, Math.ceil((Date.parse(until) - at) / 1000)) : 0;
-  const waits = left > 0;
-  useEffect(() => {
-    if (!waits) return;
-    const timer = setInterval(() => setAt(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [waits]);
-  return left;
-}
-
 // The one line of a card where everything is told that there is to tell: only the most important thing at a time.
 export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidden: boolean }) {
-  const left = useLeft(job.calm);
   const { trial } = job;
   const last = job.log[0];
   const stopped = stoppedAt(job);
   // When a backup or a test begins, what was told goes away; its room stays until that ends, so that the buttons below do not move.
   const row = useRef<HTMLDivElement>(null), tall = useRef(0);
+  const until = !hint && !job.progress && job.calm && (job.status === "queued" || job.next === job.calm) ? Date.parse(job.calm) : 0;
+  const seconds = (t: number) => Math.max(0, Math.ceil((until - t) / 1000));
+  // eslint-disable-next-line react-hooks/purity -- stop the countdown at its deadline
+  const left = seconds(useClock(row, until > Date.now(), seconds, until));
   const busy = job.status === "running" || job.status === "queued";
   useLayoutEffect(() => {
     const { current } = row;

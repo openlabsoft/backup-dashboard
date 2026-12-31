@@ -1,10 +1,11 @@
+import { useClock } from "./visible-clock";
 import { useEffect, useRef, useState } from "react";
 import { FIXED } from "@/lib/fixed";
 import type { JobView, UpdateView, VersionView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
 import { buttonState, statusProps } from "./explain";
-import { percentOf, useClock } from "./Going";
+import { estimates, percentOf } from "./Going";
 import { nameOf } from "./kinds";
 import { may, me } from "./me";
 import look from "./Version.module.css";
@@ -43,7 +44,7 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
   const booked = !going && (receipt?.before === told ? receipt.reserved : !!reserve);
   const [open, setOpen] = useState(0); // what is said over the button
   const frame = useRef<HTMLDivElement>(null), started = useRef(0);
-  const waits = waitsOf(jobs, useClock(!!open));
+  const waits = waitsOf(jobs, useClock(frame, !!open && jobs.some(estimates), (t) => jobs.filter(estimates).map((j) => percentOf(j, t)).join()));
   for (const [what, ids] of [["백업 파일 삭제 중", told.removing], ["서비스 중지 상태", told.stopped]] as const) {
     for (const id of ids ?? []) {
       const job = jobs.find((j) => j.id === id);

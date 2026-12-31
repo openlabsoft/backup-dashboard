@@ -1,3 +1,4 @@
+import { useClock } from "./visible-clock";
 import { deletionPrompt, testSelection } from "@/lib/test-selection";
 import { useRecords, type Rec, type Source } from "./drill-records";
 import { restoreText } from "@/lib/words";
@@ -105,12 +106,14 @@ function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onP
   const done = before !== null && !live && !waits && records[0] && records[0].id !== before ? records[0] : undefined;
   const idle = !live && !waits && !done;
   const button = useRef<HTMLButtonElement>(null), pressed = useRef(0);
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => tick((i) => i + 1), 1000);
-    return () => clearInterval(timer);
-  }, [live]);
+  const stage = useRef<HTMLElement>(null);
+  const began = live?.at ? Date.parse(live.at) : 0;
+  const step = live?.steps?.at(-1);
+  const remaining = (ms: number) => live && live.share > 0.05 && live.share < 1 && ms > 5000 ? (ms / live.share) * (1 - live.share) : 0;
+  const at = useClock(stage, !!live, (t) => {
+    const left = remaining(t - began);
+    return [took(t - began), left && took(left), step && step.result !== "none" && took(t - Date.parse(step.at))].join();
+  }, began + 500);
   useEffect(() => {
     if (!id || why || !idle) return;
     let left = false;
@@ -120,9 +123,7 @@ function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onP
   const ready = why ? null : loaded;
   const known = idle ? ready : null, where = live?.where ?? done?.where ?? (job && ready?.place ? titled(job, ready.place) : "");
   const share = live ? Math.min(99, Math.floor(live.share * 100)) : 0;
-  // eslint-disable-next-line react-hooks/purity -- a clock
-  const gone = live?.at ? Date.now() - Date.parse(live.at) : 0;
-  const left = live && live.share > 0.05 && live.share < 1 && gone > 5000 ? (gone / live.share) * (1 - live.share) : 0;
+  const gone = began ? at - began : 0, left = remaining(gone);
   const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(restoreText(e.message))).finally(() => setBusy(false)); };
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (!job && "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
@@ -151,7 +152,7 @@ function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onP
       ? [["백업 파일", live.packed ? bytes(live.packed) : ""], ["저장 위치", live.where ?? ""], ["지난 시간", gone > 0 ? took(gone) : ""], ["남은 시간", left ? `약 ${took(left)}` : ""]]
       : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)]];
   return (
-    <section className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 테스트">
+    <section ref={stage} className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 테스트">
       <header>
         <h2><Sign of="restore" />지금 테스트</h2>
       </header>

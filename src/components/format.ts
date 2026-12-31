@@ -43,8 +43,8 @@ export function took(ms: number) {
   return m < 60 ? `${m}분 ${s % 60}초` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
 }
 
-export function ago(at: number) {
-  const m = Math.floor((Date.now() - at) / 60000);
+export function ago(at: number, now = Date.now()) {
+  const m = Math.floor((now - at) / 60000);
   if (language !== "ko") return m < 1 ? before(0, "second") : m < 60 ? before(m, "minute") : m < 24 * 60 ? before(Math.floor(m / 60), "hour") : before(Math.floor(m / 60 / 24), "day");
   if (m < 1) return "방금";
   if (m < 60) return `${m}분 전`;
