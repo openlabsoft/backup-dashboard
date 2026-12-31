@@ -1,3 +1,4 @@
+import { whileVisible } from "./visible-clock";
 import { useEffect, useRef, useState } from "react";
 import { clock } from "./format";
 import type { JobView } from "@/lib/types";
@@ -19,11 +20,13 @@ function lines(job: JobView, mood: Mood, days: number): string[] {
 const pick = <T,>(from: T[]) => from[Math.floor(Math.random() * from.length)];
 
 // Which of them speaks now, and what. Quiet while the page is not seen, a popup is open, or the person wants no motion.
-export function useChatter(who: { id: string; job: JobView; mood: Mood; days: number }[]) {
+export function useChatter(who: { id: string; job: JobView; mood: Mood; days: number }[], frame: React.RefObject<HTMLElement | null>) {
   const [said, say] = useState<{ id: string; text: string } | null>(null);
   const latest = useRef(who);
   useEffect(() => { latest.current = who; });
+  const active = who.length > 0;
   useEffect(() => {
+    if (!active || !frame.current) return;
     let last = "";
     let timer: ReturnType<typeof setTimeout>;
     const later = (ms = PAUSE[0] + Math.random() * (PAUSE[1] - PAUSE[0])) => { timer = setTimeout(speak, ms); };
@@ -36,8 +39,10 @@ export function useChatter(who: { id: string; job: JobView; mood: Mood; days: nu
       say({ id: one.id, text: pick(lines(one.job, one.mood, one.days)) });
       timer = setTimeout(() => { say(null); later(); }, SPEAKS);
     };
-    later(2500);
-    return () => clearTimeout(timer);
-  }, []);
+    return whileVisible(frame.current, () => {
+      later(2500);
+      return () => { clearTimeout(timer); say(null); };
+    });
+  }, [active, frame]);
   return said;
 }

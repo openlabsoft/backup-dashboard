@@ -1,3 +1,4 @@
+import { useCalendar } from "./calendar-clock";
 import Tip from "./Tip";
 import { language } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
@@ -147,11 +148,7 @@ export const All = ({ job, onClose }: { job: JobView; onClose: () => void }) => 
 // The button for those of all backup cards together.
 export function History({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
   const [open, setOpen] = useState(false);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useCalendar(jobs, FIXED.recent);
   // The backup cards that were backed up in the last month.
   const done = jobs.filter((job) => job.lastSuccess && now - Date.parse(job.lastSuccess) < FIXED.recent).length;
   const latest = jobs.reduce<string | undefined>((best, job) => {

@@ -1,3 +1,4 @@
+import { useCalendar } from "./calendar-clock";
 import { retained } from "./egg-log";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
@@ -182,7 +183,7 @@ function Partial({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => str
 const Tile = ({ name, big, small }: { name: string; big: string; small: React.ReactNode }) => <div><dt>{name}</dt><dd><b>{big}</b><small>{small}</small></dd></div>;
 
 export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
-  const [now, setNow] = useState(Date.now);
+  const now = useCalendar();
   const [unit, setUnit] = useState<Unit>(() => { try { return UNITS.find(([id]) => id === localStorage.getItem(UNIT))?.[0] ?? "day"; } catch { return "day"; } });
   const [away, setAway] = useState(0); // pages back from now
   const [of, setOf] = useState(""); // one backup card, or all
@@ -200,10 +201,6 @@ export default function Stats({ jobs, pcOf, label }: { list: PcView[]; jobs: Job
     return () => animations.forEach((animation) => animation.cancel());
   }, [away, unit, of]);
   const logs = useLogs(jobs);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
 
   const one = jobs.find((job) => job.id === of);
   const seen = one ? [one] : jobs;

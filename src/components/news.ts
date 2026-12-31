@@ -9,7 +9,7 @@ import { me } from "./me";
 // Which tabs have something new to look at, told only from what the page gets anyway. What was seen is kept in this browser.
 const SEEN = "backup-seen";
 const AWAY = 60_000; // ms to wait for a new PC to send its first backups
-const LOOK = 15_000; // ms
+let deadline: ReturnType<typeof setTimeout> | undefined;
 const VIRTUAL = "virtual-"; // of developer mode: see pretend-state.ts. Never kept
 
 // A sign of one thing on one tab. An event is new when its value is another one than the one that was seen.
@@ -36,6 +36,8 @@ export function did(url: string, method: string, answer: unknown) {
   const [, what, id, how] = /\/api\/(jobs|drills)(?:\/([\w-]+)\/(run|now))?$/.exec(url) ?? [];
   if (id) pressed.set(`${how} ${id}`, Date.now());
   else if (what === "jobs" && typeof (answer as { id?: unknown } | null)?.id === "string") pressed.set(`add ${(answer as { id: string }).id}`, Date.now());
+  else return;
+  if (input) look();
 }
 
 function signsOf({ list, jobs, acts }: Input): Sign[] {
@@ -61,6 +63,7 @@ function signsOf({ list, jobs, acts }: Input): Sign[] {
 }
 
 function look() {
+  clearTimeout(deadline);
   if (!input?.jobs) return;
   const { list, jobs, view } = input, now = Date.now(), looking = !document.hidden;
   for (const { id, online } of list) if (since.get(id)?.online !== online) since.set(id, { online, at: now });
@@ -76,7 +79,13 @@ function look() {
   }
   // Of a PC that is seen for the first time all there is counts as seen, once it has told of its backups.
   const having = new Set(jobs.map((job) => job.pc));
-  for (const { id, online } of list) if (online && !known.has(id) && (!id || having.has(id) || now - since.get(id)!.at >= AWAY)) seen.pcs.push(id);
+  let wait = Infinity;
+  for (const { id, online } of list) if (online && !known.has(id)) {
+    const left = since.get(id)!.at + AWAY - now;
+    if (!id || having.has(id) || left <= 0) seen.pcs.push(id);
+    else wait = Math.min(wait, left);
+  }
+  if (Number.isFinite(wait) && looking) deadline = setTimeout(look, wait);
   keep(seen);
   const next = [...fresh].filter((tab) => tab !== view).sort().join();
   if (next === tabs) return;
@@ -87,10 +96,10 @@ function look() {
 export function useNews({ list, jobs, acts, view }: Input): string[] {
   useEffect(() => { input = { list, jobs, acts, view }; look(); }, [list, jobs, acts, view]);
   useEffect(() => {
-    const timer = setInterval(look, LOOK), other = (e: StorageEvent) => { if (e.key === SEEN) { const { pcs = [], tabs = {} } = seen ?? {}, more = read(); seen = { pcs: [...new Set([...pcs, ...more.pcs])], tabs: Object.fromEntries([...new Set([...Object.keys(tabs), ...Object.keys(more.tabs)])].map((tab) => [tab, { ...tabs[tab], ...more.tabs[tab] }])) }; look(); } }; // seen in another window
+    const other = (e: StorageEvent) => { if (e.key === SEEN) { const { pcs = [], tabs = {} } = seen ?? {}, more = read(); seen = { pcs: [...new Set([...pcs, ...more.pcs])], tabs: Object.fromEntries([...new Set([...Object.keys(tabs), ...Object.keys(more.tabs)])].map((tab) => [tab, { ...tabs[tab], ...more.tabs[tab] }])) }; look(); } }; // seen in another window
     document.addEventListener("visibilitychange", look);
     window.addEventListener("storage", other);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); window.removeEventListener("storage", other); };
+    return () => { clearTimeout(deadline); document.removeEventListener("visibilitychange", look); window.removeEventListener("storage", other); };
   }, []);
   const now = useSyncExternalStore((tell) => { listeners.add(tell); return () => listeners.delete(tell); }, () => tabs);
   return useMemo(() => (now ? now.split(",") : []), [now]);

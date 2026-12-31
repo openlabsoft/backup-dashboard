@@ -1,6 +1,7 @@
+import { useCalendar } from "./calendar-clock";
 import Tip from "./Tip";
 import { block } from "./explain";
-import { type CSSProperties, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useMemo, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import styles from "./Queue.module.css";
@@ -73,17 +74,13 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
     : running ? "이미 백업 중이거나 차례를 기다리는 중" : `백업 카드 ${ready}개를 차례로 백업`;
   const [asks, setAsks] = useState(false); // before all of them begin
   const every = useRef<HTMLSpanElement>(null);
-  const [now, setNow] = useState(Date.now);
+  const now = useCalendar(jobs);
   const [open, setOpen] = useState(false);
   const schedule = useRef<HTMLOListElement>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [brief, setBrief] = useState(() => { try { return localStorage.getItem(BRIEF) === "yes"; } catch { return false; } }); // each day in one small box
   const [whole, setWhole] = useState<string | null>(null); // the day of which all are told
   const [picked, pick] = useState<string | null>(null); // the backup of a day that is told of
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(timer);
-  }, []);
   const days = useMemo(() => Array.from({ length: LIST }, (_, n) => { const day = new Date(now); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + n); return day; }), [now]);
   // All days are only worked out when they are looked at, or when the first ones are not enough for the line.
   const full = useMemo(() => { const few = planned(jobs, now, days.slice(0, LINE)); return open || few.length < LINE ? planned(jobs, now, days) : few; }, [jobs, now, days, open]);
@@ -108,8 +105,8 @@ export default function Queue({ jobs, pcOf, onAll, ready }: { jobs: JobView[]; p
   const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : date(at); };
   // Everybody in the line at the top can speak.
   const seen = (brief ? [] : line).flatMap(({ n, list, ranked }) => ranked.slice(0, list.length > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: n })));
-  const said = useChatter(seen);
   const frame = useRef<HTMLElement>(null);
+  const said = useChatter(seen, frame);
   const small = useRef<HTMLOListElement>(null);
   const row = useRef<HTMLOListElement>(null);
   const gone = useRef<HTMLDivElement>(null);

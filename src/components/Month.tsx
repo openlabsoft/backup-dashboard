@@ -1,3 +1,4 @@
+import { useCalendar } from "./calendar-clock";
 import Tip, { TipButton } from "./Tip";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
@@ -92,16 +93,12 @@ function sheet(year: number, month: number) {
 
 // A month as in a calendar, or a whole year: what was backed up is filled, what is to come has only an edge. With how many backups the plan makes.
 export default function Month({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
-  const [now, setNow] = useState(Date.now);
+  const now = useCalendar(jobs);
   const [away, setAway] = useState(0); // months from this one
   const [mode, setMode] = useState<"month" | "year">("month");
   const [open, setOpen] = useState<{ day?: string; key?: string } | null>(null); // a day of which all are told, or one backup, or one that was chosen of such a day
   const frame = useRef<HTMLDivElement>(null);
   const logs = useLogs(jobs);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
   const today = new Date(now), thisYear = today.getFullYear();
   const month = new Date(thisYear, today.getMonth() + away, 1), year = month.getFullYear();
   const days = sheet(year, month.getMonth());
