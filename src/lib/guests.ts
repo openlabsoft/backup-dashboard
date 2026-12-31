@@ -102,12 +102,20 @@ export async function removeUpload(depot: Depot, one: Guest) {
   }
 }
 
-export async function dropGuest(place: string): Promise<number> {
+export async function checkCopyPath(root: string, file: string) {
+  const [top, real] = await Promise.all([fs.realpath(root), fs.realpath(file)]);
+  if (real !== path.join(top, path.relative(root, file)) || path.dirname(path.dirname(real)) !== top) throw new Error("영구 저장소 밖의 폴더");
+}
+
+export async function dropGuest(place: string, expected?: { id: string; name: string }): Promise<number> {
   const { one, depot, title } = await guest(place), { drive } = depot;
+  if (expected && (one.job.id !== expected.id || one.name !== expected.name)) throw new Error("없는 백업 파일");
+  if (expected && drive && (!one.set || !(await (drive.s3 ? intactBucket : intact)(cloudJob(depot, one), one.set)))) throw new Error("백업할 때와 내용이 달라 삭제 불가");
   if (!drive) {
     const at = pathOf(depot, one);
+    if (expected) await checkCopyPath(depot.dest, at);
     if (await fs.stat(at).catch(() => null)) {
-      await untouched(at, Date.parse(one.came), one.bytes);
+      await untouched(at, Date.parse(one.came), one.bytes, !!expected);
       await fs.rm(at, { recursive: true, force: true, maxRetries: 3 });
       await fs.rmdir(path.dirname(at)).catch(() => {}); // stays while something is in it
     }

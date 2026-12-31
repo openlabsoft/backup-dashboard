@@ -16,7 +16,7 @@ import { list } from "./engine";
 import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { daysOf, whereOf } from "./keep";
-import { GUEST, cloudJob, dropGuest, guest, guestsNow, guestAt, pathOf } from "./guests";
+import { GUEST, checkCopyPath, cloudJob, dropGuest, guest, guestsNow, guestAt, pathOf } from "./guests";
 import { machine } from "./machine";
 import { readDest } from "./marker";
 import { FIRST_PLACE, isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
@@ -120,7 +120,7 @@ const sent = (b: Backup) => Object.values(b.files).reduce((n, [bytes]) => n + by
 
 // Copies that were made by hand, in a folder that is called after the backup. There is no list of them there: only what has the name of a backup from the log is looked at, and only what was there when the copying ended is ours.
 export const STORE = STORE_PLACE;
-async function inStore(job: Job, dest: string, names: string[], log: LogEntry[], ends: number[], unavailable?: () => void): Promise<{ dir: string; kept: Kept[] }[]> {
+async function inStore(job: Job, dest: string, names: string[], log: LogEntry[], ends: number[], unavailable?: () => void, single = false): Promise<{ dir: string; kept: Kept[] }[]> {
   if (!(await isFolder(diskOf(dest)))) throw new Error("저장할 위치를 열 수 없음");
   const one = placesOf(job).length === 1, known = new Map(log.toReversed().flatMap((e) => (e.ok ? [fileOf(e.message), ...Object.values(e.names ?? {})].flatMap((name) => (name ? [[name, e] as const] : [])) : [])));
   return Promise.all([...new Set(names.map((name) => name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || job.id))].map(async (folder) => {
@@ -129,9 +129,9 @@ async function inStore(job: Job, dest: string, names: string[], log: LogEntry[],
       const entry = known.get(name);
       if (!entry) continue;
       const at = path.join(dir, name), stat = await fs.lstat(at), stamp = [stat.dev, stat.ino, stat.ctimeMs, stat.size].join(" "), told = one ? entry.size : undefined, key = `${at}|${stat.birthtimeMs}`;
-      const end = ends.findLast((t) => t >= stat.birthtimeMs - LATER); // the newest comes first
-      if (stat.isDirectory()) kept.push({ name, stamp, bytes: told ?? measure(key, () => folderSize(at)), ...(end && { key, look: () => untouched(at, end, told) }) });
-      else if (stat.isFile()) kept.push({ name, stamp, bytes: stat.size, ...(end && { whole: stat.ctimeMs <= end + LATER && (told === undefined || stat.size === told) }) });
+      const end = ends.findLast((t) => t >= (single ? Math.floor(stat.birthtimeMs) : stat.birthtimeMs - LATER)); // the newest comes first
+      if (stat.isDirectory()) kept.push({ name, stamp, bytes: told ?? measure(key, () => folderSize(at)), ...(end && { key, look: () => untouched(at, end, told, single) }) });
+      else if (stat.isFile()) kept.push({ name, stamp, bytes: stat.size, ...(end && { whole: (single ? Math.floor(stat.ctimeMs) <= end : stat.ctimeMs <= end + LATER) && (told === undefined || stat.size === told) }) });
     }
     return { dir, kept };
   }));
@@ -372,15 +372,16 @@ const same = (stat: { size: number; ctimeMs: number }, end: number, told?: numbe
 class Other extends Error { constructor() { super("백업할 때와 내용이 다름. 삭제 안 함"); } }
 
 // Everything in the folder of a backup is as the backup left it: nothing was put in, changed or moved there since.
-export async function untouched(at: string, end: number, told?: number) {
+export async function untouched(at: string, end: number, told?: number, single = false) {
   const top = await fs.lstat(at);
+  if (single && !(Math.floor(top.ctimeMs) <= end)) throw new Other();
   if (!top.isDirectory()) { if (!top.isFile() || !same(top, end, told)) throw new Other(); return top.size; }
   let size = 0;
   const latest = end + LATER, folders = [at];
   while (folders.length) {
     const dir = folders.pop()!, names = await fs.readdir(dir);
     for (let i = 0; i < names.length; i += 32) for (const { p, s } of await Promise.all(names.slice(i, i + 32).map(async (name) => ({ p: path.join(dir, name), s: await fs.lstat(path.join(dir, name)) })))) {
-      if (s.ctimeMs > latest) throw new Other();
+      if (single ? Math.floor(s.ctimeMs) > end : s.ctimeMs > latest) throw new Other();
       if (s.isDirectory()) folders.push(p); else if (s.isFile()) size += s.size;
     }
   }
@@ -630,10 +631,10 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
 
 // Deletes one backup at one place, or with `every` at all of its places. Also the newest one: what stays is for the user to say.
 export async function drop(id: string, place: string, name: string, every: boolean, single = false) {
-  if (place.startsWith(GUEST)) return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => { row.bytes = await dropGuest(place); row.state = "gone"; });
+  if (place.startsWith(GUEST)) return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => { row.bytes = await dropGuest(place, single ? { id, name } : undefined); row.state = "gone"; });
   if (!(await read()).jobs.some((j) => j.id === id)) throw new Error("없는 백업");
   return begin([{ job: id, name, bytes: 0, state: "waits" }], async (row) => {
-    row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name) : dropAt(id, place, name, single ? false : every, false, undefined, single));
+    row.bytes = await (place.startsWith(STORE) ? dropCopy(id, place, name, undefined, false, single) : dropAt(id, place, name, single ? false : every, false, undefined, single));
     row.state = "gone";
   });
 }
@@ -659,9 +660,9 @@ async function dropAt(id: string, at: string, name: string, every: boolean, held
 }
 
 // A file in a copy store, when it is one of ours and as it was copied.
-async function copyThere(job: Job, store: StoreView, at: string, name: string) {
+async function copyThere(job: Job, store: StoreView, at: string, name: string, single = false) {
   const past = pastOf(job, await readActs());
-  const its = (await inStore(job, store.dest, [storeSub(job, store), ...past.names], await readHistory(job.id), past.ends)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
+  const its = (await inStore(job, store.dest, [storeSub(job, store), ...past.names], await readHistory(job.id), past.ends, undefined, single)).find(({ dir }) => at === `${STORE}${store.id} ${path.basename(dir)}`), one = its?.kept.find((k) => k.name === name);
   if (!one) throw new Error("없는 백업 파일");
   if (one.whole === undefined && !one.look) throw new Error("백업 기록으로 확인할 수 없어 삭제 불가");
   if (one.whole === false) throw new Other();
@@ -700,7 +701,7 @@ async function recordedCopy(id: string, from: string, name: string) {
 }
 
 // What was copied to a copy store. remove-file.ts knows only the places of a backup.
-async function dropCopy(id: string, at: string, name: string, before?: (job: Job, store: StoreView) => Promise<void>, held = false): Promise<number> {
+async function dropCopy(id: string, at: string, name: string, before?: (job: Job, store: StoreView) => Promise<void>, held = false, single = false): Promise<number> {
   const { jobs } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(job?.stores).find((s) => at.startsWith(`${STORE}${s.id} `));
   if (!job || !store) throw new Error("없는 백업 파일");
   if (!held) notCopying(id);
@@ -708,7 +709,8 @@ async function dropCopy(id: string, at: string, name: string, before?: (job: Job
   shared.active.add(id); // nothing is copied there meanwhile
   try {
     await before?.(job, store);
-    const { file, bytes } = await copyThere(job, store, at, name);
+    const { file, bytes } = await copyThere(job, store, at, name, single);
+    if (single) await checkCopyPath(store.dest, file);
     await fs.rm(file, { recursive: true, force: true, maxRetries: 3 });
     await update((d) => addAct(d, job, `백업 파일 삭제 ${name} (${store.title})`));
     return bytes;

@@ -4,8 +4,8 @@ import type { Card, Listed, Preview } from "@/lib/retention";
 import type { JobView } from "@/lib/types";
 import { FIRST_PLACE, STORE_PLACE } from "@/lib/places";
 import { cloudName, fileOf, needsTemp } from "@/lib/steps";
-import { COPIES, copiesOf, depotsOf, removeCopy, removeKept } from "./pretend-stores";
-import { diskOf, freeOf, isBusy, isLost, keptOf, MAKES, now, type Pc, sumOf, withRooms } from "./pretend-state";
+import { COPIES, copiesOf, depotsOf, removeCopy, removeKept, removeVisitor } from "./pretend-stores";
+import { diskOf, freeOf, isBusy, isLost, keptOf, MAKES, now, OURS, type Pc, sumOf, withRooms } from "./pretend-state";
 
 // The disks and backup files that are only drawn: looked at and deleted as on the page for the real ones, see disks.ts. A file here is a line in the log of a card. There is no other one.
 const TURN = [60, 350]; // ms for a file: at least, at most
@@ -103,7 +103,14 @@ function preview(pc: Pc, rule: Rule, copies: boolean, free: boolean, listed?: Li
 export function disksAnswer(pc: Pc, url: string, body?: unknown): unknown {
   if (/^\/api\/disks(\?|$)/.test(url)) return disksView(pc);
   const known = (id: string) => { const it = tasks.get(pc.id)?.task; if (!it || it.id !== id) throw new Error("없는 작업"); return it; };
-  if (url === "/api/disks/drop") { const { id, name, place } = body as { id: string; name: string; place: string }; return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], gone); }
+  if (url === "/api/disks/drop") {
+    const { id, name, place } = body as { id: string; name: string; place: string };
+    return begin(pc.id, [{ job: id, name, place, bytes: 0, state: "waits" }], (row) => {
+      if (!place.startsWith(STORE_PLACE + OURS)) return gone(row);
+      row.bytes = removeVisitor(pc.id, id, place, name);
+      row.state = "gone";
+    });
+  }
   if (url === "/api/disks/retention/preview") {
     const days = daysOf(body as Record<string, unknown>);
     const { n, where, free, listed, spot } = body as { n: number; where?: string; free?: boolean; listed?: Listed[]; spot?: string };

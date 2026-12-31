@@ -30,7 +30,7 @@ export default function DisksDrop({ single, frame, waiting, egg, file: first, sp
     setBusy(true);
     try {
       // An egg still uses its original all-destinations operation. Only an explicit location uses disk deletion.
-      if (egg && (every || !spots || spots.length < 2)) {
+      if (egg && !single && (every || !spots || spots.length < 2)) {
         await ask(at(on, `/api/jobs/${file.job}/files`), "DELETE", { name: egg.main });
         onDone();
         return;

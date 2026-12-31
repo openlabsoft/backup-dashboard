@@ -148,12 +148,21 @@ export function EggDetails({ allowDelete = true, transfers, copySource, job, i, 
   const noFetch = !may("admin") && "권한 없음";
   const waiting = deleteWait(job, useTransfers());
   const busy = !!job.cancel || job.status === "running" || job.status === "queued";
-  const noDrop = !may("delete") ? "삭제 권한 없음" : !allowDelete || !main || !spots.some((s) => s.called) ? "백업 기록으로 확인할 수 없음"
-    : busy ? "백업 중. 끝난 뒤 가능" : waiting;
+  const singleCopy = spots.length === 1 ? copySource : undefined;
+  const dropName = singleCopy?.name ?? (allowDelete ? main : undefined);
+  const target = sure?.places[0];
+  const samePlace = target?.pc === singleCopy?.copyPc && (!singleCopy || target?.file.place === singleCopy.place);
+  const noDrop = !may("delete") ? "삭제 권한 없음"
+    : !singleCopy && (!allowDelete || !main || !spots.some((s) => s.called)) ? "백업 기록으로 확인할 수 없음"
+    : singleCopy && spots[0].no ? spots[0].no : busy ? "백업 중. 끝난 뒤 가능" : waiting;
   const file = !!name?.endsWith(".zip");
   const lies = spots.flatMap(({ id, title, form }) => (form ? { id, title, form } : []));
   const done = at && time(new Date(Date.parse(at) + durationMs).toISOString());
   const confirm = (main: string) => {
+    if (singleCopy) {
+      setSure({ main, places: [{ name: spots[0].title, pc: singleCopy.copyPc, file: { job: job.id, place: singleCopy.place, name: main, bytes: size ?? null, others: 0 } }] });
+      return;
+    }
     const originals = spots.filter((s) => s.called);
     const places = originals.map((s) => ({
       name: s.title, file: { job: job.id, place: s.id, name: s.called!, no: s.no, bytes: null, others: originals.length - 1 },
@@ -198,14 +207,14 @@ export function EggDetails({ allowDelete = true, transfers, copySource, job, i, 
           {downloadName ? paths[0] : paths}
           {downloadName && <button type="button" {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, downloadName, false, copySource)}><Sign of="down" />내려받기</button>}
           {downloadName && paths.slice(1)}
-          {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
+          {dropName && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && !!dropName) ? "busy" : "unavailable")} onClick={() => confirm(dropName)}><Sign of="remove" />백업 파일 삭제</button>}
           {transfers}
         </div>
       </footer>
     </div>
-    {sure && main === sure.main && <DisksDrop frame={frame} egg={{ main, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
+    {sure && dropName === sure.main && samePlace && <DisksDrop single={!!singleCopy} frame={frame} egg={{ main: dropName, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
       at={sure.places} type={job.type} card={nameOf(job)} on={job.pc ?? ""}
-      onClose={() => setSure(undefined)} onDone={(place) => { setSure(undefined); onDeleted(main, place); }} />}
+      onClose={() => setSure(undefined)} onDone={(place) => { setSure(undefined); onDeleted(dropName, place); }} />}
   </>;
 }
 
