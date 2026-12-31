@@ -294,11 +294,14 @@ export default function Eggs({ job }: { job: JobView }) {
     </svg>
   );
   // Under each place what is there, the newest first. A backup has the same number wherever it is. One that is there but not in the log comes last.
-  const groups = places.map((place, n) => {
-    const its = Math.min(mostOf(job), kept[n].count ?? 0), known = made(job, log, many ? place.id : undefined).slice(0, its).map((e) => ones.indexOf(e));
+  const indices = new Map(all ? ones.map((entry, i) => [entry, i]) : []);
+  const groups = !all ? [] : places.map((place, n) => {
+    const its = Math.min(mostOf(job), kept[n].count ?? 0), known = made(job, log, many ? place.id : undefined).slice(0, its).map((e) => indices.get(e) ?? -1);
     return { place, kept: kept[n], list: [...known, ...Array.from({ length: its - known.length }, (_, k) => ones.length + k)] };
   });
-  const names = ones.filter((_, i) => groups.some(({ list }) => list.includes(i))).flatMap((e) => fileOf(e.message) ?? []), taken = names.filter((name) => ticked.includes(name));
+  const listed = new Set(groups.flatMap(({ list }) => list));
+  const names = !all ? [] : ones.filter((_, i) => listed.has(i)).flatMap((e) => fileOf(e.message) ?? []);
+  const taken = names.filter((name) => ticked.includes(name));
   const tick = (i: number) => {
     const name = ones[i] && fileOf(ones[i].message);
     return copies && name && <input type="checkbox" aria-label={`복사할 백업 ${i + 1}`} checked={ticked.includes(name)} onChange={(e) => setTicked(e.target.checked ? [...ticked, name] : ticked.filter((one) => one !== name))} />;

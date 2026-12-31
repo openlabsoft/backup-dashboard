@@ -9,7 +9,19 @@ import { logs, OURS } from "./pretend-state";
 // Each place has a name of its own for it. An older entry only knows that of the first one.
 export const calledAt = (e: LogEntry, id: string) => (e.names ? e.names[id] : id === FIRST_PLACE ? fileOf(e.message) : undefined);
 // The backups that were made, the newest first. A run that found nothing changed made no new one, so only those with a name count.
-export const made = (job: JobView, log: LogEntry[], id?: string) => log.filter((e, i) => e.ok && (job.method === "sync" || (!e.gone && (id ? calledAt(e, id) : fileOf(e.message)) && log.findIndex((o) => o.message === e.message) === i)));
+// The first occurrence wins even if it failed or was removed.
+export function retained(log: LogEntry[]) {
+  const seen = new Set<string>();
+  return log.filter((e) => {
+    if (seen.has(e.message)) return false;
+    seen.add(e.message);
+    return e.ok && !e.gone;
+  });
+}
+
+export const made = (job: JobView, log: LogEntry[], id?: string) => job.method === "sync"
+  ? log.filter((e) => e.ok)
+  : retained(log).filter((e) => id ? calledAt(e, id) : fileOf(e.message));
 export const countAt = (job: JobView, id: string) => (job.more?.length ? (job.counts ? job.counts[id] : id === FIRST_PLACE ? job.count : job.saved?.[id]?.count) : job.count) ?? null;
 export const mostOf = (job: JobView) => (job.method === "sync" ? 1 : job.keep);
 

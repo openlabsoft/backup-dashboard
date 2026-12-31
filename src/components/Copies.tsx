@@ -1,3 +1,4 @@
+import { retained } from "./egg-log";
 import { permanentName } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import Bubble from "./Bubble";
@@ -211,7 +212,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
     return () => { left = true; };
   }, [job.id, store.id, over]);
   const count = Math.max(0, job.count ?? 0, ...Object.values(job.counts ?? {}).map((n) => n ?? 0));
-  const files = log.flatMap((e, i) => { const name = e.ok && !e.gone && fileOf(e.message); return name && log.findIndex((o) => o.message === e.message) === i ? [{ name, at: e.at, size: e.size }] : []; }).slice(0, Math.min(count, job.keep));
+  const files = retained(log).flatMap((e) => { const name = fileOf(e.message); return name ? [{ name, at: e.at, size: e.size }] : []; }).slice(0, Math.min(count, job.keep));
   const under = !!job.copying && !job.copying.ended;
   async function go() {
     setSaid(null);

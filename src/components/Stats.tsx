@@ -1,3 +1,4 @@
+import { retained } from "./egg-log";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { language } from "@/i18n";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
@@ -64,7 +65,7 @@ function runsOf(job: JobView, log: LogEntry[]): Run[] {
 // What the backups that are still there take, at every place: counted as on the backup card, see Eggs.tsx. sure: false when the size of one of them was not written down, or a place cannot be looked at.
 function taken(job: JobView, log: LogEntry[]): { size: number; sure: boolean } {
   const sync = job.method === "sync";
-  const good = log.filter((e, i) => e.ok && (sync ? e.size !== undefined : !e.gone && log.findIndex((o) => o.message === e.message) === i));
+  const good = sync ? log.filter((e) => e.ok && e.size !== undefined) : retained(log);
   let size = 0, sure = true;
   for (const { id } of placesOf(job)) {
     const main = id === FIRST_PLACE;
