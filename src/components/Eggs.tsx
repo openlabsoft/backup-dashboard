@@ -164,12 +164,15 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
     if (!await copy(spot.at)) return report(button, "주소를 복사하지 못함");
     if (button.getClientRects().length) explainText(button, message.replace("{0}", () => source), 2500, 420);
   };
+  // One button copies a path, however many places there are: that of the first, where the backup itself is kept.
+  const final = spots.find((s) => s.at), copies = spots.find((s) => s.at && !s.web && !canOpen(s));
   const paths = spots.map((s) => {
     const { id, web, at } = s, title = s.actionName || s.title;
     if (web) return <a key={id} href={web} target="_blank" rel="noopener noreferrer"><Sign of="open" />{many ? `${title} 열기` : "구글 드라이브 열기"}</a>;
     if (!at) return null;
     if (canOpen(s)) return <button key={id} className={base.primary} type="button" onClick={(e) => void openPath(e.currentTarget, at, job)}><Sign of="folder" />{many ? `${title} 열기` : "저장된 곳 열기"}</button>;
-    return <button key={id} className={base.primary} type="button" title={spots.length > 1 ? title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, s)}>
+    if (s !== copies || !final) return null;
+    return <button key={id} className={base.primary} type="button" title={spots.length > 1 ? final.actionName || final.title : undefined} {...buttonState(noEdit, "unavailable")} onClick={(e) => void copyHere(e.currentTarget, final)}>
       <Sign of="copy" />경로 복사
     </button>;
   }).filter((item) => item !== null);

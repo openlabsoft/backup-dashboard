@@ -181,7 +181,7 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
   const copy = <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>;
   const move = <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>;
   return (
-    <EggDetails transfers={allowDelete && main ? <>{move}{copy}</> : <>{copy}{move}</>} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+    <EggDetails transfers={<>{move}{copy}</>} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={main}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );

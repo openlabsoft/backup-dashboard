@@ -64,7 +64,8 @@
 /* Glass cards override the page colours beneath the popover. */
 :root { --egg-button-tint: var(--tint); }
 .buttons { --tint: var(--egg-button-tint); --panel: var(--solid); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 7px; }
-.buttons > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* They are piled up from the bottom: an odd one stands alone in the first line. */
+.buttons > :first-child:nth-last-child(odd) + * { grid-column-start: 1; }
 .eggs .told .buttons :is(a, button) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px;
   padding: 6px 8px; font-size: 0.84rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto;
