@@ -21,6 +21,7 @@
 /* Whose address was copied: the name counts. */
 .said[data-took] { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; white-space: nowrap; }
 .said b { overflow: hidden; font-size: 1.02rem; font-weight: 800; text-overflow: ellipsis; }
+.said > span { min-width: 0; white-space: normal; text-wrap: balance; }
 .said:not([data-took]) b { font-size: inherit; font-weight: inherit; }
 .said svg { flex: none; width: 16px; height: 16px; padding: 2px; border-radius: 50%; background: var(--accent); color: var(--on-accent); stroke-width: 3.4; }
 .store > header dl { display: flex; flex: none; }

@@ -14,7 +14,7 @@ import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { check } from "./check";
-import { copy } from "./copy";
+import { copy, pathCopied } from "./copy";
 import { brief, bytes, time, took } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
@@ -80,8 +80,10 @@ function report(button: HTMLButtonElement, text: string) {
   if (text && button.getClientRects().length) explain(button, text);
 }
 
-export async function copyPath(button: HTMLButtonElement, path: string, success: string) {
-  report(button, await copy(path) ? success : "주소를 복사하지 못함");
+export async function copyPath(button: HTMLButtonElement, path: string, pc: string, cloud: boolean) {
+  const done = await copy(path);
+  if (!done || cloud) return report(button, done ? pc : "주소를 복사하지 못함");
+  if (button.getClientRects().length) explainText(button, pathCopied(pc));
 }
 
 export async function openPath(button: HTMLButtonElement, value: string, job: JobView) {
@@ -159,10 +161,9 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
   const copyHere = async (button: HTMLButtonElement, spot: EggDetailsProps["spots"][number]) => {
     const cloud = spot.drive ?? (!many ? drive : undefined);
     const pc = pcNameOf(spot.pc ?? job.pc);
-    const source = cloud ? tr(cloudName(cloud)) : pc === "이 PC" ? tr(pc) : pc;
-    const message = cloud || /(?:^| )PC$/i.test(pc) ? tr("복사 완료: {0}입니다") : tr("복사 완료: {0} PC입니다");
+    const message = cloud ? tr("복사 완료: {0}입니다").replace("{0}", () => tr(cloudName(cloud))) : pathCopied(pc);
     if (!await copy(spot.at)) return report(button, "주소를 복사하지 못함");
-    if (button.getClientRects().length) explainText(button, message.replace("{0}", () => source), 2500, 420);
+    if (button.getClientRects().length) explainText(button, message, 2500, 420);
   };
   // One button copies a path, however many places there are: that of the first, where the backup itself is kept.
   const final = spots.find((s) => s.at), copies = spots.find((s) => s.at && !s.web && !canOpen(s));

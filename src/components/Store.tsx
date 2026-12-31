@@ -5,7 +5,7 @@ import { language } from "@/i18n";
 import Arrow from "./Arrow";
 import { ask } from "./ask";
 import { Says } from "./Bubble";
-import { copy } from "./copy";
+import { aroundPc, copy, pathCopied } from "./copy";
 import { kindOf, whereIs } from "./depots";
 import Fold from "./Fold";
 import { bytes } from "./format";
@@ -37,13 +37,13 @@ function Links({ pc, store }: { pc: PcView; store: DepotView }) {
     const good = await copy(address);
     say({ at: "copy", ...(!good ? { text: "주소를 복사하지 못함" } : { text: drive ? cloudName(drive) : pc.name || "이 PC", took: drive ? "store" : "pc" }) });
   };
-  const adds = said?.took === "pc" && !/\bPC\b/i.test(said.text), whose = said && (adds ? `${said.text} PC` : said.text); // not twice
+  const [before, after] = aroundPc();
   return (
     <span ref={frame} className={styles.links}>
       {(web || (!drive && opens({ pc: pc.id }) && may("edit"))) && <button type="button" data-said={said?.at === "go" ? "yes" : undefined} aria-label={`${store.title} 바로가기`} onClick={() => void go()}>바로가기</button>}
       {address && <button type="button" data-said={said?.at === "copy" ? "yes" : undefined} aria-label={web ? `${store.title} 링크 복사` : `${store.title} 경로 복사`} onClick={() => void take()}>{web ? "링크 복사" : "경로 복사"}</button>}
-      <span className={styles.told} role="status">{said && whose}</span>
-      {said && <Says frame={frame} at="[data-said]" away={said.away}><span className={styles.said} data-took={said.took}>{said.took && <Sign of="check" />}<b>{said.text}</b>{adds && " PC"}</span></Says>}
+      <span className={styles.told} role="status">{said && (said.took === "pc" ? pathCopied(said.text) : said.text)}</span>
+      {said && <Says frame={frame} at="[data-said]" away={said.away}><span className={styles.said} data-took={said.took}>{said.took && <Sign of="check" />}{said.took === "pc" ? <span>{before}<b>{said.text}</b>{after}</span> : <b>{said.text}</b>}</span></Says>}
     </span>
   );
 }

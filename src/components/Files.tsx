@@ -108,7 +108,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const denied = (s: Spot) => !web(s) && !may("edit") && "권한 없음";
   const show = async (s: Spot, button: HTMLButtonElement) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return copyPath(button, whole(s), pcNameOf(s.pc));
+    if (!canOpen(s)) return copyPath(button, whole(s), pcNameOf(s.pc), !!s.drive);
     return openPath(button, whole(s), job);
   };
   const waiting = deleteWait(job, useTransfers());
