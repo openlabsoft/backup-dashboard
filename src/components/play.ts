@@ -14,7 +14,10 @@ export function play(size: () => void, draw: (seconds: number, mouse: Mouse) => 
     if (at - last >= FRAME - 2) { last = at; draw(at / 1000, mouse); }
     frame = requestAnimationFrame(loop);
   };
-  const go = () => { if (!frame) frame = requestAnimationFrame(loop); };
+  const go = () => {
+    if (document.hidden || calm.matches) { cancelAnimationFrame(frame); frame = 0; }
+    else if (!frame) frame = requestAnimationFrame(loop);
+  };
   const fit = () => { size(); draw((last || 4000) / 1000, mouse); };
   const follow = (e: PointerEvent) => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = 1 - (e.clientY / innerHeight) * 2; mouse.over = true; };
   const leave = () => { mouse.over = false; };

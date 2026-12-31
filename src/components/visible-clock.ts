@@ -1,25 +1,41 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 
-// Run only while both the page and the element are visible. Recheck immediately on return.
-export function whileVisible(element: Element | null, start: () => () => void) {
-  let inside = !element, stop: (() => void) | undefined;
-  const sync = () => {
-    if (inside && !document.hidden) stop ??= start();
+type Watch = (inside: boolean) => void;
+const watchers = new Map<Element, { inside: boolean; callbacks: Set<Watch> }>();
+let observer: IntersectionObserver | undefined;
+const visibility = () => {
+  for (const { callbacks, inside } of watchers.values()) callbacks.forEach((fn) => fn(inside && !document.hidden));
+};
+
+// Share one observer even when a page contains hundreds of eggs.
+export function whileVisible(element: Element, start: () => () => void) {
+  let stop: (() => void) | undefined;
+  return observeVisibility(element, (shown) => {
+    if (shown) stop ??= start();
     else { stop?.(); stop = undefined; }
-  };
-  const observer = element && new IntersectionObserver((entries) => {
-    inside = entries[entries.length - 1].isIntersecting;
-    sync();
   });
-  if (element) observer?.observe(element);
-  document.addEventListener("visibilitychange", sync);
-  sync();
+}
+
+export function observeVisibility(element: Element, sync: Watch) {
+  observer ??= new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const item = watchers.get(target);
+      if (!item) continue;
+      item.inside = isIntersecting;
+      item.callbacks.forEach((fn) => fn(isIntersecting && !document.hidden));
+    }
+  });
+  if (!watchers.size) document.addEventListener("visibilitychange", visibility);
+  const item = watchers.get(element) ?? { inside: false, callbacks: new Set<Watch>() };
+  watchers.set(element, item);
+  item.callbacks.add(sync);
+  observer.observe(element);
+  if (item.callbacks.size > 1 || document.hidden) sync(item.inside && !document.hidden);
   return () => {
-    inside = false;
-    observer?.takeRecords();
-    observer?.disconnect();
-    document.removeEventListener("visibilitychange", sync);
-    stop?.();
+    sync(false);
+    item.callbacks.delete(sync);
+    if (!item.callbacks.size) { observer?.unobserve(element); watchers.delete(element); }
+    if (!watchers.size) document.removeEventListener("visibilitychange", visibility);
   };
 }
 
@@ -32,7 +48,7 @@ export function useClock(ref: RefObject<Element | null>, runs: boolean, reading:
     if (reading(now) !== reading(at)) tick((n) => n + 1);
   });
   useEffect(() => {
-    if (!runs || !Number.isFinite(origin)) return;
+    if (!runs || !Number.isFinite(origin) || !ref.current) return;
     return whileVisible(ref.current, () => {
       let timer: ReturnType<typeof setTimeout>;
       const look = () => {

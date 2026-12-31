@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import { start } from "./i18n";
 import { still } from "./components/still";
 import { theme } from "./components/theme";
+import { watchMotion } from "./components/visible-motion";
 import "./globals.css";
 import "./glass.css";
 
+watchMotion();
 theme.start();
 still();
 await start(); // before anything is written

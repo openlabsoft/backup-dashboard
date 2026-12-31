@@ -206,3 +206,5 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
 /* What is written on the picture itself gets something to stand on. */
 :is([data-theme="sky"], [data-theme="snow"]) main :is(h2[class*="_group_"] > *, p[class*="_empty_"]) { background: var(--solid); }
 :is([data-theme="sky"], [data-theme="snow"]) main h2[class*="_group_"] > * { padding: 3px 13px; border-radius: 99px; box-shadow: var(--lift); }
+
+[data-motion-paused], [data-motion-paused]::before, [data-motion-paused]::after { animation-play-state: paused !important; }
