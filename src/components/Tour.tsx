@@ -53,9 +53,26 @@ export default function Tour({ names, scheduled, onClose }: { names: TourName[];
     };
     settle();
     // What it points at can still move, while the page draws itself.
-    const timer = setInterval(settle, 200);
-    window.addEventListener("resize", settle);
-    return () => { clearInterval(timer); window.removeEventListener("resize", settle); };
+    let frame = 0;
+    const schedule = () => {
+      if (!frame && !document.hidden) frame = requestAnimationFrame(() => { frame = 0; settle(); });
+    };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(card.current!);
+    if (target) {
+      resize.observe(target);
+      resize.observe(document.body);
+    }
+    const shifts = PerformanceObserver.supportedEntryTypes.includes("layout-shift") ? new PerformanceObserver(schedule) : null;
+    shifts?.observe({ type: "layout-shift" });
+    const events = ["resize", "scroll", "visibilitychange", "transitionend", "animationend"];
+    for (const event of events) window.addEventListener(event, schedule, true);
+    return () => {
+      shifts?.disconnect();
+      resize.disconnect();
+      for (const event of events) window.removeEventListener(event, schedule, true);
+      cancelAnimationFrame(frame);
+    };
   }, [stop]);
 
   const end = () => { names.forEach(remember); onClose(); };

@@ -27,20 +27,25 @@ export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<H
         return target;
       };
       const follow = () => {
+        picture = 0;
+        if (document.hidden) return;
         const { innerHeight: height } = window, by = at.y < EDGE ? at.y - EDGE : at.y > height - EDGE ? at.y - height + EDGE : 0;
         if (by && !document.elementFromPoint(at.x, at.y)?.closest("[data-dock]")) window.scrollBy(0, Math.max(-1, Math.min(1, by / EDGE)) * FAST);
         look();
-        picture = requestAnimationFrame(follow);
+      };
+      const schedule = () => {
+        if (held && !picture && !document.hidden) picture = requestAnimationFrame(follow);
       };
       const move = (e: PointerEvent) => {
         at.x = e.clientX;
         at.y = e.clientY;
-        if (held || Math.hypot(at.x - from.x, at.y - from.y) < FAR) return;
+        if (held) return schedule();
+        if (Math.hypot(at.x - from.x, at.y - from.y) < FAR) return;
         held = true;
         document.documentElement.dataset.dragging = "yes";
         getSelection()?.removeAllRanges();
         setDrag({ id, over: "" });
-        picture = requestAnimationFrame(follow);
+        schedule();
       };
       const stop = () => {
         end = undefined;
@@ -61,7 +66,7 @@ export function useDrag(frame: RefObject<HTMLElement | null>, ghost: RefObject<H
         if (target && store) now.current.onDrop(id, store, target);
       };
       const key = (e: KeyboardEvent) => { if (e.key === "Escape" && held) { e.preventDefault(); e.stopPropagation(); stop(); } };
-      const all = [["pointermove", move], ["pointerup", up], ["pointercancel", stop], ["blur", (e: Event) => { if (e.target === window) stop(); }], ["keydown", key]] as const;
+      const all = [["scroll", schedule], ["resize", schedule], ["visibilitychange", schedule], ["pointermove", move], ["pointerup", up], ["pointercancel", stop], ["blur", (e: Event) => { if (e.target === window) stop(); }], ["keydown", key]] as const;
       for (const [name, what] of all) window.addEventListener(name, what as EventListener, true);
       end = stop;
     };
