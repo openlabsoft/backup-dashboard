@@ -212,9 +212,19 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
     const bytes = entry.size ?? 0, at = entry.at;
     const other = linked && linked.files.find((e) => fileOf(e.message) === name);
     const there = other ? { bytes: other.size ?? 0, at: other.at } : foreign.find((g) => g.id === id && g.pc === pc && g.depot === depot && g.name === name);
+    const leave = () => {
+      if (guest) guests.delete(guest);
+      else if (primary) removeKept(live, name);
+      else removeCopy(live, from, name);
+    };
     if (there) {
       if (!sameCopy({ bytes: there.bytes, made: there.at }, { bytes, made: at })) throw new Error("같은 이름의 다른 파일");
-      if (!overwrite) { result.present++; return; }
+      if (!overwrite) {
+        if (!move || there === guest || (linked && linked.place === from)) { result.present++; return; }
+        leave();
+        result.done++;
+        return;
+      }
     }
     const disk = keyOf(pc, target.room?.disk || depot);
     const used = foreign.reduce((n, g) => g.disk === disk ? n + g.bytes : n, 0);
@@ -227,11 +237,7 @@ function transfer(id: string, names: string[], from: string, origin: string, pc:
       if (there && "depot" in there) guests.delete(there);
       guests.add({ id, pc, depot, disk, place: `${STORE_PLACE}${OURS}${key}`, name, bytes, at });
     }
-    if (move) {
-      if (guest) guests.delete(guest);
-      else if (primary) removeKept(live, name);
-      else removeCopy(live, from, name);
-    }
+    if (move) leave();
     if (there) result.replaced++;
     else result.done++;
     size += bytes;

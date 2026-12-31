@@ -40,8 +40,8 @@ test("a batch skips identical files, keeps conflicts and continues after errors"
   const marked = async () => (await storedCopies(id)).map((one) => one.name).sort();
   assert.deepEqual(await marked(), names.slice(0, 3));
   await result(copyFiles(id, names.slice(0, 3), store), "이미 있음");
-  await result(moveFiles(id, names.slice(2, 5), store), "2개 이동, 1개 이미 있음");
-  await result(carry(id, { name: names[2], store, from: "first" }, true), "이미 있음");
+  await result(moveFiles(id, names.slice(3, 5), store), "2개 이동");
+  await result(carry(id, { name: names[2], store, from: "first" }, false), "이미 있음");
   await writeFile(target(5), "xyz");
   await writeFile(target(6), "shorter");
   await result(copyFiles(id, [names[5], names[7]], store), "1개 복사, 1개 실패 (같은 이름의 다른 파일)", false);
@@ -111,18 +111,28 @@ test("virtual PC handles duplicates per file and per card", async (t) => {
   await result(0, [names[0]], false, "1개 복사");
   await result(0, names.slice(0, 3), false, "2개 복사, 1개 이미 있음");
   assert.deepEqual(virtualCopies(state.now.jobs[0], target).map((one) => one.name).sort(), names.slice(0, 3));
-  await result(0, names.slice(2, 5), true, "2개 이동, 1개 이미 있음");
+  await result(0, names.slice(3, 5), true, "2개 이동");
   await result(1, [names[0]], false, "1개 복사");
-  await result(0, [names[0], names[1]], true, "이미 있음");
+  await result(0, [names[0], names[1]], false, "이미 있음");
   state.keepLog(jobs[0].id, state.logs.get(jobs[0].id).map((e) => e.message === names[0] ? { ...e, size: 5 } : e));
   await result(0, [names[0], names[5]], false, "1개 복사, 1개 실패 (같은 이름의 다른 파일)");
   // The same single-file operation is used by the egg dialog and drag and drop.
   const id = jobs[0].id;
-  simulate(id, { pc, id: "first", name: "original", file: { job: id, name: names[1], at: log[1].at } }, target, "shelf", true);
+  simulate(id, { pc, id: "first", name: "original", file: { job: id, name: names[1], at: log[1].at } }, target, "shelf", false);
   for (let i = 0; i < 100 && !state.now.jobs[0].copying.ended; i++) await wait(50);
   assert.equal(state.now.jobs[0].copying.ended.text, "이미 있음");
   await result(0, [names[1], names[6]], false, "1개 복사, 1개 덮어씀", true);
   assert.equal(visitors(target).length, 8);
   assert.equal(state.now.jobs[0].count, 7);
   assert.ok(state.keptOf(state.now.jobs[0]).some((e) => e.message === names[2]));
+  // A move of what is there already takes the original away.
+  await result(0, [names[1], names[2], names[0]], true, "2개 이동, 1개 실패 (같은 이름의 다른 파일)");
+  assert.equal(visitors(target).length, 8);
+  assert.equal(state.now.jobs[0].count, 5);
+  // The copy itself is not its own original.
+  const own = visitors(target).find((one) => one.file.name === names[1]);
+  simulate(id, { pc: target, id: own.file.place, name: "copy", file: own.file }, target, "shelf", true);
+  for (let i = 0; i < 100 && !state.now.jobs[0].copying.ended; i++) await wait(50);
+  assert.equal(state.now.jobs[0].copying.ended.text, "이미 있음");
+  assert.equal(visitors(target).length, 8);
 });

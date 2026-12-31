@@ -38,7 +38,7 @@ class Away extends Error {} // no line to that PC now
 class Stopped extends Error { constructor() { super("취소됨"); } }
 
 // What is asked of a PC, here or there. `level`: whose; the pieces themselves are only for this program, see needs() in login.ts.
-type Into = { replaced?: boolean; pass: string; cloud: boolean; title: string };
+type Into = { same?: boolean; replaced?: boolean; pass: string; cloud: boolean; title: string };
 type Side = { pc: string; ask: <T>(what: string, body: object, level?: Level) => Promise<T> };
 const here: Record<string, (b: never) => Promise<unknown>> = {
   offer: (b: { job: string; from: string; name: string; gone: boolean }) => offer(b, b.gone),
@@ -46,7 +46,7 @@ const here: Record<string, (b: never) => Promise<unknown>> = {
   read: (b: { pass: string; at: number }) => readPiece(b.pass, b.at),
   close: (b: { pass: string }) => closeOut(b.pass),
   leave: (b: { pass: string; job: string; from: string; name: string }) => leave(b),
-  accept: (b: Accept & { overwrite?: boolean }) => accept(b, { quiet: true, overwrite: b.overwrite }),
+  accept: (b: Accept & { overwrite?: boolean; same?: boolean }) => accept(b, { quiet: true, overwrite: b.overwrite, same: b.same }),
   list: (b: { pass: string; at: number; files: Name[] }) => takeNames(b.pass, b.at, b.files),
   write: (b: { pass: string; at: number; data: Buffer }) => writePiece(b.pass, b.at, b.data),
   finish: (b: { pass: string; sum: string }) => finish(b.pass, b.sum),
@@ -106,7 +106,7 @@ export async function shipBatch(wish: Wish, items: unknown[], level: Level, move
         let into: Into;
         try {
           if (one.stop.signal.aborted) throw new Stopped();
-          into = await target.ask<Into>("accept", { ...first, pass: undefined, depot, overwrite }, level);
+          into = await target.ask<Into>("accept", { ...first, pass: undefined, depot, overwrite, same: move }, level);
         } catch (e) {
           await source.ask("close", { pass: first.pass }).catch(() => {});
           if ((e as Error).message === "이미 그 저장소에 있음" && !overwrite) { result.present++; continue; }
@@ -144,7 +144,7 @@ async function start(wish: Wish, level: Level, move: boolean) {
   const what = { ...first, pass: undefined };
   let into: Into;
   try {
-    into = await target.ask<Into>("accept", { ...what, depot }, level);
+    into = await target.ask<Into>("accept", { ...what, depot, same: move }, level);
   } catch (e) {
     await source.ask("close", { pass: first.pass }).catch(() => {});
     throw e;
@@ -242,7 +242,7 @@ async function carry(one: Going, source: Side, target: Side, { id, from, name }:
         const now = at;
         at += data.length;
         next = at < first.bytes ? piece(at) : undefined;
-        if (!verify) await ask(target, "write", { pass: into.pass, at: now, data });
+        if (!verify && !into.same) await ask(target, "write", { pass: into.pass, at: now, data }); // what is there already is only compared
         set({ share: verify ? Math.max(one.share, 0.9 + 0.1 * at / first.bytes) : (at / first.bytes) * half * (move ? 0.9 : 1) });
       }
       return hash.digest("hex");

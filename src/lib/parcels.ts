@@ -10,7 +10,7 @@ import { sameCopy } from "./copy-identity";
 import { titled } from "./depot-place";
 import { leave as leaveHere, pickUp } from "./disks";
 import { sameAs } from "./copies";
-import { locate, type Bit } from "./download";
+import { type Bit, itself, locate, type Located } from "./download";
 import { dropUnfinished as unsentDrive, saveToDrive } from "./drive";
 import { roomIn, saveFolderToDrive } from "./drive-folder";
 import { FIXED } from "./fixed";
@@ -29,7 +29,7 @@ import { driveFolderId, lacking } from "./validate";
 export const PIECE = 2 * 1024 * 1024; // as text it still goes into one message between two PCs
 export const PAGE = 256; // names in one message
 export type Name = [at: string, size: number]; // size: -1 for a folder that is empty
-export type Offer = { pass: string; name: string; folder: boolean; count: number; bytes: number; made?: string; job: { id: string; name: string; type: JobType; pc: string } };
+export type Offer = { pass: string; name: string; folder: boolean; count: number; bytes: number; made?: string; mark?: string; job: { id: string; name: string; type: JobType; pc: string } };
 export type Accept = Omit<Offer, "pass"> & { depot: string };
 // Backups come first: no piece is read or written while one runs or waits here.
 export const busy = () => [...shared.runs.values()].some((run) => run.begun || !shared.reserved);
@@ -52,14 +52,15 @@ export async function offer({ job: id, from, name }: { job: string; from: string
   const all = found.folder ? found.files.filter(({ name }) => name && name !== "/").sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : [];
   const files = found.folder ? all.map(({ name: at, bit }): Name => [at.replace(/\\/g, "/").replace(/\/$/, ""), bit ? bit.size : -1]) : found.files.flatMap(({ bit }) => (bit ? [["", bit.size] as Name] : []));
   const bits = found.folder ? all.map(({ bit }) => bit) : found.files.flatMap(({ bit }) => bit ?? []);
+  const mark = gone ? await itself(found).catch(() => undefined) : undefined; // without it what is there already stays unmoved
   let bytes = 0;
   const starts = files.map(([, size]) => { const at = bytes; bytes += Math.max(0, size); return at; });
   const pass = randomUUID();
-  const out: Out = { moving: gone, pass, name, folder: found.folder, count: files.length, bytes, made, job: { id: its.job.id, name: its.job.name, type: its.job.type, pc: "pc" in its.job && from.startsWith(GUEST) ? String(its.job.pc) : os.hostname() }, from, files, starts, bits, used: Date.now(), line: Promise.resolve() };
+  const out: Out = { moving: gone, pass, name, folder: found.folder, count: files.length, bytes, made, mark, job: { id: its.job.id, name: its.job.name, type: its.job.type, pc: "pc" in its.job && from.startsWith(GUEST) ? String(its.job.pc) : os.hostname() }, from, files, starts, bits, used: Date.now(), line: Promise.resolve() };
   outs.set(pass, out);
   return told(out);
 }
-const told = ({ pass, name, folder, count, bytes, made, job }: Out): Offer => ({ pass, name, folder, count, bytes, made, job });
+const told = ({ pass, name, folder, count, bytes, made, mark, job }: Out): Offer => ({ pass, name, folder, count, bytes, made, mark, job });
 export const namesOf = (pass: string, from: number) => ({ files: outOf(pass).files.slice(from, from + PAGE) });
 
 // Which file a byte is in.
@@ -134,8 +135,8 @@ export async function closeOut(pass: string) { const one = outs.get(pass); outs.
 // ---- Into here
 
 type Step = { step: "takes" | "checks" | "sends" | "done" | "failed"; share: number; why?: string };
-// What has to outlast a start of this program lies beside the settings, so that it can go on.
-type Slip = Accept & { previous?: string; pass: string; root: string; sub: string; address?: string; work: string; files: Name[]; quiet?: true };
+// What has to outlast a start of this program lies beside the settings, so that it can go on. same: nothing comes, only what is there already is compared.
+type Slip = Accept & { same?: true; previous?: string; pass: string; root: string; sub: string; address?: string; work: string; files: Name[]; quiet?: true };
 type In = Slip & { starts: number[]; used: number; now: Step; run?: Run; line: Promise<unknown>; handle?: { of: number; file: fs.FileHandle }; dirs: Set<string> };
 const ins = new Map<string, In>();
 const slips = path.join(dataDir, "parcels");
@@ -154,9 +155,9 @@ async function into(pass: string): Promise<In> {
   ins.set(pass, one);
   return one;
 }
-const save = async ({ previous, pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files }: In) => {
+const save = async ({ same, previous, pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files }: In) => {
   await fs.mkdir(slips, { recursive: true });
-  await fs.writeFile(`${slipOf(pass)}.tmp`, JSON.stringify({ previous, pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files } satisfies Slip));
+  await fs.writeFile(`${slipOf(pass)}.tmp`, JSON.stringify({ same, previous, pass, depot, name, folder, count, bytes, made, job, root, sub, address, work, files } satisfies Slip));
   await fs.rename(`${slipOf(pass)}.tmp`, slipOf(pass));
 };
 
@@ -170,8 +171,8 @@ function proper(at: string) {
 }
 const isText = (what: unknown, most = 300): what is string => typeof what === "string" && what.length > 0 && what.length <= most;
 
-// `quiet`: asked by ship.ts here, which tells of it itself.
-export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true; overwrite?: boolean } = {}): Promise<{ pass: string; cloud: boolean; title: string; replaced?: boolean }> {
+// `quiet`: asked by ship.ts here, which tells of it itself. `same`: for a move, whose original may go when what is there already is the same to the last byte.
+export async function accept(body: Accept, { quiet, overwrite, same }: { quiet?: true; overwrite?: boolean; same?: boolean } = {}): Promise<{ pass: string; cloud: boolean; title: string; replaced?: boolean; same?: boolean }> {
   const { depot: id, name, folder, count, bytes, made, job } = body, { depots = [], guests = [] } = await read();
   const depot = depots.find((d) => d.id === id && d.copy);
   if (!depot) throw new Error("없는 영구 저장소");
@@ -181,10 +182,18 @@ export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true;
   const existing = mine.find((g) => g.job.id === job.id && g.name === name);
   if (existing) {
     if (existing.folder !== folder || !sameCopy(existing, { bytes, made })) throw new Error("같은 이름의 다른 파일");
-    if (!overwrite) throw new Error("이미 그 저장소에 있음");
-    if (!depot.drive || !existing.set || !made || existing.made !== made || existing.job.pc !== job.pc) throw new Error("이 프로그램이 만든 사본인지 확인 불가");
+    if (!overwrite && (!same || !body.mark)) throw new Error("이미 그 저장소에 있음");
+    const { found } = same && body.mark ? await locateGuest(GUEST + existing.id) : {};
+    if (found && await itself(found) === body.mark) throw new Error("이미 그 저장소에 있음");
+    if (overwrite && (!depot.drive || !existing.set || !made || existing.made !== made || existing.job.pc !== job.pc)) throw new Error("이 프로그램이 만든 사본인지 확인 불가");
   }
   if ([...ins.values()].some((o) => o.root === root && o.job.id === job.id && o.name === name && !["failed", "done"].includes(o.now.step))) throw new Error("이미 그 저장소로 보내는 중");
+  if (existing && !overwrite) {
+    const one = wake({ same: true, previous: existing.id, pass, depot: id, name, folder, count, bytes, made, job: { id: job.id, name: job.name, type: job.type, pc: job.pc }, root, sub: existing.sub, work: path.join(tempHome, `ship-${pass}`, name), files: [], ...(quiet && { quiet }) });
+    ins.set(pass, one);
+    await save(one);
+    return { pass, same: true, cloud: false, title: titled(depots, depot) };
+  }
   // A folder of its own, with the name of its PC, so that it is never mixed up with a backup of this one.
   let sub = mine.find((g) => g.job.id === job.id)?.sub, address = mine.find((g) => g.job.id === job.id)?.address;
   if (!sub) {
@@ -194,7 +203,7 @@ export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true;
       if (!taken.has(fold(next).toLowerCase()) && (depot.drive || !(await fs.stat(path.join(depot.dest, next)).catch(() => null)))) sub = next;
     }
   }
-  const pending = [...ins.values()].filter((o) => o.now.step === "takes").reduce((n, o) => n + o.bytes, 0);
+  const pending = [...ins.values()].filter((o) => o.now.step === "takes" && !o.same).reduce((n, o) => n + o.bytes, 0);
   const enough = (free: number | null, need: number) => { if (free !== null && free < need) throw new Error(`빈 용량이 모자람. 약 ${gb(need)} 필요, 남은 용량 ${gb(free)}`); };
   const freeAt = async (dir: string) => { const { bavail, bsize } = await fs.statfs(dir); return bavail * bsize; };
   let work: string;
@@ -213,7 +222,7 @@ export async function accept(body: Accept, { quiet, overwrite }: { quiet?: true;
     // Upload into a separate namespace. Only the verified set becomes visible.
     if (existing) { sub = "copy-" + pass; address = undefined; }
     const destination = cloudJob(depot, { id: pass, sub, folder });
-    enough(await freeIn(destination), bytes + [...ins.values()].filter((o) => o.root === root && !["done", "failed"].includes(o.now.step)).reduce((n, o) => n + o.bytes, 0));
+    enough(await freeIn(destination), bytes + [...ins.values()].filter((o) => !o.same && o.root === root && !["done", "failed"].includes(o.now.step)).reduce((n, o) => n + o.bytes, 0));
     if (destination.drive?.s3) {
       const prefix = place(destination, { name, folder });
       const existing = await list(destination.drive.s3, prefix);
@@ -297,9 +306,47 @@ export async function finish(pass: string, sum: string) {
   }).finally(() => { one.used = Date.now(); lookAgain(); shared.changed?.(); });
   return {};
 }
+// Whether what lies there is the same as what was sent, to the last byte: read anew, with all parts of a split zip.
+async function isSame(one: In, there: Located, sum: string, tell: (share: number) => void): Promise<boolean> {
+  if (there.folder !== one.folder) return false;
+  const hash = createHash("sha256");
+  for (const entry of one.files) hash.update(JSON.stringify(entry));
+  const files = new Map(there.files.map((f) => [f.name.replace(/\\/g, "/").replace(/\/$/, ""), f.bit]));
+  const parents = new Set<string>();
+  for (const name of files.keys()) for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1)) parents.add(name.slice(0, i));
+  const ordered: Bit[] = one.folder ? [] : there.files.flatMap(({ bit }) => bit ?? []);
+  for (const [name, size] of one.folder ? one.files : []) {
+    const bit = files.get(name);
+    if (size < 0) {
+      if (bit || (!files.has(name) && !parents.has(name))) return false;
+      continue;
+    }
+    if (!bit || bit.size !== size) return false;
+    ordered.push(bit);
+  }
+  if (ordered.length !== there.files.filter((f) => f.bit).length) return false;
+  let checked = 0;
+  for (const bit of ordered) {
+    check();
+    for await (const chunk of await bit.open()) {
+      check();
+      hash.update(chunk);
+      checked += chunk.length;
+      one.used = Date.now();
+      tell(checked / Math.max(1, one.bytes));
+    }
+  }
+  return checked === one.bytes && hash.digest("hex") === sum;
+}
 async function complete(one: In, sum: string, run: Run) {
   const depot = (await read()).depots?.find((d) => d.id === one.depot && d.copy && rootOf(d) === one.root);
   if (!depot) throw new Error("그 사이에 영구 저장소가 바뀜");
+  if (one.same) {
+    const { found } = await locateGuest(GUEST + one.previous);
+    if (!found) throw new Error("백업 파일이 저장 위치에 없음");
+    if (!await isSame(one, found, sum, (share) => { one.now.share = share; })) throw new Error("같은 이름의 다른 파일");
+    return check();
+  }
   await closeIn(one);
   {
     if (one.folder) await fs.mkdir(one.work, { recursive: true });
@@ -356,35 +403,7 @@ async function complete(one: In, sum: string, run: Run) {
     try {
       // Read back the actual objects, including all parts of a split zip, before acknowledging delivery.
       const received = await locate(job, one.name);
-      const mismatch = () => new Error("받은 파일이 원본과 다름");
-      if (!received || received.folder !== one.folder) throw mismatch();
-      const hash = createHash("sha256");
-      for (const entry of one.files) hash.update(JSON.stringify(entry));
-      const files = new Map(received.files.map((f) => [f.name.replace(/\/$/, ""), f.bit]));
-      const parents = new Set<string>();
-      for (const name of files.keys()) for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1)) parents.add(name.slice(0, i));
-      const ordered = one.folder ? one.files.flatMap(([name, size]) => {
-        if (size < 0) {
-          if (!files.has(name) && !parents.has(name)) throw mismatch();
-          return [];
-        }
-        const bit = files.get(name);
-        if (!bit || bit.size !== size) throw mismatch();
-        return [bit];
-      }) : received.files.flatMap(({ bit }) => bit ?? []);
-      if (ordered.length !== received.files.filter((f) => f.bit).length) throw mismatch();
-      let checked = 0;
-      for (const bit of ordered) {
-        check();
-        for await (const chunk of await bit.open()) {
-          check();
-          hash.update(chunk);
-          checked += chunk.length;
-          one.used = Date.now();
-          one.now.share = 0.8 + 0.2 * checked / Math.max(1, one.bytes);
-        }
-      }
-      if (checked !== one.bytes || hash.digest("hex") !== sum) throw mismatch();
+      if (!received || !await isSame(one, received, sum, (share) => { one.now.share = 0.8 + 0.2 * share; })) throw new Error("받은 파일이 원본과 다름");
       check();
       run.final = true;
     } catch (e) {
@@ -435,7 +454,7 @@ export async function clearParcels() {
     const one = known ?? (await into(pass).catch(() => null));
     if (one?.now.step !== "takes") continue;
     const depot = known ? undefined : (await read()).depots?.find((d) => rootOf(d) === one.root && d.copy);
-    if (depot?.drive) { const job = cloudJob(depot, { ...one, id: pass }); await (depot.drive.s3 ? unsent : unsentDrive)(job).catch(console.error); }
+    if (depot?.drive && !one.same) { const job = cloudJob(depot, { ...one, id: pass }); await (depot.drive.s3 ? unsent : unsentDrive)(job).catch(console.error); }
     await abort(pass).catch(console.error);
   }
   for (const [pass, one] of ins) if (["done", "failed"].includes(one.now.step) && Date.now() - one.used > FIXED.shipLeft) ins.delete(pass);

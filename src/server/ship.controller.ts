@@ -49,7 +49,7 @@ export class ShipController implements OnApplicationBootstrap, OnModuleDestroy {
 
   @Post("accept") @HttpCode(200) accept(@Req() req: Request, @Body() body: Sent = {}) {
     if (body.overwrite === true && !atLeast(member(req), "delete")) throw new Error("삭제 권한 없음");
-    return accept(body as Accept, { overwrite: body.overwrite === true });
+    return accept(body as Accept, { overwrite: body.overwrite === true, same: body.same === true });
   }
   @Post("list") @HttpCode(200) list(@Body() body: Sent = {}) { return takeNames(pass(body), Number(body.at), body.files as Name[]); }
   @Post("write") @HttpCode(200) write(@Body() body: Sent = {}) { return writePiece(pass(body), Number(body.at), Buffer.from(String(body.data ?? ""), "base64")); }

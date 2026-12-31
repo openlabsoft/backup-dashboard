@@ -28,18 +28,18 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
   const old = { ...item, id: "old", set: "old-set", sub: "before", root: "fake" };
   await writeFile(join(root, "backups.json"), JSON.stringify({ jobs: [], state: {}, depots: [depot], guests: [old] }));
   const removed = [];
-  let corrupt = true, room = 3;
+  let corrupt = true, room = 3, there = "abc", alias = false;
   const found = (text) => ({ name: item.name, folder: false, files: [{ name: item.name, bit: { size: 3, open: async () => Readable.from([Buffer.from(text)]) } }] });
   const { sameAs } = require(lib("copies"));
   const { addGuest } = require(lib("guests"));
   stub("copies", { sameAs });
   stub("guests", {
     addGuest, rootOf: () => "fake", cloudJob: (_, one) => ({ drive: { s3: { prefix: one.sub } } }),
-    locateGuest: async () => ({ found: found("abc") }), freeIn: async () => room,
+    locateGuest: async () => ({ found: { ...found(there), id: alias ? "original" : undefined } }), freeIn: async () => room,
     removeUpload: async (_, one) => removed.push(one.set),
   });
   stub("validate", { lacking: () => "" });
-  stub("download", { locate: async () => found(corrupt ? "xyz" : "abc") });
+  stub("download", { locate: async () => found(corrupt ? "xyz" : "abc"), itself: async (one) => one.id ?? "cloud copy" });
   stub("bucket", {
     list: async () => [], place: () => "fake",
     saveZipToBucket: async (dest) => {
@@ -50,7 +50,7 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
   t.mock.method(os, "hostname", () => "pc");
   let deleted = false;
   stub("disks", {
-    pickUp: async () => ({ job, made: item.made, found: found("abc") }),
+    pickUp: async () => ({ job, made: item.made, found: { ...found("abc"), id: "original" } }),
     leave: async () => { deleted = true; return 3; },
   });
   const key = lib("parcels");
@@ -97,8 +97,19 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
     }
     assert.fail("timeout");
   };
-  assert.equal(await move(false), "이미 있음");
+  // What is there already is read from the cloud and compared. Only then the original goes.
+  there = "xyz";
+  assert.equal(await move(false), "1개 실패 (같은 이름의 다른 파일)");
   assert.equal(deleted, false);
+  [there, alias] = ["abc", true];
+  assert.equal(await move(false), "이미 있음");
+  assert.equal(await move(true), "1개 실패 (이미 그 저장소에 있음)");
+  assert.equal(deleted, false);
+  alias = false;
+  assert.equal(await move(false), "1개 이동");
+  assert.equal(deleted, true);
+  assert.deepEqual((await read()).guests.map((g) => g.set), ["verified"]);
+  deleted = false;
   corrupt = true;
   assert.match(await move(true), /실패/);
   assert.equal(deleted, false);

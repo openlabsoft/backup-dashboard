@@ -8,7 +8,7 @@ import { commit } from "./cancel";
 import { type Under, alreadyThere, batch, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
 import { titled } from "./depot-place";
 import { depotViews } from "./depots";
-import { type Located, locate, onDisk as located } from "./download";
+import { itself, type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
 import { ALREADY_TESTED, readDrills } from "./drill-log";
 import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
@@ -716,7 +716,14 @@ async function deliver(job: Job, from: string, name: string, to: StoreView, one:
   if (!found) throw new Error("백업 파일이 저장 위치에 없음");
   const target = path.join(storeDir(job, to), name);
   const replace = await alreadyThere(found, target, one);
-  if (replace && !overwrite) return true;
+  // An alias of the original is not an independent copy.
+  const alias = replace && move && await itself(found) === await itself(await located(target, name));
+  if (replace && !overwrite) {
+    if (!move || alias) return true;
+    one.files++;
+    return false; // it was compared byte for byte: the original can go
+  }
+  if (alias) throw new Error("이미 그 저장소에 있음");
   const made = log.find((e) => e.ok && !e.gone && nameAt(e, from) === name)?.at;
   if (replace && !made) throw new Error("없는 백업 파일");
   await bring(at, found, target, one, made ? { made, replace } : undefined);

@@ -58,30 +58,35 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   const [file, setFile] = useState(resume?.now.file ?? egg.name);
   const [picked, setPicked] = useState(put ? `${there} ${put}` : ""), [place, setPlace] = useState("");
   const [sent, setSent] = useState<{ pc: string; starting?: boolean; now?: Copying } | null>(resume?.pc !== undefined ? { pc: resume.pc, now: resume.now } : null); // it goes to another PC or into a cloud: which PC does that, and how far it is
-  const here = new Set(egg.spots.map((s) => `${s.pc} ${s.file.depot}`)), moves = way === "move";
+  const moves = way === "move";
+  const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = may("delete") ? sources.filter((s) => !stays(s, true)) : []; // able: what can go from where it is
+  // What is in a store already is not copied there again. A move compares it and then takes away one that lies elsewhere.
+  const lies = (s: Spot, id: string) => `${s.pc} ${s.file.depot}` === id || s.id.startsWith(`store ${id} `), has = (id: string) => !virtual && egg.spots.some((s) => lies(s, id));
+  const full = (id: string) => has(id) && (way === "copy" || able.every((s) => lies(s, id)));
   // The stores for all, then those of this backup alone.
   const stores = [
     ...[...list].sort((a, b) => Number(b.id === home) - Number(a.id === home)).flatMap((p) => (all[p.id] ?? []).filter(isCopy).map((d) => ({ id: `${p.id} ${d.id}`, pc: p.id, depot: d.id, drive: d.drive, title: d.title, where: [several && p.name, d.drive ? "" : whereIs(d)].filter(Boolean).join("\u2002"), body: { depot: d.id },
-      off: virtual ? "" : here.has(`${p.id} ${d.id}`) ? "이미 있음" : egg.spots.map((s) => cannot(p, s.pc, !!d.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || d.lacks, fresh: !virtual && p.id === home && egg.spots.some((s) => s.pc === home && !s.file.guest) && !d.drive && !job.stores?.some((s) => s.depot?.id === d.id) }))),
-    ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, pc: home, depot: "", drive: undefined, title: permanentName(s.name) || `영구 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: egg.spots.some((one) => one.id.startsWith(`store ${s.id} `)) ? "이미 있음" : "", fresh: false }])),
+      off: virtual ? "" : full(`${p.id} ${d.id}`) ? "이미 있음" : egg.spots.map((s) => cannot(p, s.pc, !!d.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] || d.lacks, fresh: !virtual && p.id === home && egg.spots.some((s) => s.pc === home && !s.file.guest) && !d.drive && !job.stores?.some((s) => s.depot?.id === d.id) }))),
+    ...(job.stores ?? []).flatMap((s, i) => (s.depot ? [] : [{ id: s.id, pc: home, depot: "", drive: undefined, title: permanentName(s.name) || `영구 저장소 ${i + 1}`, where: storeFolder(job, s), body: { store: s.id }, off: full(s.id) ? "이미 있음" : "", fresh: false }])),
   ];
   // A dropped file must never fall back to another store if its destination changes.
   const free = stores.filter((s) => !s.off);
   const store = anchor ? stores.find((s) => s.pc === there && s.depot === put) : free.find((s) => s.id === picked) ?? (free.length === 1 ? free[0] : undefined);
-  const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = may("delete") ? sources.filter((s) => !stays(s, true)) : []; // able: what can go from where it is
+  const movable = able.filter((s) => !store || !lies(s, store.id));
   // Rather one that is on the PC of the store already.
-  const from = (one: Way) => (one === "copy" ? sources.find((s) => s.pc === store?.pc) ?? sources[0] : able.find((s) => s.id === place) ?? able[0]);
+  const from = (one: Way) => (one === "copy" ? sources.find((s) => s.pc === store?.pc) ?? sources[0] : movable.find((s) => s.id === place) ?? movable[0]);
   const no = (one: Way) => {
     if (one === "move" && !may("delete")) return "삭제 권한 없음";
+    if (one === "copy" && store && has(store.id)) return "이미 있음";
     const spot = from(one);
-    if (!spot) return sources.length ? stays(sources[0], true) : "백업 파일 없음";
+    if (!spot) return one === "move" && able.length ? "이미 있음" : sources.length ? stays(sources[0], true) : "백업 파일 없음";
     const target = store && list.find((p) => p.id === store.pc);
     if (anchor) {
       if (!target?.online) return "연결 끊김";
       if (!store || !anchor.isConnected) return "조회 불가";
       if (store.off) return store.off;
       const freeBytes = all[there]?.find((d) => d.id === put)?.room?.free;
-      if (!virtual && freeBytes != null && spot.file.bytes !== null && spot.file.bytes > freeBytes) return "용량 부족";
+      if (!virtual && !has(store.id) && freeBytes != null && spot.file.bytes !== null && spot.file.bytes > freeBytes) return "용량 부족";
     }
     if (target && store) {
       if (!store.depot && (spot.pc !== store.pc || spot.file.guest)) return "공용 저장소 선택";
@@ -169,14 +174,14 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
         <fieldset disabled={under}>
           <legend>영구 저장소</legend>
           <div className={styles.list}>
-            {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" checked={store?.id === s.id} onChange={(e) => { if (s.off) return explain(e.currentTarget, s.off); setPicked(s.id); setSaid(""); }} /><Mark drive={s.drive} size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
+            {stores.map((s) => <label key={s.id} data-off={!!s.off || undefined}><input type="radio" name="to" checked={store?.id === s.id} onChange={(e) => { if (s.off) return explain(e.currentTarget, s.off); setPicked(s.id); setSaid(""); }} /><Mark drive={s.drive} size={18} /><b>{s.title}</b><span title={s.where}>{s.where}</span><em>{s.off || (has(s.id) ? "이미 있음" : s.fresh ? "새로 연결" : "\u00a0")}</em></label>)}
             {!stores.length && <p>등록된 영구 저장소 없음</p>}
           </div>
         </fieldset>
-        {moves && able.length > 1 && <fieldset disabled={under}>
+        {moves && movable.length > 1 && <fieldset disabled={under}>
           <legend>옮길 원본</legend>
           <div className={styles.list}>
-            {able.map((s) => <label key={s.id}><input type="radio" name="from" checked={from("move") === s} onChange={() => setPlace(s.id)} /><Mark drive={s.drive} size={18} /><b>{s.name}</b><span>{[several && list.find((p) => p.id === s.pc)?.name, s.copy && "복사본"].filter(Boolean).join("\u2002") || "\u00a0"}</span></label>)}
+            {movable.map((s) => <label key={s.id}><input type="radio" name="from" checked={from("move") === s} onChange={() => setPlace(s.id)} /><Mark drive={s.drive} size={18} /><b>{s.name}</b><span>{[several && list.find((p) => p.id === s.pc)?.name, s.copy && "복사본"].filter(Boolean).join("\u2002") || "\u00a0"}</span></label>)}
           </div>
         </fieldset>}
         <footer data-both={!way || undefined}>
