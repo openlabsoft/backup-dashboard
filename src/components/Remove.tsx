@@ -14,14 +14,14 @@ export default function Remove({ name, activity, onRemove }: { name: string; act
   useEffect(() => { if (asks) no.current?.focus(); }, [asks]);
   return (
     <div ref={frame} className={styles.away}>
-      <button type="button" className={styles.remove} {...waiting} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="remove" />삭제</button>
+      <button type="button" className={styles.remove} {...waiting} aria-expanded={asks} onClick={() => setAsks(!asks)}><Sign of="remove" />휴지통</button>
       {asks && (
         <Bubble frame={frame} onClose={() => setAsks(false)}>
           <div className={styles.sure}>
-            <b>{`"${name}" 백업 카드 삭제`}</b>
+            <b>{`"${name}" 백업 카드를 휴지통으로 이동`}</b>
             <div>
               <button ref={no} type="button" onClick={() => setAsks(false)}>취소</button>
-              <button type="button" className={styles.danger} {...waiting} onClick={() => { setAsks(false); onRemove(); }}>삭제</button>
+              <button type="button" className={styles.danger} {...waiting} onClick={() => { setAsks(false); onRemove(); }}>휴지통</button>
             </div>
           </div>
         </Bubble>
