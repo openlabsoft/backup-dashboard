@@ -1,3 +1,5 @@
+import { pollAfter } from "./poll";
+import { ask } from "./ask";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import type { Part, Shipment, Whole } from "@/lib/news";
 import type { Copying, JobView } from "@/lib/types";
@@ -78,6 +80,44 @@ function record(source: Source, job: Shipment | JobView, copying: Copying, initi
   return true;
 }
 
+const arrivals = new Set<(ships: Shipment[]) => void>();
+
+// Live progress can arrive sooner than the old poll. Keep the old cadence as
+// a fallback for quiet or disconnected streams and verify the final receipt.
+export function followShip(id: string, pc: string, delay: number, update: (copying: Copying | null) => void, fail?: (error: Error) => void) {
+  let cancel: (() => void) | undefined, turn = 0;
+  const stop = () => { turn++; cancel?.(); arrivals.delete(receive); };
+  const read = async () => {
+    const mine = ++turn;
+    const began = Date.now();
+    try {
+      const { copying } = await ask<{ copying: Copying | null }>(`/api/ship/state/${id}`);
+      if (mine !== turn) return;
+      if (!copying || copying.ended) stop();
+      update(copying);
+    } catch (error) {
+      if (mine !== turn) return;
+      if (fail) { stop(); fail(error as Error); }
+    }
+    if (mine === turn) cancel = pollAfter(read, fail ? delay : Math.max(0, delay - (Date.now() - began)));
+  };
+  const receive = (ships: Shipment[]) => {
+    if (document.hidden) return;
+    const ship = ships.find((s) => s.id === id && s.pc === pc);
+    if (!ship) return;
+    turn++;
+    cancel?.();
+    if (ship.copying.ended) return void read();
+    update(ship.copying);
+    cancel = pollAfter(read, delay);
+  };
+  arrivals.add(receive);
+  if (!fail) cancel = pollAfter(read, delay);
+  else if (document.hidden) cancel = pollAfter(read, 0);
+  else void read();
+  return stop;
+}
+
 // A full snapshot once on connection. Otherwise inspect only changed cards and the short list in flight.
 export function receiveTransfers(message: Whole | Part) {
   const whole = !("part" in message);
@@ -105,6 +145,7 @@ export function receiveTransfers(message: Whole | Part) {
     }
   }
   if (message.ships) {
+    for (const receive of arrivals) receive(message.ships);
     const ids = new Set(message.ships.map((s) => s.id));
     for (const item of shown.values()) {
       if (item.source === "ship" && !item.copying.ended && !ids.has(item.id)) changed = shown.delete(item.key) || changed;

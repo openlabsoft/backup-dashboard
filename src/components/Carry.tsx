@@ -1,4 +1,3 @@
-import { pollAfter } from "./poll";
 import { permanentName } from "@/lib/words";
 import { buttonState, explain } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -20,7 +19,7 @@ import Popup from "./Popup";
 import { OURS, useVirtual } from "./pretend-state";
 import { simulate, stopBringing } from "./pretend-stores";
 import { storeFolder } from "./Shared";
-import { activeShip, useTransferDialog } from "./transfers";
+import { activeShip, followShip, useTransferDialog } from "./transfers";
 import Steady from "./Steady";
 
 // Copies one backup file to a copy store, or moves it there. Nothing begins before it is chosen here and pressed.
@@ -109,10 +108,7 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   const runs = !virtual && !!sent && !sent.starting && !sent.now?.ended;
   useEffect(() => {
     if (!runs) return;
-    let left = false;
-    const look = () => ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => { if (!left) setSent({ pc: origin!, now: copying ?? { kind: "copy", to: "", nth: 1, of: 1, share: 0, waiting: false, ended: { good: false, text: "대시보드가 다시 켜져 중단", at: "" } } }); }, () => { /* asked again */ });
-    const stop = pollAfter(() => void look(), 500, true);
-    return () => { left = true; stop(); };
+    return followShip(job.id, origin!, 500, (copying) => setSent({ pc: origin!, now: copying ?? { kind: "copy", to: "", nth: 1, of: 1, share: 0, waiting: false, ended: { good: false, text: "대시보드가 다시 켜져 중단", at: "" } } }));
   }, [runs, job.id, origin]);
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });

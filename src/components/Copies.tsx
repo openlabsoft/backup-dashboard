@@ -1,4 +1,4 @@
-import { pollAfter } from "./poll";
+import { followShip } from "./transfers";
 import { retained } from "./egg-log";
 import { permanentName } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
@@ -108,24 +108,11 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
   const report = useEffectEvent(finish);
   useEffect(() => {
     if (!shipping) return;
-    let left = false;
-    let timer: (() => void) | undefined;
-    async function poll() {
-      try {
-        const { copying } = await ask<{ copying: JobView["copying"] }>(`/api/ship/state/${job.id}`);
-        if (left) return;
-        if (!copying) throw new Error("대시보드가 다시 켜져 중단");
-        setShipped(copying);
-        if (copying.ended) return;
-      } catch (e) {
-        if (!left) report(!!sent?.move, (e as Error).message, false);
-        return;
-      }
-      timer = pollAfter(poll, 400);
-    }
-    if (document.hidden) timer = pollAfter(poll, 0); else void poll();
-    return () => { left = true; timer?.(); };
-  }, [shipping, job.id, sent]);
+    return followShip(job.id, job.pc ?? "", 400, (copying) => {
+      if (copying) setShipped(copying);
+      else report(!!sent?.move, "대시보드가 다시 켜져 중단", false);
+    }, (e) => report(!!sent?.move, e.message, false));
+  }, [shipping, job.id, job.pc, sent]);
   useEffect(() => {
     if (!sent || !ended || ended.at === sent.previous) return;
     const frame = requestAnimationFrame(() => report(sent.move, ended.text, ended.good));
