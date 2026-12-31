@@ -91,7 +91,7 @@ export async function openPath(button: HTMLButtonElement, value: string, job: Jo
   report(button, result.text);
 }
 
-export async function download(button: HTMLButtonElement, job: JobView, name: string, showProgress = true, source?: FileSource) {
+export async function download(button: HTMLButtonElement, job: JobView, name: string, showProgress = true, source?: FileSource & { copyPc?: string }) {
   if (button.ariaBusy === "true") return report(button, "내려받는 중");
   button.ariaBusy = "true";
   if (showProgress) report(button, "내려받기 준비 중");
@@ -99,10 +99,10 @@ export async function download(button: HTMLButtonElement, job: JobView, name: st
   const frame = document.createElement("iframe");
   frame.hidden = true;
   try {
-    const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", source ? { main: name, place: source.place, stored: source.name } : { name });
+    const { pass } = await ask<{ pass: string }>(`/api/jobs/${job.id}/download`, "POST", source?.copyPc !== undefined ? { copyFrom: source.place, stored: source.name } : source ? { main: name, place: source.place, stored: source.name } : { name }, source?.copyPc);
     if (!pass) throw new Error("내려받기 실패");
     const url = `/api/jobs/download/${pass}`;
-    frame.src = via(job.pc, url);
+    frame.src = via(source?.copyPc ?? job.pc, url);
     let refused = false;
     frame.onload = () => { refused = true; }; // Attachments do not load a document.
     document.body.append(frame);
@@ -132,17 +132,19 @@ export async function download(button: HTMLButtonElement, job: JobView, name: st
 type EggDetailsProps = {
   allowDelete?: boolean;
   transfers?: React.ReactNode;
+  copySource?: FileSource & { copyPc: string };
   job: JobView; i: number; many: boolean; drive?: Pick<NonNullable<Place["drive"]>, "s3">;
   spots: { id: string; pc?: string; actionName?: string; called?: string; no?: string; title: string; word: string; web: string; dest: string; at: string; form?: Form; drive?: Pick<NonNullable<Place["drive"]>, "s3"> }[];
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string, place?: string) => void;
 };
-export function EggDetails({ allowDelete = true, transfers, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+export function EggDetails({ allowDelete = true, transfers, copySource, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const frame = useRef<HTMLDivElement>(null);
   // Freeze the file names at the press. Live card updates must never retarget a confirmation.
   const [sure, setSure] = useState<{ main: string; places: DropPlace[] }>();
   const noEdit = !may("edit") && "권한 없음";
   const canOpen = (s: EggDetailsProps["spots"][number]) => !noEdit && !!s.dest && !s.drive && opens(job);
+  const downloadName = main ?? copySource?.name;
   const noFetch = !may("admin") && "권한 없음";
   const waiting = deleteWait(job, useTransfers());
   const busy = !!job.cancel || job.status === "running" || job.status === "queued";
@@ -193,9 +195,9 @@ export function EggDetails({ allowDelete = true, transfers, job, i, many, drive,
       </dl>
       <footer>
         <div ref={frame} className={styles.buttons}>
-          {main ? paths[0] : paths}
-          {main && <button type="button" {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, main, false)}><Sign of="down" />내려받기</button>}
-          {main && paths.slice(1)}
+          {downloadName ? paths[0] : paths}
+          {downloadName && <button type="button" {...buttonState(noFetch, "unavailable")} onClick={(e) => void download(e.currentTarget, job, downloadName, false, copySource)}><Sign of="down" />내려받기</button>}
+          {downloadName && paths.slice(1)}
           {allowDelete && main && <button type="button" aria-haspopup="dialog" aria-expanded={!!sure} {...buttonState(noDrop, ((busy || waiting) && may("delete") && allowDelete && !!main) ? "busy" : "unavailable")} onClick={() => confirm(main)}><Sign of="remove" />백업 파일 삭제</button>}
           {transfers}
         </div>

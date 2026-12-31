@@ -57,7 +57,7 @@ export async function itself(found: Located): Promise<string> {
   if (!ino) throw new Error("원본과 다른 파일인지 확인할 수 없음");
   return `disk ${ino} ${birthtimeNs}`;
 }
-export async function locate(job: Job, name: string): Promise<Located | undefined> {
+export async function locate(job: Job, name: string, set?: string): Promise<Located | undefined> {
   const { drive } = job;
   if (!drive) {
     if (!(await readDest(job)).snapshots.includes(name)) return;
@@ -65,28 +65,55 @@ export async function locate(job: Job, name: string): Promise<Located | undefine
   }
   if (drive.s3) {
     const { s3 } = drive;
-    const b = (await inBucket(job)).find((one) => one.done && !one.sync && one.name === name);
+    const b = (await inBucket(job)).find((one) => one.done && !one.sync && (!set || one.set === set) && one.name === name);
     if (!b) return;
     const bits = Object.entries(b.files).sort(([a], [c]) => (a < c ? -1 : 1)).map(([end, [size]]) => ({ name: end, bit: end.endsWith("/") ? undefined : { size, open: (from?: number) => openInBucket(s3, placeIn(job, b) + end, from) } }));
     return { id: ["cloud", s3.kind, s3.bucket, placeIn(job, b)].join(" "), name, folder: b.folder, files: bits };
   }
   const part = (file: string) => file === name || (file.startsWith(`${name}.`) && /^\d{3}$/.test(file.slice(name.length + 1)));
-  const b = (await inDrive(job, driveFolderId(drive.folder))).find((one) => one.done && !one.sync && one.files.every((f) => part(f.name)));
+  const b = (await inDrive(job, driveFolderId(drive.folder))).find((one) => one.done && !one.sync && (!set || one.set === set) && one.files.every((f) => part(f.name)));
   if (!b) return;
   const bit = (f: { id: string; size?: string | number }): Bit => ({ size: Number(f.size ?? 0), open: (from) => openFile(job, f.id, from) });
   const id = `cloud google ${b.files.map((f) => f.id).sort()[0]}`;
   if (!b.folder) return { id, name, folder: false, files: b.files.toSorted((x, y) => (x.name < y.name ? -1 : 1)).map((f) => ({ name: f.name, bit: bit(f) })) };
   return { id, name, folder: true, files: [...(await tree(job, b.set, b.files[0].id)).found].map(([at, item]) => ({ name: at, bit: at.endsWith("/") ? undefined : bit(item) })) };
 }
-async function find(job: Job, name: string): Promise<Ready | undefined> {
-  const found = await locate(job, name);
-  return found && (found.folder ? asZip(name, found.files) : asFile(name, found.files.flatMap(({ bit }) => bit ?? [])));
+export async function copyOnDisk(dest: string, file: string, name: string): Promise<Located> {
+  const root = await fs.realpath(dest);
+  const checked = async (at: string) => {
+    const real = await fs.realpath(at), relative = path.relative(root, real);
+    if (!relative || path.isAbsolute(relative) || relative.split(path.sep)[0] === "..") throw new Error("영구 저장소 밖의 폴더");
+    return fs.stat(real, { bigint: true });
+  };
+  await checked(file);
+  const found = await onDisk(file, name);
+  for (const { bit } of found.files) {
+    if (!bit) continue;
+    const at = bit.at!, expected = await checked(at);
+    bit.open = async () => {
+      const handle = await fs.open(at, "r");
+      try {
+        const actual = await handle.stat({ bigint: true });
+        await checked(at);
+        if (actual.dev !== expected.dev || actual.ino !== expected.ino || actual.ctimeNs !== expected.ctimeNs) throw new Error("없는 백업 파일");
+        return handle.createReadStream();
+      } catch (e) { await handle.close(); throw e; }
+    };
+  }
+  return found;
 }
 
 const ready = new Map<string, Ready & { at: number; taken?: { from: Readable; pieces: AsyncIterator<Buffer>; at: number } }>();
 setInterval(() => {
   for (const [key, one] of ready) if (one.taken ? Date.now() - one.taken.at > IDLE : Date.now() - one.at > SOON) { one.taken?.from.destroy(); ready.delete(key); }
 }, 60 * 1000).unref();
+
+export function grant(found: Located) {
+  const file = found.folder ? asZip(found.name, found.files) : asFile(found.name, found.files.flatMap(({ bit }) => bit ?? []));
+  const pass = randomUUID();
+  ready.set(pass, { ...file, at: Date.now() });
+  return { pass, name: file.name, size: file.size };
+}
 
 // Looks for it at one place after the other, and gives a pass to fetch it with, once.
 export async function prepare(job: Job, entry: LogEntry, name: string, selected?: string): Promise<{ pass: string; name: string; size?: number }> {
@@ -96,11 +123,8 @@ export async function prepare(job: Job, entry: LogEntry, name: string, selected?
     const called = entry.names ? entry.names[place.id] : name;
     if (!called) continue;
     try {
-      const found = await find(only(job, place), called);
-      if (!found) continue;
-      const pass = randomUUID();
-      ready.set(pass, { ...found, at: Date.now() });
-      return { pass, name: found.name, size: found.size };
+      const found = await locate(only(job, place), called);
+      if (found) return grant(found);
     } catch (e) {
       failed.push(`${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
     }

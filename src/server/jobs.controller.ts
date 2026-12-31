@@ -3,10 +3,10 @@ import { atLeast, member } from "../lib/login";
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
-import { fetchIt, nextPiece, prepare, stopPieces } from "../lib/download";
+import { fetchIt, grant, nextPiece, prepare, stopPieces } from "../lib/download";
 import { changePlace, copyFiles, notCopying, stopCopy, storesOf, storesView } from "../lib/copies";
 import { asJob, depotOf } from "../lib/depot-place";
-import { carry } from "../lib/disks";
+import { carry, downloadCopy } from "../lib/disks";
 import { afresh } from "../lib/changed";
 import { refresh, sharedFor } from "../lib/depots";
 import { checkDrillRemoval, disableDrill, stopDrill } from "../lib/drill";
@@ -254,6 +254,11 @@ export class JobsController {
   @Post(":id/download")
   @HttpCode(200)
   async download(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
+    if (body.copyFrom !== undefined) {
+      const { job, found } = await downloadCopy(id, text(body.copyFrom), text(body.stored));
+      await update((d) => addAct(d, job, `백업 파일 내려받기 ${found.name}`));
+      return grant(found);
+    }
     const job = await find(id);
     // A scoped request omits the legacy name so an older PC cannot serve another location.
     const scoped = body.place !== undefined;

@@ -102,7 +102,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const [popup, setPopup] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   const { spots: [spot], main, sync } = egg, size = sizeOf(egg), job = live ?? egg.job;
-  const source = { place: spot.id, name: spot.file.name };
+  const source = { place: spot.id, name: spot.file.name, ...(spot.copy && { copyPc: spot.pc }) };
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && s.pc === (job.pc ?? "") && opens(job) && may("edit");
   const denied = (s: Spot) => !web(s) && !may("edit") && "권한 없음";
@@ -117,7 +117,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const lacks = "권한 없음";
   // Why something cannot be done with this one; nothing when it can.
   const not = {
-    fetch: !may("admin") ? lacks : sync ? "동기화 백업은 내려받기 없음" : !main || spot.copy ? "백업 기록으로 확인할 수 없음" : "",
+    fetch: !may("admin") ? lacks : sync ? "동기화 백업은 내려받기 없음" : !main && !spot.copy ? "백업 기록으로 확인할 수 없음" : "",
     copy: holds(egg, job),
     move: whyFixed(egg, job),
     drill: !may("edit") ? lacks : sync ? "동기화 백업은 복원 테스트 없음" : !main || spot.copy || !egg.at ? "백업 기록으로 확인할 수 없음" : "",
@@ -152,7 +152,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
         </div>
         <button type="button" className={not.copy ? shell.unavailable : undefined} {...buttonState(not.copy, not.copy === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>
         <button type="button" className={not.move ? shell.unavailable : undefined} {...buttonState(not.move, not.move === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>
-        <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => main && void download(e.currentTarget, job, main, true, source)}><Sign of="down" />내려받기</button>
+        <button type="button" className={not.fetch ? shell.unavailable : shell.downloading} {...buttonState(not.fetch, "unavailable")} onClick={(e) => (main || spot.copy) && void download(e.currentTarget, job, main ?? source.name, true, source)}><Sign of="down" />내려받기</button>
         <button type="button" className={not.drill ? shell.unavailable : undefined} {...buttonState(not.drill, "unavailable")} onClick={() => onDrill(job, egg.at!, source)}><Sign of="restore" />복원 테스트</button>
         <button ref={remove} type="button" className={not.drop ? shell.unavailable : undefined} {...buttonState(not.drop, (busy || waiting) && may("delete") && !stays ? "busy" : "unavailable")} onClick={() => setPopup(true)}><Sign of="remove" />삭제</button>
       </div>
@@ -178,11 +178,13 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   const main = !sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined;
+  const first = visible[0];
+  const copySource = !sync && visible.every((s) => s.copy) ? { place: first.id, name: first.file.name, copyPc: first.pc } : undefined;
   const allowDelete = !stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가");
   const copy = <button type="button" className={no ? shell.unavailable : undefined} {...buttonState(no, no === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "copy")}><Sign of="copy" />영구 저장소에 복사</button>;
   const move = <button type="button" className={fixed ? shell.unavailable : undefined} {...buttonState(fixed, fixed === BACKING_UP ? "busy" : "unavailable")} onClick={() => onCarry(egg, "move")}><Sign of="open" />영구 저장소로 이동</button>;
   return (
-    <EggDetails transfers={<>{move}{copy}</>} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+    <EggDetails copySource={copySource} transfers={<>{move}{copy}</>} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={main}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );

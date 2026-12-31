@@ -3,20 +3,20 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { actor } from "./actor";
-import { type Backup, backups as inBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
+import { type Backup, backups as inBucket, intactBucket, list as filesInBucket, place as placeIn, unlike } from "./bucket";
 import { commit } from "./cancel";
 import { type Under, alreadyThere, batch, begin as start, bring, notCopying, sameAs, storeDir, storesOf } from "./copies";
 import { titled } from "./depot-place";
 import { depotViews } from "./depots";
-import { itself, type Located, locate, onDisk as located } from "./download";
+import { copyOnDisk, itself, type Located, locate, onDisk as located } from "./download";
 import { drillHome } from "./drill";
 import { ALREADY_TESTED, readDrills } from "./drill-log";
-import { ask, backups as inDrive, FILES, json, patiently, tree } from "./drive";
+import { ask, backups as inDrive, intact, FILES, json, patiently, tree } from "./drive";
 import { list } from "./engine";
 import { FIXED } from "./fixed";
 import { connection } from "./google";
 import { daysOf, whereOf } from "./keep";
-import { GUEST, dropGuest, guestsNow, guestAt } from "./guests";
+import { GUEST, cloudJob, dropGuest, guest, guestsNow, guestAt, pathOf } from "./guests";
 import { machine } from "./machine";
 import { readDest } from "./marker";
 import { FIRST_PLACE, isCopied, only, type Place, placesOf, STORE_PLACE, storeSub, titleOf } from "./places";
@@ -666,6 +666,37 @@ async function copyThere(job: Job, store: StoreView, at: string, name: string) {
   if (one.whole === undefined && !one.look) throw new Error("백업 기록으로 확인할 수 없어 삭제 불가");
   if (one.whole === false) throw new Other();
   return { file: path.join(its!.dir, name), bytes: one.look ? Number(await one.look()) : one.bytes ?? 0 };
+}
+
+export async function downloadCopy(id: string, from: string, name: string) {
+  return recordedCopy(id, from, name).catch((error: Error) => {
+    if (error instanceof Other) throw new Error("백업할 때와 내용이 다름");
+    if (error.message === "백업 기록으로 확인할 수 없어 삭제 불가") throw new Error("백업 기록으로 확인할 수 없음");
+    throw error;
+  });
+}
+
+async function recordedCopy(id: string, from: string, name: string) {
+  if (!name || /[\\/:\0]/.test(name) || name === "." || name === "..") throw new Error("없는 백업 파일");
+  if (from.startsWith(GUEST)) {
+    const { one, depot } = await guest(from);
+    if (one.job.id !== id || one.name !== name) throw new Error("없는 백업 파일");
+    if (depot.drive) {
+      const at = cloudJob(depot, one);
+      if (!one.set || !(await (depot.drive.s3 ? intactBucket : intact)(at, one.set))) throw new Other();
+      const found = await locate(at, name, one.set);
+      if (!found) throw new Error("없는 백업 파일");
+      return { job: one.job, found };
+    }
+    const file = pathOf(depot, one);
+    await untouched(file, Date.parse(one.came), one.bytes);
+    return { job: one.job, found: await copyOnDisk(depot.dest, file, name) };
+  }
+  const job = (await read()).jobs.find((j) => j.id === id);
+  const store = storesOf(job?.stores).find((s) => from.startsWith(STORE + s.id + " "));
+  if (!job || !store) throw new Error("없는 백업 파일");
+  const { file } = await copyThere(job, store, from, name);
+  return { job, found: await copyOnDisk(store.dest, file, name) };
 }
 
 // What was copied to a copy store. remove-file.ts knows only the places of a backup.
