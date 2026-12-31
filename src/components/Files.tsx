@@ -43,6 +43,7 @@ type Look = (typeof LOOKS)[number][0];
 const LOOK = "backup-files-look";
 const readLook = (): Look => { try { return localStorage.getItem(LOOK) === "brief" ? "brief" : "full"; } catch { return "full"; } };
 const LINE = 12, LEAST = 4; // eggs on a shelf, at most and at least
+const ROWS_PER_PAGE = 8;
 const EACH = 50; // px, the same as in the styles
 const DAY = 24 * 60 * 60 * 1000;
 const OLD = 30; // days
@@ -189,18 +190,35 @@ function TimelineDetails({ egg, onDeleted, onCarry, stored }: { egg: Egg; stored
 
 // The eggs of one card stand on a shelf, the newest first. What does not fit is on more shelves below, which can be folded away.
 const Row = memo(function Row({ rowId, shelf: { job }, eggs, line, pc, picked, open, onOpen, onPick, onGone, onCarry }: { rowId: string; shelf: Shelf; eggs: Egg[]; line: number; pc?: string; picked?: string; open: boolean; onOpen: (id: string) => void; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
-  const more = eggs.length - line, rest = Array.from({ length: Math.max(0, Math.ceil(more / line)) }, (_, i) => eggs.slice(line * (i + 1), line * (i + 2)));
+  const capacity = line * ROWS_PER_PAGE, pages = Math.max(1, Math.ceil(eggs.length / capacity));
+  const [requested, setPage] = useState(1);
+  const page = open ? Math.min(requested, pages) : 1;
+  if (page !== requested) setPage(page);
+  const start = (page - 1) * capacity, more = eggs.length - line;
+  const shown = eggs.slice(start, start + capacity);
+  const rest = Array.from({ length: Math.ceil(shown.length / line) - 1 }, (_, i) => shown.slice(line * (i + 1), line * (i + 2)));
+  const numbers = pages <= 5 ? Array.from({ length: pages }, (_, i) => i + 1) : [...new Set([1, page - 1, page, page + 1, pages])].filter(i => i > 0 && i <= pages);
   const frame = useRef<HTMLElement>(null);
-  const selected = picked && (open ? eggs : eggs.slice(0, line)).find((egg) => egg.id === picked);
-  const board = (its: Egg[]) => <div className={styles.board}>{its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
+  const selected = picked && (open ? shown : shown.slice(0, line)).find((egg) => egg.id === picked);
+  const board = (its: Egg[]) => <div className={styles.board} style={open ? { gridTemplateColumns: `repeat(${line}, minmax(0, ${EACH}px))` } : undefined}>{its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={() => onPick(egg)} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
   return (
     <EggFlow shelf className={styles.shelf} ids={eggs.map(egg => egg.id)}>
       <div className={styles.first}>
         <div className={styles.name}><Who job={job} /><p>{pc && <span>{pc}</span>}<b>{`${n(eggs.length)}개`}</b><span>{bytes(sumOf(eggs))}</span></p></div>
         {more > 0 && <div className={styles.end}><Arrow open={open} name={nameOf(job)} onTurn={() => onOpen(rowId)} /><small aria-hidden={open}>{`+${n(more)}개`}</small></div>}
-        {board(eggs.slice(0, line))}
+        {board(shown.slice(0, line))}
       </div>
-      <Fold open={open && more > 0} lazy><div className={styles.rest}>{rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}</div></Fold>
+      <Fold open={open && more > 0} lazy>
+        <div className={styles.rest} style={pages > 1 ? { gridTemplateRows: `repeat(${ROWS_PER_PAGE - 1}, minmax(var(--board-height), 1fr))` } : undefined}>
+          {rest.map((its) => <div key={its[0].id}>{board(its)}</div>)}
+        </div>
+        {pages > 1 && <div className={styles.pages}>{numbers.map((number, i) => (
+          <span key={number}>{i > 0 && number - numbers[i - 1] > 1 && "…"}
+            <button type="button" className={number === page ? base.primary : undefined} aria-current={number === page ? "page" : undefined}
+              onClick={() => { onPick(null); setPage(number); }}>{number}</button>
+          </span>
+        ))}</div>}
+      </Fold>
       {selected && <div className={shell.eggs} style={{ display: "contents" }}>
         <Bubble followSize key={selected.id} frame={frame} onClose={() => onPick(null)}>
           <TimelineDetails stored={rowId !== job.id} egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
@@ -371,7 +389,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const details = detailed || switching ? sorted.flatMap(separate) : [];
   const timeline = (group: TimelineRow[], pc?: string, line = regularLine) => (
     <ul className={styles.shelves}>{group.map(({ id, shelf, eggs }) => (
-      <Row key={id} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
+      <Row key={JSON.stringify([id, wanted, place, within[0]])} rowId={id} shelf={shelf} eggs={eggs} line={line} pc={pc ?? (byPc ? undefined : pcOf?.(shelf.job))}
         picked={eggs.some((one) => one.id === picked) ? picked : undefined} open={isOpen(id)} onOpen={turn} onPick={pick} onGone={again} onCarry={carry} />
     ))}</ul>
   );
