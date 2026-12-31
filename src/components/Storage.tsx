@@ -27,7 +27,7 @@ import part from "./Part.module.css";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
 import { resize } from "./resize";
-import { Choice, Either, Give, Joined, Whose } from "./Shared";
+import { Choice, Either, Give, Joined } from "./Shared";
 import SignAt from "./SignAt";
 import { storeOf } from "./stores";
 import { HowTo } from "./WebLink";
@@ -101,7 +101,7 @@ function OnePlace({ place = FIRST_PLACE, called, ownName, onName, first, isNew, 
   return (
     <Part data-place={place === FIRST_PLACE ? undefined : place} open={open} onOpen={setOpen} title={<h4><Label name={called} own={ownName} about="저장 위치 이름 변경" onKeep={may("edit") ? onName ?? ((called) => ask(`/api/jobs/${jobId}`, "PUT", { place, called })) : undefined} />{isNew && <New />}</h4>}
       brief={<Lies filled={where} way={share && depot ? (stays ? way : undefined) ?? wayIn(depot, job) : way} called={share ? depot?.title : undefined} room={share ? depot?.room : kept ? rooms?.[place] : undefined} />}
-      tools={<><Whose share={share} name="share" onShare={(next) => { choose(next); if (!open) setOpen(true); }} />{onRemove ? <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button> : <span className={part.none} aria-hidden="true"><Sign of="remove" />삭제</span>}</>}>
+      tools={<><div className={part.whose} style={{ visibility: "hidden", height: 34 }}><input type="hidden" name="share" value={share ? "yes" : "no"} /></div>{onRemove ? <button type="button" onClick={onRemove}><Sign of="remove" />삭제</button> : <span className={part.none} aria-hidden="true"><Sign of="remove" />삭제</span>}</>}>
       {onName && ownName && <input type="hidden" name="placeName" value={ownName} />}
       <Either share={share}
         own={<div className={styles.fields} ref={fields} onInput={look} onChange={look}>
