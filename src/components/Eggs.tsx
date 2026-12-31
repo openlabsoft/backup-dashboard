@@ -2,12 +2,12 @@ import { deleteWait, useTransfers } from "./transfers";
 import EggFlow, { EggNumber, useEggRow } from "./EggFlow";
 import { CopyLocations, CopySign } from "./CopyLocations";
 import { copyMarks } from "./pretend-stores";
-import { logs, OURS } from "./pretend-state";
+import { calledAt, countAt, keptAt, made, mostOf, sumText, useLog } from "./egg-log";
 import { buttonState, explain, explainText } from "./explain";
 import { tr } from "@/i18n";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { FileSource, JobView, LogEntry } from "@/lib/types";
-import { FIRST_PLACE, type Place, placesOf, titleOf } from "@/lib/places";
+import { type Place, placesOf, titleOf } from "@/lib/places";
 import { type Form, formAt } from "@/lib/file-kind";
 import { cloudName, fileOf } from "@/lib/steps";
 import { ask } from "./ask";
@@ -31,38 +31,6 @@ import { useNowAndThen } from "./now-and-then";
 
 const MOST = 5; // eggs on the card; all of them are in a popup
 const DAY = 24 * 60 * 60 * 1000;
-
-// Each place has a name of its own for it. An older entry only knows that of the first one.
-const calledAt = (e: LogEntry, id: string) => (e.names ? e.names[id] : id === FIRST_PLACE ? fileOf(e.message) : undefined);
-// The backups that were made, the newest first. A run that found nothing changed made no new one, so only those with a name count.
-const made = (job: JobView, log: LogEntry[], id?: string) => log.filter((e, i) => e.ok && (job.method === "sync" || (!e.gone && (id ? calledAt(e, id) : fileOf(e.message)) && log.findIndex((o) => o.message === e.message) === i)));
-const countAt = (job: JobView, id: string) => (job.more?.length ? (job.counts ? job.counts[id] : id === FIRST_PLACE ? job.count : job.saved?.[id]?.count) : job.count) ?? null;
-const mostOf = (job: JobView) => (job.method === "sync" ? 1 : job.keep);
-
-// How many are kept at one place, and how big they are together. `exact`: not when the size of an older one was not written down.
-function keptAt(job: JobView, log: LogEntry[], id: string) {
-  const count = countAt(job, id), n = Math.min(mostOf(job), count ?? 0);
-  const kept = made(job, log, id).slice(0, n);
-  return { count, sum: kept.reduce((all, e) => all + (e.size ?? 0), 0), exact: kept.length === n && kept.every((e) => e.size !== undefined) };
-}
-const sumText = ({ sum, exact }: { sum: number; exact: boolean }) => (sum ? (exact ? `총 ${bytes(sum)}` : `${`총 ${bytes(sum)}`} 이상`) : "");
-
-// Its last few entries come with the job. All of them are fetched when they are asked for, or when they do not tell the size of every backup.
-function useLog(job: JobView, asked: boolean): [LogEntry[], (change: (log: LogEntry[]) => LogEntry[]) => void] {
-  const [log, setLog] = useState<LogEntry[]>(job.log);
-  const newest = job.log[0]?.at;
-  const counts = JSON.stringify(job.counts);
-  const whole = asked || placesOf(job).some(({ id }) => made(job, job.log, id).length < (countAt(job, id) ?? 0));
-  useEffect(() => {
-    if (!whole) return;
-    let left = false;
-    ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).then((body) => { if (!left && body.log) setLog(body.log); }).catch(() => { /* the latest ones are known anyway */ });
-    return () => { left = true; };
-  }, [whole, job.id, newest, job.count, counts]);
-  if (job.id.startsWith(OURS)) return [logs.get(job.id) ?? job.log, setLog];
-  if (!whole) return [job.log, setLog];
-  return [log[0]?.at === newest ? log : [...job.log, ...log], setLog];
-}
 
 // Said by the line of a place: the popup with all of them opens, at that place.
 const SHOW = "backup-eggs";
