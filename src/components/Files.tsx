@@ -31,6 +31,7 @@ import { nameOf, TYPE_NAME } from "./kinds";
 import Mark from "./Mark";
 import { may, opens, pcNameOf, systemOf } from "./me";
 import { Near, Tiles } from "./near";
+import { virtualPcName } from "./pretend-state";
 import Retention from "./Retention";
 import Store from "./Store";
 import { how, still, TIME } from "./slide";
@@ -108,7 +109,7 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onDrill, onGone }: { egg:
   const denied = (s: Spot) => !web(s) && !may("edit") && "권한 없음";
   const show = async (s: Spot, button: HTMLButtonElement) => {
     if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return copyPath(button, whole(s), pcNameOf(s.pc), !!s.drive);
+    if (!canOpen(s)) return copyPath(button, whole(s), virtualPcName(s.pc) ?? pcNameOf(s.pc), !!s.drive);
     return openPath(button, whole(s), job);
   };
   const waiting = deleteWait(job, useTransfers());

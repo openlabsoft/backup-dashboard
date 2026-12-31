@@ -19,6 +19,7 @@ const listeners = new Set<() => void>();
 export const set = (next: Partial<State>) => { now = { ...now, ...next }; for (const tell of listeners) tell(); };
 export const change = (id: string, next: Partial<JobView>) => set({ jobs: now.jobs.map((j) => (j.id === id ? { ...j, ...next } : j)) });
 export const keepLog = (id: string, log: LogEntry[]) => { logs.set(id, log); return log.slice(0, RECENT); };
+export const virtualPcName = (id?: string) => now.pcs.find((p) => p.id === id)?.name;
 export const useVirtual = () => useSyncExternalStore((tell) => { listeners.add(tell); return () => listeners.delete(tell); }, () => now);
 
 export const between = (from: number, to: number) => from + Math.random() * (to - from);

@@ -5,7 +5,7 @@ import { copyMarks } from "./pretend-stores";
 import { calledAt, countAt, keptAt, made, mostOf, sumText, useLog } from "./egg-log";
 import { buttonState, explain, explainText } from "./explain";
 import { tr } from "@/i18n";
-import { OURS } from "./pretend-state";
+import { OURS, virtualPcName } from "./pretend-state";
 import { memo, type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { FileSource, JobView, LogEntry } from "@/lib/types";
 import { type Place, placesOf, titleOf } from "@/lib/places";
@@ -171,7 +171,7 @@ export function EggDetails({ allowDelete = true, transfers, copySource, job, i, 
   };
   const copyHere = async (button: HTMLButtonElement, spot: EggDetailsProps["spots"][number]) => {
     const cloud = spot.drive ?? (!many ? drive : undefined);
-    const pc = pcNameOf(spot.pc ?? job.pc);
+    const pc = virtualPcName(spot.pc ?? job.pc) ?? pcNameOf(spot.pc ?? job.pc);
     const message = cloud ? tr("복사 완료: {0}입니다").replace("{0}", () => tr(cloudName(cloud))) : pathCopied(pc);
     if (!await copy(spot.at)) return report(button, "주소를 복사하지 못함");
     if (button.getClientRects().length) explainText(button, message, 2500, 420);
