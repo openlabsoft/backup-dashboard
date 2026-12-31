@@ -12,6 +12,8 @@
 /* The numbered parts of the settings stand out in the same way. */
 .big.big.big { gap: 0; padding-block: 0; box-shadow: var(--rise); }
 .big.big > :first-child { flex-wrap: nowrap; justify-content: flex-start; min-height: 48px; margin-top: 0; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
+.big.big[data-storage] > :first-child { flex-wrap: wrap; }
+.big.big[data-storage] > :first-child > button:not([aria-expanded]) { max-width: 100%; white-space: normal; }
 .big.big > :first-child:hover { background: color-mix(in srgb, var(--accent) 19%, var(--solid)); }
 .big.big[data-shut] > :first-child { border-bottom-color: transparent; border-radius: 11px; }
 .big > :first-child > h3 { flex: none; max-width: 100%; }

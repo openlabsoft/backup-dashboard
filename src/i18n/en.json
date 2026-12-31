@@ -899,6 +899,8 @@
  "최대 {0}개 보관": "Keep up to {0}",
  "영구 저장소 설정": "Permanent storage",
  "백업 저장소 설정": "Backup stores",
+ "개별 저장소 추가": "Add an individual store",
+ "공용 저장소 추가": "Add a shared store",
  "백업 저장소 추가 ({0}/{1})": "Add a backup store ({0}/{1})",
  "동기화 백업은 영구 저장소 사용 불가": "Synced backups cannot use permanent storage",
  "공용 영구 저장소로 등록": "Make this shared permanent storage",

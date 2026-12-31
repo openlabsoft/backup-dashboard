@@ -84,10 +84,10 @@ export function PlaceFields({ job, place, lender, method, connection: known, cop
 }
 
 // One place of a backup: its own, or one of the stores that all can use. fresh: nothing was ever saved or chosen for it. What was typed for the other one stays in the page.
-function OnePlace({ place = FIRST_PLACE, called, ownName, onName, first, isNew, fresh = isNew, onStore, onRemove, ...its }: One & { called: string; ownName: string; onName?: (name: string) => Promise<void>; first: boolean; isNew?: boolean; fresh?: boolean; onRemove?: () => void }) {
+function OnePlace({ place = FIRST_PLACE, called, ownName, onName, first, isNew, fresh = isNew, initialShare, onStore, onRemove, ...its }: One & { called: string; ownName: string; onName?: (name: string) => Promise<void>; first: boolean; isNew?: boolean; fresh?: boolean; initialShare?: boolean; onRemove?: () => void }) {
   const { job } = its, { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${place}`, first, first);
-  const [share, setShare] = useState(() => !!job.depot || (!!fresh && startsShared(depots, false)));
+  const [share, setShare] = useState(() => initialShare ?? (!!job.depot || (!!fresh && startsShared(depots, false))));
   const [id, setId] = useState(job.depot?.id ?? "");
   const [there, setThere] = useState("");
   const [own, setOwn] = useState<string>(storeOf(job));
@@ -131,23 +131,32 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
   const unsaved = (id: string) => id !== FIRST_PLACE && isNew(id) && !live.more?.some((p) => p.id === id);
   const nameOf = (id: string) => (unsaved(id) ? pending[id] : live.called?.[id]) ?? "";
   const names = [nameOf(FIRST_PLACE) || `저장 위치 ${1}`, ...more.map(({ id }, i) => nameOf(id) || `저장 위치 ${i + 2}`)];
-  function add(e: React.MouseEvent<HTMLElement>) {
+  const [initialShares, setInitialShares] = useState<Record<string, boolean>>({});
+  const count = more.length + 1, limit = most().places;
+  const full = count >= limit && `최대 ${limit}개`;
+  function add(e: React.MouseEvent<HTMLElement>, shared: boolean) {
     const all = e.currentTarget.closest<HTMLElement>("[data-storage]")!;
     let id = "";
     unfold(all);
-    flushSync(() => { id = onAdd(); });
+    flushSync(() => {
+      id = onAdd();
+      setInitialShares((all) => ({ ...all, [id]: shared }));
+    });
     arrive(all.querySelector<HTMLElement>(`[data-place="${id}"]`));
   }
   return (
-    <Numbered data-storage id={partOf(first.job, "storage")} first={begun} must={begun} title="백업 저장소 설정"
+    <Numbered data-storage id={partOf(first.job, "storage")} first={begun} must={begun} title={<>백업 저장소 설정<small>({count}/{limit})</small></>}
       brief={() => [...names.slice(0, 2), ...(names.length > 2 ? [`외 ${names.length - 2}곳`] : [])]}
-      tools={<button type="button" {...block(more.length + 1 >= most().places && `최대 ${most().places}개`)} onClick={add}><Sign of="add" />{`백업 저장소 추가 (${more.length + 1}/${most().places})`}</button>}>
+      tools={<>
+        <button type="button" {...block(full)} onClick={(e) => add(e, false)}><Sign of="add" />개별 저장소 추가</button>
+        <button type="button" {...block(full)} onClick={(e) => add(e, true)}><Sign of="add" />공용 저장소 추가</button>
+      </>}>
       {temp}
       <Rows>
         <Row gone={false} fresh={false}><OnePlace {...first} first={begun} fresh={untouched} called={names[0]} ownName={nameOf(FIRST_PLACE)} lender={own ?? first.lender} /></Row>
         {list.map(({ id, job, gone }, i) => (
           <Row key={id} gone={gone} fresh={isNew(id)}>
-            <OnePlace job={job} place={id} first={begun || isNew(id)} isNew={isNew(id)} called={names[i + 1]} ownName={nameOf(id)}
+            <OnePlace job={job} place={id} initialShare={initialShares[id]} first={begun || isNew(id)} isNew={isNew(id)} called={names[i + 1]} ownName={nameOf(id)}
               onName={unsaved(id) ? async (name) => setPending((all) => ({ ...all, [id]: name })) : undefined} lender={own ?? first.lender} method={first.method} connection={connections[id]} onStore={(store) => onMore(id, store)} onRemove={() => drop(id)} />
           </Row>
         ))}
