@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { tr } from "@/i18n";
 import type { Copying } from "@/lib/types";
@@ -10,6 +10,18 @@ import { dismiss, showToast, type Transfer, useTransfers } from "./transfers";
 import styles from "./TransferToast.module.css";
 
 const LIMIT = 3;
+
+// Confirmation bubbles also use a modal dialog, but do not replace the progress display.
+const popupOpen = () => !!document.querySelector("dialog[open]:not([data-confirm])");
+function watchPopups(notify: () => void) {
+  const observer = new MutationObserver((changes) => {
+    if (changes.some((change) => change.target instanceof HTMLDialogElement ||
+      [...change.addedNodes, ...change.removedNodes].some((node) => node instanceof Element && (node.matches("dialog") || node.querySelector("dialog"))))) notify();
+  });
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+  return () => observer.disconnect();
+}
+const idle = () => () => {};
 
 // A manual popover is in the top layer. Inside a modal it must also be a descendant to stay interactive.
 function useLayer() {
@@ -70,6 +82,7 @@ function outcome({ ended }: Copying) {
 function Line({ item }: { item: Transfer }) {
   const { copying, source, id, pc } = item;
   const { ended, kind, waiting, away, nth, of } = copying;
+  const [showTrack] = useState(() => !ended || !popupOpen());
   const failed = ended && !ended.good && ended.text !== "취소됨";
   const percent = ended?.good ? 100 : Math.max(0, Math.min(100, Math.floor(copying.share * 100)));
   const [busy, setBusy] = useState(false);
@@ -97,7 +110,7 @@ function Line({ item }: { item: Transfer }) {
       </div>
       {!ended ? <button type="button" aria-busy={busy} onClick={(e) => void stop(e.currentTarget)}>취소</button>
         : failed && <button type="button" onClick={() => dismiss(item)}>닫기</button>}
-      {!failed && <div className={styles.track} role="progressbar" aria-label={name} aria-valuenow={percent}><div style={{ width: `${percent}%` }} /></div>}
+      {!failed && showTrack && <div className={styles.track} role="progressbar" aria-label={name} aria-valuenow={percent}><div style={{ width: `${percent}%` }} /></div>}
     </div>
   );
 }
@@ -119,13 +132,14 @@ function Stack({ rows, leaving }: { rows: Transfer[]; leaving: boolean }) {
 
 export default function TransferToast() {
   const all = useTransfers();
-  const rows = useMemo(() => all.filter(showToast), [all]);
+  const popup = useSyncExternalStore(all.length ? watchPopups : idle, popupOpen);
+  const rows = useMemo(() => all.filter((item) => showToast(item) && (!popup || item.copying.ended)), [all, popup]);
   const [previous, setPrevious] = useState(rows);
   useEffect(() => {
     if (rows.length || !previous.length) return;
     const timer = setTimeout(() => setPrevious(rows), 230);
     return () => clearTimeout(timer);
   }, [rows, previous]);
-  if (rows.length && rows !== previous) setPrevious(rows);
+  if ((rows.length || popup) && rows !== previous) setPrevious(rows);
   return previous.length ? <Stack rows={previous} leaving={!rows.length} /> : null;
 }
