@@ -1,4 +1,5 @@
-import { deletionPrompt, loadTests, testSelection, type TestPage } from "@/lib/test-selection";
+import { deletionPrompt, testSelection } from "@/lib/test-selection";
+import { useRecords, type Rec, type Source } from "./drill-records";
 import { restoreText } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -27,8 +28,6 @@ import Steady from "./Steady";
 import Tip, { type Told } from "./Tip";
 
 type Result = DrillRecord["result"];
-type Rec = DrillRecord & { pc: string };
-type Left = { job: string; bytes: number }; // what drills left behind on the disk
 const WORD: Record<Result, string> = { ok: "성공", failed: "실패", skipped: "건너뜀", stopped: "중단" };
 const DID: Record<Result, string> = { ok: "성공했음", failed: "실패했음", skipped: "건너뛰었음", stopped: "중단했음" };
 const RESULTS = Object.keys(WORD) as Result[];
@@ -64,43 +63,6 @@ function told(r: DrillRecord): Told {
 }
 
 const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={Math.min(String(nth).length, 4)}><Mark of={r.result} /><b>{n(nth)}</b></Tip>;
-
-type Source = { revision?: string };
-
-// Every drill on the PCs that are shown, read anew when one begins or ends.
-function useRecords(list: PcView[], jobs: JobView[]) {
-  const [all, setAll] = useState<{ key: string; sources: Map<string, Source>; records: Rec[]; waits: string[]; left: Left[] } | null>(null);
-  const [asked, again] = useState(0);
-  const key = `${asked} ${list.map((p) => `${p.id} ${p.online}`).join()} ${jobs.map((j) => `${j.id} ${j.drilled?.at ?? ""} ${!!j.drilling}`).join()}`;
-  const now = useRef(list);
-  useEffect(() => { now.current = list; });
-  useEffect(() => {
-    let left = false;
-    void Promise.all(now.current.map(async ({ id }) => {
-      try {
-        const remote = id && !id.startsWith(OURS);
-        const page = await loadTests((from) => ask<TestPage>(remote ? `/api/drills/remote?pc=${encodeURIComponent(id)}&from=${from}` : at(id, `/api/drills?from=${from}&tests=1`)), () => left);
-        const records = page.records.map((r) => ({ ...r, message: restoreText(r.message), pc: id }));
-        return { id, source: { revision: page.revision }, records, waits: page.waits, left: page.left ?? [] };
-      } catch { return { id, source: {}, records: [], waits: [], left: [] }; }
-    })).then((parts) => {
-      if (!left) setAll({ key, sources: new Map(parts.map((p) => [p.id, p.source])), records: parts.flatMap((p) => p.records).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), waits: parts.flatMap((p) => p.waits), left: parts.flatMap((p) => p.left) });
-    });
-    return () => { left = true; };
-  }, [key]);
-  // A short one can be over before anything was told of it: looked at until nothing waits any more.
-  const waiting = !!all?.waits.length;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => again((i) => i + 1), 2000);
-    return () => clearInterval(timer);
-  }, [waiting]);
-  const discard = (ids: Set<string>) => {
-    setAll((old) => old && { ...old, key: "", records: old.records.filter((r) => !ids.has(JSON.stringify([r.pc, r.id]))) });
-    again((i) => i + 1);
-  };
-  return { ...(all ?? { records: [] as Rec[], waits: [] as string[], left: [] as Left[], sources: new Map<string, Source>() }), loaded: !!all, current: all?.key === key, discard, again: () => { again((i) => i + 1); setTimeout(() => again((i) => i + 1), 1500); } };
-}
 
 const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drilling"] }) => {
   const last = live && steps?.at(-1);
