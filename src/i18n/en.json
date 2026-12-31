@@ -672,6 +672,7 @@
  "백업 파일이 처음 저장되는 곳입니다.": "Where backup files are first saved.",
  "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳": "Where files from the backup store are copied again for an extra backup",
  "백업 저장소의 파일을 한 번 더 복사해서 백업하는 곳입니다.": "Where files from the backup store are copied again for an extra backup.",
+ "백업 파일을 삭제하지 않는 폴더입니다.": "A folder where backup files are not deleted.",
  "백업 카드 삭제": "Deleting a backup card",
  "PC 연결 방법": "How to connect PCs",
  "본부에서 연결 정보 복사, 일꾼의 본부 연결 정보 칸에 붙여 넣고 연결": "On the hub, select “Copy connection text”. On the worker, paste into “Hub connection details” and select “Connect”",
