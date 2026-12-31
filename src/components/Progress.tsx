@@ -49,13 +49,15 @@ function Running({ job, now }: { job: JobView; now: Now }) {
       <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트</span>}</p>
       <div className={styles.whole} role="progressbar" aria-label="백업 진행" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
       <p className={styles.times}><span>{took(Math.max(0, at - now.began))}째 하는 중</span>{!job.trying && stopped < 0 && left !== null && <span>{about(left)}</span>}</p>
-      <Fold open={show.steps}><Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} /></Fold>
-      {here >= 0 && (step !== null || amount(now)) && (
-        <div className={styles.own}>
-          <p><b>{here + 1}단계{"\u2002"}{list[here].name}{step !== null && <bdi> {step}%</bdi>}</b><span>{amount(now)}</span></p>
-          {step !== null && <div className={styles.whole}><span style={{ width: `${step}%` }} /></div>}
-        </div>
-      )}
+      <Fold open={show.steps}>
+        <Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} />
+        {here >= 0 && (step !== null || amount(now)) && (
+          <div className={styles.own}>
+            <p><b>{here + 1}단계{"\u2002"}{list[here].name}{step !== null && <bdi> {step}%</bdi>}</b><span>{amount(now)}</span></p>
+            {step !== null && <div className={styles.whole}><span style={{ width: `${step}%` }} /></div>}
+          </div>
+        )}
+      </Fold>
     </div>
   );
 }
