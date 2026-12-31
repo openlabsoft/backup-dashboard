@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { useEffect, useRef, useState } from "react";
 import { loadTests, type TestPage } from "@/lib/test-selection";
 import type { DrillRecord, JobView, PcView } from "@/lib/types";
@@ -35,8 +36,8 @@ export function useRecords(list: PcView[], jobs: JobView[]) {
   const waiting = !!all?.waits.length;
   useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(() => again((i) => i + 1), 2000);
-    return () => clearInterval(timer);
+    const stop = pollAfter(() => again((i) => i + 1), 2000, true);
+    return stop;
   }, [waiting]);
   const discard = (ids: Set<string>) => {
     setAll((old) => old && { ...old, key: "", records: old.records.filter((r) => !ids.has(JSON.stringify([r.pc, r.id]))) });

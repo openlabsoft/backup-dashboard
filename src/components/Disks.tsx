@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import Tip from "./Tip";
 import { deleteWait, useTransfers } from "./transfers";
 import { block } from "./explain";
@@ -53,16 +54,16 @@ function useDisks(list: PcView[], jobs: JobView[], open: string[]): [Record<stri
       const previous = active.get(id);
       if (previous?.key === key) continue;
       previous?.stop();
-      let left = false, timer: ReturnType<typeof setTimeout> | undefined;
+      let left = false, timer: (() => void) | undefined;
       const look = async () => {
         const next: Known = await ask<DisksView>(at(id, `/api/disks${expanded ? "?open=yes" : ""}`)).then((view) => ({ view }), (e: Error) => ({ problem: e.message }));
         if (left) return;
         const soon = (expanded && next.view?.kept?.some((k) => k.state === "looks")) || next.view?.cards.some((c) => c.places.some((p) => p.bytes === null && !p.problem));
         setKnown((all) => (last = { ...all, [id]: next.view ? next : { ...all[id], ...next } }));
-        timer = setTimeout(look, soon ? SOON : AGAIN);
+        timer = pollAfter(look, soon ? SOON : AGAIN);
       };
-      active.set(id, { key, stop: () => { left = true; clearTimeout(timer); } });
-      void look();
+      active.set(id, { key, stop: () => { left = true; timer?.(); } });
+      if (document.hidden) timer = pollAfter(look, 0); else void look();
     }
   }, [list, jobs, open, turn]);
   return [known, useCallback(() => setTurn((n) => n + 1), []), turn];

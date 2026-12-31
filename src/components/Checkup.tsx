@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { Fragment, useEffect, useState } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { placesOf } from "@/lib/places";
@@ -73,7 +74,7 @@ async function test(id: string, now: string, onChecked: Tell, onAgain?: () => vo
   if (asked.get(id) !== now) return;
   const wrong = found.flat(), cut = wrong.some((one) => one.endsWith(CUT));
   tell(wrong.filter((one) => !one.endsWith(CUT))); // that says nothing about the settings
-  if (cut) setTimeout(() => { if (asked.get(id) === now) { asked.delete(id); onAgain?.(); } }, AGAIN);
+  if (cut) pollAfter(() => { if (asked.get(id) === now) { asked.delete(id); onAgain?.(); } }, AGAIN);
 }
 
 // Tests the saved settings once when the card comes into the page, and again only when they change. Waits for a running backup, which keeps the server off, and for a PC that is away.
@@ -82,8 +83,8 @@ export function Checkup({ job, busy, onChecked }: { job: JobView; busy: boolean;
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (busy || asked.get(job.id) === now) return;
-    const timer = setTimeout(() => { if (asked.get(job.id) !== now) void test(job.id, now, onChecked, () => setRound((n) => n + 1)); }, STAYS);
-    return () => clearTimeout(timer);
+    const timer = pollAfter(() => { if (asked.get(job.id) !== now) void test(job.id, now, onChecked, () => setRound((n) => n + 1)); }, STAYS);
+    return timer;
   }, [now, busy, round, job.id, onChecked]);
   return null;
 }
@@ -93,7 +94,7 @@ const TOGETHER = 4, WORK = 6, REST = 40; // tests; ms before the page gets its t
 const TOLD = 500; // ms: what was found is told together
 export function Checks({ jobs, online, onChecked }: { jobs: JobView[]; online: (job: JobView) => boolean; onChecked: Tell }) {
   useEffect(() => {
-    let left = false, at = 0, running = 0, timer: ReturnType<typeof setTimeout> | undefined, telling: ReturnType<typeof setTimeout> | undefined;
+    let left = false, at = 0, running = 0, timer: (() => void) | undefined, telling: ReturnType<typeof setTimeout> | undefined;
     let found: Record<string, Checked> = {};
     const tell: Tell = (more) => {
       Object.assign(found, more);
@@ -102,17 +103,17 @@ export function Checks({ jobs, online, onChecked }: { jobs: JobView[]; online: (
     const go = () => {
       timer = undefined;
       for (const until = performance.now() + WORK; !left && running < TOGETHER && at < jobs.length; at++) {
-        if (performance.now() > until) return void (timer = setTimeout(go));
+        if (performance.now() > until) return void (timer = pollAfter(go, 0));
         const job = jobs[at];
         if (job.status === "running" || job.status === "queued" || !online(job)) continue;
         const now = textOf(job);
         if (asked.get(job.id) === now) continue;
         running++;
-        void test(job.id, now, (its) => { if (its[job.id].problems) tell(its); }).finally(() => setTimeout(() => { running--; timer ??= setTimeout(go); }, REST));
+        void test(job.id, now, (its) => { if (its[job.id].problems) tell(its); }).finally(() => setTimeout(() => { running--; if (!left) timer ??= pollAfter(go, 0); }, REST));
       }
     };
-    timer = setTimeout(go, TOLD); // the cards in the page come first
-    return () => { left = true; clearTimeout(timer); };
+    timer = pollAfter(go, TOLD); // the cards in the page come first
+    return () => { left = true; timer?.(); };
   }, [jobs, online, onChecked]);
   return null;
 }

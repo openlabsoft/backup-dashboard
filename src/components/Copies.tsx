@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { retained } from "./egg-log";
 import { permanentName } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
@@ -108,7 +109,7 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
   useEffect(() => {
     if (!shipping) return;
     let left = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: (() => void) | undefined;
     async function poll() {
       try {
         const { copying } = await ask<{ copying: JobView["copying"] }>(`/api/ship/state/${job.id}`);
@@ -120,10 +121,10 @@ export default function Copies({ job, source, names, all, onAll }: { source: (na
         if (!left) report(!!sent?.move, (e as Error).message, false);
         return;
       }
-      timer = setTimeout(poll, 400);
+      timer = pollAfter(poll, 400);
     }
-    void poll();
-    return () => { left = true; clearTimeout(timer); };
+    if (document.hidden) timer = pollAfter(poll, 0); else void poll();
+    return () => { left = true; timer?.(); };
   }, [shipping, job.id, sent]);
   useEffect(() => {
     if (!sent || !ended || ended.at === sent.previous) return;

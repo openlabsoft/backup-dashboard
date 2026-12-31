@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { deleteWait, useTransfers } from "./transfers";
 import { explain } from "./explain";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -93,10 +94,10 @@ function Line({ by, prompt, disk, list, jobs, where, busy, onBusy, onProblem, on
       if (stopped || fresh.some((p, i) => targets(p) !== targets(asks.parts[i]))) return;
       const sum = sumOf(fresh, asks.jobs);
       if (sum.size !== null) setAsks({ ...asks, sum });
-      else timer = setTimeout(update, AGAIN);
+      else timer = pollAfter(update, AGAIN);
     };
-    let timer = setTimeout(update, AGAIN);
-    return () => { stopped = true; clearTimeout(timer); };
+    let timer = pollAfter(update, AGAIN);
+    return () => { stopped = true; timer?.(); };
   }, [asks, step, where]);
   const skipped = (sum: Sum) => (sum.skipped ? [`백업 카드 ${n(sum.skipped)}개 확인 불가`] : []);
   const change = (next: string) => { if (prompt) prompt.current?.cancel(); else setAsks(null); setSaid(""); onProblem(""); setValue(next); };

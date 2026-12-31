@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { cloudName } from "@/lib/steps";
@@ -54,8 +55,8 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
   const waits = !!at?.code;
   useEffect(() => {
     if (!waits) return;
-    const timer = setInterval(() => latest.current(""), ASK);
-    return () => clearInterval(timer);
+    const stop = pollAfter(() => latest.current(""), ASK, true);
+    return stop;
   }, [waits]);
 
   return (

@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { permanentName } from "@/lib/words";
 import { buttonState, explain } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -110,8 +111,8 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
     if (!runs) return;
     let left = false;
     const look = () => ask<{ copying: Copying | null }>(`/api/ship/state/${job.id}`).then(({ copying }) => { if (!left) setSent({ pc: origin!, now: copying ?? { kind: "copy", to: "", nth: 1, of: 1, share: 0, waiting: false, ended: { good: false, text: "대시보드가 다시 켜져 중단", at: "" } } }); }, () => { /* asked again */ });
-    const timer = setInterval(() => void look(), 500);
-    return () => { left = true; clearInterval(timer); };
+    const stop = pollAfter(() => void look(), 500, true);
+    return () => { left = true; stop(); };
   }, [runs, job.id, origin]);
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });

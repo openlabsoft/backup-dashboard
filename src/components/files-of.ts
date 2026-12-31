@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DisksView, KeptView, SpotView } from "@/lib/disks";
 import { type Form, formAt, type Shape } from "@/lib/file-kind";
@@ -30,7 +31,7 @@ export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>;
   useEffect(() => { now.current = { list, jobs }; });
   const key = `${list.map((p) => `${p.id} ${p.online}`).join()}|${jobs.map((j) => `${j.id} ${markOf(j)} ${j.keep}`).join()}`;
   useEffect(() => {
-    let left = false, timer: ReturnType<typeof setTimeout> | undefined;
+    let left = false, timer: (() => void) | undefined;
     const look = async () => {
       let soon = false;
       const { list, jobs } = now.current;
@@ -58,10 +59,10 @@ export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>;
       }));
       if (left) return;
       setAsked(true);
-      timer = setTimeout(look, soon ? SOON : AGAIN);
+      timer = pollAfter(look, soon ? SOON : AGAIN);
     };
-    void look();
-    return () => { left = true; clearTimeout(timer); };
+    if (document.hidden) timer = pollAfter(look, 0); else void look();
+    return () => { left = true; timer?.(); };
   }, [key, turn]);
   const { shelves, problems, checked, ships } = useMemo(() => {
     const checked = new Map<string, Set<string>>(), ships = new Set<string>(); // ships: the PCs that can send files to others and to clouds, and take them

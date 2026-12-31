@@ -1,3 +1,4 @@
+import { pollAfter } from "./poll";
 import { useClock } from "./visible-clock";
 import { useEffect, useRef, useState } from "react";
 import { FIXED } from "@/lib/fixed";
@@ -57,21 +58,22 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
   useEffect(() => {
     if (updating && started.current) return;
     let turn = 0, every: number = FIXED.version;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: (() => void) | undefined;
     // Looks, and then again after a while. Only the newest round goes on.
     const look = async () => {
       const mine = ++turn;
-      clearTimeout(timer);
+      timer?.();
+      if (document.hidden) { timer = pollAfter(look, 0); return; }
       const v = await ask();
       if (mine !== turn) return;
       if (v && started.current && v.started !== started.current) return location.reload(); // another page updated it, or a booked one began
       if (v) { started.current = v.started; setSeen(v); every = v.every ?? every; }
-      timer = setTimeout(look, Date.now() - since < FIXED.versionDevFor ? every : FIXED.version);
+      timer = pollAfter(look, Date.now() - since < FIXED.versionDevFor ? every : FIXED.version);
     };
     const again = () => { since = Date.now(); void look(); };
     void look();
     window.addEventListener(PACE, again);
-    return () => { turn++; clearTimeout(timer); window.removeEventListener(PACE, again); };
+    return () => { turn++; timer?.(); window.removeEventListener(PACE, again); };
   }, [updating, booked]);
   // It was begun from another page, or by itself, or it did not come to it.
   const under = useRef(false);
@@ -84,14 +86,14 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
   useEffect(() => {
     if (!updating || !seen) return;
     const began = Date.now();
-    const timer = setInterval(async () => {
+    const stop = pollAfter(async () => {
       const v = await ask();
       if (v && v.started !== seen.started) return location.reload();
       if (Date.now() - began < LONG) return;
-      clearInterval(timer);
+      stop();
       setNote("프로그램이 다시 켜지지 않음. 켜 둔 PC의 프로그램 창 확인 필요");
-    }, 2000);
-    return () => clearInterval(timer);
+    }, 2000, true);
+    return stop;
   }, [updating, seen]);
 
   useEffect(() => {
