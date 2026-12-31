@@ -45,7 +45,7 @@ export const HELP: Topic[] = [
   ] },
   { icon: "folder", title: "저장소", items: [
     ["disk", "백업 저장소", "백업 파일이 처음 저장되는 곳입니다."],
-    ["copy", "영구 저장소", "백업 파일을 삭제하지 않는 폴더입니다."],
+    ["copy", "영구 저장소", "영구 저장소 추가로 폴더를 입력하거나 찾아봅니다. 백업 이름의 하위 폴더에 복사하며 복사본은 자동으로 지워지지 않습니다."],
   ] },
   { icon: "restore", title: "복원 방법", items: [], restore },
   { icon: "pc", title: "여러 PC", intro: "다른 PC와 연결해서 그 PC의 백업까지 이 화면에서 보고 관리하는 기능입니다.", items: [

@@ -5,8 +5,8 @@ import { block, explain, buttonState } from "./explain";
 import Bubble from "./Bubble";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { CLOUDS, fileOf } from "@/lib/steps";
-import type { Job, JobView, LogEntry, Store, StoreView } from "@/lib/types";
+import { fileOf } from "@/lib/steps";
+import type { Job, JobView, LogEntry, RoomView, Store, StoreView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
@@ -21,8 +21,10 @@ import { Sign } from "./Icon";
 import { bytes, time } from "./format";
 import { nameOf } from "./kinds";
 import { at, may, most } from "./me";
-import Lies from "./Lies";
-import { EMPTY, inDepot } from "./folder-names";
+import Lies, { Road } from "./Lies";
+import Meter from "./Meter";
+import tabs from "./StoreTab.module.css";
+import { cut, EMPTY, inDepot } from "./folder-names";
 import { arrive, New } from "./New";
 import Part, { Numbered, Row, Rows } from "./Part";
 import { partOf } from "./parts";
@@ -233,25 +235,29 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
   );
 }
 
-// One copy store in the settings. A new one is always one of the stores that all can use; one saved with a folder for this backup alone keeps it. Other names for the fields, so that they are not taken for those of a place.
+// One copy store in the settings. Other names for the fields, so that they are not taken for those of a place.
 function OneStore({ job, store, called, first, isNew, onRemove }: { job: Job; store: Store; called: string; first: boolean; isNew: boolean; onRemove: () => void }) {
   const { pc, rooms, id: jobId } = job as JobView, depots = useDepots(pc);
   const [open, setOpen] = useFold(`set ${pc ?? ""} ${jobId} ${store.id}`, first, first);
   const [there, setThere] = useState("");
-  const [share, setShare] = useState(!!store.depot || isNew);
+  const [share, setShare] = useState(!!store.depot);
   const [id, setId] = useState(store.depot?.id ?? "");
   const [typed, setTyped] = useState(store.depot ? "" : store.dest);
   const depot = depots.find((d) => d.id === id);
+  const [room, setRoom] = useState<RoomView>();
+  const folder = typed && storeFolder(job as JobView, { ...store, dest: typed });
+  const space = room ?? (!store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined);
   return (
     <Part data-store={store.id} open={open} onOpen={setOpen} title={<h4><span data-keep={!!store.name || undefined}>{called}</span>{isNew && <New />}</h4>}
       brief={<Lies filled={{ ...EMPTY, dest: !share ? typed : !depot ? "" : store.depot?.id === id ? storeFolder(job as JobView, store) : inDepot(depot, job).dest }} called={share ? depot?.title : undefined} room={share ? depot?.room : !store.depot && typed === store.dest ? rooms?.[`store ${store.id}`] : undefined} />}
       tools={<><input type="hidden" name="storeShare" value={share ? "yes" : "no"} /><button type="button" title="복사한 파일은 유지" onClick={onRemove}><Sign of="remove" />삭제</button></>}>
       <Either share={share}
         own={<>
-          <label>영구 저장소 위치
-            <select value="folder" onChange={(e) => explain(e.currentTarget, "클라우드는 영구 저장소로 사용 불가")}><option value="folder">폴더</option>{["구글 드라이브 API", ...Object.values(CLOUDS)].map((name) => <option key={name}>{`${name} (영구 저장소로 사용 불가)`}</option>)}</select>
-          </label>
-          <CheckField name="storeDest" text="영구 저장소 폴더" defaultValue={store.dest} use="save" onChange={(e) => setTyped(e.target.value.trim())} />
+          <CheckField name="storeDest" text="영구 저장소 폴더" defaultValue={store.dest} use="save" onRoom={setRoom} onChange={(e) => { setRoom(undefined); setTyped(e.target.value.trim().replace(/^"|"$/g, "")); }} />
+          <div className={tabs.goes}>
+            <p><span>실제 복사 폴더</span><b data-keep title={folder}>{folder ? <Road path={cut(folder)} /> : "\u00a0"}</b></p>
+            <Meter room={space} />
+          </div>
           <Give job={job} called={called} what={{ store: store.id }} onDone={(one, there = "") => { setThere(there); setId(one); setShare(true); }} />
         </>}
         shared={<>

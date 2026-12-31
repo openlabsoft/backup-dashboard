@@ -14,10 +14,11 @@ import { allServices, browse, containers, findServers, holds, makeFolder, presen
 import { isHeld } from "../lib/held";
 import { testHeld } from "../lib/test-held";
 import type { CheckUse, Job, JobType } from "../lib/types";
+import { storeRoom } from "../lib/room";
 import { wayNow } from "../lib/ways";
 import { checkPrefix, folder, heldFields, remoteFields, bucketFields, text } from "../lib/validate";
 
-type Question = { preview?: boolean; value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
+type Question = { room?: boolean; preview?: boolean; value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
   clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 // All that can lend a key, and which one it is about: a backup, or a store that all of them can use.
@@ -32,10 +33,11 @@ export class CheckController {
   @Post()
   @HttpCode(200)
   async check(@Body() body: Question = {}) {
+    if (body.use === "save" && body.room === true && !body.open) return { message: await this.ask(body), room: await storeRoom(folder(body.value, "폴더")) };
     if (body.use !== "drive") return { message: await this.ask(body) };
     const { found } = await known(body.job), job = found && placed(found, body.place);
-    const folder = await testDriveFolder(job, body.value, body.again === true, body.preview === true);
-    const way = job && body.again === true ? await wayNow(job, text(body.value), folder) : undefined;
+    const foundFolder = await testDriveFolder(job, body.value, body.again === true, body.preview === true);
+    const way = job && body.again === true ? await wayNow(job, text(body.value), foundFolder) : undefined;
     return { message: "정상", ...(way && { way }) };
   }
 

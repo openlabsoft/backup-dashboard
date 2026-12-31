@@ -1,6 +1,6 @@
 import { buttonState } from "./explain";
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import type { CheckUse, JobType } from "@/lib/types";
+import type { CheckUse, JobType, RoomView } from "@/lib/types";
 import Caption from "./Caption";
 import { useOpeningCheck } from "./opening-check";
 import { check } from "./check";
@@ -23,13 +23,14 @@ type Props = {
   connect?: () => Promise<string>; // there while the cloud is not connected: a test connects first. Says how that goes
   browse?: boolean; // a folder, though the test looks at more than that
   children?: React.ReactNode; // more buttons
+  onRoom?: (room?: RoomView) => void;
   onTested?: (good: boolean | null) => void; // how the test of what is typed went; null: it was not tested yet
 } & React.InputHTMLAttributes<HTMLInputElement>;
 
 const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "program", "p4d", "svnadmin", "file", "sqlite", "jenkins"];
 
 // A field with a button that tests what is typed now, saved or not. Folders and files can be opened too.
-export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, onChange, onTested, ...input }: Props) {
+export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, onChange, onTested, onRoom, ...input }: Props) {
   const id = useId(), pc = useContext(Pc);
   const box = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; tone?: string; preview?: boolean; stamp?: string } | null>(null);
@@ -61,8 +62,9 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
     setBusy(true);
     if (!open || !now) setPassed(null);
     setSaid({ text: "확인 중", preview: !!owner, stamp });
-    const { good, text: answer } = await check({ value: typed, use, open, ...(byHand && use === "drive" && { again: true }), job: owner ?? job, ...(owner && { preview: true }), place: placeOf(box.current!), clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
+    const { good, text: answer, room } = await check({ value: typed, use, open, ...(onRoom && !open && { room: true }), ...(byHand && use === "drive" && { again: true }), job: owner ?? job, ...(owner && { preview: true }), place: placeOf(box.current!), clientId: others.clientId, clientSecret: others.clientSecret, ...((use === "remote" || use === "s3") && { form: { ...others, type } }) });
     if (turn !== round.current) return;
+    if (!open && box.current?.value === typed) onRoom?.(room);
     show(answer, good);
     setBusy(false);
   }

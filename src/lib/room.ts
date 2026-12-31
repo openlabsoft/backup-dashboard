@@ -65,6 +65,11 @@ async function sizeOf(root: string, skip: string[]): Promise<Room> {
   return { total: size, free: null };
 }
 
+export async function storeRoom(dir: string): Promise<RoomView> {
+  const { known, total, free } = view(await onDisk(dir));
+  return { known, total, free, need: null, more: 0, short: 0 };
+}
+
 // The folder itself may only be made by the first backup.
 async function onDisk(dir: string): Promise<Found | null> {
   for (let at = dir; ; at = path.dirname(at)) {
