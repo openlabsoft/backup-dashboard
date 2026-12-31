@@ -78,23 +78,23 @@ export default class EggFlow extends Component<Props, State, Snapshot> {
       const old = before.get(id);
       if (!old) {
         held.set(id, 0);
-        this.play(el, [{ opacity: 0, transform: "scale(.75)" }, { opacity: 1, transform: "none" }], 300, 100);
+        this.play(el, [{ transform: "scale(.75)" }, { transform: "none" }], 300, 100);
         continue;
       }
       before.delete(id);
       const dx = old.x - x, dy = old.y - y;
       held.set(id, old.number || 0);
-      if (dx || dy || old.opacity < 1) {
-        const frames: Keyframe[] = [{ transform: `translate(${dx}px,${dy}px)`, opacity: old.opacity }];
+      if (dx || dy) {
+        const frames: Keyframe[] = [{ transform: `translate(${dx}px,${dy}px)` }];
         if (Math.abs(dy) > 20 && Math.abs(dx) > 30) {
           // Cross the row boundary at its ends, without passing over the intervening eggs.
           const step = Math.sign(dx) * 22;
           frames.push(
-            { offset: .48, transform: `translate(${dx + step}px,${dy - 8}px)`, opacity: 0 },
-            { offset: .52, transform: `translate(${-step}px,8px)`, opacity: 0 },
+            { offset: .48, transform: `translate(${dx + step}px,${dy - 8}px)` },
+            { offset: .52, transform: `translate(${-step}px,8px)` },
           );
         }
-        frames.push({ transform: "translate(0,0)", opacity: 1 });
+        frames.push({ transform: "translate(0,0)" });
         this.play(el, frames, fade, duration - fade);
       }
     }
