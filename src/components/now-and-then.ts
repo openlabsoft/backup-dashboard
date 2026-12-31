@@ -6,8 +6,9 @@ export function nowAndThen(el: Element, name: string, { first, every, lasts }: {
   let timer: ReturnType<typeof setTimeout>;
   const off = () => { el.removeAttribute(`data-${name}`); timer = setTimeout(on, every - lasts); };
   const on = () => {
+    if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return void (timer = setTimeout(on, every));
     const { top, bottom } = el.getBoundingClientRect();
-    if (document.hidden || bottom < 0 || top > innerHeight || matchMedia("(prefers-reduced-motion: reduce)").matches) return void (timer = setTimeout(on, every));
+    if (bottom < 0 || top > innerHeight) return void (timer = setTimeout(on, every));
     el.setAttribute(`data-${name}`, "");
     timer = setTimeout(off, lasts);
   };
