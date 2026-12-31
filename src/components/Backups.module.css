@@ -549,7 +549,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .about ul { display: grid; gap: 5px; padding-left: 1.5em; }
 .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .connect.cloud { --cloud-gap: min(14px, 3.5%); flex-wrap: nowrap; align-items: flex-start; column-gap: var(--cloud-gap); }
-.connectionState { flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: flex-end; gap: 4px 14px; text-align: end; overflow-wrap: anywhere; }
+.connectionState { flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 14px; text-align: start; overflow-wrap: anywhere; }
 .main .connect.cloud button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .main .connect.cloud > button { flex: none; max-width: calc(100% - min(4em, 33%) - var(--cloud-gap)); }
 .connect p small { margin-inline-start: 8px; color: var(--soft); font-size: 0.8rem; font-weight: 400; }
