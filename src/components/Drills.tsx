@@ -57,9 +57,10 @@ function Told({ job, pc }: { job: JobView; pc?: string }) {
 export function Mark({ job }: { job: JobView }) {
   const [open, setOpen] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
+  if (!job.drill) return <span className={styles.mark} aria-hidden="true"><span>복원 테스트 있음</span></span>;
   return (
     <span ref={frame} className={styles.mark}>
-      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 테스트<Fresh job={job} /></button>
+      <button type="button" data-bad={job.drilled?.result === "failed" || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>복원 테스트 있음<Fresh job={job} /></button>
       {open && <Bubble info frame={frame} onClose={() => setOpen(false)}><Told job={job} /></Bubble>}
     </span>
   );

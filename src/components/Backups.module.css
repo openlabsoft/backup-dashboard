@@ -272,6 +272,7 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .title.line { flex-wrap: nowrap; }
 .line .name { flex: 0 1 244px; }
 .line .name.wide { flex-basis: 310px; }
+@media (min-width: 901px) { .line .name:has([data-open-pc]) { flex-basis: 410px; } }
 .line .name h2 { font-size: 1.05rem; }
 .title.line { padding: 5px 20px 5px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
 .brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 12px; font-size: 0.86rem; }

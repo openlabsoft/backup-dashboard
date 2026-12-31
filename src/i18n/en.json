@@ -2562,6 +2562,7 @@
  "파일 이동 중": "Moving files",
  "파일 복사 중": "Copying files",
  "복원 테스트": "Restore test",
+ "복원 테스트 있음": "Restore test enabled",
  "성공했음": "Passed",
  "실패했음": "Failed",
  "건너뛰었음": "Skipped",

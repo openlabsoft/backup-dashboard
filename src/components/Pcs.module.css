@@ -189,8 +189,6 @@ html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
   .line button.small.small:lang(ko) { letter-spacing: -0.02em; }
   .line:not(.tight) .both, .tight .both:has(.state:not([data-online])) { display: grid; grid-template-columns: 13px minmax(0, auto); row-gap: 2px; }
   .pair .on > [aria-pressed], .pair .on .state { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
-}
-@container pc-line (max-width: 210px) {
   .line .pair:has(.open) { display: contents; }
 }
 /* The kinds of backups, in groups. The window keeps its height, whatever is searched for. */

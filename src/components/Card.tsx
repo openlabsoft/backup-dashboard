@@ -63,7 +63,7 @@ export function Heading({ job, pc, online, wrong, short }: { job: JobView; pc: s
   return (
     <>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
-        <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={look.pair}><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && (short ? <Tip inside head={online ? "연결됨" : "연결 끊김"}><State online={online} /></Tip> : <State online={online} />)}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}</span>{job.drill && <Mark job={job} />}</div>
+        <div className={`${styles.soft} ${look.line} ${short ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={look.pair}><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && (short ? <Tip inside head={online ? "연결됨" : "연결 끊김"}><State online={online} /></Tip> : <State online={online} />)}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short} />}<Mark job={job} /></span></div>
         <div className={styles.nameRow}>
           <span className={styles.icon}>
             <Icon type={job.type} />
