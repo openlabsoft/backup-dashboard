@@ -204,7 +204,6 @@ export default function Backups() {
     if (!shown(pc)) setWhich({ one: null, off: which.off.filter((one) => one !== pc) });
     if (tucks.includes(pc)) tuck(tucks.filter((one) => one !== pc));
     setPopping(id);
-    setTimeout(() => setPopping((now) => (now === id ? "" : now)), TRAVEL + POP);
   }
 
   // The card leaves first, then it is removed. It comes back when that fails.
@@ -240,7 +239,9 @@ export default function Backups() {
 
   const there = view === "all" && !!jobs?.some((j) => j.id === popping);
   useEffect(() => {
-    if (there) showCard(popping);
+    if (!there) return;
+    showCard(popping);
+    setTimeout(() => setPopping((now) => (now === popping ? "" : now)), TRAVEL + POP);
   }, [there, popping]);
 
   const told = telling && (jobs?.find((j) => j.id === telling.job.id) ?? (telling.what === "log" ? undefined : telling.job)); // as it is now
