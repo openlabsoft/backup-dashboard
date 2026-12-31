@@ -30,6 +30,7 @@
 .about footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .about footer > span { flex: 1 0 100%; color: var(--failed); }
 .about.about footer button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 1px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--accent-strong); font-size: 0.82rem; }
+.about .right { justify-content: flex-end; }
 .about footer:empty { display: none; }
 .about footer svg { width: 15px; height: 15px; }
 /* The line of the restore drills, under that of what is done. */

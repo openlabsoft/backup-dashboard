@@ -45,7 +45,7 @@ function Told({ job, pc }: { job: JobView; pc?: string }) {
     <div className={styles.about} data-kind={job.type}>
       <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : ""}</strong></header>
       <dl>{rows.map(([name, value]) => <div key={name} className={styles.pair}><dt>{name}</dt><dd>{value || "\u00a0"}</dd></div>)}</dl>
-      <footer>
+      <footer className={styles.right}>
         {may("edit") && <button type="button" {...buttonState(busy && "진행 중", "busy")} onClick={() => { setBusy(true); setSaid(""); ask(`/api/jobs/${job.id}`, "PUT", { drill: false }).catch((e: Error) => { setSaid(restoreText(e.message)); setBusy(false); }); }}><Sign of="stop" />복원 테스트 취소</button>}
         {said && <span>{said}</span>}
       </footer>
