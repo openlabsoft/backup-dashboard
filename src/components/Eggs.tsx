@@ -5,7 +5,8 @@ import { copyMarks } from "./pretend-stores";
 import { calledAt, countAt, keptAt, made, mostOf, sumText, useLog } from "./egg-log";
 import { buttonState, explain, explainText } from "./explain";
 import { tr } from "@/i18n";
-import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
+import { OURS } from "./pretend-state";
+import { memo, type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import type { FileSource, JobView, LogEntry } from "@/lib/types";
 import { type Place, placesOf, titleOf } from "@/lib/places";
 import { type Form, formAt } from "@/lib/file-kind";
@@ -47,11 +48,12 @@ function Nest({ job, id, last }: { job: JobView; id: string; last?: LogEntry }) 
 }
 
 // What is kept at one of several places, in words, and a button that shows it: for its line on the card.
-export function Kept({ job, id }: { job: JobView; id: string }) {
+export const Kept = memo(function Kept({ job, id }: { job: JobView; id: string }) {
   const [log] = useLog(job, false);
   const all = keptAt(job, log, id);
-  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} last={made(job, log, id)[0]} />}</>}</p>;
-}
+  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} last={all.last} />}</>}</p>;
+// Virtual logs can change independently of their job object.
+}, (a, b) => a.job === b.job && a.id === b.id && !a.job.id.startsWith(OURS));
 
 // Never infer a source or a deletion permission from the card's count.
 function Transfers({ job, entry, onCarry, revision }: { revision: number; job: JobView; entry: LogEntry; onCarry: (egg: Egg, way: Way) => void }) {

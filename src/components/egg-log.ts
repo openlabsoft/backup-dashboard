@@ -28,8 +28,8 @@ export const mostOf = (job: JobView) => (job.method === "sync" ? 1 : job.keep);
 // How many are kept at one place, and how big they are together. `exact`: not when the size of an older one was not written down.
 export function keptAt(job: JobView, log: LogEntry[], id: string) {
   const count = countAt(job, id), n = Math.min(mostOf(job), count ?? 0);
-  const kept = made(job, log, id).slice(0, n);
-  return { count, sum: kept.reduce((all, e) => all + (e.size ?? 0), 0), exact: kept.length === n && kept.every((e) => e.size !== undefined) };
+  const entries = made(job, log, id), kept = entries.slice(0, n);
+  return { count, last: entries[0], sum: kept.reduce((all, e) => all + (e.size ?? 0), 0), exact: kept.length === n && kept.every((e) => e.size !== undefined) };
 }
 export const sumText = ({ sum, exact }: { sum: number; exact: boolean }) => (sum ? (exact ? `총 ${bytes(sum)}` : `${`총 ${bytes(sum)}`} 이상`) : "");
 
