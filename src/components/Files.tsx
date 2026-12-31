@@ -1,3 +1,4 @@
+import { byStore, placeOf, storageOptions, storeKey, type TimelineRow } from "./file-stores";
 import { deleteWait, useTransfers } from "./transfers";
 import EggFlow from "./EggFlow";
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -249,35 +250,6 @@ function useLine() {
   return { frame, line, storeLine };
 }
 
-type TimelineRow = { id: string; shelf: Shelf; eggs: Egg[] };
-const storeKey = (pc: string, id: string) => JSON.stringify([pc, id]);
-
-// Keep each physical file on its own store's timeline. The same backup may also have
-// another name, size and drill result at a different destination.
-function byStore(rows: TimelineRow[], selected: (spot: Spot, job: JobView) => boolean) {
-  const groups = new Map<string, TimelineRow[]>();
-  for (const { shelf, eggs } of rows) {
-    const local = new Map<string, Egg[]>();
-    for (const egg of eggs) for (const spot of egg.spots) {
-      const { file } = spot;
-      if (!file.depot || !selected(spot, shelf.job)) continue;
-      const key = storeKey(spot.pc, file.depot);
-      if (!local.has(key)) local.set(key, []);
-      local.get(key)!.push({
-        ...egg, id: JSON.stringify([key, egg.id, spot.id, file.name]), spots: [spot],
-        name: file.name, size: file.bytes, drill: file.drill, shapes: [spot.form.shape],
-        // The shared bubble's file actions operate across all primary destinations.
-        main: !spot.copy && !shelf.job.more?.length ? egg.main : undefined,
-      });
-    }
-    for (const [key, files] of local) {
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push({ id: JSON.stringify([key, shelf.job.id]), shelf, eggs: files });
-    }
-  }
-  return groups;
-}
-
 const CHOOSE_STORE = "choose"; // Real store keys are JSON pairs.
 
 // Keep the targets still until release. The drop handler checks their current availability.
@@ -343,8 +315,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
     try { localStorage.setItem(LOOK, next); } catch { /* until the page closes */ }
   };
   const several = !!pcOf, looked = useDeferredValue(typed), words = looked.normalize("NFC").toLowerCase().split(/\s+/).filter(Boolean);
-  const placeOf = (job: JobView, s: Spot) => (s.drive ? s.spot.id : `${s.pc} ${s.spot.id}`);
-  const placed = [...new Map(shelves.flatMap(({ job, eggs }) => eggs.flatMap((egg) => egg.spots.map((s) => [placeOf(job, s), s.drive ? [cloudName(s.spot.cloud), s.spot.about].filter(Boolean).join("\u2002") : [s.spot.name, pcOf?.({ pc: s.pc })].filter(Boolean).join("\u2002")] as const))))].sort((a, b) => a[1].localeCompare(b[1]));
+  const placed = useMemo(() => storageOptions(shelves, pcOf), [shelves, pcOf]);
   const place = several && placed.some(([id]) => id === where) ? where : "", within = PERIODS.find(([id]) => several && id === period) ?? PERIODS[0];
   const showCount = typed === looked && words.length > 0;
   const looks = words.length > 0 || !!place || !!within[0];
@@ -353,7 +324,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const rows = useMemo(() => {
     const isIt = (egg: Egg) => {
       if (within[0] && !(egg.at && within[2]((now - Date.parse(egg.at)) / DAY))) return false;
-      if (place && !egg.spots.some((s) => placeOf(egg.job, s) === place)) return false;
+      if (place && !egg.spots.some((s) => placeOf(s) === place)) return false;
       if (!wanted) return true;
       const text = wordsOf(egg, pcOf?.(egg.job) ?? "");
       return wanted.split(" ").every((word) => text.includes(word));
@@ -373,7 +344,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const turn = useCallback((id: string) => setOne(id, !isOpen(id)), [isOpen, setOne]);
   const turnFile = useCallback((id: string) => turn("detail " + id), [turn]);
   const depots = useContext(Depots);
-  const stores = useMemo(() => byStore(rows, (spot, job) => !place || placeOf(job, spot) === place), [rows, place]);
+  const stores = useMemo(() => byStore(rows, (spot) => !place || placeOf(spot) === place), [rows, place]);
   const registered = list.flatMap((pc) => (depots[pc.id] ?? []).map((store) => {
     const id = storeKey(pc.id, store.id);
     const known = pc.online && !store.lacks && checked.get(pc.id)?.has(store.id);
@@ -387,7 +358,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const toggle = () => { setPicked(""); setAll(!defaultOpen); };
   const fold = (id: string) => { setPicked(""); turn(id); };
   // Every file that is in the list now, folded away or not: at each place that is looked at.
-  const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(egg.job, spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
+  const listed = visible.flatMap((row) => row.eggs).flatMap((egg) => egg.spots.flatMap((spot) => (egg.sync || spot.file.guest || (place && placeOf(spot) !== place) ? [] : [{ job: egg.job.id, spot }])));
   const live = new Map(jobs.map((job) => [job.id, job]));
   const detail = (one: Egg) => {
     const open = isOpen("detail " + one.id);
