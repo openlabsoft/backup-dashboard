@@ -21,6 +21,7 @@
 - **Setup:** automatic server detection, settings test, test run without saving, picture guides for cloud keys
 - **Members:** sign-in with four permission levels
 - **Notifications:** e-mail and messenger alerts for backup success and failure, a failed restore test, low storage space, a disconnected PC, and a cloud connection that ends or was cut
+- **Developer mode:** virtual PCs, backup cards, disks and restore tests for trying out the dashboard, with simulated success, failure and problems, without touching real files, for administrators only
 
 ## Required software (installed automatically at the first start when missing)
 
