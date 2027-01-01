@@ -1,6 +1,9 @@
+import { checkNested } from "./store-path";
+import { foldersOf } from "./folder-history";
 import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { lookAt } from "./clock";
 import { accessToken, connection } from "./google";
 import { isMany, spread } from "./places";
 import { alsoOf, cloudName, gb, placeName, signsIn } from "./steps";
@@ -33,10 +36,12 @@ async function look(job: Job): Promise<Probe> {
   const root = diskOf(job.dest);
   const [gone, destExists, rootOk] = await Promise.all([missing(), isFolder(job.dest), isFolder(root)]);
   let count = 0;
-  if (destExists) {
+  for (const at of destExists || job.depot?.previous?.length ? foldersOf(job) : []) {
     try {
-      const marker = JSON.parse(await fs.readFile(path.join(job.dest, MARKER), "utf8")) as { snapshots: string[]; synced?: boolean };
-      count = job.method === "sync" ? Number(!!marker.synced && await isThere(path.join(job.dest, MIRROR))) : (await Promise.all(marker.snapshots.map((s) => isThere(path.join(job.dest, s))))).filter(Boolean).length;
+      await checkNested(at);
+      const marker = JSON.parse(await fs.readFile(path.join(at.dest, MARKER), "utf8")) as { jobId?: string; snapshots: string[]; synced?: boolean };
+      if (job.depot?.previous && marker.jobId !== job.id) continue;
+      count += job.method === "sync" ? Number(!!marker.synced && await isThere(path.join(at.dest, MIRROR))) : (await Promise.all(marker.snapshots.map((s) => isThere(path.join(at.dest, s))))).filter(Boolean).length;
     } catch {
       // No backup made here yet.
     }
@@ -45,21 +50,25 @@ async function look(job: Job): Promise<Probe> {
   return { missing: gone, destOk: destExists || rootOk, count };
 }
 
+export const probePlace = (job: Job) => `${job.source}|${alsoOf(job).join("|")}|${job.dest}|${job.method === "sync"}`;
+
 // Answers at once with what was last seen and looks again in the background: a network folder can be slow.
 export function probe(job: Job, at: string): Probe | null {
   if (job.draft) return null;
   const key = `${job.id} ${at}`;
   const known = shared.probes.get(key);
-  const place = `${job.source}|${alsoOf(job).join("|")}|${job.dest}|${job.method === "sync"}`;
+  const place = probePlace(job);
   const same = known?.place === place ? known : undefined;
   if (!same || (!same.busy && Date.now() - same.at > FRESH)) {
     const entry = { place, at: Date.now(), busy: true, value: same?.value ?? null };
     shared.probes.set(key, entry);
+    const before = JSON.stringify(entry.value);
     look(job)
       .then((value) => { entry.value = value; })
       .catch((e) => console.error("folder check failed", e))
-      .finally(() => { entry.busy = false; entry.at = Date.now(); shared.changed?.(); });
+      .finally(() => { entry.busy = false; entry.at = Date.now(); if (JSON.stringify(entry.value) !== before) shared.changed?.(); });
   }
+  lookAt((shared.probes.get(key)!.busy ? Date.now() : same!.at) + FRESH + 1);
   return same?.value ?? null;
 }
 
@@ -67,13 +76,14 @@ export function probe(job: Job, at: string): Probe | null {
 export function judge(job: Job, state: RunState | undefined, due: number | null, seen: (Probe | null)[], rooms: Record<string, RoomView>): ReturnType<typeof judgeOne> {
   const full = Object.entries(rooms).filter(([, r]) => r.short === 2);
   const short = full.length ? `${full.map(([id]) => placeName(job, id)).join(", ")} 용량 부족. 약 ${gb(Math.max(...full.map(([, r]) => r.more)))} 더 필요` : "";
-  const all = spread(job).map((one, i) => judgeOne(one, state, due, seen[i], short));
+  const all = spread(job).flatMap((one, i) => one.placeOff ? [] : [judgeOne(one, state, due, seen[i], short)]);
   return (isMany(job) && (all.find((one) => one.status === "disconnected") ?? all.find((one) => one.status === "space"))) || all[0];
 }
 
 function judgeOne(job: Job, state: RunState | undefined, due: number | null, seen: Probe | null, short: string): { status: JobStatus; detail: string } {
   if (state?.status === "running") return state.phase === QUEUED ? { status: "queued", detail: "" } : { status: "running", detail: state.phase ?? "" };
   if (job.draft) return { status: "draft", detail: "" };
+  if (job.returned) return { status: "off", detail: "" };
   if (seen?.missing) return { status: "disconnected", detail: `원본 폴더를 열 수 없음: ${seen.missing}` };
   if (job.drive && job.drive.connection !== "ok") {
     if (signsIn(job.drive.s3)) return { status: "disconnected", detail: job.drive.connection === "expired" ? `${cloudName(job.drive)} 연결 끊김. 설정에서 다시 연결 필요` : `${cloudName(job.drive)} 연결 안 됨. 설정에서 연결 필요` };
@@ -86,6 +96,7 @@ function judgeOne(job: Job, state: RunState | undefined, due: number | null, see
   if (state?.status === "failed") return { status: job.enabled && !job.wait ? "retry" : "failed", detail: state.message };
   if (state?.status === "cancelled") return { status: "cancelled", detail: state.message };
   if (!job.enabled) return { status: "off", detail: "" };
+  if (due && due + LATE >= Date.now()) lookAt(due + LATE + 1);
   if (due && due < Date.now() - LATE) return { status: "late", detail: "" };
   return state ? { status: "ok", detail: state.message } : { status: "waiting", detail: "" };
 }

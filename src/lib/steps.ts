@@ -11,6 +11,8 @@ export const givenName = (prefix?: string) => /^(my-backup-data|folder)(-\d\d+)?
 export const folderName = (source: string) => (source.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/[:*?"<>|\x00-\x1f]/g, "").trim().slice(0, 50);
 // Where one signs in instead of making keys.
 export const signsIn = (s3?: Pick<S3, "kind">) => s3?.kind === "onedrive" || s3?.kind === "dropbox";
+// What a store without an account to sign in to is told by: its bucket.
+export const bucketOf = (drive?: { s3?: Pick<S3, "kind" | "bucket">; folder?: string }) => (drive?.s3 && !signsIn(drive.s3) ? drive.s3.bucket || drive.folder?.split("/")[0] : undefined);
 type Named = { s3?: Pick<S3, "kind"> };
 export const cloudName = (drive?: Named) => (drive?.s3 ? CLOUDS[drive.s3.kind] : "구글 드라이브");
 // The texts are written for Google Drive; for the others its name is put in instead.
@@ -31,6 +33,8 @@ const UPLOAD_ZIP: Step[] = [
   { id: "finish", name: "올린 파일 확인", about: "원본과 올린 파일이 같은지 확인" },
   { ...OLD, about: "보관 개수가 넘으면 드라이브에서 가장 오래된 백업을 바로 삭제. 휴지통에 남지 않음. 중간 저장 폴더의 압축 파일도 지움" },
 ];
+
+const LOCK: Step = { id: "lock", name: "암호 걸기", about: "압축 파일에 암호를 건 파일을 만들고, 다시 풀어서 원본과 같은지 확인", long: true };
 
 // A server is off only between these, and is switched on again whatever happens there.
 const whileOff = (server: string, work: Step[], answers = true): Step[] => [
@@ -54,6 +58,8 @@ export const onlyFiles = (job: Kind) => job.type === "gitlab" || isHeld(job.type
 export const isStraight = (job: Kind) => job.type === "folder" && job.method !== "zip";
 // Several files that go up as one: they are made first and packed then, so there is room needed for both.
 export const packsTwice = (job: Kind & { drive?: { files?: boolean } }) => !!job.drive && !job.drive.files && (checkpoints(job) || (job.type === "svn" && job.method === "dump"));
+// Whether what goes there gets a password first.
+export const locks = (job: { lock?: Job["lock"]; drive?: { files?: boolean } }) => !!job.lock?.on && !!job.drive && !job.drive.files;
 // What the program makes itself, a compressed file above all. It is made in the folder for that and only then goes to its place. Copies of a folder go there straight: the next one goes on from them.
 export const isMade = (job: Kind) => job.method === "zip" || job.type === "forgejo" || job.type === "gitlab" || isHeld(job.type) || (job.type === "svn" && job.method === "dump") || (job.type === "gitea" && (job.method ?? "dump") === "dump");
 // Whether it is made on this PC first. A plain folder goes up from where it is.
@@ -68,7 +74,7 @@ export const offOf = (job: Pick<Job, "type" | "service">) => serverOf(job) ?? (j
 export function steps(given: During & { during?: During }): Step[] {
   const job: During = given.during ?? given; // of one that runs: those it began with
   if (isMany(job)) return stepsOfMany(job);
-  const list = stepsOf(job);
+  const list = stepsOf(job).flatMap((s) => (s.id === "drive" && locks(job) && !onlyFiles(job) ? [LOCK, s] : [s]));
   return job.drive?.s3 ? list.map((s) => ({ ...s, name: inCloud(s.name, job.drive), about: inCloud(s.about, job.drive) })) : list;
 }
 
@@ -76,11 +82,11 @@ export function steps(given: During & { during?: During }): Step[] {
 function stepsOfMany(job: Parameters<typeof steps>[0]): Step[] {
   const places = placesOf({ ...job, dest: job.dest ?? "" });
   const straight = isStraight(job);
-  const files = straight || (job.type !== "folder" && !places.some(({ drive }) => drive && !drive.files));
+  const files = straight || (job.type !== "folder" && !places.some(({ drive, placeOff }) => !placeOff && drive && !drive.files));
   const made = stepsOf({ ...job, more: undefined, drive: { clientId: "", folder: "", files } });
   return [
     ...made.slice(0, made.findIndex((s) => s.id === "drive")).filter((s) => !straight || s.id !== "same").map((s) => (s.id === "same" ? { ...s, about: "지난 백업 뒤로 바뀐 것이 없고 모든 저장 위치의 백업도 그대로이면 여기서 종료" } : s)),
-    ...places.map(({ id }, i): Step => ({ id: `to${i}`, name: titleOf({ ...job, dest: job.dest ?? "" }, id), about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true })),
+    ...places.flatMap(({ id, placeOff }, i): Step[] => placeOff ? [] : [{ id: `to${i}`, name: titleOf({ ...job, dest: job.dest ?? "" }, id), about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true }]),
   ];
 }
 
@@ -205,7 +211,7 @@ export function whereOf(job: Pick<Job, "type" | "method" | "drive" | "source" | 
       case "look": return remote ? [made] : drive || isMany(job) ? [source] : [source, dest];
       case "same": return [source];
       case "diff": return [drive ? cloud : source];
-      case "pre": case "copy": case "checkpoint": case "zip": case "dump": case "fetch": case "config": return [made && `→ ${made}`];
+      case "pre": case "copy": case "checkpoint": case "zip": case "lock": case "dump": case "fetch": case "config": return [made && `→ ${made}`];
       case "verify": return [made];
       case "off": case "on": return [remote ? job.container || job.host : job.service && `${job.service} 서비스`];
       case "answer": return [remote ? job.container || job.host : type === "gitea" ? job.healthUrl : job.address];
@@ -256,7 +262,11 @@ export const gb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toLocaleSt
 export const alsoOf = (job: Pick<Job, "type" | "method" | "also">): string[] => (job.type === "gitea" && (job.method ?? "dump") !== "dump" ? job.also ?? [] : []);
 
 // The file or folder that a finished backup was saved as, from what it says.
-export const fileOf = (message: string): string | undefined => /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip)?)/.exec(message)?.[1];
+export const fileOf = (message: string): string | undefined => /^(.*?\d{4}-?\d\d-?\d\d[-_]\d{6}(?:\.zip(?:\.age)?)?)/.exec(message)?.[1];
+// One compressed file, with or without a password.
+export const isZip = (name?: string) => !!name && /\.zip(\.age)?$/.test(name);
+export const isLocked = (name: string) => /\.zip\.age(\.\d{3})?$/i.test(name);
+export const unlocked = (name: string) => name.replace(/\.age(\.\d{3})?$/i, "");
 
 // Where a room is, by its id: see room.ts.
 export function placeName(job: Pick<Job, "dest" | "drive" | "more" | "called">, id: string) {

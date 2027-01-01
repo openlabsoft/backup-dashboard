@@ -1,0 +1,4 @@
+/* Filled, with white text that can be read in every theme. The colours are in globals.css. */
+.role.role { display: inline-block; flex: none; box-sizing: border-box; max-width: 100%; height: 16px; margin: 1px 0; padding: 0 7px; overflow: hidden; border-radius: 5px; background: var(--store-backup); color: #fff; font-size: 0.7rem; font-weight: 600; line-height: 16px; text-overflow: ellipsis; vertical-align: top; white-space: nowrap; }
+.role.role[data-role="permanent"] { background: var(--store-permanent); }
+.role.role[data-big] { height: 26px; margin: 0; padding: 0 11px; border-radius: 8px; font-size: 0.95rem; font-weight: 700; line-height: 26px; }

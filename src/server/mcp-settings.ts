@@ -5,11 +5,11 @@ import { containers, findServers } from "../lib/find";
 import { testPath } from "../lib/folder";
 import { testHealth, testService } from "../lib/gitea";
 import { testAddress } from "../lib/perforce";
-import { FIRST_EXTRAS, type Held, HELD, isAway, isBuilder, isHeld, viaOf } from "../lib/held";
+import { type Held, HELD, isAway, isBuilder, isHeld, viaOf } from "../lib/held";
 import { testHeld } from "../lib/test-held";
 import { free, starts } from "../lib/filename";
 import { drivesOf, placesOf } from "../lib/places";
-import { placeForm } from "../lib/validate";
+import { formOf } from "../lib/job-form";
 import { folderName, givenName, needsTemp } from "../lib/steps";
 import { read, update } from "../lib/store";
 import type { Found, Job, JobType, PathUse } from "../lib/types";
@@ -61,18 +61,6 @@ export const SETTINGS = z.object({
   deletedDays: z.number().int().min(1).max(MOST.goneDays).optional(),
 });
 type Wanted = z.infer<typeof SETTINGS>;
-
-// The settings as the page would send them again unchanged. Secrets stay out: the saved ones are kept.
-function formOf(job: Job): Record<string, unknown> {
-  return {
-    name: job.name, source: job.source, address: job.address, program: job.program, method: job.method ?? (job.type === "folder" && job.draft ? "zip" : undefined), service: job.service, configFile: job.configFile, healthUrl: job.healthUrl, prefix: job.prefix, tempDir: job.tempDir,
-    keep: job.keep || 3, repeat: job.weekdays || !job.days ? "weekdays" : "days", weekdays: job.weekdays ?? [3, 6], days: job.days || undefined, time: job.time ?? "21:30", retryMinutes: job.retryMinutes || 30, miss: job.wait ? "wait" : "retry",
-    skip: job.skip?.join(", "), also: job.also?.join("\n"), latest: job.latest ? "yes" : "no", gone: job.gone ?? "trash", goneDays: job.goneDays || 30,
-    ...placeForm(job),
-    user: job.user, dbPort: job.dbPort, instance: job.instance, tools: job.tools, extras: job.extras ?? (isHeld(job.type) ? FIRST_EXTRAS[job.type] : undefined),
-    via: job.via, container: job.container, host: job.host, port: job.port, keyFile: job.keyFile, remotePath: job.remotePath,
-  };
-}
 
 function pick(found: Found[], type: JobType, server?: string) {
   const one = server ? found.find((f) => f.title === server) : found.length === 1 ? found[0] : undefined;

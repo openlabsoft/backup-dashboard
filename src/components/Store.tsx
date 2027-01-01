@@ -11,6 +11,8 @@ import Fold from "./Fold";
 import { bytes } from "./format";
 import { Sign } from "./Icon";
 import Mark from "./Mark";
+import CloudAccount from "./CloudAccount";
+import { storeAccount } from "./accounts";
 import { may, opens } from "./me";
 import styles from "./Store.module.css";
 
@@ -48,29 +50,25 @@ function Links({ pc, store }: { pc: PcView; store: DepotView }) {
   );
 }
 
-// One store with what lies in it. Folded, its title line still tells how much that is. `files`: undefined when it cannot be read. `drop`: how it takes the egg that is dragged now.
-export default function Store({ id, pc, store, several, files, size, drop, folded, open, onTurn, children }: { id: string; pc: PcView; store: DepotView; several: boolean; files?: number; size: number; drop?: string; folded: boolean; open: boolean; onTurn: () => void; children: React.ReactNode }) {
+// One store with what lies in it. Folded, its title line still tells how much that is. `files`: undefined when it cannot be read. `drop`, `tag`: how it takes the egg that is dragged now, see landing in lines-of.ts.
+export default function Store({ id, pc, store, several, files, size, drop, tag, open, onTurn, children }: { id: string; pc: PcView; store: DepotView; several: boolean; files?: number; size: number; drop?: string; tag?: string; open: boolean; onTurn: () => void; children: React.ReactNode }) {
   const { room, drive, title } = store, address = drive ? kindOf(store) : whereIs(store), known = files !== undefined;
-  // One without files opens and closes too, and says so itself: open at first like the others, but not while it is still being looked through. Its files leave it as it was.
-  const [turned, setTurned] = useState<boolean | null>(null), shown = files || folded ? open : turned ?? (known || !pc.online || !!store.lacks);
-  if (folded && turned !== null) setTurned(null);
-  else if (!folded && files && turned !== open) setTurned(open);
   return (
-    <section className={styles.store} data-store={id} data-drop={drop} data-open={shown || undefined} aria-label={[title, several && pc.name].filter(Boolean).join(", ")}>
+    <section className={styles.store} data-store={id} data-drop={drop} data-tag={tag} data-open={open || undefined} aria-label={[title, several && pc.name].filter(Boolean).join(", ")}>
       <header>
         <Mark drive={drive} size={24} />
         <div>
           <h4>{title}{several && <i><Sign of="pc" />{pc.name || "이 PC"}</i>}</h4>
-          <p>{address !== title && <span title={whereIs(store)}>{address}</span>}<Links pc={pc} store={store} /></p>
+          <p>{address !== title && <span title={whereIs(store)}>{address}</span>}<CloudAccount bucket pc={pc.id} drive={drive} of={storeAccount(store.id)} /><Links pc={pc} store={store} /></p>
         </div>
         <dl>
           <div><dt>백업 파일</dt><dd>{known ? `${files.toLocaleString(language)}개` : "조회 불가"}</dd></div>
           <div><dt>용량</dt><dd>{known ? bytes(size) : NONE}</dd></div>
           <div><dt>남은 용량</dt><dd>{room?.total ? bytes(room.free!) : NONE}</dd></div>
         </dl>
-        <Arrow open={shown} name={title} onTurn={files || folded ? onTurn : () => setTurned(!shown)} />
+        <Arrow open={open} name={title} onTurn={onTurn} />
       </header>
-      <Fold open={shown} lazy>{files ? children : <div className={styles.blank} />}</Fold>
+      <Fold open={open} lazy>{files ? children : <div className={styles.blank} />}</Fold>
     </section>
   );
 }

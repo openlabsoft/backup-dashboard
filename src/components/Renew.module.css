@@ -1,11 +1,11 @@
 /* The steps to a connection that stays. The window keeps its size from step to step. */
 .renew { display: flex; flex-direction: column; gap: 14px; height: min(720px, calc(100dvh - 140px)); }
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
-.renew .steps button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 40px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--well); color: var(--soft); font-size: 0.83rem; font-weight: 650; }
+.steps { display: grid; grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.steps.steps button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 40px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--well); color: var(--soft); font-size: 0.83rem; font-weight: 650; }
 .steps i { display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 0.76rem; font-style: normal; }
-.renew .steps [data-done] { color: var(--accent-strong); }
+.steps.steps [data-done] { color: var(--accent-strong); }
 .steps [data-done] i { background: color-mix(in srgb, var(--accent) 30%, var(--panel)); }
-.renew .steps [aria-current] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--ink); }
+.steps.steps [aria-current] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--ink); }
 .steps [aria-current] i { background: var(--accent); color: var(--on-accent); }
 .step { display: grid; flex: 1; align-content: start; gap: 12px; min-height: 0; overflow-y: auto; }
 .step > * { margin: 0; }
@@ -16,7 +16,14 @@
 .step label i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #d96a00; color: #fff; font-size: 0.74rem; font-style: normal; }
 .lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; font-weight: 600; }
 .lead a { flex: none; padding: 8px 15px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; }
+/* A guide that is only read: all of its steps lie in one place, so that it is as high as the highest of them. On a small screen only the step scrolls. */
+.guide { display: grid; gap: 14px; margin-top: 14px; }
+.all { display: grid; }
+.all .step { grid-area: 1 / 1; grid-auto-rows: max-content; min-width: 0; max-height: max(160px, calc(100dvh - 310px)); }
+.all .step:not([data-on]) { visibility: hidden; }
+.note { padding: 10px 14px; border-radius: 10px; background: var(--well); }
+.note ul { display: grid; gap: 5px; margin: 4px 0 0; padding-inline-start: 1.3em; }
 .done { padding: 30px 0; font-size: 1rem; font-weight: 700; text-align: center; }
 .foot { display: flex; flex: none; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); }
 .foot button { min-width: 92px; }
-@media (max-width: 560px) { .renew .steps button { flex-direction: column; gap: 2px; height: 54px; font-size: 0.72rem; } }
+@media (max-width: 560px) { .steps.steps button { flex-direction: column; gap: 2px; height: 54px; font-size: 0.72rem; } .all .step { max-height: max(160px, calc(100dvh - 390px)); } }

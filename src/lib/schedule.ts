@@ -37,7 +37,7 @@ export function nextDrill(job: Job, state?: Pick<RunState, "drill">): number | n
 
 export function drillSlot(job: Job, after?: string): number | null {
   const plan = job.drill;
-  if (!plan?.time || job.draft || job.method === "sync") return null;
+  if (!plan?.time || job.draft || job.returned || job.method === "sync") return null;
   const from = plan.from ?? plan.since ?? after;
   if (!from || (plan.weekdays && !plan.weekdays.length)) return null;
   const first = plan.weekdays
@@ -79,7 +79,7 @@ function following(job: Period, known: number, after: number): number {
 }
 
 export function nextTime(job: Job, state?: RunState): number | null {
-  if (!job.enabled || job.draft) return null;
+  if (!job.enabled || job.draft || job.returned) return null;
   if (job.wait && job.time && (!job.weekdays || job.weekdays.length)) {
     const failed = state?.status === "failed" && state.finishedAt ? Date.parse(state.finishedAt) : 0;
     const due = following(job, Math.max(dueTime(job, state), awake - 400 * DAY), Math.max(failed, awake - 1));

@@ -1,3 +1,4 @@
+import { pageInOrder } from "../lib/pages";
 import { warn } from "../lib/log";
 import { All, Controller, Req, Res } from "@nestjs/common";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
@@ -5,7 +6,7 @@ import type { Request, Response } from "express";
 import { Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import * as z from "zod";
-import { list } from "../lib/engine";
+import { list } from "../lib/job-list";
 import { keyOf } from "../lib/login";
 import { as } from "../lib/actor";
 import { noticeLanguage } from "../lib/notify";
@@ -17,7 +18,7 @@ import type { JobView, LogEntry, Trial } from "../lib/types";
 import { browse, findServers, findThere } from "../lib/find";
 import { folder } from "../lib/validate";
 import { JobsController } from "./jobs.controller";
-import { addVirtual, forOwner, mayVirtual } from "./pretend-mcp";
+import { addVirtual, forOwner, mayVirtual } from "./virtual-mcp";
 import { addBackup, changeBackup, restoreTest, KINDS, SETTINGS, WHERE } from "./mcp-settings";
 
 // The dashboard for programs such as Claude and Codex, over MCP. They can look, set up, start, try and cancel backups, as far as their key goes.
@@ -61,7 +62,10 @@ function build(level: "view" | "edit", virtual = false) {
       }
     }) as never);
 
-  tool("list_backups", "All backups with their state, last success and next run.", z.object({}), LOOKS, async (_, say) => (await list()).map((j) => brief(say, j)));
+  tool("list_backups", "Backups with their state, last success and next run. Continue with next as after.", z.object({ after: z.string().optional() }), LOOKS, async ({ after }, say) => {
+    const page = pageInOrder(await list(), (j) => j.id, after);
+    return { ...page, items: page.items.map((j) => brief(say, j)) };
+  });
   tool("get_backup", "One backup in detail: state, where it reads and saves, its steps, the latest results and how the last test run ended (lastTest; null when there was none since the last real backup or change of settings).", which, LOOKS, async ({ backup }, say) => {
     const j = await find(backup);
     return {
@@ -75,8 +79,11 @@ function build(level: "view" | "edit", virtual = false) {
   if (level === "view") return server;
   if (virtual) addVirtual(server);
 
-  tool("find_servers", "Perforce, Gitea or SVN servers, databases, Jenkins and Docker containers that are on this PC, with their settings. With ssh: the containers of that kind on another computer; what was installed there without Docker is not found, but can be set up.", WHERE.extend({ kind: z.enum(KINDS).exclude(["folder", "sqlite"]) }), { ...LOOKS, openWorldHint: true }, async ({ kind, ssh, sshPort, sshKeyFile }) => (ssh ? findThere(kind, { host: ssh, port: sshPort, keyFile: sshKeyFile }) : findServers(kind)));
-  tool("list_folders", "The folders inside a folder of this PC. Without a path: the disks.", z.object({ path: z.string().default("") }), LOOKS, async ({ path }) => { const { at, items } = await browse(path && folder(path, "폴더"), false); return { at, folders: items.slice(0, 500).map((i) => i.path) }; });
+  tool("find_servers", "Perforce, Gitea or SVN servers, databases, Jenkins and Docker containers that are on this PC, with their settings. With ssh: the containers of that kind on another computer; what was installed there without Docker is not found, but can be set up.", WHERE.extend({ kind: z.enum(KINDS).exclude(["folder", "sqlite"]), after: z.string().optional() }), { ...LOOKS, openWorldHint: true }, async ({ kind, ssh, sshPort, sshKeyFile, after }) => pageInOrder(await (ssh ? findThere(kind, { host: ssh, port: sshPort, keyFile: sshKeyFile }) : findServers(kind)), (row) => JSON.stringify(row), after));
+  tool("list_folders", "The folders inside a folder of this PC. Without a path: the disks. Continue with next as after.", z.object({ path: z.string().default(""), after: z.string().optional() }), LOOKS, async ({ path, after }) => {
+    const { at, items, next } = await browse(path && folder(path, "폴더"), false, after);
+    return { at, folders: items.map((i) => i.path), next };
+  });
 
   const DOES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
   tool("add_backup", "Sets up a new backup. Perforce, Gitea and SVN on this PC are found by themselves, so often only where to save is needed. Without a schedule: Wednesday and Saturday at 21:30, three kept.", SETTINGS.extend({ kind: z.enum(KINDS) }), DOES, async ({ kind, ...wanted }) => addBackup(kind, wanted));

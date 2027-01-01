@@ -1,84 +1,33 @@
-import { permanentName, restoreText } from "@/lib/words";
+import { PAGE } from "@/lib/pages";
+import { PcPicker } from "./CardPicker";
+import PageNumbers from "./PageNumbers";
+import { oldWords, recordLine } from "@/lib/record-text";
 import { block, buttonState, explain } from "./explain";
 import { language, tr } from "@/i18n";
 import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Diff, drillRec, isGone, newest, type Selection, visibleDrills, type Keeping, type Kind, KINDS, type Rec, YEARS, yearsAgo } from "@/lib/records";
-import { FIXED } from "@/lib/fixed";
-import type { DrillRecord, PcView } from "@/lib/types";
+import { type Kind, KINDS, MAXES, YEARS, yearsAgo } from "@/lib/records";
+import type { PcView } from "@/lib/types";
 import Arrow from "./Arrow";
 import { ask } from "./ask";
 import form from "./Backups.module.css";
-import { bytes, date, dayKey, hour, timestamp, took } from "./format";
+import { bytes, hour, mostWord, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
+import { type Counts, countsOf, type Row, say, shareOut, useRecordPages } from "./log-pages";
 import { at } from "./me";
 import Bubble from "./Bubble";
 import InlineCount from "./InlineCount";
 import styles from "./Logs.module.css";
 import tidy from "./Tidy.module.css";
-import { OURS, useVirtual } from "./pretend-state";
+import { OURS } from "@/lib/virtual-id";
+import { useCrowd, useVirtual } from "./virtual-line";
 
-type Row = { rec: Rec; pc: string; on: string; what: string; text: string }; // on: the id of that PC; what: said in the line; text: all that is looked through
 const ROW = 36, MORE = 12; // px of a line, and how many are drawn above and below those that are seen
 const CHECKED = "backup-records-kinds";
 const NAMES = Object.fromEntries(KINDS) as Record<Kind, string>;
 const SIGNS: Partial<Record<Kind, React.ComponentProps<typeof Sign>["of"]>> = { pc: "pc", job: "cards", trash: "remove", settings: "settings", version: "restore" };
 const END = { ok: "성공", failed: "실패", off: "취소됨", skipped: "건너뜀", stopped: "중단" };
-// The year only where it is not this one.
-const dayOf = (iso: string) => date(Date.parse(iso), new Date(iso).getFullYear() !== new Date().getFullYear());
+const dayOf = (iso: string) => say.date(Date.parse(iso));
 const clock = (iso: string) => `${dayOf(iso)} ${hour(iso)}`;
-const told = ([what, before, after]: Diff) => (before === null || after === null ? tr(`${what} 변경`) : `${tr(what)}: ${tr(before || "빈칸")} → ${tr(after || "빈칸")}`);
-const lineOf = ({ diff, step, text }: Rec) => (diff?.length ? diff.map(told).join(", ") : step ? `${step}에서 멈춤 ${text}` : text);
-
-// All drills of a PC: they come in parts, the newest first.
-async function drillsOf(id: string) {
-  const all: DrillRecord[] = [];
-  for (;;) {
-    const { records, more } = await ask<{ records: DrillRecord[]; more: boolean }>(at(id, `/api/drills?from=${all.length}`));
-    all.push(...records);
-    if (!more || !records.length) return all.map((one) => drillRec(one, bytes));
-  }
-}
-
-// Everything on every PC, read anew when one of them begins or ends a backup, or something else was done there. Of a PC that cannot be asked it is told what was read before.
-function useAll(list: PcView[]) {
-  const [all, setAll] = useState<Record<string, Rec[]>>({}); // by PC and where it was read from
-  const [keeps, setKeeps] = useState<Record<string, Keeping | undefined>>({}); // by PC. None: its version is older
-  const [done, setDone] = useState(false);
-  const [verified, setVerified] = useState(new Set<string>());
-  const [refreshing, setRefreshing] = useState(false);
-  const [wrong, setWrong] = useState("");
-  const [state, setState] = useState(0); // another number reads anew
-  const now = useRef(list), last = useRef(0);
-  // The list comes anew with whatever happens anywhere, many times a second while a backup runs.
-  useEffect(() => {
-    now.current = list;
-    if (!list.length) return; // the page does not know them yet
-    const timer = setTimeout(() => { last.current = Date.now(); setState((n) => n + 1); }, Math.max(last.current ? 700 : 0, last.current + FIXED.records - Date.now()));
-    return () => clearTimeout(timer);
-  }, [list]);
-  useEffect(() => {
-    if (!state) return;
-    let left = false;
-    void Promise.all(now.current.filter((p) => p.online).flatMap(({ id, name }) => [
-      { key: `${id} records`, read: async () => {
-        const { records, keep } = await ask<{ records: Rec[]; keep?: Keeping }>(at(id, "/api/logs/records"));
-        if (!left) setKeeps((before) => ({ ...before, [id]: keep }));
-        return records;
-      } },
-      { key: `${id} drills`, read: () => drillsOf(id) },
-    ].map(({ key, read }) => read().then((recs) => ({ key, recs, wrong: undefined }), (e: Error) => ({ key, recs: undefined, wrong: `${name}: ${e.message}` }))))).then((read) => {
-      if (left) return;
-      setVerified(new Set(read.filter((one) => one.recs).map((one) => one.key)));
-      setAll((before) => ({ ...before, ...Object.fromEntries(read.flatMap((one) => (one.recs ? [[one.key, one.recs]] : []))) }));
-      setWrong([...new Set(read.flatMap((one) => one.wrong ?? []))].join(", "));
-      setDone(true);
-      setRefreshing(false);
-    });
-    return () => { left = true; };
-  }, [state]);
-  const again = () => { setRefreshing(true); last.current = Date.now(); setState((n) => n + 1); };
-  return { all, keeps, done, wrong, again, refreshing, verified };
-}
 
 // Which kinds are shown, as it was the last time in this browser. A kind that is new is shown.
 function useKinds() {
@@ -88,7 +37,6 @@ function useKinds() {
 
 // What was done, the newest first, one line for each. However many there are: only the lines that are seen are drawn.
 export default function Logs({ list }: { list: PcView[]; label: string }) {
-  const { all, keeps, done, wrong, again, refreshing, verified } = useAll(list);
   const several = list.length > 1;
   const [off, setOff] = useKinds();
   const [pc, setPc] = useState("all");
@@ -101,50 +49,35 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
   const clearing = opened === "clear", keeping = opened === "keep";
   const names = useMemo(() => new Map(list.map((p) => [p.id, p.name])), [list]);
   const place = names.has(pc) ? pc : "all";
-  const { transfers } = useVirtual();
-  const results = useMemo(() => Map.groupBy(transfers, (t) => t.pc), [transfers]);
-  const allRows = useMemo(() => [...names].flatMap(([id, name]) => [...(results.get(id) ?? []).map((t) => t.rec), ...(all[`${id} records`] ?? []), ...visibleDrills(all[`${id} drills`] ?? [], keeps[id])].map((raw): Row => {
-    const rec: Rec = {
-      ...raw, text: restoreText(raw.text),
-      diff: raw.diff?.map(([label, a, b]) => [restoreText(label), a, b]),
-      facts: raw.facts?.map(([label, value]) => {
-        const name = restoreText(label);
-        return [name, name === "영구 저장소" ? permanentName(value) : value];
-      }),
-    };
-    const day = dayKey(rec.at), what = lineOf(rec);
-    return { rec, pc: name, on: id, what, text: [day, clock(rec.at), ...rec.kinds.map((kind) => NAMES[kind]), rec.name, name, rec.end && END[rec.end], what, rec.text, rec.by].join(" ").toLowerCase() };
-  })).sort((a, b) => newest(a.rec, b.rec, a.on, b.on)), [names, all, keeps, results]);
-  const rows = useMemo(() => place === "all" ? allRows : allRows.filter((r) => r.on === place), [allRows, place]);
-  const cards = useMemo(() => [...new Set(rows.filter((r) => r.rec.type).map((r) => r.rec.name))].sort(), [rows]);
-  const card = cards.includes(of) ? of : "", word = find.trim().toLowerCase();
-  const shown = rows.filter((r) => r.rec.kinds.some((kind) => !off.includes(kind)) && (!card || r.rec.name === card) && (!bad || r.rec.end === "failed") && (!word || r.text.includes(word)));
+  const { moved: transfers } = useVirtual();
+  const results = useMemo(() => new Map([...Map.groupBy(transfers, (t) => t.pc)].map(([id, its]) => [id, its.map((t) => t.rec)])), [transfers]);
+  // One that is chosen but not known any more is not looked for.
+  const [known, setKnown] = useState<string[]>([]);
+  const card = known.includes(of) ? of : "", word = find.trim().toLowerCase();
+  const { rows, total, page, selectedPage, setPage, asked, by, names: found, done, wrong, again, refreshing, round } = useRecordPages(list, place, { off: off.join(), card, bad: bad ? "yes" : "", find: word }, results, useCrowd(list, false));
+  const cards = useMemo(() => [...new Set([...found, ...[...results].flatMap(([id, recs]) => (place === "all" || id === place ? recs.filter((one) => one.type).map((one) => one.name) : []))])].sort(), [found, results, place]);
+  if (cards.length !== known.length || cards.some((name, i) => name !== known[i])) setKnown(cards);
 
   // Retention settings follow the PC selector. One-time deletion always spans all connected PCs.
   const reach = list.filter((p) => (place === "all" || p.id === place) && p.online), out = list.filter((p) => (place === "all" || p.id === place) && !p.online);
   const offline = !reach.length && out.length > 0;
-  // A virtual card may share the local PC's id. Its events never enter a server plan.
-  const simulated = new Set(transfers.map((t) => t.rec));
-  const stored = (row: Row) => !simulated.has(row.rec) && !row.on.startsWith(OURS);
-  const mine: Reach = { rows: rows.filter((r) => stored(r) && reach.some((p) => p.id === r.on)), pcs: reach.filter((p) => !p.id.startsWith(OURS)), out: out.filter((p) => !p.id.startsWith(OURS)), several };
-  const connected = list.filter((p) => p.online && !p.id.startsWith(OURS)), ids = new Set(connected.map((p) => p.id));
-  const complete = connected.every(({ id }) => verified.has(`${id} records`) && verified.has(`${id} drills`));
-  const scope: Reach = { rows: clearing ? allRows.filter((r) => stored(r) && ids.has(r.on)) : [], pcs: connected, out: list.filter((p) => !p.online && !p.id.startsWith(OURS)), several };
+  const real = (all: PcView[]) => all.filter((p) => !p.id.startsWith(OURS));
+  const mine: Reach = { pcs: real(reach), out: real(out), several };
+  const connected = real(list.filter((p) => p.online));
+  const scope: Reach = { pcs: connected, out: real(list.filter((p) => !p.online)), several };
   const removal = useEach(scope, again);
   const saving = useEach(mine, again, () => {
     setOpened(null);
     if (keepButton.current) explain(keepButton.current, "저장됨");
   });
   const working = saving.busy ? "저장하는 중" : removal.busy && "삭제 중";
-  const kept = [...new Set(mine.pcs.map((p) => keeps[p.id]?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
+  const kept = [...new Set(mine.pcs.map((p) => by.get(p.id)?.keep?.years ?? 0))], keepNow = kept.length === 1 ? kept[0] : null;
+  const maxes = new Map(mine.pcs.map((p) => [p.id, by.get(p.id)?.keep?.max]));
 
   return (
     <section className={styles.logs} aria-label="기록" aria-busy={!done}>
       <div className={styles.band}>
-        {several && <select className={form.choose} aria-label="PC" value={place} onChange={(e) => setPc(e.target.value)}>
-          <option value="all">전체 PC</option>
-          {list.map((p) => <option key={p.id} value={p.id}>{p.id ? p.name : `${p.name} (이 PC)`}</option>)}
-        </select>}
+        {several && <PcPicker className={form.choose} list={list} value={place === "all" ? null : place} onPick={(id) => setPc(id ?? "all")} />}
         <select className={form.choose} aria-label="백업 카드" value={card} onChange={(e) => setOf(e.target.value)}>
           <option value="">모든 백업 카드</option>
           {cards.map((name) => <option key={name} value={name}>{name}</option>)}
@@ -157,16 +90,17 @@ export default function Logs({ list }: { list: PcView[]; label: string }) {
         {KINDS.map(([id, name]) => <label key={id} className={styles.check}><input type="checkbox" checked={!off.includes(id)} onChange={(e) => setOff(e.target.checked ? off.filter((one) => one !== id) : [...off, id])} />{name}</label>)}
       </div>
       <div className={`${styles.band} ${styles.room}`}>
-        <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${shown.length.toLocaleString(language)}개` : "\u00a0"}</b></span>
+        <span role="status">기록<b data-offline={offline || undefined}>{offline ? "조회 불가" : done ? `${total.toLocaleString(language)}개` : "\u00a0"}</b></span>
         <div ref={frame}>
           <button type="button" ref={keepButton} aria-haspopup="dialog" aria-expanded={keeping} {...block(working || (!done ? "불러오는 중" : !reach.length ? "연결 끊김" : !mine.pcs.length && "가상 PC에서는 안 됨"), !!working || !done)} onClick={() => { saving.reset(); setOpened(keeping ? null : "keep"); }}><Sign of="settings" />보관 기간 설정</button>
-          <button type="button" aria-haspopup="dialog" aria-expanded={clearing} {...block(working || (!done ? "불러오는 중" : !connected.length ? "연결 끊김" : complete && !allRows.some((row) => stored(row) && ids.has(row.on)) && "지울 기록 없음"), !!working || !done)} onClick={() => { if (!clearing) removal.reset(); setOpened(clearing ? null : "clear"); }}><Sign of="remove" />기록 지우기</button>
+          <button type="button" aria-haspopup="dialog" aria-expanded={clearing} {...block(working || (!done ? "불러오는 중" : !connected.length ? "연결 끊김" : connected.every((p) => by.get(p.id)?.of === 0) && "지울 기록 없음"), !!working || !done)} onClick={() => { if (!clearing) removal.reset(); setOpened(clearing ? null : "clear"); }}><Sign of="remove" />기록 지우기</button>
         </div>
       </div>
-      <Lines key={JSON.stringify([off, place, card, bad, word])} items={shown} several={several} />
+      <Lines key={JSON.stringify([asked, page])} items={rows} several={several} />
+      {total > PAGE && <div className={styles.pages}><PageNumbers page={selectedPage} pages={Math.ceil(total / PAGE)} onPage={setPage} /></div>}
       {wrong && <p className={styles.wrong} role="alert">{wrong}</p>}
-      {keeping && <Keep frame={frame} of={mine} was={keepNow} saving={saving} onClose={() => setOpened(null)} />}
-      {clearing && <Clear frame={frame} of={scope} complete={complete} removal={removal} refreshing={refreshing} onClose={() => setOpened(null)} />}
+      {keeping && <Keep frame={frame} of={mine} round={round} was={keepNow} maxes={maxes} saving={saving} onClose={() => setOpened(null)} />}
+      {clearing && <Clear frame={frame} of={scope} round={round} removal={removal} refreshing={refreshing} onClose={() => setOpened(null)} />}
     </section>
   );
 }
@@ -260,7 +194,7 @@ function Lines({ items, several }: { items: Row[]; several: boolean }) {
       <ol data-pcs={several || undefined} style={{ paddingBottom: (items.length - (indices.at(-1) ?? -1) - 1) * ROW }}>
         {indices.map((index, i) => {
           const r = items[index], marginTop = (index - (indices[i - 1] ?? -1) - 1) * ROW;
-          const { rec } = r, sign = SIGNS[rec.kinds[0]], id = idOf(r), expanded = open === id;
+          const rec = oldWords(r.rec), what = recordLine(rec, tr), sign = SIGNS[rec.kinds[0]], id = idOf(r), expanded = open === id;
           const panel = `${prefix}-${index}`, mounted = expanded || closing.includes(id);
           return (
             <li key={id} style={{ marginTop }}>
@@ -275,7 +209,7 @@ function Lines({ items, several }: { items: Row[]; several: boolean }) {
                 <em data-end={rec.end}>{rec.end ? END[rec.end] : ""}</em>
                 <span className={styles.who} data-kind={rec.type} title={rec.name}>{rec.type ? <Icon type={rec.type} /> : <Sign of={sign ?? "settings"} />}<b>{rec.name}</b></span>
                 {several && <span className={styles.pc} title={r.pc} data-keep>{r.pc}</span>}
-                <span className={styles.what} title={r.what}>{r.what}</span>
+                <span className={styles.what} title={what}>{what}</span>
                 {rec.size === undefined && !rec.ms && rec.by !== undefined ? <span className={`${styles.size} ${styles.by}`} title="작업자">{rec.by || "자동"}</span> : <>
                   <span className={styles.size}>{rec.size === undefined ? "" : bytes(rec.size)}</span>
                   <span className={styles.size}>{rec.ms ? took(rec.ms) : ""}</span>
@@ -283,7 +217,7 @@ function Lines({ items, several }: { items: Row[]; several: boolean }) {
                 <Arrow open={expanded} />
               </button>
               <div id={panel} role="region" aria-labelledby={panel + "-row"} className={styles.panel} data-detail={mounted ? id : undefined} inert={!expanded}>
-                <div>{mounted && <Told row={r} />}</div>
+                <div>{mounted && <Told row={{ ...r, rec }} />}</div>
               </div>
             </li>
           );
@@ -325,8 +259,8 @@ function Told({ row: { rec, pc } }: { row: Row }) {
 
 // ---- Taking records away
 
-const FIRST = 1000; // how many stay, before another number is entered
-type Reach = { rows: Row[]; pcs: PcView[]; out: PcView[]; several: boolean }; // out: those that do not answer now
+const FIRST = 1000, MOST = 10; // how many stay, before another number is entered, and the most years
+type Reach = { pcs: PcView[]; out: PcView[]; several: boolean }; // out: those that do not answer now
 const many = (n: number) => `${n.toLocaleString(language)}개`;
 const wholeNumber = (text: string, most = Infinity) => { const n = Number(text); return Number.isInteger(n) && n > 0 && n <= most ? n : null; };
 
@@ -381,25 +315,21 @@ const Whose = ({ of: { pcs, out, several } }: { of: Reach }) => several && (
 
 type Rule = "year" | "last" | "all";
 
-// A prefix of the merged order is also a prefix on each individual PC.
-const inventory = (pcs: PcView[], rows: Row[]) => JSON.stringify([
-  pcs.map((p) => p.id).sort(), rows.map(({ on, rec }) => [on, rec.id, rec.at]),
-]);
-
-async function checkSelection(pcs: PcView[], rows: Row[], retain: number) {
-  const plans = new Map<string, { revision: string; keep: number; gone: number }>();
-  // All PCs must support exact selection, even those with nothing to remove.
-  await Promise.all(pcs.map(async ({ id }) => {
-    const { entries, revision } = await ask<Selection>(at(id, "/api/logs/selection"));
-    const local = rows.filter((r) => r.on === id);
-    if (!revision || entries.length !== local.length || entries.some((e, i) => e.id !== local[i].rec.id || e.at !== local[i].rec.at)) {
-      throw new Error("삭제 대상 확인 불가");
-    }
-    const keep = rows.slice(0, retain).filter((r) => r.on === id).length;
-    if (keep < local.length) plans.set(id, { revision, keep, gone: local.length - keep });
-  }));
-  return plans;
+// How many records each of these PCs has now, and how many of them by the times that are asked for. What was counted before stays until it is counted again; null: not all of them could be asked.
+function useCounts(pcs: PcView[], round: number, from: number[], old: number[]) {
+  const [known, setKnown] = useState<{ key: string; by: Map<string, Counts> | null }>();
+  const key = JSON.stringify([pcs.map((p) => p.id), from, old]);
+  useEffect(() => {
+    let left = false;
+    const [ids, from, old] = JSON.parse(key) as [string[], number[], number[]];
+    void Promise.all(ids.map((id) => countsOf(id, round, from, old).then((its) => [id, its] as const))).then((all) => new Map(all), () => null).then((by) => {
+      if (!left) setKnown((was) => (by && was?.by && was.key === key && [...by].every(([id, its]) => was.by!.get(id)?.revision === its.revision) ? was : { key, by }));
+    });
+    return () => { left = true; };
+  }, [key, round]);
+  return { by: known?.by ?? null, current: known?.key === key };
 }
+const sum = (all: Iterable<number>) => [...all].reduce((n, one) => n + one, 0);
 
 function usePanel(frame: RefObject<HTMLDivElement | null>, panel: RefObject<HTMLDivElement | null>) {
   // Keep the tail clear of the button even when the confirmation is taller than either side.
@@ -421,11 +351,11 @@ function usePanel(frame: RefObject<HTMLDivElement | null>, panel: RefObject<HTML
   }, [frame, panel]);
 }
 
-function Clear({ frame, of, complete, removal, refreshing, onClose }: {
+function Clear({ frame, of, round, removal, refreshing, onClose }: {
   frame: RefObject<HTMLDivElement | null>;
-  of: Reach; complete: boolean; removal: ReturnType<typeof useEach>; refreshing: boolean; onClose: () => void;
+  of: Reach; round: number; removal: ReturnType<typeof useEach>; refreshing: boolean; onClose: () => void;
 }) {
-  const { rows, pcs } = of;
+  const { pcs } = of;
   const [count, setCount] = useState(String(FIRST));
   const [years, setYears] = useState("1");
   const [now, setNow] = useState(Date.now);
@@ -433,10 +363,13 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
   const [notice, setNotice] = useState<Rule | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [deleted, setDeleted] = useState<{ rule: Rule; count: number; offline?: string } | null>(null);
-  const { wrong, go, reset } = removal, busy = removal.busy || refreshing;
+  // For each number of years that can be entered.
+  const { by: counts, current: counted } = useCounts(pcs, round, Array.from({ length: MOST }, (_, i) => yearsAgo(i + 1, now)), []);
+  const complete = !!counts, total = counts ? sum([...counts.values()].map((its) => its.total)) : 0;
+  const { wrong, go, reset } = removal, reading = refreshing || (!counts && !counted), busy = removal.busy || reading;
   const failure = wrong || (attempted && !complete ? "삭제 대상 확인 불가" : "");
   const hint = useId();
-  const source = complete ? inventory(pcs, rows) : "";
+  const source = counts ? JSON.stringify([...counts].map(([id, { revision }]) => [id, revision])) : "";
   const [previous, setPrevious] = useState(source);
   if (previous !== source) {
     setPrevious(source);
@@ -451,11 +384,10 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
   }, [source]);
 
   const integer = (value: string, max: number) => /^\d+$/.test(value) ? wholeNumber(value, max) : null;
-  const n = integer(count, Number.MAX_SAFE_INTEGER), y = integer(years, 10);
-  const cutoff = y === null ? 0 : yearsAgo(y, now);
+  const n = integer(count, Number.MAX_SAFE_INTEGER), y = integer(years, MOST);
   const retain = {
-    year: y === null ? null : rows.filter((r) => Date.parse(r.rec.at) >= cutoff).length,
-    last: n === null ? null : Math.min(n, rows.length),
+    year: y === null ? null : sum([...counts?.values() ?? []].map((its) => its.from[y - 1])),
+    last: n === null ? null : Math.min(n, total),
     all: 0,
   };
   const cancel = () => {
@@ -470,15 +402,15 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
     last: n === 1 ? tr("최근 기록 1개만 남기고 모두 삭제").replace("1", "{0}") : tr("최근 기록 {0}개만 남기고 모두 삭제"),
   };
   const title = (rule: "last" | "year") => <InlineCount sentence={actions[rule]} rule={rule === "last" ? "records" : "years"} value={rule === "last" ? count : years}
-    name={rule === "last" ? "남길 개수" : "남길 햇수"} disabled={busy} limit={rule === "year" ? 10 : Number.MAX_SAFE_INTEGER}
+    name={rule === "last" ? "남길 개수" : "남길 햇수"} disabled={busy} limit={rule === "year" ? MOST : Number.MAX_SAFE_INTEGER}
     error={notice === rule && retain[rule] === null ? hint + rule + "-status" : undefined}
     onChange={(value) => { cancel(); if (rule === "last") setCount(value); else setYears(value); }} />;
   const titles = { year: title("year"), last: title("last"), all: "모두 지우기" };
   const line = (rule: Rule) => {
-    const kept = retain[rule], invalid = kept === null, amount = invalid ? 0 : rows.length - kept;
+    const kept = retain[rule], invalid = kept === null, amount = invalid ? 0 : total - kept;
     const error = rule === "year" ? "1~10년" : "1 이상의 정수";
     const asking = pending === rule;
-    const wait = removal.busy ? "삭제 중" : refreshing && "불러오는 중";
+    const wait = removal.busy ? "삭제 중" : reading && "불러오는 중";
     const noDelete = wait || (!complete ? "삭제 대상 확인 불가" : invalid ? error : !amount && "지울 기록 없음");
     const press = () => {
       if (busy) return;
@@ -493,7 +425,7 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
     const confirm = async () => {
       if (busy || !complete || !asking || invalid || !amount) return;
       setPending(null);
-      let plans: Awaited<ReturnType<typeof checkSelection>>;
+      const plans = new Map<string, { revision: string; keep: number; gone: number }>();
       setAttempted(true);
       // The refreshed total may also include new records. Only count confirmed removals.
       let removed = 0;
@@ -505,8 +437,16 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
         removed += answer.gone;
         return true;
       }, async () => {
-        plans = await checkSelection(pcs, rows, kept);
-        return current.current === source;
+        // What stays on each PC. It has to be the very same records there as were counted here: the revision is looked at again by each PC when it deletes.
+        const ask = async (id: string, from: number[]) => {
+          const its = await countsOf(id, round, from);
+          if (its.revision !== counts!.get(id)!.revision) throw new Error("삭제 대상 확인 불가");
+          return its.from;
+        };
+        await Promise.all(pcs.map((p) => ask(p.id, [])));
+        const stays = rule === "year" ? new Map([...counts!].map(([id, its]) => [id, its.from[y! - 1]])) : await shareOut(kept, new Map([...counts!].map(([id, its]) => [id, its.total])), ask);
+        for (const [id, { revision, total }] of counts!) { const keep = stays.get(id)!; if (keep < total) plans.set(id, { revision, keep, gone: total - keep }); }
+        return current.current === source && sum([...plans.values()].map((one) => one.gone)) === amount;
       });
       if (success) setDeleted({ rule, count: removed, offline: of.out.map((p) => p.name).join(", ") });
       setNow(Date.now());
@@ -553,7 +493,7 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
           <Sign of="remove" />
           <strong id={hint}>기록 지우기</strong>
           <span className={styles.remaining} role="status" aria-atomic="true">
-            남은 기록 <b>{complete ? many(rows.length) : "—"}</b>
+            남은 기록 <b>{complete ? many(total) : "—"}</b>
           </span>
           <button type="button" className={form.quiet} aria-label="닫기" title="닫기" onClick={onClose}><Sign of="close" /></button>
         </header>
@@ -573,17 +513,19 @@ function Clear({ frame, of, complete, removal, refreshing, onClose }: {
   );
 }
 
-// For good, or for how many years from now on. was: null where the PCs do not have the same.
-function Keep({ frame, of, was, saving, onClose }: {
-  frame: RefObject<HTMLDivElement | null>; of: Reach; was: number | null; saving: ReturnType<typeof useEach>; onClose: () => void;
+// For good, or for how many years from now on. was: null where the PCs do not have the same. maxes: how many at most on each PC now, none where the version does not know of it.
+function Keep({ frame, of, round, was, maxes, saving, onClose }: {
+  frame: RefObject<HTMLDivElement | null>; of: Reach; round: number; was: number | null; maxes: Map<string, number | undefined>; saving: ReturnType<typeof useEach>; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   usePanel(frame, panel);
   const title = useId();
-  const { rows } = of;
   const [some, setSome] = useState(was === null ? null : was > 0);
   const [years, setYears] = useState(String(was || 3));
   const [now] = useState(Date.now);
+  const [set] = useState(() => [...new Set([...maxes.values()].filter((one) => one !== undefined))]); // as it was when this was opened
+  const had = set.length === 1 ? set[0] : null, [max, setMax] = useState(had);
+  const limited = useRef<HTMLInputElement>(null);
   const { busy, wrong, go } = saving;
   const choice = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null);
   const n = some === false ? 0 : some ? wholeNumber(years, YEARS) : null;
@@ -596,10 +538,20 @@ function Keep({ frame, of, was, saving, onClose }: {
       if (target) explain(target, invalid);
       return;
     }
-    void go((id) => ask(at(id, "/api/logs/keep"), "PUT", { years: n }));
+    if (max === null && set.length) {
+      limited.current?.focus();
+      if (limited.current) explain(limited.current, "설정 필요");
+      return;
+    }
+    void go(async (id) => {
+      const knows = maxes.get(id) !== undefined;
+      if (!knows && max !== had) throw new Error("프로그램 버전업 필요");
+      await ask(at(id, "/api/logs/keep"), "PUT", knows ? { years: n, max } : { years: n });
+    });
   };
   const [before, after] = (years === "1" ? tr("1년까지 보관").replace("1", "{0}") : tr("{0}년까지 보관")).split("{0}");
-  const gone = n ? rows.filter((r) => isGone(r.rec, yearsAgo(n, now), now)) : [];
+  const { by: counts, current } = useCounts(of.pcs, round, [], n ? [yearsAgo(n, now)] : []);
+  const total = sum([...counts?.values() ?? []].map((its) => its.total)), gone = current ? sum([...counts ?? []].map(([id, its]) => Math.max(n ? its.old[0] ?? 0 : 0, max && maxes.get(id) !== undefined ? its.total - max : 0))) : 0;
   const dismiss = () => {
     if (busy) return;
     if (field.current === document.activeElement) field.current?.blur();
@@ -611,7 +563,7 @@ function Keep({ frame, of, was, saving, onClose }: {
         <header className={styles.clearHead}>
           <Sign of="settings" />
           <strong id={title}>기록 보관 기간 설정</strong>
-          <span className={styles.remaining} role="status" aria-atomic="true">보관 기록 <b>{many(rows.length - gone.length)}</b></span>
+          <span className={styles.remaining} role="status" aria-atomic="true">보관 기록 <b>{counts ? many(total - gone) : "—"}</b></span>
           <button type="button" className={form.quiet} aria-label="닫기" title="닫기" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}><Sign of="close" /></button>
         </header>
         <Whose of={of} />
@@ -623,8 +575,14 @@ function Keep({ frame, of, was, saving, onClose }: {
               value={years} onFocus={(e) => { setSome(true); e.currentTarget.select(); }} onChange={(e) => setYears(e.target.value)} />{after}</b>
           </label>
         </div>
+        <div className={styles.most}>
+          <strong id={`${title} most`}>기록 최대 개수</strong>
+          <div role="radiogroup" aria-labelledby={`${title} most`}>
+            {MAXES.map((one, i) => <label key={one}><input ref={i ? undefined : limited} type="radio" name="most" disabled={busy} checked={max === one} onChange={() => setMax(one)} /><b>{mostWord(one)}</b></label>)}
+          </div>
+        </div>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
-        <div className={styles.act}><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button type="button" className={gone.length ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone.length ? `저장하고 ${many(gone.length)} 지우기` : "저장"}</button></div>
+        <div className={styles.act} data-keep><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button type="button" className={gone ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone ? `저장하고 ${many(gone)} 지우기` : "저장"}</button></div>
       </div>
     </Bubble>
   );

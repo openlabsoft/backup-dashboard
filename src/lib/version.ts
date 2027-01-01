@@ -1,4 +1,4 @@
-import { fail, log, warn } from "./log";
+import { fail, finishFiles, log, warn } from "./log";
 import { FIXED } from "./fixed";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { actor } from "./actor";
 import { limitsNow } from "./limits";
+import { ownerFetch } from "./owner-fetch";
 import { windows } from "./platform";
 import { addAct, dataDir, read, shared, update as save } from "./store";
 import type { VersionView } from "./types";
@@ -24,15 +25,32 @@ async function git(...args: string[]) {
   return stdout.trim();
 }
 
-const REFUSED = /could not read (username|password)|authentication failed|access denied|40[13]/i;
+const REFUSED = windows
+  ? /could not read (username|password)|authentication failed|(?:remote:|http basic:).*access denied|(?:returned error:|http(?:\/[\d.]+)?)\s*40[13]\b/i
+  : /could not read (username|password)|authentication failed|access denied|40[13]/i;
+// A service has no personal Git login. Only the scheduler can use an existing
+// owner session. A missing session or a failed task keeps the original error.
+async function asOwner() {
+  const shell = path.join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const result = await run(shell, ["-NoProfile", "-NonInteractive", "-Command", ownerFetch], { cwd: root, windowsHide: true, timeout: 90000 });
+  return result.stdout.trim();
+}
+
 // What is new in the repository. It can refuse a login that it takes a moment later, so that is tried again.
 async function fetched() {
   await read(); // the settings, for how often
-  for (let left = limitsNow().again; ; left--) {
+  const tries = limitsNow().again;
+  for (let left = tries; ; left--) {
     try {
       return await git("fetch", "--quiet");
     } catch (e) {
-      if (left < 1 || !REFUSED.test((e as { stderr?: string }).stderr ?? "")) throw e;
+      if (!REFUSED.test((e as { stderr?: string }).stderr ?? "")) throw e;
+      if (windows && left === tries) {
+        const result = await asOwner().catch(() => "");
+        if (result === "fetched") return;
+        if (result !== "other") throw e;
+      }
+      if (left < 1) throw e;
       warn(`the repository refused the login, ${left} more tries`);
       await new Promise((done) => setTimeout(done, FIXED.versionAgain));
     }
@@ -46,6 +64,7 @@ function reason(e: unknown) {
   if (/could not read from remote|could not resolve|failed to connect|unable to access|timed out/i.test(stderr)) return "저장소에 연결할 수 없음";
   if (/not a git repository/i.test(stderr)) return "저장소에서 받은 폴더가 아니어서 버전업할 수 없음";
   if (/would be overwritten|not possible to fast-forward|diverging/i.test(stderr)) return "이 PC에서 고친 내용과 겹쳐서 받지 못함";
+  if (windows && /:\/\/|@[^ ]+:|password|token|authorization/i.test(stderr || message)) return "저장소에 연결할 수 없음";
   return (stderr || message).trim().split("\n")[0];
 }
 
@@ -86,13 +105,19 @@ void running.then(async () => {
   await fs.writeFile(file, JSON.stringify({ ...last, told: true }));
 }).catch((e) => console.error("update not kept", e));
 
+let retryAfter = 0, delay = 0;
 let said = ""; // the last problem: it is logged once, not every few seconds
-async function look(): Promise<Seen> {
+async function look(pace: number): Promise<Seen> {
   const seen: Seen = { number: null, date: null, behind: 0, commits: [] };
   try {
     const { head, number, date } = await running ?? await find();
     Object.assign(seen, { number, date });
     const offline = await fetched().then(() => null, (e) => e as unknown);
+    if (windows) {
+      const refused = offline && REFUSED.test((offline as { stderr?: string }).stderr ?? "");
+      delay = refused ? Math.min(FIXED.versionDevFor, 2 * Math.max(pace, delay)) : 0;
+      retryAfter = delay ? Date.now() + delay : 0;
+    }
     const newer = ["HEAD", ...(offline ? [] : ["@{u}"]), `^${head}`];
     seen.behind = Number(await git("rev-list", "--count", ...newer));
     if (seen.behind) seen.commits = (await git("log", "--format=%s", "-5", ...newer)).split("\n");
@@ -100,7 +125,7 @@ async function look(): Promise<Seen> {
     if (seen.behind) await announce(head).catch((e) => console.error("new version not announced", e));
   } catch (e) {
     seen.error = reason(e);
-    if (said !== seen.error) warn("looking for a new version failed:", (e as { stderr?: string }).stderr?.trim() || (e as Error).message);
+    if (said !== seen.error) warn("looking for a new version failed:", windows ? seen.error : (e as { stderr?: string }).stderr?.trim() || (e as Error).message);
   }
   if (said && !seen.error) log("looking for a new version works again");
   said = seen.error ?? "";
@@ -111,9 +136,9 @@ let looking = false;
 export async function version(now = false): Promise<VersionView> {
   const pace = await every();
   // One look at a time: with a slow repository it can take longer than the time between two.
-  if (!shared.version || (!looking && (now || Date.now() - shared.version.at > pace * 0.8))) {
+  if (!shared.version || (!looking && (now || (Date.now() >= retryAfter && Date.now() - shared.version.at > pace * 0.8)))) {
     looking = true;
-    shared.version = { at: Date.now(), value: look().finally(() => { looking = false; }) };
+    shared.version = { at: Date.now(), value: look(pace).finally(() => { looking = false; }) };
   }
   const last = await fs.readFile(file, "utf8").then((t) => JSON.parse(t) as { ok?: boolean; message?: string }, () => null);
   return { every: pace, ...(await shared.version.value), started: shared.started, failed: last?.ok === false ? last.message ?? "" : null };
@@ -154,7 +179,7 @@ export async function update(busy: () => Promise<boolean>, last: () => Promise<u
       throw new Error(reason(e));
     }
     log(`update: ${from.slice(0, 7)} → ${(await git("rev-parse", "HEAD")).slice(0, 7)}, starting again`);
-    setTimeout(() => process.exit(AGAIN), 500); // after the answer has reached the page
+    setTimeout(() => void finishFiles().then(() => process.exit(AGAIN)), 500); // after the answer has reached the page
   } catch (e) {
     shared.versioning = undefined;
     shared.updating = false;

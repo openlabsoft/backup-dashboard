@@ -1,0 +1,60 @@
+/* Files as pictures. Each view has cells of one size, so that those out of sight need not be drawn. */
+.icons { flex: 1; min-height: 0; padding: 12px 14px; overflow: auto; scrollbar-width: thin; --wide: 112px; --high: 142px; --egg: 58px; }
+.icons[data-view="big"] { --wide: 148px; --high: 188px; --egg: 96px; }
+.icons[data-view="huge"] { --wide: 216px; --high: 256px; --egg: 160px; }
+.icons[data-view="small"], .icons[data-view="brief"] { --wide: 310px; --high: 32px; }
+.icons[data-view="tiles"] { --wide: 270px; --high: 92px; --egg: 54px; }
+.icons[data-view="content"] { --wide: 100%; --high: 66px; --egg: 44px; padding: 0; }
+.icons[data-busy] { opacity: 0.7; }
+.icons h3 { margin: 0 0 8px; padding: 4px 4px 6px; border-bottom: 1px solid var(--line); color: var(--accent-strong); font-size: 0.84rem; font-weight: 800; white-space: nowrap; }
+.icons section + section { margin-top: 16px; }
+.room { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--wide)), 1fr)); grid-auto-rows: var(--high); gap: 4px; }
+
+.one { position: relative; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; min-width: 0; padding: 8px 6px 4px; border: 1px solid transparent; border-radius: 10px; cursor: default; user-select: none; content-visibility: auto; }
+.one:hover { background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
+.one:focus-visible { outline-offset: -2px; }
+.one[aria-selected="true"] { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 15%, var(--solid)); }
+.one > i { display: grid; flex: none; place-items: center; width: var(--egg); height: calc(var(--egg) * 1.1); }
+.one > i svg { width: 100%; height: 100%; }
+.one > b { display: -webkit-box; max-width: 100%; margin-top: 5px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 0.82rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; text-align: center; }
+.one[data-more] > b { -webkit-line-clamp: 2; margin-bottom: 3px; }
+.icons[data-view="huge"] .one > b { -webkit-line-clamp: 2; font-size: 0.9rem; }
+.one[data-look] b { color: var(--soft); font-weight: 500; }
+.one small { max-width: 100%; overflow: hidden; color: var(--soft); font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; }
+.one > input { position: absolute; z-index: 1; top: 7px; inset-inline-start: 7px; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; opacity: 0; }
+.one:is(:hover, :focus-visible, [aria-selected="true"]) > input { opacity: 1; }
+@media (hover: none) { .one > input { opacity: 1; } }
+
+/* A little picture with the name beside it. */
+.icons:is([data-view="small"], [data-view="brief"]) .one { flex-direction: row; gap: 7px; padding: 0 9px; border-radius: 7px; }
+.icons:is([data-view="small"], [data-view="brief"]) .one > i { width: 22px; height: 22px; }
+.icons:is([data-view="small"], [data-view="brief"]) .one > b { display: block; flex: 0 1 auto; min-width: 0; margin: 0; font-size: 0.88rem; text-overflow: ellipsis; white-space: nowrap; }
+.icons:is([data-view="small"], [data-view="brief"]) .one > small { flex: 0 1 auto; min-width: 40px; }
+.icons:is([data-view="small"], [data-view="brief"]) .one > input { position: static; flex: none; }
+/* Names alone, from above to below, and on to the side. */
+.icons[data-view="brief"] { display: flex; gap: 22px; padding-bottom: 6px; }
+.icons[data-view="brief"] section { display: flex; flex: none; flex-direction: column; min-height: 0; margin: 0; }
+.icons[data-view="brief"] .room { flex: 1; grid-auto-columns: 340px; grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(var(--rows, 12), 28px); gap: 0 10px; min-height: 0; }
+.icons[data-view="brief"] > p { flex: 1; }
+
+/* With the card and the size beside the picture. */
+.icons:is([data-view="tiles"], [data-view="content"]) .one { flex-direction: row; gap: 11px; padding: 0 12px; }
+.icons[data-view="tiles"] .room { gap: 8px; }
+.icons[data-view="tiles"] .one:not([aria-selected="true"]) { border-color: var(--line); }
+.says { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.says > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.says b { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.icons[data-view="tiles"] .says b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; overflow-wrap: anywhere; white-space: normal; }
+.one em { font-size: 0.84rem; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.one[data-look] em { color: var(--soft); font-weight: 500; }
+.icons:is([data-view="tiles"], [data-view="content"]) .one > input { top: 5px; inset-inline-start: 5px; }
+.icons[data-view="content"] .room { gap: 0; }
+.icons[data-view="content"] .one { padding-inline: 30px 18px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.icons[data-view="content"] .one[aria-selected="true"] { box-shadow: inset 3px 0 var(--accent); }
+.icons[data-view="content"] .one > input { top: calc(50% - 9px); inset-inline-start: 9px; }
+.icons[data-view="content"] .says b { font-size: 0.96rem; }
+.icons[data-view="content"] h3 { margin: 0; padding: 12px 14px 6px; background: var(--well); }
+.icons[data-view="content"] section + section { margin: 0; }
+.facts { display: grid; flex: none; justify-items: end; gap: 3px; color: var(--soft); font-size: 0.84rem; }
+.facts em { color: var(--ink); font-size: 0.9rem; }
+.wait { flex: none; padding: 20px; color: var(--soft); text-align: center; white-space: nowrap; }

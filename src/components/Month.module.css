@@ -49,7 +49,7 @@
 .whole { width: min(320px, calc(100vw - 60px)); }
 .whole h3 { display: flex; justify-content: space-between; margin-bottom: 9px; font-size: 0.95rem; }
 .whole h3 small { color: var(--soft); }
-.whole > div { display: grid; gap: 4px; max-height: 320px; overflow-y: auto; }
+.entries { display: grid; align-content: start; gap: 4px; height: calc(var(--rows) * 38px - 4px); max-height: max(34px, 100dvh - 138px); overflow-y: auto; overflow-anchor: none; }
 .month .whole .one { display: flex; gap: 7px; height: 34px; padding: 0 9px; font-size: 0.86rem; }
 .whole .one time { font-size: 0.82rem; }
 
@@ -100,6 +100,8 @@
 .dots [data-today] { outline: 2px solid var(--ink); outline-offset: 1px; }
 
 
+.paged { height: calc(49px + 20 * 38px); overflow: auto; overflow-anchor: none; background: var(--solid); }
+.paged + div { padding-bottom: 12px; }
 .each table { width: 100%; border-collapse: collapse; background: var(--solid); font-size: 0.9rem; }
 .each :is(th, td) { height: 38px; padding: 0 16px; border-top: 1px solid var(--line); text-align: start; }
 .each thead th { height: 48px; color: var(--soft); font-size: 0.84rem; line-height: 1.35; }

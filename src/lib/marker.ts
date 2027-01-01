@@ -1,3 +1,4 @@
+import { checkNested } from "./store-path";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -18,6 +19,7 @@ export type Marker = { jobId: string; type: string; source: string; snapshots: s
 
 export async function openDest(job: Job): Promise<Marker> {
   if (!diskThere(job.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+  await checkNested(job);
   await fs.mkdir(job.dest, { recursive: true }).catch((e: NodeJS.ErrnoException) => {
     throw new Error(`저장할 위치를 열 수 없음: ${job.dest} (${e.code})`);
   });
@@ -26,6 +28,7 @@ export async function openDest(job: Job): Promise<Marker> {
 
 // Only looks.
 export async function readDest(job: Job, strict = false): Promise<Marker> {
+  await checkNested(job);
   const file = path.join(job.dest, MARKER);
   const text = await fs.readFile(file, "utf8").catch((e: NodeJS.ErrnoException) => {
     if (e.code === "ENOENT") return null;
@@ -44,7 +47,9 @@ export async function readDest(job: Job, strict = false): Promise<Marker> {
     if (!same || (await read()).jobs.some((j) => j.id === marker.jobId)) throw new Error("저장할 위치를 다른 백업이 쓰고 있음");
   }
   if (strict && (marker.jobId !== job.id || marker.snapshots.some((s) => !SNAPSHOT.test(s) || !existsSync(path.join(job.dest, s))))) throw new Error("백업 파일 확인 불가");
-  marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && existsSync(path.join(job.dest, s))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));
+  // One look at the folder, not one for each backup.
+  const there = new Set(marker.snapshots.length ? await fs.readdir(job.dest).catch(() => []) : []);
+  marker.snapshots = marker.snapshots.filter((s) => SNAPSHOT.test(s) && (there.has(s) || existsSync(path.join(job.dest, s)))).sort((a, b) => (madeAt(a) < madeAt(b) ? -1 : 1));
   return { ...marker, jobId: job.id, type: job.type, source: job.source };
 }
 
@@ -56,6 +61,7 @@ export async function dropWork(job: Job, { snapshots, from }: Marker) {
 }
 // The same of a backup that was cut off when this program was closed. The place has to say that it is this one's.
 export async function dropLeft(job: Job) {
+  await checkNested(job);
   const text = await fs.readFile(path.join(job.dest, MARKER), "utf8").catch(() => "");
   if (!text || (JSON.parse(text) as Marker).jobId !== job.id) return;
   if (existsSync(path.join(job.dest, WORK)) || existsSync(path.join(job.dest, WORK_ZIP))) await dropWork(job, await readDest(job));

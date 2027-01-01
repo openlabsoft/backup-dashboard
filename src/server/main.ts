@@ -1,3 +1,9 @@
+import { listPages } from "./list-pages";
+import { startRelay } from "../lib/relay";
+import { pipeline } from "node:stream/promises";
+import { takePhoneDownload } from "../lib/relay-download";
+import { nameIt } from "./as-download";
+import { runNow } from "./jobs.controller";
 import { ConsoleLogger, type LogLevel } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -12,10 +18,12 @@ import { atLeast, isHere, isOpen, isOwn, loadLogin, member, needs } from "../lib
 import { keepLog, log, warn } from "../lib/log";
 import { lookOsLanguage } from "../lib/notify";
 import { shared } from "../lib/store";
+import { closeFiles } from "../lib/stop";
 import { running } from "../lib/version";
 import { AppModule } from "./app.module";
 import { ErrorFilter } from "./error.filter";
 import { googleReturn } from "./google";
+import { virtualAnswer } from "./virtual";
 
 // What Nest itself has to say goes into the log too.
 class Told extends ConsoleLogger {
@@ -26,7 +34,7 @@ class Told extends ConsoleLogger {
 }
 
 async function main() {
-  keepLog();
+  keepLog(closeFiles);
   log(`starts: node ${process.versions.node}, ${os.type()} ${os.release()} ${os.arch()}, port ${process.env.PORT}, pid ${process.pid}, account ${os.userInfo().username}, folder ${process.cwd()}, PC on for ${Math.round(os.uptime() / 60)} min`);
   void running.then((v) => log(`version ${v?.number ?? "not known"} (${v?.head.slice(0, 7) ?? "no repository"})`));
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: new Told({ logLevels: ["error", "warn"] }) });
@@ -38,16 +46,25 @@ async function main() {
     if (!isOwn(req) || !json) return void res.status(403).json({ error: "이 대시보드의 화면에서만 사용 가능" });
     const here = isHere(req);
     if (!here && !isOpen()) return void res.status(403).json({ error: "대시보드가 켜진 PC에서만 사용 가능" });
+    if (req.method === "GET" && req.path.startsWith("/api/jobs/download/")) {
+      const file = takePhoneDownload(req.path, req.socket.remoteAddress, req.socket.localAddress);
+      if (file) {
+        res.setHeader("cache-control", "no-store");
+        nameIt(res, file.name, file.size); // the phone itself shows how far it is
+        return void pipeline(file.from, res).catch(() => res.destroy());
+      }
+    }
     const api = req.path.toLowerCase().replace(/\/+$/, "");
     // Coming back from Kakao the browser leaves the cookie out; that has a secret of its own in the address.
     // MCP has a key of its own instead of the cookie: mcp.controller.ts looks at it.
     let by = "";
-    const free = api === "/api/mcp" || api === "/api/login" || api === "/api/signup" || (here && req.method === "GET" && api === "/api/notify/kakao");
+    const free = api === "/api/mcp" || api === "/api/login" || api === "/api/signup" || (req.method === "POST" && api === "/api/phones/pair") || (here && req.method === "GET" && api === "/api/notify/kakao");
     if (api.startsWith("/api") && !free) {
       const who = member(req);
       if (!who) return void res.status(401).json({ error: "로그인 필요" });
       if (!atLeast(who, needs(req.method, api))) return void res.status(403).json({ error: "권한 없음" });
-      if (api.startsWith("/api/ship/") && who.id && !/^\/api\/ship\/(copy|move|stop|state\/[\w-]+)$/.test(api)) return void res.status(403).json({ error: "권한 없음" });
+      if (api.startsWith("/api/ship/") && who.id && !/^\/api\/ship\/(copy|move|stop|there|state\/[\w-]+)$/.test(api)) return void res.status(403).json({ error: "권한 없음" });
+      if (listPages(req, res, who)) return;
       by = who.name;
     }
     if (!here) {
@@ -59,6 +76,7 @@ async function main() {
   });
   app.use((req: Request, res: Response, next: NextFunction) => (isHere(req) ? void googleReturn(req, res, next) : next()));
   app.useBodyParser("json", { limit: "4mb" }); // the names of thousands of files, see retention.ts
+  app.use((req: Request, res: Response, next: NextFunction) => void virtualAnswer(req, res, next)); // before all addresses of what is real
   app.useStaticAssets(path.join(process.cwd(), "dist", "web"));
   app.useGlobalFilters(new ErrorFilter());
   const port = Number(process.env.PORT);
@@ -86,6 +104,7 @@ async function main() {
   };
   await app.init();
   await listen(open);
+  startRelay(runNow);
   console.log(`백업 대시보드: http://localhost:${port}`);
 }
 

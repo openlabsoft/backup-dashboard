@@ -1,6 +1,9 @@
+import { TEST_ROWS } from "@/lib/drill-lists";
+import PageNumbers from "./PageNumbers";
 import { useClock } from "./visible-clock";
-import { deletionPrompt, testSelection } from "@/lib/test-selection";
-import { useRecords, type Rec, type Source } from "./drill-records";
+import type { DrillMarks } from "@/lib/drill-lists";
+import { deletionPrompt } from "@/lib/test-selection";
+import { cardKey, useRecords, type Rec, type Sums } from "./drill-records";
 import { restoreText } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +15,7 @@ import CardPicker from "./CardPicker";
 import { ask } from "./ask";
 import Arrow from "./Arrow";
 import styles from "./DrillLog.module.css";
-import { nextOf } from "./drill-date";
+import { earlier, nextOf } from "./drill-date";
 import { testPeriod } from "./Drills";
 import Fold from "./Fold";
 import { bytes, time, timestamp, took } from "./format";
@@ -22,8 +25,9 @@ import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
 import Bubble from "./Bubble";
 import type { OwnTest } from "./own-test";
-import { hideVirtualTests } from "./pretend-drills";
-import { OURS } from "./pretend-state";
+import { ALL, OURS } from "@/lib/virtual-id";
+import { rowsOf, type Sort } from "./both";
+import { askAll, type Crowd, useHold, useVirtual } from "./virtual-line";
 import { how, slide, still } from "./slide";
 import Steady from "./Steady";
 import Tip, { type Told } from "./Tip";
@@ -35,8 +39,7 @@ const RESULTS = Object.keys(WORD) as Result[];
 const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["clear", "테스트 파일 삭제"]];
 const DOTS = 8; // the last ones on a card: as many as its column has room for
 const FEW = 5; // in a narrower window
-const LINES = 6; // backups in the list of the regular drills, until all are asked for
-const ROWS = 30; // of the list, until more are asked for
+const LINES = 6;
 const NONE = "\u00a0";
 
 const MARKS = { ok: "M5 12.5l4.5 4.5L19 7.5", failed: "M12 6v7M12 17.4v.2", skipped: "M6 12h12", stopped: "M9 7v10M15 7v10" };
@@ -97,7 +100,7 @@ const readyOf = async (pc: string | undefined, id: string, file = "", source?: F
 const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(problem ?? "") || (exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
-function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onPick, onNow, onStop }: { jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: Rec[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string }) => Promise<void>; onStop: () => Promise<void> }) {
+function Stage({ crowd, jobs, job, begun, first = "", source, pcOf, records, waits, onPick, onNow, onStop }: { crowd?: Crowd; jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: DrillRecord[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string }) => Promise<void>; onStop: () => Promise<void> }) {
   const [file, setFile] = useState(first);
   const [loaded, setReady] = useState<DrillReady | null>(null);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState("");
@@ -125,6 +128,7 @@ function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onP
   const share = live ? Math.min(99, Math.floor(live.share * 100)) : 0;
   const gone = began ? at - began : 0, left = remaining(gone);
   const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(restoreText(e.message))).finally(() => setBusy(false)); };
+  const picker = useMemo(() => (job?.id.startsWith(OURS) ? [...jobs, job] : jobs).map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) })), [jobs, job, pcOf]);
   const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
   const problem = said || (!job && "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
   const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && bubbleReason(hinders(known))));
@@ -159,7 +163,7 @@ function Stage({ jobs, job, begun, first = "", source, pcOf, records, waits, onP
       <div className={styles.picks}>
         <label><small>백업 카드</small>
           <CardPicker quiet className={styles.target} value={id ?? ""} empty={job ? undefined : NONE}
-            cards={jobs.map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) }))}
+            crowd={crowd} cards={picker}
             onPick={(next) => change(() => { setFile(""); onPick(next); })} />
         </label>
         <label><small>백업 파일</small><select value={file}
@@ -218,7 +222,7 @@ function leaveHeading(box: HTMLElement | null) {
 }
 
 // One backup in the list of the regular drills: its last ones, the places it is kept at, and when the next one is.
-function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; records: Rec[]; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void>; filling: boolean; leaving: boolean; onGone: () => void }) {
+function Regular({ job, filling, leaving, onGone, pc, marks, picked, waits, left, onPick, onRemove }: { job: JobView; pc?: string; marks?: DrillMarks; picked: boolean; waits: boolean; left?: number; onPick: (button: HTMLElement) => Promise<void>; onRemove: () => Promise<void>; filling: boolean; leaving: boolean; onGone: () => void }) {
   const row = useRef<HTMLLIElement>(null);
   const finish = useEffectEvent(onGone);
   const entering = useRef(filling);
@@ -242,6 +246,7 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
     finally { setBusy(false); }
   };
   const active = job.drilling ? "테스트 중" : waits ? "차례 기다림" : "";
+  const records = marks?.items ?? [], many = marks?.n ?? 0;
   const dots = records.slice(0, DOTS).reverse(), places = placesOf(job), why = cannot(job);
   return (
     <li ref={row} inert={leaving} data-kind={job.type} data-r={records[0]?.result} data-picked={picked || undefined}>
@@ -251,12 +256,12 @@ function Regular({ job, filling, leaving, onGone, pc, records, picked, waits, le
       </span>
       <span className={styles.history}>
         <small className={styles.recent}><Recent /></small>
-        <span className={styles.dots}>{dots.map((r, i) => <Drilled key={r.id} r={r} nth={records.length - dots.length + i + 1} />)}</span>
+        <span className={styles.dots}>{dots.map((r, i) => <Drilled key={r.id} r={r} nth={many - dots.length + i + 1} />)}</span>
       </span>
       <span className={styles.storage}>
         <small>{locations}</small>
         <span className={styles.places}>{places.map((p) => {
-          const last = records.find((r) => (r.place ?? (places.length === 1 ? FIRST_PLACE : "")) === p.id && (r.result === "ok" || r.result === "failed"));
+          const last = [marks?.places[p.id], places.length === 1 && p.id === FIRST_PLACE ? marks?.places[""] : undefined].filter((one) => !!one).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
           const name = titled(job, p.id);
           // Without saved Google folder names only a shortened link is known.
           const path = p.drive && !p.drive.s3 && !p.drive.way ? undefined : pathOf(filledOf(p), p.drive?.way);
@@ -343,26 +348,28 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
   );
 }
 
-// Confirm the complete filtered set, including the pages not yet drawn.
-function ClearTests({ list, found, card, result, sources, loaded, rows, done }: {
-  list: PcView[]; found: Rec[]; card: string; result: Result | ""; sources: Map<string, Source>; loaded: boolean;
-  rows: React.RefObject<HTMLOListElement | null>; done: (removed: Set<string>) => void;
+// Confirm the complete filtered set, including the pages not yet read. parts: what there is of it on each PC.
+type Clears = { pc: string; count: number; until: number; revision?: string }[];
+function ClearTests({ crowd, list, parts, shown, card, result, loaded, rows, done }: {
+  crowd?: Crowd; list: PcView[]; parts: Clears; shown: Rec[]; card: string; result: Result | ""; loaded: boolean;
+  rows: React.RefObject<HTMLOListElement | null>; done: () => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [asked, setAsked] = useState<{ found: Rec[]; card: string; result: string; list: PcView[]; sources: Map<string, Source> } | null>(null);
+  const count = parts.reduce((n, one) => n + one.count, 0);
+  const [asked, setAsked] = useState<{ parts: Clears; count: number; card: string; result: string; list: PcView[] } | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<{ gone: number; groups: Map<string, string[]> } | null>(null);
   const reason = busy ? "삭제 중" : !may("delete") ? "삭제 권한 없음" : "";
   const request = () => {
-    const action = deletionPrompt(may("delete"), loaded, found.length);
+    const action = deletionPrompt(may("delete"), loaded, count);
     if (action === "wait") { setWaiting(true); return; }
     setWaiting(false);
     if (action !== "confirm") {
       if (button.current) explain(button.current, action);
       return;
     }
-    setAsked({ found, card, result, list, sources });
+    setAsked({ parts, count, card, result, list });
   };
   const ready = useEffectEvent(request);
   useEffect(() => {
@@ -374,8 +381,7 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
   const clear = async () => {
     if (reason || !asked) return;
     setBusy(true);
-    const parts = testSelection(asked.found).filter(({ pc }) => !pc.startsWith(OURS)).map((p) =>
-      ({ ...p, revision: asked.sources.get(p.pc)?.revision }));
+    const parts = asked.parts.filter(({ pc }) => !pc.startsWith(OURS));
     type Answer = { gone: number; failed: { pc: string; reason: string }[]; active?: { pc: string; id: string }[] };
     const answer: Answer = parts.length ? await ask<Answer>("/api/drills/selection", "DELETE", {
       card: asked.card, result: asked.result, parts,
@@ -385,10 +391,10 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
       if (!online && !parts.some((p) => p.pc === id)) failed.set(id, "연결 안 됨");
     }
     const active = new Map(answer.active?.map(({ pc, id }) => [pc, id]));
-    const removed = asked.found.filter((r) => !failed.has(r.pc) && active.get(r.pc) !== r.id);
-    const virtual = removed.filter((r) => r.pc.startsWith(OURS)).map((r) => r.id);
-    hideVirtualTests(virtual);
-    const gone = answer.gone + virtual.length;
+    const leaves = (r: Rec) => !failed.has(r.pc) && active.get(r.pc) !== r.id;
+    // What is virtual is asked for apart from the real ones.
+    const virtual = await Promise.all(asked.parts.filter(({ pc }) => pc.startsWith(OURS)).map(({ pc }) => (pc === ALL ? askAll<{ gone: number }>("/api/drills/selection", crowd!, "DELETE", { result: asked.result }) : ask<{ gone: number }>(at(pc, "/api/drills/selection"), "DELETE", { card: asked.card, result: asked.result })).then(({ gone }) => gone, () => 0)));
+    const gone = answer.gone + virtual.reduce((n, one) => n + one, 0);
     const groups = new Map<string, string[]>();
     for (const { id, name } of asked.list) {
       const problem = failed.get(id);
@@ -397,20 +403,19 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
       names.push(name || "이 PC");
       groups.set(problem, names);
     }
-    const ids = new Set(removed.map((r) => JSON.stringify([r.pc, r.id])));
     const finish = () => {
       setBusy(false);
       setAsked(null);
-      if (ids.size) done(ids);
+      if (gone) done();
       if (groups.size) setReport({ gone, groups });
       // Let the browser finish adjusting scroll after the rows collapse.
       else requestAnimationFrame(() => requestAnimationFrame(() => {
         if (button.current) explain(button.current, gone ? `${n(gone)}개 삭제` : "테스트 기록 없음");
       }));
     };
-    if (rows.current && found.length && found.every((r) => ids.has(JSON.stringify([r.pc, r.id])))) slide(rows.current, false, finish);
+    if (rows.current && gone && gone === asked.count) slide(rows.current, false, finish);
     else {
-      const fading = [...(rows.current?.children ?? [])].filter((_, i) => found[i] && ids.has(JSON.stringify([found[i].pc, found[i].id])));
+      const fading = [...(rows.current?.children ?? [])].filter((_, i) => shown[i] && leaves(shown[i]));
       if (!still() && fading.length) await Promise.allSettled(fading.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], how).finished));
       finish();
     }
@@ -429,7 +434,7 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
     </Bubble>}
     {asked && <Bubble frame={button} at="" confirm="테스트 기록 삭제" onClose={close}>
       <div className={styles.confirm}>
-        <strong>{`${n(asked.found.length)}개 삭제?`}</strong>
+        <strong>{`${n(asked.count)}개 삭제?`}</strong>
         <button type="button" {...block(busy && "삭제 중", busy)} onClick={close}>취소</button>
         <button type="button" {...block(reason, busy)} onClick={clear}>{busy ? "삭제 중" : "확인"}</button>
       </div>
@@ -438,7 +443,6 @@ function ClearTests({ list, found, card, result, sources, loaded, rows, done }: 
 }
 
 // History can include removed cards, including the same card ID on different PCs.
-const cardKey = (pc: string | undefined, id: string) => JSON.stringify([pc ?? "", id]);
 const jobKey = (job: JobView) => cardKey(job.pc, job.id);
 const recordKey = (r: Rec) => cardKey(r.pc, r.job);
 
@@ -456,11 +460,10 @@ function Fraction({ ok, total }: { ok: number; total: number }) {
   return <b ref={text}>{n(ok)}<small>/{n(total)}</small></b>;
 }
 
-function Summary({ records, loaded }: { records: Rec[]; loaded: boolean }) {
-  const groups = useMemo(() => Map.groupBy(records, (r) => r.result), [records]);
-  const count = (result: Result) => groups.get(result)?.length ?? 0;
-  const last = (r?: Rec) => r ? `마지막: ${day(r.at)}` : NONE;
-  const total = records.length, ok = count("ok"), failed = ok + count("failed");
+function Summary({ sums, loaded }: { sums?: Sums; loaded: boolean }) {
+  const count = (result: Result) => sums?.results[result]?.n ?? 0;
+  const last = (at?: string) => at ? `마지막: ${day(at)}` : NONE;
+  const total = sums?.all.n ?? 0, ok = count("ok"), failed = ok + count("failed");
   const end = (amount: number) => `${total ? amount / total * 100 : 0}%`;
   const ring = {
     "--test-success": end(ok),
@@ -475,62 +478,93 @@ function Summary({ records, loaded }: { records: Rec[]; loaded: boolean }) {
           {loaded ? <Fraction key={`${ok}/${total}`} ok={ok} total={total} /> : <b>{NONE}</b>}
         </Tip>
       </dd></div>
-      <div><dt>테스트 횟수</dt><dd><b key={total}>{loaded ? n(total) : NONE}</b><small>{last(records[0])}</small></dd></div>
+      <div><dt>테스트 횟수</dt><dd><b key={total}>{loaded ? n(total) : NONE}</b><small>{last(sums?.all.last)}</small></dd></div>
       {RESULTS.map((which) => <div key={which} data-r={which} data-any={count(which) > 0 || undefined}>
         <dt><i aria-hidden="true" />{WORD[which]}</dt>
-        <dd><b key={count(which)}>{loaded ? n(count(which)) : NONE}</b><small>{last(groups.get(which)?.[0])}</small></dd>
+        <dd><b key={count(which)}>{loaded ? n(count(which)) : NONE}</b><small>{last(sums?.results[which]?.last)}</small></dd>
       </div>)}
     </dl>
   );
 }
 
+// The virtual cards of the list of the regular drills: how many there are of each sort, and some of them from the how manyth on.
+type Stand = [has: number, at: number];
+const stands = (a: Stand, b: Stand) => b[0] - a[0] || a[1] - b[1];
+type Lines = { items: { id: string; at?: string; last?: string }[]; total: number; groups: [number, number, number][] };
+function useFar(crowd: Crowd | undefined, from: number, take: number) {
+  const [known, setKnown] = useState<Lines>(), key = crowd && take ? `${crowd.key} ${from} ${take}` : "";
+  useEffect(() => {
+    if (!crowd || !key) return;
+    let left = false;
+    void askAll<Lines>(`/api/drills/lines?at=${from}&take=${take}`, crowd).then((its) => { if (!left) setKnown(its); }, () => {});
+    return () => { left = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says all of it
+  }, [key]);
+  const its = key ? known : undefined;
+  return { rows: its?.items ?? [], total: its?.total ?? 0, sorts: useMemo(() => (its?.groups ?? []).map(([has, at, many]): Sort<Stand> => ({ key: [has, at], many })), [its]) };
+}
+
 // The restore drills: what runs, how each backup stands, and every drill there ever was.
-export default function DrillLog({ list, jobs, pcOf, label, file, source, own }: { file?: string; source?: FileSource; own?: OwnTest; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
-  const { records, waits, left, loaded, again, current, sources, discard } = useRecords(list, jobs);
-  useEffect(() => own?.look(records), [own, records]);
+export default function DrillLog({ list, jobs, crowd, pcOf, label, file, source, own }: { crowd?: Crowd; file?: string; source?: FileSource; own?: OwnTest; list: PcView[]; jobs: JobView[]; pcOf?: (job: { pc?: string }) => string; label: string }) {
   const history = useRef<HTMLOListElement>(null);
   const [result, setResult] = useState<Result | "">("");
-  const [of, setOf] = useState("");
   const [open, setOpen] = useState<string[]>([]);
-  const [rows, setRows] = useState(ROWS);
-  const byJob = useMemo(() => Map.groupBy(records, recordKey), [records]);
-  const nth = useMemo(() => new Map([...byJob.values()].flatMap((its) => its.map((r, i) => [r, its.length - i] as const))), [byJob]); // the how manyth of its backup
-  const can = jobs.filter((job) => job.method !== "sync");
+  const [testPage, setTestPage] = useState(1);
+  const [looked, setLooked] = useState<{ pc: string; card: string; name?: string } | null>(null); // the card whose records are listed
+  const [near, setNear] = useState<{ pc?: string; id: string }[]>([]);
+  const { records, total, shownPage, cards, marks, sums, by, waits, left, loaded, again, current, discard, running, soon } = useRecords(list, jobs, { pc: looked?.pc, card: looked?.card ?? "", result }, near, testPage, crowd);
+  const byJob = useMemo(() => new Map(cards.map((card) => [cardKey(card.pc, card.id), card])), [cards]);
+  const far = useVirtual().held, ends = useFar(crowd, 0, LINES); // ends: the virtual cards that stand first, see lines
   const [picked, setPicked] = useState(file !== undefined ? jobs[0]?.id ?? "" : "");
   const [begun, setBegun] = useState<{ id: string; n: number; last?: string }>({ id: "", n: 0 }); // the last one that was started in the list, how many times that was done, and its newest record before
   const starting = useRef(new Set<string>());
-  const [all, setAll] = useState(false);
+  const [requested, setPage] = useState(1);
   // Until one is chosen: the one that runs, or the first that never had a drill, or else the one whose last was the longest ago.
-  const lastAt = (job: JobView) => Date.parse(byJob.get(jobKey(job))?.[0]?.at ?? "") || 0;
-  const stage = jobs.find((job) => job.id === picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? can.filter((job) => !cannot(job)).sort((a, b) => lastAt(a) - lastAt(b))[0] ?? jobs[0] : undefined);
-  const known = new Map(jobs.map((job) => [jobKey(job), job]));
-  const lefts = new Map(left.map(({ job, bytes }) => [job, bytes]));
-  const has = (job: JobView) => !!job.drill || lefts.has(job.id);
-  const lines = jobs.filter((job) => !job.drillRemoved && (job.method !== "sync" || has(job))).toSorted((a, b) => Number(has(b)) - Number(has(a)) || lastAt(a) - lastAt(b));
-  const shown = lines.slice(0, all ? undefined : LINES);
+  const { lastAt, known, lefts, has, lines } = useMemo(() => {
+    const times = new Map([...byJob].map(([key, card]) => [key, Date.parse(card.at) || 0]));
+    const lastAt = (job: JobView) => times.get(jobKey(job)) ?? 0;
+    const known = new Map(jobs.map((job) => [jobKey(job), job]));
+    const lefts = new Map(left.map(({ job, bytes }) => [job, bytes]));
+    const has = (job: JobView) => !!job.drill || lefts.has(job.id);
+    const lines = jobs.filter((job) => !job.drillRemoved && (job.method !== "sync" || has(job))).toSorted((a, b) => Number(has(b)) - Number(has(a)) || lastAt(a) - lastAt(b));
+    return { lastAt, known, lefts, has, lines };
+  }, [jobs, byJob, left]);
+  const stage = useMemo(() => {
+    const others = ends.rows.flatMap(({ id, at }) => { const job = far.get(id); return job && !cannot(job) ? [{ job, at: Date.parse(at ?? "") || 0 }] : []; });
+    return jobs.find((job) => job.id === picked) ?? far.get(picked) ?? (loaded ? jobs.find((job) => job.drilling) ?? (running ? far.get(running) : undefined) ?? [...jobs.filter((job) => !cannot(job)).map((job) => ({ job, at: lastAt(job) })), ...others].sort((a, b) => a.at - b.at)[0]?.job ?? jobs[0] ?? far.get(ends.rows[0]?.id ?? "") : undefined);
+  }, [jobs, far, ends.rows, running, loaded, picked, lastAt]);
+  const pages = Math.max(1, Math.ceil((lines.length + ends.total) / LINES)), page = Math.min(requested, pages);
+  const places = rowsOf(lines, (job): Stand => [Number(has(job)), lastAt(job)], ends.sorts, stands, (page - 1) * LINES, LINES), mine = places.filter((one) => typeof one === "number"), rest = useFar(crowd, mine[0] ?? 0, mine.length);
+  const shown = places.flatMap((one) => (typeof one === "number" ? far.get(rest.rows[one - mine[0]]?.id ?? "") ?? [] : one));
+  const nowOf = (job: JobView) => known.get(jobKey(job)) ?? far.get(job.id);
   // Keep only previously visible rows in their original slots while the server marks them removed.
   const [previous, setPrevious] = useState(shown);
   const visible = [...shown];
   previous.forEach((job, i) => {
-    if (known.get(jobKey(job))?.drillRemoved) visible.splice(i, 0, job);
+    if (nowOf(job)?.drillRemoved && !visible.some(({ id }) => id === job.id)) visible.splice(i, 0, job);
   });
   if (previous.length !== visible.length || previous.some((job, i) => job !== visible[i])) setPrevious(visible);
-  // Keep the last count on the disappearing button until the exits finish.
-  const extra = Math.max(0, lines.length - LINES);
-  const [more, setMore] = useState(extra);
-  if (more !== extra && (extra || visible.length === shown.length)) setMore(extra);
   // Keep the selected PC separate from the raw card ID used by its deletion API.
   const nameFor = (r: Rec) => nameOf(known.get(recordKey(r)) ?? { ...NAMELESS, ...r });
-  const choices = [
+  const choices = useMemo(() => [
     ...jobs.filter((j) => byJob.has(jobKey(j))).map((j) => ({ id: jobKey(j), card: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) })),
-    ...[...byJob].flatMap(([id, [r]]) => known.has(id) ? [] : [{ id, card: r.job, name: nameFor(r), pc: r.pc, pcName: pcOf?.(r) }]),
-  ];
-  const choice = choices.find(({ id }) => id === of);
+    ...[...byJob].flatMap(([id, card]) => known.has(id) ? [] : [{ id, card: card.id, name: restoreText(nameOf({ ...NAMELESS, ...card })), pc: card.pc, pcName: pcOf?.(card) }]),
+  ], [jobs, byJob, known, pcOf]);
+  const choice = !looked ? undefined : looked.card.startsWith(OURS) && looked.name ? { id: looked.card, card: looked.card, name: looked.name, pc: looked.pc, pcName: pcOf?.(looked) } : choices.find(({ id }) => id === cardKey(looked.pc, looked.card));
+  if (looked && loaded && !choice) setLooked(null);
   const chosen = choice?.id ?? "";
   const scope = choice ? list.filter((p) => p.id === (choice.pc ?? "")) : list;
-  const summary = byJob.get(chosen) ?? records;
-  const nextTest = nextOf(...(chosen ? jobs.filter((j) => jobKey(j) === chosen) : jobs));
-  const found = result ? summary.filter((r) => r.result === result) : summary;
+  const other = far.get(chosen), nextTest = other ? nextOf(other) : chosen ? nextOf(...jobs.filter((j) => jobKey(j) === chosen)) : earlier(jobs, soon);
+  const parts: Clears = [...scope.map(({ id }) => id), ...(crowd && !choice ? [ALL] : []), ...(choice && !scope.length ? [choice.pc ?? ""] : [])].flatMap((id) => {
+    const its = by.get(id), of = choice ? sums : its, one = result ? of?.results[result] : of?.all;
+    return one?.n ? [{ pc: id, count: one.n, until: one.until, revision: its?.revision }] : [];
+  });
+  useHold([picked, ...[...visible, ...(stage ? [stage] : [])].map(({ id }) => id)]);
+  // Of these the last tests are shown.
+  const seen = [...shown, ...(stage ? [stage] : [])].map(({ pc, id }) => ({ pc, id }));
+  if (JSON.stringify(seen) !== JSON.stringify(near)) setNear(seen);
+  const its = stage && marks.get(jobKey(stage))?.items;
+  useEffect(() => { if (its) own?.look(its); }, [own, its]);
   const top = useRef<HTMLDivElement>(null);
   const post = async (job: JobView, what: "now" | "stop", body?: unknown) => { setPicked(job.id); await (own ? own[what](body) : ask(at(job.pc, `/api/drills/${job.id}/${what}`), "POST", body)); again(); };
   const remove = async (job: JobView) => { try { await ask(at(job.pc, `/api/drills/${job.id}/remove`), "POST"); } finally { again(); } };
@@ -540,7 +574,7 @@ export default function DrillLog({ list, jobs, pcOf, label, file, source, own }:
     starting.current.add(job.id);
     try {
       if (!job.drilling && !waits.includes(job.id)) {
-        const last = byJob.get(jobKey(job))?.[0]?.id ?? "", hinder = hinders(await readyOf(job.pc, job.id));
+        const last = byJob.get(jobKey(job))?.last ?? "", hinder = hinders(await readyOf(job.pc, job.id));
         if (hinder) return explain(button, bubbleReason(hinder));
         await post(job, "now", {});
         setBegun(({ n }) => ({ id: job.id, n: n + 1, last }));
@@ -549,9 +583,9 @@ export default function DrillLog({ list, jobs, pcOf, label, file, source, own }:
     } catch (e) { return explain(button, bubbleReason((e as Error).message)); } finally { starting.current.delete(job.id); }
     top.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
-  const pick = (change: () => void) => { change(); setRows(ROWS); };
+  const pick = (change: () => void) => { change(); setTestPage(1); };
 
-  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} jobs={jobs} job={stage} begun={begun.id === stage?.id ? begun.last : undefined} first={file} source={source} pcOf={pcOf} records={(stage && byJob.get(jobKey(stage))) ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} />;
+  const panel = <Stage key={`${stage?.id ?? ""} ${begun.n}`} crowd={crowd} jobs={jobs} job={stage} begun={begun.id === stage?.id ? begun.last : undefined} first={file} source={source} pcOf={pcOf} records={its ?? []} waits={!!stage && waits.includes(stage.id)} onPick={(id) => { setPicked(id); setBegun(({ n }) => ({ id: "", n })); }} onNow={(pick) => post(stage!, "now", pick)} onStop={() => post(stage!, "stop")} />;
   // A file selected in the backup files tab keeps its drill in that window.
   if (file !== undefined) return <section className={styles.drills} aria-label={label} aria-busy={!loaded}>{panel}</section>;
 
@@ -569,23 +603,23 @@ export default function DrillLog({ list, jobs, pcOf, label, file, source, own }:
         <div ref={lines.length ? undefined : leaveHeading} className={styles.columns}>
           <span>백업 카드</span><span className={styles.recent}><Recent /></span><span>{locations}</span><span>테스트 주기</span><span>다음 테스트</span><span>남은 파일</span>
         </div>
-        <ul>{visible.map((job) => <Regular key={jobKey(job)} job={job} filling={!all && visible.length > LINES} leaving={!!known.get(jobKey(job))?.drillRemoved} onGone={() => setPrevious((rows) => rows.filter((r) => r.id !== job.id))} pc={pcOf?.(job)} records={byJob.get(jobKey(job)) ?? []} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
-          {more > 0 && <li ref={extra ? undefined : leaveHeading} inert={!extra} className={styles.rest}><button type="button" className={styles.more} onClick={() => setAll(!all)}>{all ? "접기" : `더 보기 (${n(more)}개 남음)`}</button></li>}
+        <ul key={page} data-paged={pages > 1 || undefined}>{visible.map((job) => <Regular key={jobKey(job)} job={job} filling={visible.length > LINES} leaving={!!nowOf(job)?.drillRemoved} onGone={() => setPrevious((rows) => rows.filter((r) => r.id !== job.id))} pc={pcOf?.(job)} marks={marks.get(jobKey(job))} picked={job.id === stage?.id} waits={waits.includes(job.id)} left={lefts.get(job.id)} onPick={(button) => choose(job, button)} onRemove={() => remove(job)} />)}
         </ul>
+        <PageNumbers page={page} pages={pages} onPage={setPage} />
       </div></>}
 
       <h2 className={styles.head}>테스트 기록
-        <CardPicker className={styles.filter} cards={choices} value={chosen} empty="전체 백업 카드" onPick={(next) => pick(() => setOf(next))} />
+        <CardPicker className={styles.filter} cards={looked?.name && choice ? [...choices, choice] : choices} value={chosen} empty="전체 백업 카드" crowd={crowd} onPick={(next, one) => pick(() => { const card = choices.find(({ id }) => id === next); setLooked(card ? { pc: card.pc ?? "", card: card.card } : one && next.startsWith(OURS) ? { pc: one.pc ?? "", card: next, name: one.name } : null); })} />
         {nextTest && <small className={styles.forecast}>다음 테스트 <b>{nextTest}</b></small>}
       </h2>
-      <Summary records={summary} loaded={loaded} />
+      <Summary sums={sums} loaded={loaded && !!sums} />
       <div className={styles.list}>
         <h3>테스트 기록
           <span className={styles.results} role="group" aria-label="테스트 결과">{(["", ...RESULTS] as const).map((which) => <button key={which} type="button" aria-pressed={result === which} onClick={() => pick(() => setResult(which))}>{which ? WORD[which] : "전체"}</button>)}</span>
-          <ClearTests list={scope} found={found} card={choice?.card ?? ""} result={result} sources={sources} loaded={current} rows={history} done={discard} />
+          <ClearTests crowd={crowd} list={scope} parts={parts} shown={records} card={choice?.card ?? ""} result={result} loaded={current} rows={history} done={() => { setTestPage(1); discard(); }} />
         </h3>
-        <ol ref={history}>{found.slice(0, rows).map((r) => <Row key={cardKey(r.pc, r.id)} r={r} nth={nth.get(r) ?? 1} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
-        {found.length > rows && <button type="button" className={styles.more} onClick={() => setRows(rows + ROWS)}>{`더 보기 (${n(found.length - rows)}개 남음)`}</button>}
+        <ol ref={history} data-paged={total > TEST_ROWS || undefined}>{records.map((r) => <Row key={cardKey(r.pc, r.id)} r={r} nth={r.nth} name={nameFor(r)} pc={pcOf?.(r)} open={open.includes(r.id)} onOpen={() => setOpen(open.includes(r.id) ? open.filter((id) => id !== r.id) : [...open, r.id])} />)}</ol>
+        <PageNumbers page={shownPage} pages={Math.ceil(total / TEST_ROWS)} onPage={setTestPage} />
       </div>
     </section>
   );

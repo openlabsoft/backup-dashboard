@@ -1,3 +1,4 @@
+import { OURS } from "@/lib/virtual-id";
 import { pollAfter } from "./poll";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
@@ -27,6 +28,7 @@ export default function SignAt({ job, kind, connection, beginRef }: { job: Job; 
 
   const tell = (text: string) => { setSaid(text); return text; };
   async function begin() {
+    if (job.id.startsWith("depot-" + OURS)) return tell("가상 PC에서는 안 됨");
     const now = beside(box.current!, "s3AccessKey").value.trim();
     if (!now) return tell(kind === "onedrive" ? "앱 ID 필요" : "앱 키 필요");
     setSaid("");

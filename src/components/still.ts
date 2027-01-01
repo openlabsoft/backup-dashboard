@@ -10,9 +10,9 @@ function giveBack() {
   removeEventListener("scroll", giveBack);
 }
 
-export function hold() {
+export function hold(top = scrollY) {
   clearTimeout(timer);
-  document.body.style.minHeight = `${Math.floor(scrollY + innerHeight)}px`;
+  document.body.style.minHeight = `${Math.floor(top + innerHeight)}px`;
   document.documentElement.style.overflowAnchor = "none";
   addEventListener("scroll", giveBack, { passive: true });
   timer = setTimeout(() => { timer = undefined; document.documentElement.style.overflowAnchor = ""; giveBack(); }, LONG);

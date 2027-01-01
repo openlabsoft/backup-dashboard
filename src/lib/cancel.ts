@@ -1,9 +1,12 @@
 import { log } from "./log";
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Job, Progress, StepId } from "./types";
+import type { Hold, Job, Progress, StepId } from "./types";
+
+// An older backup that was deleted, as there were more than are kept. bytes: how big it was there, where that is known.
+export type Went = { name: string; bytes?: number };
 
 // The backup that is running, known to everything it calls.
-export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; trial?: boolean; job?: Job; stale?: boolean; auto?: boolean; by?: string; late?: string; tell?: () => void; name?: string }; // name: of the backup, for the log; job: the settings it began with, once it did; stale: they were changed while it was only tried out; auto, by: its time had come, or who asked for it
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; went: Went[]; trial?: boolean; job?: Job; stale?: boolean; auto?: boolean; by?: string; late?: string; tell?: () => void; name?: string; stored?: boolean; usual?: number | null; held?: boolean; hold?: Hold; slow?: { now: number; since: number; ms: number } }; // name: of the backup, for the log; stored: a new backup is at one place at least; usual, held, hold: see odd.ts; job: the settings it began with, once it did; stale: they were changed while it was only tried out; auto, by: its time had come, or who asked for it
 
 const current = new AsyncLocalStorage<Run | undefined>();
 
@@ -13,23 +16,39 @@ export class Cancelled extends Error {
   }
 }
 
+// Waiting because uploads are not to go faster. That time counts against nothing: for how long a run did it so far, in ms, whatever it sends at once.
+export async function slowly<T>(work: () => Promise<T>): Promise<T> {
+  const run = current.getStore();
+  if (!run) return work();
+  const slow = (run.slow ??= { now: 0, since: 0, ms: 0 });
+  if (!slow.now++) slow.since = Date.now();
+  try {
+    return await work();
+  } finally {
+    if (!--slow.now) slow.ms += Date.now() - slow.since;
+  }
+}
+const slowOf = ({ slow }: Run) => (slow ? slow.ms + (slow.now ? Date.now() - slow.since : 0) : 0);
+export const slowed = () => { const run = current.getStore(); return run ? slowOf(run) : 0; };
+
 // Stops a backup that takes longer than it may. Not while it is being finished: that has to end well. Gives back what ends the watch.
 export function watch(run: Run, hours: number) {
   const until = Date.now() + hours * 3_600_000;
   const timer = setInterval(() => {
-    if (Date.now() < until || run.final) return;
+    if (Date.now() < until + slowOf(run) || run.final) return;
     run.late ??= `백업 최대 시간(${hours}시간)을 넘어서 중단`;
     run.abort.abort();
   }, 1000);
   return () => clearInterval(timer);
 }
 
-export const newRun = (): Run => ({ abort: new AbortController(), begun: false, final: false, progress: { step: "look", began: Date.now(), since: Date.now() }, laps: {}, told: 0, notes: [] });
+export const newRun = (): Run => ({ abort: new AbortController(), begun: false, final: false, progress: { step: "look", began: Date.now(), since: Date.now() }, laps: {}, told: 0, notes: [], went: [] });
 export const within = <T>(run: Run, work: () => Promise<T>) => current.run(run, work);
 
 // For what has to be done even after a cancel: switching a service on again, tidying up.
 export const always = <T>(work: () => Promise<T>) => current.run(undefined, work);
 
+export const thisRun = () => current.getStore();
 export const runName = () => current.getStore()?.name;
 export const signal = () => current.getStore()?.abort.signal;
 
@@ -42,11 +61,14 @@ export function remark(text: string | void) {
   if (text) current.getStore()?.notes.push(text);
 }
 
+// One of the older backups is no longer there.
+export const wentAway = (name: string, bytes?: number) => void current.getStore()?.went.push({ name, bytes });
+
 // The new backup is complete: from here on it can no longer be cancelled.
 export function commit() {
   check();
   const run = current.getStore();
-  if (run) run.final = true;
+  if (run) run.final = run.stored = true;
 }
 
 // One of several places has its backup: the next one can be cancelled again, and begins with nothing done.

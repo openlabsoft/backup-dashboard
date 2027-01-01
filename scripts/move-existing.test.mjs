@@ -18,7 +18,7 @@ test("a move of what is there already deletes the original only when both are th
   const { shared, dataDir, read, update } = require("../dist/lib/store.js");
   assert.equal(dataDir, root);
   const { copyFiles, copyView, stopCopy } = require("../dist/lib/copies.js");
-  const { moveFiles, carry } = require("../dist/lib/disks.js");
+  const { moveFiles, carry } = require("../dist/lib/disk-moves.js");
   const { ship, shipBatch, shipView, stopShip } = require("../dist/lib/ship.js");
   const { accept } = require("../dist/lib/parcels.js");
   const dest = join(root, "original"), shelf = join(root, "copies"), linked = join(root, "linked"), far = join(root, "far"), trees = join(root, "trees");
@@ -45,20 +45,20 @@ test("a move of what is there already deletes the original only when both are th
   // In a folder of this PC: the same goes, another one of the same name and size stays.
   await writeFile(target(0), "abc");
   await writeFile(target(1), "xyz");
-  await ends(moveFiles("card", names.slice(0, 3), "store"), "2개 이동, 1개 실패 (같은 이름의 다른 파일)", false);
+  await ends(moveFiles("card", names.slice(0, 3), "store"), "1개 이동, 1개 이미 있어 원본만 삭제, 1개 실패 (같은 이름의 다른 파일)", false);
   assert.deepEqual(await Promise.all([0, 1, 2].map((i) => there(source(i)))), [false, true, false]);
   assert.deepEqual(await Promise.all([0, 1, 2].map((i) => readFile(target(i), "utf8"))), ["abc", "xyz", "abc"]);
   assert.deepEqual((await require("../dist/lib/store.js").readHistory("card")).filter((e) => e.gone).map((e) => e.message).sort(), [names[0], names[2]]);
 
   // One by itself, and one from another copy store.
   await writeFile(target(3), "abc");
-  await ends(carry("card", { name: names[3], store: "store", from: "first" }, true), "백업 파일 이동 완료");
+  await ends(carry("card", { name: names[3], store: "store", from: "first" }, true), "이미 있어 원본만 삭제");
   assert.equal(await there(source(3)), false);
   await ends(carry("card", { name: names[1], store: "store", from: "first" }, true), "같은 이름의 다른 파일", false);
   assert.ok(await there(source(1)));
   await ends(copyFiles("card", [names[4]], "store"), "1개 복사");
   await ends(copyFiles("card", [names[4]], "other"), "1개 복사");
-  await ends(carry("card", { name: names[4], store: "store", from: "store other Sample" }, true), "백업 파일 이동 완료");
+  await ends(carry("card", { name: names[4], store: "store", from: "store other Sample" }, true), "이미 있어 원본만 삭제");
   assert.deepEqual([await there(target(4, join(root, "other"))), await there(source(4)), await there(target(4))], [false, true, true]);
   // Copying changes nothing at the original.
   await ends(copyFiles("card", [names[4]], "store"), "이미 있음");
@@ -86,7 +86,7 @@ test("a move of what is there already deletes the original only when both are th
   // Whole folders: one file in it that differs keeps all of it.
   await plant(join(shelf, "Tree", folders[0]));
   await plant(join(shelf, "Tree", folders[1]), "TWO");
-  await ends(moveFiles("tree", folders, "store"), "2개 이동, 1개 실패 (같은 이름의 다른 파일)", false, "tree");
+  await ends(moveFiles("tree", folders, "store"), "1개 이동, 1개 이미 있어 원본만 삭제, 1개 실패 (같은 이름의 다른 파일)", false, "tree");
   assert.deepEqual(await Promise.all(folders.map((name) => there(join(trees, name)))), [false, true, false]);
 
   // Stopped while the second one is compared: only the first original is gone.
@@ -107,11 +107,11 @@ test("a move of what is there already deletes the original only when both are th
   await over("4개 복사");
   await writeFile(await at(9), "xyz");
   await shipBatch(wish, items(8, 9, 12), "delete", true, false);
-  await over("2개 이동, 1개 실패 (같은 이름의 다른 파일)");
+  await over("1개 이동, 1개 이미 있어 원본만 삭제, 1개 실패 (같은 이름의 다른 파일)");
   assert.deepEqual(await Promise.all([8, 9, 12].map((i) => there(source(i)))), [false, true, false]);
   assert.deepEqual([await readFile(await at(8), "utf8"), await readFile(await at(9), "utf8")], ["abc", "xyz"]);
   await ship({ ...wish, name: names[10], from: "first" }, "delete", true);
-  await over("백업 파일 이동 완료");
+  await over("이미 있어 원본만 삭제");
   assert.equal(await there(source(10)), false);
   await assert.rejects(ship({ ...wish, name: names[11], from: "first" }, "delete", false), /이미 그 저장소에 있음/);
   assert.ok(await there(source(11)));

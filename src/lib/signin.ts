@@ -1,6 +1,8 @@
+import { moveAccount } from "./cloud-accounts";
+import { finishSetup } from "./validate";
 import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
-import { asJob, depotOf, titled } from "./depot-place";
+import { allStores, asJob, depotOf, titled } from "./depot-place";
 import { addAct, read, shared, update } from "./store";
 import { drivesIn, drivesOf } from "./places";
 import { cloudName } from "./steps";
@@ -76,13 +78,14 @@ export async function finishSignIn(job: Job, code: string): Promise<{ done: bool
   const pass = tokens.refresh_token;
   if (!pass) throw new Error(`${cloudName({ s3: { kind } })}가 계속 쓸 수 있는 연결을 주지 않음. 다시 연결 필요`);
   await update((d) => {
-    const depot = depotOf(d.depots, job.id);
+    const depot = depotOf(allStores(d), job.id);
     const own = drivesOf(depot ? [asJob(depot)] : d.jobs.filter((j) => j.id === job.id)).find((o) => o.s3?.kind === kind && o.s3.accessKey === app)?.s3;
     if (!own) throw new Error("로그인하는 동안 설정이 바뀜. 다시 연결 필요");
     // Others that used the same connection, or have the same app and none yet, use this one too.
     const before = own.secretKey;
     for (const drive of drivesIn(d)) if (drive.s3?.kind === kind && drive.s3.accessKey === app && (!drive.s3.secretKey || drive.s3.expired || drive.s3.secretKey === before)) Object.assign(drive.s3, { secretKey: pass, expired: undefined });
-    addAct(d, depot ? { id: "", name: `공용 백업 저장소 ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === job.id)!, `${cloudName({ s3: { kind } })} 연결 완료`);
+    finishSetup(d);
+    addAct(d, depot && "owner" in depot ? d.jobs.find((j) => j.id === depot.owner) ?? null : depot ? { id: "", name: `공용 백업 저장소 ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === job.id)!, `${cloudName({ s3: { kind } })} 연결 완료`);
   });
   remember(pass, tokens);
   return { done: true };
@@ -114,6 +117,7 @@ async function renew(s3: S3, pass: string): Promise<string> {
     // Microsoft gives a new one every time, and an old one ends after 90 days. This backup goes on with the one it has.
     if (tokens.refresh_token && tokens.refresh_token !== pass) {
       remember(tokens.refresh_token, tokens);
+      moveAccount(pass, tokens.refresh_token);
       await change(pass, { secretKey: tokens.refresh_token });
     }
     return tokens.access_token;

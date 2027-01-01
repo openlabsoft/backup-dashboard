@@ -12,15 +12,18 @@
 - **Disk management:** size of the backups on each disk and cloud account, removal of chosen old backups
 - **Statistics:** charts of the backups made, success and failure, size, duration
 - **Copy stores:** folders for an extra copy of chosen backup files
+- **Automatic archive:** one good backup of every week, month or year copied to permanent storage, all kept or only the latest
 - **Server data backup:** official backup method of each server and database, automatic stop and restart of the server where needed
 - **Verification:** ZIP files and dumps are read to the end after they were made, uploads are compared with the original
 - **Several storage locations:** one backup to folders and clouds at the same time
 - **Backup files:** number to keep, automatic removal of old backups, download in the browser
+- **Backup file explorer:** backup files of several PCs and clouds on one page, move, copy and download, drag and drop, search, undo
 - **Restore guide:** steps and commands for each kind of backup
 - **Git and SVN folders:** support for automatic updates to the latest version before backup
 - **Setup:** automatic server detection, settings test, test run without saving, picture guides for cloud keys
 - **Members:** sign-in with four permission levels
 - **Notifications:** e-mail and messenger alerts for backup success and failure, a failed restore test, low storage space, a disconnected PC, and a cloud connection that ends or was cut
+- **Weekly summary:** successes, failures, cards that failed and free space of the past week in one message, by e-mail or messenger
 - **Developer mode:** virtual PCs, backup cards, disks and restore tests for trying out the dashboard, with simulated success, failure and problems, without touching real files, for administrators only
 
 ## Required software (installed automatically at the first start when missing)

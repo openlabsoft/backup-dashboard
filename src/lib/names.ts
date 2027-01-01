@@ -3,6 +3,7 @@ import type { JobType } from "./types";
 
 export const TYPE_NAME: Record<JobType, string> = { folder: "일반 폴더", gitea: "Gitea", perforce: "퍼포스", forgejo: "Forgejo", gitlab: "GitLab", svn: "SVN", ...HELD };
 
+export const no2 = (n: number) => String(n).padStart(2, "0"); // of a date or a time
 const same = (s: string) => s.normalize("NFC").toLowerCase();
 
 // The wanted one, or else with the first number that is free: perforce, perforce-02, perforce-03.

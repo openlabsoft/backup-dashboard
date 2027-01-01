@@ -31,8 +31,14 @@ export function to(url: string, body?: unknown): string {
   const pc = (job && (owner.get(job) ?? fresh.get(job))) || (!job && url.startsWith("/api/check") ? there.pc : "");
   return pc ? at(pc, url) : url;
 }
-export const at = (pc: string | undefined, url: string) => (pc ? `/api/pc/${pc}${url}` : url);
+// The PC that this browser runs on, of which the explorer shows the folders that were chosen in it, see explorer/own.ts. Nothing of them is ever asked of a program.
+export const OWN = "own:", ONLY_LOOK = "브라우저 PC의 폴더는 보기만 가능";
+export function at(pc: string | undefined, url: string) {
+  if (pc === OWN) throw new Error(ONLY_LOOK);
+  return pc ? `/api/pc/${pc}${url}` : url;
+}
 
+export const callPc = (id: string, name: string) => { called.set(id, name); };
 export const pcNameOf = (pc = "") => called.get(pc) || "이 PC";
 // The name of the PC whose settings are open: its folders are the ones to choose from.
 export const pcThere = () => called.get(there.pc) || "PC";

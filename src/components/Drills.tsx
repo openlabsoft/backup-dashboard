@@ -2,6 +2,7 @@ import { restoreText } from "@/lib/words";
 import Tip, { TipButton } from "./Tip";
 import { buttonState } from "./explain";
 import { useRef, useState } from "react";
+import { still } from "./slide";
 import { language, tr } from "@/i18n";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
@@ -67,22 +68,45 @@ export function Mark({ job }: { job: JobView }) {
 }
 
 // The line of the schedule under what is done, there as long as a backup has its restore drill switched on: which ones do, and how the last drill went.
-export default function Drills({ jobs, pcOf }: { jobs: JobView[]; pcOf?: (job: JobView) => string }) {
+export default function Drills({ jobs, tested: all, pcOf }: { jobs: JobView[]; tested: JobView[]; pcOf?: (job: JobView) => string }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [most, setMost] = useState(SOME);
-  const all = jobs.filter((job) => job.drill);
-  const told = all.find((job) => job.id === picked);
-  if (!all.length) return null;
+  const [previous, setPrevious] = useState({ jobs, all });
+  const same = previous.jobs === jobs && previous.all === all;
+  const [leaving, setLeaving] = useState<{ job: JobView; index: number }[]>([]);
+  const [reserved, reserve] = useState<string>();
+  if (!same) {
+    setPrevious({ jobs, all });
+    // Only a switched-off test leaves the row, not a card hidden by a filter.
+    const off = new Set(jobs.filter((job) => !job.drill).map((job) => job.id));
+    const removed = previous.all.slice(0, most).flatMap((job, index) => off.has(job.id) ? [{ job, index }] : []);
+    if (removed.length || leaving.length) setLeaving(still() ? [] : [...leaving.filter(({ job }) => off.has(job.id)), ...removed]);
+    if (all.length || (reserved && !off.has(reserved))) reserve(undefined);
+    else if (removed.length) reserve(removed[0].job.id);
+  }
+  const shown = all.slice(0, most);
+  for (const { job, index } of leaving) shown.splice(index, 0, job);
+  const told = shown.find((job) => job.id === picked);
+  if (same && picked && !told) pick(null);
+  const group = useRef<HTMLDivElement>(null);
+
+  if (!shown.length) return reserved ? <div className={`${styles.going} ${styles.drills}`} style={{ visibility: "hidden" }} /> : null;
   return (
     <div className={`${styles.going} ${styles.drills}`} ref={frame} data-drills>
       <span>복원 테스트</span>
       <b className={styles.on}>켜짐</b>
-      <div className={styles.strip}>
-        <div className={styles.group}>
-          {all.slice(0, most).map((job) => {
+      <div className={styles.strip} onScroll={({ currentTarget }) => {
+        // Keep the right edge in reach when the last visible test goes away.
+        const line = group.current, left = currentTarget.scrollLeft;
+        if (line) line.style.minWidth = left ? `calc(100% + ${left - parseFloat(getComputedStyle(line).marginInlineStart)}px)` : "";
+      }}>
+        <div className={styles.group} ref={group}>
+          {shown.map((job) => {
             const name = [tr(job.drilling ? "복원 테스트 중" : job.drilled ? WORD[job.drilled.result] : "복원 테스트"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
-            return <TipButton key={job.id} type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} head={name} at={job.drilling ? job.drilling.at : job.drilled?.at} tone={job.drilling ? undefined : job.drilled?.result} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></TipButton>;
+            return <TipButton key={job.id} data-leaving={leaving.some((item) => item.job.id === job.id) || undefined}
+              onAnimationEnd={(e) => { if (e.target === e.currentTarget && e.currentTarget.dataset.leaving) setLeaving((items) => items.filter((item) => item.job.id !== job.id)); }}
+              type="button" data-kind={job.type} data-bad={(!job.drilling && job.drilled?.result === "failed") || undefined} head={name} at={job.drilling ? job.drilling.at : job.drilled?.at} tone={job.drilling ? undefined : job.drilled?.result} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{job.drilling ? `${Math.floor(job.drilling.share * 100)}%` : job.drilled ? { ok: "✓", failed: "!", skipped: "–" }[job.drilled.result] : ""}</em><Fresh job={job} /></TipButton>;
           })}
           {all.length > most && <More key={most} onMore={() => setMost(most + SOME)} />}
         </div>

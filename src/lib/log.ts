@@ -18,7 +18,7 @@ export function learn(data: unknown, hidden = false) {
   if (typeof data === "string") {
     if (hidden && data.length > 3) for (const one of [data, encodeURIComponent(data), JSON.stringify(data).slice(1, -1)]) secrets.add(one);
   } else if (Array.isArray(data)) for (const one of data) learn(one, hidden);
-  else if (data && typeof data === "object") for (const [name, one] of Object.entries(data)) learn(one, SECRET.test(name) && typeof one === "string");
+  else if (data && typeof data === "object") for (const [name, one] of Object.entries(data)) learn(one, SECRET.test(name) && (typeof one === "string" || Array.isArray(one)));
 }
 
 export function mask(text: string) {
@@ -68,8 +68,13 @@ export const log = (...what: unknown[]) => put("info", say(what));
 export const warn = (...what: unknown[]) => put("warn", say(what));
 export const fail = (...what: unknown[]) => put("error", say(what));
 
+let closing: Promise<void> | undefined;
+let closeFiles: () => Promise<void>;
+export const finishFiles = () => closing ??= closeFiles().catch((e) => fail("closing files", e));
+
 // From here on what goes to the window goes into the file too, and the end of the program leaves a line, whatever ends it.
-export function keepLog() {
+export function keepLog(close: () => Promise<void>) {
+  closeFiles = close;
   for (const [name, level] of [["log", "info"], ["warn", "warn"], ["error", "error"]] as const) {
     const before = console[name].bind(console);
     console[name] = (...what: unknown[]) => { before(...what); put(level, say(what)); };
@@ -87,6 +92,6 @@ export function keepLog() {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, () => {
     warn(`ended from outside (${signal}${signal === "SIGHUP" ? ", window closed" : ""})`);
     try { rmSync(ALIVE, { force: true }); } catch { /* as above */ }
-    process.kill(process.pid, signal);
+    void finishFiles().then(() => process.kill(process.pid, signal));
   });
 }

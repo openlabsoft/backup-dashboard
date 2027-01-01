@@ -1,6 +1,8 @@
+import { PAGE } from "./pages";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { markOf, readLines } from "./lines";
 import { addAct, dataDir, read, update } from "./store";
 import { finishedAt } from "./test-selection";
 import type { DrillRecord } from "./types";
@@ -9,15 +11,16 @@ import type { DrillRecord } from "./types";
 const home = path.join(dataDir, "history");
 const file = path.join(home, "drills.jsonl");
 const mark = path.join(home, "drill-now.json"); // the one that is under way: still there after the program was cut off
-const PAGE = 2000; // as many go in one answer; the page asks again for older ones
 
-const missing = (e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return ""; throw new Error(`테스트 기록을 읽을 수 없음. (${e.code})`); };
+const missing = (e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return []; throw new Error(`테스트 기록을 읽을 수 없음. (${e.code})`); };
 const lines = (text: string) => text.split("\n").flatMap((line) => { try { const r = JSON.parse(line) as DrillRecord; return [r.message === "훈련 중단 누름" ? { ...r, message: "직접 중단" } : r]; } catch { return []; } }); // caught: empty, or cut short by a power loss. The message: what it was called up to version 455
 
 export const ALREADY_TESTED = "이미 테스트한 파일";
 
+export const drillsMark = () => markOf(file);
+
 // Newest first.
-export const readDrills = async () => lines(await fs.readFile(file, "utf8").catch(missing)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+export const readDrills = async () => (await readLines(file, lines).catch(missing)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 // The log tab, file checks and cleanup still need the original entries.
 async function history(removed: string[] = []) {
   const gone = new Set(removed);
@@ -26,9 +29,17 @@ async function history(removed: string[] = []) {
   return { records, revision };
 }
 
-export async function drillPage(from: number, tests = false) {
+export const testHistory = async () => history((await read()).removedTests);
+
+export async function drillPage(from: number, tests = false, after?: string) {
   const { records, revision } = tests ? await history((await read()).removedTests) : { records: await readDrills(), revision: undefined };
-  return { records: records.slice(from, from + PAGE), more: records.length > from + PAGE, revision };
+  return { ...drillRows(records, from, after), revision };
+}
+
+export function drillRows(records: DrillRecord[], from: number, after?: string) {
+  const start = after ? records.findIndex((r) => r.id === after) + 1 : from;
+  const rows = records.slice(start, start + PAGE), more = records.length > start + PAGE;
+  return { records: rows, more, ...(more && { next: rows.at(-1)!.id }), ...(after && !start && { again: true }) };
 }
 
 export function clearTests(body: Record<string, unknown>, record = true) {

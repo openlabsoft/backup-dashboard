@@ -1,7 +1,7 @@
 // What the ways of telling have in common: their names, how a message is posted, and which failures are worth another try.
-export const WAYS = ["mail", "kakao", "slack", "discord", "telegram", "teams", "webhook"] as const;
+export const WAYS = ["mail", "kakao", "slack", "discord", "telegram", "teams", "webhook", "phone"] as const;
 export type Way = (typeof WAYS)[number];
-export const NAME: Record<Way, string> = { kakao: "카카오톡", mail: "메일", slack: "슬랙", discord: "디스코드", telegram: "텔레그램", teams: "팀즈", webhook: "웹훅" };
+export const NAME: Record<Way, string> = { kakao: "카카오톡", mail: "메일", slack: "슬랙", discord: "디스코드", telegram: "텔레그램", teams: "팀즈", webhook: "웹훅", phone: "백업 대시보드 앱" };
 
 export class Final extends Error {} // trying again does not help
 

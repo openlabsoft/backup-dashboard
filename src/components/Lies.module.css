@@ -8,7 +8,9 @@
 .kind span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .at { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 1px; line-height: 1.28; }
 .free { grid-column: 3; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.at i { min-width: 0; font-size: 0.78rem; overflow: hidden; color: var(--accent-strong); font-style: normal; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.at i { min-width: 0; font-size: inherit; overflow: hidden; color: var(--accent-strong); font-style: normal; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.from { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 0.78rem; }
+.from:empty { display: none; }
 .note { justify-self: end; }
 @container location (width < 338px) {
   .where { grid-template-columns: 110px minmax(0, 1fr); gap: 2px 8px; }

@@ -5,6 +5,7 @@ import { always, commit, count as told, each, sleep } from "./cancel";
 import { readable, type How, type Saved } from "./drive-folder";
 import { hash } from "./gitea";
 import { backups, Changed, copy, COPY_MOST, drop, list, markOf, note, place, putText, remove, removeOldInBucket, rootOf, sumOf, unlike, upload, type Backup } from "./bucket";
+import { spared } from "./odd";
 import type { Job, StepId } from "./types";
 import { walk } from "./zip";
 
@@ -22,9 +23,9 @@ export async function saveFolderToBucket(job: Job, from: string, name: string, p
   }
 }
 
-async function save(job: Job, from: string, name: string, phase: (step: StepId) => Promise<void>, { skip = [], live = false, alive = () => false }: How, mine: { b?: Backup }): Promise<Saved> {
-  const s3 = job.drive!.s3!;
-  const sync = job.method === "sync"; // always the same folder
+async function save(given: Job, from: string, name: string, phase: (step: StepId) => Promise<void>, { skip = [], live = false, alive = () => false }: How, mine: { b?: Backup }): Promise<Saved> {
+  const s3 = given.drive!.s3!;
+  const sync = given.method === "sync"; // always the same folder
   await phase("drive");
   const sizes = new Map<string, number>(); // empty folders end with /: only those need something of their own there
   const parents = new Set<string>();
@@ -38,6 +39,7 @@ async function save(job: Job, from: string, name: string, phase: (step: StepId) 
     }
   }
   const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  const job = await spared(given, total);
 
   const all = (await backups(job)).filter((b) => b.sync === sync);
   const into = all.findLast((b) => b.folder && (sync || !b.done));

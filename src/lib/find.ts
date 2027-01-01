@@ -1,8 +1,10 @@
+import { PAGE } from "./pages";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { exec } from "./exec";
+import { folderName } from "./folder-name";
 import { exe, system, windows } from "./platform";
 import { findRepos } from "./svn";
 import { said } from "./call";
@@ -10,6 +12,7 @@ import { type Held, isHeld } from "./held";
 import { wrong } from "./remote";
 import type { Found, Job, JobType } from "./types";
 import { heldFields } from "./validate";
+import { TAKEN } from "./free-name";
 
 // Looks for the servers that are installed on this PC, so that their settings need not be typed. Only looks; whatever is not sure is left out.
 type Service = { name: string; line: string; dir?: string; env: Record<string, string> };
@@ -268,25 +271,31 @@ export async function holds(at: string, wanted: string[]): Promise<string[]> {
 // What is in a folder, to go through the disk step by step. Without a folder: the disks, or where people keep theirs.
 // Makes a new folder in one that is open there. Never touches what is there already.
 export async function makeFolder(at: string, wanted: unknown): Promise<string> {
-  const name = typeof wanted === "string" ? wanted.trim().normalize("NFC") : "";
-  if (!name) throw new Error("폴더 이름 필요");
-  if (/[\\/:*?"<>|\0-\x1f]/.test(name) || /^\.+$|\.$/.test(name) || Buffer.byteLength(name) > 240 || (windows && /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))) throw new Error("폴더 이름으로 쓸 수 없음. \\ / : * ? \" < > | 사용 불가");
+  const name = folderName(wanted);
   const made = path.join(at, name);
   await fs.mkdir(made).catch((e: NodeJS.ErrnoException) => {
-    throw new Error(e.code === "EEXIST" ? "같은 이름이 이미 있음" : e.code === "ENOENT" ? "폴더가 없음" : ["EACCES", "EPERM", "EROFS"].includes(e.code ?? "") ? "여기에는 폴더를 만들 권한이 없음" : `폴더를 만들지 못함. (${e.code})`);
+    throw new Error(e.code === "EEXIST" ? TAKEN : e.code === "ENOENT" ? "폴더가 없음" : ["EACCES", "EPERM", "EROFS"].includes(e.code ?? "") ? "여기에는 폴더를 만들 권한이 없음" : `폴더를 만들지 못함. (${e.code})`);
   });
   return made;
 }
 
-export async function browse(at: string, files: boolean): Promise<{ at: string; up: string | null; items: { name: string; path: string; folder: boolean }[] }> {
+export async function browse(at: string, files: boolean, after = "", word = "") {
+  const term = word.trim().normalize("NFC").toLowerCase();
+  const matches = (name: string) => !term || name.normalize("NFC").toLowerCase().includes(term);
   if (!at) {
     const places = windows ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((d) => `${d}:\\`) : ["/", os.homedir(), "/Volumes", "/mnt", "/media", "/srv", "/opt"];
     const known = await Promise.all(places.map((p) => Promise.race([fs.readdir(p).then((all) => !!all.length, () => false), new Promise<boolean>((done) => setTimeout(done, 3000, false))])));
-    return { at: "", up: null, items: places.filter((_, i) => known[i]).map((p) => ({ name: p, path: p, folder: true })) };
+    return { at: "", up: null, next: undefined, items: places.filter((p, i) => known[i] && matches(p)).map((p) => ({ name: p, path: p, folder: true })) };
   }
   const all = await fs.readdir(at, { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === "ENOENT" ? "폴더가 없음" : `폴더를 읽을 수 없음. (${e.code})`); });
   const items = await Promise.all(all.map(async (e) => ({ name: e.name, path: path.join(at, e.name), folder: e.isDirectory() || (e.isSymbolicLink() && await fs.stat(path.join(at, e.name)).then((s) => s.isDirectory(), () => false)) })));
   const HIDDEN = /^(\$|System Volume Information$|\.Trash|lost\+found$)/i;
   const above = path.dirname(at);
-  return { at, up: above === at ? "" : above, items: items.filter((i) => (i.folder || files) && !HIDDEN.test(i.name)).sort((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name, undefined, { numeric: true })).slice(0, 3000) };
+  const byName = new Intl.Collator(undefined, { numeric: true });
+  type Key = { name: string; folder: boolean };
+  const compare = (a: Key, b: Key) => Number(b.folder) - Number(a.folder) || byName.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  const last = { name: after.slice(1), folder: after.startsWith("d") };
+  const sorted = items.filter((i) => (i.folder || files) && !HIDDEN.test(i.name) && matches(i.name) && (!after || compare(i, last) > 0)).sort(compare);
+  const end = sorted[PAGE - 1];
+  return { at, up: above === at ? "" : above, items: sorted.slice(0, PAGE), ...(sorted.length > PAGE && { next: (end.folder ? "d" : "f") + end.name }) };
 }

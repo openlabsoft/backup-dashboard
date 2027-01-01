@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { always, commit, count as told, each, sleep } from "./cancel";
+import { always, commit, count as told, each, sleep, wentAway } from "./cancel";
 import { ask, backups, FILES, FOLDER, json, list, patiently, remove, removeOld, sumOf, TAG, tree, TREE, upload, type Item } from "./drive";
 import { hash } from "./gitea";
+import { spared } from "./odd";
 import type { Job, StepId } from "./types";
 import { driveFolderId } from "./validate";
 import { walk } from "./zip";
@@ -12,15 +13,30 @@ const BUSY = "(올리는 중) "; // before the name of a folder that is not comp
 
 type Phase = (step: StepId) => Promise<void>;
 
-const make = (job: Job, body: object) =>
+export const make = (job: Job, body: object) =>
   patiently(async () => json<{ id: string }>(await ask(job, `${FILES}?supportsAllDrives=true&fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mimeType: FOLDER, ...body }) })));
 
-const change = (job: Job, id: string, body: object) =>
-  patiently(() => ask(job, `${FILES}/${id}?supportsAllDrives=true&fields=id`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+export const change = (job: Job, id: string, body: object, parents = "") =>
+  patiently(() => ask(job, `${FILES}/${id}?supportsAllDrives=true&fields=id${parents}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
 
 // The folder of one backup in a folder that several share. One that was made for it before is used again.
-const ROOM = "backupDashboardRoom"; // marks it with the id of the backup
+export const ROOM = "backupDashboardRoom"; // marks it with the id of the backup
+export async function driveParent(job: Job, parent: string, sub: string, create: boolean) {
+  for (const part of sub.split("/").slice(0, -1)) {
+    const children = await list<{ id: string; name: string; mimeType: string; appProperties?: Record<string, string> }>(job, "'" + parent + "' in parents and trashed = false", "id,name,mimeType,appProperties");
+    const matches = children.filter((c) => c.name.normalize("NFC").toUpperCase() === part.toUpperCase());
+    if (matches.length) {
+      if (matches.length > 1 || matches[0].mimeType !== FOLDER || matches[0].appProperties?.[ROOM]) throw new Error("이미 사용 중인 폴더");
+      parent = matches[0].id;
+    } else if (create) parent = (await make(job, { name: part, parents: [parent] })).id;
+    else return "";
+  }
+  return parent;
+}
+
 export async function roomIn(job: Job, parent: string, owner: string, name: string): Promise<string> {
+  parent = await driveParent(job, parent, name, true);
+  name = name.split("/").at(-1)!;
   const [found] = await list<{ id: string }>(job, `appProperties has { key='${ROOM}' and value='${owner}' } and '${parent}' in parents and trashed = false`, "id");
   const { id } = found ?? await make(job, { name, parents: [parent], appProperties: { [ROOM]: owner } });
   return `https://drive.google.com/drive/folders/${id}`;
@@ -52,9 +68,9 @@ export async function saveFolderToDrive(job: Job, from: string, name: string, ph
 }
 
 // `mine`: the folder that goes when it fails. Not one that is kept equal, and not when it was the only finished backup there.
-async function save(job: Job, from: string, name: string, phase: Phase, { skip = [], live = false, alive = () => false }: How, mine: { root?: string }): Promise<Saved> {
-  const parent = driveFolderId(job.drive!.folder);
-  const sync = job.method === "sync"; // always the same folder
+async function save(given: Job, from: string, name: string, phase: Phase, { skip = [], live = false, alive = () => false }: How, mine: { root?: string }): Promise<Saved> {
+  const parent = driveFolderId(given.drive!.folder);
+  const sync = given.method === "sync"; // always the same folder
   await phase("drive");
   const sizes = new Map<string, number>(); // folders end with /
   for await (const e of walk(from, skip)) {
@@ -65,16 +81,19 @@ async function save(job: Job, from: string, name: string, phase: Phase, { skip =
     }
   }
   const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  const job = await spared(given, total);
 
   const all = (await backups(job, parent)).filter((b) => b.sync === sync).sort((a, b) => (a.at < b.at ? -1 : 1));
   const good = all.filter((b) => b.whole);
   let into = all.findLast((b) => b.folder && (sync || !b.done));
   for (const b of all) if (!b.done && b !== into) for (const f of b.files) await remove(job, f.id);
   if (!sync && !into && good.length >= job.keep && good[0].folder) into = good[0];
+  const older = into?.done && !sync ? into.files[0].name : undefined; // an older backup that becomes the new one
   const set = into?.set ?? randomUUID();
   let root = into?.files[0].id;
   if (root) await change(job, root, { name: BUSY + name, appProperties: { done: null } });
   else root = (await make(job, { name: BUSY + name, parents: [parent], appProperties: { [TAG]: job.id, set, folder: "1", ...(sync && { sync: "1" }) } })).id;
+  if (older) wentAway(older);
 
   if (!sync && (!into?.files[0].appProperties!.at || good.some((b) => b !== into))) mine.root = root;
 

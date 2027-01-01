@@ -1,0 +1,45 @@
+/* The properties, a new folder, and a folder as a store. */
+.about { display: grid; gap: 15px; }
+.head { display: flex; align-items: center; gap: 14px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+.head svg { flex: none; }
+.head > span:last-child { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.head b { font-size: 1.15rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.head small { color: var(--soft); font-size: 0.84rem; line-height: 1.4; overflow-wrap: anywhere; }
+.eggs { display: flex; flex: none; gap: 2px; }
+.eggs svg { width: 38px; height: 48px; }
+.about dl { display: grid; gap: 9px; margin: 0; font-size: 0.92rem; }
+.about dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.about dt { flex: none; color: var(--soft); }
+.about dd { min-width: 0; margin: 0; font-weight: 700; text-align: end; overflow-wrap: anywhere; }
+.about dd.pc { display: flex; align-items: center; gap: 7px; }
+.about h3, .about legend { margin: 0; padding: 0; color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; }
+.about fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.about legend { margin-bottom: 8px; }
+.reason { margin: 0; padding: 9px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--well); color: var(--soft); font-weight: 600; }
+.wrong { margin: 0; color: var(--failed); font-weight: 600; }
+.wait { margin: 0; color: var(--soft); }
+.room { padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.room p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 9px 0 0; color: var(--soft); font-size: 0.86rem; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin: -7px 0 0; padding: 0; list-style: none; }
+.chips > li { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 11px 4px 5px; border: 1px solid var(--line); border-radius: 9px; font-weight: 600; }
+.chips i, .cards i { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
+.chips svg, .cards i svg { width: 15px; height: 15px; }
+.kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 9px; }
+.kinds.kinds label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 11px; cursor: pointer; }
+.kinds.kinds label:has(:checked) { border-color: var(--accent); background: var(--tint); }
+.about.about input:is([type="radio"], [type="checkbox"]) { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--accent); }
+.scope { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); }
+.scope.scope > button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 34px; border-radius: 8px; background: none; color: var(--soft); }
+.scope.scope > button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.cards { max-height: 246px; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 11px; list-style: none; }
+.cards > li + li { border-top: 1px solid var(--line); }
+.cards.cards label { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 14px; cursor: pointer; }
+.cards.cards label:has(:checked) { background: color-mix(in srgb, var(--accent) 10%, var(--solid)); }
+.cards b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards small { flex: none; color: var(--soft); font-weight: 500; }
+.into { display: flex; align-items: center; gap: 9px; margin: 0; }
+.into small { color: var(--soft); }
+.end { display: flex; justify-content: flex-end; gap: 8px; }
+.end.end > button { min-width: 74px; min-height: 38px; padding: 0 17px; border: 1.5px solid var(--accent); background: var(--solid); font-weight: 700; }
+.end.end > button[data-go] { background: var(--accent); color: var(--on-accent); }
+.end.end > button[data-go]:hover { background: var(--accent-strong); }

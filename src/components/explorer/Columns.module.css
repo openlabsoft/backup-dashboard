@@ -1,0 +1,6 @@
+/* Between two column titles, in the middle of the gap. What takes the pointer is wider than the line. */
+.edge.edge { position: absolute; z-index: 1; inset-block: 0; inset-inline-end: -11px; width: 13px; cursor: col-resize; touch-action: none; }
+.edge::before { content: ""; position: absolute; inset-block: 9px; inset-inline-start: 6px; width: 1px; border-radius: 3px; background: color-mix(in srgb, var(--soft) 55%, var(--solid)); transition: background-color 0.12s, inset 0.12s; }
+.edge:is(:hover, :focus-visible, :active)::before { inset-block: 0; inset-inline-start: 5px; width: 3px; background: var(--accent); }
+.edge.edge:focus-visible { outline: 0; }
+@media (prefers-reduced-motion: reduce) { .edge::before { transition: none; } }

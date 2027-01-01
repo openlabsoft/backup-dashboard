@@ -54,8 +54,8 @@ export function pathOf({ storage, dest, address, bucket, prefix }: Filled, way?:
 }
 
 // Of a store that all backups can use: with the folder this backup will get in it.
-export function inDepot(depot: DepotView, job: Job): Filled {
-  const all = filledOf(depot), sub = folderFor(job);
+export function inDepot(depot: DepotView, job: Job, sub = folderFor(job)): Filled {
+  const all = filledOf(depot);
   return { ...all, dest: all.dest && join(all.dest, sub, (job as JobView).pc), prefix: [all.prefix, sub].filter(Boolean).join("/") };
 }
-export const wayIn = (depot: DepotView, job: Job): Way | undefined => { const way = depot.drive?.way; return way && { ...way, names: [...way.names, job.depot?.id === depot.id ? job.depot.sub : folderFor(job)] }; };
+export const wayIn = (depot: DepotView, job: Job, sub = job.depot?.id === depot.id ? job.depot.sub : folderFor(job)): Way | undefined => { const way = depot.drive?.way; return way && { ...way, names: [...way.names, ...sub.split("/")] }; };

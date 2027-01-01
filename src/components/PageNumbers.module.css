@@ -1,0 +1,4 @@
+/* Numbers that stand on the page by themselves: a box like the one where the PCs are chosen, as wide as the list. */
+.box { padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+.box.box > div { padding-block: 0; }
+@media (max-width: 760px) { .box { padding-inline: 6px; } }

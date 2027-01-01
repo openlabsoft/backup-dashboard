@@ -1,54 +1,59 @@
-import { actor, as } from "./actor";
-import { log, warn } from "./log";
-import { limitsNow } from "./limits";
-import { kindsOf, partsOf } from "./file-kind";
-import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
+import { actor, as } from "./actor";
+import { archiveAfter, archiveAt, archiveDue } from "./archive";
 import { Cancelled, check, enter, isCancel, newRun, type Run, watch, within } from "./cancel";
+import { settle } from "./changed";
+import { alarm, onSlept } from "./clock";
+import { cutsAt, tellCuts } from "./cuts";
+import { fullAt, tellFullSoon } from "./disk-full";
+import { drillAgain, drillsAt, resetAutoDrillsOnce, scheduleDrills, stopDrill, tidyDrills } from "./drill";
+import { kindsOf, partsOf } from "./file-kind";
 import { type Done, type Mark, type Phase, ranOut, startContainers } from "./fill";
-import { starts } from "./filename";
+import { FIXED } from "./fixed";
 import { byItself, checkInside, checkSettings, startService } from "./gitea";
-import { readDest } from "./marker";
-import { tellCuts } from "./cuts";
-import { tell, tellRoom } from "./notify";
-import { keepKakao } from "./notify-kakao";
-import { checkPerforce } from "./perforce";
-import { lookAgain, roomsOf, shortOnes, together } from "./room";
-import { rehearse } from "./rehearse";
+import { isHeld } from "./held";
+import { list } from "./job-list";
 import { fetchLatest } from "./latest";
+import { limitsNow } from "./limits";
+import { log, warn } from "./log";
+import { learnUsual } from "./odd";
+import { readDest } from "./marker";
+import { tell, tellOdd, tellRoom } from "./notify";
+import { kakaoAt, keepKakao } from "./notify-kakao";
+import { checkPerforce } from "./perforce";
+import { isMany } from "./places";
+import { forgetOldest } from "./records-read";
+import { rehearse } from "./rehearse";
 import { REMOTE, startRemote } from "./remote";
-import { nextDrill, nextTime, quietUntil, settled, wokeUp } from "./schedule";
-import { judge, probe, QUEUED } from "./status";
-import { alsoOf, placeName, stepEntry, steps, stepText } from "./steps";
-import { addAct, addLog, emptyTrash, read, shared, tempOf, tidyActs, update } from "./store";
-import { isMany, placesOf, spread } from "./places";
+import { lookAgain, shortOnes } from "./room";
+import { nextTime, settled, wokeUp } from "./schedule";
+import { QUEUED } from "./status";
+import { alsoOf, fileOf, placeName, stepEntry, steps, stepText } from "./steps";
+import { addAct, addLog, type Data, emptyTrash, read, saved, shared, tempOf, tidyActs, tidyAt, trashFull, update } from "./store";
+import { testHeld } from "./test-held";
+import { tidyFailed } from "./tidy-failed";
 import { runDrive } from "./to-cloud";
 import { runDisk } from "./to-disk";
 import { runMany } from "./to-many";
-import { copyView } from "./copies";
-import { drillAgain, drillHome, drillView, resetAutoDrillsOnce, scheduleDrills, stopDrill, tidyDrills } from "./drill";
-import { isHeld } from "./held";
-import { testHeld } from "./test-held";
+import { outNow } from "./went";
+import type { Act, Job, LogEntry, RunState, StepId, Trial, Out } from "./types";
 import { isRemote } from "./validate";
-import { shown } from "./depots";
-import { titled } from "./depot-place";
-import { tidyFailed } from "./tidy-failed";
-import { settle } from "./changed";
-import { learnWays, wayOf } from "./ways";
-import type { Act, Drive, During, In, Job, JobView, LogEntry, RoomView, RunState, StepId, Trial } from "./types";
+import { learnWays } from "./ways";
 
 // Runs the backups, one at a time and when they are due, and tells how they stand.
+export const RETURNED = "되살린 카드 확인 필요"; // it could delete older backups of the PC it came from
 const TICK = Number(process.env.BACKUP_TICK_MS) || FIXED.tick;
 
 async function checkSource(job: Job) {
   const items = await fs.readdir(job.source).catch((e: NodeJS.ErrnoException) => {
     throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${e.code})`);
   });
-  if (!items.length) throw new Error("원본 폴더가 비어 있어서 멈춤");
+  // Nothing to back up is no fault of a folder. But one that is kept equal would lose all that was saved.
+  if (!items.length && (job.type !== "folder" || job.method === "sync")) throw new Error("원본 폴더가 비어 있어서 멈춤");
   for (const also of alsoOf(job)) await fs.readdir(also).catch((e: NodeJS.ErrnoException) => { throw new Error(`추가한 폴더를 열 수 없음: ${also} (${e.code})`); });
 }
 
-async function run(saved: Job, phase: Phase, auto: boolean): Promise<Done> {
+export async function run(saved: Job, phase: Phase, auto: boolean): Promise<Done> {
   const job = { ...saved, tempDir: tempOf(saved) };
   await phase("look");
   if (isHeld(job.type)) await testHeld(job);
@@ -66,6 +71,10 @@ async function run(saved: Job, phase: Phase, auto: boolean): Promise<Done> {
   }
   const state = (await read()).state[job.id];
   const done = await (isMany(job) ? runMany(job, phase, mark, state, auto, (change) => setState(job.id, change)) : job.drive ? runDrive(job, phase, mark, state && { same: state.same, count: state.count }) : runDisk(job, phase, mark));
+  if (!isMany(job) && job.placeId) {
+    const name = fileOf(done.message);
+    if (name) done.names = { [job.placeId]: name };
+  }
   return note ? { ...done, message: `${done.message}. ${note}` } : done;
 }
 
@@ -86,7 +95,7 @@ async function report(id: string, entry: LogEntry) {
 }
 
 // Not tried again after the retry time: the next one is at the next set time.
-const setCancelled = (id: string, began: number, step?: StepId) =>
+const setCancelled = (id: string, began: number, step?: StepId, out?: Out) =>
   update((d) => {
     const job = d.jobs.find((j) => j.id === id);
     if (!job) return;
@@ -94,7 +103,7 @@ const setCancelled = (id: string, began: number, step?: StepId) =>
     const { message } = new Cancelled();
     d.state[id] = { ...d.state[id], status: "cancelled", phase: undefined, step, message, noSpace: false, finishedAt: now };
     job.scheduledFrom = now;
-    addLog(d, id, { ok: false, cancelled: true, at: new Date(began).toISOString(), message, durationMs: Date.now() - began });
+    addLog(d, id, { ok: false, cancelled: true, at: new Date(began).toISOString(), message, durationMs: Date.now() - began, ...(out && { out }) });
     settle(d, id);
   });
 
@@ -123,8 +132,6 @@ export async function cancel(id: string) {
   }
 }
 
-let ticked = Date.now();
-
 // One after the other. While an update waits or is under way none begins: it steps aside, so that what is behind it can end, and gets its turn again after that.
 function inTurn(current: Run, work: () => Promise<void>) {
   const turn = async () => {
@@ -139,9 +146,11 @@ function inTurn(current: Run, work: () => Promise<void>) {
 }
 
 // `auto`: its time had come, nobody asked for it.
-export async function start(id: string, auto = false): Promise<boolean> {
+export async function start(id: string, auto = false, started?: (at: string) => void): Promise<boolean> {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (shared.active.has(id)) return false;
+  if ((await read()).jobs.some((j) => j.id === id && j.returned)) throw new Error(RETURNED);
+  if (shared.active.has(id)) return false; // meanwhile
   shared.active.add(id);
   const current = newRun();
   current.auto = auto;
@@ -154,12 +163,14 @@ export async function start(id: string, auto = false): Promise<boolean> {
     shared.runs.delete(id);
     throw e;
   }
+  started?.(startedAt);
   inTurn(current, async () => {
     current.begun = true;
     const began = Date.now(), unwatch = watch(current, limitsNow().hours);
     await stopDrill(id); // it reads the files of this very backup
     let ended: LogEntry | undefined; // not for a cancelled one: whoever did that knows
     let list: ReturnType<typeof steps> = [];
+    const learn = (entry?: LogEntry) => learnUsual(id, current, entry).then((hold) => { if (hold && current.job) tellOdd(current.job, hold); }, (e) => console.error("not written down what is usual", e));
     const nameOf = (step?: StepId) => list.find((s) => s.id === step)?.name;
     const phase = (step: StepId) => {
       check();
@@ -185,15 +196,18 @@ export async function start(id: string, auto = false): Promise<boolean> {
       const last = current.progress.step;
       enter(current, last); // so that the last one is timed too
       log(`${current.name}: backup succeeded after ${Math.round(durationMs / 1000)} s${size !== undefined ? `, ${size} bytes` : ""}. ${message}`);
+      const out = await outNow(id, current.went);
+      await learn({ ok: true, at: new Date(began).toISOString(), message, size, durationMs });
       const laps = last === list.at(-1)?.id && { laps: current.laps }; // not when it ended early because nothing changed
-      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names, kinds, parts }));
+      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(!isMany(job) && job.placeId && { saved: undefined }), ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names, kinds, parts, ...(out && { out }) }));
     } catch (e) {
+      await learn(); // one of several places can have its backup
       if (isCancel(e) && !current.late) log(`${current.name}: backup cancelled after ${Math.round((Date.now() - began) / 1000)} s`);
-      if (isCancel(e) && !current.late) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step).catch(console.error));
+      if (isCancel(e) && !current.late) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step, await outNow(id, current.went)).catch(console.error));
       console.error("backup failed", current.name ?? id, `at step ${current.progress.stopped ?? current.progress.step} after ${Math.round((Date.now() - began) / 1000)} s`, e);
       const message = current.late ?? (e as Error).message;
-      const step = current.progress.stopped ?? current.progress.step;
-      await setState(id, { status: "failed", phase: undefined, step, message, noSpace: ranOut(e), finishedAt: new Date().toISOString() }, (ended = { ok: false, at: new Date(began).toISOString(), message, ...stepEntry(list, step), durationMs: Date.now() - began })).catch(console.error);
+      const step = current.progress.stopped ?? current.progress.step, out = await outNow(id, current.went);
+      await setState(id, { status: "failed", phase: undefined, step, message, noSpace: ranOut(e), finishedAt: new Date().toISOString() }, (ended = { ok: false, at: new Date(began).toISOString(), message, ...stepEntry(list, step), durationMs: Date.now() - began, ...(out && { out }) })).catch(console.error);
     } finally {
       unwatch();
       shared.active.delete(id);
@@ -202,7 +216,10 @@ export async function start(id: string, auto = false): Promise<boolean> {
       lookAgain();
       roomsTold = 0;
       shared.changed?.();
-      if (ended?.ok) void learnWays((one) => one.id === id);
+      if (ended?.ok) {
+        void learnWays((one) => one.id === id);
+        void archiveAfter(id).catch((e) => console.error("not kept", id, e));
+      }
       if (ended) void report(id, ended).catch((e) => console.error("not told", e));
     }
   });
@@ -231,10 +248,10 @@ export function tryOut(id: string): boolean {
     }).catch(console.error);
     let job: Job | undefined;
     try {
-      const { jobs, state } = await read();
+      const data = await read(), { jobs, state } = data;
       job = jobs.find((j) => j.id === id);
       if (!job) return;
-      const mine = job;
+      const mine = data.usual?.[id]?.hold ? { ...job, keep: Infinity } : job;
       current.name = `${job.name || id} (test)`;
       log(`${current.name}: test begins, asked for by ${actor() || "the program"}`);
       const message = await within(current, async () => {
@@ -267,15 +284,6 @@ export function tryOut(id: string): boolean {
   return true;
 }
 
-function cancelView(id: string): JobView["cancel"] {
-  const current = shared.runs.get(id);
-  if (!current || current.final) return null;
-  return current.abort.signal.aborted ? "going" : "can";
-}
-
-// While a backup runs, its own files are in the way for a moment.
-const calm = (rooms: Record<string, RoomView>) => Object.fromEntries(Object.entries(rooms).map(([id, r]) => [id, { ...r, short: 0 as const }]));
-
 // Tells when room is getting short. Not while something runs: that needs room for a moment only.
 const ROOMS = 10 * 60 * 1000;
 let roomsTold = 0;
@@ -294,61 +302,6 @@ async function tellRooms() {
     const news = fresh.filter((at) => { const { disk, short } = job.rooms[at], key = `${disk} ${short}`; if (!disk || !said.has(key)) { said.add(key); return true; } return short === 2; });
     if (news.length) tellRoom(job, news.map((at) => ({ name: placeName(job, at), ...job.rooms[at] })));
   }
-}
-
-// Only what the steps depend on, and nothing that is secret.
-const duringOf = ({ type, method, drive, gone, configFile, latest, service, dest, more, via, extras, called }: Job): During => ({ type, method, gone, configFile, latest, service, dest, via, extras, called, ...(drive && { drive: shown(drive) }), ...(more && { more: more.map((p) => ({ ...p, ...(p.drive && { drive: shown(p.drive) }) })) }) });
-
-export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<JobView[]> {
-  const { jobs, state, logs, trials, ways, depots = [] } = known ?? await read();
-  const forPage = (drive: Drive) => shown(drive, wayOf({ ways }, drive));
-  const called = (link: In): In => { const depot = depots.find((d) => d.id === link.id); return { ...link, ...(depot && { name: titled(depots, depot) }) }; };
-  const names = starts(jobs);
-  const looked = jobs.map((full) => {
-    const s = state[full.id] as RunState | undefined;
-    const each = spread(full).map((one, i) => probe(one, placesOf(full)[i].id));
-    const counts = placesOf(full).map(({ id, drive }, i) => (drive ? s?.saved?.[id]?.count ?? (i ? null : s?.count ?? null) : each[i]?.count ?? null));
-    return { each, counts, busy: shared.runs.has(full.id) || s?.status === "running" };
-  });
-  const allRooms = together(jobs.map((full, i) => ({ id: full.id, on: full.enabled && !full.draft, busy: looked[i].busy, rooms: roomsOf(full, state[full.id], looked[i].counts) })));
-  return jobs.map((full, nth) => {
-    const { each, counts, busy } = looked[nth];
-    const job: Job = { ...full, ...(isHeld(full.type) && { password: undefined, hasPassword: !!full.password }), tempDir: tempOf(full), ...(full.drive && { drive: forPage(full.drive) }), ...(full.depot && { depot: called(full.depot) }), ...(full.stores && { stores: full.stores.map((one) => ({ ...one, ...(one.depot && { depot: called(one.depot) }) })) }), ...(full.more && { more: full.more.map((p) => ({ ...p, ...(p.drive && { drive: forPage(p.drive) }), ...(p.depot && { depot: called(p.depot) }) })) }) };
-    const s = state[job.id] as RunState | undefined;
-    const due = nextTime(job, s);
-    const [seen] = each;
-    const rooms = busy ? calm(allRooms[nth]) : allRooms[nth];
-    const run = shared.runs.get(job.id);
-    return {
-      ...job,
-      prefix: names.get(job.id),
-      ...judge(job, s, due, each, rooms),
-      ...(run?.trial && (run.begun ? { status: "running" as const, detail: `${steps(job).find((one) => one.id === run.progress.step)?.name ?? ""} (테스트)` } : { status: "queued" as const, detail: "" })),
-      next: due === null ? null : new Date(due || Date.now()).toISOString(),
-      calm: !job.draft && !run?.begun && Date.now() < quietUntil() ? new Date(quietUntil()).toISOString() : null,
-      lastSuccess: s?.lastSuccess ?? null,
-      count: job.drive ? s?.count ?? null : seen?.destOk ? seen.count : null,
-      ...(isMany(full) && { counts: Object.fromEntries(placesOf(full).map(({ id, drive }, i) => [id, drive || each[i]?.destOk ? counts[i] : null])) }),
-      size: s?.size ?? null,
-      durationMs: s?.durationMs ?? null,
-      progress: run?.begun && (run.trial || s?.status === "running") ? run.progress : null,
-      ...(s?.status === "running" && s.ran && { during: duringOf(s.ran) }),
-      trying: !!run?.trial,
-      trial: trials?.[job.id] ?? null,
-      stopped: s?.status === "failed" || s?.status === "cancelled" ? s.step ?? null : null,
-      laps: s?.laps ?? null,
-      cancel: cancelView(job.id),
-      saved: isMany(job) ? s?.saved ?? {} : null,
-      drillSkipTested: job.drill?.skipTested !== false,
-      drillNext: nextDrill(job, s),
-      drilled: s?.drill ?? null,
-      drilling: drillView(job.id),
-      drillHome,
-      copying: copyView(job.id),
-      rooms,
-      log: logs?.[job.id] ?? [],
-    };
-  });
 }
 
 // This program was closed while a service was off for a backup: switch it on before anything else runs.
@@ -387,34 +340,65 @@ function planned(job: Job, state: RunState | undefined, next: number | null) {
   log(`${job.name || job.id}: next backup ${next === null ? "none (switched off or not set up)" : next ? new Date(next).toLocaleString("sv-SE") : "at once"}${late ? ", late" : ""}${state ? ` (last: ${state.status})` : ""}`);
 }
 
+// Everything here that has its time: the backups and the restore drills, and what is looked after now and then. It wakes up for the next of them, and works out which that is each time something was saved.
+let ticked = Date.now(), ticking = false, on = false;
+async function tick() {
+  ticked = Date.now();
+  if (shared.updating) return wake(ticked + TICK);
+  ticking = true;
+  try {
+    await emptyTrash();
+    tidyActs(forgetOldest);
+    await keepKakao();
+    const { jobs, state } = await read();
+    for (const job of jobs) {
+      const next = nextTime(job, state[job.id]);
+      if (next !== null && next <= Date.now()) await start(job.id, true);
+    }
+    scheduleDrills(jobs, state);
+    await archiveDue();
+    await tellCuts();
+    await tellRooms();
+    if (!shared.active.size) await tellFullSoon();
+  } catch (e) {
+    console.error("schedule check failed", e);
+  }
+  ticking = false;
+  await read().then(plan, (e) => { console.error("schedule not read", e); wake(Date.now() + TICK); });
+}
+const wake = alarm(() => void tick());
+function plan(data: Data) {
+  if (!on || ticking) return; // it is worked out at the end of that
+  const { jobs, state } = data, now = Date.now();
+  // What was due the last time and could not begin is tried again after a while. While something runs it can be over at any time.
+  const again = Math.max(now, ticked + TICK), by = (at: number | null) => { if (at !== null) next = Math.min(next, at > ticked ? Math.max(at, now) : again); };
+  let next = shared.active.size ? again : Infinity;
+  for (const at of [drillsAt(jobs, state), trashFull(data) ? 0 : null, tidyAt(data), kakaoAt(data), cutsAt(data), fullAt(), archiveAt(data)]) by(at);
+  if (jobs.some((j) => j.enabled && !j.draft)) by(roomsTold + ROOMS);
+  for (const job of jobs) {
+    const its = nextTime(job, state[job.id]);
+    planned(job, state[job.id], its);
+    by(its);
+  }
+  wake(next);
+}
+function slept(stood: number) {
+  if (stood > 0 && stood <= 3 * 60 * 1000) return;
+  warn(stood > 0 ? `the PC slept, or the program stood still, for ${Math.round(stood / 60000)} min` : `the clock was put back by ${Math.round(-stood / 60000)} min`);
+  wokeUp();
+  ticked = Date.now();
+  if (stood < 0) roomsTold = 0;
+  void read().then(plan, (e) => { console.error("schedule not read", e); wake(Date.now() + TICK); });
+}
+
 export async function startScheduler() {
-  if (shared.timer) return;
+  if (on) return;
+  on = true;
   await resetAutoDrillsOnce();
-  const tick = async () => {
-    if (Date.now() - ticked > TICK + 3 * 60 * 1000) { // the clock stood still: the PC slept
-      warn(`the PC slept, or the program stood still, for ${Math.round((Date.now() - ticked) / 60000)} min`);
-      wokeUp();
-    }
-    ticked = Date.now();
-    if (shared.updating) return;
-    try {
-      await emptyTrash();
-      tidyActs();
-      await keepKakao();
-      const { jobs, state } = await read();
-      for (const job of jobs) {
-        const next = nextTime(job, state[job.id]);
-        planned(job, state[job.id], next);
-        if (next !== null && next <= Date.now()) await start(job.id, true);
-      }
-      scheduleDrills(jobs, state);
-      await tellCuts();
-      await tellRooms();
-    } catch (e) {
-      console.error("schedule check failed", e);
-    }
-  };
-  shared.timer = setInterval(tick, TICK);
+  if (!(await read()).outSince) await update((d) => { d.outSince ??= new Date().toISOString(); });
+  saved.add(plan);
+  onSlept(slept);
+  wake(ticked + TICK); // until everything below is done
   await switchOnAgain();
   await tidyDrills();
   // A backup that was running when the program closed did not finish.
@@ -444,4 +428,5 @@ export async function startScheduler() {
   scheduleDrills(jobs, state);
   if (resume) await update((d) => { delete d.resume; });
   void tidyFailed(ran).catch((e) => console.error("unfinished backups not tidied", e));
+  plan(await read());
 }

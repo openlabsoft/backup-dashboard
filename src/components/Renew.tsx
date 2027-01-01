@@ -1,5 +1,6 @@
-import { missing, block } from "./explain";
-import { useRef, useState } from "react";
+import { block } from "./explain";
+import { type CSSProperties, useState } from "react";
+import { stepNumber } from "@/i18n";
 import { FIRST_PLACE } from "@/lib/places";
 import type { Drive } from "@/lib/types";
 import styles from "./Backups.module.css";
@@ -11,6 +12,11 @@ import { signInWith } from "./sign-in";
 
 const STEPS = ["새로 만들기", "ID와 보안 비밀", "Drive API", "연결"];
 const ID = /^(\d+)-[\w-]+\.apps\.googleusercontent\.com$/;
+
+// The steps of a guide as tabs. A step without a name has only its number.
+export function Tabs({ names, at, done, onPick }: { names: string[]; at: number; done?: boolean; onPick: (step: number) => void }) {
+  return <ol className={look.steps} style={{ "--steps": names.length } as CSSProperties}>{names.map((name, i) => <li key={i}><button type="button" aria-label={name ? undefined : stepNumber(i + 1)} aria-current={i === at ? "step" : undefined} data-done={done || i < at || undefined} onClick={() => onPick(i)}><i>{i + 1}</i>{name}</button></li>)}</ol>;
+}
 
 // From a connection that Google ends every seven days to one that stays, from beginning to end: four steps, and nothing has to be done elsewhere in the dashboard.
 export default function Renew({ job, place = FIRST_PLACE, drive, onDone }: { job: string; place?: string; drive?: Drive; onDone: () => void }) {
@@ -25,20 +31,11 @@ export default function Renew({ job, place = FIRST_PLACE, drive, onDone }: { job
   const wrong = !id.trim() ? "" : !number ? "클라이언트 ID는 .apps.googleusercontent.com 으로 끝나는 값" : sevenDays && id.trim() === drive.clientId ? "7일마다 끊기는 지금 ID와 같은 값" : "";
   const ready = !!number && !wrong && !!secret.trim();
   const done = !!drive && drive.clientId !== old && drive.connection === "ok";
-  const key = useRef<HTMLInputElement>(null), password = useRef<HTMLInputElement>(null);
-  const go = (step: number) => {
-    if (step > 1 && !ready && !done) {
-      setAt(1);
-      requestAnimationFrame(() => {
-        if (wrong) key.current?.focus();
-        else missing(!number ? key.current : password.current);
-      });
-    } else setAt(Math.min(3, Math.max(0, step)));
-  };
+  const go = (step: number) => setAt(Math.min(3, Math.max(0, step))); // it only tells how: nothing has to be filled in to look further
   const connect = () => { setSaid(""); signInWith(job, place, id.trim(), secret.trim()).then(setSaid); };
   return (
     <div className={look.renew}>
-      <ol className={look.steps}>{STEPS.map((name, i) => <li key={name}><button type="button" aria-current={i === at ? "step" : undefined} data-done={done || i < at || undefined} onClick={() => go(i)}><i>{i + 1}</i>{name}</button></li>)}</ol>
+      <Tabs names={STEPS} at={at} done={done} onPick={go} />
       <div className={look.step} key={at}>
         {at === 0 && <>
           <p className={look.lead}><span>표시된 1, 2, 3 순서. 만든 뒤 나오는 창은 그대로 두고 2단계</span><a href={GOOGLE.start} target="_blank" rel="noopener noreferrer">구글 클라우드에 해결하러 가기</a></p>
@@ -47,8 +44,8 @@ export default function Renew({ job, place = FIRST_PLACE, drive, onDone }: { job
         {at === 1 && <>
           <p className={look.lead}><span>구글 창의 1번, 2번 복사 단추 &gt; 아래 1번, 2번 칸에 붙여넣기 &gt; 다음</span></p>
           <div className={look.both}><Look of={pictures[2]} /></div>
-          <label><span><i>1</i>클라이언트 ID</span><input ref={key} value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} autoComplete="off" /></label>
-          <label><span><i>2</i>클라이언트 보안 비밀</span><input ref={password} value={secret} onChange={(e) => setSecret(e.target.value)} className={styles.secret} spellCheck={false} autoComplete="off" /></label>
+          <label><span><i>1</i>클라이언트 ID</span><input value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} autoComplete="off" /></label>
+          <label><span><i>2</i>클라이언트 보안 비밀</span><input value={secret} onChange={(e) => setSecret(e.target.value)} className={styles.secret} spellCheck={false} autoComplete="off" /></label>
           <p className={styles.failed}>{wrong || "\u00a0"}</p>
         </>}
         {at === 2 && <>

@@ -1,6 +1,6 @@
 import { osLanguage } from "./languages";
 import { placesOf } from "./places";
-import type { Act, Depot, Drive, DrillRecord, Job, JobType, NotifySettings } from "./types";
+import type { Act, Depot, Drive, DrillRecord, Job, JobType, NotifySettings, PhoneKey } from "./types";
 
 // What the page "기록" lists: what was done, not what the program had to say. For the page too, so nothing here may need Node.
 export const KINDS = [["backup", "백업"], ["drill", "복원 테스트"], ["move", "위치 변경"], ["copy", "복사"], ["pc", "PC 연결"], ["job", "백업 추가와 삭제"], ["settings", "대시보드 설정"], ["trash", "휴지통"], ["version", "버전업"]] as const;
@@ -14,8 +14,8 @@ export type Rec = More & { id: string; kinds: Kind[]; at: string; end?: End; nam
 
 // ---- How long they are kept
 
-// years: only so many are kept, 0 for good. before: what is older was taken away by a person, or by the years; done: when that was, for what was still under way then.
-export type Keeping = { years: number; before?: string; done?: string; hiddenDrills?: string[] };
+// years: only so many are kept, 0 for good. max: at most so many of them, 0 for any number; none from a version that does not know of it. before: what is older was taken away by a person, or by the years; done: when that was, for what was still under way then.
+export type Keeping = { years: number; max?: number; before?: string; done?: string; hiddenDrills?: string[] };
 export type RecordKey = Pick<Rec, "id" | "at">;
 export type Selection = { entries: RecordKey[]; revision: string };
 
@@ -30,6 +30,8 @@ export function visibleDrills<T extends Pick<Rec, "id" | "at" | "ms" | "kinds">>
   return drills.filter((r) => !hidden.has(r.id) && (!before || !done || !isGone(r, Date.parse(before), Date.parse(done))));
 }
 export const YEARS = 100; // the most that can be entered
+export const MAXES = [100_000, 1_000_000, 10_000_000, 0]; // what can be chosen
+export const maxOf = (records?: Partial<Keeping>) => records?.max ?? 1_000_000;
 export const yearsAgo = (years: number, now = Date.now()) => { const d = new Date(now); d.setFullYear(d.getFullYear() - years); return d.getTime(); };
 // A backup and a drill are told with when they began: one that was not over yet stays.
 export const isGone = ({ at, ms = 0, kinds }: Pick<Rec, "at" | "ms" | "kinds">, before: number, done: number) => Date.parse(at) < before && (!["backup", "drill"].includes(kinds[0]) || Date.parse(at) + ms <= done);
@@ -85,9 +87,9 @@ const FIELDS: [keyof Job, string][] = [
   ["time", "백업 시작 시각"], ["days", "백업 주기 (일)"], ["retryMinutes", "다시 할 간격 (분)"], ["keep", "백업 파일 최대 보관 개수"],
 ];
 type Known = Map<string, { job: string; what: string; value: string; secret?: boolean }>;
-type Settings = { records?: { years?: number }; dev?: boolean; jobs: Job[]; notify?: NotifySettings; limits?: object; depots?: Depot[]; login?: { open: boolean; members?: { id: string; name: string; hash: string; level: string; waits?: boolean }[] } };
+type Settings = { records?: { years?: number; max?: number }; dev?: boolean; jobs: Job[]; notify?: NotifySettings; limits?: object; depots?: Depot[]; login?: { open: boolean; members?: { id: string; name: string; hash: string; level: string; waits?: boolean }[] } };
 const LIMITS: Record<string, string> = { keep: "백업 파일 최대 보관 개수 제한", skip: "제외할 폴더 개수 제한", places: "저장 위치 개수 제한", hours: "백업 최대 시간", again: "새 버전 확인 재시도 횟수" };
-const WAYS: Record<string, string> = { kakao: "카카오톡", mail: "메일", telegram: "텔레그램", slack: "슬랙", discord: "디스코드", teams: "팀즈", webhook: "웹훅" };
+const WAYS: Record<string, string> = { kakao: "카카오톡", mail: "메일", telegram: "텔레그램", slack: "슬랙", discord: "디스코드", teams: "팀즈", webhook: "웹훅", phone: "백업 대시보드 앱" };
 const LEVELS: Record<string, string> = { view: "보기만", edit: "설정까지", delete: "삭제까지", admin: "관리자" };
 const cloud = (d: Drive) => (d.s3 ? [d.s3.kind, d.s3.region, d.s3.bucket, d.s3.prefix].filter(Boolean).join(" ") : `구글 드라이브 ${d.folder}`);
 
@@ -99,6 +101,8 @@ export function settingsOf(d: Settings): Known {
     for (const [key, what] of FIELDS) { const value = job[key]; put(job.id, key, what, WORDS[key]?.[value as string] ?? value); }
     put(job.id, "enabled", "자동 백업", YES(job.enabled));
     put(job.id, "password", "비밀번호", job.password, true);
+    put(job.id, "lock", "클라우드 백업 암호", YES(job.lock?.on));
+    put(job.id, "lock pass", "클라우드 백업 암호 값", job.lock?.passes?.[0], true);
     put(job.id, "latest", "깃, SVN 최신으로", YES(job.latest));
     put(job.id, "wait", "실패하거나 못 했을 때", job.wait ? "다음 백업까지 기다림" : "다시 함");
     put(job.id, "weekdays", "요일", job.weekdays?.map((n) => WEEKDAYS[n]));
@@ -109,9 +113,10 @@ export function settingsOf(d: Settings): Known {
     if (job.drill) put(job.id, "drillSkipTested", "이미 테스트한 파일이면 건너뛰기", YES(job.drill.skipTested !== false));
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir ?? job.drillDir);
     (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `영구 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `영구 저장소 ${i + 1} 위치`, dest); });
-    placesOf(job).forEach(({ id, dest, drive }, i) => {
+    placesOf(job).forEach(({ id, dest, drive, placeOff }, i) => {
       const n = i + 1;
       put(job.id, `place ${id}`, `저장 위치 ${n}`, drive ? cloud(drive) : dest);
+      put(job.id, `power ${id}`, `저장 위치 ${n} 사용`, YES(!placeOff));
       put(job.id, `called ${id}`, `저장 위치 ${n} 이름`, job.called?.[id]);
       if (!drive) return;
       put(job.id, `keys ${id}`, `저장 위치 ${n} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""], true);
@@ -121,6 +126,7 @@ export function settingsOf(d: Settings): Known {
   }
   put("", "dev", "개발 모드", YES(d.dev));
   put("", "records", "기록 보관", d.records?.years ? `최근 ${d.records.years}년` : "삭제 안 함");
+  put("", "records max", "기록 최대 개수", maxOf(d.records) ? `${maxOf(d.records).toLocaleString("ko")}개` : "제한 없음");
   for (const [key, value] of Object.entries(d.limits ?? {})) if (LIMITS[key]) put("", `limit ${key}`, LIMITS[key], value);
   for (const copy of [false, true]) (d.depots ?? []).filter((one) => !one.copy === !copy).forEach(({ id, name, dest, drive }, i) => {
     put("", `depot ${id} name`, copy ? `공용 영구 저장소 ${i + 1} 이름` : `공용 백업 저장소 ${i + 1} 이름`, name);
@@ -133,7 +139,7 @@ export function settingsOf(d: Settings): Known {
     const its = (d.notify as Record<string, Record<string, unknown> | undefined> | undefined)?.[way];
     put("", `notify ${way}`, `${name} 알림`, YES(its?.on));
     put("", `notify ${way} host`, `${name} 알림 서버`, its?.host);
-    put("", `notify ${way} keys`, `${name} 알림 연결 정보`, [its?.user, its?.to, its?.password, its?.restKey, its?.clientSecret, its?.url, its?.token, its?.chat].filter(Boolean), true);
+    put("", `notify ${way} keys`, `${name} 알림 연결 정보`, [its?.user, its?.to, its?.password, its?.restKey, its?.clientSecret, its?.url, its?.token, its?.chat, (its?.key as PhoneKey | undefined)?.privateKey].filter(Boolean), true);
   }
   put("", "open", "다른 기기에서 열기", YES(d.login?.open ?? true));
   for (const { id, name, hash, level, waits } of d.login?.members ?? []) {

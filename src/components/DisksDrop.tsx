@@ -15,10 +15,11 @@ import Steady from "./Steady";
 const POLL = 500;
 
 // Asks once more before one kept backup is deleted, and where.
+// `self`: the frame is what it is asked about, and not something in it.
 // `at`: all the places it is at, to choose from; without them it is only asked whether it goes from the others too.
 type Target = Pick<KeptView, "job" | "place" | "name" | "bytes" | "others"> & Partial<KeptView>;
 export type DropPlace = { file: Target; name: string; pc?: string }; // pc: where it is, when that is not `on`
-export default function DisksDrop({ single, frame, waiting, egg, file: first, spot, at: spots, type, card, on, onDone, onClose }: { single?: boolean; waiting?: string; frame?: React.RefObject<HTMLElement | null>; egg?: { main: string; blocked?: string | false }; file: Target; spot?: SpotView; at?: DropPlace[]; type: JobType; card: string; on: string; onDone: (place?: string) => void; onClose: () => void }) {
+export default function DisksDrop({ single, self = single, frame, waiting, egg, file: first, spot, at: spots, type, card, on, onDone, onClose }: { self?: boolean; single?: boolean; waiting?: string; frame?: React.RefObject<HTMLElement | null>; egg?: { main: string; blocked?: string | false }; file: Target; spot?: SpotView; at?: DropPlace[]; type: JobType; card: string; on: string; onDone: (place?: string) => void; onClose: () => void }) {
   const [file, setFile] = useState(first), pcOf = (one: Target) => (spots?.find((s) => s.file === one)?.pc ?? on);
   const [every, setEvery] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,7 +69,7 @@ export default function DisksDrop({ single, frame, waiting, egg, file: first, sp
   );
   const title = egg ? "백업 파일 삭제?" : "백업 파일 삭제 확인";
   return frame ? (
-    <Bubble frame={frame} at={single ? "" : undefined} confirm={egg || single ? title : undefined} onClose={egg && busy ? () => {} : onClose}>
+    <Bubble frame={frame} at={self ? "" : undefined} confirm={egg || single ? title : undefined} onClose={egg && busy ? () => {} : onClose}>
       <div className={styles.confirm} data-egg={egg ? true : undefined}><strong>{title}</strong>{content}</div>
     </Bubble>
   ) : <Popup kept title={title} sign="remove" onClose={onClose}>{content}</Popup>;

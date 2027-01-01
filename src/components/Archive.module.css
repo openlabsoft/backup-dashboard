@@ -1,0 +1,13 @@
+.archive { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; min-height: 58px; padding: 10px 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--solid); transition: border-color 0.15s, background-color 0.15s; }
+.archive[data-on] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--solid)); }
+.switch.switch { flex: none; width: auto; margin: 0; color: var(--ink); }
+.rule { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.rule > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rule > div > span { color: var(--soft); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.rule .count.count { display: flex; align-items: center; gap: 6px; width: auto; margin: 0; color: var(--ink); font-size: 0.88rem; font-weight: 600; transition: opacity 0.15s; }
+.rule .count.count input { width: 72px; min-height: 34px; margin: 0; padding: 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.rule .count[data-off] { opacity: 0.4; }
+.line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; margin: 2px 0; color: var(--soft); font-size: 0.8rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.line b { color: var(--accent-strong); font-weight: 700; }
+.line > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 680px) { .archive { gap: 12px; } .rule { gap: 12px; } }

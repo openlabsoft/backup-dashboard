@@ -1,0 +1,24 @@
+/* How fast backups go to the clouds: the day as a bar, and the times below it. */
+.day { transition: opacity 0.2s; }
+.day[data-off] { opacity: 0.45; }
+.bar { position: relative; display: flex; gap: 2px; height: 40px; }
+.bar > span { display: grid; place-items: center; flex: 1 1 0; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--soft); font-size: 0.8rem; transition: flex-grow 0.25s ease; }
+.bar > span:first-child { border-start-start-radius: 10px; border-end-start-radius: 10px; }
+.bar > span:nth-last-child(2) { border-start-end-radius: 10px; border-end-end-radius: 10px; }
+.bar > span[data-limited] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.bar > span { container-type: inline-size; }
+.bar b { font-weight: 600; white-space: nowrap; }
+@container (max-width: 52px) { .bar b { display: none; } }
+.bar > i { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-inline-start: -1.5px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--panel); }
+.hours { display: flex; justify-content: space-between; margin-top: 7px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
+.rows { display: grid; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 54px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.row:first-child { border-top: 0; }
+.times { display: flex; align-items: center; gap: 8px; width: 290px; max-width: 100%; }
+.times input { flex: 1 1 0; min-width: 0; margin: 0; }
+.speed { display: flex; align-items: center; gap: 8px; }
+.speed input { width: 120px; margin: 0; }
+.row > button { margin-inline-start: auto; }
+.except { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; color: var(--soft); font-size: 0.84rem; }
+.except dt { font-weight: 600; }
+.except dd { margin: 0; }

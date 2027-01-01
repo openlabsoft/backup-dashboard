@@ -1,8 +1,9 @@
+import { storePath } from "./store-path";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { backups as inBucket, drop, intactBucket, roomInBucket } from "./bucket";
-import { asJob, inside, titled } from "./depot-place";
-import { onlyOurs, sentOnly, untouched } from "./disks";
+import { allStores, asJob, inside, ownStore, titled } from "./depot-place";
+import { onlyOurs, sentOnly, untouched } from "./disk-files";
 import { type Located, locate, onDisk } from "./download";
 import { ask, backups as inDrive, intact, remove } from "./drive";
 import { FIXED } from "./fixed";
@@ -11,6 +12,7 @@ import { fold, windows } from "./platform";
 import { signsIn } from "./steps";
 import { addAct, read, update } from "./store";
 import type { Depot, Guest, Job } from "./types";
+import { folderIn } from "./places";
 import { driveFolderId } from "./validate";
 
 // Backup files in copy stores that no backup of this PC looks after: they came from another PC, or lie in a cloud. What is known of them is only in this list. Without it nothing here is touched.
@@ -19,6 +21,7 @@ export const GUEST = "guest "; // before its id, where the place of a file is as
 export const rootOf = ({ dest, drive }: Pick<Depot, "dest" | "drive">) => {
   if (!drive) return `folder ${windows ? dest.toLowerCase().replace(/\\+$/, "") : fold(dest).replace(/(.)\/+$/, "$1")}`;
   const { s3 } = drive;
+  if (!s3 && !folderIn(drive.folder)) return "";
   return `cloud ${s3 ? [s3.kind, s3.accessKey, s3.region, s3.bucket, s3.prefix].join("|") : `google|${driveFolderId(drive.folder)}`}`;
 };
 // As if it were a backup with only this one file: so the same code sends, finds and deletes it. None of the others there is ever taken for it.
@@ -28,8 +31,9 @@ export const pathOf = (depot: Depot, { sub, name }: Pick<Guest, "sub" | "name">)
 export const guestAt = (depot: Depot, one: Pick<Guest, "sub" | "address">) => (depot.drive ? inside(depot, one.sub, false, one.address).drive!.folder : path.join(depot.dest, one.sub));
 
 export async function guest(place: string): Promise<{ one: Guest; depot: Depot; title: string }> {
-  const { guests = [], depots = [] } = await read(), one = guests.find((g) => `${GUEST}${g.id}` === place), depot = one && depots.find((d) => d.copy && rootOf(d) === one.root);
+  const data = await read(), { guests = [] } = data, depots = allStores(data), one = guests.find((g) => `${GUEST}${g.id}` === place), depot = one && depots.find((d) => d.copy && ownStore(d, one.job.id) && rootOf(d) === one.root);
   if (!one || !depot) throw new Error("없는 백업 파일");
+  if (!depot.drive && one.sub.includes("/")) await storePath(depot.dest, one.sub);
   return { one, depot, title: titled(depots, depot) };
 }
 export async function locateGuest(place: string): Promise<{ one: Guest; found: Located | undefined }> {
@@ -37,6 +41,14 @@ export async function locateGuest(place: string): Promise<{ one: Guest; found: L
   if (depot.drive) return { one, found: await locate(cloudJob(depot, one), one.name) };
   await fs.stat(pathOf(depot, one)).catch(() => { throw new Error("백업 파일이 저장 위치에 없음"); });
   return { one, found: await onDisk(pathOf(depot, one), one.name) };
+}
+
+// What became of one that the list knows, looked at anew. changed: something is there, and was written since, whatever its size. Throws when it cannot be told: a store that is away has lost nothing.
+export async function fateOf(depot: Depot, one: Guest): Promise<"whole" | "changed" | "lost"> {
+  if (depot.drive) return !one.set || await (depot.drive.s3 ? intactBucket : intact)(cloudJob(depot, one), one.set) ? "whole" : "lost";
+  if (!(await fs.stat(depot.dest).catch(() => null))?.isDirectory()) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
+  const at = pathOf(depot, one), there = await fs.lstat(at).catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; });
+  return !there ? "lost" : await untouched(at, Date.parse(one.came), one.bytes, true).then(() => "whole" as const, () => "changed" as const);
 }
 
 // Whether it is still in the cloud, as it was last seen. Asked again in the background, and never waited for.
@@ -53,13 +65,14 @@ function stillThere(depot: Depot, one: Guest) {
 
 export type Shown = { one: Guest; depot: Depot; title: string; key: string; look?: () => Promise<unknown>; whole?: boolean };
 // Those that are there now.
-export async function guestsNow(card?: string): Promise<Shown[]> {
-  const { guests = [], depots = [] } = await read(), copies = depots.filter((d) => d.copy);
+export async function guestsNow(card?: string, cached = false): Promise<Shown[]> {
+  const data = await read(), { guests = [] } = data, depots = allStores(data), copies = depots.filter((d) => d.copy);
   return (await Promise.all(guests.map(async (one): Promise<Shown[]> => {
     if (card && one.job.id !== card) return [];
-    const depot = copies.find((d) => rootOf(d) === one.root);
+    const depot = copies.find((d) => ownStore(d, one.job.id) && rootOf(d) === one.root);
     if (!depot) return [];
     const its = { one, depot, title: titled(depots, depot), key: `${GUEST}${one.id}` };
+    if (depot.drive && cached) return seen.get(one.id)?.there ? [{ ...its, whole: true }] : [];
     if (depot.drive && card) {
       try {
         const there = await (depot.drive.s3 ? intactBucket : intact)(cloudJob(depot, one), one.set!);
@@ -68,20 +81,22 @@ export async function guestsNow(card?: string): Promise<Shown[]> {
       } catch { return []; }
     }
     if (depot.drive) return stillThere(depot, one) ? [{ ...its, whole: true }] : [];
+    if (one.sub.includes("/") && !await storePath(depot.dest, one.sub).catch(() => false)) return [];
     const at = pathOf(depot, one);
     return (await fs.stat(at).catch(() => null)) ? [{ ...its, look: () => untouched(at, Date.parse(one.came), one.bytes) }] : [];
   }))).flat();
 }
 
-export const addGuest = (one: Guest, quiet = false, previous?: Guest) => update((d) => {
+export const addGuest = (one: Guest, quiet = false, previous?: Guest, lost?: string) => update((d) => {
+  if (lost) d.guests = d.guests?.filter((g) => g.id !== lost); // it was there no more: this one came in its stead
   if (previous) {
     const index = d.guests?.findIndex((g) => g.id === previous.id && g.set === previous.set && g.root === one.root && g.job.id === one.job.id && g.name === one.name) ?? -1;
     if (index < 0) throw new Error("같은 이름의 다른 파일");
     d.guests![index] = one;
   } else (d.guests ??= []).push(one);
   if (quiet) return;
-  const depot = d.depots?.find((o) => rootOf(o) === one.root && o.copy);
-  addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 받음 ${one.name}`, "ok", undefined, { kind: "copy", facts: [["영구 저장소", depot ? titled(d.depots!, depot) : one.sub], ["원래 PC", one.job.pc]], size: one.bytes });
+  const depot = allStores(d).find((o) => o.copy && ownStore(o, one.job.id) && rootOf(o) === one.root);
+  addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 받음 ${one.name}`, "ok", undefined, { kind: "copy", facts: [["영구 저장소", depot ? titled(d.depots ?? [], depot) : one.sub], ["원래 PC", one.job.pc]], size: one.bytes });
 });
 
 // Deletes one, under the same rule as every backup file: only when it is as it was brought there.
@@ -103,8 +118,12 @@ export async function removeUpload(depot: Depot, one: Guest) {
 }
 
 export async function checkCopyPath(root: string, file: string) {
+  const relative = path.relative(root, file);
+  if (path.isAbsolute(relative) || relative.startsWith(".." + path.sep) || !relative.includes(path.sep)) throw new Error("영구 저장소 밖의 폴더");
+  const sub = path.dirname(relative).split(path.sep).join("/");
+  if (sub.includes("/")) await storePath(root, sub);
   const [top, real] = await Promise.all([fs.realpath(root), fs.realpath(file)]);
-  if (real !== path.join(top, path.relative(root, file)) || path.dirname(path.dirname(real)) !== top) throw new Error("영구 저장소 밖의 폴더");
+  if (real !== path.join(top, relative)) throw new Error("영구 저장소 밖의 폴더");
 }
 
 export async function dropGuest(place: string, expected?: { id: string; name: string }): Promise<number> {

@@ -75,11 +75,25 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
     window.addEventListener(PACE, again);
     return () => { turn++; timer?.(); window.removeEventListener(PACE, again); };
   }, [updating, booked]);
-  // It was begun from another page, or by itself, or it did not come to it.
+  // It was begun from another page, or by itself. Once it is no longer under way the program is a new one, or it did not come to it.
+  // Until the program has said which, what was seen of the old one does not count and the wheel goes on.
   const under = useRef(false);
   useEffect(() => {
-    if (going !== under.current) onUpdating(going);
-    under.current = going;
+    if (going) { under.current = true; onUpdating(true); return; }
+    if (!under.current) return;
+    let over = false, timer: (() => void) | undefined;
+    const settle = async () => {
+      const v = await ask();
+      if (over) return;
+      if (!v) { timer = pollAfter(settle, 1000); return; }
+      if (started.current && v.started !== started.current) return location.reload();
+      under.current = false;
+      started.current = v.started;
+      setSeen(v);
+      onUpdating(false);
+    };
+    void settle();
+    return () => { over = true; timer?.(); };
   }, [going, onUpdating]);
 
   // The program is back once it reports another start than before.
@@ -141,14 +155,14 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
     setNote(!v ? "프로그램에 연결할 수 없음" : v.error || (v.behind ? "" : "방금 확인함"));
   }
 
-  if (!seen && !active && !booked && !told.offline) return null;
+  if (!seen && !active && !booked) return null; // not known yet
   const rows: Wait[] = reason || !waits.length ? [{ id: "status", what: reason || (booked ? "버전업 예약됨" : "확인 중"), name: "" }] : waits;
   const state = blocked || (booked ? "버전업 예약됨" : waits[0]?.what || (pending && "확인 중"));
   const said = note || (booked ? "" : seen?.failed); // why the repository could not be asked is told when the version is pressed
   return (
     <div ref={frame} className={styles.version}>
       {/* While it is updated the button stays as it is, only with a wheel on it, so that nothing around it moves. */}
-      {active || booked || told.offline || !seen || seen.behind > 0
+      {active || booked || !seen || seen.behind > 0
           ? <button className={active ? styles.turning : booked ? undefined : styles.newer}
             {...statusProps(state, other || (!active && (blocked || (!booked && waits.length))) ? "unavailable" : "busy")}
             aria-label={active ? "버전업 중" : undefined} aria-expanded={!!open}

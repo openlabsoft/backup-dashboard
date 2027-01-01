@@ -9,8 +9,11 @@
 :root {
   --egg-whole: #ffe08f; --egg-whole-line: #c8952a; --egg-split: #a5d3f8; --egg-split-line: #4488bf;
   --egg-folder: #b3dc93; --egg-folder-line: #659a42; --egg-broken: #efe9df; --egg-broken-line: #8d7f6a;
-  --egg-ink: #4f3610; --egg-mark: #1d6257;
+  --egg-ink: #4f3610; --egg-mark: #1d6257; --egg-stored: #1f6f8b;
+  --store-backup: #1a7f3c; --store-permanent: #1b6fb3; /* the labels that tell the two kinds of stores apart: filled, with white text that can be read on both in every theme */
 }
+/* Warnings, which keep nothing from being done: dark on light yellow, and the other way round in the dark themes. */
+:root { --caution-back: light-dark(#fff4c9, #3b310f); --caution-line: light-dark(#d9a200, #d2a62f); --caution-ink: light-dark(#453400, #ffeab0); --caution-sign: light-dark(#8a6100, #ffd35c); }
 :root { --solid: var(--panel); } /* cards of clear glass have another --panel; what lies over them must not */
 :root, [data-theme="base"] {
   --sky: none;
@@ -169,6 +172,12 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
 ::view-transition-group(*) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1); }
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.35s; }
 ::view-transition-image-pair(*) { overflow: clip; overflow-clip-margin: 24px; }
+/* Cards that do not travel, see `held` in morph.ts: the old picture ends where the new one does. */
+::view-transition-group(*.stays) { animation-name: stay; }
+::view-transition-image-pair(*.stays) { overflow: visible; }
+::view-transition-old(*.stays) { inset-block: auto 0; animation-duration: 0.24s; }
+::view-transition-new(*.stays) { animation-duration: 0.24s; }
+@keyframes stay { from { translate: 0 var(--rest, 0px); } }
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; }
 
@@ -208,3 +217,9 @@ html { scrollbar-gutter: stable; --slide: 0.24s cubic-bezier(0.3, 0, 0.2, 1); }
 :is([data-theme="sky"], [data-theme="snow"]) main h2[class*="_group_"] > * { padding: 3px 13px; border-radius: 99px; box-shadow: var(--lift); }
 
 [data-motion-paused], [data-motion-paused]::before, [data-motion-paused]::after { animation-play-state: paused !important; }
+
+/* A store that has the egg which is dragged: it steps back, and a label on it tells so. The label lies above it, so nothing moves. */
+[data-tag]:is([data-drop="here"], [data-drop="has"]) > * { opacity: 0.38; }
+[data-tag]:is([data-drop="yes"], [data-drop="over"])::before { border-color: var(--accent); color: var(--accent-strong); }
+[data-tag]::before { content: attr(data-tag); position: absolute; z-index: 3; top: 50%; left: 50%; padding: 4px 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 30%, var(--line)); border-radius: 99px; background: var(--solid); box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); font-size: 0.84rem; font-weight: 750; line-height: 1.5; white-space: nowrap; pointer-events: none; translate: -50% -50%; }
+[data-tag][data-drop="here"]::before { border-color: transparent; background: var(--ink); color: var(--solid); }

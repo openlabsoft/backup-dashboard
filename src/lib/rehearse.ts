@@ -16,7 +16,7 @@ import { lookPower, remoteAnswers, testRemote } from "./remote";
 import { isMany, spread } from "./places";
 import { readDest } from "./marker";
 import { unixMay } from "./services";
-import { gb, isMade, needsTemp, packsTwice, steps } from "./steps";
+import { gb, isMade, locks, needsTemp, packsTwice, steps } from "./steps";
 import { findRepos } from "./svn";
 import type { Job, StepId } from "./types";
 import { isOn } from "./containers";
@@ -81,7 +81,7 @@ type Known = { size?: number; full: boolean }; // size: of the last backup; full
 // `skip` hears of the steps that only a real backup can do. Gives back what to say at the end.
 export async function rehearse(job: Job, known: Known, checkPlace: () => Promise<unknown>, phase: (step: StepId) => Promise<void>, skip: (step: StepId) => void): Promise<string> {
   const server = job.type === "perforce" || job.type === "gitea";
-  const many = isMany(job), twice = spread(job).some(packsTwice);
+  const many = isMany(job), used = spread(job).filter((p) => !p.placeOff), twice = used.some(packsTwice), locked = used.some(locks); // locked: the zip lies there twice
   const work = needsTemp(job) ? job.tempDir! : many ? "" : job.dest; // where the big files are written on this PC; nowhere when a folder goes to Google Drive from where it is
   const notes: string[] = [];
   let heldSaid = "";
@@ -114,7 +114,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
   };
   const whole = async (packed: boolean) => {
     const { size, files } = await measure(job, !server && job.type !== "svn");
-    if (!known.full) await room(twice ? size * 2 : size, !packed && !twice);
+    if (!known.full) await room(twice || locked ? size * 2 : size, !packed && !twice && !locked);
     notes.push(`원본은 파일 ${files.toLocaleString("ko-KR")}개, ${gb(size)}`);
     original = size;
   };
@@ -130,7 +130,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     look: async () => {
       if (isHeld(job.type)) heldSaid = await testHeld(job);
       else if (isRemote(job.type)) await testRemote(job);
-      else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${code(e)})`); })).length) throw new Error("원본 폴더가 비어 있음");
+      else if (!(await fs.readdir(job.source).catch((e) => { throw new Error(`원본 폴더를 열 수 없음: ${job.source} (${code(e)})`); })).length && (job.type !== "folder" || job.method === "sync")) throw new Error("원본 폴더가 비어 있음");
       if (job.type === "perforce") await checkPerforce(job);
       if (job.type === "gitea") {
         checkSettings(job);
@@ -188,7 +188,7 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
     }),
   };
 
-  spread(job).forEach((one, i) => { if (many) checks[`to${i}`] = () => place(one, !i); });
+  spread(job).forEach((one, i) => { if (many && !one.placeOff) checks[`to${i}`] = () => place(one, !i); });
   for (const { id } of steps(job)) {
     await phase(id);
     const began = Date.now();

@@ -1,0 +1,12 @@
+/* Two files with the same name. The room of what is asked for first is kept, so nothing moves when it comes. */
+.compare { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; color: var(--soft); }
+.compare svg { flex: none; }
+[dir="rtl"] .compare svg { transform: scaleX(-1); }
+.compare section { display: grid; align-content: start; align-self: stretch; gap: 4px; box-sizing: border-box; min-width: 0; padding: 9px 11px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); font-variant-numeric: tabular-nums; }
+.compare small { font-size: 0.76rem; font-weight: 600; line-height: 1.35; }
+.compare section > b { overflow: hidden; color: var(--ink); font-size: 0.86rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.compare section > p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; color: var(--soft); font-size: 0.8rem; line-height: 1.5; }
+.compare section > p[data-other] { color: var(--ink); font-weight: 750; }
+.compare section > small + b + p { margin-top: 3px; padding-top: 6px; border-top: 1px solid var(--line); }
+.compare section > small + b + p[data-other] { font-size: 0.98rem; }
+.compare em { padding: 0 7px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 0.7rem; font-style: normal; font-weight: 700; }

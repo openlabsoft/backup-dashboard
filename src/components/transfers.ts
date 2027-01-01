@@ -5,8 +5,9 @@ import type { Part, Shipment, Whole } from "@/lib/news";
 import type { Copying, JobView } from "@/lib/types";
 import { nameOf } from "./kinds";
 
-type Source = "card" | "ship" | "virtual";
-export type Transfer = { key: string; source: Source; id: string; pc: string; name: string; copying: Copying };
+type Source = "card" | "ship" | "virtual" | "delete" | "many"; // many: several files that one press sent, see send-many.ts
+type Going = Omit<Copying, "kind"> & { kind: Copying["kind"] | "delete" | "download" };
+export type Transfer = { key: string; source: Source; id: string; pc: string; name: string; copying: Going; failed?: boolean; stop?: () => Promise<void> };
 const shown = new Map<string, Transfer>();
 const last = new Map<string, string>();
 let rows: Transfer[] = [];
@@ -16,7 +17,7 @@ export const useTransfers = () => useSyncExternalStore(subscribe, () => rows);
 
 let inDialog: ((item: Transfer) => boolean) | undefined;
 export const showToast = (item: Transfer) => !inDialog?.(item);
-export const activeShip = (id: string) => rows.find((item) => item.source === "ship" && item.id === id && !item.copying.ended);
+export const activeShip = (id: string) => rows.find((item): item is Transfer & { copying: Copying } => item.source === "ship" && item.id === id && !item.copying.ended);
 
 export function useTransferDialog(source: Source | null, id: string, pc: string, kind: Copying["kind"], file: string, ended?: string) {
   useLayoutEffect(() => {
@@ -61,8 +62,31 @@ export function dismiss(item: Transfer) {
 }
 
 const keyOf = (source: Source, pc: string, id: string) => JSON.stringify([source, pc, id]);
+// Of cards whose files go one after another only the whole is shown. What is told of each of them still goes to whoever waits for it.
+const hushed = new Map<string, number>(), waits = new Set<(key: string, copying: Copying) => void>();
+export function hush(cards: Set<string>) {
+  for (const id of cards) hushed.set(id, (hushed.get(id) ?? 0) + 1);
+  // What ended a moment ago can still be told again.
+  return () => void setTimeout(() => { for (const id of cards) { const n = hushed.get(id)! - 1; if (n) hushed.set(id, n); else hushed.delete(id); } }, 3000);
+}
+// before: the end of the one before it, which the card tells until this one begins.
+export function endOf(source: Source, pc: string, id: string, before: string | undefined, tell: (share: number) => void, done: (ended: NonNullable<Copying["ended"]>) => void) {
+  const key = keyOf(source, pc, id), known = last.get(key);
+  const look = (its: string, { share, ended }: Copying) => {
+    if (its !== key) return;
+    if (!ended) tell(share);
+    else if (ended.at !== before && ended.at !== known) done(ended);
+  };
+  waits.add(look);
+  return () => { waits.delete(look); };
+}
 function record(source: Source, job: Shipment | JobView, copying: Copying, initial = false, origin?: string) {
   const pc = job.pc ?? "", key = keyOf(source, pc, job.id);
+  for (const look of waits) look(key, copying);
+  if (hushed.has(job.id)) {
+    if (copying.ended) last.set(key, copying.ended.at);
+    return shown.delete(key);
+  }
   const item = { key, source, id: job.id, pc, name: origin ? `${origin}  ${nameOf(job)}` : nameOf(job), copying };
   if (!copying.ended) {
     shown.set(key, item);
@@ -71,13 +95,39 @@ function record(source: Source, job: Shipment | JobView, copying: Copying, initi
   // The last outcome stays on a card. Do not replay it on page load or unrelated changes.
   const { at } = copying.ended;
   const previous = last.get(key);
-  if (source !== "virtual") last.set(key, at);
+  last.set(key, at);
   if (!shown.delete(key) && (initial || previous === at)) return false;
   if (copying.ended.good && inDialog?.(item)) return true;
-  const result = { ...item, key: key + at };
-  shown.set(result.key, result);
-  if (copying.ended.good || copying.ended.text === "취소됨") setTimeout(() => dismiss(result), 3000);
+  conclude(item, at, copying.ended.good || copying.ended.text === "취소됨");
   return true;
+}
+function conclude(item: Transfer, at: string, brief: boolean) {
+  const result = { ...item, key: item.key + at };
+  shown.set(result.key, result);
+  if (brief) setTimeout(() => dismiss(result), 3000);
+}
+
+export function drawMany(id: string, copying: Copying, stop: () => Promise<void>) {
+  const item: Transfer = { key: id, source: "many", id, pc: "", name: `${copying.of}개`, copying, stop };
+  if (copying.ended) { shown.delete(id); conclude(item, copying.ended.at, copying.ended.good || copying.ended.text === "취소됨"); } else shown.set(id, item);
+  publish();
+}
+
+// Several files that this browser downloads, see explorer/fetches.ts. name: the one that goes now; failed: how it ended stays until it is closed.
+export function drawDownload(id: string, { name, stop }: { name: string; stop: () => Promise<void> }, its: Pick<Copying, "nth" | "of" | "share" | "ended">, failed = false) {
+  const item: Transfer = { key: id, source: "many", id, pc: "", name: `${its.of}개`, failed, stop, copying: { kind: "download", to: its.ended ? "" : name, waiting: false, ...its } };
+  if (its.ended) { shown.delete(id); conclude(item, its.ended.at, !failed); } else shown.set(id, item);
+  publish();
+}
+
+// Deleting many files of one disk, see cleanups.ts. id: the disk; failed: how it ended stays until it is closed.
+export function drawDeletion(id: string, { pc, pcName, title, stop }: { pc: string; pcName: string; title: string; stop?: () => Promise<void> }, its: Pick<Copying, "nth" | "of" | "share" | "ended">, failed = false) {
+  const key = keyOf("delete", pc, id), item: Transfer = { key, source: "delete", id, pc, name: pcName, failed, stop, copying: { kind: "delete", to: title, waiting: false, ...its } };
+  if (its.ended) { shown.delete(key); conclude(item, its.ended.at, !failed); } else shown.set(key, item);
+  publish();
+}
+export function forgetDeletion(id: string, pc: string) {
+  if (shown.delete(keyOf("delete", pc, id))) publish();
 }
 
 const arrivals = new Set<(ships: Shipment[]) => void>();
@@ -155,12 +205,13 @@ export function receiveTransfers(message: Whole | Part) {
   if (changed) publish();
 }
 
-export function drawTransfer(job: JobView, copying: Copying, origin?: string) {
-  if (record("virtual", job, copying, false, origin)) publish();
+// Of virtual cards, see virtual-line.ts. first: this page has just been opened.
+export function drawTransfer(job: JobView, copying: Copying, first: boolean, origin?: string) {
+  if (record("virtual", job, copying, first, origin)) publish();
 }
-export function clearDrawnTransfers() {
-  for (const item of rows) if (item.source === "virtual") {
-    shown.delete(item.key);
-  }
-  if (shown.size !== rows.length) publish();
+// Those that are not told of any more, as their card is gone.
+export function forgetTransfers(going: Set<string>) {
+  let changed = false;
+  for (const item of shown.values()) if (item.source === "virtual" && !item.copying.ended && !going.has(item.id)) changed = shown.delete(item.key) || changed;
+  if (changed) publish();
 }

@@ -15,7 +15,6 @@ export const partsOf = ({ parts, seen = AT_FIRST }: DailyKept = {}): DailyPart[]
 export const DAILY: DailySettings = { on: false, time: "08:00", parts: DAILY_PARTS.map(([id]) => id) };
 
 export type Space = { key: string; name: string; pc: string; free: number | null; total: number | null; short: 0 | 1 | 2; more: number; cloud: boolean; told: boolean; by: string[] }; // told: a card that has no room there says so already, or its PC is away and that is told; by: the cards it is short for
-export const DAILY_WAIT = 2 * 60 * 1000; // ms after the program started or the PC woke up: the other PCs connect first
 const LESS = 0.5; // a backup smaller than this share of the one before wants to be looked at
 
 export const dayBegin = (when: number, away = 0) => { const d = new Date(when); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + away).getTime(); };
@@ -53,7 +52,7 @@ function pause({ weekdays, days }: JobView) {
 }
 function overdue(job: JobView, now: number) {
   const since = job.lastSuccess ?? job.scheduledFrom, noon = (at: number | string) => new Date(at).setHours(12, 0, 0, 0);
-  if (!job.enabled || job.draft || !since) return 0;
+  if (!job.enabled || job.draft || job.returned || !since) return 0;
   const days = Math.round((noon(now) - noon(since)) / DAY);
   return days > pause(job) ? days : 0;
 }
@@ -89,7 +88,7 @@ export function figuresOf({ day, now, jobs, logOf, drills, pcs, unread, nameOf, 
   const told = new Set([...failed, ...still].map((r) => r.job).concat(stuck));
   const old = isNew ? jobs.filter((job) => online(job) && !told.has(job) && overdue(job, now)) : [];
   const ends = new Map<string, Need>();
-  if (isNew) for (const job of jobs) if (!job.draft && online(job)) for (const { drive } of placesOf(job)) {
+  if (isNew) for (const job of jobs) if (!job.draft && online(job)) for (const { drive } of placesOf(job).filter((p) => !p.placeOff)) {
     if (!drive?.ends || drive.connection !== "ok" || Date.parse(drive.ends) - now >= FIXED.cutSoon) continue;
     const cloud = cloudName(drive), key = `cut ${job.pc ?? ""} ${cloud} ${drive.ends}`;
     if (!ends.has(key)) ends.set(key, { ...card(job, "cut", "곧 연결 끊김", `${cloud} 연결 끊기는 시각 ${when(drive.ends)}`), key, soon: true });
@@ -129,7 +128,7 @@ const diskOf = (dir: string) => /^[a-z]:/i.exec(dir)?.[0].toUpperCase() ?? /^(\\
 // The disks and clouds that backups are kept on, the fullest first. Each once, also when several backups share it. Where they are made is told only when it gets short there.
 export function spacesOf(jobs: JobView[], pcOf: (job: JobView) => string, online: (job: JobView) => boolean): Space[] {
   const all = new Map<string, Space>();
-  for (const job of jobs) for (const { id, dest, drive } of [...placesOf(job), { id: "temp", dest: job.tempDir ?? "", drive: undefined }]) {
+  for (const job of jobs) for (const { id, dest, drive } of [...placesOf(job).filter((p) => !p.placeOff), { id: "temp", dest: job.tempDir ?? "", drive: undefined }]) {
     const room = job.rooms?.[id], short = job.enabled && !job.draft ? room?.short ?? 0 : 0;
     if (!room?.known || (!drive && !dest) || (id === "temp" && !short)) continue;
     const name = drive ? cloudName(drive) : diskOf(dest), key = `${job.pc ?? ""} ${room.disk ?? name}`, before = all.get(key), by = [...(before?.by ?? []), ...(short ? [job.id] : [])], told = !!before?.told || !online(job) || (short > 0 && job.status === "space");

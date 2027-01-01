@@ -1,21 +1,25 @@
 import type { DrillRecord } from "./types";
 
-export type TestPage = { records: DrillRecord[]; waits: string[]; left?: { job: string; bytes: number }[]; revision?: string; more?: boolean };
+export type TestPage = { records: DrillRecord[]; waits: string[]; left?: { job: string; bytes: number }[]; revision?: string; more?: boolean; next?: string; again?: boolean };
 
-// Wait for all pages. If a new result shifted the offsets, start over once and
-// deduplicate overlaps rather than refusing the whole selection.
-export async function loadTests(page: (from: number) => Promise<TestPage>, left = () => false) {
+export const drillUrl = (from: number, after?: string) => `/api/drills?from=${from}${after ? "&after=" + encodeURIComponent(after) : ""}`;
+
+// Use a stable id where available, and offsets for old PCs. Never combine
+// different revisions into a single deletion selection.
+export async function loadTests(page: (from: number, after?: string) => Promise<TestPage>, left = () => false) {
   const records = new Map<string, DrillRecord>();
-  let first: TestPage | undefined, from = 0, retried = false;
+  let first: TestPage | undefined, after: string | undefined, from = 0, retried = false;
   for (;;) {
     let next: TestPage;
-    try { next = await page(from); }
+    try { next = await page(from, after); }
     catch (e) {
       if (retried || left()) throw e;
       retried = true;
       continue;
     }
-    if (!retried && first && first.revision !== next.revision && !left()) {
+    if (first && (next.again || first.revision !== next.revision) && !left()) {
+      if (retried) throw new Error("삭제 대상 확인 불가");
+      after = undefined;
       retried = true;
       records.clear();
       first = undefined;
@@ -26,6 +30,7 @@ export async function loadTests(page: (from: number) => Promise<TestPage>, left 
     const before = records.size;
     for (const record of next.records) records.set(record.id, record);
     if (!next.more || left() || before === records.size) return { ...first, records: [...records.values()], more: false };
+    after = next.next;
     from += next.records.length;
   }
 }

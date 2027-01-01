@@ -28,9 +28,12 @@ async function goOn() {
   await save((d) => { delete d.reserve; delete d.resume; });
 }
 
-let trying = false;
+let trying = false, watching: NodeJS.Timeout | undefined;
+// Only while one is booked.
+function watch() { watching ??= setInterval(() => void look(), LOOK).unref(); }
 async function look() {
-  if (!shared.reserved || trying || shared.updating) return;
+  if (!shared.reserved) { clearInterval(watching); watching = undefined; return; }
+  if (trying || shared.updating) return;
   trying = true;
   try {
     if (await busy()) return;
@@ -48,7 +51,7 @@ async function look() {
 // Once, with the program: one that was booked before it was closed still counts.
 export async function watchReserve() {
   shared.reserved = !!(await read()).reserve;
-  setInterval(() => void look(), LOOK).unref();
+  if (shared.reserved) watch();
 }
 
 // Begins at once, or books it.
@@ -66,6 +69,7 @@ export async function press(): Promise<{ reserved: boolean }> {
     d.reserve = { by: actor(), at: new Date().toISOString() };
     addAct(d, null, "버전업 예약");
   }).catch(async (e) => { shared.reserved = false; throw e; });
+  watch();
   return { reserved: true };
 }
 

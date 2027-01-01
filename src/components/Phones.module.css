@@ -1,0 +1,58 @@
+/* The key file: a field that is all button. The real one lies over it unseen. */
+.keyHead.keyHead { container-type: inline-size; flex-wrap: nowrap; }
+@container (max-width: 282px) {
+  .keyHead > label, .keyHead > a { font-size: min(1em, calc((100cqi - 18px) / 17.4)); letter-spacing: -0.04em; }
+  .keyHead > a { padding-inline: 4px; }
+}
+.file { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 37px; padding: 3px 12px 3px 4px; border: 1px solid var(--field); border-radius: 9px; background: var(--panel); }
+.file:hover { border-color: var(--accent); }
+.file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.file > span { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 7px; background: var(--tint); color: var(--accent-strong); font-size: 0.86rem; font-weight: 600; }
+.file svg { width: 16px; height: 16px; }
+.file em { overflow: hidden; font-size: 0.9rem; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.file em[data-empty] { color: var(--soft); }
+.file input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.phones { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.phones h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px 6px 14px; background: color-mix(in srgb, var(--wash) 14%, var(--panel)); color: var(--accent-strong); font-size: 0.9rem; font-weight: 700; }
+[dir="rtl"] .phones h4 { padding: 6px 14px 6px 8px; }
+.phones h4 b { font-variant-numeric: tabular-nums; }
+.phones h4 > span { display: flex; align-items: center; gap: 8px; }
+.phones h4 .actions { flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.phones h4 button { padding-inline: 10px; background: var(--solid); font-size: 0.86rem; }
+.phones h4 button:first-child { min-width: 6.2em; }
+.phones h4 button[aria-expanded="true"] { background: var(--accent-strong); color: var(--solid); }
+.manual { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: none; width: min(216px, 100%); height: 216px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); }
+.manual code { overflow: auto; overflow-wrap: anywhere; color: var(--ink); font: 0.78rem/1.4 monospace; user-select: all; }
+.manual button { position: absolute; place-self: center; }
+.details > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.details > button[data-over] { visibility: hidden; }
+.phones svg { flex: none; width: 17px; height: 17px; }
+.phones li > svg { color: var(--accent-strong); }
+.code { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 30px; padding: 18px 16px; border-top: 1px solid var(--line); }
+/* White in every theme, or a camera does not find it. */
+.qr { position: relative; display: grid; place-items: center; flex: none; width: min(216px, 100%); aspect-ratio: 1; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.phones .qr svg { width: 100%; height: 100%; fill: #000; transition: opacity 0.25s; }
+.qr[data-over] svg { opacity: 0.07; }
+.qr button { position: absolute; }
+.details, .code dl { display: grid; gap: 12px; min-width: 170px; }
+.code dt { color: var(--soft); font-size: 0.8rem; }
+.code dd { font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.phones ul { list-style: none; }
+.phones ul[data-paged] { min-height: calc(10 * 48px); }
+.phones li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-height: 48px; padding: 5px 8px 5px 14px; border-top: 1px solid var(--line); }
+[dir="rtl"] .phones li { padding: 5px 14px 5px 8px; }
+.phones li b { overflow: hidden; font-size: 0.92rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.phones li time { color: var(--soft); font-size: 0.84rem; white-space: nowrap; }
+.phones ul + div { padding-block: 10px; border-top: 1px solid var(--line); }
+@media (max-width: 480px) {
+  .phones li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .phones li time { grid-row: 2; grid-column: 2; }
+  .phones li button { grid-row: 1 / 3; grid-column: 3; }
+  .phones ul[data-paged] { min-height: calc(10 * 59px); }
+  .phones li { min-height: 59px; }
+}
+
+.options { display: grid; gap: 10px; grid-column: 1 / -1; }
+.options label { display: flex; align-items: center; justify-content: space-between; margin: 0; gap: 10px; font-size: 0.95rem; }
+.options span { display: flex; align-items: center; gap: 6px; }
+.options input[type="number"] { width: 6em; }

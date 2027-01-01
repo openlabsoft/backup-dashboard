@@ -2,14 +2,13 @@ import { createReadStream, createWriteStream, type Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Cancelled, check, count, signal, sleep } from "./cancel";
+import { Cancelled, check, count, each, signal, sleep } from "./cancel";
 import { NoSpace } from "./exec";
 import { fold, isRoot } from "./platform";
 
 // Copies a folder on Linux and the Mac, where there is no robocopy. Understands the few words of robocopy that this program uses:
 // /MIR takes away what is no longer in the original, /FFT overlooks two seconds of difference. Links stay links.
 const BIG = 64 * 1024 * 1024; // from here on it is copied piece by piece, so that it can be watched and stopped
-const AT_ONCE = 8;
 const TRIES = 3;
 
 type Way = { how: string[]; skipFiles: string[]; skipFolders: string[]; list?: boolean; seen?: (bytes: number) => void };
@@ -48,8 +47,7 @@ export async function copyTree(from: string, to: string, { how, skipFiles, skipF
   const wrong: string[] = [];
   const work: (() => Promise<void>)[] = [];
   const flush = async () => {
-    const todo = work.splice(0);
-    await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let one = todo.shift(); one; one = todo.shift()) await one(); }));
+    await each(work.splice(0), (one) => one());
   };
   const remove = (at: string) => fs.rm(at, { recursive: true, force: true, maxRetries: 3 });
 

@@ -1,0 +1,2 @@
+/* The account of a cloud store: it gives way first, and says all of it when pointed at. */
+.account { min-width: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }

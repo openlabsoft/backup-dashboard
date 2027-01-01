@@ -1,0 +1,53 @@
+.two { --right: clamp(200px, var(--details, 262px), 35%); position: relative; display: grid; flex: 1; grid-template-columns: minmax(0, var(--one, 1fr)) 92px minmax(0, var(--other, 1fr)); min-height: 0; padding: 14px; background: var(--well); }
+.two[data-details] { grid-template-columns: minmax(0, var(--one, 1fr)) 92px minmax(0, var(--other, 1fr)) var(--right); padding-block: 0; padding-inline-end: 0; }
+.two[data-details] > * { margin-block: 14px; }
+.two[data-details] > :last-child { margin: 0 0 0 14px; }
+.half { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip; border: 1px solid var(--line); border-radius: 13px; background: var(--solid); }
+.half[data-on] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.half > :global(div) { min-width: 0; }
+.half > div:nth-last-child(2) { flex: 1; }
+.half > footer { flex-wrap: wrap; }
+/* Its folders beside its files. Where that leaves too little for the names, they stand above them. */
+.inside { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.inside > div:last-child { container-type: inline-size; }
+.inside[data-trees] { --left: clamp(180px, var(--ltree, clamp(250px, 36cqw, 290px)), 60%); grid-template-columns: var(--left) minmax(0, 1fr); }
+.half[data-ground="1"] > .inside[data-trees] { --left: clamp(180px, var(--rtree, clamp(250px, 36cqw, 290px)), 60%); }
+.inside > nav { container-type: inline-size; }
+/* The half that is not in use keeps its mark, but fainter. */
+.half:not([data-on]) nav [data-here][data-here] { background: color-mix(in srgb, var(--accent) 13%, var(--solid)); }
+.half:not([data-on]) nav [data-here][data-here]::before { width: 3px; background: color-mix(in srgb, var(--accent) 60%, var(--solid)); }
+@container (max-width: 430px) {
+  .inside.inside[data-trees] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
+  .inside > nav { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .inside > [role="separator"] { display: none; }
+}
+.title { display: flex; flex: none; align-items: center; gap: 10px; min-height: 58px; box-sizing: border-box; padding: 8px 14px; background: color-mix(in srgb, var(--wash) 11%, var(--solid)); }
+.half[data-on] .title { background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
+.title > svg { color: var(--accent); }
+.title > span:not([data-role]) { display: grid; min-width: 0; line-height: 1.3; }
+.title b { overflow: hidden; font-size: 1rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.title small { overflow: hidden; color: var(--soft); font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
+.title > i { flex: 1; }
+.title > div > button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-weight: 600; white-space: nowrap; }
+.title [role="menu"] b { font-size: inherit; }
+.way { display: flex; flex: none; gap: 8px; padding: 9px 12px; border-block: 1px solid var(--line); }
+.way > button { display: grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 9px; color: var(--accent-strong); }
+.way > button:hover { background: var(--tint); }
+.between { position: relative; display: grid; align-content: center; justify-items: center; gap: 10px; }
+.between > :is(button, p) { position: relative; z-index: 1; }
+.between button { display: grid; justify-items: center; align-content: center; gap: 4px; width: 76px; height: 84px; padding: 0; border: 1.5px solid var(--accent); border-radius: 13px; background: var(--solid); color: var(--accent-strong); font-weight: 700; }
+.between button[data-main] { background: var(--accent); color: var(--on-accent); }
+.between p { display: grid; justify-items: center; min-height: 40px; margin: 0; background: var(--well); font-size: 0.84rem; }
+.between small { color: var(--soft); }
+@media (max-width: 1280px) { .title > div > button > span { display: none; } .two { --right: clamp(200px, var(--details, 210px), 35%); grid-template-columns: minmax(0, var(--one, 1fr)) 84px minmax(0, var(--other, 1fr)); } .two[data-details] { grid-template-columns: minmax(0, var(--one, 1fr)) 84px minmax(0, var(--other, 1fr)) var(--right); } }
+@media (max-width: 760px) {
+  .inside > :is(nav, [role="separator"]) { display: none; }
+  .inside.inside[data-trees] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .two, .two[data-details] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .two[data-details] > * { margin: 0; }
+  .two > aside { display: none; }
+  .between { display: flex; justify-content: center; }
+  .between button { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 36px; padding: 0 14px; }
+  .between button > :last-child { rotate: 90deg; }
+  .between p { display: flex; align-items: center; gap: 6px; min-height: 0; }
+}

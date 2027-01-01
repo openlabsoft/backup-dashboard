@@ -1,4 +1,5 @@
 import { language } from "@/i18n";
+import { type Age, ageOf } from "@/lib/age";
 
 // In Korean by hand, in other languages by the browser.
 const unit = (n: number, of: string) => new Intl.NumberFormat(language, { style: "unit", unit: of, unitDisplay: "short" }).format(n);
@@ -18,6 +19,9 @@ export const timestamp = (iso: string) => {
   const date = language === "ko" ? dayKey(iso).replaceAll("-", ".") : rowDate.format(Date.parse(iso));
   return `${date} ${hour(iso)}`;
 };
+// How many records at most: 100만, and in full where the word for it would be a long one.
+const most = new Intl.NumberFormat(language, { notation: /^(ko|ja|zh)/.test(language) ? "compact" : "standard", useGrouping: "always" });
+export const mostWord = (max: number, unit = "") => (max ? `${most.format(max)}${unit}` : "제한 없음");
 const numbers = [0, 1].map((digits) => new Intl.NumberFormat(language, { maximumFractionDigits: digits }));
 
 export function bytes(n: number) {
@@ -42,6 +46,12 @@ export function took(ms: number) {
   if (s < 60) return `${s}초`;
   return m < 60 ? `${m}분 ${s % 60}초` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
 }
+
+// The same as on the eggs, in full words: from one minute on, in the largest unit alone.
+export const OLD = { minute: "분", hour: "시간", day: "일", week: "주", month: "달", year: "년" };
+const far = new Intl.RelativeTimeFormat(language, { numeric: "always", style: "short" });
+export const old = ({ n, unit }: Age) => (language === "ko" ? `${n}${OLD[unit]} 전` : far.format(-n, unit));
+export const since = (at: string | null | undefined, now: number) => { const age = ageOf(at, now); return age ? old(age) : ""; };
 
 export function ago(at: number, now = Date.now()) {
   const m = Math.floor((now - at) / 60000);

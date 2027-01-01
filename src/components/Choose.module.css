@@ -23,14 +23,24 @@ input.address { padding: 0 12px; background: var(--solid); }
 .search { position: relative; display: block; flex: 1 1 170px; min-width: 0; margin: 0; }
 .search svg { position: absolute; top: 13px; inset-inline-end: 11px; width: 16px; height: 16px; color: var(--soft); pointer-events: none; }
 .bar .search input { width: 100%; height: 42px; margin: 0; padding: 0 12px; padding-inline-end: 34px; }
-.folders { height: clamp(190px, calc(100dvh - 370px), 640px); max-height: none; align-content: start; gap: 2px; }
+.views { display: flex; gap: 4px; justify-self: start; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); }
+.views.views.views button { min-height: 30px; padding: 4px 14px; border-radius: 8px; background: none; color: var(--soft); font-weight: 600; box-shadow: none; }
+.views.views.views button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.pane { display: flex; flex-direction: column; height: clamp(190px, calc(100dvh - 384px), 640px); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+@media (max-width: 520px) { .pane { height: clamp(190px, calc(100dvh - 400px), 640px); } }
+.pane > p { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.pane > div:last-child { flex: 1; height: auto; min-height: 0; padding: 6px; }
+.folders { max-height: none; align-content: start; gap: 2px; }
+.folders > p { padding: 7px 11px; }
 .folders.folders.folders button { display: flex; align-items: center; gap: 9px; padding: 7px 11px; border-color: transparent; background: none; font-weight: 500; }
 .folders button svg { flex: none; color: var(--accent); }
-.fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid var(--accent); border-radius: 9px; background: var(--tint); }
+.fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--tint); }
 .fresh > svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
 .fresh > input { flex: 1 1 100px; min-width: 0; margin: 0; }
 /* What the button below it takes. Always one line, so that the button does not move. */
 .picked { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); font-size: 0.88rem; }
 .picked b { flex: none; color: var(--accent-strong); }
 .picked span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.last { margin-inline-start: auto; }
+.foot { display: flex; justify-content: space-between; gap: 8px; }
+.foot.foot.foot button { justify-content: center; min-width: 84px; height: 38px; }
+.foot > :only-child { margin-inline-start: auto; }

@@ -1,7 +1,8 @@
 import { useClock } from "./visible-clock";
 import { estimates, percentOf, progressText } from "./Going";
 import Tip from "./Tip";
-import { useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Bubble from "./Bubble";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
 import { EXTRAS, isAway, isHeld, viaOf } from "@/lib/held";
 import { placesOf, titleOf } from "@/lib/places";
@@ -12,6 +13,8 @@ import { language, stepNumber } from "@/i18n";
 import { about, bytes, clock, time, took } from "./format";
 import Fold from "./Fold";
 import { useShow } from "./show";
+import CloudAccount from "./CloudAccount";
+import { placeAccount } from "./accounts";
 import Steps from "./Steps";
 
 const amount = ({ done, total, unit, more }: Now) => {
@@ -79,7 +82,6 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
     <dl className={styles.brief}>
       <div><dt>최근 백업</dt><dd>{job.lastSuccess ? time(job.lastSuccess) : "\u00a0"}</dd></div>
       <div><dt>다음 백업</dt><dd>{job.next ? time(job.next) : "\u00a0"}</dd></div>
-      <div><dt title={language === "de" ? "마지막 백업 용량" : undefined}>{language === "de" ? "용량" : "마지막 백업 용량"}</dt><dd>{job.size === null ? "\u00a0" : bytes(job.size)}</dd></div>
     </dl>
   );
 }
@@ -115,7 +117,7 @@ function plan(job: JobView): [string, React.ReactNode][] {
     ["다음 백업", job.enabled && job.next ? (Date.parse(job.next) <= Date.now() ? "곧 시작" : time(job.next)) : "자동 백업 꺼짐"],
     ["백업 주기", every],
     [remote ? "백업할 서버" : "원본 폴더", remote ? (viaOf(job) === "ssh" ? [job.host, job.container].filter(Boolean).join(" ") : viaOf(job) === "docker" ? `도커 컨테이너 ${job.container}` : "이 PC") : job.source],
-    ...placesOf(job).map(({ id, dest, drive }, _, places): [string, React.ReactNode] => [places.length > 1 || job.called?.[id] ? titleOf(job, id) : "저장 위치", drive ? (drive.s3 ? `${cloudName(drive)} (${drive.folder})` : "구글 드라이브 API") : dest]),
+    ...placesOf(job).map(({ id, dest, drive, placeOff }, _, places): [string, React.ReactNode] => [placeOff ? `${titleOf(job, id)} (꺼짐)` : places.length > 1 || job.called?.[id] ? titleOf(job, id) : "저장 위치", drive ? <>{drive.s3 ? `${cloudName(drive)} (${drive.folder})` : "구글 드라이브 API"}<CloudAccount className={styles.beside} pc={job.pc} drive={drive} of={placeAccount(job.id, id)} /></> : dest]),
     ["중간 저장 폴더", needsTemp(job) && job.tempDir ? job.tempDir : ""],
     ["백업 방식", how],
     ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개`],
@@ -132,6 +134,32 @@ const place = (list: { id: string }[], id?: string | null) => list.findIndex((s)
 const stoppedAt = (job: JobView) => { const list = steps(job); return job.trial ? (job.trial.ok ? -1 : place(list, job.trial.step)) : job.status === "cancelled" ? -1 : place(list, job.stopped); }; // where somebody cancelled is only in the log
 const isFirst = (job: JobView) => !job.draft && !job.lastSuccess && !job.stopped && job.status !== "queued";
 
+// What is told and the checkboxes stand in one line: what is told gives way, the text before the time. Only where the checkboxes alone do not fit there are two.
+const LEAST = 80; // px that what is told keeps
+function useOneLine(row: RefObject<HTMLDivElement | null>) {
+  const [cut, setCut] = useState(false), [open, setOpen] = useState(false);
+  const look = useRef(() => {
+    const { current } = row, views = current?.querySelector<HTMLElement>(`:scope > .${styles.views}`);
+    if (!current || !views || !current.clientWidth) return;
+    const { paddingLeft, paddingRight, columnGap } = getComputedStyle(current), told = [...current.querySelectorAll<HTMLElement>(":scope > p > span, :scope > time")];
+    const boxes = [...views.children].map((one) => one.getBoundingClientRect().width), between = parseFloat(getComputedStyle(views).columnGap);
+    const need = boxes.reduce((sum, width) => sum + width, between * (boxes.length - 1)) + (told.length ? LEAST + parseFloat(columnGap) : 0);
+    current.toggleAttribute("data-split", need > current.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight));
+    setCut(told.some((one) => one.scrollWidth > one.clientWidth && getComputedStyle(one).overflow === "hidden"));
+  });
+  useLayoutEffect(() => look.current());
+  useEffect(() => {
+    const sizes = new ResizeObserver(() => look.current());
+    sizes.observe(row.current!);
+    return () => sizes.disconnect();
+  }, [row]);
+  const shown = cut && open;
+  return { shown, close: () => setOpen(false), press: cut ? {
+    role: "button", "aria-expanded": shown, onClick: () => setOpen(!shown),
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) setOpen(!shown); } },
+  } : undefined };
+}
+
 // The one line of a card where everything is told that there is to tell: only the most important thing at a time.
 export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidden: boolean }) {
   const { trial } = job;
@@ -139,6 +167,7 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   const stopped = stoppedAt(job);
   // When a backup or a test begins, what was told goes away; its room stays until that ends, so that the buttons below do not move.
   const row = useRef<HTMLDivElement>(null), tall = useRef(0);
+  const { shown, close, press } = useOneLine(row);
   const until = !hint && !job.progress && job.calm && (job.status === "queued" || job.next === job.calm) ? Date.parse(job.calm) : 0;
   const seconds = (t: number) => Math.max(0, Math.ceil((until - t) / 1000));
   // eslint-disable-next-line react-hooks/purity -- stop the countdown at its deadline
@@ -184,9 +213,10 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
   }
   return (
     <div ref={row} className={`${styles.row} ${styles.result}`} data-keep>
-      {text && <p className={tone} role="status">{text}</p>}
-      {at && <time dateTime={at}>{time(at)}</time>}
+      {text && <p className={tone} role="status"><span {...press} tabIndex={press && 0}>{text}</span></p>}
+      {at && <time dateTime={at} {...press}>{time(at)}</time>}
       <Views id={job.id} />
+      {shown && <Bubble info frame={row} onClose={close}><p className={tone === styles.failed ? tone : undefined}>{text}</p>{at && <small>{time(at)}</small>}</Bubble>}
     </div>
   );
 }

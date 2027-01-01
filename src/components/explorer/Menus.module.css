@@ -1,0 +1,17 @@
+/* The menu of the right button. */
+.menu { position: fixed; inset: auto; box-sizing: border-box; width: max-content; min-width: 190px; max-width: 340px; max-height: calc(100dvh - 16px); margin: 0; padding: 6px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: var(--solid); box-shadow: 0 2px 4px rgb(8 40 34 / 0.1), 0 14px 34px rgb(8 40 34 / 0.24); color: var(--ink); font-size: 0.9rem; }
+.menu hr { height: 1px; margin: 5px 8px; border: 0; background: var(--line); }
+.menu > button { display: flex; align-items: center; gap: 11px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--ink); font-weight: 600; text-align: start; white-space: nowrap; }
+.menu > button > i { display: grid; flex: none; place-items: center; width: 17px; color: var(--accent); }
+.menu > button > i svg { width: 16px; height: 16px; }
+.menu > button > span { flex: 1; padding-inline-end: 14px; }
+.menu > button > kbd { color: var(--soft); font: inherit; font-size: 0.8rem; font-weight: 500; }
+.menu > button > svg { color: var(--soft); }
+[dir="rtl"] .menu > button > svg { scale: -1 1; }
+.menu > button:is(:focus, [aria-expanded="true"]) { outline: 0; background: var(--tint); color: var(--accent-strong); }
+.menu > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.menu > button[aria-checked="true"] { color: var(--accent-strong); font-weight: 800; }
+.menu > button[data-bad], .menu > button[data-bad] > i { color: var(--failed); }
+.menu > button[data-off], .menu > button[data-off] > i { color: var(--soft); font-weight: 500; }
+.menu > button[data-off]:focus { background: color-mix(in srgb, var(--soft) 10%, var(--solid)); }
+.below { display: contents; }

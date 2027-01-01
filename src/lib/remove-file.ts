@@ -1,3 +1,4 @@
+import { foldersOf } from "./folder-history";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { backups as inBucket, drop } from "./bucket";
@@ -8,12 +9,16 @@ import { readDest, saveMarker } from "./marker";
 import { only, placesOf, titleOf } from "./places";
 import { lookAgain } from "./room";
 import { cloudName } from "./steps";
-import { addAct, forgetFile, read, shared, update } from "./store";
+import { addAct, forgetAt, forgetFile, read, shared, update } from "./store";
 import type { Job, LogEntry } from "./types";
 import { driveFolderId } from "./validate";
 
 // Takes one kept backup away for good, wherever it was saved. Only what this program made for this very backup is ever found here.
 async function away(job: Job, name: string): Promise<boolean> {
+  if (job.depot?.previous?.length) {
+    for (const at of foldersOf(job)) if (await away(at, name)) return true;
+    return false;
+  }
   const { drive } = job;
   if (!drive) {
     const marker = await readDest(job);
@@ -46,14 +51,18 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
     await before?.(job);
     const places = placesOf(job);
     const failed: string[] = [];
+    let spared = false;
+    const went: Record<string, string> = {};
     let gone = 0;
     for (const [i, place] of places.entries()) {
       // Each place has a name of its own for it. An older entry only knows that of one place.
       const called = entry.names ? entry.names[place.id] : name;
       if (!called) continue;
+      if (before && place.placeOff) { spared = true; continue; }
       try {
         if (!(await away(only(job, place), called))) continue;
         gone++;
+        went[place.id] = called;
         const seen = shared.probes.get(`${id} ${place.id}`)?.value;
         if (seen?.count) seen.count--; // until it is looked at again
         if (place.drive) await update((d) => {
@@ -67,9 +76,11 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
         failed.push(`${places.length > 1 ? `${titleOf(job, place.id)} ` : ""}${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
       }
     }
+    // The log goes on telling of the backup as long as it is somewhere, but not of the places it is gone from.
+    if (gone && (failed.length || spared || !entry.message)) await forgetAt(id, went);
     if (failed.length) throw new Error(`백업 파일 삭제 실패. ${failed.join(". ")}`);
     if (before && !gone) throw new Error("없는 백업 파일");
-    await forgetFile(id, entry.message);
+    if (!spared && entry.message) await forgetFile(id, entry.message);
     await update((d) => addAct(d, job, gone ? `백업 파일 삭제 ${name}` : `백업 파일이 저장 위치에 없어 목록에서만 삭제 ${name}`));
   } finally {
     if (!held) shared.active.delete(id);

@@ -1,3 +1,4 @@
+import { storePath } from "./store-path";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { dropUnfinished as fromBucket } from "./bucket";
@@ -23,6 +24,7 @@ async function tidy(job: Job, failed: boolean) {
   const history = await readHistory(job.id);
   if (!history.some((e) => !e.ok) && !job.stores?.length) return;
   if (history.some((e) => !e.ok)) for (const place of placesOf(job)) {
+    if (place.placeOff) continue;
     const one = only(job, place);
     if (!place.drive) await attempt(place.dest, () => dropLeft(one));
     else if (failed && (place.drive.s3 ? place.drive.s3.secretKey && !place.drive.s3.expired : connection(place.drive) === "ok")) {
@@ -34,6 +36,7 @@ async function tidy(job: Job, failed: boolean) {
   // A copy has this ending until it is finished.
   const known = new Set(history.flatMap((e) => (e.ok ? [fileOf(e.message), ...Object.values(e.names ?? {})] : [])));
   for (const store of storesOf(job.stores)) await attempt(store.dest, async () => {
+    if (store.depot?.sub.includes("/")) await storePath(store.dest, store.depot.sub);
     const dir = storeDir(job, store);
     for (const name of await fs.readdir(dir).catch(() => [])) if (name.endsWith(".copying") && known.has(name.slice(0, -".copying".length))) await fs.rm(path.join(dir, name), { recursive: true, force: true, maxRetries: 3 });
   });
@@ -42,7 +45,7 @@ async function tidy(job: Job, failed: boolean) {
 // `ran`: the settings of those that were cut off, when others were saved while they ran.
 export async function tidyFailed(ran: Job[] = []) {
   const { jobs, state } = await read();
-  await Promise.all(jobs.filter((j) => !j.draft && !shared.active.has(j.id)).map(async (job) => {
+  await Promise.all(jobs.filter((j) => !j.draft && !j.returned && !shared.active.has(j.id)).map(async (job) => {
     shared.active.add(job.id); // no backup of it begins meanwhile
     try {
       await tidy(job, ["failed", "cancelled"].includes(state[job.id]?.status));

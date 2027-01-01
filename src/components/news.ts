@@ -5,12 +5,13 @@ import { cloudName, fileOf } from "@/lib/steps";
 import type { Act, JobView, PcView } from "@/lib/types";
 import { bytes } from "./format";
 import { me } from "./me";
+import type { Lack } from "./virtual-line";
 
 // Which tabs have something new to look at, told only from what the page gets anyway. What was seen is kept in this browser.
 const SEEN = "backup-seen";
 const AWAY = 60_000; // ms to wait for a new PC to send its first backups
 let deadline: ReturnType<typeof setTimeout> | undefined;
-const VIRTUAL = "virtual-"; // of developer mode: see pretend-state.ts. Never kept
+const VIRTUAL = "virtual-"; // of developer mode: see lib/virtual-id.ts. Never kept
 
 // A sign of one thing on one tab. An event is new when its value is another one than the one that was seen.
 type Sign = { tab: string; key: string; pc: string; value: string; press?: string; end?: number; mine?: boolean }; // press, end: what somebody has to press for it, and when it was over
@@ -62,9 +63,13 @@ function signsOf({ list, jobs, acts }: Input): Sign[] {
   return all;
 }
 
+// While many cards are still coming in, those that are not there yet are no news once they are. line: the real or the virtual ones.
+const coming = new Set<string>();
+export function arriving(line: string, more: boolean) { if (more) coming.add(line); else coming.delete(line); }
+
 function look() {
   clearTimeout(deadline);
-  if (!input?.jobs) return;
+  if (!input?.jobs || coming.size) return;
   const { list, jobs, view } = input, now = Date.now(), looking = !document.hidden;
   for (const { id, online } of list) if (since.get(id)?.online !== online) since.set(id, { online, at: now });
   seen ??= read();
@@ -109,16 +114,17 @@ export function useNews({ list, jobs, acts, view }: Input): string[] {
 
 const letter = (dir: string) => /^[a-z]:/i.exec(dir)?.[0].toUpperCase() ?? /^(\\\\[^\\]+\\[^\\]+|\/(Volumes|mnt)\/[^/]+|\/(run\/)?media\/[^/]+\/[^/]+)/.exec(dir)?.[0] ?? "/";
 // The same ones, each once, as at the top of the page for the disks: every disk and cloud account with too little room for what is still to come. In words, one line for each; of a PC that is away nothing is known.
-export function useFull(list: PcView[], jobs: JobView[]): string[] {
+export function useFull(list: PcView[], jobs: JobView[], lacks: Lack[]): string[] { // lacks: the same of the virtual ones
   return useMemo(() => {
     const all = new Map<string, { short: number; text: string }>(), online = new Map(list.filter((p) => p.online).map((p) => [p.id, p.name]));
-    for (const job of jobs) for (const { id, dest, drive } of [...placesOf(job), { id: "temp", dest: job.tempDir ?? "", drive: undefined }]) {
+    for (const job of jobs) for (const { id, dest, drive } of [...placesOf(job).filter((p) => !p.placeOff), { id: "temp", dest: job.tempDir ?? "", drive: undefined }]) {
       const pc = job.pc ?? "", room = job.rooms?.[id];
       if (!room?.short || !online.has(pc)) continue;
       const name = drive ? cloudName(drive) : dest ? letter(dest) : room.disk ?? "", key = `${pc} ${drive ? room.disk ?? name : name}`;
       if ((all.get(key)?.short ?? 0) >= room.short) continue;
       all.set(key, { short: room.short, text: [list.length > 1 && online.get(pc), dest || drive ? tr(name) : tr("중간 저장 폴더"), room.free !== null && tr(`남은 용량 ${bytes(room.free)}`)].filter(Boolean).join("\u2002") });
     }
+    for (const { pc, name, cloud, temp, short, free } of lacks) if (online.has(pc)) all.set(`${pc} ${name}`, { short, text: [list.length > 1 && online.get(pc), temp ? tr("중간 저장 폴더") : tr(cloud ? cloudName(cloud) : letter(name)), tr(`남은 용량 ${bytes(free)}`)].filter(Boolean).join("\u2002") });
     return [...all.values()].sort((a, b) => b.short - a.short).map(({ text }) => text);
-  }, [list, jobs]);
+  }, [list, jobs, lacks]);
 }

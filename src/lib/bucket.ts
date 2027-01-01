@@ -1,13 +1,15 @@
+import { foldersOf } from "./folder-history";
 import { warn } from "./log";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { bucketsAzure, talkAzure } from "./azure";
-import { always, commit, count, each, sleep } from "./cancel";
+import { always, commit, count, each, sleep, slowed, wentAway } from "./cancel";
 import { talkDropbox } from "./dropbox";
 import { hash } from "./gitea";
 import { talkOneDrive } from "./onedrive";
 import { bucketsS3, Denied, Later, onward, PATIENCE, talkS3, type Found, type Talk } from "./s3";
 import { cloudName } from "./steps";
+import { spared } from "./odd";
 import type { Job, Room, S3, StepId } from "./types";
 
 // Backups in a place that takes files by their name: Amazon S3 and the like, Microsoft Azure, OneDrive or Dropbox.
@@ -27,13 +29,13 @@ function talk(s3: S3): Talk {
 export const roomInBucket = async (s3: S3): Promise<Room | null> => (await talk(s3).room?.()) ?? null;
 
 async function patiently<T>(work: () => Promise<T>, patience = PATIENCE): Promise<T> {
-  const until = Date.now() + patience;
+  const until = Date.now() - slowed() + patience, left = () => until + slowed() - Date.now();
   for (let wait = 1000; ; wait = Math.min(wait * 2, 60000)) {
     try {
       return await work();
     } catch (e) {
-      warn("cloud", (e as Error).message, e instanceof Later && Date.now() + wait <= until ? `trying again in ${wait / 1000} s` : "given up");
-      if (!(e instanceof Later) || Date.now() + wait > until) throw e;
+      warn("cloud", (e as Error).message, e instanceof Later && left() >= wait ? `trying again in ${wait / 1000} s` : "given up");
+      if (!(e instanceof Later) || left() < wait) throw e;
       await sleep(wait);
     }
   }
@@ -48,6 +50,10 @@ export async function list(s3: S3, prefix: string): Promise<Found[]> {
     marker = next;
   }
 }
+
+// What is in a folder and not below it, and a new one in it. Asked once, as somebody waits for it. Denied with 404 when there is no such folder.
+export const near = (s3: S3, prefix: string, most?: number) => talk(s3).near(prefix, most);
+export const newFolder = async (s3: S3, key: string) => void (await talk(s3).put(key, Buffer.alloc(0)));
 
 // Undefined when it is not there.
 const missing = (e: unknown) => { if (e instanceof Denied && e.status === 404 && !/Bucket|Container/.test(e.code)) return undefined; throw e; };
@@ -166,11 +172,19 @@ export async function dropUnfinished(job: Job) {
 export async function removeOldInBucket(job: Job, set: string, phase: Phase): Promise<{ note: string; count?: number }> {
   try {
     await phase("old");
-    const others = (await backups(job)).filter((b) => b.done && !b.sync && b.set !== set).reverse();
-    const kept: Backup[] = [], damaged: Backup[] = [], over: Backup[] = [];
-    for (const b of others) (kept.length >= job.keep - 1 ? over : (await whole(job, b)) ? kept : damaged).push(b);
+    const others = [];
+    for (const at of foldersOf(job)) for (const b of await backups(at)) {
+      if (b.done && !b.sync && b.set !== set) others.push({ at, b });
+    }
+    if (job.depot?.previous?.length) others.sort((x, y) => y.b.at.localeCompare(x.b.at));
+    else others.reverse();
+    const kept: typeof others = [], damaged: typeof others = [], over: typeof others = [];
+    for (const item of others) (kept.length >= job.keep - 1 ? over : (await whole(item.at, item.b)) ? kept : damaged).push(item);
     // One with a missing file does not count, but goes only when there are enough others.
-    for (const b of [...over, ...(kept.length >= job.keep - 1 ? damaged : [])]) await drop(job, b);
+    for (const { at, b } of [...over, ...(kept.length >= job.keep - 1 ? damaged : [])]) {
+      await drop(at, b);
+      wentAway(b.name, Object.values(b.files).reduce((n, [size]) => n + size, 0));
+    }
     return { note: "", count: 1 + kept.length };
   } catch (e) {
     console.error("old backups not removed", e);
@@ -206,7 +220,7 @@ export async function saveZipToBucket(job: Job, zip: string, name: string, phase
     await always(() => drop(job, b)).catch(() => {}); // or else the next backup does it
     throw e;
   }
-  return { ...(await removeOldInBucket(job, b.set, phase)), parts, set: b.set };
+  return { ...(await removeOldInBucket(await spared(job, size), b.set, phase)), parts, set: b.set };
 }
 
 // To choose from in the settings.

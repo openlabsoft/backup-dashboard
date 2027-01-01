@@ -1,6 +1,9 @@
+import { drillUrl, loadTests } from "@/lib/test-selection";
 import type { DrillRecord } from "@/lib/types";
 import { ask } from "./ask";
+import type { Page } from "@/lib/pages";
 import { at } from "./me";
+import { paged, query } from "./paged";
 
 // The restore test that a window started, and no other: it ends with the window.
 // A test is over when a new record of its card is there. One that began after it is somebody else's, or a regular one.
@@ -8,7 +11,10 @@ export type OwnTest = ReturnType<typeof ownTest>;
 type Mine = { before?: Set<string>; sent: Promise<boolean>; end?: Promise<unknown> };
 export function ownTest({ id, pc }: { id: string; pc?: string }, onOver: () => void) {
   let shut = false, mine: Mine | null = null;
-  const seen = async () => (await ask<{ records: DrillRecord[] }>(at(pc, "/api/drills?from=0"))).records;
+  const seen = async () => (await paged<Page<DrillRecord>>(pc ?? "", `/api/drills/page${query({ card: id })}`, async () => {
+    const items = (await loadTests((from, after) => ask(at(pc, drillUrl(from, after))))).records.filter((r) => r.job === id);
+    return { items, total: items.length };
+  })).items;
   const isOver = ({ before }: Mine, records: DrillRecord[]) => !!before && records.some((r) => r.job === id && !before.has(r.id));
   const send = (what: "now" | "stop", body?: unknown) => ask(at(pc, `/api/drills/${id}/${what}`), "POST", body);
   const over = (one: Mine | null) => { if (one && mine === one) { mine = null; onOver(); } };

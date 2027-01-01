@@ -3,8 +3,8 @@
 .box { border: 1px solid var(--line); border-radius: 13px; background: var(--solid); overflow: hidden; }
 .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px 12px; padding: 8px 14px; background: color-mix(in srgb, var(--wash) 18%, var(--solid)); font-size: .88rem; line-height: 1.45; color: var(--ink); }
 .heading h3 { margin: 0; font: inherit; font-weight: 700; }
-.policy { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: .8rem; color: var(--soft); }
-@container (max-width: 570px) { .heading h3 { flex-basis: 100%; } }
+.policy { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+@container (max-width: 570px) { .heading h3, .policy { flex-basis: 100%; } }
 .switcher { display: grid; padding: 12px; }
 .actions, .progress { grid-area: 1 / 1; display: grid; align-items: center; gap: 9px; min-width: 0; font-variant-numeric: tabular-nums; transition: opacity .18s, transform .18s; }
 .actions { grid-template-columns: minmax(0, 1fr) repeat(2, 8rem); }
@@ -33,11 +33,29 @@
   .actions, .progress, .track span { transition: none; }
 }
 .tick.tick { display: inline-flex; align-items: center; gap: 6px; width: auto; margin: 0; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.policy .tick { font-size: .82rem; color: var(--soft); }
 .tick.tick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.policy .tick input { width: 15px; height: 15px; }
 .going { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; }
 .going p { min-height: 3em; align-content: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; white-space: pre-wrap; }
 .going > div { grid-column: 1; margin: 0; }
 .going button { grid-area: 1 / 2 / 3 / 3; }
+/* The window for another folder: how it goes stands beside the buttons, so there is no empty room for it and nothing moves. */
+.foot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 1fr auto; align-items: center; gap: 0 8px; min-height: 38px; }
+.foot p { grid-area: 1 / 1 / 3 / 2; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap; }
+.foot > div { display: none; grid-area: 2 / 1; margin: 0; }
+.foot[data-under] p { grid-row: 1; }
+.foot[data-under] > div { display: block; }
+.foot.foot.foot button { grid-row: 1 / 3; justify-content: center; min-width: 84px; height: 38px; }
+/* The field with its buttons behind it, or below it where they have no room. */
+.dest { container-type: inline-size; margin-bottom: 8px; }
+.dest > div { display: flex; flex-wrap: wrap; gap: 7px 8px; }
+.dest > div > div { display: contents; }
+.dest.dest.dest > div > div > label { flex: 1 0 100%; }
+.dest > div > input { flex: 1 1 0; order: 1; min-width: 0; height: 38px; }
+.dest.dest.dest > div > div > button { flex: none; justify-content: center; order: 2; height: 38px; padding: 0 12px; border-radius: 9px; }
+.dest > div > div > p { position: absolute; top: 100%; inset-inline: 2px; overflow: hidden; font-size: 0.78rem; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 460px) { .dest > div > input { flex-basis: 100%; } .dest.dest.dest > div > div > button { flex: 1 1 0; } }
 .now { display: flex; gap: 12px; margin: 0; }
 .now dt { flex: none; color: var(--soft); }
 .now dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }

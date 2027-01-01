@@ -39,6 +39,14 @@
 .going.drills .group > [data-bad] { --tone: var(--failed); }
 .drills .group { margin-inline-start: 4px; }
 .going.drills .group > button { width: 58px; }
+.drills .group > button[data-leaving] { pointer-events: none; animation: leaveTest 400ms forwards; }
+.drills:has(button[data-leaving][aria-expanded="true"]) > [popover] { pointer-events: none; animation: closeTest 160ms ease-out forwards; }
+@keyframes leaveTest {
+  0% { opacity: 1; scale: 1; }
+  40% { opacity: 0; scale: 0.4; margin-inline-end: 0; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  100% { opacity: 0; scale: 0.4; margin-inline-end: calc(-58px - 9px); }
+}
+@keyframes closeTest { to { opacity: 0; } }
 .going.drills .group > button:not(.waits, .rest)::before { background: none; }
 .about dl:has(> .pair) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin-top: 10px; }
 .pair { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }

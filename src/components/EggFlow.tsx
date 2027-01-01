@@ -24,7 +24,8 @@ export function EggNumber({ id, nth, x, y }: { id?: string; nth: number; x: numb
   return <><circle className={styles.dot} cx={x} cy={y} r={4 + String(n).length * 1.5} /><text className={styles.number} data-ordinal={n} x={x} y={y + 3}>{n}</text></>;
 }
 
-type Props = { shelf?: boolean; className: string; ids: string[]; children: ReactNode };
+// still: with another one of these it is another part of the list that is shown, so nothing moves.
+type Props = { still?: string; shelf?: boolean; className: string; ids: string[]; children: ReactNode };
 type State = { held: Map<string, number> | null };
 type Position = { x: number; y: number; opacity: number; number: number; svg: SVGSVGElement };
 type Snapshot = Map<string, Position> | null;
@@ -42,7 +43,8 @@ export default class EggFlow extends Component<Props, State, Snapshot> {
   }
 
   getSnapshotBeforeUpdate(prev: Props): Snapshot {
-    const { ids } = this.props;
+    const { ids, still } = this.props;
+    if (prev.still !== still) return null;
     if (prev.ids === ids || (ids.length === prev.ids.length && ids.every((id, i) => prev.ids[i] === id))) return null;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
     // A fresh backup at the front still uses the usual laying animation.

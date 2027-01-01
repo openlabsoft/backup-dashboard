@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Cancelled, check, signal, sleep } from "./cancel";
-import { bare, Denied, Later, LONG, PATIENCE, plain, tag, type Talk } from "./s3";
+import { bare, Denied, Later, LONG, PATIENCE, plain, tag, type Near, type Talk } from "./s3";
 import type { S3 } from "./types";
+import { send } from "./upload-speed";
 
 // Microsoft Azure keeps files in "containers" and has requests of its own.
 const TEST = process.env.BACKUP_AZURE_ENDPOINT; // another server, for tests
@@ -36,12 +37,11 @@ async function ask(s3: S3, { method = "GET", key = "", query = {}, headers = {},
     `/${s3.accessKey}${at}`, ...Object.keys(query).sort().map((n) => `${n}:${query[n]}`)];
   const signature = createHmac("sha256", Buffer.from(s3.secretKey ?? "", "base64")).update(lines.join("\n")).digest("base64");
   const stop = signal();
-  const limit = AbortSignal.timeout(timeout);
   const asked = Object.entries(query).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
-  const r = await fetch(`${server(s3)}${at}${asked && `?${asked}`}`, {
-    method, body: body as BodyInit | undefined, redirect: "manual", cache: "no-store", signal: stop ? AbortSignal.any([limit, stop]) : limit,
+  const r = await send(`${server(s3)}${at}${asked && `?${asked}`}`, {
+    method, body, redirect: "manual", cache: "no-store",
     headers: { ...own, ...(sum && { "content-md5": sum }), ...(type && { "content-type": type }), authorization: `SharedKey ${s3.accessKey}:${signature}` },
-  }).catch(() => {
+  }, timeout, stop).catch(() => {
     if (stop?.aborted) throw new Cancelled();
     throw new Later(`${NAME}에 연결할 수 없음. 인터넷 또는 저장소 계정 이름 문제`);
   });
@@ -65,6 +65,15 @@ export const talkAzure = (s3: S3): Talk => ({
       return { key: coded ? decodeURIComponent(plain(name)) : plain(name), size: Number(tag(one, "Content-Length")), etag: bare(tag(one, "Etag")) };
     });
     return { found, next: tag(xml, "NextMarker") ?? "" };
+  },
+  async near(prefix, most = Infinity) {
+    const all: Near[] = [], nameOf = (one: string) => { const [, coded, name] = /<Name( Encoded="true")?>([\s\S]*?)<\/Name>/.exec(one)!; return coded ? decodeURIComponent(plain(name)) : plain(name); };
+    for (let marker = "", any = false; ;) {
+      const xml = await text(await ask(s3, { query: { restype: "container", comp: "list", prefix, delimiter: "/", maxresults: "1000", ...(marker && { marker }) } }));
+      for (const [, one] of xml.matchAll(/<BlobPrefix>([\s\S]*?)<\/BlobPrefix>/g)) all.push({ name: nameOf(one).slice(prefix.length, -1), folder: true, size: null });
+      for (const [, one] of xml.matchAll(/<Blob>([\s\S]*?)<\/Blob>/g)) { any = true; if (nameOf(one) !== prefix) all.push({ name: nameOf(one).slice(prefix.length), folder: false, size: Number(tag(one, "Content-Length")), at: tag(one, "Last-Modified") }); }
+      if (!(marker = tag(xml, "NextMarker") ?? "") || all.length >= most) { if (!any && !all.length) throw new Denied(404, "NoFolder", "폴더가 없음"); return all; }
+    }
   },
   get: async (key) => text(await ask(s3, { key })),
   open: (key, from) => ask(s3, { key, timeout: LONG, ...(from && { headers: { "x-ms-range": `bytes=${from}-` } }) }),

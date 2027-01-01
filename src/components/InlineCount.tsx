@@ -4,10 +4,10 @@ import styles from "./InlineCount.module.css";
 
 type Props = {
   rule: "days" | "years" | "store" | "records"; value: string; name: string; disabled: boolean;
-  sentence?: string; limit: number; error?: string; onChange: (value: string) => void;
+  sentence?: string; resetToOne?: boolean; limit: number; error?: string; onChange: (value: string) => void;
 };
 
-export default function InlineCount({ rule, value, name, disabled, limit, error, onChange, sentence: action }: Props) {
+export default function InlineCount({ rule, resetToOne, value, name, disabled, limit, error, onChange, sentence: action }: Props) {
   const input = useRef<HTMLInputElement>(null), previous = useRef(value);
   const step = (delta: number) => {
     const n = Number(value) || Number(previous.current);
@@ -38,11 +38,11 @@ export default function InlineCount({ rule, value, name, disabled, limit, error,
         e.currentTarget.select();
       }}
       onClick={(e) => e.currentTarget.select()}
-      onChange={(e) => { if (rule === "days" || /^\d*$/.test(e.target.value)) onChange(e.target.value); }}
+      onChange={(e) => { if (rule === "days" || (resetToOne ? /^-?\d*$/ : /^\d*$/).test(e.target.value)) onChange(e.target.value); }}
       maxLength={limit === 999 ? 3 : undefined}
       onBlur={() => {
         if (rule === "days") return;
-        const next = Number(value) ? String(Number(value)) : previous.current;
+        const next = Number(value) > 0 ? String(Number(value)) : resetToOne ? "1" : previous.current;
         if (Number(next) <= limit) {
           previous.current = next;
           if (value !== next) onChange(next);

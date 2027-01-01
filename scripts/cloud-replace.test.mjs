@@ -28,14 +28,14 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
   const old = { ...item, id: "old", set: "old-set", sub: "before", root: "fake" };
   await writeFile(join(root, "backups.json"), JSON.stringify({ jobs: [], state: {}, depots: [depot], guests: [old] }));
   const removed = [];
-  let corrupt = true, room = 3, there = "abc", alias = false;
+  let fate = "whole", saves, corrupt = true, room = 3, there = "abc", alias = false;
   const found = (text) => ({ name: item.name, folder: false, files: [{ name: item.name, bit: { size: 3, open: async () => Readable.from([Buffer.from(text)]) } }] });
   const { sameAs } = require(lib("copies"));
   const { addGuest } = require(lib("guests"));
   stub("copies", { sameAs });
   stub("guests", {
     addGuest, rootOf: () => "fake", cloudJob: (_, one) => ({ drive: { s3: { prefix: one.sub } } }),
-    locateGuest: async () => ({ found: { ...found(there), id: alias ? "original" : undefined } }), freeIn: async () => room,
+    locateGuest: async () => ({ found: { ...found(there), id: alias ? "original" : undefined } }), freeIn: async () => room, fateOf: async () => fate,
     removeUpload: async (_, one) => removed.push(one.set),
   });
   stub("validate", { lacking: () => "" });
@@ -44,13 +44,13 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
     list: async () => [], place: () => "fake",
     saveZipToBucket: async (dest) => {
       assert.notEqual(dest.drive.s3.prefix, old.sub);
-      return { set: corrupt ? "bad" : removed.length > 1 ? "moved" : "verified", parts: 1 };
+      return { set: corrupt ? "bad" : saves ?? (removed.length > 1 ? "moved" : "verified"), parts: 1 };
     },
   });
   t.mock.method(os, "hostname", () => "pc");
   let deleted = false;
+  stub("disk-moves", { pickUp: async () => ({ job, made: item.made, found: { ...found("abc"), id: "original" } }) });
   stub("disks", {
-    pickUp: async () => ({ job, made: item.made, found: { ...found("abc"), id: "original" } }),
     leave: async () => { deleted = true; return 3; },
   });
   const key = lib("parcels");
@@ -106,7 +106,7 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
   assert.equal(await move(true), "1개 실패 (이미 그 저장소에 있음)");
   assert.equal(deleted, false);
   alias = false;
-  assert.equal(await move(false), "1개 이동");
+  assert.equal(await move(false), "1개 이미 있어 원본만 삭제");
   assert.equal(deleted, true);
   assert.deepEqual((await read()).guests.map((g) => g.set), ["verified"]);
   deleted = false;
@@ -118,4 +118,44 @@ test("cloud replacement publishes only a fully verified upload", async (t) => {
   assert.equal(await move(true), "1개 덮어씀");
   assert.equal(deleted, true);
   assert.deepEqual((await read()).guests.map((g) => g.set), ["moved"]);
+
+  // What the list knows is in the cloud no more: it is brought again, beside what may be left there, and nothing else is deleted for it.
+  const known = removed.length;
+  fate = "lost";
+  saves = "again";
+  assert.equal(await move(false), "1개 이동");
+  assert.deepEqual((await read()).guests.map((g) => g.set), ["again"]);
+  assert.equal(removed.length, known);
+  fate = "whole";
+  saves = undefined;
+  assert.equal(await move(true), "1개 덮어씀");
+
+  // Another file with that name, which somebody saw and chose to overwrite.
+  const { ship, shipThere } = require(lib("ship")), one = { ...wish, from: "first", name: item.name };
+  there = "xyz";
+  deleted = false;
+  const before = removed.length, look = await shipThere(one, "delete");
+  assert.equal(look.same, undefined);
+  assert.deepEqual([look.sent, look.there.bytes], [{ bytes: 3, at: item.made }, 3]);
+  const send = async (over) => {
+    await ship({ ...one, over }, "delete", true);
+    for (let i = 0; i < 150; i++) { const { ended } = shipView(job.id); if (ended) return ended; await wait(20); }
+    assert.fail("timeout");
+  };
+  await assert.rejects(send("old"), /그 사이에 파일이 바뀜/);
+  corrupt = true;
+  assert.equal((await send(look.there.mark)).good, false);
+  assert.equal(deleted, false);
+  assert.deepEqual((await read()).guests.map((g) => g.set), ["moved"]);
+  assert.ok(!removed.slice(before).includes("moved"));
+  corrupt = false;
+  alias = true;
+  assert.equal((await shipThere(one, "delete")).same, true);
+  await assert.rejects(send(look.there.mark), /이미 그 저장소에 있음/);
+  alias = false;
+  saves = "chosen";
+  assert.equal((await send(look.there.mark)).good, true);
+  assert.equal(deleted, true);
+  assert.deepEqual((await read()).guests.map((g) => g.set), ["chosen"]);
+  assert.equal(removed.at(-1), "moved");
 });

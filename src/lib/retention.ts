@@ -1,13 +1,11 @@
+import type { Preview, Shown } from "./retention-sums";
 import { createHash, randomUUID } from "node:crypto";
-import { byDays, dayPrefix, daysOf, goes, type Rule, type Where } from "./keep";
+import { allOf, allPrefix, byDays, dayPrefix, daysOf, goes, type Rule, type Where } from "./keep";
 
 // place, store: only of what is counted by itself: the folder in a copy store or one of several places of a backup, and what it is called.
 // bytes: null while it is being measured. It is only shown, and does not make another plan.
 export type Inventory = { name: string; at: string; last: boolean; stamp: string; place?: string; bytes?: number | null };
 export type Card = { id: string; name: string; store?: string; config: string; files: Inventory[]; reason?: string };
-type Shown = Pick<Inventory, "at" | "name" | "place" | "bytes">;
-// where, listed: said again, for a page that asks a version which does not know of it.
-export type Preview = { token: string; where?: string; spot?: string; free?: true; listed?: true; cards: { id: string; name: string; store?: string; reason?: string; keep: Shown[]; remove: Shown[] }[] };
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sure = (value: unknown) => digest(JSON.stringify(value, (key, one) => (key === "bytes" ? undefined : one)));
 const changed = "백업이나 선택 범위가 변경됨. 다시 확인 필요";
@@ -45,6 +43,7 @@ export function onlyListed(cards: Card[], listed?: Map<string, Set<string>>): Ca
 // Which backups go, as it was chosen on the page for the disks.
 export function ruleOf(body: Record<string, unknown>, actual: string[], apply = false): Rule {
   const days = daysOf(body);
+  if (allOf(body)) { scope(1, body.ids, actual); return { all: true }; }
   if (days === undefined) return { n: scope(body.n, body.ids, actual) };
   scope(1, body.ids, actual);
   // Reuse the preview's exact instant, even if another backup crossed the boundary while confirming.
@@ -67,7 +66,7 @@ export function plan(card: Card, rule: number | Rule) {
 const tickets = new Map<string, { expires: number; key: string; before?: string }>();
 export function preview(actor: string, cards: Card[], n: number | Rule, where?: Where, spot?: string): Preview {
   const age = typeof n !== "number" && "days" in n ? n : undefined;
-  const token = (where && age ? dayPrefix(where, age.days) : where ? where + ":" : "") + randomUUID();
+  const token = (where && typeof n !== "number" && "all" in n ? allPrefix(where) : where && age ? dayPrefix(where, age.days) : where ? where + ":" : "") + randomUUID();
   const result = { token, cards: cards.map((card) => plan(card, n)) };
   if (tickets.size >= 64) tickets.delete(tickets.keys().next().value!);
   tickets.set(token, { before: age?.before, expires: Date.now() + 300000, key: sure([actor, where, spot, cards, n]) });

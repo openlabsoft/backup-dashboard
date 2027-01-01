@@ -1,0 +1,20 @@
+/* The badge of a running backup: a soft light goes through its colours, and the dot and the letters rise as it comes by. One beat for all, the same as that of the line round the icon.
+   White stays readable on every colour here (at least 4.5 to 1), in light and dark themes. */
+.badge.badge.badge.badge { --beat: 1.4s; position: relative; isolation: isolate; background: #0c6b5e; color: #fff; }
+.light { position: absolute; z-index: -1; inset: 0; overflow: clip; border-radius: inherit; }
+.wave { position: relative; }
+.wave > span:first-child { color: transparent; }
+/* A little wider than the word, for letters by themselves can take a hair more room. Should they fit in fewer lines then, they stand in the middle. */
+.letters { position: absolute; inset: 0; inset-inline-end: -3px; align-content: center; }
+.letters b { display: inline-block; font-weight: inherit; }
+.letters i { display: inline-block; font-style: normal; white-space: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Only moved, never painted again. */
+  .light::after { content: ""; position: absolute; inset-block: 0; left: 0; width: 200%; background: linear-gradient(90deg, #12826a, #0a6c80 26%, #0a4a5c 50%, #0b5f58 74%, #12826a) 0 0 / 50% 100%; animation: flow var(--beat) linear infinite; }
+  [dir="rtl"] .light::after { animation-direction: reverse; }
+  .badge.badge::before { animation: beat var(--beat) calc(-0.83 * var(--beat)) ease-in-out infinite; }
+  .letters i { animation: rise var(--beat) calc((var(--at, 0.5) - 1) * var(--beat)) ease-in-out infinite; }
+  @keyframes flow { from { transform: translateX(-50%); } to { transform: none; } }
+  @keyframes beat { 0%, 100% { transform: scale(1.2); } 50% { transform: scale(0.85); } }
+  @keyframes rise { 0%, 100% { transform: translateY(-0.13em); } 50% { transform: translateY(0.07em); } }
+}

@@ -1,0 +1,16 @@
+/* What the line has left. It asks for no more than what stands behind needs. */
+.room { display: flex; flex: 1 1 auto; align-items: center; gap: 2px 8px; min-width: 0; }
+.room:has(> [aria-hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.room:has(> [aria-hidden]) > * { grid-area: 1 / 1; justify-self: start; }
+.room:has(> [aria-hidden]) > .since { z-index: 1; width: 0; min-width: 100%; }
+/* When a backup last went well, beside the shield. It only takes the room that the line has left and never makes it higher: what does not fit goes into a second line, which is cut off. */
+.since { display: flex; flex: 1 1 0; flex-wrap: wrap; align-content: flex-start; gap: 0 0.3em; min-width: 0; max-width: max-content; height: 1.5em; margin-inline-start: -2px; overflow: hidden; pointer-events: none; color: var(--soft); font-size: 0.76rem; font-weight: 600; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.since > * { flex: none; pointer-events: auto; }
+/* Takes the first line when nothing fits. */
+.since > i { width: 1px; height: 1.5em; margin-inline-end: -0.3em; }
+.since > .time { cursor: pointer; }
+/* In languages that have the time at the end: it is still the words that go first. */
+.since[data-turned] { flex-direction: row-reverse; justify-content: flex-end; }
+.since[data-turned] > i { margin-inline: -0.3em 0; }
+/* Here the shield is in the corner, so this stands beside the name of the PC. */
+@media (max-width: 600px) { .since { margin-inline-start: 0; } }

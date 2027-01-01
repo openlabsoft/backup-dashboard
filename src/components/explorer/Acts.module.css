@@ -1,0 +1,54 @@
+/* What is taken with the mouse, where it can be put, and the windows that ask about it. Only colours change while something is held, so nothing moves. */
+.ghost { position: fixed; z-index: 70; top: 0; left: 0; pointer-events: none; translate: -400px 0; }
+.ghost i { position: absolute; display: flex; top: -40px; left: -22px; filter: drop-shadow(0 7px 9px color-mix(in srgb, var(--ink) 32%, transparent)); }
+.ghost i svg { flex: none; width: 46px; height: 56px; }
+.ghost i svg + svg { margin-inline-start: -25px; }
+.ghost em { position: absolute; top: -52px; left: 52px; display: grid; place-items: center; box-sizing: border-box; min-width: 25px; height: 25px; padding: 0 7px; border: 2px solid var(--solid); border-radius: 99px; background: #c62828; color: #fff; font-size: 0.82rem; font-style: normal; font-weight: 800; }
+.ghost p { position: absolute; top: 24px; left: 16px; display: flex; gap: 7px; max-width: 340px; margin: 0; padding: 8px 14px; border-radius: 11px; background: var(--ink); box-shadow: 0 7px 18px color-mix(in srgb, var(--ink) 26%, transparent); color: var(--solid); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.ghost p b { overflow: hidden; font-weight: 800; text-overflow: ellipsis; }
+.frame { position: fixed; z-index: 54; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 4px; background: color-mix(in srgb, var(--accent) 13%, transparent); pointer-events: none; }
+
+[data-path][data-cut] { opacity: 0.5; }
+:global(html[data-taking]) :is([data-held], [data-into]:is([data-aim="no"], [data-aim="here"]), [data-pin][data-aim="no"]) { opacity: 0.45; }
+:global(html[data-taking]) [data-into][data-aim="yes"] { outline: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line)); outline-offset: -2px; }
+:global(html[data-taking]) :is([data-into], [data-pin])[data-aim="over"] { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 24%, var(--solid)); }
+:global(html[data-taking]) [data-ground][data-aim="over"] { outline: 3px solid var(--accent); outline-offset: -3px; box-shadow: inset 0 0 0 200vmax color-mix(in srgb, var(--accent) 7%, transparent); }
+:global(html[data-taking]) div[data-into][data-aim="here"] { opacity: 1; }
+:global(html[data-taking]) div[data-into][data-aim="here"] > * { opacity: 0.45; }
+:global(html[data-taking]) div[data-into][data-aim="here"]::after { content: attr(data-says); position: absolute; inset-inline-end: 6px; top: 50%; padding: 2px 9px; border-radius: 99px; background: var(--ink); color: var(--solid); font-size: 0.74rem; font-weight: 700; translate: 0 -50%; }
+
+/* near: in a bubble at the folder that it was put on; put: in a popup. */
+.near.near { width: min(340px, calc(100vw - 64px)); }
+.near.near[data-over] { width: min(390px, calc(100vw - 72px)); }
+:is(.near, .put) footer button { box-sizing: border-box; min-height: 36px; padding-block: 7px; padding-inline: 18px; border: 0; border-radius: 10px; background: var(--tint); color: var(--accent-strong); font-size: 0.88rem; font-weight: 700; }
+:is(.near, .put) footer button:hover { background: color-mix(in srgb, var(--accent) 22%, var(--solid)); }
+:is(.near, .put) footer button[data-first] { background: var(--accent); color: var(--on-accent); }
+:is(.near, .put) footer button[aria-disabled="true"] { background: var(--well); color: var(--soft); opacity: 0.75; }
+.put footer { justify-content: flex-end; }
+.what { display: flex; align-items: center; gap: 13px; }
+.what i { display: flex; flex: none; }
+.what i svg { width: 36px; height: 44px; }
+.what i svg + svg { margin-inline-start: -20px; }
+.what p { display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; gap: 1px 7px; min-width: 0; margin: 0; line-height: 1.45; }
+.what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 0.95rem; font-weight: 700; }
+.what span { white-space: nowrap; color: var(--soft); font-size: 0.86rem; font-weight: 600; }
+.what small { grid-column: 1 / -1; color: var(--soft); font-size: 0.84rem; font-weight: 600; }
+.to.to { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 11px; background: var(--tint); color: var(--accent-strong); font-size: 0.9rem; }
+.to svg { flex: none; }
+.to b { min-width: 0; overflow-wrap: anywhere; font-weight: 750; }
+[dir="rtl"] .to > svg:first-child { transform: scaleX(-1); }
+.cards { display: grid; gap: 2px; padding: 9px 12px; border: 1px solid light-dark(#e6c58a, #7a5a20); border-radius: 11px; background: light-dark(#fff8ea, #2f2614); font-size: 0.84rem; line-height: 1.45; }
+.cards span { color: light-dark(#8a5300, #ffc46b); font-weight: 700; }
+.cards b { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.cards small { color: var(--soft); font-size: 0.8rem; }
+.cards[data-alone] { border-color: color-mix(in srgb, var(--failed) 45%, var(--line)); background: color-mix(in srgb, var(--failed) 8%, var(--solid)); }
+.cards[data-alone] span { color: var(--failed); }
+/* Whether what is deleted can be got back. */
+.bin.bin { margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); color: var(--soft); font-size: 0.86rem; font-weight: 600; line-height: 1.45; }
+.bin[data-gone] { border-color: color-mix(in srgb, var(--failed) 45%, var(--line)); background: color-mix(in srgb, var(--failed) 8%, var(--solid)); }
+.bin[data-gone] b { display: block; color: var(--failed); font-weight: 800; }
+/* What the editing of other folders brings, before it is turned on for the first time. */
+.told { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; line-height: 1.5; }
+.told li { display: grid; gap: 1px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--well); color: var(--soft); }
+.told b { color: var(--ink); font-weight: 750; }
+.field.field { box-sizing: border-box; width: 100%; margin: 0; }

@@ -74,6 +74,8 @@ export function member(req: IncomingMessage): Member | undefined {
   const who = login.members.find((m) => m.id === id && !m.waits);
   return who && Number(until) > Date.now() && same(Buffer.from(mark), Buffer.from(sign(who, until))) ? who : undefined;
 }
+// Until when a page that is open now may stay so without signing in again.
+export const staysUntil = (req: IncomingMessage) => Number(/(?:^|;\s*)backup_dashboard=(\d+)\./.exec(req.headers.cookie ?? "")?.[1]) || Infinity;
 export const atLeast = (who: Member | undefined, level: Level) => !!who && ORDER.indexOf(who.level) >= ORDER.indexOf(level);
 
 // How much a request takes. What is not named here is for the administrator.
@@ -84,21 +86,26 @@ export function needs(method: string, url: string): Level {
   if (/^\/api\/logs(\/|$)/.test(url)) return "admin";
   if (/^\/api\/jobs\/([^/]+\/download$|download\/)/.test(url)) return "admin"; // all that is in the backup, passwords of a server too
   if (/^\/api\/jobs\/depot-/.test(url)) return "admin"; // a store that all backups can use, see depots.ts
+  if (method === "POST" && url === "/api/jobs/phone-explore") return "view"; // what it asks for tells how much it takes, see relay-explore.ts
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/drills(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
   if (/^\/api\/disks(\/|$)/.test(url)) return look ? "view" : "delete";
+  if (look ? /^\/api\/files\/\w+$/.test(url) : method === "POST" && /^\/api\/files\/(head|groups|names|tallest|issues|recent)$/.test(url)) return "view";
+  if (look ? url === "/api/explore/roots" : method === "POST" && /^\/api\/explore\/(list|find|about|link|compare)$/.test(url)) return "view"; // below "edit" only the stores, see explore.controller.ts
+  if (method === "POST" && /^\/api\/explore\/(folder|check|carry|undo\/marks|out(\/(there|state|stop))?)$/.test(url)) return "edit"; // moving takes "delete", see explore-moves.controller.ts
+  if (method === "POST" && /^\/api\/explore\/(rename|undo\/(folder|sweep))$/.test(url)) return "delete";
   if (/^\/api\/check(\/|$)/.test(url) || /^\/api\/depots\/[^/]+\/open$/.test(url)) return "edit";
   if (/^\/api\/ship\/(copy|stop|offer|accept|names|read|close|list|write|finish|step|abort)$/.test(url)) return "edit"; // backup files between PCs, see ship.ts
-  if (/^\/api\/ship\/(move|leave)$/.test(url)) return "delete";
+  if (/^\/api\/ship\/(move|leave|there|standing)$/.test(url)) return "delete";
   if (look && /^\/api\/ship\/state\/[\w-]+$/.test(url)) return "view";
   if (url === "/api/password" || url === "/api/activity" || /^\/api\/keys(\/|$)/.test(url) || (url === "/api/version" && look)) return "view";
-  if (look && url === "/api/settings/pc") return "view";
+  if (look && (url === "/api/settings/pc" || url === "/api/list-page")) return "view";
   if (look && /^\/api\/pcs\/[^/]+\/page$/.test(url)) return "view";
   return "admin";
 }
 
 const tries = new Map<string, { count: number; at: number }>();
-function slowDown(req: IncomingMessage, what: string) {
+export function slowDown(req: IncomingMessage, what: string) {
   const now = Date.now();
   for (const [who, t] of tries) if (now - t.at > REST) tries.delete(who);
   const who = `${what} ${at(req)}`;

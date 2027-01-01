@@ -1,8 +1,17 @@
-.eggs { display: flex; align-items: center; gap: 12px; margin-block: -8px; margin-inline-end: auto; }
-.label { color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
-.label small { display: block; color: var(--soft); font-size: 0.78rem; font-weight: 600; }
+/* The button with all of them and the newest ones, in one line with the buttons at the end. The eggs take what these leave; where not even one has room the buttons go below. */
+.eggs { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; margin-block: -3px; }
+.eggs .label.label.label { display: grid; flex: none; align-content: center; justify-items: start; gap: 0; min-width: 112px; min-height: 58px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-size: 0.79rem; font-weight: 600; line-height: 1.3; text-align: start; white-space: nowrap; transition: background-color 0.15s; }
+.eggs .label.label.label:hover { background: var(--tint); }
+.label b { display: flex; align-items: center; gap: 5px; font-weight: inherit; }
+.label small { color: var(--soft); font-size: 0.76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* It counts as wide as one egg, and is measured to see how many go in. */
+.shelf { display: flex; flex: 1 1 0; align-items: center; gap: 4px; min-width: 0; contain: inline-size; }
+.shelf .few { flex: none; }
 .label .total { color: var(--ink); font-variant-numeric: tabular-nums; }
 .eggs svg { display: block; overflow: visible; }
+/* Side by side: the number of each is above the age of the next one. */
+.few { isolation: isolate; }
+.few > svg { position: relative; z-index: calc(1000000 - var(--nth, 0)); }
 .place { cursor: pointer; outline: none; }
 .place > :not(.target) { pointer-events: none; }
 .place:focus-visible .shell { stroke: var(--accent); stroke-width: 2.5; }
@@ -20,11 +29,20 @@
 .tiny { display: block; flex: none; }
 .shine { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
 
+.lock circle { fill: var(--soft); stroke: var(--solid); stroke-width: 1.3; }
+.lock path { fill: none; stroke: var(--solid); stroke-width: 1.05; }
+.lock rect { fill: var(--solid); }
+
+.stored circle { fill: var(--egg-stored); stroke: var(--solid); stroke-width: 1.3; }
+.stored rect, .stored path { fill: #fff; }
+
 /* Which one it is: 1 is the newest. */
 .dot { fill: var(--accent); stroke: var(--solid); stroke-width: 1.5; }
 /* On a light shell in every theme. */
 .place [fill="var(--accent)"] { fill: var(--egg-mark); }
 .size { fill: var(--egg-ink); font-size: 7.6px; font-weight: 800; letter-spacing: -0.02em; text-anchor: middle; }
+.age rect { fill: var(--solid); stroke: color-mix(in srgb, var(--soft) 55%, var(--solid)); stroke-width: 0.6; }
+.age text { fill: var(--ink); font-weight: 750; letter-spacing: -0.02em; text-anchor: middle; }
 .number { fill: var(--on-accent); font-size: 8.5px; font-weight: 800; text-anchor: middle; }
 .fresh rect { fill: #e5484d; }
 .fresh text { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }
@@ -34,13 +52,13 @@
 .flash { fill: none; stroke: #ffc93c; stroke-width: 2.4; stroke-linecap: round; opacity: 0; transform-origin: 0 0; animation: rays 0.8s ease-out calc(0.35s + var(--i) * 0.14s); }
 
 /* Laid one after the other; then now and then one of them stirs: see now-and-then.ts. */
-.egg { animation: lay 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 0.14s) backwards; }
-.egg[data-stir] { animation: lay 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 0.14s) backwards, stir 0.72s ease-in-out; } /* the first one again, or it would be laid once more */
-.place:hover .egg { animation: wobble 0.7s ease-in-out; }
-.place[aria-expanded="true"] .egg { animation: hop 0.6s cubic-bezier(0.3, 0.7, 0.4, 1); }
+.egg { --lay: 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 0.14s) backwards; animation: lay var(--lay); }
+.egg[data-stir] { animation: lay var(--lay), stir 0.72s ease-in-out; } /* the first one again, or it would be laid once more */
+.place:hover .egg { animation: lay var(--lay), wobble 0.7s ease-in-out; }
+.place[aria-expanded="true"] .egg { animation: lay var(--lay), hop 0.6s cubic-bezier(0.3, 0.7, 0.4, 1); }
 .spark { transform-origin: 50% 50%; fill: #ffc93c; opacity: 0; animation: spark 0.9s ease-out calc(0.45s + var(--i) * 0.14s); }
 .place:hover .spark, .place[aria-expanded="true"] .spark { animation: twinkle 1.1s ease-in-out infinite; }
-@keyframes lay { from { transform: translateY(-26px) scale(0.55); } 55% { filter: brightness(1.7) drop-shadow(0 0 6px #ffc93c); } 75% { filter: brightness(1); } 88% { filter: brightness(1.5) drop-shadow(0 0 4px #ffc93c); } }
+@keyframes lay { from { transform: translateY(-26px); } 55% { filter: brightness(1.7) drop-shadow(0 0 6px #ffc93c); } 75% { filter: brightness(1); } 88% { filter: brightness(1.5) drop-shadow(0 0 4px #ffc93c); } }
 @keyframes rays { 0% { opacity: 0; transform: scale(0.5); } 35% { opacity: 1; transform: scale(1); } 60% { opacity: 0.3; } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.18); } }
 @keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(-20deg); } }
 @keyframes blink { 50% { opacity: 0.55; } }
@@ -57,16 +75,14 @@
 .told header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 9px 16px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--wash) 12%, var(--solid)); }
 .told header svg { flex: none; }
 .told header time { margin-inline-start: auto; min-width: 0; color: var(--ink); font-size: .8rem; font-weight: 600; text-align: end; }
-.eggs .told dl { gap: 6px 18px; padding: 12px 16px 14px; font-size: 0.84rem; }
+.eggs .told dl { gap: 6px 18px; padding: 10px 16px 14px; font-size: 0.84rem; }
 .eggs .told dd { font-weight: 500; }
 .told footer { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: .82rem; }
 .told footer:not(:has(button, a)), .buttons:empty { display: none; }
 /* Glass cards override the page colours beneath the popover. */
 :root { --egg-button-tint: var(--tint); }
 .buttons { --tint: var(--egg-button-tint); --panel: var(--solid); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 7px; }
-/* They are piled up from the bottom: an odd one stands alone in the first line. */
-.buttons > :first-child:nth-last-child(odd) + * { grid-column-start: 1; }
-.eggs .told .buttons :is(a, button) {
+:is(.eggs .told .buttons, .buttons.set.set) :is(a, button) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 36px;
   padding: 6px 8px; font-size: 0.84rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto;
 }
@@ -78,7 +94,7 @@
 [data-theme="glass"] .buttons a { border-radius: 99px; }
 [data-theme="neon"] .buttons a { border-radius: 4px; }
 [data-theme="blueprint"] .buttons a { border-radius: 3px; }
-:is([data-theme="glass"], [data-theme="waves"], [data-theme="space"], [data-theme="neon"]) .eggs .told .buttons :is(a, button) { box-shadow: none; transform: none; }
+:is([data-theme="glass"], [data-theme="waves"], [data-theme="space"], [data-theme="neon"]) :is(.eggs .told .buttons, .buttons.set.set) :is(a, button) { box-shadow: none; transform: none; }
 [data-theme="retro"] .buttons a { box-shadow: inset -3px -3px 0 rgb(0 0 0 / 0.35), inset 3px 3px 0 rgb(255 255 255 / 0.28), 0 0 0 2px #0b0726; }
 [data-theme="retro"] .buttons a:active { transform: translate(2px, 2px); }
 .buttons :is(a, button):not(:focus-visible) { outline: none; }
@@ -91,33 +107,70 @@
 .kind[data-big] small { font-size: 0.78rem; }
 .told header strong { display: grid; gap: 4px; min-width: 0; }
 .told header b { color: var(--soft); font-size: 0.82rem; font-weight: 600; }
-.eggs .told dd.at { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
-.told dd.at svg { flex: none; }
+/* Each file in a box of its own: which kind of store it lies in, and where that is. */
+.files { display: grid; gap: 7px; margin: 0; padding: 12px 16px 0; list-style: none; font-size: 0.84rem; }
+.files li:not(.also) { display: grid; gap: 6px; min-width: 0; padding: 8px 11px 9px; border: 1px solid var(--line); border-radius: 10px; }
+.files p { display: flex; align-items: baseline; gap: 7px; min-width: 0; margin: 0; padding: 0; color: var(--ink); font-size: inherit; line-height: 1.4; }
+.files p > :is(svg, b) { flex: none; }
+.files svg { align-self: flex-start; margin-top: 1px; }
+.files b { font-weight: 700; }
+.files p > span:not([data-role]) { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.files p > small:not(.account) { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--soft); font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.also { padding-inline: 2px; color: var(--soft); font-size: 0.78rem; font-weight: 600; }
+/* Whose account it is: the line is there from the start, and the speech bubble is as wide with it as without. */
+.told .account { flex: 1 1 0; min-width: 0; contain: inline-size; overflow: hidden; color: var(--ink); font-size: inherit; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+.told .account[data-there] { opacity: 1; }
+.told .account[data-unknown] { color: var(--soft); }
 @media (max-width: 480px) { .told { width: min(405px, calc(100vw - 28px)); min-width: 0; } .eggs .told dl { grid-template-columns: auto minmax(0, 1fr); } .eggs .told dd { overflow-wrap: anywhere; } }
 .downloading[aria-busy="true"] svg { stroke: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; box-sizing: border-box; animation: downloadTurn 0.9s linear infinite; }
 @keyframes downloadTurn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .downloading[aria-busy="true"] svg { animation: none; } }
 .few { display: flex; min-height: 50px; }
 [data-arrived] :is(.egg, .spark, .flash) { --i: -20 !important; }
-.eggs .every { min-width: 80px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid); font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
+[data-arrived] .fresh { animation: none; }
+[data-arrived] .fresh[data-blink] { animation: blink 1.8s ease-in-out 2; }
 .eggs .sum { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
-/* On a phone the eggs stand on a line of their own, below the words and the button. */
-@media (max-width: 520px) { .eggs { flex-wrap: wrap; width: 100%; gap: 8px 12px; margin-block: 0; } .eggs .every { margin-inline-start: auto; } .few { flex-wrap: wrap; order: 1; flex: 1 0 100%; min-width: 0; } }
+/* In the head of a folded card: beside its name, and it never makes the line higher. */
+.room { display: flex; align-items: center; align-self: center; min-width: 0; height: 0; margin-inline-start: 12px; }
+.eggs.small { flex: none; flex-wrap: nowrap; width: auto; gap: 7px; margin: 0; }
+.small .few { flex-wrap: nowrap; order: 0; flex: none; min-height: 0; }
+/* How many more there are: a press opens all of them. */
+.eggs .rest.rest.rest { position: relative; min-height: 26px; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-size: 0.79rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eggs .rest.rest.rest:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
+/* Easier to press than it looks. */
+.rest::after { content: ""; position: absolute; inset: -8px -6px; }
+/* Below how much room there is at a place. The line is always there, so that nothing moves when they come. */
+.lies_here { display: flex; align-items: center; height: 50px; min-width: 0; margin-top: 2px; }
+.lies_here .eggs.small { margin-inline-start: -4px; line-height: 1.3; } /* the shell itself begins where the path does */
+.many { color: var(--soft); font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lies_here svg[data-lies] { border-radius: 11px; outline: 2px solid var(--mark-line, transparent); outline-offset: -2px; background: var(--mark-fill, transparent); } /* marked, as in the tab with the backup files */
+.lies_here .few:empty { display: none; }
+.lies_here .rest.rest.rest.rest { min-height: 34px; font-size: 0.88rem; } /* as much larger as the eggs are */
+.eggs.apart { display: contents; }
 /* All of them, in the popup: a box for each place. */
 .places { display: grid; gap: 14px; }
-.sum + .places { margin-top: 12px; }
+.sum + div { margin-top: 12px; }
 .places section { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.places section::after { border-radius: 12px; } /* of a row that takes an egg */
 /* The one it was opened for. */
-.places [data-asked] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); scroll-margin: 12px; }
-.places [data-asked] header { background: color-mix(in srgb, var(--accent) 18%, var(--solid)); }
 .places header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .places h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--ink); font-size: 0.95rem; overflow-wrap: anywhere; }
 .places h3 small { padding: 0 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--solid); color: var(--soft); font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.places h3 [data-account] { font-size: 0.8rem; font-weight: 500; }
+.places header:has(.explore) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.places .explore { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-size: 0.82rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.places .explore svg { width: 15px; height: 15px; }
+.places .explore:hover { background: var(--tint); }
 .places .at { grid-column: 2 / -1; margin: 0; color: var(--soft); font-size: 0.8rem; overflow-wrap: anywhere; }
-@media (max-width: 520px) { .places header .sum { grid-column: 2 / -1; } }
+@media (max-width: 520px) { .places header .sum { grid-column: 2 / -1; } .places header .explore { grid-area: 1 / 4; padding: 0 9px; } .places header .explore span { display: none; } }
+:is(.all, .few) { user-select: none; -webkit-user-select: none; } /* they are dragged, and no text with them */
+.all [popover] { user-select: text; -webkit-user-select: text; }
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 18px 8px; padding: 16px 10px 14px; }
 .all figure { display: grid; min-width: 0; justify-items: center; gap: 6px; margin: 0; }
 .all figcaption { display: flex; align-items: center; gap: 3px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.all .spare { visibility: hidden; }
+.spare > i { height: 50px; }
+.places .pages { padding: 0 14px 12px; }
 .copySlot { display: inline-grid; place-items: center; width: 13px; height: 17px; flex: none; }
 .copySlot [role="button"] { display: grid; place-items: center; width: 100%; height: 100%; color: inherit; }
 .copySlot svg { width: 13px; height: 13px; }

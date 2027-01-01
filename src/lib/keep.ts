@@ -12,7 +12,15 @@ export const MAX_DAYS = 36500;
 export const dayError = "1~36500 사이의 정수 필요";
 export const upgrade = "이 PC의 프로그램 버전업 필요";
 export const validDays = (days: unknown): days is number => typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= MAX_DAYS;
-export type Cleanup = { n: number } | { days: number };
+export type Cleanup = { n: number } | { days: number } | { all: true };
+
+export function allOf(body: Record<string, unknown>) {
+  if (!("all" in body)) return false;
+  if (body.all !== true || body.free !== true || (body.where !== "main" && body.where !== "copies") ||
+      "n" in body || "days" in body || "spot" in body || "listed" in body) throw new Error("저장소 선택 필요");
+  return true;
+}
+export const allPrefix = (where: Where) => where + ":all:";
 
 // Only the PC holding the files decides the cutoff. Never accept a date or an old unit from a client.
 export function daysOf(body: Record<string, unknown>) {
@@ -25,5 +33,5 @@ export const dayPrefix = (where: Where, days: number) => `${where}:days:${days}:
 export const dayTicket = (token: unknown, where: Where, days: number) => typeof token === "string" && token.startsWith(dayPrefix(where, days));
 export const byDays = (days: number) => ({ days, before: new Date(Date.now() - days * 86400000).toISOString() });
 
-export type Rule = { n: number } | { days: number; before: string }; // n: the newest ones that stay; before: older ones go
-export const goes = (at: string, nth: number, rule: Rule) => ("n" in rule ? nth >= rule.n : Date.parse(at) < Date.parse(rule.before)); // nth: from the newest, which is 0
+export type Rule = { all: true } | { n: number } | { days: number; before: string }; // n: the newest ones that stay; before: older ones go
+export const goes = (at: string, nth: number, rule: Rule) => "all" in rule || ("n" in rule ? nth >= rule.n : Date.parse(at) < Date.parse(rule.before)); // nth: from the newest, which is 0

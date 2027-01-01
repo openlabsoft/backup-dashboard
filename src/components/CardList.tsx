@@ -5,7 +5,9 @@ import styles from "./Backups.module.css";
 import Fold from "./Fold";
 import { Group } from "./Pcs";
 import Guard from "./Guard";
+import PageNumbers from "./PageNumbers";
 import { moving, TIME } from "./slide";
+import { useHold } from "./virtual-line";
 
 // The backup cards, PC by PC. Only those near the window are in the page, however many there are: the room of the others is left empty, as high as they are.
 // How high one is, is measured while it is there; one that was never there counts as high as the first one of its kind.
@@ -13,12 +15,16 @@ const GUESS = { line: 80, whole: 1000, over: 70 }; // px, until the first one wa
 const PRESSED = 8; // the last cards that somebody used stay in the page: they keep what is open in them
 const LINGER = TIME + 160; // ms: what was in sight stays while something opens or closes above it
 
-export type Section = { pc: PcView; jobs: JobView[]; here: boolean; folded: boolean }; // here: this PC is shown
+export type Section = { pc: PcView; refresh: boolean; jobs: JobView[]; current: JobView[]; count: number; page: number; total: number; here: boolean; folded: boolean }; // here: this PC is shown
 type Props = {
   sections: Section[];
   several: boolean;
   brief: boolean;
-  isFound: (job: JobView) => boolean;
+  pcPage: number; // of the PCs, ten at a time
+  pcPages: number;
+  onPcPage: (page: number) => void;
+  onPage: (pc: string, page: number) => void;
+  onNear: (pcs: string[]) => void; // PCs of which cards that are near are not here yet
   isShort: (job: JobView) => boolean;
   stays: string[]; // cards that have to be in the page wherever they are
   onTuck: (pc: string, folded: boolean) => void;
@@ -36,17 +42,20 @@ let last: { near?: Near; seen: Set<string>; there: Set<string> } = { seen: new S
 
 const cardsIn = (box: Element) => [...box.querySelectorAll<HTMLElement>(":scope > li[data-kind]")];
 
-export default function CardList({ sections, several, brief, isFound, isShort, stays, onTuck, card }: Props) {
+export default function CardList({ sections, several, brief, pcPage, pcPages, onPcPage, onPage, onNear, isShort, stays, onTuck, card }: Props) {
   const top = useRef<HTMLDivElement>(null), end = useRef<HTMLDivElement>(null);
+  const pcBar = useRef<HTMLDivElement>(null);
+  // The numbers that were pressed, and where they stay in the window until all above them has its height. free: somebody scrolls meanwhile, so they go along.
+  const pinned = useRef<{ bar: HTMLElement; y?: number; free?: boolean } | null>(null);
   const [near, setNear] = useState<Near>({ from: -Infinity, to: 2 * innerHeight }); // px from the top of the list
   const [, again] = useState(0);
 
   const heightOf = (job: JobView) => { const kind = isShort(job) ? "line" : "whole"; return sizes[kind].get(job.id) ?? sizes.usual[kind] ?? GUESS[kind]; };
-  const found = useMemo(() => sections.map(({ jobs }) => jobs.filter(isFound)), [sections, isFound]);
+  const found = useMemo(() => sections.map(({ current }) => current), [sections]);
 
   // What is in the page. Whatever was in sight stays for a moment, unless it is scrolling that changed the picture.
   const still = last.near === near ? last.seen : new Set<string>();
-  const must = new Set([...stays, ...pressed]);
+  const must = new Set(stays);
   const shown = new Set<string>(); // cards
   const titles = new Set<string>(); // PCs
   const highs = sections.map(() => 0);
@@ -65,11 +74,37 @@ export default function CardList({ sections, several, brief, isFound, isShort, s
       highs[i] = y - from;
       if (i === 0 || still.has(`pc ${pc.id}`) || (y >= near.from && from <= near.to)) titles.add(pc.id);
     }
-    if (must.size || still.size) for (const { id } of jobs) if (must.has(id) || (here && still.has(id))) { shown.add(id); titles.add(pc.id); }
+    if (must.size) for (const { id } of jobs) if (must.has(id)) { shown.add(id); titles.add(pc.id); }
+    if (here) for (const { id } of found[i]) if (pressed.includes(id) || still.has(id)) { shown.add(id); titles.add(pc.id); }
   });
+
+  useHold([...shown]);
+  const lacks = sections.flatMap(({ pc, current, refresh }) => (current.some((job) => (refresh || "indexOnly" in job) && shown.has(job.id)) ? pc.id : [])).join();
+  useEffect(() => { if (lacks) onNear(lacks.split(",")); }, [lacks, onNear]);
+
+  // They are under what changes its height: the window goes along with them. Where it cannot, there is room above them or at the end.
+  const keep = () => {
+    if (!pinned.current) return;
+    const { bar, y } = pinned.current, tail = end.current!;
+    if (!bar.offsetParent) {
+      tail.style.height = bar.style.marginTop = "";
+      pinned.current = null;
+    } else if (y !== undefined) {
+      const room = () => parseFloat(bar.style.marginTop) || 0, had = room();
+      const delta = bar.getBoundingClientRect().top - y, above = Math.max(0, Math.ceil(had - scrollY - delta));
+      if (above !== had) bar.style.marginTop = above ? `${above}px` : "";
+      const now = bar.getBoundingClientRect().top - y;
+      const height = tail.offsetHeight + innerHeight + scrollY + now - document.documentElement.scrollHeight;
+      tail.style.height = `${Math.max(0, Math.ceil(height))}px`;
+      if (now) scrollBy({ top: now, behavior: "instant" });
+    }
+  };
+  const release = () => { if (pinned.current?.bar) pinned.current.bar.style.marginTop = ""; };
+  useLayoutEffect(release, [isShort, pcPages]);
 
   const measure = useRef<() => void>(() => {});
   useLayoutEffect(() => {
+    keep();
     const before = last.there;
     last = { near, seen: last.seen, there: shown };
     const begin = top.current!, box = end.current!.parentElement!;
@@ -126,6 +161,7 @@ export default function CardList({ sections, several, brief, isFound, isShort, s
       const root = document.documentElement, atEnd = scrollY > 0 && scrollY + innerHeight >= root.scrollHeight - 2;
       flushSync(() => settle(better));
       if (atEnd && scrollY + innerHeight < root.scrollHeight - 2) scrollTo({ top: root.scrollHeight, behavior: "instant" });
+      if (!pinned.current?.free) keep();
     };
 
     const { better } = learn();
@@ -137,34 +173,52 @@ export default function CardList({ sections, several, brief, isFound, isShort, s
   // What only stayed for a moment goes again.
   const lingers = shown.size;
   useEffect(() => {
-    const timer = setTimeout(() => { last.seen = new Set(); again((n) => n + 1); }, LINGER);
+    const timer = setTimeout(() => { last.seen = new Set(); if (pinned.current && !lacks) pinned.current = { bar: pinned.current.bar }; again((n) => n + 1); }, LINGER);
     return () => clearTimeout(timer);
-  }, [sections, brief, isShort, lingers]);
+  }, [sections, brief, isShort, lingers, lacks]);
 
   useEffect(() => {
     const box = end.current!.parentElement!;
     let asked = 0;
-    const look = () => { cancelAnimationFrame(asked); asked = 0; measure.current(); };
+    const look = () => {
+      cancelAnimationFrame(asked);
+      asked = 0;
+      if (pinned.current?.free && pinned.current.y !== undefined) pinned.current.y = pinned.current.bar.getBoundingClientRect().top;
+      measure.current();
+    };
     const soon = () => { asked ||= requestAnimationFrame(look); };
     const sizer = new ResizeObserver(soon);
     sizer.observe(box);
     const use = ({ target }: Event) => { const id = (target as Element).closest?.("li[data-kind]")?.id; if (id && pressed[0] !== id) pressed = [id, ...pressed.filter((one) => one !== id)].slice(0, PRESSED); };
+    const free = () => { if (pinned.current) pinned.current.free = true; };
+    for (const kind of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(kind, free, { capture: true, passive: true });
     addEventListener("scroll", look, { passive: true });
     addEventListener("resize", soon);
     for (const kind of ["pointerdown", "focusin", "keydown"]) box.addEventListener(kind, use);
     return () => {
       cancelAnimationFrame(asked);
       sizer.disconnect();
+      for (const kind of ["wheel", "touchmove", "pointerdown", "keydown"]) removeEventListener(kind, free, true);
       removeEventListener("scroll", look);
       removeEventListener("resize", soon);
       for (const kind of ["pointerdown", "focusin", "keydown"]) box.removeEventListener(kind, use);
     };
   }, []);
 
+  // A short last page can otherwise force the browser to scroll up before the next paint.
+  function turn(bar: HTMLElement, change: () => void) {
+    const tail = end.current!;
+    const y = bar.getBoundingClientRect().top;
+    release();
+    pinned.current = { bar, y };
+    tail.style.height = `${innerHeight}px`;
+    change();
+  }
+
   const parts: React.ReactNode[] = [];
   let empty = 0;
   const room = (key: string) => { if (empty > 0) parts.push(<div key={`before ${key}`} className={styles.room} style={{ height: empty }} />); empty = 0; };
-  sections.forEach(({ pc, jobs, here, folded }, i) => {
+  sections.forEach(({ pc, jobs, count, here, folded, page, total }, i) => {
     if (!titles.has(pc.id)) { empty += highs[i]; return; }
     room(pc.id);
     const goes = here && !folded, cards: React.ReactNode[] = [], isIn = goes || jobs.some(({ id }) => shown.has(id)) ? new Set(found[i]) : undefined;
@@ -172,22 +226,28 @@ export default function CardList({ sections, several, brief, isFound, isShort, s
     const gap = (key: string) => { if (many) cards.push(<li key={`before ${key}`} className={styles.room} aria-hidden="true" style={{ height: left + (many - 1) * sizes.gap }} />); left = many = 0; };
     if (isIn) for (const job of jobs) {
       const its = isIn.has(job);
-      if (shown.has(job.id)) { if (its) gap(job.id); cards.push(card(job, pc, its)); }
+      if (shown.has(job.id) && !("indexOnly" in job)) { if (its) gap(job.id); cards.push(card(job, pc, its)); }
       else if (its) { left += heightOf(job); many++; }
     }
     gap("end");
     parts.push(
       <Fragment key={pc.id}>
-        {several && here && <Group pc={pc} count={jobs.length} open={!folded} onFold={() => onTuck(pc.id, !folded)} />}
-        {several && goes && !jobs.length && <p className={styles.empty}>등록된 백업 없음</p>}
+        {several && here && <Group pc={pc} count={count} open={!folded} onFold={() => { release(); onTuck(pc.id, !folded); }} />}
+        {several && goes && !count && <p className={styles.empty}>등록된 백업 없음</p>}
         <Fold open={!folded}>
           <Guard reason={!pc.online && "연결 끊김"}>
             <ul data-cards className={styles.list} hidden={!here} data-brief={brief || undefined}>{cards}</ul>
           </Guard>
+          {here && total > 1 && <div data-card-pages={pc.id} style={{ paddingBlock: "var(--apart)" }}>
+            <PageNumbers boxed page={page} pages={total} onPage={(next) => { if (next !== page) turn([...end.current!.parentElement!.querySelectorAll<HTMLElement>("[data-card-pages]")].find((el) => el.dataset.cardPages === pc.id)!, () => onPage(pc.id, next)); }} />
+          </div>}
         </Fold>
       </Fragment>,
     );
   });
   room("end");
-  return <><div ref={top} />{parts}<div ref={end} /></>;
+  return <>
+    {pcPages > 1 && <div ref={pcBar}><PageNumbers boxed page={pcPage} pages={pcPages} onPage={(next) => { if (next !== pcPage) turn(pcBar.current!, () => onPcPage(next)); }} /></div>}
+    <div ref={top} />{parts}<div ref={end} />
+  </>;
 }

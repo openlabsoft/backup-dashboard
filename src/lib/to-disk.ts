@@ -1,15 +1,17 @@
+import { foldersOf } from "./folder-history";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { always, commit, remark, sleep } from "./cancel";
+import { always, commit, remark, sleep, wentAway } from "./cancel";
 import { type Done, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, zipStamp } from "./fill";
 import { zipStart } from "./filename";
 import { backupGitea, copyChecked, inTemp } from "./gitea";
-import { dropWork, isSame, type Marker, openDest, saveMarker, WORK, WORK_ZIP } from "./marker";
+import { dropWork, isSame, type Marker, openDest, readDest, saveMarker, WORK, WORK_ZIP } from "./marker";
 import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder, STRICT } from "./robocopy";
 import { folderSize } from "./status";
 import { isMade } from "./steps";
 import { checkSvn, hotcopy } from "./svn";
+import { mayReuse, sizeOfOriginal, spared } from "./odd";
 import { clear, dropper, MIRROR, names, tidy } from "./sync";
 import { makeFolder, makeZip } from "./to-cloud";
 import { fingerprint } from "./zip";
@@ -44,12 +46,37 @@ async function settle(job: Job, marker: Marker, work: string, name: string, prin
   });
 }
 
+// One that is over the number to keep.
+async function takeAway(dest: string, name: string) {
+  const at = path.join(dest, name), there = await fs.stat(at).catch(() => null);
+  await fs.rm(at, { recursive: true, force: true, maxRetries: 3 });
+  if (there) wentAway(name, there.isFile() ? there.size : undefined);
+}
+
 // Only files this program made and listed in the marker are ever removed. The new backup is safe by now: a problem with the old ones does not make it fail.
 async function removeOld(job: Job, marker: Marker, phase: Phase) {
   await phase("old");
   try {
+    if (job.depot?.previous?.length) {
+      const older = [];
+      let total = marker.snapshots.length;
+      for (const at of foldersOf(job).slice(1)) {
+        if (!(await fs.lstat(at.dest)).isDirectory()) throw new Error("백업 파일 확인 불가");
+        const saved = await readDest(at, true);
+        total += saved.snapshots.length;
+        older.unshift({ at, saved });
+      }
+      for (const { at, saved } of older) {
+        while (total > job.keep && saved.snapshots.length) {
+          await takeAway(at.dest, saved.snapshots[0]);
+          saved.snapshots.shift();
+          await saveMarker(at, saved);
+          total--;
+        }
+      }
+    }
     while (marker.snapshots.length > job.keep) {
-      await fs.rm(path.join(job.dest, marker.snapshots[0]), { recursive: true, force: true, maxRetries: 3 });
+      await takeAway(job.dest, marker.snapshots[0]);
       marker.snapshots.shift();
       await saveMarker(job, marker);
     }
@@ -70,8 +97,9 @@ async function keepZip(job: Job, marker: Marker, work: string, phase: Phase, pri
   }
   commit();
   await settle(job, marker, work, name, print);
-  await removeOld(job, marker, phase);
-  return { message: `${name} 파일로 저장 완료`, size: (await fs.stat(path.join(job.dest, name))).size };
+  const { size } = await fs.stat(path.join(job.dest, name));
+  await removeOld(await spared(job, size), marker, phase);
+  return { message: `${name} 파일로 저장 완료`, size };
 }
 
 // The same for a finished folder.
@@ -85,24 +113,29 @@ async function keepFolder(job: Job, marker: Marker, work: string, phase: Phase, 
   }
   commit();
   await settle(job, marker, work, name, print);
-  await removeOld(job, marker, phase);
+  const at = path.join(job.dest, name);
+  let size: number | undefined;
+  await removeOld(await spared(job, async () => (size = await folderSize(at))), marker, phase);
   await phase("size");
   // Only for display: the backup is already complete.
-  const size = await folderSize(path.join(job.dest, name)).catch(() => undefined);
+  size ??= await folderSize(at).catch(() => undefined);
   return { message: `${name} 폴더에 저장 완료`, size };
 }
 
 // Full: updates the oldest backup instead of copying everything again. A zip cannot be updated; it is removed at the end.
-async function begin(job: Job, marker: Marker, work: string) {
-  const fresh = marker.snapshots.length < job.keep || marker.snapshots[0].endsWith(".zip");
+// size: how big the new one is going to be. The oldest one stays when that is odd.
+async function begin(job: Job, marker: Marker, work: string, size: () => Promise<number>) {
+  const fresh = marker.snapshots.length < job.keep || marker.snapshots[0].endsWith(".zip") || !(await mayReuse(job, size));
   await saveMarker(job, Object.assign(marker, { from: fresh ? "" : marker.snapshots[0] }));
   if (fresh) return fs.mkdir(work);
   await fs.rename(path.join(job.dest, marker.snapshots[0]), work);
+  wentAway(marker.snapshots[0]); // from now on there is no such backup, whatever becomes of the new one
   marker.snapshots.shift();
 }
 
 // The one folder that is kept equal to the original. What is gone from there leaves last, when everything else has arrived.
-async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
+async function runSync(given: Job, phase: Phase, mark: Mark): Promise<Done> {
+  let job = given;
   const marker = await openDest(job);
   const mirror = path.join(job.dest, MIRROR);
   let print: string | undefined;
@@ -112,6 +145,7 @@ async function runSync(job: Job, phase: Phase, mark: Mark): Promise<Done> {
     print = `sync ${await fingerprint(job.source, [])}`;
     if (marker.synced && marker.print === print && existsSync(mirror)) return { message: UNCHANGED };
   }
+  job = await spared(job, () => sizeOfOriginal(given));
   await saveMarker(job, Object.assign(marker, { print: undefined, of: undefined }));
   await fs.mkdir(mirror, { recursive: true });
   await tidy(job).catch((e) => console.error("gone files not tidied", e));
@@ -222,7 +256,7 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
   }
   await saveMarker(job, marker);
   return orNothing(job, marker, async () => {
-    if (!unfinished) await begin(job, marker, work);
+    if (!unfinished) await begin(job, marker, work, () => sizeOfOriginal(job));
     if (job.type === "perforce" && job.method !== "copy") await fillPerforce(job, work, phase, mark);
     else if (job.type === "perforce" || job.type === "gitea") await fillServer(job, work, phase, mark);
     else if (job.type === "svn") await hotcopy(job.program, job.source, work, phase, svnOff(job, phase, mark));
@@ -248,19 +282,21 @@ export async function keepZipOf(job: Job, zip: string, phase: Phase, print?: str
   return orNothing(job, marker, () => keepZip(job, marker, work, phase, print));
 }
 // `alive`: see drive-folder.ts.
-export async function keepFolderOf(job: Job, from: string, phase: Phase, print?: string, alive?: (at: string) => boolean): Promise<Done> {
+export async function keepFolderOf(given: Job, from: string, phase: Phase, print?: string, alive?: (at: string) => boolean): Promise<Done> {
+  let job = given;
   const marker = await openDest(job);
   await fs.rm(path.join(job.dest, WORK_ZIP), { force: true });
   if (job.method !== "sync") {
     const work = path.join(job.dest, WORK);
     await saveMarker(job, marker);
     return orNothing(job, marker, async () => {
-      if (!(await isFolder(work))) await begin(job, marker, work);
+      if (!(await isFolder(work))) await begin(job, marker, work, () => folderSize(from));
       await copy(job, from, work, [], [], STRICT, true);
       return keepFolder(job, marker, work, phase, print);
     });
   }
   const mirror = path.join(job.dest, MIRROR);
+  job = await spared(job, () => folderSize(from));
   await saveMarker(job, Object.assign(marker, { print: undefined, of: undefined }));
   await fs.mkdir(mirror, { recursive: true });
   await tidy(job).catch((e) => console.error("gone files not tidied", e));

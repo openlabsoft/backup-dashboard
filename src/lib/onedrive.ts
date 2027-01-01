@@ -1,9 +1,11 @@
 import { check, Cancelled, each, signal, sleep } from "./cancel";
+import { keepAccount } from "./cloud-accounts";
 import { NoSpace } from "./exec";
-import { Denied, Later, LONG, PATIENCE, type Found, type Talk } from "./s3";
+import { Denied, Later, LONG, PATIENCE, type Found, type Near, type Talk } from "./s3";
 import { forgetPass, passOf } from "./signin";
 import { quickXor, sumOfBuffer, sumOfFile, type Sum } from "./sums";
 import type { S3 } from "./types";
+import { send } from "./upload-speed";
 
 // Microsoft OneDrive, which has real folders. A file is found by its path.
 const GRAPH = `${process.env.BACKUP_ONEDRIVE_ENDPOINT ?? "https://graph.microsoft.com"}/v1.0/me/drive`;
@@ -17,11 +19,10 @@ type Ask = { method?: string; json?: object; body?: Buffer; headers?: Record<str
 async function ask(s3: S3, url: string, { method = "GET", json, body, headers = {}, timeout = 60000, open }: Ask = {}, again = true): Promise<Response> {
   check();
   const stop = signal();
-  const limit = AbortSignal.timeout(timeout);
-  const r = await fetch(url, {
-    method, cache: "no-store", redirect: open ? "manual" : "follow", signal: stop ? AbortSignal.any([limit, stop]) : limit, body: (json ? JSON.stringify(json) : body) as BodyInit | undefined,
+  const r = await send(url, {
+    method, cache: "no-store", redirect: open ? "manual" : "follow", body: json ? JSON.stringify(json) : body,
     headers: { ...headers, ...(json ? { "content-type": "application/json" } : body && { "content-type": "application/octet-stream" }), ...(!open && { authorization: `Bearer ${await passOf(s3)}` }) },
-  }).catch(() => {
+  }, timeout, stop).catch(() => {
     if (stop?.aborted) throw new Cancelled();
     throw new Later(`${NAME}에 연결할 수 없음. 인터넷 문제`);
   });
@@ -44,6 +45,30 @@ const clean = (key: string) => key.replace(/\/+$/, "");
 const at = (key: string, what = "") => (clean(key) ? `${GRAPH}/root:/${clean(key).split("/").map(encodeURIComponent).join("/")}${what && `:/${what}`}` : `${GRAPH}/root${what && `/${what}`}`);
 const etagOf = (i: Item) => i.file?.hashes?.quickXorHash ?? (i.size ? "" : NOTHING);
 const itemOf = async (r: Response) => (await r.json().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); })) as Item;
+
+export async function oneFolder(s3: S3, key: string) {
+  const item = await ask(s3, at(key)).then(itemOf).catch((e) => {
+    if (e instanceof Denied && e.status === 404) return undefined;
+    throw e;
+  });
+  if (!item) return;
+  return { id: item.id, folder: !!item.folder, rename: (name: string, parent?: string) => ask(s3, GRAPH + "/items/" + encodeURIComponent(item.id), { method: "PATCH", json: { name, ...(parent && { parentReference: { id: parent } }), "@microsoft.graph.conflictBehavior": "fail" } }) };
+}
+
+// Where its website shows it: an address of its own, only for those who may see it already.
+export async function oneLink(s3: S3, key: string): Promise<string | undefined> {
+  const { webUrl } = await (await ask(s3, `${at(key)}?$select=id,webUrl`)).json() as { webUrl?: string };
+  return webUrl && !/[?&](authkey|e)=/i.test(webUrl) ? webUrl : undefined; // never one with a pass in it
+}
+
+export async function oneParent(s3: S3, key: string): Promise<string> {
+  const existing = await oneFolder(s3, key);
+  if (existing?.folder) return existing.id;
+  if (!key || existing) throw new Error("이미 사용 중인 폴더");
+  const parts = key.split("/"), name = parts.pop();
+  const parent = await oneParent(s3, parts.join("/"));
+  return (await itemOf(await ask(s3, `${GRAPH}/items/${parent}/children`, { method: "POST", json: { name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" } }))).id;
+}
 
 export function talkOneDrive(s3: S3): Talk {
   const folders = new Map<string, Promise<string>>(); // path to id, of those that are there for sure
@@ -81,7 +106,8 @@ export function talkOneDrive(s3: S3): Talk {
 
   return {
     async room() {
-      const { quota } = await (await ask(s3, `${GRAPH}?$select=quota`)).json() as { quota?: { total?: number; remaining?: number } };
+      const { quota, owner } = await (await ask(s3, `${GRAPH}?$select=quota,owner`)).json() as { quota?: { total?: number; remaining?: number }; owner?: { user?: { email?: string } } };
+      keepAccount(s3.secretKey, owner?.user?.email);
       return quota?.total ? { total: quota.total, free: Math.max(0, quota.remaining ?? 0) } : { total: null, free: null };
     },
     async page(prefix, _, most) {
@@ -113,6 +139,15 @@ export function talkOneDrive(s3: S3): Talk {
         level = deeper;
       }
       return { found, next: "" };
+    },
+    async near(prefix, most = Infinity) {
+      const all: Near[] = [];
+      for (let url = `${at(prefix, "children")}?$top=999&$select=id,name,size,file,folder,lastModifiedDateTime`; url && all.length < most;) {
+        const list = await (await ask(s3, url)).json().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }) as { value: (Item & { lastModifiedDateTime?: string })[]; "@odata.nextLink"?: string };
+        all.push(...list.value.map((i) => ({ name: i.name, folder: !!i.folder, size: i.folder ? null : i.size, at: i.lastModifiedDateTime })));
+        url = list["@odata.nextLink"] ?? "";
+      }
+      return all;
     },
     open: (key, from) => ask(s3, at(key, "content"), { timeout: LONG, ...(from && { headers: { range: `bytes=${from}-` } }) }),
     get: async (key) => (await ask(s3, at(key, "content"))).text().catch(() => { throw new Later(`${NAME}의 응답이 중간에 끊김`); }),

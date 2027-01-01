@@ -1,0 +1,11 @@
+/* File names over eggs while one is dragged. Under the stores at the bottom of the window, and the one that is held over everything. */
+.rest { position: fixed; z-index: 54; inset: 0; overflow: clip; pointer-events: none; }
+.tag { position: fixed; top: 0; left: 0; box-sizing: border-box; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 3px 9px 4px; border-radius: 8px; background: var(--ink); color: var(--solid); box-shadow: 0 3px 9px color-mix(in srgb, var(--ink) 26%, transparent); font-size: 12px; line-height: 1.35; text-align: center; pointer-events: none; visibility: hidden; }
+.tag[data-on] { visibility: visible; animation: name 0.16s ease-out; }
+.tag b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: inherit; font-weight: 700; overflow-wrap: anywhere; }
+/* To its own egg, also from above another name. */
+.tag::after { content: ""; position: absolute; top: 100%; left: var(--at, 50%); width: 2px; height: calc(var(--stem, 0px) + 3px); margin-left: -1px; background: inherit; }
+.tag[data-under]::after { top: auto; bottom: 100%; }
+.own { z-index: 61; }
+@keyframes name { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tag[data-on] { animation: none; } }

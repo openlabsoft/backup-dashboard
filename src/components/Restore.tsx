@@ -1,10 +1,13 @@
 import { useState } from "react";
-import type { Job } from "@/lib/types";
+import type { Job, JobView } from "@/lib/types";
 import { placed, placesOf, titleOf } from "@/lib/places";
 import { alsoOf, cloudName, packsTwice } from "@/lib/steps";
 import { forPc, type On } from "./me";
+import { Sign } from "./Icon";
 import RestoreLinks from "./RestoreLinks";
 import Popup from "./Popup";
+import { tr } from "@/i18n";
+import { placeAccount, tellsAccount, useAccounts } from "./accounts";
 import { TYPE_NAME } from "./kinds";
 import styles from "./Backups.module.css";
 
@@ -140,13 +143,25 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
   const places = placesOf(whole);
   const [from, setFrom] = useState(places[0].id);
   const job = placed(whole, from);
+  const mailAt = useAccounts([whole.pc ?? ""]);
   const guide = guideFor(job);
+  const { lock } = whole as JobView, locked = !!job.drive && !job.drive.files && (lock?.on || lock?.has); // also once it is off: what went up before still has it
   const steps = [source(job), ...(job.type === "svn" && packsTwice(job) ? ["빈 임시 폴더에 압축 풀기"] : []), ...guide.steps];
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 복원 방법`} sign="restore" onClose={onClose}>
-      {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }) => <option key={id} value={id}>{`${titleOf(job, id)}: ${drive ? cloudName(drive) : dest}`}</option>)}</select>}
+      {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }) => <option key={id} value={id}>{[`${titleOf(job, id)}: ${drive ? cloudName(drive) : dest}`, tellsAccount(drive) && tr(mailAt(whole.pc ?? "", placeAccount(whole.id, id)))].filter(Boolean).join("\u2002")}</option>)}</select>}
       {guide.caution && <p>{guide.caution}</p>}
       {(job.type === "svn" || job.type === "forgejo" || job.type === "gitlab") && <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>}
+      {locked && <section className={styles.unlock}>
+        <h3><Sign of="lock" />암호 건 백업(.zip.age) 풀기</h3>
+        <p>이 대시보드에서 내려받은 파일은 이미 풀려 있음. 대시보드가 없으면 아래 순서대로</p>
+        <ol>
+          <li><a href="https://github.com/FiloSottile/age/releases" target="_blank" rel="noopener noreferrer">age 프로그램 내려받기</a></li>
+          {job.drive!.split && <li>분할 파일은 번호순으로 하나로 연결</li>}
+          <li>아래 명령을 실행하고 백업할 때의 암호 입력</li>
+        </ol>
+        <pre className={styles.command}>age -d -o backup.zip backup.zip.age</pre>
+      </section>}
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
       {guide.command && <pre className={styles.command}>{forPc(guide.command, guide.command.replaceAll("\\", "/"), job)}</pre>}
       {guide.note && <p className={styles.soft}>{guide.note}</p>}

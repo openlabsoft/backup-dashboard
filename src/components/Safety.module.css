@@ -1,0 +1,29 @@
+/* The shield on a card. It never makes the line higher. */
+.safety { flex: none; display: inline-flex; }
+.safety[data-wait] { visibility: hidden; }
+.safety, .about { --level: var(--off); }
+:is(.safety, .about)[data-level="safe"] { --level: var(--ok); }
+:is(.safety, .about)[data-level="fair"] { --level: light-dark(#8a5300, #ffc862); }
+:is(.safety, .about)[data-level="danger"] { --level: var(--failed); }
+.safety.safety.safety > button { display: inline-flex; align-items: center; gap: 3px; min-height: 0; padding: 0 7px 0 5px; border: 1px solid color-mix(in srgb, var(--level) 45%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--level) 10%, transparent); color: var(--level); font-size: 0.72rem; font-weight: 700; line-height: 1.5; white-space: nowrap; box-shadow: none; }
+.safety.safety.safety > button:hover { background: color-mix(in srgb, var(--level) 20%, transparent); }
+.safety > button svg { flex: none; width: 12px; height: 12px; }
+/* On a phone it stands in the free corner of the card, or its line would become two. */
+@media (max-width: 600px) { .safety[data-alone] { position: absolute; z-index: 1; inset-block-start: 9px; inset-inline-end: 14px; } }
+@media (max-width: 480px) { .safety { position: absolute; z-index: 1; inset-block-start: 9px; inset-inline-end: 14px; } div:has(> span > .safety:not([data-alone])) { padding-inline-end: 62px; } }
+.about.about { --tone: var(--level); }
+.about.about header strong { color: var(--level); font-size: 1rem; }
+.about.about header > span { background: var(--level); }
+.about ul { display: grid; gap: 1px; margin: 11px 0 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--line); list-style: none; }
+.about li { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; min-height: 38px; padding: 6px 11px; background: var(--solid); font-size: 0.84rem; }
+.about li > svg { width: 16px; height: 16px; color: var(--soft); }
+.about li > b { white-space: nowrap; }
+.about li > span { display: grid; gap: 1px; min-width: 0; text-align: end; }
+.about li small { display: block; min-width: 0; color: var(--soft); font-size: 0.72rem; line-height: 1.35; overflow-wrap: anywhere; }
+.about li small > span { display: block; color: var(--ink); font-weight: 600; }
+.about li em { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; min-width: 44px; font-size: 0.78rem; font-style: normal; font-weight: 700; color: var(--off); }
+.about li em svg { width: 13px; height: 13px; }
+.about li[data-state="yes"] em { color: var(--ok); }
+.about li[data-state="no"] em { color: var(--failed); }
+.about p { display: grid; gap: 3px; margin: 11px 0 0; font-size: 0.84rem; line-height: 1.45; word-break: keep-all; }
+.about p span { color: var(--soft); }

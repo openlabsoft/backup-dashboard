@@ -1,3 +1,4 @@
+import { OURS } from "@/lib/virtual-id";
 import { useContext, useEffect, useRef, useState } from "react";
 import { FIRST_PLACE, placesOf } from "@/lib/places";
 import type { Drive, Job } from "@/lib/types";
@@ -39,6 +40,7 @@ export function Connect({ job, place = FIRST_PLACE, saved, lent, connection, beg
   const note = said.at === stands ? said.text : "";
 
   async function connect() {
+    if (job.id.startsWith("depot-" + OURS)) return setNote("가상 PC에서는 안 됨");
     const value = (name: string) => beside(near.current!, name).value.trim();
     const id = value("clientId"), secret = value("clientSecret");
     if (!id || (!secret && !(saved?.hasSecret && id === saved.clientId) && !(lent && id === lent.clientId))) return setNote("클라이언트 ID와 보안 비밀 필요");
@@ -85,7 +87,7 @@ export default function GoogleDrive({ job, saved, lent, connection, hidden, begi
         <CheckField text="클라이언트 ID" name="clientId" defaultValue={saved?.clientId || (lent ? lent.clientId : undefined)} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><GoogleKeys job={job} /><Source url={GOOGLE.url} of="클라이언트 ID" word={GOOGLE.open} /></CheckField>
         <CheckField text="클라이언트 보안 비밀" example={saved?.hasSecret ? "저장되어 있음" : lent ? "기존 연결 사용 가능" : ""} name="clientSecret" placeholder={saved?.hasSecret || lent ? "•".repeat(35) : undefined} className={styles.secret} use="client" job={job.id} stamp={`${edits} ${connection}`} onChange={() => setEdits(edits + 1)} autoComplete="off" spellCheck={false}><GoogleKeys job={job} secret /><Source url={GOOGLE.url} of="클라이언트 보안 비밀" word={GOOGLE.open} /></CheckField>
       </div>
-      <div><CheckField text="구글 드라이브 저장 폴더 주소" name="driveFolder" defaultValue={first || undefined} onChange={(e) => setTyped(e.target.value.trim())} onTested={setGood} use="drive" job={job.id} stamp={connection} connect={connection === "ok" ? undefined : async () => (await beginRef.current?.()) ?? ""} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 폴더 주소" word="구글 드라이브 열기" onClick={(e) => { const typed = beside(e.currentTarget, "driveFolder").value.trim(); e.currentTarget.href = typed.startsWith("https://drive.google.com/") ? typed : MY_DRIVE; }} /></CheckField>
+      <div><CheckField text="구글 드라이브 저장 URL" name="driveFolder" defaultValue={first || undefined} onChange={(e) => setTyped(e.target.value.trim())} onTested={setGood} use="drive" job={job.id} stamp={connection} connect={connection === "ok" ? undefined : async () => (await beginRef.current?.()) ?? ""} autoComplete="off" spellCheck={false}><Source url={MY_DRIVE} of="구글 드라이브 저장 URL" word="구글 드라이브 열기" onClick={(e) => { const typed = beside(e.currentTarget, "driveFolder").value.trim(); e.currentTarget.href = typed.startsWith("https://drive.google.com/") ? typed : MY_DRIVE; }} /></CheckField>
         <div className={look.real} data-on={!!real || undefined} aria-live="polite">{real && <><Mark drive={{}} size={16} /><Tip head="구글 드라이브" sub={wholeOf(real)}><Road path={real} /></Tip></>}</div>
       </div>
     </div>

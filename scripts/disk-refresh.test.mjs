@@ -23,8 +23,9 @@ test("disk cleanup updates the disk, shared store and backup warning without wai
   t.mock.method(fs, "statfs", async () => ({ blocks: total, bsize: 1, bavail: await available() }));
   const { update, addLog, dataDir, read } = require("../dist/lib/store.js");
   assert.equal(dataDir, process.env.BACKUP_DATA_DIR);
-  const { view, retention, taskView } = require("../dist/lib/disks.js");
-  const { list } = require("../dist/lib/engine.js");
+  const { retention, taskView } = require("../dist/lib/disks.js");
+  const { view } = require("../dist/lib/disk-view.js");
+  const { list } = require("../dist/lib/job-list.js");
   const { depotViews } = require("../dist/lib/depots.js");
   const { MARKER } = require("../dist/lib/status.js");
   const job = { id: "sample", name: "sample", type: "folder", method: "copy", source, dest, enabled: true, keep: 3, time: "01:00", days: 1, depot: { id: "disk", sub: "saved" } };

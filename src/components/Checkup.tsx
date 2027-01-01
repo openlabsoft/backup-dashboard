@@ -1,20 +1,47 @@
 import { pollAfter } from "./poll";
-import { Fragment, useEffect, useState } from "react";
+import { createContext, Fragment, useEffect, useState } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
 import { placesOf } from "@/lib/places";
 import { isAway, isBuilder, isHeld } from "@/lib/held";
 import { alsoOf, cloudName, needsTemp } from "@/lib/steps";
 import { missing } from "./missing-settings";
-import { check } from "./check";
+import { type Answer, check } from "./check";
 import { TYPE_NAME } from "./kinds";
 import { exe } from "./me";
 import styles from "./Backups.module.css";
 
 // How the test of the saved settings of one backup went; of: the settings that were tested.
-export type Checked = { of: string; problems: string[] | null; unreadable?: string[] }; // null: still testing
+type StoreAnswer = Answer & { order: number; depot: string; sub: string; label: string; drive: boolean };
+type Base = { problems: string[] | null; unreadable?: string[] };
+export type Checked = Base & { of: string; stores?: Record<string, StoreAnswer>; base?: Base }; // null: still testing
+
+let order = 0;
+export const nextCheck = () => ++order;
+export const StoreChecks = createContext<{ job: JobView; checked?: Checked; tell: (place: string, result: StoreAnswer) => void } | null>(null);
+
+// A card check can finish after the form has already tested one of its places.
+export function combine(before: Checked | undefined, incoming: Checked) {
+  if (!incoming.stores) return incoming;
+  const base = incoming.base ?? { problems: incoming.problems, unreadable: incoming.unreadable };
+  const stores = { ...incoming.stores };
+  const problems = [...base.problems ?? []], unreadable = [...base.unreadable ?? []];
+  for (const [place, result] of Object.entries(stores)) {
+    const last = before?.stores?.[place];
+    if (last && last.order > result.order) stores[place] = last;
+    const answer = stores[place];
+    if (!answer.good && !answer.temporary) problems.push(answer.label + ": " + answer.text);
+    if (!answer.good && answer.drive) unreadable.push(place);
+  }
+  return { of: incoming.of, base, stores, problems, unreadable };
+}
+
+export function storeLabel(job: JobView, place: string) {
+  const places = placesOf(job);
+  return places.length > 1 ? `저장 위치 ${places.findIndex((p) => p.id === place) + 1} 공용 저장소` : "공용 저장소";
+}
 
 // The saved settings that can be tested. Empty ones are left out.
-function settings(job: JobView): { text: string; use: CheckUse; value: string; place?: string }[] {
+function settings(job: JobView): { text: string; use: CheckUse; value: string; place?: string; depot?: string; sub?: string }[] {
   const all: [text: string, use: CheckUse, value: string | undefined, place?: string][] = isHeld(job.type) ? [
     [TYPE_NAME[job.type], "remote", job.draft ? "" : JSON.stringify([job.via, job.container, job.host, job.port, job.keyFile, job.remotePath, job.source, job.user, job.hasPassword, job.dbPort, job.instance, job.tools, job.extras])],
     ["서비스 이름", "service", isBuilder(job.type) && !isAway(job) ? job.service : ""],
@@ -42,11 +69,14 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string; p
   all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []));
   const places = placesOf(job);
   const many = places.length > 1;
-  all.push(...places.flatMap(({ id, dest, drive }, i) => (drive?.s3
+  all.push(...places.flatMap(({ id, dest, drive, depot, placeOff }, i) => depot || placeOff ? [] : (drive?.s3
     ? [[`${cloudName(drive)} 연결`, "s3", drive.hasSecret ? JSON.stringify(drive.s3) : ""]] : drive
-    ? [["클라이언트 ID와 보안 비밀", "client", drive.clientId], ["구글 드라이브 저장 폴더 주소", "drive", drive.folder]]
+    ? [["클라이언트 ID와 보안 비밀", "client", drive.clientId], ["구글 드라이브 저장 URL", "drive", drive.folder]]
     : [["백업 파일 폴더", "save", dest]]).map(([text, use, value]): (typeof all)[number] => [many ? `저장 위치 ${i + 1} ${text}` : text!, use as CheckUse, value, id])));
-  return all.flatMap(([text, use, value, place]) => (value ? [{ text, use, value, place }] : []));
+  return [
+    ...all.flatMap(([text, use, value, place]) => (value ? [{ text, use, value, place }] : [])),
+    ...places.flatMap(({ id, dest, drive, depot, placeOff }) => !placeOff && depot?.id && depot.sub ? [{ text: storeLabel(job, id), place: id, depot: depot.id, sub: depot.sub, use: (drive?.s3 ? "s3" : drive ? "drive" : "save") as CheckUse, value: drive?.folder ?? dest }] : []),
+  ];
 }
 
 const AGAIN = 10_000;
@@ -55,19 +85,31 @@ const CUT = "PC와 연결이 끊김"; // what another PC that cannot be reached 
 
 // The settings of each backup that were tested last, whether its card is in the page or not.
 const asked = new Map<string, string>();
-const wrongs = new Set<string>(); // those that something was wrong with: only then it has to be told that nothing is
+const reported = new Set<string>(); // include previous reports so the next check can clear them
 type Tell = (checked: Record<string, Checked>) => void;
 const textOf = (job: JobView) => JSON.stringify([settings(job), placesOf(job).map((p) => p.drive?.connection ?? null)]);
 async function test(id: string, now: string, onChecked: Tell, onAgain?: () => void) {
   asked.set(id, now);
   const [list] = JSON.parse(now) as [ReturnType<typeof settings>];
-  const had = wrongs.has(id);
+  const had = reported.has(id);
+  const stores: Record<string, StoreAnswer> = {};
   const unreadable: string[] = [];
-  const tell = (problems: string[]) => { if (problems.length) wrongs.add(id); else wrongs.delete(id); if (had || problems.length) onChecked({ [id]: { of: now, problems, unreadable } }); };
+  const tell = (problems: string[]) => {
+    const hasStores = Object.keys(stores).length > 0;
+    if (problems.length || hasStores) reported.add(id); else reported.delete(id);
+    if (had || problems.length || hasStores) onChecked({ [id]: { of: now, problems, unreadable, stores } });
+  };
   if (!list.length) return tell([]);
-  if (had) onChecked({ [id]: { of: now, problems: null } });
-  const found = await Promise.all(list.map(async ({ text, use, value, place }) => {
-    const { good, text: said } = await check({ value, use, job: id, place, clientId: use === "client" ? value : undefined });
+  if (had && !list.some((q) => q.depot)) onChecked({ [id]: { of: now, problems: null } });
+  const found = await Promise.all(list.map(async ({ text, use, value, place, depot, sub }) => {
+    const order = nextCheck();
+    const answer = await check({ value, use, job: id, place, depot, sub, room: !!depot, clientId: use === "client" ? value : undefined });
+    const { good, text: said } = answer;
+    if (depot && place && sub) {
+      stores[place] = { ...answer, order, depot, sub, label: text, drive: use === "drive" };
+      return said === CUT ? [text + ": " + said] : [];
+    }
+    if (answer.temporary && said !== CUT) return [];
     if (!good && use === "drive" && place) unreadable.push(place);
     return good ? [] : [`${text}: ${said}`];
   }));

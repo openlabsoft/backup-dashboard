@@ -11,3 +11,6 @@
 .hint > div[data-on] { visibility: visible; opacity: 1; }
 .hint > div > span:last-child { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .hint > div { transition: none; } }
+
+/* Reserve the same space for short and long dates when a row wraps. */
+.connections time { flex: 0 0 min(100%, 11em); text-align: end; }

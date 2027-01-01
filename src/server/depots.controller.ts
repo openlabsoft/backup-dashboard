@@ -16,7 +16,7 @@ export class DepotsController {
   @Post()
   @HttpCode(200)
   async share(@Body() body: Record<string, unknown> = {}) {
-    return shareFrom(text(body.from), { place: text(body.place) || undefined, store: text(body.store) || undefined }, text(body.name));
+    return shareFrom(text(body.from), { place: text(body.place) || undefined, store: text(body.store) || undefined, empty: body.empty === true }, text(body.name));
   }
 
   // A new one, or a change. Only its name with { called }.

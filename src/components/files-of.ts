@@ -1,188 +1,242 @@
 import { pollAfter } from "./poll";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DisksView, KeptView, SpotView } from "@/lib/disks";
-import { type Form, formAt, type Shape } from "@/lib/file-kind";
+import type { FilesPage } from "@/lib/disk-pages";
+import type { DisksView, KeptView } from "@/lib/disks";
+import { type Egg, markOf, shelfOf, type Side } from "@/lib/file-eggs";
+import type { EggsView, EggView, FoundView, GroupView, HeadView, RowsView, RowView } from "@/lib/file-pages";
+import { PAGE } from "@/lib/pages";
 import { placesOf } from "@/lib/places";
-import { cloudName, fileOf } from "@/lib/steps";
-import type { Drive, JobType, JobView, LogEntry, PcView } from "@/lib/types";
+import { type Card, makers, shelve } from "@/lib/shelves";
+import { fileOf } from "@/lib/steps";
+import type { JobView, LogEntry, PcView } from "@/lib/types";
+import { HERE, OURS } from "@/lib/virtual-id";
 import { ask } from "./ask";
 import { at } from "./me";
-import { virtualView } from "./pretend-disks";
-import { OURS } from "./pretend-state";
-import { visitors } from "./pretend-stores";
+import { paged, query } from "./paged";
+import { heldCard, takeViews } from "./virtual-line";
 
-// The backup files of every card, put together from what is really there (see lib/disks.ts) with the log used only to describe files found in storage.
-const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
-const DAY = 24 * 60 * 60 * 1000;
+export type { Egg, Shelf, Side, Spot } from "@/lib/file-eggs";
 
-export type Spot = { form: Form; pc: string; id: string; name: string; dir: string; drive?: Pick<Drive, "s3" | "folder">; copy: boolean; file: KeptView; spot: SpotView }; // copy: in a copy store
-export type Egg = { id: string; job: JobView; nth: number; at?: string; durationMs?: number; name: string; main?: string; size?: number | null; shapes: Shape[]; sync: boolean; spots: Spot[]; drill?: KeptView["drill"]; fresh: boolean };
-export type Shelf = { job: JobView; eggs: Egg[] }; // newest first
-type Known = { views: Record<string, DisksView>; logs: Record<string, LogEntry[]>; problems: Record<string, string> };
+// The backup files, only as many of them as are seen: they are put together, sorted and looked through by the program, see lib/file-pages.ts.
+const AGAIN = 30_000, SOON = 3000, WAITS = 300; // ms until it is asked again: usually, while something is still being measured, and while some PCs have not answered yet
+const GONE = "백업 파일 목록이 바뀜"; // as file-pages.ts says it
+const TOO_OLD = "이 PC의 대시보드 버전이 낮아 백업 파일을 볼 수 없음";
+const cardOf = (job: JobView, log: LogEntry[]): Card => ({ places: placesOf(job).map((p) => p.id), sync: job.method === "sync", log });
 
-const markOf = (job: JobView) => `${job.log[0]?.at ?? ""} ${job.count} ${JSON.stringify(job.counts)} ${job.status === "running"}` + (job.id.startsWith(OURS) ? job.copying?.ended?.at ?? "" : "");
+// ---- What was answered
 
-export function useFiles(list: PcView[], jobs: JobView[]): { ships: Set<string>; checked: Map<string, Set<string>>; shelves: Shelf[]; loaded: boolean; problems: string[]; again: () => void } {
-  const [known, setKnown] = useState<Known>({ views: {}, logs: {}, problems: {} });
-  const [asked, setAsked] = useState(false);
-  const [turn, setTurn] = useState(0);
-  const read = useRef(new Map<string, string>()); // which logs are there, and as of when
-  const now = useRef({ list, jobs });
-  useEffect(() => { now.current = { list, jobs }; });
-  const key = `${list.map((p) => `${p.id} ${p.online}`).join()}|${jobs.map((j) => `${j.id} ${markOf(j)} ${j.keep}`).join()}`;
-  useEffect(() => {
-    let left = false, timer: (() => void) | undefined;
-    const look = async () => {
-      let soon = false;
-      const { list, jobs } = now.current;
-      await Promise.all(list.filter((p) => p.online).map(async ({ id }) => {
-        const mine = jobs.filter((j) => (j.pc ?? "") === id && !j.draft), logs: Known["logs"] = {}, marks = new Map<string, string>();
-        const got = () => { for (const [job, mark] of marks) read.current.set(job, mark); };
-        try {
-          const [view] = await Promise.all([ask<DisksView>(at(id, "/api/disks")), ...mine.map(async (job) => {
-            const mark = `${markOf(job)} ${turn}`;
-            if (read.current.get(job.id) === mark) return;
-            // A missing log must not hide the files found on disk. Retry on the next poll.
-            const history = await ask<{ log?: LogEntry[] }>(`/api/jobs/${job.id}/log`).catch(() => null);
-            logs[job.id] = history?.log ?? job.log;
-            if (!history) return;
-            marks.set(job.id, mark);
-          })]);
-          soon ||= !!view.kept?.some((k) => k.bytes === null);
-          if (left) return;
-          got();
-          setKnown((all) => ({ views: { ...all.views, [id]: view }, logs: { ...all.logs, ...logs }, problems: { ...all.problems, [id]: view.kept ? "" : "이 PC의 대시보드 버전이 낮아 백업 파일을 볼 수 없음" } }));
-        } catch (e) {
-          if (left) return;
-          setKnown((all) => ({ ...all, logs: { ...all.logs, ...logs }, problems: { ...all.problems, [id]: (e as Error).message } }));
-        }
-      }));
-      if (left) return;
-      setAsked(true);
-      timer = pollAfter(look, soon ? SOON : AGAIN);
-    };
-    if (document.hidden) timer = pollAfter(look, 0); else void look();
-    return () => { left = true; timer?.(); };
-  }, [key, turn]);
-  const { shelves, problems, checked, ships } = useMemo(() => {
-    const checked = new Map<string, Set<string>>(), ships = new Set<string>(); // ships: the PCs that can send files to others and to clouds, and take them
-    const guests = new Map<string, Lodger[]>(); // by the backup, wherever that is
-    const shelves: Shelf[] = [], problems = new Set<string>();
-    const available = new Map<string, Map<string, KeptView[]>>();
-    for (const pc of list) {
-      if (!pc.online) continue;
-      const issue = known.problems[pc.id];
-      if (issue) {
-        problems.add(list.length > 1 ? `${pc.name}: ${issue}` : issue);
-        continue;
-      }
-      const view = known.views[pc.id];
-      if (!view?.kept) continue;
-      checked.set(pc.id, new Set(view.checkedDepots));
-      if (view.ships) ships.add(pc.id);
-      for (const one of visitors(pc.id)) guests.set(one.file.job, [...(guests.get(one.file.job) ?? []), one]);
-      for (const file of view.kept) if (file.guest) guests.set(file.job, [...(guests.get(file.job) ?? []), { file, pc: pc.id, spot: view.spots.find((s) => s.id === file.spot)! }]);
-      // Failed scans may include a previous inventory. Ignore only those locations.
-      const failed = new Map(view.cards.map((card) => [card.id, card.places.filter((place) => place.problem)]));
-      const kept = view.kept.filter((file) => !file.guest && !failed.get(file.job)?.some((place) => place.id === file.place));
-      available.set(pc.id, Map.groupBy(kept, (file) => file.job));
-      for (const card of view.cards) {
-        if (!card.trashed) for (const place of failed.get(card.id) ?? []) problems.add(`${card.name}: ${place.problem}`);
-      }
-    }
-    for (const job of jobs) {
-      const pc = job.pc ?? "", more = guests.get(job.id) ?? [];
-      const alone = !pc && job.id.startsWith(OURS);
-      const view = alone ? virtualView(job) : known.views[pc];
-      const kept = alone ? view.kept ?? [] : available.get(pc)?.get(job.id) ?? [];
-      guests.delete(job.id);
-      if (!job.draft && (kept.length || more.length)) shelves.push(shelfAgain(job, view, kept, known.logs[job.id] ?? job.log, more));
-    }
-    // Of a backup that this page does not know: it is on a PC that is looked after from elsewhere, or was deleted.
-    for (const [id, more] of guests) { const [{ file, pc }] = more, job = stranger(id, file.guest!, pc); shelves.push(shelfAgain(job, undefined, [], job.log, more)); }
-    return { shelves, problems: [...problems], checked, ships };
-  }, [known, jobs, list]);
-  return { shelves, checked, ships, loaded: asked, problems, again: useCallback(() => setTurn((n) => n + 1), []) };
+const MOST = 400, MOST_EGGS = 5000; // of the latest answers and eggs that are kept
+const answers = new Map<string, unknown>(), going = new Map<string, Promise<unknown>>();
+const seen = new Map<string, Egg>(); // the eggs by their id
+const cards = new Map<string, JobView>(), strangers = new Map<string, JobView>();
+// A virtual one is kept up to date for as long as it is held, see virtual-line.ts. After that it stays as it was last.
+export const cardFor = (id: string) => (heldCard(id) ?? cards.get(id) ?? strangers.get(id))!;
+function take<T extends { views?: Record<string, JobView> }>(said: T): T {
+  for (const [id, job] of Object.entries(said.views ?? {})) cards.set(id, job);
+  takeViews(said.views);
+  return said;
 }
-
-// A file that came from another PC, or lies in a cloud, and where it is now.
-type Lodger = { file: KeptView; pc: string; spot: SpotView };
-const strangers = new Map<string, JobView>();
-function stranger(id: string, { name, type, pc: home }: { name: string; type: JobType; pc: string }, pc: string): JobView {
-  const key = `${pc} ${id}`, now = strangers.get(key) ?? { id, pc: pc || undefined, type, name: home ? `${name} (${home})` : name, source: "", address: "", program: "", dest: "", days: 0, keep: 0, enabled: false, status: "off", detail: "", calm: null, next: null, lastSuccess: null, count: null, size: null, durationMs: null, progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, log: [] } satisfies JobView;
-  strangers.set(key, now);
+export const eggFor = (id: string) => seen.get(id);
+function keep<T>(all: Map<string, T>, key: string, value: T, most: number) {
+  all.delete(key);
+  all.set(key, value);
+  while (all.size > most) all.delete(all.keys().next().value!);
+}
+// The same is never asked twice: what belongs to one look at the files stays as it is.
+function read<T>(key: string, load: () => Promise<T>): Promise<T> {
+  if (answers.has(key)) return Promise.resolve(answers.get(key) as T);
+  let now = going.get(key) as Promise<T> | undefined;
+  if (!now) going.set(key, now = load().then((value) => { keep(answers, key, value, MOST); return value; }).finally(() => going.delete(key)));
   return now;
 }
 
-// While a backup runs the cards are told anew all the time. A shelf stays the very same as long as nothing of it is different, so it is not drawn again either.
-const drawn = new WeakMap<LogEntry[], { view?: DisksView; key: string; shelf: Shelf }>();
-function shelfAgain(job: JobView, view: DisksView | undefined, kept: KeptView[], log: LogEntry[], more: Lodger[]): Shelf {
-  const key = JSON.stringify([job.id, job.pc, job.name, job.type, job.method, job.called, job.lastSuccess, placesOf(job).map((p) => [p.id, p.dest, p.drive?.folder, p.drive?.split, p.drive?.splitGb]), more]), last = drawn.get(log);
-  if (last && last.view === view && last.key === key) return last.shelf;
-  const shelf = shelfOf(job, view, kept, log, more);
-  drawn.set(log, { view, key, shelf });
-  return shelf;
+export type Sought = { find?: string; place?: string; period?: string; now?: number; lang?: string; zone?: string };
+// Of which look at the files and with what is looked for, as part of an address.
+export type At = string;
+export const atOf = (rev: string, sought: Sought): At => query({ rev, ...sought });
+const from = <T,>(what: string, at: At, more: Record<string, string | number | undefined> = {}) => { const url = `/api/files/${what}${at}${query(more).replace("?", "&")}`; return read<T>(url, () => ask<T>(url)); };
+
+// The card of an egg is always the one as it stands now.
+function eggsIn(said: EggsView): Egg[] {
+  const { eggs, spots } = take(said), full = (all: EggView["spots"]) => all.map((one) => ({ ...one, spot: spots[one.spot] }));
+  return eggs.map(({ job, ...its }) => {
+    const egg = { ...its, spots: full(its.spots), ...(its.also && { also: full(its.also) }) } as Egg;
+    Object.defineProperty(egg, "job", { enumerable: true, get: () => cardFor(job) });
+    keep(seen, egg.id, egg, MOST_EGGS);
+    return egg;
+  });
+}
+
+// ---- How many there are, and which
+
+// view: which way to look at them: in the one by store everything counts that lies in a store, in the others only the copies.
+export const readFound = (at: At, view: string) => from<FoundView>("found", at, { view });
+
+const rowsKey = (at: At, of: string, first: number, count: number, view: string) => `rows ${at} ${of} ${first} ${count} ${view === "stores"}`;
+export const hadRows = (at: At, of: string, first: number, count: number, view: string) => answers.get(rowsKey(at, of, first, count, view)) as RowsView | undefined;
+export const readRows = (at: At, of: string, first: number, count: number, view: string) => read(rowsKey(at, of, first, count, view), () => allRows(at, of, first, count, view));
+async function allRows(at: At, of: string, first: number, count: number, view: string): Promise<RowsView> {
+  const rows: RowView[] = [];
+  let total = 0;
+  for (let left = count, next = first; left > 0; left -= PAGE, next += PAGE) {
+    const some = await ask<RowsView>(`/api/files/rows${at}${query({ of, from: next, count: Math.min(PAGE, left), ...(of.startsWith("store ") && { view }) }).replace("?", "&")}`);
+    rows.push(...take(some).rows);
+    total = some.total;
+    if (next + PAGE >= total) break;
+  }
+  return { total, rows };
+}
+export type Shape = { of: string; line: number; per: number; header: number; open: boolean; except: string[] };
+export const readTallest = (at: At, view: string, how: Shape) => { const url = `/api/files/tallest${at}&view=${view}`; return read(`${url} ${JSON.stringify(how)}`, () => ask<{ tallest: number }>(url, "POST", how)); };
+export type List = { total: number; eggs: Egg[] };
+const listKey = (at: At, side: Side, split: boolean, first: number, count: number) => `list ${at} ${side} ${split} ${first} ${count}`;
+export const hadList = (at: At, side: Side, split: boolean, first: number, count: number) => answers.get(listKey(at, side, split, first, count)) as List | undefined;
+export function readList(at: At, side: Side, split: boolean, first: number, count: number): Promise<List> {
+  return read(listKey(at, side, split, first, count), async () => {
+    const eggs: Egg[] = [];
+    let total = 0;
+    for (let left = count, next = first; left > 0; left -= PAGE, next += PAGE) {
+      const some = await ask<EggsView & { total: number }>(`/api/files/list${at}${query({ side, split: split ? "yes" : "", from: next, count: Math.min(PAGE, left) }).replace("?", "&")}`);
+      eggs.push(...eggsIn(some));
+      total = some.total;
+      if (next + PAGE >= total) break;
+    }
+    return { total, eggs };
+  });
+}
+
+// What can be tidied up, and the names of it once somebody wants to.
+export type Tidying = { mark: string; groups: GroupView[] };
+// The pages that are open: one of all cards, or one of each PC that is unfolded. Without them it is everything that was looked for.
+export type Scope = { view: string; size?: number; page?: number; pcs?: [string, number][] };
+const every = async <T, K extends string>(what: K, at: At, scope: Scope) => {
+  type Said = { total: number; mark?: string } & Record<K, T[]>;
+  const part = (from: number) => { const url = `/api/files/${what}${at}${query({ view: scope.view, from }).replace("?", "&")}`; return read(`${url} ${JSON.stringify(scope)}`, () => ask<Said>(url, "POST", scope)); };
+  const first = await part(0), rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(first.total / PAGE) - 1) }, (_, i) => part((i + 1) * PAGE)));
+  return { mark: first.mark ?? "", all: [first, ...rest].flatMap((one) => one[what]) };
+};
+export async function readGroups(at: At, scope: Scope): Promise<Tidying> {
+  const { mark, all } = await every<GroupView, "groups">("groups", at, scope);
+  return { mark, groups: all };
+}
+// Of each of the groups, in their order.
+export async function readNames(at: At, scope: Scope, groups: GroupView[]): Promise<Map<GroupView, string[]>> {
+  const { all } = await every<string, "names">("names", at, scope), found = new Map<GroupView, string[]>();
+  let next = 0;
+  for (const group of groups) { if (group.whole) continue; found.set(group, all.slice(next, next + group.n)); next += group.n; }
+  if (next !== all.length) throw new Error(GONE);
+  return found;
+}
+
+// What is asked for at the same time goes together, with never more than PAGE eggs in one answer.
+type Turn = { row: string; lane?: string; from: number; count: number; done: (eggs: Egg[]) => void; no: (e: Error) => void };
+const turns = new Map<string, Turn[]>(); // by the address
+const eggsKey = (at: At, view: string, row: string, first: number, count: number, lane?: string) => `eggs ${at} ${row.startsWith("[") ? view : ""} ${lane} ${row} ${first} ${count}`;
+export const hadEggs = (at: At, view: string, row: string, first: number, count: number, lane?: string) => answers.get(eggsKey(at, view, row, first, count, lane)) as Egg[] | undefined;
+// lane: of a card only what lies in that store.
+export function readEggs(at: At, view: string, row: string, first: number, count: number, lane?: string): Promise<Egg[]> {
+  return read(eggsKey(at, view, row, first, count, lane), () => new Promise<Egg[]>((done, no) => {
+    const url = `/api/files/eggs${at}${query({ view: view === "stores" ? view : "" }).replace("?", "&")}`, waiting = turns.get(url);
+    const turn: Turn = { row, lane, from: first, count: Math.min(PAGE, count), done, no };
+    if (waiting) return void waiting.push(turn);
+    const all = [turn];
+    turns.set(url, all);
+    queueMicrotask(() => {
+      turns.delete(url);
+      for (let i = 0; i < all.length;) {
+        const some: Turn[] = [];
+        for (let left = PAGE; i < all.length && all[i].count <= left; i++) { some.push(all[i]); left -= all[i].count; }
+        ask<EggsView & { counts: number[] }>(`${url}${query({ rows: JSON.stringify(some.map(({ row, lane, from, count }) => [row, from, count, lane])) }).replace("?", "&")}`).then((said) => {
+          const eggs = eggsIn(said);
+          let next = 0;
+          some.forEach(({ done }, n) => { done(eggs.slice(next, next + said.counts[n])); next += said.counts[n]; });
+        }).catch((e: Error) => some.forEach(({ no }) => no(e)));
+      }
+    });
+  }));
+}
+
+// ---- For the page
+
+// What was loaded last stays until the next is there, so nothing goes empty in between. `lost`: told when that did not work: at once when the program does not know this look at the files any more, or with the next look at them.
+const Nothing = Symbol();
+export function useLoaded<T>(key: string, load: (() => Promise<T>) | null, lost: (now: boolean) => void, turn: unknown = 0): { key: string; value: T } | undefined {
+  const [got, set] = useState<{ key: string; value: T | typeof Nothing }>({ key: "", value: Nothing });
+  const now = useRef({ load, lost });
+  useEffect(() => { now.current = { load, lost }; });
+  const on = !!load;
+  useEffect(() => {
+    if (!on) return;
+    let left = false;
+    now.current.load!().then((value) => { if (!left) set({ key, value }); }, (e: Error) => { if (!left) now.current.lost(e.message === GONE); });
+    return () => { left = true; };
+  }, [key, on, turn]);
+  return got.value === Nothing ? undefined : got as { key: string; value: T };
+}
+
+export type Head = HeadView & { turn: number };
+let lists = 0; // that are on the page
+// crowd: another text when something is different of the virtual cards.
+export function useFiles(list: PcView[], jobs: JobView[], crowd = ""): { head: Head | null; loaded: boolean; wrong: string; again: () => void; lost: (now: boolean) => void } {
+  const [head, setHead] = useState<Head | null>(null), [loaded, setLoaded] = useState(false), [wrong, setWrong] = useState(""), [turn, setTurn] = useState(0);
+  const gone = useRef(0), known = useRef<Head | null>(null);
+  useMemo(() => { for (const job of jobs) cards.set(job.id, job); }, [jobs]); // one that was deleted stays known for as long as its files are shown
+  const pcs = useMemo(() => list.map((p) => p.id), [list]), ids = useRef(pcs);
+  useEffect(() => { ids.current = pcs; });
+  // What was read goes with the last list that is on the page. One that takes its place in the same moment tells its cards again.
+  useEffect(() => { lists++; return () => { if (--lists) return; answers.clear(); seen.clear(); strangers.clear(); cards.clear(); }; }, []);
+  useEffect(() => { for (const job of jobs) cards.set(job.id, job); }, [jobs]);
+  const key = `${list.map((p) => `${p.id} ${p.online}`).join()}|${jobs.map((j) => `${j.id} ${markOf(j)} ${j.keep}`).join()}|${crowd}`;
+  useEffect(() => {
+    let left = false, timer: (() => void) | undefined;
+    const look = async (how: "new" | "wait") => {
+      try {
+        const said = await ask<HeadView | { rev: string; same: true; more?: true; soon?: true }>("/api/files/head", "POST", { look: how, rev: known.current?.rev, pcs: ids.current });
+        if (left) return;
+        if (!("same" in said)) {
+          strangers.clear();
+          for (const job of said.strangers) strangers.set(job.id, job);
+          setHead(known.current = { ...said, turn: 0 });
+        } else if (gone.current && known.current) setHead(known.current = { ...known.current, turn: known.current.turn + 1 });
+        gone.current = 0;
+        setWrong("");
+        if (said.more) return void (timer = pollAfter(() => void look("wait"), WAITS));
+        setLoaded(true);
+        timer = pollAfter(() => void look("new"), said.soon ? SOON : AGAIN);
+      } catch (e) {
+        if (left) return;
+        setWrong((e as Error).message);
+        timer = pollAfter(() => void look("new"), AGAIN);
+      }
+    };
+    if (document.hidden) timer = pollAfter(() => void look("new"), 0); else void look("new");
+    return () => { left = true; timer?.(); };
+  }, [key, turn]);
+  const again = useCallback(() => setTurn((n) => n + 1), []);
+  return { head, loaded, wrong, again, lost: useCallback((now: boolean) => { if (now && gone.current < 2) setTurn((n) => n + 1); gone.current = Math.max(gone.current, now ? 2 : 1); }, []) };
 }
 
 // Only the selected card needs an inventory. Use the same verified files and move restrictions as the file tab.
 export async function cardFile(job: JobView, entry: LogEntry) {
-  const view = job.id.startsWith(OURS) ? virtualView(job) : await ask<DisksView>(at(job.pc, "/api/disks"));
-  if (!view.kept) throw new Error("이 PC의 대시보드 버전이 낮아 백업 파일을 볼 수 없음");
+  const view = await cardView(job);
+  if (!view.kept) throw new Error(TOO_OLD);
   const failed = view.cards.find((card) => card.id === job.id)?.places.filter((place) => place.problem) ?? [];
-  const files = view.kept.filter((file) => !file.guest && file.job === job.id && !failed.some((place) => place.id === file.place));
-  const egg = shelfOf(job, view, files, [entry], []).eggs.find((one) => one.main === fileOf(entry.message) && one.spots.some((spot) => !spot.copy));
+  const mine = { ...view, kept: view.kept.filter((file) => !file.guest && file.job === job.id) }, card = cardOf(job, [entry]);
+  // One that is on no PC has no card there either.
+  const files = view.cards.length ? shelve(mine, () => card).files : mine.kept.map((file) => ({ ...file, ...makers(card)(file) }));
+  const egg = shelfOf(job, new Map(view.spots.map((s) => [s.id, s])), files, []).eggs.find((one) => one.main === fileOf(entry.message) && one.spots.some((spot) => !spot.copy));
   if (!egg && failed.length) throw new Error(failed[0].problem);
   return egg;
 }
-
-function shelfOf(job: JobView, view: DisksView | undefined, own: KeptView[], log: LogEntry[], more: Lodger[]): Shelf {
-  const now = Date.now(), card = view?.cards.find((c) => c.id === job.id), places = placesOf(job);
-  const sync = card?.sync ?? job.method === "sync";
-  const placeOf = (id: string) => places.find((p) => p.id === id);
-  const lodgers = new Map(more.map((one) => [one.file, one])), kept = [...own, ...lodgers.keys()];
-  const spotOf = (file: KeptView, entry?: LogEntry): Spot => {
-    const { guest } = file, lodger = lodgers.get(file);
-    if (guest && lodger) return { pc: lodger.pc, id: file.place, name: guest.title, dir: guest.dir, drive: guest.drive as Spot["drive"], copy: true, file, form: file.parts ? { shape: "split", parts: file.parts } : formAt(job, { message: file.name }, { id: "" }, { copy: true }), spot: lodger.spot };
-    const place = placeOf(file.place), there = card?.places.find((p) => p.id === file.place), dir = there?.at ?? place?.dest ?? "";
-    return { pc: job.pc ?? "", id: file.place, name: place ? job.called?.[file.place] || (place.drive ? cloudName(place.drive) : place.dest) : there?.store ?? dir, dir, drive: place?.drive, copy: !place, file, form: formAt(job, { ...(entry ?? {}), message: place && entry ? entry.message : file.name, ...(sync && !file.state && { kinds: { [file.place]: "sync" as const } }) }, place ?? { id: "" }, { parts: file.parts, copy: !place && !(sync && !file.state) }), spot: view!.spots.find((s) => s.id === file.spot)! };
-  };
-  const order = (file: KeptView) => { const i = places.findIndex((p) => p.id === file.place); return i < 0 ? places.length : i; };
-  // Which entry of the log made it: the first one that gave it that name. A later one can name it again when nothing had changed.
-  const made = new Map<string, LogEntry>();
-  const removed = new Map<string, string>(); // Copies of one deleted original still count as one backup.
-  for (const e of log.toReversed()) {
-    if (!e.ok) continue;
-    const main = fileOf(e.message), names = e.names ? Object.entries(e.names) : main ? places.map(({ id }) => [id, main] as const) : [];
-    if (e.gone) {
-      const key = `removed ${e.at} ${main ?? e.message}`;
-      if (main) removed.set(main, key);
-      for (const [, name] of names) removed.set(name, key);
-      continue;
-    }
-    const older = names.map(([id, name]) => made.get(`${id} ${name}`)).find(Boolean) ?? e;
-    for (const [id, name] of [...names, ...names.map(([, name]) => ["", name] as const), ...(main ? [["", main] as const] : [])]) if (!made.has(`${id} ${name}`)) made.set(`${id} ${name}`, older);
+async function cardView(job: JobView): Promise<Pick<DisksView, "kept" | "cards" | "spots">> {
+  const pc = job.pc ?? (job.id.startsWith(OURS) ? HERE : ""), kept: KeptView[] = [];
+  let of: FilesPage["of"];
+  for (let after: string | undefined; ;) {
+    const page = await paged<FilesPage | DisksView>(pc, `/api/disks/files${query({ card: job.id, after })}`, () => ask<DisksView>(at(pc, "/api/disks")));
+    if (!("items" in page)) return page;
+    kept.push(...page.items);
+    of ??= page.of;
+    if (!page.next) return { kept, cards: of?.cards ?? [], spots: of?.spots ?? [] };
+    after = page.next;
   }
-  const groups = new Map<unknown, KeptView[]>();
-  for (const file of kept) {
-    const original = placeOf(file.place);
-    const by = sync && !file.state ? "sync" : made.get(`${original ? file.place : ""} ${file.name}`) ?? made.get(` ${file.name}`)
-      ?? (!original ? removed.get(file.name) : undefined) ?? (file.guest ? `guest ${file.name}` : `${file.place} ${file.name}`);
-    groups.set(by, [...(groups.get(by) ?? []), file]);
-  }
-  const eggs = [...groups].map(([by, files]): Egg => {
-    const entry = typeof by === "string" ? undefined : by as LogEntry, alike = by === "sync";
-    // Of a synced one there can be two folders at a place: itself, and what was deleted from the original.
-    const mine = alike ? [...Map.groupBy(files, (f) => f.place).values()].map((all): KeptView => ({ ...all[0], bytes: all.some((f) => f.bytes === null) ? null : all.reduce((n, f) => n + f.bytes!, 0) })) : files;
-    const spots = mine.toSorted((a, b) => order(a) - order(b)).map((file) => spotOf(file, entry)), [first] = spots;
-    const originals = spots.some((s) => !s.copy) ? spots.filter((s) => !s.copy) : spots;
-    const at = alike ? job.lastSuccess ?? undefined : entry?.at ?? first.file.at;
-    return {
-      id: `${job.id} ${entry?.at ?? `${first.id} ${first.file.name}`}`, job, nth: 0, at, durationMs: entry?.durationMs, name: first.file.name, main: entry && fileOf(entry.message), size: entry?.size ?? first.file.bytes, shapes: [...new Set(originals.map((s) => s.form.shape))], sync: alike, spots,
-      drill: spots.map((s) => s.file.drill).find(Boolean), fresh: false,
-    };
-  }).sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1));
-  eggs.forEach((egg, i) => { egg.nth = i + 1; });
-  if (eggs[0]?.at) eggs[0].fresh = now - Date.parse(eggs[0].at) < DAY;
-
-  return { job, eggs };
 }

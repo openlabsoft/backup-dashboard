@@ -9,7 +9,8 @@ import { type Done, fillForgejo, fillGitlab, fillHeld, fillPerforce, fillServer,
 import { cloudStart } from "./filename";
 import { backupGitea, inTemp } from "./gitea";
 import { isHeld } from "./held";
-import { cloudName, needsTemp, packsTwice } from "./steps";
+import { lockZip } from "./lock";
+import { cloudName, locks, needsTemp, packsTwice } from "./steps";
 import { checkSvn, dump, findRepos, hotcopy } from "./svn";
 import { MIRROR } from "./sync";
 import { fingerprint, readZip, zipFolder } from "./zip";
@@ -24,7 +25,7 @@ export const reachCloud = (job: Job) => (job.drive!.s3 ? testBucket(job.drive!.s
 // What the original looks like for a backup there; `looks` is its fingerprint.
 export function printOf(job: Job, looks: string) {
   const { s3, files, split, splitGb, folder } = job.drive!;
-  return [job.method, files, ...(s3 && split ? [splitGb] : []), folder, job.gone, looks].join(" ");
+  return [job.method, files, ...(s3 && split ? [splitGb] : []), folder, job.gone, ...(locks(job) ? [`lock ${job.lock!.id}`] : []), looks].join(" ");
 }
 // Whether the newest backup there is of the same and still whole. When the place cannot be asked, the backup itself says so.
 export const isThere = async (job: Job, print: string, last: Last) =>
@@ -41,9 +42,17 @@ export async function sendFolder(job: Job, from: string, phase: Phase, print?: s
 
 export async function sendZip(job: Job, zip: string, phase: Phase, print?: string): Promise<Done> {
   const cloud = cloudName(job.drive);
-  const name = `${cloudStart(job)}-${zipStamp()}.zip`;
-  const { note, count, parts, set } = await (job.drive!.s3 ? saveZipToBucket : saveToDrive)(job, zip, name, phase);
-  return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장 완료${also(note)}` : `${name} 파일을 ${cloud}에 저장 완료${also(note)}`, size: (await fs.stat(zip)).size, count, same: print ? { print, set } : undefined };
+  const locked = locks(job), file = locked ? `${zip}.age` : zip;
+  // It lies beside the zip until that goes as well, so another cloud of the same backup gets it too.
+  if (locked && !(await fs.stat(file).catch(() => null))) {
+    const [pass] = job.lock!.passes ?? [];
+    if (!pass) throw new Error("클라우드 백업 암호 필요");
+    await phase("lock");
+    await lockZip(zip, file, pass);
+  }
+  const name = `${cloudStart(job)}-${zipStamp()}.zip${locked ? ".age" : ""}`;
+  const { note, count, parts, set } = await (job.drive!.s3 ? saveZipToBucket : saveToDrive)(job, file, name, phase);
+  return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장 완료${also(note)}` : `${name} 파일을 ${cloud}에 저장 완료${also(note)}`, size: (await fs.stat(file)).size, count, same: print ? { print, set } : undefined };
 }
 
 // Everything of a server or of SVN, in an empty folder.

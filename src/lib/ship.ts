@@ -1,19 +1,22 @@
+import { PAGE } from "./pages";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import { actor, as } from "./actor";
 import { TransferResult } from "./transfer-result";
 import { FIXED } from "./fixed";
 import { log, mask } from "./log";
-import { type Accept, abort, accept, closeOut, finish, leave, LOST, type Name, namesOf, type Offer, offer, PAGE, readPiece, stepOf, takeNames, writePiece } from "./parcels";
-import { through } from "./pcs";
+import { type Accept, there, type There, abort, accept, closeOut, finish, leave, LOST, type Name, namesOf, type Offer, offer, readPiece, stepOf, takeNames, writePiece } from "./parcels";
+import type { Standing } from "./disk-moves";
+import { follow, placeTitle } from "./operations";
+import { stateOf, through } from "./pcs";
 import { addAct, read, shared, update } from "./store";
 import type { Shipment } from "./news";
-import type { Copying, Level } from "./types";
+import type { Copying, Job, Level } from "./types";
 
 // Copies or moves one backup file to a copy store that another PC has, or that is a cloud, whichever PC it lies on. It is done by the PC that was asked, which looks after both:
 // it takes a piece from the one and hands it to the other over the lines that are there anyway. Two PCs never talk to each other by themselves, and what goes through here is never written down here.
 // Backups come first: while one runs on either side it waits between two pieces. A line that breaks off is waited for, and it goes on with the piece it was at.
-export type Wish = { id: string; from: string; name: string; pc: string; to: string; depot: string }; // pc: where it lies; to: whose store. Empty: this one
+export type Wish = { id: string; from: string; name: string; pc: string; to: string; depot: string; over?: string }; // pc: where it lies; to: whose store. Empty: this one. over: the mark of what is there and may be overwritten, see shipThere
 type Going = Copying & { job: string; stop: AbortController; final: boolean };
 // Only active deliveries and their last frame go to the dashboard, never the parcel or its credentials.
 const visible = new Map<string, Omit<Shipment, "copying">>();
@@ -22,11 +25,18 @@ const starting = new Set<string>();
 const all = new Map<string, Going>(); // by the backup
 let queue: Promise<unknown> = Promise.resolve();
 
+export const shippingCard = (id: string) => starting.has(id) || (all.has(id) && !all.get(id)!.ended);
 export const shipping = () => starting.size > 0 || [...all.values()].some((one) => !one.ended);
 export const shipView = (id: string): Copying | null => {
   const one = all.get(id);
-  return one ? { file: one.file, kind: one.kind, to: one.to, nth: one.nth, of: one.of, share: (one.nth - 1 + one.share) / one.of, waiting: one.waiting, away: one.away, ended: one.ended } : null;
+  return one ? { file: one.file, from: one.from, kind: one.kind, to: one.to, nth: one.nth, of: one.of, share: shareOf(one), waiting: one.waiting, away: one.away, ended: one.ended } : null;
 };
+const shareOf = (one: Going) => (one.nth - 1 + one.share) / one.of;
+export async function closeShipments() {
+  for (const one of all.values()) if (!one.ended && !one.final) one.stop.abort();
+  await queue;
+}
+
 export function stopShip(id: string) {
   const one = all.get(id);
   if (!one || one.ended) throw new Error("복사 중이 아님");
@@ -46,7 +56,8 @@ const here: Record<string, (b: never) => Promise<unknown>> = {
   read: (b: { pass: string; at: number }) => readPiece(b.pass, b.at),
   close: (b: { pass: string }) => closeOut(b.pass),
   leave: (b: { pass: string; job: string; from: string; name: string }) => leave(b),
-  accept: (b: Accept & { overwrite?: boolean; same?: boolean }) => accept(b, { quiet: true, overwrite: b.overwrite, same: b.same }),
+  there: (b: { depot: string; job: string; name: string }) => there(b),
+  accept: (b: Accept & { overwrite?: boolean; same?: boolean; over?: string }) => accept(b, { quiet: true, overwrite: b.overwrite, same: b.same, over: b.over }),
   list: (b: { pass: string; at: number; files: Name[] }) => takeNames(b.pass, b.at, b.files),
   write: (b: { pass: string; at: number; data: Buffer }) => writePiece(b.pass, b.at, b.data),
   finish: (b: { pass: string; sum: string }) => finish(b.pass, b.sum),
@@ -57,7 +68,7 @@ function side(pc: string, title: string, memberLevel: Level): Side {
   if (!pc) return { pc, ask: (what, body) => here[what](body as never) as Promise<never> };
   return { pc, ask: async <T>(what: string, body: object, level: Level = memberLevel) => {
     const { data } = body as { data?: Buffer };
-    const { status, body: said } = await through(pc, level, "POST", `/api/ship/${what}`, data ? { ...body, data: data.toString("base64") } : body, true).catch((e: Error) => { throw new Away(`${title}: ${e.message}`); });
+    const { status, body: said } = await through(pc, level, "POST", `/api/ship/${what === "there" ? "standing" : what}`, data ? { ...body, data: data.toString("base64") } : body, true).catch((e: Error) => { throw new Away(`${title}: ${e.message}`); });
     const { error, data: got } = (said ?? {}) as { error?: string; data?: string };
     if (status >= 500) throw new Away(`${title}: ${error}`);
     if (status === 404 || (status === 403 && error === "다른 PC에서는 사용 불가")) throw new Error(`${title}: 프로그램 버전업 필요`);
@@ -66,11 +77,27 @@ function side(pc: string, title: string, memberLevel: Level): Side {
   } };
 }
 
+// Whose PC it is stands there only when it goes to another one.
+const between = (cross: boolean, pc: string | undefined, title: string | undefined) => [cross && pc, title].filter(Boolean).join(" ");
+const cardOf = (jobs: Job[], pc: string, id: string) => (pc ? stateOf(pc)?.jobs : jobs)?.find((j) => j.id === id);
+const stateNow = (one: Going) => ({ count: one.of, share: shareOf(one), ended: one.ended });
+
 const AGAIN = 2000, POLL = 500; // ms
 export async function ship(wish: Wish, level: Level, move: boolean) {
   if (starting.has(wish.id)) throw new Error("백업 파일을 복사하거나 옮기는 중. 끝난 뒤 가능");
   starting.add(wish.id);
   try { await start(wish, level, move); } finally { starting.delete(wish.id); }
+}
+
+// What lies there already under that name, beside the one that would be sent: nothing is brought for it. The same file reached another way is never a copy.
+export async function shipThere({ id, from, name, pc, to, depot }: Wish, level: Level): Promise<Standing> {
+  const list = (await read()).pcs?.list ?? [], named = (one: string) => (one ? list.find((p) => p.id === one)?.name : os.hostname());
+  if (named(pc) === undefined || named(to) === undefined) throw new Error("없는 PC");
+  const its = await side(to, named(to)!, level).ask<There>("there", { depot, job: id, name });
+  if (!its.there) return { there: null };
+  const source = side(pc, named(pc)!, level), { pass, bytes, made, mark } = await source.ask<Offer>("offer", { job: id, from, name, gone: false }, level);
+  await source.ask("close", { pass }).catch(() => {});
+  return { sent: { bytes, at: made }, there: its.there, ...(mark && mark === its.itself && { same: true as const }) };
 }
 
 // Keep one queue slot and cancellation handle across the whole cloud batch.
@@ -91,6 +118,10 @@ export async function shipBatch(wish: Wish, items: unknown[], level: Level, move
   const source = side(pc, named(pc)!, level), target = side(to, named(to)!, level), by = actor();
   const one: Going = { job: id, kind: move ? "move" : "copy", to: "", nth: 1, of: files.size, share: 0, waiting: true, stop: new AbortController(), final: false };
   all.set(id, one);
+  let title = "";
+  const froms = new Set(files.values());
+  follow({ pc, act: one.kind, name: files.size === 1 ? [...files.keys()][0] : undefined, from: between(pc !== to, named(pc), froms.size === 1 ? placeTitle(cardOf(jobs, pc, id), [...froms][0]) : undefined) },
+    () => ({ ...stateNow(one), to: between(pc !== to, named(to), title) }));
   const began = Date.now();
   queue = queue.then(() => as(by, async () => {
     const result = new TransferResult();
@@ -112,10 +143,12 @@ export async function shipBatch(wish: Wish, items: unknown[], level: Level, move
           if ((e as Error).message === "이미 그 저장소에 있음" && !overwrite) { result.present++; continue; }
           throw e;
         }
+        title = into.title;
         one.to = [list.length ? named(to) : "", into.title].filter(Boolean).join(" ");
         shared.changed?.();
         await carry(one, source, target, { ...wish, name, from }, first, into, move, level);
         if (into.replaced) result.replaced++;
+        else if (into.same) result[move ? "dropped" : "present"]++;
         else result.done++;
         size += first.bytes;
       } catch (e) {
@@ -127,13 +160,13 @@ export async function shipBatch(wish: Wish, items: unknown[], level: Level, move
     if (good) one.share = 1;
     Object.assign(one, { waiting: false, away: undefined, ended: { good, text, at: new Date().toISOString() } });
     shared.changed?.();
-    setTimeout(() => { if (all.get(id) === one) visible.delete(id); }, 5000).unref();
+    setTimeout(() => { if (all.get(id) === one && visible.delete(id)) shared.changed?.(); }, 5000).unref();
     await update((d) => addAct(d, job ?? { id, name: id }, `백업 파일 ${move ? "이동" : "복사"} ${text}`, good ? "ok" : stopped ? "off" : "failed", by, { kind: one.kind, facts: [["내용", text]], size, ms: Date.now() - began })).catch(console.error);
   }));
 }
 
 async function start(wish: Wish, level: Level, move: boolean) {
-  const { id, from, name, pc, to, depot } = wish, { jobs, pcs, guests = [] } = await read(), list = pcs?.list ?? [];
+  const { id, from, name, pc, to, depot, over } = wish, { jobs, pcs, guests = [] } = await read(), list = pcs?.list ?? [];
   const named = (one: string) => (one ? list.find((p) => p.id === one)?.name : os.hostname());
   if (named(pc) === undefined || named(to) === undefined) throw new Error("없는 PC");
   if (shared.updating || shared.reserved) throw new Error("버전업 중. 끝난 뒤 가능");
@@ -144,17 +177,17 @@ async function start(wish: Wish, level: Level, move: boolean) {
   const what = { ...first, pass: undefined };
   let into: Into;
   try {
-    into = await target.ask<Into>("accept", { ...what, depot, same: move }, level);
+    into = await target.ask<Into>("accept", { ...what, depot, same: move, ...(over && { over }) }, level);
   } catch (e) {
     await source.ask("close", { pass: first.pass }).catch(() => {});
     throw e;
   }
   const title = [list.length ? named(to) : "", into.title].filter(Boolean).join("\u2002");
-  const one: Going = { job: id, file: name, kind: move ? "move" : "copy", to: title, nth: 1, of: 1, share: 0, waiting: true, stop: new AbortController(), final: false };
+  const one: Going = { job: id, file: name, from, kind: move ? "move" : "copy", to: title, nth: 1, of: 1, share: 0, waiting: true, stop: new AbortController(), final: false };
   all.set(id, one);
   const item = { id, name: what.job.name, type: what.job.type, pc };
   visible.set(id, item);
-  shared.changed?.();
+  follow({ pc, act: one.kind, name, from: between(pc !== to, named(pc), placeTitle(cardOf(jobs, pc, id), from)), to: between(pc !== to, named(to), into.title) }, () => stateNow(one));
   const job = jobs.find((j) => j.id === id) ?? { id, name: guests.find((g) => g.job.id === id)?.job.name ?? what.job.name };
   queue = queue.then(() => as(by, async () => {
     const began = Date.now();
@@ -162,7 +195,7 @@ async function start(wish: Wish, level: Level, move: boolean) {
     try {
       await carry(one, source, target, wish, first, into, move, level);
       good = true;
-      text = move ? "백업 파일 이동 완료" : "백업 파일 복사 완료";
+      text = into.same ? move ? TransferResult.DROPPED : "이미 있음" : move ? "백업 파일 이동 완료" : "백업 파일 복사 완료";
     } catch (e) {
       stopped = e instanceof Stopped;
       text = mask((e as Error).message);
@@ -171,7 +204,7 @@ async function start(wish: Wish, level: Level, move: boolean) {
     if (good) one.share = 1;
     Object.assign(one, { waiting: false, away: undefined, ended: { good, text, at: new Date().toISOString() } });
     // Keep even a very fast result long enough for a batched live update.
-    setTimeout(() => { if (visible.get(id) === item) visible.delete(id); }, 5000).unref();
+    setTimeout(() => { if (visible.get(id) === item && visible.delete(id)) shared.changed?.(); }, 5000).unref();
     log(`${id}: ${name} to ${title}: ${text}`);
     const word = move ? "이동" : "복사";
     // Not in the words that a copy store of the backup itself is known by, see isCopied in places.ts.
@@ -228,7 +261,8 @@ async function carry(one: Going, source: Side, target: Side, { id, from, name }:
         await again();
       }
       for (let at = 0; at < first.count; at += PAGE) {
-        const { files } = await asks<{ files: Name[] }>("names", { from: at });
+        const names = await asks<{ files: Name[] }>("names", { from: at, take: PAGE });
+        const files = names.files.slice(0, PAGE); // older senders return 256
         for (const entry of files) hash.update(JSON.stringify(entry));
         if (!verify) await ask(target, "list", { pass: into.pass, at, files });
       }
@@ -262,7 +296,7 @@ async function carry(one: Going, source: Side, target: Side, { id, from, name }:
     one.final = true; // it was whole already when that was pressed
     await settle();
   } finally {
-    void source.ask("close", { pass }).catch(() => {});
+    await source.ask("close", { pass }).catch(() => {});
   }
   async function settle() {
     for (;;) {

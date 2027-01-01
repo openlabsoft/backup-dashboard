@@ -1,4 +1,4 @@
-import { Component, createRef, type ReactNode } from "react";
+import { Component, createRef, memo, type ReactNode, useCallback, useRef } from "react";
 import { how, still } from "./slide";
 import { block, buttonState } from "./explain";
 import type { JobView } from "@/lib/types";
@@ -6,13 +6,22 @@ import styles from "./Backups.module.css";
 import Arrow from "./Arrow";
 import { Heading, Info, Switch } from "./Card";
 import { type Checked, Checkup, Faults, Todo } from "./Checkup";
+import { useDragged } from "./Dragged";
+import drop from "./Dragged.module.css";
+import { headOf, useHead } from "./heads";
+import { Together } from "./EggMenu";
+import { useMarks } from "./marks";
+import { linesOf } from "./lines-of";
 import Eggs from "./Eggs";
 import Fold from "./Fold";
 import { Sign } from "./Icon";
 import { Ends } from "./Keys";
 import { nameOf } from "./kinds";
 import Log from "./Log";
+import { useLying } from "./Lying";
 import { may } from "./me";
+import Odd from "./Odd";
+import Returned from "./Returned";
 import Progress, { Brief, News } from "./Progress";
 import Remove from "./Remove";
 import { useShow } from "./show";
@@ -44,7 +53,7 @@ type Props = {
   onRemove: () => void;
 };
 
-type HeadProps = { short: boolean; children: ReactNode };
+type HeadProps = { id: string; short: boolean; children: ReactNode };
 
 // Measure before React replaces the controls and reflows the PC line. Coordinates
 // are relative to this card so moving another card never moves the title twice.
@@ -117,17 +126,39 @@ class CardHead extends Component<HeadProps, object, Start> {
   }
 
   render() {
-    const { short, children } = this.props;
-    return <div ref={this.head} className={`${styles.title} ${short ? styles.line : ""}`}>{children}</div>;
+    const { id, short, children } = this.props;
+    return <div ref={this.head} data-store={headOf(id)} className={`${styles.title} ${short ? styles.line : ""} ${drop.head}`}>{children}</div>;
   }
 }
 
 // The card of one backup.
-export default function JobCard({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, onAct, onChecked, onSettings, onFold, onPlace, onTell, onRemove }: Props) {
-  const [show] = useShow(job.id);
+// Keep event handlers current without redrawing unchanged cards on each list update.
+export default class JobCard extends Component<Props> {
+  private actions: Pick<Props, "onAct" | "onChecked" | "onSettings" | "onFold" | "onPlace" | "onTell" | "onRemove"> = {
+    onAct: (...args) => this.props.onAct(...args),
+    onChecked: (checked) => this.props.onChecked(checked),
+    onSettings: () => this.props.onSettings(),
+    onFold: () => this.props.onFold(),
+    onPlace: (...args) => this.props.onPlace(...args),
+    onTell: (what) => this.props.onTell(what),
+    onRemove: () => this.props.onRemove(),
+  };
+
+  render() {
+    return <Card {...this.props} {...this.actions} />;
+  }
+}
+
+const Card = memo(function Card({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, onAct, onChecked, onSettings, onFold, onPlace, onTell, onRemove }: Props) {
+  const [show] = useShow(job.id), { box, ...lying } = useLying(job, short);
+  const home = useRef<HTMLElement | null>(null), lines = linesOf(job), marks = useMarks(home, !short && may("edit") && lines.some((one) => one.to), job.id, true);
+  const { frame, held, row, several, shown } = useDragged(job, lying, lines, { folded: short, partyOf: (id) => (marks.ids.includes(id) ? marks.ids : [id]), onBegin: () => marks.mark([]) });
+  const place = useCallback((el: HTMLElement | null) => { home.current = el; box(el); frame(el); }, [box, frame]); // eggs are dragged from the head of a folded card too
+  useHead(job);
   const busy = job.status === "running" || job.status === "queued";
   const activity = job.status === "queued" ? "차례 기다림" : busy ? job.trying ? "백업 테스트 중" : "백업 중" : "";
   const start = block(activity || (job.draft && (job.wrong?.length ? "잘못된 설정" : "설정 필요")), busy);
+  const run = job.returned && !activity ? block("되살린 카드 확인 필요") : start;
   const settings = buttonState(job.status === "running" && !job.trying ? "백업 중 (다음 백업부터 적용)" : activity, "busy", true);
   const problems = busy ? [] : [...new Set([...(job.wrong ?? []), ...(checked?.problems ?? [])])];
   const bad = problems.length > 0;
@@ -136,25 +167,31 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
   const cancel = job.cancel && may("edit") && <button {...buttonState(job.cancel === "going" ? "취소 중" : activity, "busy", job.cancel !== "going")} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
   return (
-    <li id={job.id} data-kind={job.type} data-line={short || undefined} className={card} inert={leaving} hidden={hidden}>
+    <Together value={several}><li ref={place} id={job.id} data-kind={job.type} data-line={short || undefined} className={card} inert={leaving} hidden={hidden}>
       <div className={styles.badges}>
         {added && <span className={`${styles.new} ${styles.newCard}`}>NEW<span>백업 카드</span></span>}
         {tight > 0 && <span className={`${styles.new} ${tight === 2 ? styles.bad : styles.need} ${styles.tight}`}>{tight === 2 ? "용량 부족" : "용량 얼마 안 남음"}</span>}
+        {job.returned && (short
+          ? <button type="button" className={`${styles.new} ${styles.need} ${styles.held}`} title="카드 열기" onClick={onFold}>되살린 카드 확인 필요</button>
+          : <span className={`${styles.new} ${styles.need} ${styles.held}`}>되살린 카드 확인 필요</span>)}
+        {job.hold && (short
+          ? <button type="button" className={`${styles.new} ${styles.need} ${styles.held}`} title="카드 열기" onClick={onFold}>자동 삭제 멈춤</button>
+          : <span className={`${styles.new} ${styles.need} ${styles.held}`}>자동 삭제 멈춤</span>)}
         <Ends job={job} className={`${styles.new} ${styles.need} ${styles.tight}`} />
         {bad && (may("edit")
           ? <button type="button" className={styles.new + " " + styles.bad} title="설정 열기" {...settings} onClick={onSettings}>BAD</button>
           : <span className={styles.new + " " + styles.bad}>BAD</span>)}
       </div>
       {may("edit") && <Checkup job={job} busy={busy || !online} onChecked={onChecked} />}
-      <CardHead short={short}>
-        <Heading job={job} pc={pc} online={online} wrong={bad} short={short} />
+      <CardHead id={job.id} short={short}>
+        <Heading job={job} pc={pc} online={online} wrong={bad} short={short} lying={lying} held={held} onSettings={onSettings} />
         {job.draft && (may("edit")
           ? <button type="button" className={styles.setup} title="설정 열기" {...settings} onClick={onSettings}>설정 필요</button>
           : <span className={styles.setup}>설정 필요</span>)}
         {short && <Brief job={job} wrong={problems} />}
-        {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} {...start} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
+        {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} {...run} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
-        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={job.draft || bad ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><Sign of="settings" />설정</button>}
+        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={job.draft || bad ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><span><Sign of="settings" />설정</span></button>}
         <Arrow open={!short} onTurn={onFold} />
       </CardHead>
       {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
@@ -163,12 +200,12 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
       <div className={styles.corner}>
         <News job={job} hint={hint} hidden={job.status === "disconnected" && !!checked?.problems?.length} />
         <div className={styles.row}>
-          <Eggs job={job} />
+          <Eggs job={job} lying={lying} held={held} />
           {/* What starts something, and what only shows something. */}
           <div className={styles.sets}>
             {(cancel || may("edit")) && (
               <div className={styles.set}>
-                {cancel || (may("edit") && <button data-tour="run" className={styles.go} {...start} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>)}
+                {cancel || (may("edit") && <button data-tour="run" className={styles.go} {...run} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>)}
                 {may("edit") && <button data-tour="try" {...start} onClick={() => onAct("POST", "/try")}><Sign of="try" />백업 테스트</button>}
               </div>
             )}
@@ -180,14 +217,19 @@ export default function JobCard({ job, pc, online, checked, hint, form, open, sh
           </div>
         </div>
       </div>
+      <Returned job={job} />
+      <Odd job={job} onAct={onAct} />
       <Info job={job} />
-      <Fold open={show.folders}><Where job={job} onOpen={onPlace} unreadable={checked?.unreadable} /></Fold>
+      <Fold open={show.folders}><Where job={job} lying={lying} held={held} row={row} onOpen={onPlace} unreadable={checked?.unreadable} /></Fold>
       {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
       {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Fold open={show.log}><Log job={job} onAll={() => onTell("log")} /></Fold>}
       {form && <Fold open={open} enter><div className={styles.settings} data-form>{form}</div></Fold>}
       {may("delete") && <Remove name={nameOf(job)} activity={activity} onRemove={onRemove} />}
       </div></Fold>
-    </li>
+      {shown}
+      {marks.shown}
+    </li></Together>
   );
-}
+}, (before, after) => (Object.keys(after) as (keyof Props)[]).every((key) =>
+  before[key] === after[key] || ((key === "job" || key === "checked") && JSON.stringify(before[key]) === JSON.stringify(after[key]))));

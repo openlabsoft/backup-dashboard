@@ -2,7 +2,7 @@ import { FIXED } from "./fixed";
 import { randomBytes } from "node:crypto";
 import { Final } from "./notify-base";
 import { addAct, read, shared, update } from "./store";
-import type { KakaoWay } from "./types";
+import type { KakaoWay, NotifySettings } from "./types";
 
 // KakaoTalk, to oneself: signing in, keeping the connection, sending.
 const SIGN_IN = "https://kauth.kakao.com/oauth/authorize";
@@ -87,6 +87,7 @@ async function renew(): Promise<string> {
 }
 
 // Without a message for two months the connection would run out. Looked at with the schedule, once a day.
+export const kakaoAt = ({ notify }: { notify?: NotifySettings }) => (notify?.kakao?.refreshToken && !notify.kakao.expired ? shared.kakao.looked + DAY : null);
 export async function keepKakao() {
   if (Date.now() - shared.kakao.looked < DAY) return;
   shared.kakao.looked = Date.now();

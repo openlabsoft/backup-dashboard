@@ -3,10 +3,10 @@ import { MOST, START } from "@/lib/limits";
 import type { Job } from "@/lib/types";
 import styles from "./Backups.module.css";
 import { most } from "./me";
+import { every } from "./Every";
 import Gone from "./Gone";
 import { Keeping } from "./Method";
 import { Numbered } from "./Part";
-import look from "./Part.module.css";
 import { partOf } from "./parts";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -15,7 +15,7 @@ export function usePeriod(weekly: boolean, weekdays: number[]) {
   const [repeat, setRepeat] = useState(weekly ? "weekdays" : "days");
   const [picked, setPicked] = useState<number[]>(weekdays);
   function brief(days: string) {
-    return repeat === "days" ? (days === "1" ? "매일" : days && `${days}일마다`) : picked.length === 7 ? "매일" : <span key="week" className={look.week}>{[1, 2, 3, 4, 5, 6, 0].filter((d) => picked.includes(d)).map((d) => <i key={d}>{WEEKDAYS[d]}</i>)}</span>;
+    return every(repeat === "days" ? undefined : picked, days);
   }
   return { repeat, setRepeat, picked, setPicked, weekdays, brief };
 }

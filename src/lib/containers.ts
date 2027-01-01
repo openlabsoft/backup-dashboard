@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createGzip } from "node:zlib";
+import { no2 } from "./names";
 import { ask, fetchTo, greet } from "./call";
 import { always } from "./cancel";
 import { type Phase, zipStamp } from "./fill";
@@ -23,7 +24,6 @@ type Inside = {
 };
 const pack = () => createGzip({ level: 1 });
 const raw = { raw: true };
-const no2 = (n: number) => String(n).padStart(2, "0");
 
 export async function inspect(job: Job): Promise<{ all: Inside; text: string }> {
   const text = await ask(job, ["inspect", "--type", "container", job.container!], "컨테이너의 설정을 읽을 수 없음.", raw);

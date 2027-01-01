@@ -1,0 +1,25 @@
+/* Which lines take the egg: only colours change, so nothing moves. */
+.row { position: relative; }
+.row::after { content: ""; position: absolute; inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 1.5px transparent; pointer-events: none; transition: box-shadow 0.2s, background-color 0.2s; }
+.row[data-drop="no"] > * { opacity: 0.38; }
+.row[data-drop="yes"]::after { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 42%, transparent); }
+.row[data-drop="over"]::after { background: color-mix(in srgb, var(--accent) 11%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+/* The head of a card, folded or open. */
+.head[data-drop] { position: relative; }
+/* Not ::after: on a narrow page that one puts the buttons into a line of their own. */
+.head[data-drop]::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 42%, transparent); }
+.head[data-drop="over"]::before { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.head[data-drop="no"]::before { box-shadow: inset 0 0 0 1.5px var(--line); }
+svg[data-lies] { transition: opacity 0.2s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* What follows the pointer. Its middle is at the point it is put to. */
+.ghost.ghost { position: fixed; z-index: 60; top: -25px; left: -22.5px; display: block; width: 45px; height: 50px; margin: 0; pointer-events: none; }
+.ghost svg { filter: drop-shadow(0 9px 9px color-mix(in srgb, var(--ink) 32%, transparent)); rotate: -7deg; scale: 1.14; transition: scale 0.25s, rotate 0.25s, filter 0.25s; }
+@starting-style { .ghost svg { filter: drop-shadow(0 0 0 transparent); rotate: 0deg; scale: var(--as-laid, 1); } }
+.ghost[data-back] svg { filter: drop-shadow(0 0 0 transparent); rotate: 0deg; scale: var(--as-laid, 1); }
+.ghost[data-many] svg + svg { position: absolute; z-index: -1; inset: 0 auto auto 0; translate: -11px -2px; rotate: -22deg; }
+.ghost[data-many] svg + svg + svg { translate: 13px -3px; rotate: 10deg; }
+/* Above an open popup, whatever is cut off there. */
+.layer { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; overflow: visible; border: 0; background: none; color: inherit; }
+.ghost[data-folded] { --as-laid: 0.756; } /* SMALL to LARGE: they are smaller in the head of a folded card */
+@media (prefers-reduced-motion: reduce) { .row::after, svg[data-lies], .ghost svg { transition: none; } }
+@media (min-width: 761px) { .row[data-tag]::before { left: 68%; } } /* beside the numbers of the room, not on them */

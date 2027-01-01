@@ -7,6 +7,21 @@
 .band p { flex: 1; min-width: 0; padding-inline-start: 12px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 40%, var(--solid)); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band p b { color: var(--accent-strong); font-weight: 700; }
 .queue .band :is(.more, .size) { margin-inline-start: auto; padding: 6px 14px; background: var(--accent); color: var(--solid); font-size: 0.82rem; }
+/* What the title says: unfolded the next backup, folded the most important of all lines below. Both have the same place, one goes as the other comes. */
+.says { display: grid; flex: 1; align-items: center; min-width: 0; }
+.says > * { grid-area: 1 / 1; min-width: 0; transition: opacity var(--slide), visibility var(--slide); }
+.says > [aria-hidden="true"] { visibility: hidden; opacity: 0; }
+/* What does not fit any more goes to a second line, which is never seen: so the last ones go first. */
+.says ul { display: flex; flex-wrap: wrap; height: 1.6rem; overflow: hidden; font-size: 0.86rem; line-height: 1.6rem; list-style: none; font-variant-numeric: tabular-nums; }
+.says li { display: grid; flex: none; grid-template-columns: 1fr; max-width: 100%; transition: grid-template-columns var(--slide), opacity var(--slide); }
+.says li[data-none] { grid-template-columns: 0fr; opacity: 0; }
+.says li > span { position: relative; min-width: 0; padding-inline: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.says li[data-none] > span { padding-inline: 0; }
+.says li > span::before { content: ""; position: absolute; inset-block: 0.3rem; inset-inline-start: 0; width: 1px; background: color-mix(in srgb, var(--accent) 40%, var(--solid)); }
+.says b { color: var(--accent-strong); font-weight: 700; }
+.says .live { display: inline-block; min-width: 0.6em; margin-inline-start: 2px; padding: 0 8px; border-radius: 99px; background: var(--live); color: var(--on-live); font-size: 0.78rem; line-height: 1.25rem; text-align: center; }
+.says .idle { color: var(--soft); }
+.says em { margin-inline-start: 8px; color: var(--failed); font-style: normal; font-weight: 700; }
 .all { margin-inline-start: auto; }
 .queue .band .all .size { padding-inline: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .all .size svg { width: 13px; height: 13px; }
@@ -45,11 +60,10 @@
 .day i, .list h3 i { font-style: normal; }
 @container (max-width: 150px) { .day i { display: none; } .day b + span { font-size: 0.77rem; letter-spacing: -0.02em; } } /* room for the date */
 :global([data-theme="retro"]) .day.day span { font-size: 0.66rem !important; letter-spacing: -0.02em; }
-:global([data-theme="retro"]) .queue .brief li button .date { font-size: 0.64rem; }
 .day b { font-size: 0.92rem; font-weight: 800; }
 .day span { flex: none; margin-inline-start: auto; white-space: nowrap; font-size: 0.8rem; font-weight: 700; letter-spacing: -0.01em; }
 .day b, .list h3 b { display: inline-block; }
-.day b, .brief .date b { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the date is never cut, only the word before it */
+.day b { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the date is never cut, only the word before it */
 .day b::first-letter, .list h3 b::first-letter { text-transform: uppercase; }
 html:not(:lang(ko)) .day { padding-inline: 7px; gap: 3px; }
 html:not(:lang(ko)) .day b { font-size: 0.8rem; }
@@ -95,7 +109,7 @@ html:not(:lang(ko)) .day b + span { font-size: 0.71rem; }
 @keyframes mouth { from { scale: 1 0.35; } to { scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .days li, .days .face, .days .face::before, .days .face::after { animation: none !important; } }
 .days li button + button { margin-top: 5px; }
-.days li button[data-item]:hover, .queue .brief li button:hover:not(:has(.icons > span:hover)), .queue .brief .icons > span:hover { cursor: pointer; outline: 2px solid var(--accent); outline-offset: 1px; }
+.days li button[data-item]:hover { cursor: pointer; outline: 2px solid var(--accent); outline-offset: 1px; }
 .days li button:not([data-item]):hover:enabled { background: color-mix(in srgb, var(--tone) 12%, var(--solid)); }
 .queue li .next { --tone: var(--kind); }
 .queue li .ok { --tone: var(--ok); }
@@ -138,20 +152,3 @@ html:not(:lang(ko)) .day b + span { font-size: 0.71rem; }
 .whole h3 strong { margin-inline-start: auto; color: var(--accent-strong); font-size: 1.35rem; font-weight: 800; }
 .whole ul.list { max-height: 46vh; margin: 0; padding: 0; border: 0; overflow-y: auto; }
 .whole .list li::before { content: none; }
-/* The short way: a small box for each day, with only the pictures of what is backed up. A press tells all of that day. */
-.brief { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; padding: 11px 16px 13px; list-style: none; }
-.little { height: 88px; }
-.queue .brief li button { display: grid; justify-items: start; align-content: space-between; gap: 6px; width: 100%; height: 64px; padding: 8px 10px; border-radius: 11px; background: var(--solid); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
-.queue .brief li .near { box-shadow: 0 0 0 2px var(--accent); }
-.queue .brief li button .date { display: flex; flex: none; align-items: baseline; gap: 4px; width: 100%; white-space: nowrap; font-size: 0.76rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.brief .date b { color: var(--accent-strong); font-weight: 800; }
-.brief .date i { display: none; }
-.brief .date span { flex: none; }
-@media (min-width: 761px) and (max-width: 1000px) { .queue .brief li button { padding-inline: 6px; } .queue .brief li button .date { font-size: 0.68rem; } :global([data-theme="retro"]) .queue .brief li button .date { font-size: 0.56rem; } }
-.queue .brief li button .icons { display: flex; align-items: center; gap: 4px; overflow: visible; }
-.queue .brief .icons > span { --tone: var(--own, var(--accent)); display: grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 7px; background: var(--tone); color: var(--solid); }
-.icons > span svg { width: 13px; height: 13px; }
-.queue .brief .icons .failed { --tone: var(--failed); }
-.icons .ok { opacity: 0.5; }
-.icons small { color: var(--soft); font-size: 0.75rem; font-weight: 700; }
-@media (max-width: 760px) { .brief { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); } .little { height: auto; } }

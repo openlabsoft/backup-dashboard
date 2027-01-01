@@ -7,7 +7,7 @@ import type { MachineView } from "./types";
 // What kind of PC this is, for the bubble under its name. Looked up anew each time.
 const soon = <T>(work: Promise<T>) => Promise.race([work.catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 2000).unref())]); // a share that is gone can take minutes to say so
 
-async function disks() {
+export async function disks() {
   // A and B are floppy disks.
   const all = windows ? [..."CDEFGHIJKLMNOPQRSTUVWXYZ"].map((c) => `${c}:\\`) : ["/", ...(await Promise.all(["/Volumes", "/mnt", "/media"].map((dir) => soon(fs.readdir(dir)).then((names) => (names ?? []).map((n) => `${dir}/${n}`))))).flat()];
   const seen = await Promise.all(all.map(async (name) => {

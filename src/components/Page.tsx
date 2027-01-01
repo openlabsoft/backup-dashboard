@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Drive, Job } from "@/lib/types";
 import { isHeld } from "@/lib/held";
 import { folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
-import { OURS } from "./pretend-state";
+import { OURS } from "@/lib/virtual-id";
 import Also from "./Also";
 import styles from "./Backups.module.css";
 import CheckField from "./CheckField";
@@ -17,7 +17,10 @@ import { TYPE_NAME } from "./kinds";
 import Latest from "./Latest";
 import { exe } from "./me";
 import { formName } from "./Method";
+import Fold from "./Fold";
 import { Numbered } from "./Part";
+import { Road } from "./Lies";
+import { cut } from "./folder-names";
 import { partOf } from "./parts";
 import Remote from "./Remote";
 import ServiceField from "./ServiceField";
@@ -25,10 +28,10 @@ import Storage from "./Storage";
 
 const SOURCE = { folder: "원본 폴더", perforce: "서버 데이터 폴더", svn: "SVN 저장소 폴더", gitea: "Gitea 폴더" };
 
-type Props = { job: Job; lender?: Drive; method?: string; untouched: boolean; begun: boolean; connections: Record<string, Drive["connection"]>; places: { id: string; job: Job; store: string }[]; onStore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
+type Props = { job: Job; kept: boolean; lender?: Drive; method?: string; untouched: boolean; begun: boolean; connections: Record<string, Drive["connection"]>; places: { id: string; job: Job; store: string }[]; onStore: (id: string, store: string) => void; onAdd: () => string; onRemove: (id: string) => void; children: React.ReactNode; onAll: () => void; onFilled: () => void };
 
 // What the backup files are like (the choice itself comes as `children`), what is backed up, and where it goes.
-export default function Page({ job, lender, method, untouched, begun, connections, places, onStore, onAdd, onRemove, children, onAll, onFilled }: Props) {
+export default function Page({ job, kept, lender, method, untouched, begun, connections, places, onStore, onAdd, onRemove, children, onAll, onFilled }: Props) {
   const { type } = job;
   const held = isHeld(type);
   const page = useRef<HTMLDivElement>(null);
@@ -64,11 +67,7 @@ export default function Page({ job, lender, method, untouched, begun, connection
 
   // Used only while a backup runs.
   const needed = needsTemp({ type, method: method as Job["method"], drive: first.store !== "folder" ? { files: onlyFiles({ type, method: method as Job["method"] }) } : undefined, more });
-  const temp = (
-    <Dim off={!needed}>
-      <CheckField name="tempDir" text="중간 저장 폴더" defaultValue={job.tempDir} use="save" />
-    </Dim>
-  );
+  const tempTitle = useId();
 
   return (
     <div className={styles.page} data-page ref={page}>
@@ -103,9 +102,16 @@ export default function Page({ job, lender, method, untouched, begun, connection
           </>
         )}
       </Numbered>
-      <Storage begun={begun} untouched={untouched} job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} temp={temp} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} />
+      <div className={styles.stepped}>
+        <Fold open={needed} className={styles.step}>
+          <Numbered data-temp id={partOf(job, "tempDir")} first={begun} must={begun} title={<span id={tempTitle}>중간 저장 폴더</span>} brief={(value) => [value("tempDir") && <Road key="at" path={cut(value("tempDir"))} />]}>
+            <CheckField name="tempDir" text="중간 저장 폴더" aria-labelledby={tempTitle} defaultValue={job.tempDir} use="save" />
+          </Numbered>
+        </Fold>
+        <Storage place={first.id} begun={begun} job={first.job} lender={lender} method={method ?? ""} connection={connections[first.id]} onStore={(store) => onStore(first.id, store)} more={more} connections={connections} onMore={onStore} onAdd={onAdd} onRemove={onRemove} locked={places.some((p) => p.store === "folder")} clouds={places.some((p) => p.store !== "folder")} />
+      </div>
       <hr className={styles.storeDivider} />
-      <CopyStores begun={begun} job={job} sync={method === "sync"} />
+      <CopyStores begun={begun} kept={kept} job={job} sync={method === "sync"} />
     </div>
   );
 }

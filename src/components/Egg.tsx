@@ -36,6 +36,25 @@ export const Broken = () => (
   </g>
 );
 
+// At the left, above the age: it can be neither moved nor copied now.
+export const Lock = () => (
+  <g className={styles.lock} transform="translate(-13.2 -4)">
+    <circle r="4.9" />
+    <path d="M-1.35-0.5V-1.4a1.35 1.35 0 0 1 2.7 0V-0.5" />
+    <rect x="-2.3" y="-0.6" width="4.6" height="3.3" rx="0.8" />
+  </g>
+);
+
+// At the upper right, a box with a lid: it lies in a permanent store, or there as well.
+export const STORED = "영구 저장소에 있음";
+export const Stored = () => (
+  <g className={styles.stored} transform="translate(13 -11.5)">
+    <circle r="5.2" />
+    <rect x="-3.1" y="-2.7" width="6.2" height="1.8" rx="0.5" />
+    <path d="M-2.6-0.4H2.6V2.2a0.6 0.6 0 0 1-0.6 0.6H-2A0.6 0.6 0 0 1-2.6 2.2ZM-0.9 0.5V1.2H0.9V0.5Z" fillRule="evenodd" />
+  </g>
+);
+
 // Small ones, for the words that say what a colour or a shape means.
 export const Tiny = ({ of, broken }: { of?: Shape; broken?: boolean }) => <svg className={styles.tiny} viewBox="-15 -21.5 31 39.5" width="15" height="19" aria-hidden="true">{broken ? <Broken /> : <Shell of={[of ?? "whole"]} />}</svg>;
 
@@ -45,6 +64,8 @@ export function Kinds({ lies, big }: { lies: Lies[]; big?: boolean }) {
   const same = new Set(lies.map(({ form }) => wordOf(form))).size < 2;
   return <>{(same ? lies.slice(0, 1) : lies).map(({ id, title, form }) => <span key={id} className={styles.kind} data-big={big || undefined}><Tiny of={form.shape} />{wordOf(form)}{!same && <small>{title}</small>}</span>)}</>;
 }
+// What the first file is really called.
+export const firstIn = (name: string, { shape }: Lies["form"]) => (shape === "split" ? `${name}.001` : name);
 export const calledIn = (name: string, lies: Lies[]) => (new Set(lies.map(({ form }) => filesIn(name, form))).size === 1 ? filesIn(name, lies[0].form) : name);
 
 // The marks of the places that have it, together in the middle of the egg.

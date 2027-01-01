@@ -1,0 +1,127 @@
+/* The start page, the page with the disks, and the favourites in the tree. */
+.home { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; padding: 14px 20px 28px; }
+.section > header { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.fold.fold { display: inline-flex; align-items: center; gap: 9px; min-height: 30px; padding: 2px 8px 2px 4px; border-radius: 8px; color: var(--ink); font-size: 1rem; }
+.fold.fold:hover { background: var(--tint); }
+.fold > svg { color: var(--soft); transition: rotate 0.15s; }
+.fold[aria-expanded="false"] > svg { rotate: -90deg; }
+[dir="rtl"] .fold[aria-expanded="false"] > svg { rotate: 90deg; }
+.fold b { font-weight: 800; }
+.fold em { padding: 1px 10px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.84rem; font-style: normal; font-weight: 700; }
+.none { margin: 0; padding: 60px 20px; color: var(--soft); text-align: center; }
+.nothing { margin: 0; padding: 26px 20px; border: 1px dashed var(--field); border-radius: 12px; color: var(--soft); text-align: center; }
+.wrong { margin: 0; color: var(--failed); font-weight: 600; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 10px; }
+.favourite { position: relative; display: grid; border: 1px solid var(--line); border-radius: 12px; background: var(--well); transition: border-color 0.15s, background-color 0.15s; }
+.favourite:hover, .room.room:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--well)); }
+.favourite > button:first-child { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 88px; padding: 10px 40px 10px 14px; border-radius: 12px; color: var(--ink); text-align: start; }
+[dir="rtl"] .favourite > button:first-child { padding: 10px 14px 10px 40px; }
+.favourite span { min-width: 0; }
+.favourite b, .favourite small { display: block; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.favourite b { font-weight: 700; }
+.favourite small { color: var(--soft); font-size: 0.8rem; }
+.favourite > .pin { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
+.favourite[data-now] { border-color: var(--accent); }
+.favourite .again { display: flex; align-items: center; gap: 5px; margin-top: 3px; color: var(--accent-strong); font-weight: 700; }
+.choose.choose { display: flex; align-items: center; justify-content: center; gap: 11px; min-height: 90px; padding: 10px 16px; border: 1.5px dashed var(--field); border-radius: 12px; color: var(--accent-strong); text-align: start; }
+.choose.choose:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--solid)); }
+.choose b, .choose small { display: block; line-height: 1.4; }
+.choose small { color: var(--soft); font-size: 0.82rem; }
+/* What else helps to see this PC. */
+.helps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; padding: 9px 10px 9px 14px; border: 1px solid var(--line); border-radius: 12px; }
+[dir="rtl"] .helps { padding: 9px 14px 9px 10px; }
+.helps > svg { width: 17px; height: 17px; color: var(--accent); }
+.helps span { flex: 1 1 200px; min-width: 0; }
+.helps b { font-weight: 600; }
+.helps :is(button, a) { display: inline-flex; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 13px; border-radius: 9px; background: var(--tint); color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.helps :is(button, a):hover { background: color-mix(in srgb, var(--accent) 18%, var(--solid)); }
+.pin.pin { display: grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 7px; color: var(--soft); }
+.pin[data-pinned="yes"] { color: var(--accent); }
+.pin > svg { fill: none; }
+.pin[data-pinned="yes"] > svg { fill: color-mix(in srgb, currentColor 35%, transparent); }
+.pin.pin:hover { background: var(--tint); color: var(--accent-strong); }
+/* One that is not pinned shows the button only where the pointer or the keyboard is. */
+.pin[data-pinned="no"] { opacity: 0; }
+:is(:hover, :focus-within) > .pin[data-pinned="no"] { opacity: 1; }
+@media (hover: none) { .pin[data-pinned="no"] { opacity: 1; } }
+
+.pins > [data-pin-row] { position: relative; touch-action: pan-y; }
+.pins > [data-held] { opacity: 0.45; }
+/* While a folder is dragged and none is pinned yet: where it can be put. */
+.free { display: none; align-items: center; justify-content: center; gap: 7px; height: 40px; margin: 6px 0; border: 1.5px dashed var(--accent); border-radius: 9px; color: var(--accent-strong); font-size: 0.86rem; font-weight: 700; }
+:global(html[data-taking]) .pins:is([data-aim="yes"], [data-aim="over"]) > .free { display: flex; }
+.pins > [data-mark]::after { content: ""; position: absolute; z-index: 1; inset-inline: 6px; height: 3px; border-radius: 3px; background: var(--accent); }
+.pins > [data-mark="above"]::after { top: -2px; }
+.pins > [data-mark="below"]::after { bottom: -1px; }
+/* Nothing unfolds here. */
+.pins > * > i:first-child, .pins > [data-pin-row] > * > i:first-child { width: 6px; }
+
+.room.room { display: flex; align-items: center; gap: 15px; min-height: 104px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); color: var(--ink); text-align: start; transition: border-color 0.15s, background-color 0.15s; }
+.room > i { display: grid; flex: none; place-items: center; width: 54px; }
+.room > span { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.called { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
+.called b { overflow: hidden; font-size: 1.02rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.called em { padding: 0 8px; border-radius: 99px; background: var(--failed); color: var(--solid); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 17px; }
+.room small { overflow: hidden; color: var(--soft); font-size: 0.82rem; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.room[data-full] .bar + small { color: var(--failed); font-weight: 700; }
+.bar { display: block; box-sizing: border-box; width: 100%; height: 11px; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--soft) 26%, var(--solid)); }
+.bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.bar[data-full] > i { background: var(--failed); }
+.bar[data-open] { border: 1px dashed var(--field); background: none; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 7px; }
+.tabs > button { display: inline-flex; align-items: center; gap: 8px; height: 35px; padding: 0 16px; border-radius: 99px; background: color-mix(in srgb, var(--soft) 11%, var(--solid)); color: var(--soft); font-weight: 600; white-space: nowrap; }
+.tabs > button:hover { background: var(--tint); color: var(--accent-strong); }
+.tabs > button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.lines { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+.titles, .line { display: grid; grid-template-columns: 24px minmax(160px, 1fr) minmax(90px, 160px) minmax(150px, 250px) minmax(110px, 142px) 62px; align-items: center; gap: 10px; box-sizing: border-box; padding: 0 14px 0 10px; }
+.titles { height: 38px; background: var(--well); color: var(--soft); font-size: 0.8rem; font-weight: 600; }
+.titles > [data-col] { position: relative; display: flex; align-self: stretch; align-items: center; gap: 4px; min-width: 0; }
+.titles > [data-col] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titles > [aria-sort] { color: var(--accent-strong); font-weight: 700; }
+.titles svg { width: 13px; height: 13px; }
+.titles svg { flex: none; }
+.titles > :last-child { justify-content: flex-end; }
+.line { min-height: 48px; padding-block: 4px; border-top: 1px solid var(--line); cursor: default; user-select: none; }
+.line:hover { background: color-mix(in srgb, var(--accent) 5%, var(--solid)); }
+.line[aria-selected="true"]:focus-within { background: color-mix(in srgb, var(--accent) 12%, var(--solid)); box-shadow: inset 3px 0 var(--accent); }
+.line:focus-visible { outline-offset: -2px; }
+.line > span { min-width: 0; }
+.star.star { display: grid; place-items: center; width: 26px; height: 28px; padding: 0; border-radius: 7px; color: var(--field); }
+.star.star:hover { background: var(--tint); color: #b97a08; }
+.star[aria-pressed="true"] { color: #b97a08; }
+.star[aria-pressed="true"] > svg { fill: #ffc93c; }
+.name { display: flex; align-items: center; gap: 9px; }
+.name b, .which > span, .where b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.which { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+.which > i { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--own, var(--accent)); color: var(--solid); }
+.which svg { width: 14px; height: 14px; }
+.where { display: flex; align-items: center; gap: 9px; }
+.where > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; min-width: 0; font-size: 0.88rem; line-height: 1.35; }
+.where small { flex-basis: 100%; overflow: hidden; color: var(--soft); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
+.when { overflow: hidden; color: var(--soft); font-size: 0.84rem; text-overflow: ellipsis; white-space: nowrap; }
+.size { font-variant-numeric: tabular-nums; font-weight: 700; text-align: end; white-space: nowrap; }
+.more.more { display: block; margin: 10px auto 0; padding: 7px 18px; border: 1px solid var(--line); border-radius: 9px; color: var(--accent-strong); font-weight: 600; }
+.more.more:hover { background: var(--tint); }
+/* The widths that the user gave, see Columns.tsx. */
+@container (width >= 780px) {
+  .lines[data-cols] { overflow-x: auto; scrollbar-width: thin; }
+  .lines[data-cols] :is(.titles, .line) { grid-template-columns: 24px var(--cols); }
+  .lines[data-cols] > * { width: max-content; min-width: 100%; }
+}
+.lines[data-fit] .where > span { display: grid; grid-template-columns: auto auto; }
+.lines[data-fit] .where small { grid-column: 1 / -1; }
+/* In half of the window, and on a phone. */
+@container (width < 780px) {
+  .titles { display: none; }
+  .line { grid-template: "star name size" auto "star which when" auto "star where where" auto / 24px minmax(0, 1fr) auto; gap: 3px 10px; padding-block: 9px; }
+  .line:first-child { border-top: 0; }
+  .line > :nth-child(1) { grid-area: star; align-self: start; }
+  .line > :nth-child(2) { grid-area: name; }
+  .line > :nth-child(3) { grid-area: which; }
+  .line > :nth-child(4) { grid-area: where; }
+  .line > :nth-child(5) { grid-area: when; text-align: end; }
+  .line > :nth-child(6) { grid-area: size; }
+}
+@media (prefers-reduced-motion: reduce) { .fold > svg, .favourite, .room.room { transition: none; } }

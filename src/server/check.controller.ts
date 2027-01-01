@@ -1,11 +1,12 @@
 import { Body, Controller, HttpCode, Post } from "@nestjs/common";
 import { buckets, testBucket } from "../lib/bucket";
+import { checkShared } from "../lib/check-shared";
 import { openFolder, testPath } from "../lib/folder";
 import { outside, testHealth, testService } from "../lib/gitea";
 import { testClient, testDriveFolder } from "../lib/google";
 import { testAddress } from "../lib/perforce";
 import { testRemote } from "../lib/remote";
-import { asJob, depotOf } from "../lib/depot-place";
+import { asJob, depotOf, forCard } from "../lib/depot-place";
 import { placed } from "../lib/places";
 import { signsIn } from "../lib/steps";
 import { read } from "../lib/store";
@@ -18,13 +19,13 @@ import { storeRoom } from "../lib/room";
 import { wayNow } from "../lib/ways";
 import { checkPrefix, folder, heldFields, remoteFields, bucketFields, text } from "../lib/validate";
 
-type Question = { room?: boolean; preview?: boolean; value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
+type Question = { depot?: string; sub?: string; room?: boolean; preview?: boolean; value?: unknown; use?: CheckUse; open?: boolean; again?: boolean; job?: string; place?: string; // which of its places
   clientId?: unknown; clientSecret?: unknown; form?: Record<string, unknown> };
 
 // All that can lend a key, and which one it is about: a backup, or a store that all of them can use.
-async function known(id?: string) {
-  const { jobs, depots = [] } = await read(), depot = depotOf(depots, id);
-  return { jobs: [...jobs, ...depots.map(asJob)], found: depot ? asJob(depot) : jobs.find((j) => j.id === id) };
+async function known(id?: string, place?: string) {
+  const data = await read(), { jobs, depots = [] } = data, depot = (id && forCard(data, id, place)) || depotOf(depots, id);
+  return { jobs: [...jobs, ...depots.map(asJob)], found: depot ? asJob(depot) : place?.startsWith("copy_") ? undefined : jobs.find((j) => j.id === id) };
 }
 
 @Controller("api/check")
@@ -33,9 +34,10 @@ export class CheckController {
   @Post()
   @HttpCode(200)
   async check(@Body() body: Question = {}) {
+    if (body.depot) return checkShared(await read(), body);
     if (body.use === "save" && body.room === true && !body.open) return { message: await this.ask(body), room: await storeRoom(folder(body.value, "폴더")) };
     if (body.use !== "drive") return { message: await this.ask(body) };
-    const { found } = await known(body.job), job = found && placed(found, body.place);
+    const { found } = await known(body.job, body.place), job = found && placed(found, body.place);
     const foundFolder = await testDriveFolder(job, body.value, body.again === true, body.preview === true);
     const way = job && body.again === true ? await wayNow(job, text(body.value), foundFolder) : undefined;
     return { message: "정상", ...(way && { way }) };
@@ -45,7 +47,7 @@ export class CheckController {
   @Post("choices")
   @HttpCode(200)
   async choices(@Body() body: Question = {}) {
-    const { jobs, found } = await known(body.job), job = found && placed(found, body.place);
+    const { jobs, found } = await known(body.job, body.place), job = found && placed(found, body.place);
     if (body.use === "container") return { choices: await containers(body.form ?? {}) };
     if (body.use === "service") return { choices: await allServices((body.form?.type ?? "folder") as JobType) };
     const s3 = bucketFields({ ...body.form, s3Bucket: "" }, jobs, job?.drive?.s3);
@@ -70,8 +72,8 @@ export class CheckController {
   // The folders of this PC, to choose one instead of typing it.
   @Post("browse")
   @HttpCode(200)
-  async browse(@Body() body: { at?: unknown; files?: unknown } = {}) {
-    return browse(text(body.at) && folder(body.at, "폴더"), body.files === true);
+  async browse(@Body() body: { at?: unknown; files?: unknown; after?: unknown; word?: unknown } = {}) {
+    return browse(text(body.at) && folder(body.at, "폴더"), body.files === true, typeof body.after === "string" ? body.after : "", text(body.word));
   }
 
   // A new folder to save to, made where the person is looking.
@@ -106,7 +108,7 @@ export class CheckController {
 
   private async ask(body: Question): Promise<string> {
     const { value, use } = body;
-    const { jobs, found } = await known(body.job), job = found && placed(found, body.place);
+    const { jobs, found } = await known(body.job, body.place), job = found && placed(found, body.place);
     switch (use) {
       case "folder": case "gitea": case "perforce": case "svn": case "save": case "program": case "p4d": case "svnadmin": case "file":
         return body.open === true ? openFolder(value, use) : testPath(value, use);

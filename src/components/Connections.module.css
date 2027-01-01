@@ -1,5 +1,7 @@
 .connections:not([data-manage]) { margin-bottom: var(--apart); padding-inline: 18px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
 .connections.connections h2 { margin: 0; padding-block: 14px 11px; font-size: 1.05rem; font-weight: 750; }
+.connections[data-paged] ul { height: calc(10 * 48px); overflow: auto; overflow-anchor: none; }
+.connections[data-paged] ul + div { padding-bottom: 12px; }
 .connections[data-manage] li { grid-template-columns: minmax(0, 1fr) minmax(8rem, 18%) minmax(0, 30%) 7rem; }
 .connections[data-manage] li button { justify-self: end; padding: 5px 9px; font-size: .82rem; }
 .connections:not([data-manage]) ul { margin: 0; padding: 0; list-style: none; }

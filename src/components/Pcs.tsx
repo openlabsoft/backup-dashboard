@@ -1,5 +1,5 @@
 import { explain, buttonState } from "./explain";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
 import { ask } from "./ask";
@@ -8,6 +8,7 @@ import { copy } from "./copy";
 import Arrow from "./Arrow";
 import Fold from "./Fold";
 import Machine from "./Machine";
+import { exact, fewer } from "./tab-counts";
 import TabMark, { useWaves } from "./TabMark";
 import { Sign } from "./Icon";
 import list from "./ListBar.module.css";
@@ -15,8 +16,11 @@ import { may } from "./me";
 import State from "./Online";
 import look from "./Pcs.module.css";
 import Connections from "./Connections";
+import { PcPicker } from "./CardPicker";
+import PageNumbers from "./PageNumbers";
 import Steady from "./Steady";
 
+const BOSSES_PER_PAGE = 10;
 const VIEW = "backup-pc-view";
 const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
@@ -48,37 +52,38 @@ export function useWhich(): [Which, (next: Partial<Which>) => void] {
 // Which of them there are: the log only for who may do everything.
 export const canView = (id: View, dev: boolean) => (id !== "logs" || may("admin")) && (dev || !MAKING.includes(id));
 
-// Above the backups. A PC that is looked after says from where.
+function TabCount({ many }: { many?: number }) {
+  if (many === undefined) return null;
+  const text = fewer(many);
+  return <small className={look.tabCount} style={{ "--letters": text.length } as React.CSSProperties} aria-hidden="true" data-keep>{text}</small>;
+}
+
+// Above the backups.
 // news: the tabs with something new; full: the disks and clouds without enough room, one line for each.
-export function Tabs({ pcs: { bosses }, view, dev, onView, news, full }: { pcs: PcsView; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
+// counts: how many there are in a tab, only where that is known.
+export function Tabs({ view, dev, onView, news, full, counts }: { counts: Partial<Record<View, number>>; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
   useWaves(news, full.length > 0);
   const short = language === "de" ? SHORT : undefined;
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={name} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabName}>{short?.[id] ?? name}</span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
-      {(view !== "connections" || !may("admin")) && bosses.length > 0 && <p className={look.boss}><Sign of="link" />연결된 본부 {bosses.map((b) => <span key={b.id}><b>{b.name}</b><State online={b.online} /></span>)}</p>}
+      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={counts[id] === undefined ? name : `${tr(name)} ${exact(counts[id])}`} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabText}><span className={look.tabName}>{short?.[id] ?? name}</span><TabCount many={counts[id]} /></span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
     </div>
   );
 }
 
-// A line for each PC, all as high as the first. When there are many, only those near what is seen are in the page.
-const SPARE = 12, FEW = 60; // lines above and below; as many are always there
+const PCS_PER_PAGE = 10;
 function Rows({ list, row }: { list: PcView[]; row: (pc: PcView) => React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [high, setHigh] = useState(39); // px
-  const [at, setAt] = useState(0); // the first line that is seen
-  const few = list.length <= FEW, from = few ? 0 : Math.max(0, Math.min(at, list.length - 1) - SPARE), to = few ? list.length : Math.min(list.length, at + SPARE * 2);
-  useLayoutEffect(() => {
-    const [one, two] = box.current!.querySelectorAll<HTMLElement>(":scope > [data-pc-row]");
-    const its = one && two ? two.getBoundingClientRect().bottom - one.getBoundingClientRect().bottom : 0;
-    if (its > 0 && Math.abs(its - high) > 0.1) setHigh(its);
-  }, [high, from, to]);
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(list.length / PCS_PER_PAGE));
+  if (page > pages) setPage(pages);
+  const from = (page - 1) * PCS_PER_PAGE;
   return (
-    <div ref={box} className={look.rows} onScroll={(e) => { const next = Math.floor(e.currentTarget.scrollTop / high); if (Math.abs(next - at) >= SPARE / 2 || next < SPARE / 2) setAt(next); }}>
-      {from > 0 && <div key="before" style={{ height: from * high }} />}
-      {list.slice(from, to).map(row)}
-      {to < list.length && <div key="after" style={{ height: (list.length - to) * high }} />}
-    </div>
+    <>
+      <div className={look.rows} style={pages > 1 ? { gridTemplateRows: `repeat(${PCS_PER_PAGE}, var(--pc-row))` } : undefined}>
+        {list.slice(from, from + PCS_PER_PAGE).map(row)}
+      </div>
+      <PageNumbers page={page} pages={pages} onPage={setPage} />
+    </>
   );
 }
 
@@ -100,10 +105,7 @@ export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Pick
       <div className={look.controls}>
         {choose && (
           <div className={look.toolbar}>
-            <select className={styles.choose} aria-label="PC" value={one === null ? "all" : `pc:${one}`} onChange={(e) => onOne(e.target.value === "all" ? null : e.target.value.slice(3))}>
-              <option value="all">전체 PC</option>
-              {list.map((pc) => <option key={pc.id} value={`pc:${pc.id}`}>{pc.id ? pc.name : `${pc.name} (이 PC)`}</option>)}
-            </select>
+            <PcPicker className={styles.choose} list={list} value={one} onPick={onOne} />
             {listed && (
               <div className={look.list}>
                 <div className={look.every}>
@@ -163,6 +165,10 @@ const COPIED = "복사 완료: 컨트롤할 다른 PC의 백업 대시보드 PC 
 
 // Gives out the text that connects another PC, and takes in the one of another PC. A PC can do both.
 export default function Pcs({ pcs }: { pcs: PcsView }) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(pcs.bosses.length / BOSSES_PER_PAGE));
+  if (page > pages) setPage(pages);
+  const bosses = pcs.bosses.slice((page - 1) * BOSSES_PER_PAGE, page * BOSSES_PER_PAGE);
   const copyButton = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<{ at: "give" | "take" | "list"; text: string; good: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -242,9 +248,10 @@ export default function Pcs({ pcs }: { pcs: PcsView }) {
       <div className={styles.group}>
         <h3>일꾼 (본부에서 요청한 업무를 수행)</h3>
         <div className={look.take}><input ref={connection} aria-label="연결 정보" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy) void take(); }} autoComplete="off" spellCheck={false} placeholder="본부 연결 정보" /><button ref={joinButton} type="button" className={styles.primary} {...buttonState(busy && "진행 중", "busy")} onClick={take}><Steady of={["연결", "연결 중"]} now={busy ? "연결 중" : "연결"} /></button></div>
-        <section className={look.linked} aria-label="연결된 본부">
+        <section className={look.linked} data-paged={pages > 1 || undefined} aria-label="연결된 본부">
           <h4><Sign of="link" />연결된 본부</h4>
-          <ul>{pcs.bosses.map((b) => <li key={b.id}><Sign of="pc" /><b title={b.name}>{b.name}</b><State online={b.online} /><span />{cut(`/api/pcs/join/${b.id}`, "take")}</li>)}</ul>
+          <ul>{bosses.map((b) => <li key={b.id}><Sign of="pc" /><b title={b.name}>{b.name}</b><State online={b.online} /><span />{cut(`/api/pcs/join/${b.id}`, "take")}</li>)}</ul>
+          <PageNumbers page={page} pages={pages} onPage={setPage} />
         </section>
       </div>
     </div>

@@ -1,17 +1,20 @@
+import { foldersOf } from "./folder-history";
 import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
-import { always, Cancelled, check, commit, count, signal, sleep } from "./cancel";
+import { always, Cancelled, check, commit, count, signal, sleep, slowed, wentAway } from "./cancel";
 import { NoSpace } from "./exec";
-import { accessToken, connection, DRIVE, forget, Refused, testDriveFolder } from "./google";
+import { accessToken, connection, DRIVE, forget, logGoogleFailure, Refused, testDriveFolder } from "./google";
 import { hash } from "./gitea";
+import { spared } from "./odd";
 import type { Job, StepId } from "./types";
 import { LONG, onward } from "./s3";
+import { send as sendTo } from "./upload-speed";
 import { driveFolderId } from "./validate";
 
 export const FILES = `${DRIVE}/files`;
-const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?supportsAllDrives=true&fields=id,sha256Checksum&uploadType=";
+const UPLOAD = (process.env.BACKUP_GOOGLE_ENDPOINT ?? "https://www.googleapis.com") + "/upload/drive/v3/files?supportsAllDrives=true&fields=id,sha256Checksum&uploadType=";
 const SMALL = 4 * 1024 * 1024; // sent in one request, up to here
 const CHUNK = 16 * 1024 * 1024; // Google wants a multiple of 256 KB
 const PATIENCE = Number(process.env.BACKUP_PATIENCE_MS) || FIXED.stuck; // without any progress
@@ -36,10 +39,10 @@ export async function ask(job: Job, url: string, init: RequestInit = {}, timeout
     throw e instanceof Refused ? new Error("구글 드라이브 API 연결 끊김. 설정에서 다시 연결 필요") : new Later((e as Error).message);
   });
   const stop = signal();
-  const limit = AbortSignal.timeout(timeout);
   const headers = { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` };
-  const r = await fetch(url, { ...init, headers, redirect: "manual", cache: "no-store", signal: stop ? AbortSignal.any([limit, stop]) : limit }).catch(() => {
+  const r = await sendTo(url, { ...init, headers, redirect: "manual", cache: "no-store" }, timeout, stop).catch((e) => {
     if (stop?.aborted) throw new Cancelled();
+    logGoogleFailure(e);
     throw new Later("구글에 연결할 수 없음. 인터넷 문제");
   });
   if (r.ok || r.status === 308) return r;
@@ -57,13 +60,13 @@ export async function json<T>(r: Response): Promise<T> {
 }
 
 export async function patiently<T>(work: () => Promise<T>): Promise<T> {
-  const until = Date.now() + PATIENCE;
+  const until = Date.now() - slowed() + PATIENCE, left = () => until + slowed() - Date.now();
   for (let wait = 1000; ; wait = Math.min(wait * 2, 60000)) {
     try {
       return await work();
     } catch (e) {
-      warn("google drive", (e as Error).message, e instanceof Later && Date.now() <= until ? `trying again in ${wait / 1000} s` : "given up");
-      if (!(e instanceof Later) || Date.now() > until) throw e;
+      warn("google drive", (e as Error).message, e instanceof Later && left() >= 0 ? `trying again in ${wait / 1000} s` : "given up");
+      if (!(e instanceof Later) || left() < 0) throw e;
       await sleep(wait);
     }
   }
@@ -75,7 +78,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
   try {
     let at = 0;
     let best = 0;
-    let moved = Date.now();
+    let moved = Date.now() - slowed();
     let wait = 1000;
     let unsure = false;
     for (;;) {
@@ -97,7 +100,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
         at = Number(r.headers.get("range")?.match(/-(\d+)$/)?.[1] ?? -1) + 1;
         if (at > best) {
           best = at;
-          moved = Date.now();
+          moved = Date.now() - slowed();
           wait = 1000;
           await progress(at / size).catch(console.error);
           continue;
@@ -110,7 +113,7 @@ async function send(job: Job, file: string, from: number, size: number, session:
         unsure = true; // the piece may have arrived in part, or completely
       }
       warn("google drive", problem.message, `sent ${at} of ${size} bytes, trying again in ${wait / 1000} s`);
-      if (Date.now() - moved > PATIENCE) throw problem;
+      if (Date.now() - slowed() - moved > PATIENCE) throw problem;
       await sleep(wait);
       wait = Math.min(wait * 2, 60000);
     }
@@ -271,12 +274,17 @@ export async function upload(job: Job, file: string, { from, size, sha256, meta 
 export async function removeOld(job: Job, folder: string, set: string, phase: Phase): Promise<{ note: string; count?: number }> {
   try {
     await phase("old");
-    const others = (await backups(job, folder)).filter((b) => b.done && !b.sync && b.set !== set).sort((a, b) => (a.at < b.at ? 1 : -1));
+    const all = await backups(job, folder);
+    for (const at of foldersOf(job).slice(1)) all.push(...await backups(at, driveFolderId(at.drive!.folder)));
+    const others = all.filter((b) => b.done && !b.sync && b.set !== set).sort((a, b) => (a.at < b.at ? 1 : -1));
     const good = others.filter((b) => b.whole);
     const kept = good.slice(0, job.keep - 1);
     // One with a missing or changed file does not count, but goes only when it is older than all that are kept: the file may still be in the trash.
     const damaged = kept.length === job.keep - 1 ? others.filter((b) => !b.whole && (!kept.length || b.at < kept.at(-1)!.at)) : [];
-    for (const b of [...good.slice(job.keep - 1), ...damaged]) for (const f of b.files) await remove(job, f.id);
+    for (const b of [...good.slice(job.keep - 1), ...damaged]) {
+      for (const f of b.files) await remove(job, f.id);
+      wentAway(b.files[0].name.replace(b.files.length > 1 ? /\.\d{3}$/ : /$^/, ""), b.folder ? undefined : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0));
+    }
     return { note: "", count: 1 + kept.length };
   } catch (e) {
     console.error("old backups not removed", e);
@@ -315,7 +323,7 @@ export async function saveToDrive(job: Job, zip: string, name: string, phase: Ph
       await progress(n * each);
       const part = { from: n * each, size: Math.min(each, size - n * each) };
       const sha256 = await hash(zip, { start: part.from, end: part.from + part.size - 1 });
-      const meta = { name: parts > 1 ? `${name}.${String(n + 1).padStart(3, "0")}` : name, parents: [folder], mimeType: parts > 1 ? "application/octet-stream" : "application/zip", appProperties: { [TAG]: job.id, set, part: String(n + 1), parts: String(parts), sha256 } };
+      const meta = { name: parts > 1 ? `${name}.${String(n + 1).padStart(3, "0")}` : name, parents: [folder], mimeType: parts > 1 || !name.endsWith(".zip") ? "application/octet-stream" : "application/zip", appProperties: { [TAG]: job.id, set, part: String(n + 1), parts: String(parts), sha256 } };
       await upload(job, zip, { ...part, sha256, meta }, (id) => sent.push(id), (share) => progress(part.from + share * part.size));
     }
     await phase("finish");
@@ -331,5 +339,5 @@ export async function saveToDrive(job: Job, zip: string, name: string, phase: Ph
     throw e;
   }
 
-  return { ...(await removeOld(job, folder, set, phase)), parts, set };
+  return { ...(await removeOld(await spared(job, size), folder, set, phase)), parts, set };
 }

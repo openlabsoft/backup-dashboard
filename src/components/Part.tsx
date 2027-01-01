@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { Sign } from "./Icon";
+import Steady from "./Steady";
+import { explain } from "./explain";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Arrow from "./Arrow";
 import styles from "./Backups.module.css";
 import Fold from "./Fold";
@@ -27,6 +30,38 @@ export default function Part({ open, onOpen, title, brief, tools, arrow, childre
   );
 }
 
+// Each level uses its own arrows. Entries leaving the list no longer count.
+const sectionArrow = `.${styles.lock} .${styles.heading} > button[data-arrow]:not(.${styles.step}[data-open="false"] *)`; // without a step that is not needed now
+const entryArrow = `.${look.rows} > [data-open="true"] .${look.part} > header > button[data-arrow]`;
+export function FoldSections({ show }: { show?: () => void }) {
+  const selector = show ? entryArrow : sectionArrow;
+  const button = useRef<HTMLButtonElement>(null);
+  const [anyOpen, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const root = button.current!.closest(`.${look.big}, form`)!;
+    const update = () => setOpen(!!root.querySelector(`${selector}[aria-expanded="true"]`));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(root, { subtree: true, childList: true, attributeFilter: ["aria-expanded", "data-open"] });
+    return () => observer.disconnect();
+  }, [selector]);
+  const label = anyOpen ? "전체 접기" : "전체 펼치기";
+  const turn = () => {
+    const at = button.current!;
+    const root = at.closest(`.${look.big}, form`)!;
+    const arrows = root.querySelectorAll<HTMLButtonElement>(selector);
+    show?.();
+    if (!arrows.length) return explain(at, "등록된 저장소 없음");
+    if (show && arrows[0].closest("[data-guard]")) return explain(at, "동기화 백업은 영구 저장소 사용 불가");
+    for (const arrow of arrows) if (arrow.ariaExpanded === String(anyOpen)) arrow.click();
+  };
+  return (
+    <button type="button" ref={button} aria-label={label} aria-pressed={!anyOpen} onClick={turn}>
+      <Sign of={anyOpen ? "lines" : "cards"} /><span data-word="yes"><Steady of={["전체 접기", "전체 펼치기"]} now={label} /></span>
+    </button>
+  );
+}
+
 // One of the numbered parts of the settings. `id`: under which it is remembered; first: whether it starts open; must: it is open whatever was left; brief: what is in it, read from its fields as they are now.
 type Big = { id: string; first: boolean; must?: boolean; title: React.ReactNode; brief: (value: (name: string) => string) => React.ReactNode[]; tools?: React.ReactNode; lead?: boolean; still?: boolean; children: React.ReactNode } & { [data: `data-${string}`]: string | boolean | undefined };
 export function Numbered({ id, first, must, title, brief, tools, lead, still, children, ...its }: Big) {
@@ -38,10 +73,11 @@ export function Numbered({ id, first, must, title, brief, tools, lead, still, ch
   // eslint-disable-next-line react-hooks/refs -- the fields keep what is typed themselves
   const said = looks ? brief((name) => box.current?.querySelector<HTMLInputElement>(`[name="${name}"]`)?.value ?? "").filter(Boolean) : [];
   return (
-    <div ref={box} {...its} className={`${styles.group} ${look.big} ${lead ? styles.lead : ""}`} data-shut={!open || undefined} onInput={() => setTimeout(() => look_((n) => n + 1))}>
+    <div ref={box} {...its} data-numbered className={`${styles.group} ${look.big} ${lead ? styles.lead : ""}`} data-shut={!open || undefined} onInput={() => setTimeout(() => look_((n) => n + 1))}>
       <div className={styles.heading} onClick={press(open, setOpen)}>
         <h3>{title}</h3>
         <div className={look.brief} aria-hidden={open}>{said.map((one, i) => <span key={i} data-keep>{one}</span>)}</div>
+        {(its["data-storage"] || its["data-copies"]) && <FoldSections show={() => { if (!open) setOpen(true); }} />}
         {tools}
         <Arrow open={open} onTurn={() => setOpen(!open)} />
       </div>

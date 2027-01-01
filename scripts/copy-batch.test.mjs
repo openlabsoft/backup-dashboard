@@ -5,7 +5,6 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { createServer } from "vite";
 
 const names = Array.from({ length: 9 }, (_, i) => `Sample-20261230-10000${i}.zip`);
 const log = names.map((message, i) => ({ message, ok: true, at: new Date(1798500000000 + i * 1000).toISOString(), size: 3, durationMs: 1 }));
@@ -18,7 +17,7 @@ test("a batch skips identical files, keeps conflicts and continues after errors"
   const { shared, dataDir } = require("../dist/lib/store.js");
   assert.equal(dataDir, root);
   const { copyFiles, copyView, storedCopies, stopCopy } = require("../dist/lib/copies.js");
-  const { moveFiles, carry } = require("../dist/lib/disks.js");
+  const { moveFiles, carry } = require("../dist/lib/disk-moves.js");
   const id = "card", store = "store", dest = join(root, "original"), shelf = join(root, "copies");
   const job = { id, name: "Sample", source: join(root, "source"), dest, type: "folder", method: "zip", keep: 12, stores: [{ id: store, name: "Store", dest: shelf }] };
   const source = (i) => join(dest, names[i]), target = (i) => join(shelf, job.name, names[i]);
@@ -92,47 +91,43 @@ test("a batch skips identical files, keeps conflicts and continues after errors"
   assert.deepEqual(await marked(), [names[2]]);
 });
 
-test("virtual PC handles duplicates per file and per card", async (t) => {
-  const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
-  t.after(() => vite.close());
-  const state = await vite.ssrLoadModule("/src/components/pretend-state.ts");
-  const { bring, copyTargets, storesAnswer, visitors, simulate, virtualCopies } = await vite.ssrLoadModule("/src/components/pretend-stores.ts");
-  const pc = "virtual-pc-1", target = "virtual-pc-2";
-  const pcs = [pc, target].map((id) => ({ id, name: id, online: true, system: "windows" }));
-  const jobs = ["virtual-1", "virtual-2"].map((id) => ({ id, pc, name: id, type: "folder", count: log.length, log: state.keepLog(id, log) }));
-  state.set({ jobs, pcs });
-  copyTargets(pcs, { [target]: [{ id: "shelf", title: "Store", copy: true }] });
-  const result = async (index, files, move, text, overwrite = false) => {
-    const job = state.now.jobs[index];
-    bring(job, files, storesAnswer(job).stores[0].id, move, overwrite);
-    for (let i = 0; i < 100 && !state.now.jobs[index].copying.ended; i++) await wait(50);
-    assert.equal(state.now.jobs[index].copying.ended.text, text);
+test("virtual PC handles duplicates per file and per card", async () => {
+  const load = async (name) => (await import(`../dist/lib/virtual/${name}.js`)).default;
+  const [{ World, keptOf, put }, { begin }, { Log }, { bring, send, storesFor, visitors, copiesOn }] = await Promise.all(["world", "run", "log", "stores"].map(load));
+  // The other PC is a real one, which only gives its name and the name of its store.
+  const target = "far", real = { list: [{ id: target, name: target, online: true, system: "windows" }], depots: { [target]: [{ id: "shelf", title: "Store", copy: true }] } };
+  const world = begin(new World(), "tester", () => real), ids = ["virtual-1", "virtual-2"];
+  world.pcs = [{ id: "virtual-pc-1", name: "virtual-pc-1", online: true, behind: 0, disks: [] }];
+  world.run(() => { for (const id of ids) { const its = Log.empty(); its.added = [...log].reverse(); world.logs.set(id, its); put({ id, pc: "virtual-pc-1", name: id, type: "folder", count: log.length, log: log.slice(0, 3) }); } });
+  const card = (index) => world.jobs.get(ids[index]), there = () => world.run(visitors).files;
+  const ended = async (index, text) => { for (let i = 0; i < 100 && !card(index).copying.ended; i++) await wait(50); assert.equal(card(index).copying.ended.text, text); };
+  const result = (index, files, move, text, overwrite = false) => {
+    world.run(() => bring(card(index), files, storesFor(card(index)).find((one) => one.title.endsWith("Store")).id, move, overwrite));
+    return ended(index, text);
   };
   await result(0, [names[0]], false, "1개 복사");
   await result(0, names.slice(0, 3), false, "2개 복사, 1개 이미 있음");
-  assert.deepEqual(virtualCopies(state.now.jobs[0], target).map((one) => one.name).sort(), names.slice(0, 3));
+  assert.deepEqual(world.run(() => copiesOn(card(0), target)).map((one) => one.name).sort(), names.slice(0, 3));
   await result(0, names.slice(3, 5), true, "2개 이동");
   await result(1, [names[0]], false, "1개 복사");
   await result(0, [names[0], names[1]], false, "이미 있음");
-  state.keepLog(jobs[0].id, state.logs.get(jobs[0].id).map((e) => e.message === names[0] ? { ...e, size: 5 } : e));
+  const its = world.logs.get(ids[0]);
+  its.added = its.added.map((e) => (e.message === names[0] ? { ...e, size: 5 } : e));
   await result(0, [names[0], names[5]], false, "1개 복사, 1개 실패 (같은 이름의 다른 파일)");
   // The same single-file operation is used by the egg dialog and drag and drop.
-  const id = jobs[0].id;
-  simulate(id, { pc, id: "first", name: "original", file: { job: id, name: names[1], at: log[1].at } }, target, "shelf", false);
-  for (let i = 0; i < 100 && !state.now.jobs[0].copying.ended; i++) await wait(50);
-  assert.equal(state.now.jobs[0].copying.ended.text, "이미 있음");
+  world.run(() => send(ids[0], { from: "first", name: names[1], pc: "virtual-pc-1", to: target, depot: "shelf" }, false));
+  await ended(0, "이미 있음");
   await result(0, [names[1], names[6]], false, "1개 복사, 1개 덮어씀", true);
-  assert.equal(visitors(target).length, 8);
-  assert.equal(state.now.jobs[0].count, 7);
-  assert.ok(state.keptOf(state.now.jobs[0]).some((e) => e.message === names[2]));
+  assert.equal(there().length, 8);
+  assert.equal(card(0).count, 7);
+  assert.ok(world.run(() => keptOf(card(0))).some((e) => e.message === names[2]));
   // A move of what is there already takes the original away.
-  await result(0, [names[1], names[2], names[0]], true, "2개 이동, 1개 실패 (같은 이름의 다른 파일)");
-  assert.equal(visitors(target).length, 8);
-  assert.equal(state.now.jobs[0].count, 5);
+  await result(0, [names[1], names[2], names[0]], true, "2개 이미 있어 원본만 삭제, 1개 실패 (같은 이름의 다른 파일)");
+  assert.equal(there().length, 8);
+  assert.equal(card(0).count, 5);
   // The copy itself is not its own original.
-  const own = visitors(target).find((one) => one.file.name === names[1]);
-  simulate(id, { pc: target, id: own.file.place, name: "copy", file: own.file }, target, "shelf", true);
-  for (let i = 0; i < 100 && !state.now.jobs[0].copying.ended; i++) await wait(50);
-  assert.equal(state.now.jobs[0].copying.ended.text, "이미 있음");
-  assert.equal(visitors(target).length, 8);
+  const own = there().find((one) => one.name === names[1] && one.job === ids[0]);
+  world.run(() => send(ids[0], { from: own.place, name: own.name, pc: target, to: target, depot: "shelf" }, true));
+  await ended(0, "이미 있음");
+  assert.equal(there().length, 8);
 });

@@ -6,7 +6,8 @@
 .band input[type="search"] { padding-inline: 10px; border: 1px solid var(--field); background: var(--solid); color: var(--ink); }
 .band input[type="search"] { flex: 1 1 150px; min-width: 0; }
 .band ::placeholder { color: var(--soft); opacity: 1; }
-.logs .band select { flex: 1 1 130px; max-width: 200px; min-width: 0; text-overflow: ellipsis; padding-inline-start: 12px; }
+.logs .band :is(select, [data-pc-picker]) { flex: 1 1 130px; max-width: 200px; min-width: 0; }
+.logs .band select { text-overflow: ellipsis; padding-inline-start: 12px; }
 .check { cursor: pointer; }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .kinds { gap: 6px 16px; padding-block: 7px; border-bottom: 1px solid var(--line); background: var(--well); font-size: 0.84rem; }
@@ -33,6 +34,17 @@
 .logs .ways input[type="number"] { appearance: textfield; width: 3.5ch; min-width: 0; min-height: 0; height: auto; padding: 0; border: 0; border-bottom: 1px solid currentColor; border-radius: 0; background: transparent; box-shadow: none; color: var(--accent-strong); font: inherit; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .ways input::-webkit-inner-spin-button, .ways input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .logs .ways input[type="number"]:focus { box-shadow: 0 1px currentColor; }
+/* Each as wide as the others whatever is chosen: four in a row where the numbers are short words. */
+.most { display: grid; gap: 8px; }
+.most strong { font-size: .95rem; }
+.most > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.most > div:lang(ko, ja, zh) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.logs .most label:lang(ko, ja, zh) { min-height: 44px; }
+.logs .most label { position: relative; display: grid; place-items: center; min-height: 38px; padding: 4px 3px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--solid); text-align: center; line-height: 1.25; cursor: pointer; }
+.logs .most label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--solid)); }
+.logs .most label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.logs .most input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: inherit; }
+.most b { min-width: 0; font-size: .88rem; overflow-wrap: anywhere; }
 .clear[data-removal] { gap: 9px; grid-template-columns: minmax(0, 1fr); }
 .clearHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .clearHead > svg { width: 17px; height: 17px; color: var(--accent-strong); }
@@ -76,10 +88,14 @@
   .clear:not([data-removal]) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .logs .ways > label { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
   .clear .act { flex-wrap: wrap; }
+  .most b { font-size: .78rem; }
 }
 .act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .logs .act button { min-width: 86px; max-width: 100%; white-space: normal; }
+/* The button to save takes the rest, so that nothing moves when it says how many go. */
+.act[data-keep] { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 
+.pages { flex: none; padding-bottom: 12px; }
 .lines { flex: 1; min-height: 0; overflow: hidden scroll; overflow-anchor: none; overscroll-behavior: contain; }
 .lines:focus-visible { outline-offset: -2px; }
 .lines ol { position: relative; display: flex; flex-direction: column; list-style: none; }

@@ -1,10 +1,11 @@
 import { FIXED } from "./fixed";
+import { once } from "node:events";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { finished, pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import yauzl from "yauzl";
 import yazl from "yazl";
@@ -57,13 +58,44 @@ export async function fingerprint(root: string, skip: string[]): Promise<string>
   return sum.digest("hex");
 }
 
+// yazl pipes one source at a time, outside the output pipeline. Closing the
+// destination must also stop a source that is still opening or waiting to drain.
+export function zipInputs(zip: yazl.ZipFile) {
+  const out = zip.outputStream as Readable;
+  const active = new Set<Readable>(), pending = new Set<Promise<void>>();
+  const stop = () => { for (const stream of active) stream.destroy(); };
+  zip.on("error", (error: Error) => out.destroy(error));
+  out.once("close", stop);
+  function feed(open: () => Promise<Readable>, go: (error: never, stream: Readable) => void, seen?: (part: Buffer) => void) {
+    if (out.destroyed) return;
+    const task = open().then(async (stream) => {
+      active.add(stream);
+      const closed = finished(stream, { cleanup: true });
+      try {
+        if (out.destroyed) stream.destroy();
+        else {
+          if (seen) stream.on("data", seen);
+          go(null as never, stream);
+        }
+        await closed;
+      } finally {
+        stream.destroy();
+        await closed.catch(() => {});
+        active.delete(stream);
+      }
+    }).catch((error) => { out.destroy(error); });
+    pending.add(task);
+    void task.then(() => pending.delete(task));
+  }
+  return { out, feed, close: async () => { stop(); await Promise.all(pending); } };
+}
+
 // Windows' own tar cannot store every file name, Korean ones included, so the zip is made here.
 // Gives back how many files and folders are in it.
 export async function zipFolder(from: string | Part[], target: string, skip: Skip = [], compress = true): Promise<number> {
   const parts = typeof from === "string" ? [{ from, as: "" }] : from;
   const zip = new yazl.ZipFile();
-  const out = zip.outputStream as Readable;
-  zip.on("error", (e: Error) => out.destroy(e));
+  const { out, feed, close } = zipInputs(zip);
   const stop = signal();
   const written = pipeline(out, createWriteStream(target), { signal: stop });
   written.catch(() => {}); // looked at below, after the folders were read
@@ -77,9 +109,11 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
   const free = async (file: string): Promise<Readable> => {
     for (;;) {
       try {
-        return (await fs.open(file, "r")).createReadStream();
+        const handle = await fs.open(file, "r");
+        try { return handle.createReadStream(); }
+        catch (error) { await handle.close(); throw error; }
       } catch (e) {
-        if (!LOCKED.includes((e as NodeJS.ErrnoException).code ?? "") || Date.now() > (until ||= Date.now() + HELD)) throw e;
+        if (out.destroyed || !LOCKED.includes((e as NodeJS.ErrnoException).code ?? "") || Date.now() > (until ||= Date.now() + HELD)) throw e;
         await sleep(500);
       }
     }
@@ -88,10 +122,7 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
     const { size, mtime, mode } = await fs.stat(file);
     total += size;
     // Fast rather than small: what takes the most room is mostly compressed already. The size makes sure that a file that changes meanwhile is noticed.
-    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => void free(file).then((from) => {
-      from.on("error", (e) => zip.emit("error", e)).on("data", (part) => seen(part as Buffer));
-      go(null as never, from);
-    }, (e) => zip.emit("error", e)));
+    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => feed(() => free(file), go, seen));
   };
   try {
     let files: { file: string; name: string }[] = [];
@@ -103,6 +134,7 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
       const top = as && `${as}/`;
       if (as) { zip.addEmptyDirectory(as); count++; }
       for await (const { name, folder } of walk(root, skip)) {
+        if (out.destroyed) await written;
         if (folder) zip.addEmptyDirectory(top + name);
         else if (files.push({ file: path.join(root, name), name: top + name }) === 32) await flush();
         count++;
@@ -123,6 +155,8 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
     if (at !== target && code === "ENOENT") throw new Error(`압축하는 동안 없어진 파일이 있음: ${at}`);
     if (at !== target && LOCKED.includes(code)) throw new Error(`다른 프로그램이 쓰고 있거나 권한이 없어 읽지 못한 파일이 있음: ${at ?? ""}`);
     throw e;
+  } finally {
+    await close();
   }
   return count;
 }
@@ -158,7 +192,9 @@ export async function sizeInZip(file: string) {
       sum.size += entry.uncompressedSize;
     }
   } finally {
+    const closed = once(zip, "close");
     zip.close();
+    await closed;
   }
   return sum;
 }
@@ -206,6 +242,8 @@ export async function readZip(file: string, right: { count: number } | { needs: 
     if ("count" in right && all !== right.count) throw broken();
     if (missing.size) throw new Error(`압축 파일에 있어야 할 것이 없음: ${[...missing].join(", ")}`);
   } finally {
+    const closed = once(zip, "close");
     zip.close();
+    await closed;
   }
 }

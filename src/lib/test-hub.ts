@@ -1,5 +1,5 @@
-import { finishedAt, loadTests } from "./test-selection";
-import { clearTests } from "./drill-log";
+import { drillUrl, finishedAt, loadTests } from "./test-selection";
+import { clearTests, drillRows } from "./drill-log";
 import type { through } from "./pcs";
 import { addAct, read, update } from "./store";
 import type { DrillRecord } from "./types";
@@ -12,18 +12,19 @@ const invalid = "삭제 대상 확인 불가";
 
 // Keep only complete snapshots. A disconnected PC's records stay in the list.
 async function fetchTests(pc: string, send: Send) {
-  return loadTests(async (from) => {
-    const { status, body } = await send(pc, "view", "GET", `/api/drills?from=${from}&tests=1`, undefined);
+  return loadTests(async (from, after) => {
+    const { status, body } = await send(pc, "view", "GET", drillUrl(from, after) + "&tests=1", undefined);
     const page = body as Snapshot & { more: boolean };
     if (status !== 200 || !Array.isArray(page?.records)) throw new Error("테스트 기록 없음");
     return page;
   });
 }
 
-export async function remoteTests(pc: string, from: number, send: Send) {
+// fresh: asked for again, instead of what was read last.
+export async function testsOf(pc: string, send: Send, fresh: boolean): Promise<Snapshot> {
   if (!pc) throw new Error("없는 PC");
   let snapshot = recent.get(pc);
-  if (!from || !snapshot) {
+  if (fresh || !snapshot) {
     try {
       snapshot = await fetchTests(pc, send);
       recent.set(pc, snapshot);
@@ -31,7 +32,12 @@ export async function remoteTests(pc: string, from: number, send: Send) {
       snapshot = { ...snapshot, records: snapshot?.records ?? [], waits: [] };
     }
   }
-  return { ...snapshot, records: snapshot.records.slice(from, from + 2000), more: snapshot.records.length > from + 2000 };
+  return snapshot;
+}
+
+export async function remoteTests(pc: string, from: number, send: Send, after?: string) {
+  const snapshot = await testsOf(pc, send, !from);
+  return { ...snapshot, ...drillRows(snapshot.records, from, after) };
 }
 
 type Selection = { pc: string; count: number; until?: number; revision?: string };

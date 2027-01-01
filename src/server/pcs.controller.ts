@@ -9,11 +9,13 @@ import { daysOf, dayTicket, scoped, tooOld, upgrade, whereOf } from "../lib/keep
 import { isHere, member } from "../lib/login";
 import type { Level } from "../lib/types";
 import { asDownload } from "./as-download";
-import { admit, forget, handOn, invite, join, leave, pageOf, startPcs, stopPcs, through } from "../lib/pcs";
+import { admit, forget, handOn, invite, pageOf, startPcs, stateOf, stopPcs, through } from "../lib/pcs";
+import { placeTitle } from "../lib/operations";
+import { join, leave } from "../lib/pc-link";
 
 const OK = { ok: true };
 type Pass = { pass: string; name: string; size?: number };
-const known = new Map<string, Pass & { at: number }>(); // of other PCs, asked for here
+const known = new Map<string, Pass & { at: number; from?: string }>(); // of other PCs, asked for here
 
 // Where the other PCs come in.
 @WebSocketGateway({ path: "/api/link", maxPayload: 16 * 1024 * 1024 })
@@ -77,7 +79,7 @@ export class PcsController {
     const one = known.get(pass);
     if (!one) throw new Error("내려받기 시간이 지남. 다시 내려받기 필요");
     known.delete(pass);
-    asDownload(res, pass, one.name, one.size);
+    asDownload(res, pass, one.name, one.size, id, one.from);
     try {
       for (;;) {
         const { status, body } = await through(id, level, "POST", `/api/jobs/download/${pass}/next`, {});
@@ -114,7 +116,10 @@ export class PcsController {
       const reply = body as { token?: string; error?: string } | null;
       if ((status < 400 && !dayTicket(reply?.token, req.body.where, req.body.days)) || status === 404 || reply?.error === "1 이상의 정수 입력 필요") throw new Error(upgrade);
     }
-    if (status < 400 && req.method === "POST" && /\/download$/.test(url)) known.set((body as Pass).pass, { ...(body as Pass), at: Date.now() });
+    if (status < 400 && req.method === "POST" && /\/download$/.test(url)) {
+      const card = stateOf(id)?.jobs?.find((j) => url === `/api/jobs/${j.id}/download`);
+      known.set((body as Pass).pass, { ...(body as Pass), at: Date.now(), from: placeTitle(card, String(req.body?.copyFrom ?? req.body?.place ?? "")) });
+    }
     if (connects && status < 400) handOn(id, level, (body as { url?: unknown } | null)?.url);
     res.status(status).json(body);
   }

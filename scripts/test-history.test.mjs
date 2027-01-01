@@ -4,7 +4,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
-import { createServer } from "vite";
 
 test("only successful PCs lose matching records, with no replay on reconnect", async (t) => {
   const home = await mkdtemp(join(import.meta.dirname, "fake-test-history-"));
@@ -87,25 +86,23 @@ test("only successful PCs lose matching records, with no replay on reconnect", a
   assert.equal(await readFile(join(home, "example.zip"), "utf8"), "fake backup");
 });
 
-test("virtual PCs delete only selected test history, keeping backup logs", async (t) => {
-  const vite = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
-  t.after(() => vite.close());
-  const state = await vite.ssrLoadModule("/src/components/pretend-state.ts");
-  const { pastDrills, drillsAnswer, hideVirtualTests } = await vite.ssrLoadModule("/src/components/pretend-drills.ts");
-  const pc = { id: "virtual-pc-1", online: true };
-  const job = { id: "virtual-1", pc: pc.id, name: "Sample", type: "folder", dest: "/virtual" };
-  const logs = [1, 2].map((day) => ({ ok: true, durationMs: 10, size: 100, at: new Date(Date.now() - day * 86400000).toISOString(), message: "sample.zip" }));
-  state.set({ pcs: [pc], jobs: [job], ends: "ok" });
-  state.keepLog(job.id, logs);
-  pastDrills(job, 1);
-  const visible = () => drillsAnswer(pc, "/api/drills?from=0&tests=1").records;
-  assert.equal(visible().length, 2);
-  hideVirtualTests([visible()[0].id]);
-  assert.equal(visible().length, 1);
-  hideVirtualTests([visible()[0].id]);
-  assert.equal(visible().length, 0);
-  assert.equal(drillsAnswer(pc, "/api/drills").records.length, 2);
-  assert.deepEqual(state.logs.get(job.id), logs);
+test("virtual PCs delete only selected test history, keeping backup logs", async () => {
+  const load = async (name) => (await import(`../dist/lib/virtual/${name}.js`)).default;
+  const [{ logOf, World }, { begin, make, setEnds }, { answer }] = await Promise.all(["world", "run", "answer"].map(load));
+  const world = begin(new World(), "tester", () => ({ list: [], depots: {} }));
+  world.run(() => setEnds("mixed"));
+  await make(world, { pcs: 1, cards: 2, runs: 100, files: 3, drills: true, troubles: [] }, () => false);
+  const ask = (url, method = "GET", body = {}) => world.run(() => answer({ url, method, body }));
+  const pc = world.pcs[0].id, [card, other] = world.run(() => [...world.jobs.ids(pc)]), logs = world.run(() => [...logOf(card)]);
+  const page = async (id) => (await ask(`/api/drills/page?pc=${pc}&card=${id}`)).items, before = await page(card), rest = await page(other);
+  assert.ok(before.length);
+  const wanted = before.filter((r) => r.result === before[0].result);
+  assert.equal((await ask(`/api/pc/${pc}/api/drills/selection`, "DELETE", { card, result: before[0].result })).gone, wanted.length);
+  assert.deepEqual((await page(card)).map((r) => r.id), before.filter((r) => !wanted.includes(r)).map((r) => r.id));
+  await ask(`/api/pc/${pc}/api/drills/selection`, "DELETE", { card, result: "" });
+  assert.equal((await page(card)).length, 0);
+  assert.deepEqual(await page(other), rest);
+  assert.deepEqual(world.run(() => [...logOf(card)]), logs);
 });
 
 test("a click while loading waits for all pages, including a changed revision", async () => {

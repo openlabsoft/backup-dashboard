@@ -1,11 +1,12 @@
+import { warn } from "./log";
 import { actor } from "./actor";
 import { FIXED } from "./fixed";
 import { createHash, randomBytes } from "node:crypto";
 import { drivesIn, placesOf } from "./places";
-import { depotOf, titled } from "./depot-place";
+import { allStores, depotOf, titled } from "./depot-place";
 import { addAct, read, shared, update } from "./store";
 import type { Depot, Drive, Job, Way } from "./types";
-import { checkClientId, driveFolderId, text } from "./validate";
+import { checkClientId, driveFolderId, finishSetup, text } from "./validate";
 
 // Google's sign-in for desktop programs: the person signs in at Google, which sends a one-time code back to the PC in front of the person.
 // That can be another one, which looks after this PC: then the code is handed on from there, see pcs.ts. It is worth nothing without the verifier, which stays here.
@@ -29,8 +30,17 @@ export class Refused extends Error {
   }
 }
 
+// Fetch errors can contain credentials, the full URL and the account. Log only known transport codes.
+export function logGoogleFailure(error: unknown) {
+  const e = error as { name?: string; code?: string; cause?: { code?: string; errors?: { code?: string }[] } };
+  const code = e?.cause?.code ?? e?.cause?.errors?.[0]?.code ?? e?.code;
+  const safe = /^(?:E(?:NOTFOUND|CONNRESET|CONNREFUSED|CONNABORTED|AI_AGAIN|TIMEDOUT|HOSTUNREACH|NETUNREACH|PIPE|ADDRNOTAVAIL|MFILE|NOBUFS)|UND_ERR_(?:CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|SOCKET)|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE)$/.test(code ?? "");
+  warn("Google fetch", e?.name === "TimeoutError" ? "timeout" : safe ? code : "unknown");
+}
+
 const reach = (url: string, init: RequestInit) =>
-  fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(20000) }).catch(() => {
+  fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(20000) }).catch((e) => {
+    logGoogleFailure(e);
     throw new Error("구글에 연결할 수 없음. 인터넷 문제");
   });
 
@@ -38,7 +48,7 @@ async function askTokens(drive: Drive, values: Record<string, string>): Promise<
   const r = await reach(TOKEN, { method: "POST", body: new URLSearchParams({ client_id: drive.clientId, client_secret: drive.clientSecret ?? "", ...values }) });
   const body = await r.json().catch(() => null);
   if (r.ok && body?.access_token) return body as Tokens;
-  if (r.status >= 500 || r.status === 429 || !body?.error) throw new Error(`구글이 응답하지 못함. (${r.status})`);
+  if (r.status >= 500 || r.status === 408 || r.status === 429 || !body?.error) throw new Error(`구글이 응답하지 못함. (${r.status})`);
   throw new Refused(String(body.error));
 }
 
@@ -84,7 +94,8 @@ export async function finishLogin(query: URLSearchParams) {
   const code = query.get("code");
   if (!code) throw new Error(`구글이 연결을 거절함. (${query.get("error") ?? "코드 없음"})`);
 
-  const find = ({ jobs, depots }: { jobs: Job[]; depots?: Depot[] }) => {
+  const find = (data: { jobs: Job[]; depots?: Depot[] }) => {
+    const { jobs } = data, depots = allStores(data);
     const depot = depotOf(depots, login.jobId), job = jobs.find((j) => j.id === login.jobId);
     const drive = depot ? depot.drive : job && (login.place ? placesOf(job).find((p) => p.id === login.place)?.drive : job.drive);
     if (!drive || drive.clientId !== login.clientId) throw new Error("로그인하는 동안 설정이 바뀜. 다시 연결 필요");
@@ -107,8 +118,9 @@ export async function finishLogin(query: URLSearchParams) {
     // Others that used the same connection, or have the same client and none yet, use this one too.
     for (const other of drivesIn(d)) if (other.clientId === login.clientId && other.clientSecret === clientSecret && (!other.refreshToken || other.refreshToken === before)) Object.assign(other, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, joined, ends: endOf(tokens) });
     Object.assign(drive, { ...login.fresh, refreshToken, scope: SCOPE, expired: undefined, joined, ends: endOf(tokens) });
-    const depot = depotOf(d.depots, login.jobId);
-    addAct(d, depot ? { id: "", name: `공용 백업 저장소 ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
+    finishSetup(d);
+    const depot = depotOf(allStores(d), login.jobId);
+    addAct(d, depot && "owner" in depot ? d.jobs.find((j) => j.id === depot.owner) ?? null : depot ? { id: "", name: `공용 백업 저장소 ${titled(d.depots!, depot)}` } : d.jobs.find((j) => j.id === login.jobId) ?? null, "구글 드라이브 API 연결 완료", "did", login.by);
   });
   remember(refreshToken, tokens);
 }
@@ -142,7 +154,7 @@ export async function accessToken(job: Job, displayOnly = false): Promise<string
 const NOT_CONNECTED = "구글 드라이브 API 연결 후 테스트 가능";
 
 // Asks Google for a pass with what is typed now. Nothing is saved or marked.
-export async function testClient(job: Job | undefined, id: unknown, secret: unknown): Promise<string> {
+export async function testClient(job: Job | undefined, id: unknown, secret: unknown, reuse = false): Promise<string> {
   const clientId = text(id);
   if (!clientId) throw new Error("클라이언트 ID 필요");
   checkClientId(clientId);
@@ -151,9 +163,10 @@ export async function testClient(job: Job | undefined, id: unknown, secret: unkn
   const clientSecret = text(secret) || saved?.clientSecret;
   if (!clientSecret) throw new Error("클라이언트 보안 비밀 필요");
   if (!saved?.refreshToken || connection(saved) !== "ok") throw new Error(NOT_CONNECTED);
-  await askTokens({ ...saved, clientId, clientSecret }, { grant_type: "refresh_token", refresh_token: saved.refreshToken }).catch((e) => {
+  const tokens = await askTokens({ ...saved, clientId, clientSecret }, { grant_type: "refresh_token", refresh_token: saved.refreshToken }).catch((e) => {
     throw e instanceof Refused && e.code === "invalid_grant" ? new Error("구글 드라이브 API 연결 끊김. 다시 연결 필요") : e;
   });
+  if (reuse && clientSecret === saved.clientSecret) remember(saved.refreshToken, tokens);
   return "정상";
 }
 
@@ -162,14 +175,15 @@ export type Folder = { id: string; name: string; parents?: string[]; driveId?: s
 // Only reads about the folder; nothing is made in the drive.
 export async function testDriveFolder(job: Job | undefined, value: unknown, withParents = false, displayOnly = false): Promise<Folder> {
   const address = text(value);
-  if (!address) throw new Error("저장 폴더 주소 필요");
+  if (!address) throw new Error("구글 드라이브 저장 URL 필요");
   const id = driveFolderId(address);
   if (!job?.drive || connection(job.drive) !== "ok") throw new Error(NOT_CONNECTED);
   const token = await accessToken(job, displayOnly);
   const r = await reach(`${DRIVE}/files/${id}?supportsAllDrives=true&fields=name,mimeType,trashed,capabilities/canAddChildren${withParents ? ",id,parents,driveId" : ""}`, { headers: { authorization: `Bearer ${token}` } });
   if (r.status === 404) throw new Error("폴더를 찾을 수 없음. 주소 또는 연결한 구글 계정 문제");
+  if (r.status === 408 || r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimitExceeded/i.test(await r.text().catch(() => "")))) throw new Error(`구글이 응답하지 못함. (${r.status})`);
   if (!r.ok) throw new Error(`구글 드라이브를 열 수 없음. (${r.status})`);
-  const found = (await r.json()) as Folder & { mimeType: string; trashed?: boolean; capabilities?: { canAddChildren?: boolean } };
+  const found = (await r.json().catch(() => { throw new Error("구글의 응답이 중간에 끊김"); })) as Folder & { mimeType: string; trashed?: boolean; capabilities?: { canAddChildren?: boolean } };
   if (found.mimeType !== "application/vnd.google-apps.folder") throw new Error("폴더가 아님");
   if (found.trashed) throw new Error("휴지통에 있는 폴더");
   if (!found.capabilities?.canAddChildren) throw new Error("이 폴더에 저장할 권한이 없음");

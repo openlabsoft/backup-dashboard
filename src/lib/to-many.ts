@@ -29,10 +29,11 @@ function left(job: Job, state: RunState | undefined): string[] {
 export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunState | undefined, auto: boolean, save: (change: Partial<RunState>) => Promise<unknown>): Promise<Done> {
   const straight = isStraight(job);
   if (!straight && !job.tempDir) throw new Error("중간 저장 폴더가 비어 있음. 설정 저장 필요");
-  const all: One[] = placesOf(job).map((place, i) => ({ i, id: place.id, job: only(job, place) }));
+  const all: One[] = placesOf(job).flatMap((place, i) => place.placeOff ? [] : [{ i, id: place.id, job: only(job, place) }]);
+  if (!all.length) throw new Error("켜진 저장 위치 한 곳 필요");
   const before = auto ? left(job, state) : [];
   const retried = before.length > 0;
-  const saved: Record<string, Saved> = Object.fromEntries(all.flatMap(({ id, i }) => {
+  const saved: Record<string, Saved> = Object.fromEntries(placesOf(job).flatMap(({ id }, i) => {
     const last = state?.saved?.[id] ?? (i ? undefined : state?.lastSuccess && { ok: true, message: "", at: state.lastSuccess, count: state.count, same: state.same });
     return last ? [[id, last]] : [];
   }));
@@ -126,7 +127,7 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
   }
   await save({ round: undefined });
   const fresh = good.find((one) => one.message !== UNCHANGED && !one.message.startsWith("바뀐 것이 없어"));
-  const { count, same } = saved[all[0].id];
+  const { count, same } = saved[placesOf(job)[0].id] ?? {};
   const names = Object.fromEntries(all.flatMap(({ id }) => { const name = fileOf(saved[id].message); return name ? [[id, name]] : []; }));
   return { message: fresh ? `${fresh.message}. 저장 위치 ${all.length}곳 모두 저장 완료` : UNCHANGED, size: good.find((one) => one.size !== undefined)?.size, count, same, names };
 }

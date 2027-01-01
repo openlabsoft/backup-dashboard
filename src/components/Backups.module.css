@@ -17,6 +17,11 @@
 .told ul { display: grid; list-style: none; }
 .told li { display: grid; gap: 1px; padding: 8px 13px; }
 .told li + li { border-top: 1px solid var(--line); }
+.told [data-tone="no"] ul { container-type: inline-size; }
+.told [data-tone="no"] li span { color: var(--soft); }
+@container (min-width: 540px) {
+  .told [data-tone="no"] li { grid-template-columns: 1fr auto; column-gap: 12px; }
+}
 .stay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: var(--apart); padding: 10px 14px; border: 1.5px solid color-mix(in srgb, #e08a1e 60%, var(--line)); border-radius: 12px; background: color-mix(in srgb, #e08a1e 13%, var(--solid)); font-size: 0.88rem; }
 .stay p { flex: 1 1 260px; }
 .main .stay button { background: #a85a00; color: #fff; }
@@ -31,8 +36,8 @@
 .version { position: relative; flex: none; }
 .main .version button.quiet { padding: 6px 4px; font-size: 0.85rem; }
 /* A newer version: the button shivers every few seconds and sends out a ring. */
-.main .version button.newer { position: relative; background: var(--accent); color: var(--on-accent); }
-.main .version button.newer:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.main .version button.newer, .main .end > button.newer { position: relative; background: var(--accent); color: var(--on-accent); }
+.main .version button.newer:hover:enabled, .main .end > button.newer:hover:enabled { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 .newer:enabled { animation: shiver 4s ease-in-out infinite; }
 .newer:enabled::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: call 4s ease-out infinite; }
 .newer:hover, .newer:hover::before { animation-play-state: paused; }
@@ -60,6 +65,13 @@
 .activity b { flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
 .activity > span.lit:first-of-type { background: var(--live); color: var(--on-live); }
 .main button.activity[data-running] { border-color: color-mix(in srgb, var(--live) 58%, var(--line)); }
+.crest { position: absolute; }
+@media (prefers-reduced-motion: no-preference) {
+  .crest { inset: -1px; padding: 2px; border-radius: inherit; overflow: hidden; pointer-events: none; container-type: size; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  /* Stretch the rotating square to the pill so the crest travels along both long sides. */
+  .crest::before { content: ""; position: absolute; left: 50%; top: 50%; width: 160cqh; height: 160cqh; translate: -50% -50%; scale: tan(atan2(100cqw, 100cqh)) 1; background: conic-gradient(transparent 45%, var(--live) 85%, transparent); animation: orbit 1.4s linear infinite; }
+  @keyframes orbit { to { transform: rotate(1turn); } }
+}
 .details, .identity, .reading { display: flex; align-items: center; min-width: 0; }
 .details { flex: 1; gap: 10px; }
 .identity { gap: 5px; max-width: 62%; }
@@ -89,14 +101,22 @@
 .fresh { animation: fresh 0.45s ease-out; }
 @keyframes fresh { from { opacity: 0; transform: translateY(8px); } }
 .did { color: var(--accent); }
-.acts { position: absolute; z-index: 10; top: calc(100% + 8px); left: 0; right: 0; min-width: 300px; max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; list-style: none; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 6px rgb(8 40 34 / 0.08), 0 14px 36px rgb(8 40 34 / 0.18); }
-.acts .year { padding: 9px 10px; color: var(--soft); font-size: 0.8rem; text-align: center; }
+.acts { position: absolute; z-index: 10; top: calc(100% + 8px); left: 0; right: 0; min-width: min(300px, 100%); display: flex; flex-direction: column; max-height: calc(100dvh - 120px); padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 6px rgb(8 40 34 / 0.08), 0 14px 36px rgb(8 40 34 / 0.18); }
+.acts > ul { list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.acts > ul[data-paged] { height: calc(14rem + 190px); }
+.acts > div { flex: none; }
+.acts .year { border-top: 1px solid var(--line); padding: 9px 10px; color: var(--soft); font-size: 0.8rem; text-align: center; }
 .acts li + li { border-top: 1px solid var(--line); }
-.acts li:not(.year) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; width: 100%; padding: 9px 10px; background: none; color: var(--ink); font-size: 0.86rem; font-weight: 400; text-align: left; white-space: normal; }
+.acts li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; width: 100%; padding: 9px 10px; background: none; color: var(--ink); font-size: 0.86rem; font-weight: 400; text-align: left; white-space: normal; }
 .acts b { margin-right: 8px; font-weight: 650; }
 .acts .by { margin-inline-start: 8px; padding: 1px 8px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.74rem; font-weight: 650; white-space: nowrap; }
 .acts p { overflow-wrap: anywhere; }
 .acts time { color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
+@container activity (width < 510px) {
+  .acts > ul[data-paged] { height: calc(27rem + 90px); }
+  .acts li { grid-template-columns: auto minmax(0, 1fr); padding-block: 4px; }
+  .acts time { grid-column: 2; }
+}
 @media (prefers-reduced-motion: reduce) { .fresh { animation: none; } }
 .tune { display: inline-grid; cursor: default; }
 .tune[data-press] { cursor: pointer; }
@@ -149,15 +169,16 @@
 /* A card that was just added: it pops up, then its mark does. */
 .badges { position: absolute; z-index: 2; top: -14px; left: -10px; display: flex; gap: 5px; }
 .new { padding: 3px 11px; border-radius: 99px; background: linear-gradient(120deg, #ff6b8b, #ff9a4d); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 3px 10px rgb(255 107 107 / 0.4); transform: rotate(-6deg); }
-.job:has(.newCard) { margin-top: 14px; }
-.job:has(.newCard) > .title { padding-top: 1.125rem; }
+.job:has(.newCard, .held) { margin-top: 14px; }
+.job:has(.newCard, .held) > .title { padding-top: 1.125rem; }
+.held { letter-spacing: 0; }
 .newCard { align-self: flex-start; margin-top: -4px; padding: 2px 9px; text-align: center; line-height: 1.05; white-space: nowrap; }
 .newCard > span { display: block; font-size: 0.65rem; letter-spacing: normal; }
 .main .badges button { padding: 3px 11px; border-radius: 99px; color: #fff; font-weight: 800; transition: transform 0.15s; }
 .main .badges button:hover { transform: rotate(-6deg) scale(1.1); }
 .main .badges .new.bad { background: linear-gradient(120deg, #d3352c, #f0643f); box-shadow: 0 3px 10px rgb(211 53 44 / 0.4); }
 .wrong { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--failed) 45%, transparent), 0 6px 20px color-mix(in srgb, var(--failed) 10%, transparent); }
-.wrong .title h2 { color: var(--failed); }
+.wrong .title h2:not(:where(dialog *)) { color: var(--failed); }
 .wrong .title .icon { background: color-mix(in srgb, var(--failed) 13%, var(--panel)); color: var(--failed); }
 .main .badges .new.need { background: linear-gradient(120deg, #a34a00, #bd5f00); letter-spacing: 0; box-shadow: 0 3px 10px rgb(163 74 0 / 0.35); }
 .unset { --unset: light-dark(#a34a00, #f0ad5e); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--unset) 40%, transparent), 0 6px 20px color-mix(in srgb, var(--unset) 9%, transparent); }
@@ -212,17 +233,18 @@
 @keyframes arrive { from { opacity: 0; } }
 .main button[aria-disabled="true"] { opacity: 0.5; }
 /* What belongs to the whole page, together like the buttons of a card. */
-.pushed { display: flex; align-items: center; gap: 10px; flex: none; }
+.pushed { display: flex; align-items: center; gap: 7px; flex: none; }
 .main .pushed .past { position: relative; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
 .pushed .past svg { width: 17px; height: 17px; }
-.past [data-today] { position: absolute; inset: -7px -6px auto auto; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 2px var(--solid); font-size: 0.7rem; font-style: normal; font-weight: 800; }
-.main .bar { display: inline-flex; gap: 0; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 11px; background: var(--solid); box-shadow: 0 1px 3px rgb(8 40 34 / 0.08); overflow: hidden; }
-.main .bar .bin { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 0; background: none; color: var(--accent-strong); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
+.past [data-today], .newer > [data-today] { position: absolute; inset: -9px -8px auto auto; padding: 0 6px; border-radius: 99px; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 2px var(--solid); font-size: 0.66rem; font-style: normal; font-weight: 800; line-height: 17px; }
+.main .bar { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 11px; background: var(--solid); box-shadow: 0 1px 3px rgb(8 40 34 / 0.08); overflow: hidden; }
+.main .bar .bin { display: flex; align-items: center; gap: 5px; padding: 7px 7px; border-radius: 0; background: none; color: var(--accent-strong); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
 html:not(:lang(ko)) .main .bar .bin { padding: 7px 8px; font-size: 0.78rem; white-space: nowrap; }
 html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85rem; }
 .tools { flex-wrap: wrap; }
 .pushed { margin-inline-start: auto; }
-.main .bar .bin + .bin { border-inline-start: 1px solid var(--line); }
+/* A line before and below each. Those at the edge lie outside, so a row that breaks in a long language stays a tidy grid. */
+.main .bar .bin { flex: auto; justify-content: center; margin-block-end: -1px; margin-inline-start: -1px; border: solid var(--line); border-width: 0 0 1px; border-inline-start-width: 1px; }
 .main .bar .bin:hover { background: var(--tint); color: var(--accent-strong); }
 .main .bar .bin[aria-pressed="true"] { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .bar :focus-visible { outline-offset: -3px; }
@@ -233,12 +255,35 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .faults ul { margin: 3px 0 0 1.1em; overflow-wrap: anywhere; }
 .main .faults > button { background: var(--failed); color: var(--panel); }
 .main .faults > button:hover:enabled { background: color-mix(in srgb, var(--failed) 85%, var(--ink)); }
-.inform { margin: 0 0 4px; }
-.main .inform li button { padding: 1px 4px; border-radius: 5px; background: none; color: var(--ink); font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
-.main .inform li button:hover { background: color-mix(in srgb, var(--failed) 14%, transparent); }
+/* What does not keep the settings from being saved: yellow, and never red. */
+.caution { display: flex; align-items: flex-start; gap: 11px; padding: 11px 15px 12px; border: 1.5px solid var(--caution-line); border-radius: 11px; background: var(--caution-back); color: var(--caution-ink); font-size: 0.9rem; animation: arrive 0.3s ease-out; }
+.caution > svg { flex: none; margin-top: 1px; color: var(--caution-sign); }
+.caution > div { display: grid; gap: 9px; flex: 1; min-width: 0; }
+.caution ul { display: grid; gap: 1px; margin: 3px 0 0; padding-inline-start: 1.1em; overflow-wrap: anywhere; }
+.main .caution li button { vertical-align: top; padding: 1px 4px; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: start; white-space: normal; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.main .caution li button:hover { background: color-mix(in srgb, var(--caution-line) 28%, transparent); }
+/* A backup that was much smaller than usual: what was found in columns, and the answer at the end. */
+.odd { flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+.odd > svg { align-self: flex-start; }
+.odd > div { flex: 1 1 200px; gap: 7px; }
+.odd b { font-size: 0.95rem; }
+.odd dl { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+.odd dt { font-size: 0.8rem; opacity: 0.75; }
+.odd dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.odd [data-mark] { color: var(--failed); }
+.main .odd > button { display: grid; justify-items: center; gap: 1px; padding: 8px 18px; border-radius: 10px; background: var(--caution-sign); color: var(--caution-back); font-weight: 700; line-height: 1.25; }
+.main .odd > button:hover:enabled { background: color-mix(in srgb, var(--caution-sign) 86%, var(--caution-ink)); }
+.odd button small { font-size: 0.75rem; font-weight: 600; }
+@media (max-width: 560px) { .main .odd > button { flex: 1 1 100%; } }
+.main .caution li[data-bad] button { color: var(--failed); font-weight: 600; }
+.mild { padding-inline: 7px; border-radius: 5px; background: var(--caution-back); color: var(--caution-ink); }
+.main .head button.unsure, .main .head button.unsure:hover:enabled { background: var(--caution-back); color: var(--caution-ink); box-shadow: inset 0 0 0 1px var(--caution-line); }
 /* A field with something wrong in it. */
-.form [data-wrong] { border-radius: 10px; outline: 2.5px solid var(--failed); outline-offset: 5px; }
-.form [data-wrong] > label, .form label[data-wrong] { color: var(--failed); }
+.form [data-wrong] { border-radius: 10px; outline: 2px solid var(--caution-line); outline-offset: 5px; }
+/* What still has to be filled in, and the boxes that it is in. One with boxes in it only tells it while it is folded. */
+.form :is(input, select, textarea, fieldset)[data-blank] { border-color: var(--caution-line); border-radius: 9px; box-shadow: 0 0 0 1.5px var(--caution-line); }
+.form [data-blank="box"]:is([data-shut], [data-place], [data-store]), .form [data-blank="box"]:not(:has([data-blank="box"])) { border-color: var(--caution-line); box-shadow: 0 0 0 1.5px var(--caution-line), var(--rise); }
+.form :is(input, select)[aria-invalid] { border-color: var(--failed); box-shadow: 0 0 0 1px var(--failed); }
 /* What is still to be filled in: small cards with a number, in the colour of a backup that is not set up yet. */
 .slab.todo { --unset: light-dark(#a34a00, #f0ad5e); padding: 11px 16px; border: 1.5px solid var(--unset); background: color-mix(in srgb, var(--unset) 11%, var(--panel)); }
 .todo h3 { color: var(--unset); }
@@ -247,9 +292,31 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .main .todo h3 button:hover:enabled { background: none; }
 .todo h3 button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .slab.todo:has(button:hover) { background: color-mix(in srgb, var(--unset) 20%, var(--panel)); }
-.trash { display: grid; gap: 8px; margin-top: 14px; list-style: none; }
-.trash li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
-.trash .name { flex: 1 1 150px; overflow-wrap: anywhere; }
+dialog > div:has(> .form > .trashPages) { display: flex; flex-direction: column; overflow: hidden; }
+.form:has(> .trashPages) { display: flex; flex-direction: column; min-height: 0; container: trash / inline-size; }
+.form:has(> .trashPages) > .sweep { flex: none; flex-wrap: nowrap; }
+.trashPages { --row: 70px; --list: calc(7.5 * var(--row) + 7 * 8px); display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; height: calc(14px + var(--list) + 46px); transition: opacity var(--slide); }
+.trashPages[data-empty] { opacity: 0; }
+/* The scrollbar stands beside the entries, so they are as wide with it as without. */
+.trash { flex: 0 1 auto; display: grid; grid-template-columns: 100cqi; grid-auto-rows: var(--row); align-content: start; gap: 8px; min-height: 0; height: var(--list); margin-block-start: 14px; margin-inline-end: -16px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable; list-style: none; }
+/* The numbers have their place also when there are none. */
+.trashPages > div { flex: none; }
+.trash li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.trash button { white-space: nowrap; }
+.trashed { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.lineBox { min-width: 0; }
+.lineBox > :is(b, p) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineBox > [role="button"] { cursor: pointer; }
+.lineAll { max-width: min(420px, calc(100vw - 64px)); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+@container trash (max-width: 520px) {
+  .trashPages { --row: 112px; --list: calc(4.5 * var(--row) + 4 * 8px); }
+  .trash li { grid-template-columns: 40px minmax(0, 1fr) fit-content(50%); align-content: center; }
+  .trashed { grid-column: 2 / -1; }
+  .trash li > button { grid-row: 2; max-width: 100%; min-height: 36px; padding: 2px 12px; line-height: 1.2; overflow-wrap: anywhere; white-space: normal; }
+  .trash li > button > * { align-items: center; }
+  .trash li > button:nth-of-type(1) { grid-column: 1 / 3; justify-self: end; }
+  .trash li > button:nth-of-type(2) { grid-column: 3; }
+}
 .nothing { padding: 26px 0 8px; color: var(--soft); text-align: center; }
 .leaving { overflow: hidden; pointer-events: none; animation: leave 0.65s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
 @keyframes leave {
@@ -271,57 +338,67 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .trouble { outline: 2px solid var(--failed); outline-offset: -1px; }
 .title.line { flex-wrap: nowrap; }
 .line .name { flex: 0 1 244px; }
-.line .name.wide { flex-basis: 310px; }
-@media (min-width: 901px) { .line .name:has([data-open-pc]) { flex-basis: 410px; } }
-.line .name h2 { font-size: 1.05rem; }
+.title > .name.wide { display: contents; }
+.name.wide > .soft { grid-column: 1 / -1; flex: 0 0 100%; margin-block-end: -8px; }
+.name.wide > .nameRow { min-width: 0; flex: 1 1 0; }
+@media (min-width: 901px) {
+  .title.line:has(> .pill + .brief) { display: grid; grid-template-columns: minmax(0, 1fr) 5.25rem 13rem auto auto; }
+  html:not(:lang(ko)) .title.line:has(> .pill + .brief) { grid-template-columns: minmax(0, 1fr) 8.25rem 14.5rem auto auto; }
+  /* What went wrong has the two lines that the next backup has in the other cards. */
+  .line .brief .failed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+  .title.line:has(> .pill + .brief) > .pill { justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+.line .name h2:not(:where(dialog *)) { font-size: 1.05rem; }
 .title.line { padding: 5px 20px 5px 14px; border-bottom: 0; border-inline-start: 6px solid var(--kind); border-radius: inherit; }
+.title.line:where(:has(> .name.wide)) { flex-wrap: wrap; padding-block-start: 3px; padding-inline-start: calc(var(--px) - 6px); }
 .brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 12px; font-size: 0.86rem; }
 .brief dt { color: var(--soft); font-size: 0.76rem; white-space: nowrap; }
 .brief dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.brief > div { width: 9.4em; }
-.brief > div:last-child { width: 7.8em; }
 .main .line .pill { flex: none; gap: 6px; padding: 3px 9px; font-size: 0.8rem; }
-.main dl.brief { flex-shrink: 0; gap: 8px; }
+/* The names below each other, and the dates too. */
+.main dl.brief { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, max-content) max-content; justify-content: start; align-items: baseline; gap: 0 10px; }
+.brief > div { display: contents; }
+.brief :is(dt, dd) { line-height: 1.46; }
+.brief dt { overflow: hidden; text-overflow: ellipsis; }
 /* Longer words in the same room. */
-html:not(:lang(ko)) .main dl.brief { gap: 6px; }
 html:not(:lang(ko)) .brief dt { font-size: 0.7rem; }
 html:not(:lang(ko)) .brief dd { font-size: 0.79rem; }
-html:not(:lang(ko)) .brief > div { width: 110px; }
-html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .brief p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brief .going { color: var(--live); }
 .brief .whole { display: block; margin-top: 4px; }
 .main .title button { display: inline-flex; align-items: center; flex: none; gap: 4px; padding: 7px 10px; font-size: 0.79rem; }
 .main .title button[data-settings] { margin-inline-start: auto; padding: 8px 16px; background: var(--kind); color: var(--solid); font-size: 0.86rem; }
 .main .title button[data-settings]:hover:enabled { background: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
-/* Fade the pulse in and out at its current phase when the form opens or closes. */
-@property --settings-rest { syntax: "<color>"; inherits: false; initial-value: #0c6b5e; }
-@property --settings-pulse { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.main .title button[data-settings] > span { display: inline-flex; align-items: center; gap: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .main .title button[data-settings].point[aria-expanded="false"], .main .title button[data-settings].point[aria-expanded="false"]:hover:enabled { background: #0c6b5e; color: #fff; transition: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .main .title button[data-settings] { transition: background-color .3s ease, color .3s ease; }
-  .main .title button[data-settings].point {
-    --settings-rest: var(--kind);
-    transition: --settings-pulse .3s ease, --settings-rest .3s ease;
-    animation: breathe 1.3s cubic-bezier(.7, 0, .3, 1) infinite paused;
-  }
-  .main .title button[data-settings].point:hover:enabled { --settings-rest: color-mix(in srgb, var(--kind) 82%, var(--ink)); }
-  .main .title button[data-settings].point[aria-expanded="false"] { --settings-pulse: 100%; animation-play-state: running; }
-  @starting-style {
-    .main .title button[data-settings].point[aria-expanded="false"] { --settings-pulse: 0%; }
+  .main .title button[data-settings].point[aria-expanded="false"] {
+    position: relative;
+    isolation: isolate;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      background: light-dark(#b34b54, #ff946c);
+      animation: settingsTint 4s ease-in-out infinite;
+    }
+    & > span { animation: settingsShiver 4s ease-in-out infinite; }
   }
 }
-@keyframes breathe {
-  0%, 10%, 90%, 100% {
-    background-color: color-mix(in srgb, var(--settings-rest), #0c6b5e var(--settings-pulse));
-    color: color-mix(in srgb, var(--solid), #fff var(--settings-pulse));
-  }
-  40%, 60% {
-    background-color: color-mix(in srgb, var(--settings-rest), #dcefeb var(--settings-pulse));
-    color: color-mix(in srgb, var(--solid), #08574c var(--settings-pulse));
-  }
+@keyframes settingsShiver {
+  0%, 14%, 100% { transform: none; }
+  2%, 6%, 10% { transform: translateX(-1.5px) rotate(-2deg); }
+  4%, 8%, 12% { transform: translateX(1.5px) rotate(2deg); }
+}
+@keyframes settingsTint {
+  0%, 26%, 100% { opacity: 0; }
+  5%, 12% { opacity: .65; }
 }
 .main .title .toggle + button[data-settings] { margin-inline-start: 0; }
 /* Where the buttons need a line of their own, the arrow stays at the end of the first one, beside the name. */
@@ -341,17 +418,21 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .nameRow { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; column-gap: 14px; }
 .nameRow .naming input { max-width: calc(100% + 8px); }
 @media (min-width: 521px) {
-  .title:not(.line) > .name { flex: 1 1 160px; }
+  .title:not(.line) > .name, .title:not(.line) .wide > .nameRow { flex: 1 1 160px; }
 }
 .caption { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 28px; }
 .nameRow .caption { align-items: center; }
+/* What the name of a folded card leaves is for its eggs. */
+.called { display: grid; grid-template-columns: fit-content(100%) minmax(0, 1fr); align-items: center; }
+.called h2 { min-width: 0; }
+.called > [role="alert"] { grid-column: 1 / -1; order: 1; }
 .caption h2 { min-width: 0; max-width: 100%; }
 .caption .pill { font-size: 0.8rem; }
 .main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 8px); margin: -3px 0; margin-inline-start: -8px; padding: 3px 0; padding-inline-start: 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
 .rename span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .main .title .rename:hover:enabled { background: color-mix(in srgb, currentColor 11%, transparent); }
 .naming input { box-sizing: border-box; width: min(300px, 60vw); height: calc(1.35em + 6px); margin: -3px 0 -3px -8px; padding: 0 6px; border: 2px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--ink); font: inherit; }
-.title h2 { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.title h2:not(:where(dialog *)) { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 11px; border-radius: 99px; font-size: 0.88rem; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
 .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -381,6 +462,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .set { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 9px; background: var(--solid); overflow: hidden; }
 .corner a, .main .corner button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; font-size: 0.79rem; font-weight: 600; white-space: nowrap; }
 .set a, .main .set button { border-radius: 0; background: none; color: var(--accent-strong); text-decoration: none; transition: background-color 0.15s; }
+.set:empty { display: none; }
 .set > * + * { border-inline-start: 1px solid var(--line); }
 .main .set > button + button, .main .set > a + button { border-inline-start: 1px solid var(--line); }
 .set a:hover, .main .set button:hover:enabled { background: var(--tint); }
@@ -395,13 +477,28 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .result { justify-content: flex-start; min-height: 2.5rem; color: var(--soft); font-size: 0.85rem; overflow-wrap: anywhere; }
 .result p { flex: 0 1 auto; min-width: 0; }
 .result time { flex: none; padding-inline-start: 10px; border-inline-start: 1px solid var(--line); white-space: nowrap; }
-.result p > .soft { font-size: inherit; }
+.result p .soft { font-size: inherit; }
+.result .view { flex: none; white-space: nowrap; }
+.result:not([data-split]) { flex-wrap: nowrap; }
+.result:not([data-split]) > p { flex-shrink: 99999; min-width: 2.4em; }
+.result:not([data-split]) > time { flex: 0 1 auto; min-width: 0; }
+.result:not([data-split]) > .views { flex: none; flex-wrap: nowrap; }
+.result:not([data-split]) > p > span { display: block; }
+.result:not([data-split]) > p > span, .result:not([data-split]) > time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result [aria-expanded] { cursor: pointer; }
+.result [aria-expanded]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 5px; }
 .result .advice { padding: 3px 10px; border-radius: 7px; background: color-mix(in srgb, #f4b94a 24%, var(--solid)); color: var(--ink); font-weight: 600; }
 .result p { font-variant-numeric: tabular-nums; }
 .result .failed { color: var(--failed); font-weight: 600; }
-.info { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
+.info { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
 .info dt { color: var(--soft); font-size: 0.85rem; }
 .info dd { font-size: 0.94rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .info { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.info .every { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.info .every i { display: inline-block; margin-inline: 0; }
+.info .every i:not(:last-child) { margin-inline-end: 5px; }
+html:not(:lang(ko)) .info .every:has(i:nth-child(5)) { font-size: 0.82rem; }
+html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child(n + 5)) { margin-inline-end: 4px; }
 /* The address of every folder, a line for each. */
 /* The first column is as wide as its longest word. */
 .where { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); }
@@ -413,8 +510,22 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 /* One line each: what does not fit is cut off, the button copies all of it. */
 .address { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .address > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Copied by a click. The ground below it is there only for a mouse that is on it, and moves nothing. */
+.address > .copies { margin-inline: -6px; padding-inline: 6px; border-radius: 7px; cursor: copy; }
+@media (hover: hover) { .address > .copies:hover { background: var(--tint); color: var(--accent-strong); text-decoration: underline dotted; text-underline-offset: 4px; } }
+.address > .copies:active { background: color-mix(in srgb, var(--accent) 22%, var(--tint)); }
+.address > .copies:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .address > :is(b, small) { flex: none; line-height: 1.6; }
 .where dt b { display: table; margin: 1px 0; padding: 1px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.76rem; line-height: 1.6; white-space: nowrap; }
+.where dt > :is(span, button, input) { vertical-align: top; }
+.where dt small { display: block; color: var(--soft); font-size: 0.76rem; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+.where dt small.kind { display: flex; align-items: center; gap: 5px; }
+.kind svg { flex: none; }
+.kind .explore { display: inline-flex; align-items: center; gap: 5px; margin: -2px -6px; padding: 2px 6px; border-radius: 7px; color: inherit; text-decoration: none; }
+.kind .explore:is(:hover, :focus-visible) { background: var(--tint); color: var(--accent-strong); }
+.kind .explore:hover span { text-decoration: underline; text-underline-offset: 2px; }
+.whose { max-width: 150px; }
+.beside { margin-inline-start: 8px; }
 .where dd b { margin-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.78rem; white-space: nowrap; }
 .where dd small { margin-inline-start: 9px; color: var(--soft); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
 .where dd small.failed { color: var(--failed); font-weight: 700; }
@@ -474,6 +585,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .form ::placeholder { color: var(--soft); opacity: 1; }
 .form .alert, .form .actions { margin: 0; }
 .form form > .actions, .form form .connect { justify-content: flex-end; }
+.main .actions button.primary[data-saved], .main .actions button.primary[data-saved]:hover:enabled { background: var(--tint); color: var(--accent-strong); cursor: default; }
 .caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .example { color: var(--soft); font-size: 0.6875rem; font-weight: 400; overflow-wrap: anywhere; }
 .form .toggle { display: flex; margin: 0 0 0 auto; font-size: 0.85rem; font-weight: 500; }
@@ -532,6 +644,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .often button:hover { border-color: var(--accent); color: var(--accent-strong); }
 .field > .head { justify-content: flex-end; }
 .field > .head > label { flex: 1 1 auto; }
+/* Right beside the name of a folder that is not there yet. */
+.field > .head > label:has(+ .coming) { flex: 0 1 auto; }
+.coming { margin-inline-end: auto; padding: 2px 10px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.76rem; font-weight: 650; line-height: 1.5; white-space: nowrap; animation: arrive 0.2s ease-out; }
 .field > .head > p { order: 1; }
 .field > .head > :is(a, button) { order: 2; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -566,7 +681,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* The tabs of the settings of the dashboard. */
 .form .tabs { display: flex; gap: 6px; margin: 0 -17px; padding: 0 17px; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; }
-.settings :is(.fields, .pair) { row-gap: 23px; }
+:is(.settings, dialog [data-storage]) :is(.fields, .pair) { row-gap: 23px; }
 .page { display: contents; }
 .storeDivider { width: 100%; margin: 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--line) 65%, var(--soft)); }
 .dim { transition: opacity var(--slide); }
@@ -615,6 +730,12 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .steps li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 14px; top: 29px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--accent) 30%, var(--panel)); }
 .steps li b { color: var(--accent-strong); }
 .command { margin: -10px 0 14px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); font: 0.85rem/1.6 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+/* What comes before all other steps, for files that have a password. */
+.unlock { display: grid; gap: 7px; margin: 4px 0 16px; padding: 13px 16px 15px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--solid)); font-size: 0.9rem; }
+.unlock h3 { display: flex; align-items: center; gap: 7px; color: var(--accent-strong); font-size: 0.95rem; }
+.unlock ol { display: grid; gap: 3px; padding-inline-start: 1.4em; }
+.unlock a { color: var(--accent-strong); font-weight: 600; }
+.unlock .command { margin: 2px 0 0; }
 .explain { display: grid; gap: 6px; }
 .explain h3 { margin-top: 12px; color: var(--accent-strong); font-size: inherit; font-weight: 700; }
 .explain ol { display: grid; gap: 4px; padding-left: 1.6em; }
@@ -626,13 +747,23 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .settings > .form { padding: 0; border-radius: 0; background: none; }
 .settings .group, .settings .about { background: var(--solid); }
 .settings .group .about { background: var(--well); }
-.cap { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0 -16px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); }
+.cap { container: form-title / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; margin: 0 -16px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); }
 .cap svg { flex: none; width: 19px; height: 19px; }
-.cap h2 { min-width: 0; }
+.cap h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap > button { justify-self: end; }
-.main .cap button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; background: #ffd596; color: #4a2a00; font-size: 0.82rem; font-weight: 700; }
-.main .cap button:hover:enabled { background: #ffc26a; }
+.main .cap button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; font-size: 0.82rem; font-weight: 700; }
+.main .cap button[data-close] { background: #ffd596; color: #4a2a00; }
+.main .cap button[data-close]:hover:enabled { background: #ffc26a; }
 .main .cap button svg { width: 15px; height: 15px; }
+@container form-title (max-width: 480px) {
+  .cap [data-word] { display: none; }
+  .cap button[aria-pressed] { align-self: stretch; }
+}
+@media (max-width: 420px) {
+  .cap { gap: 5px; padding-inline: 8px; }
+  .settings > .form .cap h2 { font-size: .9rem; }
+}
+.lock .group[data-shut]:has([data-wrong]) > .heading h3 { color: var(--failed); }
 .settings .soft { font-size: 0.86rem; }
 .settings .example { font-size: 0.8rem; }
 .settings .head button, .settings .head a { font-size: 0.82rem; }
@@ -646,8 +777,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .top, .tools { flex-wrap: wrap; }
   .tools > * { flex: 1 0 100%; }
   .tools [data-tour="add"] { width: 100%; }
-  .main .bar { display: grid; grid-template-columns: 1fr 1fr; }
-  .main .bar .bin { justify-content: center; margin: 0 0 -1px -1px; border: solid var(--line); border-width: 0 0 1px 1px; }
+  .main .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html .main .bar .bin.bin { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .bin > svg { flex: none; }
   .main .bar .bin:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .header { padding: 13px 0 14px; }
   .named { flex: 1; }
@@ -661,10 +793,21 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .ways, .three { grid-template-columns: minmax(0, 1fr); }
   .where > div { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; }
   .where dd { grid-row: 2; grid-column: 1 / -1; }
+  /* A place or a store: its buttons never lie on its name. */
+  .where > div:has(> dt > small) { grid-template-columns: minmax(128px, 1fr) minmax(0, auto); }
+  .main .where > div:has(> dt > small) > .set > :is(a, button) { flex: 1 1 auto; justify-content: center; margin-inline-start: -1px; }
   .toggle { margin-left: 0; width: 100%; }
   .title { padding-inline-end: 20px; }
   .log li { grid-template-columns: auto 1fr auto; }
   .log li p { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+}
+
+/* On a phone these buttons have a line of their own, between the name and the address. */
+@media (max-width: 520px) {
+  .where > div:has(> dt > small) { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .where > div:has(> dt > small) > dd { grid-row: 3; }
+  .where > div:has(> dt > small) > .set { grid-row: 2; }
+  .main .where > div:has(> dt > small) > .set > :is(a, button) { min-height: 36px; padding-inline: 8px; }
 }
 
 /* A folded card in two lines, where one has no room for the names in it. */
@@ -684,10 +827,6 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
   .title:has(.setup) { column-gap: 5px; }
   .title:has(.setup) .nameRow { column-gap: 8px; }
   .main .title .setup { font-size: 0.75rem; }
-}
-@media (max-width: 460px) {
-  .main dl.brief { flex-wrap: wrap; }
-  .main dl.brief > div { width: auto; }
 }
 
 /* Hidden like a password, but not a password field: the browser would offer to make up or save one. */
@@ -709,8 +848,7 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .form form [data-storage] .connect > .example { flex: 1 1 100%; text-align: end; }
 .guide a:hover { background: color-mix(in srgb, var(--wash) 24%, var(--panel)); }
 .sweep { align-items: center; justify-content: flex-end; margin: 0; font-size: 0.88rem; }
-.sweep [role="alert"] { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
-.mistakes { display: grid; gap: 6px; padding-inline-start: 1.3em; color: var(--failed); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.sweep [role="alert"] { flex: 1 1 0; min-width: 0; }
 .needs { color: var(--soft); font-weight: 500; }
 .along { display: grid; gap: 8px; }
 .along > b { font-size: 0.9rem; }
@@ -725,6 +863,9 @@ html:not(:lang(ko)) .brief > div:last-child { width: 96px; }
 .main .group > .heading .sure .turn { background: var(--accent); color: var(--on-accent); }
 /* The parts of the settings are numbered in the order they are in. */
 .lock { counter-reset: part; }
-.lock > .group, .lock > .page > .group { counter-increment: part; }
-.lock > .group > h3::before, .lock > .group > .heading > h3::before, .lock > .page > .group > h3::before, .lock > .page > .group > .heading > h3::before { content: counter(part); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-inline-end: 9px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.82rem; font-weight: 700; line-height: 1; vertical-align: 2px; }
+.lock > .group, .lock > .page > .group, .stepped > .group, .step > div > .group { counter-increment: part; }
+.lock > .group > h3::before, .lock > .group > .heading > h3::before, .lock > .page > .group > h3::before, .lock > .page > .group > .heading > h3::before, .stepped > .group > .heading > h3::before, .step > div > .group > .heading > h3::before { content: counter(part); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-inline-end: 9px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.82rem; font-weight: 700; line-height: 1; vertical-align: 2px; }
+/* A step that not every backup has: the room before the next one goes along with it. */
+.step > div > .group { margin-bottom: 18px; }
 .heading > h3 small { margin-inline-start: 4px; color: var(--ink); font-size: 0.84rem; font-weight: 500; }
+@media (max-width: 520px) { .pushed { gap: 6px; max-width: 100%; } .main .pushed button { padding-inline: 9px; font-size: 0.84rem; white-space: nowrap; } .pushed .past svg { display: none; } }

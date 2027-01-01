@@ -3,17 +3,19 @@
 .part.part > header { justify-content: flex-start; min-height: 48px; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
 .part.part[data-shut] > header { border-bottom-color: transparent; border-radius: 10px; }
 .part > header > h4 { display: flex; flex: none; align-items: center; gap: 4px 8px; width: 142px; min-width: 0; } /* the same in every line, so that what comes after it begins at one spot */
-[data-storage] .part > header > h4 > input { min-height: 0; }
+:is([data-storage], [data-copies]) .part > header > h4 > input { min-height: 0; }
 .part[data-named] > header > h4 { width: 168px; }
-.none { visibility: hidden; display: inline-flex; flex: none; align-items: center; gap: 5px; margin-inline-start: 4px; padding: 5px 12px; font-size: 0.82rem; font-weight: 600; } /* as wide as the button to delete, on the one that cannot be deleted */
+/* As long as one of them says NEW, which stands beside its name. */
+.big:has([data-new]) .part > header > h4 { width: 168px; }
+.part > header > .change { flex: none; white-space: nowrap; }
+.part > header label.power { display: flex; flex: none; width: auto; align-items: center; gap: 5px; margin: 0; min-height: 34px; white-space: nowrap; }
+.part > header label.power input { min-height: 0; height: 24px; }
 .part > header > h4 > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A store or a place in a list stands out as one thing, folded and open; what is in it lies flat. */
 .part.part { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--rise); }
 /* The numbered parts of the settings stand out in the same way. */
 .big.big.big { gap: 0; padding-block: 0; box-shadow: var(--rise); }
 .big.big > :first-child { flex-wrap: nowrap; justify-content: flex-start; min-height: 48px; margin-top: 0; cursor: pointer; user-select: none; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
-.big.big[data-storage] > :first-child { flex-wrap: wrap; }
-.big.big[data-storage] > :first-child > button:not([aria-expanded]) { max-width: 100%; white-space: normal; }
 .big.big > :first-child:hover { background: color-mix(in srgb, var(--accent) 19%, var(--solid)); }
 .big.big[data-shut] > :first-child { border-bottom-color: transparent; border-radius: 11px; }
 .big > :first-child > h3 { flex: none; max-width: 100%; }
@@ -40,10 +42,18 @@
 .brief > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brief > b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .brief em { flex: none; padding: 1px 10px; border-radius: 99px; background: light-dark(#a34a00, #f0ad5e); color: var(--solid); font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+@media (max-width: 480px) {
+  [data-storage] .part > header { padding-inline: 5px; }
+  [data-storage] .part > header > h4 { flex: 1 1 calc(100% - 110px); padding-inline-start: 9px; }
+  [data-storage] .part > header > .change { order: 2; margin-inline-end: auto; padding-inline: 8px; }
+  [data-storage] .part > header label.power { order: 3; }
+  [data-storage] .part > header > .change > svg { display: none; }
+  [data-storage] .part > header label.power + button { padding-inline: 4px; }
+}
 @media (max-width: 680px) {
   .part.part > header { flex-wrap: wrap; }
-  .part > header > h4, .part[data-named] > header > h4 { flex: 1; width: auto; }
-  .none { display: none; }
+  .part > header > h4, .part[data-named] > header > h4, .big:has([data-new]) .part > header > h4 { flex: 1; width: auto; }
+  .part > header label.power { font-size: 0.8rem; }
   .big.big > :first-child { flex-wrap: wrap; }
   .big > :first-child > h3 { flex: 1 1 calc(100% - 60px); max-width: calc(100% - 50px); }
   .big > :first-child > button[aria-expanded] { order: 1; }
@@ -53,6 +63,37 @@
   .big > :first-child > .brief { order: 9; flex: 1 0 100%; justify-content: flex-start; min-height: 22px; opacity: 1; }
   .part > header > .brief { order: 9; flex: 1 0 100%; max-height: 100px; overflow: hidden; transition: opacity var(--slide), max-height var(--slide), margin-top var(--slide); }
   .part:not([data-shut]) > header > .brief { max-height: 0; margin-top: -6px; }
+}
+
+.big.big:is([data-storage], [data-copies]) > :first-child { container: stores-head / inline-size; flex-wrap: nowrap; }
+.big:is([data-storage], [data-copies]) > :first-child > h3 { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.big:is([data-storage], [data-copies]) > :first-child > button { flex: none; order: 0; white-space: nowrap; }
+.big:is([data-storage], [data-copies]) .part[data-shut]:has([data-wrong]) > header h4 { color: var(--caution-sign); }
+.big:is([data-storage], [data-copies]) > :first-child > button [data-short] { display: none; }
+@container stores-head (max-width: 730px) {
+  .big > :first-child > button:not([data-arrow]) { height: 32px; }
+  .big > :first-child > button [data-word] { display: none; }
+  .big[data-copies] > :first-child > button [data-short] { display: inline; }
+  .big[data-copies] > :first-child > button span[data-add] { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@container stores-head (max-width: 620px) {
+  .big > :first-child > .brief { display: none; }
+  .big:is([data-storage], [data-copies]) > :first-child > button [data-short] { display: inline; }
+  .big > :first-child > h3 { margin-inline-end: auto; }
+  .big > :first-child > button:not([aria-pressed]) span[data-add] { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 680px) {
+  .big.big:is([data-storage], [data-copies]) > :first-child { gap: 4px; padding-inline: 5px; }
+  .big.big:is([data-storage], [data-copies]) > :first-child > button:not([data-arrow]) { padding-inline: 7px; }
+}
+@container stores-head (max-width: 320px) {
+  .big.big:is([data-storage], [data-copies]) > :first-child > button:not([data-arrow]) { gap: 2px; padding-inline: 4px; font-size: .75rem; }
+  .big.big:is([data-storage], [data-copies]) > :first-child > h3 { font-size: .82rem; }
+}
+
+@container stores-head (max-width: 270px) {
+  .big.big:is([data-storage], [data-copies]) > :first-child > h3::before { width: 18px; height: 18px; margin-inline-end: 3px; font-size: .72rem; }
+  .big.big:is([data-storage], [data-copies]) > :first-child > button[data-arrow] { width: 26px; }
 }
 
 /* One of two, in the title line of a place: like tabs, and unlike the button beside them. */

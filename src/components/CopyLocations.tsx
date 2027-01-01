@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useState } from "react";
 import { sameCopy, type StoredCopy } from "@/lib/copy-identity";
+import type { Page } from "@/lib/pages";
 import { fileOf } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
@@ -7,8 +8,8 @@ import { Depots, isCopy, StorePcs } from "./depots";
 import styles from "./Eggs.module.css";
 import { Sign } from "./Icon";
 import { at, pcNameOf } from "./me";
-import { OURS } from "./pretend-state";
-import { virtualCopies } from "./pretend-stores";
+import { everyPage, paged, query } from "./paged";
+import { OURS } from "@/lib/virtual-id";
 import Tip from "./Tip";
 
 type Mark = StoredCopy & { offline: boolean };
@@ -38,10 +39,11 @@ export function CopyLocations({ job, revision, children }: { job: JobView; revis
           return next;
         });
         try {
-          const copies = virtual ? virtualCopies(job, pc.id) :
-            (await ask<{ copies: StoredCopy[] }>(at(pc.id, `/api/disks/copies/${card}`))).copies;
+          const copies = await everyPage((after) => paged<Page<StoredCopy>>(pc.id, `/api/disks/copies/${card}/page${query({ after })}`, async () => {
+              const items = (await ask<{ copies: StoredCopy[] }>(at(pc.id, `/api/disks/copies/${card}`))).copies ?? [];
+              return { items, total: items.length };
+            }), (one) => JSON.stringify([one.name, one.title, one.made, one.bytes]));
           if (signal.aborted) return;
-          if (!Array.isArray(copies)) { clear(); continue; }
           if (copies.length) {
             last.set(id, copies);
             setKnown((prev) => new Map(prev).set(id, copies));

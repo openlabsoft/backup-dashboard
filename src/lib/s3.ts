@@ -5,6 +5,7 @@ import { check, Cancelled, signal } from "./cancel";
 import { NoSpace } from "./exec";
 import { cloudName } from "./steps";
 import type { Room, S3 } from "./types";
+import { send } from "./upload-speed";
 
 // What comes from there on, also from a place that sends all of it anyway.
 export function onward(r: Response, from: number): Readable {
@@ -15,7 +16,9 @@ export function onward(r: Response, from: number): Readable {
 
 // What every place that keeps files in a bucket can do. The rest of the program knows only this.
 export type Found = { key: string; size: number; etag: string };
+export type Near = { name: string; folder: boolean; size: number | null; at?: string };
 export type Talk = {
+  near: (prefix: string, most?: number) => Promise<Near[]>; // what is in a folder, and only there; for the explorer. most: it stops once there are so many
   page: (prefix: string, marker: string, most: number) => Promise<{ found: Found[]; next: string }>;
   get: (key: string) => Promise<string>;
   open: (key: string, from?: number) => Promise<Response>; // a big one, read as it comes; from: where to begin
@@ -90,12 +93,11 @@ async function ask(s3: S3, { method = "GET", key = "", query = {}, headers = {},
   const signature = createHmac("sha256", pass).update(["AWS4-HMAC-SHA256", now, scope, sha256(request)].join("\n")).digest("hex");
   const rest = Object.fromEntries(Object.entries(signed).filter(([n]) => n !== "host")); // fetch writes that one itself
   const stop = signal();
-  const limit = AbortSignal.timeout(timeout);
   const cloud = cloudName({ s3 });
-  const r = await fetch(`${server.origin}${at}${asked && `?${asked}`}`, {
-    method, body: body as BodyInit | undefined, redirect: "manual", cache: "no-store", signal: stop ? AbortSignal.any([limit, stop]) : limit,
+  const r = await send(`${server.origin}${at}${asked && `?${asked}`}`, {
+    method, body, redirect: "manual", cache: "no-store",
     headers: { ...rest, authorization: `AWS4-HMAC-SHA256 Credential=${s3.accessKey}/${scope}, SignedHeaders=${names.join(";")}, Signature=${signature}` },
-  }).catch(() => {
+  }, timeout, stop).catch(() => {
     if (stop?.aborted) throw new Cancelled();
     throw new Later(`${cloud}에 연결할 수 없음. 인터넷 문제`);
   });
@@ -126,6 +128,18 @@ export const talkS3 = (s3: S3): Talk => ({
     const name = (text: string) => (coded ? decodeURIComponent(text.replace(/\+/g, " ")) : text);
     const found = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, one]) => ({ key: name(tag(one, "Key")!), size: Number(tag(one, "Size")), etag: bare(tag(one, "ETag")) }));
     return { found, next: /<IsTruncated>true<\/IsTruncated>/i.test(xml) ? found.at(-1)?.key ?? "" : "" };
+  },
+  async near(prefix, most = Infinity) {
+    const all: Near[] = [];
+    for (let marker = "", any = false; ;) {
+      const xml = await xmlOf(s3, await ask(s3, { query: { prefix, delimiter: "/", "max-keys": "1000", "encoding-type": "url", ...(marker && { marker }) } })), coded = /<EncodingType>url<\/EncodingType>/.test(xml);
+      const name = (text: string) => (coded ? decodeURIComponent(text.replace(/\+/g, " ")) : text);
+      const files = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, one]) => ({ key: name(tag(one, "Key")!), size: Number(tag(one, "Size")), at: tag(one, "LastModified") })), folders = [...xml.matchAll(/<CommonPrefixes>([\s\S]*?)<\/CommonPrefixes>/g)].map(([, one]) => name(tag(one, "Prefix")!));
+      any ||= !!files.length || !!folders.length;
+      all.push(...folders.map((key) => ({ name: key.slice(prefix.length, -1), folder: true, size: null })), ...files.filter((f) => f.key !== prefix).map((f) => ({ name: f.key.slice(prefix.length), folder: false, size: f.size, at: f.at })));
+      if (!/<IsTruncated>true<\/IsTruncated>/i.test(xml) || all.length >= most) { if (!any) throw new Denied(404, "NoFolder", "폴더가 없음"); return all; }
+      marker = name(tag(xml, "NextMarker") ?? "") || [...folders, ...files.map((f) => f.key)].sort().at(-1)!;
+    }
   },
   get: async (key) => (await ask(s3, { key })).text().catch(() => { throw new Later(`${cloudName({ s3 })}의 응답이 중간에 끊김`); }),
   open: (key, from) => ask(s3, { key, timeout: LONG, ...(from && { headers: { range: `bytes=${from}-` } }) }),

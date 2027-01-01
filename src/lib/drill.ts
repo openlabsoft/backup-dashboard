@@ -1,18 +1,18 @@
 import { drillSlot, nextDrill } from "./schedule";
 import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { Transform } from "node:stream";
 import { actor } from "./actor";
-import { always, check, count, newRun, type Run, signal, watch, within } from "./cancel";
-import { type Bit, locate } from "./download";
+import { always, check, count, newRun, type Run, watch, within } from "./cancel";
+import { type Bit, saveBits, locate } from "./download";
 import { ALREADY_TESTED, addDrill, markDrill, markedDrill, readDrills } from "./drill-log";
 import { FIXED } from "./fixed";
 import { limitsNow } from "./limits";
+import { plainOf } from "./lock";
 import { log } from "./log";
 import { tellDrill } from "./notify";
+import { counting } from "./odd";
 import { FIRST_PLACE, only, placesOf } from "./places";
 import { cloudName, fileOf } from "./steps";
 import { addAct, dataDir, read, readHistory, shared, update } from "./store";
@@ -133,11 +133,11 @@ async function newest(job: Job, pick: Pick) {
     const name = entry.ok && !entry.gone && fileOf(entry.message);
     if (!name && !(entry.ok && !entry.gone && entry.names)) continue;
     for (const place of places) {
-      const called = entry.names ? entry.names[place.id] : name;
+      const called = entry.names ? entry.names[place.id] : job.placeId ? undefined : name;
       if (!called || (pick.source && (place.id !== pick.source.place || called !== pick.source.name))) continue;
       check();
       const found = await locate(only(job, place), called);
-      if (!found && !now!.asked) continue;
+      if (!found && (!now!.asked || (!pick.source && places.some((p) => p.placeOff)))) continue;
       Object.assign(now!.record, { place: place.id, where: job.called?.[place.id] || (place.drive ? cloudName(place.drive) : place.dest), file: called });
       if (!found) throw new Error("백업 파일이 저장 위치에 없음");
       // A skip is not a new verdict. A later failure or interruption needs another try.
@@ -153,7 +153,7 @@ async function newest(job: Job, pick: Pick) {
 async function unpack(job: Job, pick: Pick) {
   const { record } = now!;
   enter("find");
-  const found = await newest(job, pick);
+  const found = await plainOf(await newest(job, pick), job.id);
   const own = ownOf(job), into = path.join(own, "files");
   const whole = found.files.reduce((n, { bit }) => n + (bit?.size ?? 0), 0);
   Object.assign(record, { packed: whole, parts: found.files.filter(({ bit }) => bit).length, ...(found.folder && { folder: true }) });
@@ -161,7 +161,7 @@ async function unpack(job: Job, pick: Pick) {
   const save = async (bits: Bit[], to: string, part: number) => {
     const size = bits.reduce((n, b) => n + b.size, 0);
     const seen = new Transform({ transform(chunk: Buffer, _, go) { done += chunk.length; count(done, whole, "bytes", { share: (done / (whole || 1)) * part }); go(null, chunk); } });
-    await pipeline(Readable.from((async function* () { for (const bit of bits) { check(); yield* await bit.open(); } })(), { objectMode: false }), seen, createWriteStream(to), { signal: signal() });
+    await saveBits(bits, seen, to);
     if ((await fs.stat(to)).size !== size) throw new Error(`크기가 다른 파일: ${path.basename(to)}`);
   };
   if (found.folder) {
@@ -304,6 +304,9 @@ export function scheduleDrills(jobs: Job[], state: Record<string, RunState>, at 
   }
 }
 
+// When the next one is due. One that runs or waits for its turn is asked again once its state is saved.
+export const drillsAt = (jobs: Job[], state: Record<string, RunState>) => Math.min(...jobs.map((job) => (job.drill?.time ? nextDrill(job, state[job.id]) ?? Infinity : Infinity)));
+
 // As soon as no backup runs, one after the other.
 function drillLater(id: string, only = false) { // only: not when it was called off while it waited
   lined.add(id);
@@ -319,13 +322,13 @@ async function kept(job: Job, pick: Pick) {
   if (job.draft) throw new Error("설정 필요");
   if (job.method === "sync") throw new Error("동기화 백업에는 복원 테스트 없음");
   const places = placesOf(job), many = new Map(places.map((p) => [p.id, 0]));
-  const files: DrillReady["files"] = [];
+  const files: DrillReady["files"] = [], { keep } = counting(await read(), job);
   const seen = new Set<string>();
   for (const e of await readHistory(job.id)) {
     const name = e.ok && !e.gone && (fileOf(e.message) ?? Object.values(e.names ?? {})[0]);
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const at = places.filter((p) => (e.names ? e.names[p.id] : true) && many.get(p.id)! < job.keep).map((p) => p.id);
+    const at = places.filter((p) => (e.names ? e.names[p.id] : !job.placeId) && many.get(p.id)! < keep).map((p) => p.id);
     for (const id of at) many.set(id, many.get(id)! + 1);
     if (pick.source) {
       const { place, name: stored } = pick.source;
@@ -344,7 +347,8 @@ export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
   const dir = homeOf(job), { files } = await kept(job, pick);
   const file = files.find((f) => f.at === pick.at) ?? files[0];
   if (!file) return { files, dir, problem: "테스트할 백업 파일 없음" };
-  const place = (await inTurn(job)).find((p) => file.places.includes(p.id));
+  const choices = (await inTurn(job)).filter((p) => file.places.includes(p.id));
+  const [place] = choices;
   const ready: DrillReady = { files, file: file.at, place: place?.id, dir, ...(pick.source && { scoped: true }) };
   try { drillOf({ drillDir: dir }, job); } catch (e) { return { ...ready, problem: (e as Error).message }; }
   if (!place) return { ...ready, problem: "백업 파일이 저장 위치에 없음" };
@@ -354,7 +358,13 @@ export async function drillReady(id: string, pick: Pick): Promise<DrillReady> {
   if (disk) ready.free = disk.bavail * disk.bsize;
   try {
     const entry = (await readHistory(id)).find((e) => e.at === file.at);
-    const found = await locate(only(job, place), entry?.names?.[place.id] ?? file.name);
+    let found = await locate(only(job, place), entry?.names?.[place.id] ?? file.name);
+    if (!found && !pick.source && choices.some((p) => p.placeOff)) {
+      for (const other of choices.slice(1)) {
+        found = await locate(only(job, other), entry?.names?.[other.id] ?? file.name);
+        if (found) { ready.place = other.id; break; }
+      }
+    }
     if (!found) return { ...ready, problem: "백업 파일이 저장 위치에 없음" };
     const bits = found.files.flatMap(({ bit }) => bit ?? []), packed = bits.reduce((n, b) => n + b.size, 0);
     const spare = (n: number) => Math.ceil(n * (1 + FIXED.spare));

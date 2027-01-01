@@ -10,6 +10,6 @@ export class ActivityController {
   async list(@Query("after") after?: string) {
     const all = await readActs();
     const from = all.findIndex((a) => a.id === after) + 1;
-    return { acts: all.slice(from, from + PAGE), more: all.length > from + PAGE };
+    return { acts: all.slice(from, from + PAGE), more: all.length > from + PAGE, remaining: Math.max(0, all.length - from - PAGE) };
   }
 }

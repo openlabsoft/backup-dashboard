@@ -1,5 +1,7 @@
+import { type Lines, linesOf } from "./latest-lines";
 import { alike, bitOf, type News, type Shipment, type Part, type Whole } from "./news";
-import { bossesView, farView, hereView, stateOf, stirred, type Boss, type Known } from "./pcs";
+import { bossesView, farView, hereView, stateOf, stirred, type Known } from "./pcs";
+import { type Boss } from "./pc-link";
 import type { Act, DepotView, JobView, NotifyView, PcsView, PcView, TrashView, UpdateView } from "./types";
 
 // What all open pages show, kept from one look to the next, so that only the PCs that said something are looked at. Out of that comes what has changed: see news.ts.
@@ -9,6 +11,7 @@ type Own = { jobs: JobView[]; trash: TrashView[]; depots: DepotView[] };
 type Now = { ships?: Shipment[]; own: Own; pcs?: Known; bosses?: Boss[]; acts: Act[]; notify: NotifyView; waiting: number; update: UpdateView };
 
 let ships: Shipment[] | undefined;
+let lines: Lines = { done: [], drills: [] };
 let at = 0;
 let order: string[] = [];
 let pieces = new Map<string, Piece>();
@@ -89,6 +92,10 @@ export function look({ own, pcs, bosses: all, ...rest }: Now, must = false): { p
   if (waiting !== rest.waiting) changed = true;
   pieces = next;
   order = nextOrder;
+  if (part.jobs || part.pcs) {
+    const nowLines = linesOf([...pieces.values()].flatMap((p) => p.jobs));
+    if (!alike(lines, nowLines)) part.lines = lines = nowLines;
+  }
   bosses = nowBosses;
   ({ acts, notify, waiting, update, ships } = rest);
   if (Object.keys(part).length > 1) changed = true;
@@ -105,6 +112,7 @@ export function everything(): Whole & News {
     pcs: { list: all.map((p) => p.view), bosses },
     acts,
     ships,
+    lines,
     jobs: all.flatMap((p) => p.jobs),
     trash: all.flatMap((p) => p.trash),
     depots: Object.fromEntries([...pieces].flatMap(([id, { depots }]) => (depots ? [[id, depots]] : []))),

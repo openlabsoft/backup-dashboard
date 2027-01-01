@@ -3,9 +3,11 @@ import { language, tr } from "@/i18n";
 import type { PcView } from "@/lib/types";
 import { Sign } from "./Icon";
 import look from "./Pcs.module.css";
+import PageNumbers from "./PageNumbers";
 import Rows from "./Rows";
 import styles from "./Connections.module.css";
 
+const PER_PAGE = 10;
 const keyOf = (pc: PcView) => pc.id;
 const clock = new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const date = new Intl.DateTimeFormat(language, { month: "short", day: "numeric" });
@@ -29,10 +31,14 @@ export default memo(function Connections({ list, cut }: { list: PcView[]; cut?: 
     return () => clearTimeout(timer);
   }, [now]);
   const ordered = useMemo(() => [...list.filter((p) => !p.online), ...list.filter((p) => p.online)], [list]);
+  const [page, setPage] = useState(1);
+  const pages = cut ? Math.max(1, Math.ceil(ordered.length / PER_PAGE)) : 1;
+  if (page > pages) setPage(pages);
+  const shown = pages > 1 ? ordered.slice((page - 1) * PER_PAGE, page * PER_PAGE) : ordered;
   return (
-    <section className={cut ? styles.connections + " " + look.linked : styles.connections} data-manage={!!cut || undefined}>
+    <section className={cut ? styles.connections + " " + look.linked : styles.connections} data-manage={!!cut || undefined} data-paged={pages > 1 || undefined}>
       {cut ? <h4><Sign of="link" />연결된 일꾼</h4> : <h2>PC 연결</h2>}
-      <Rows items={ordered} keyOf={keyOf}>{({ id, name, online, disconnectedAt }) => (
+      <Rows items={shown} keyOf={keyOf}>{({ id, name, online, disconnectedAt }) => (
         <li key={id}>
           <b><span data-keep>{name}</span>{!id && <span>(이 PC)</span>}</b>
           <span className={styles.state} data-online={online}>{online ? "연결됨" : "연결 끊김"}</span>
@@ -40,6 +46,7 @@ export default memo(function Connections({ list, cut }: { list: PcView[]; cut?: 
           {id && cut?.(id)}
         </li>
       )}</Rows>
+      {pages > 1 && <PageNumbers page={page} pages={pages} onPage={setPage} />}
     </section>
   );
 });

@@ -1,0 +1,5 @@
+.rate { position: absolute; top: var(--rate-top); inset-inline-end: var(--pad); width: var(--rate); height: var(--rate); transform: rotate(-90deg); pointer-events: none; }
+.rate circle { fill: none; stroke: var(--line); stroke-width: 6; }
+/* As the bars of the backup cards below. */
+.rate .ok { stroke: var(--ok); }
+.rate .bad { stroke: color-mix(in srgb, var(--failed) 60%, var(--solid)); }

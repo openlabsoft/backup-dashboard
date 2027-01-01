@@ -1,4 +1,4 @@
-import { asJob } from "./depot-place";
+import { allStores, asJob } from "./depot-place";
 import { connection, type Folder, nameFolder } from "./google";
 import { drivesOf, folderIn, spread } from "./places";
 import { read, update } from "./store";
@@ -7,7 +7,7 @@ import type { Drive, Job, Way } from "./types";
 // Where a folder in Google Drive really is, by the names of the folders around it: its address says nothing to a person. The names are read when something is saved, tested or backed up,
 // and kept here for the page, so that looking at it asks nobody. They are only to be looked at: no backup needs them, and none fails or waits because of them.
 type Data = Awaited<ReturnType<typeof read>>;
-const placesIn = ({ jobs, depots = [], trash = [] }: Data) => [...jobs, ...trash.map((t) => t.job), ...depots.map(asJob)];
+const placesIn = (d: Data) => [...d.jobs, ...(d.trash ?? []).map((t) => t.job), ...allStores(d).map(asJob)];
 const googles = (job: Job) => spread(job).filter(({ drive }) => drive && !drive.s3 && connection(drive) === "ok" && folderIn(drive.folder));
 
 const keep = (found: Record<string, Way>) => update((d) => {

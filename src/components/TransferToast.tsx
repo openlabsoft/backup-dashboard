@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { tr } from "@/i18n";
-import type { Copying } from "@/lib/types";
+import { language, tr } from "@/i18n";
 import { ask } from "./ask";
+import { stopCleanup } from "./cleanups";
 import { explain } from "./explain";
 import { at, may, pcNameOf } from "./me";
-import { stopBringing } from "./pretend-stores";
 import { dismiss, showToast, type Transfer, useTransfers } from "./transfers";
 import styles from "./TransferToast.module.css";
 
@@ -71,8 +70,9 @@ function useLayer() {
   return layer;
 }
 
-function outcome({ ended }: Copying) {
+function outcome({ ended, kind }: Transfer["copying"]) {
   if (!ended) return "";
+  if (kind === "delete" || kind === "download") return ended.text;
   if (!ended.good) return ended.text === "취소됨" || ended.text.includes("개 실패") ? tr(ended.text) : `${tr("실패")}  ${tr(ended.text)}`;
   const copied = /^백업 파일 (\d+)개 복사 완료(?:\. (\d+)개는 이미 있음)?$/.exec(ended.text);
   if (!copied) return tr(ended.text);
@@ -83,30 +83,32 @@ function Line({ item }: { item: Transfer }) {
   const { copying, source, id, pc } = item;
   const { ended, kind, waiting, away, nth, of } = copying;
   const [showTrack] = useState(() => !ended || !popupOpen());
-  const failed = ended && !ended.good && ended.text !== "취소됨";
+  const deletes = kind === "delete", fetches = kind === "download", cancelled = ended && !ended.good && (deletes || fetches ? !item.failed : ended.text === "취소됨");
+  const failed = ended && !ended.good && !cancelled;
   const percent = ended?.good ? 100 : Math.max(0, Math.min(100, Math.floor(copying.share * 100)));
   const [busy, setBusy] = useState(false);
   const stop = async (button: HTMLButtonElement) => {
-    if (!may("edit")) return explain(button, "권한 없음");
+    if (!fetches && !may(deletes ? "delete" : "edit")) return explain(button, "권한 없음");
     if (busy) return;
     setBusy(true);
     try {
-      if (source === "virtual") stopBringing(id);
-      else if (source === "ship") await ask("/api/ship/stop", "POST", { id });
+      if (item.stop) await item.stop();
+      else if (deletes) await stopCleanup(pc, id);
+      else if (source === "ship" || source === "virtual") await ask("/api/ship/stop", "POST", { id });
       else await ask(at(pc, `/api/jobs/${id}/copies/stop`), "POST");
     } catch (error) {
       if (button.isConnected) explain(button, (error as Error).message);
     } finally { setBusy(false); }
   };
-  const name = [source !== "virtual" && pc && pcNameOf(pc), item.name].filter(Boolean).join("  ");
-  const state = kind === "move" ? "이동 중" : "복사 중";
+  const name = [!deletes && source !== "virtual" && pc && pcNameOf(pc), source === "many" ? tr(item.name) : item.name].filter(Boolean).join("  ");
+  const state = deletes ? "삭제 중" : fetches ? "내려받는 중" : kind === "move" ? "이동 중" : "복사 중", count = (many: number) => (deletes ? many.toLocaleString(language) : many);
   return (
     <div className={styles.line} data-failed={failed || undefined}>
       <div className={styles.info}>
         {!ended && <strong>{state}</strong>}
         <b title={name} data-keep>{name}</b>
         <span title={copying.to} data-keep>{copying.to}</span>
-        {ended ? <strong role="status">{outcome(copying)}</strong> : <small>{(waiting || away) && <span>{away ? "다시 연결 대기 중" : "차례 기다림"}</span>}{nth}/{of}{"\u2003"}{percent}%</small>}
+        {ended ? <strong role="status">{outcome(copying)}</strong> : <small>{(waiting || away) && <span>{away ? "다시 연결 대기 중" : "차례 기다림"}</span>}{count(nth)}/{count(of)}{"\u2003"}{percent}%</small>}
       </div>
       {!ended ? <button type="button" aria-busy={busy} onClick={(e) => void stop(e.currentTarget)}>취소</button>
         : failed && <button type="button" onClick={() => dismiss(item)}>닫기</button>}
@@ -133,7 +135,7 @@ function Stack({ rows, leaving }: { rows: Transfer[]; leaving: boolean }) {
 export default function TransferToast() {
   const all = useTransfers();
   const popup = useSyncExternalStore(all.length ? watchPopups : idle, popupOpen);
-  const rows = useMemo(() => all.filter((item) => showToast(item) && (!popup || item.copying.ended)), [all, popup]);
+  const rows = useMemo(() => all.filter((item) => showToast(item) && (!popup || item.copying.ended || item.source === "many")), [all, popup]);
   const [previous, setPrevious] = useState(rows);
   useEffect(() => {
     if (rows.length || !previous.length) return;

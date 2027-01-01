@@ -4,46 +4,59 @@ import { type RefObject, useCallback, useEffect, useState } from "react";
 const KEY = "backup-folds", MOST = 1000, SHOW = "backup-unfold";
 const read = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; } };
 
+export { read as readFolds };
+
+export function rememberFolds(ids: string[], open: boolean) {
+  const all = read();
+  for (const id of ids) {
+    delete all[id]; // the latest ones come last, and the oldest go
+    all[id] = open;
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-MOST)))); } catch { /* until the page closes */ }
+}
+
 export function useFold(id: string, first: boolean, must = false): [boolean, (open: boolean, keep?: boolean) => void] {
   const [open, setOpen] = useState(() => must || (read()[id] ?? first));
   return [open, (next, keep = true) => {
     setOpen(next);
-    if (!keep) return;
-    const all = read();
-    delete all[id]; // the latest ones come last, and the oldest go
-    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...Object.entries(all), [id, next] as const].slice(-MOST)))); } catch { /* until the page closes */ }
+    if (keep) rememberFolds([id], next);
   }];
 }
 
 // A bulk choice also applies to future items. Only individual overrides need an ID.
 type Choice = { open: boolean; exceptions: Set<string> };
-function choice(key: string, files: boolean): Choice {
+type Scope = "cards" | "files" | "disks" | "stores";
+function choice(key: string, scope: Scope): Choice {
   try {
     const stored = JSON.parse(localStorage.getItem(key) ?? "null");
     if (typeof stored?.open === "boolean" && Array.isArray(stored.exceptions)) {
       return { open: stored.open, exceptions: new Set<string>(stored.exceptions) };
     }
-    if (!files) return { open: localStorage.getItem("backup-brief") !== "yes", exceptions: new Set() };
-    const old = Object.entries(read()).filter(([id, value]) => /^(files |store )/.test(id) && !value);
+    if (scope === "cards") return { open: localStorage.getItem("backup-brief") !== "yes", exceptions: new Set() };
+    const prefix = scope === "stores" ? /^stores pc / : scope === "disks" ? /^disks pc / : /^(files |store )/;
+    const old = Object.entries(read()).filter(([id, value]) => prefix.test(id) && !value);
     return { open: true, exceptions: new Set(old.map(([id]) => id)) };
   } catch { return { open: true, exceptions: new Set() }; }
 }
 
-export function useFolds(scope: "cards" | "files") {
+export function useFolds(scope: Scope) {
   const key = "backup-folds-" + scope;
-  const [state, setState] = useState(() => choice(key, scope === "files"));
+  const [state, setState] = useState(() => choice(key, scope));
   const isOpen = useCallback((id: string) => state.open !== state.exceptions.has(id), [state]);
   const save = useCallback((open: boolean, exceptions: Set<string>) => {
     setState({ open, exceptions });
     try { localStorage.setItem(key, JSON.stringify({ open, exceptions: [...exceptions] })); } catch { /* until the page closes */ }
   }, [key]);
-  const setOne = useCallback((id: string, open: boolean) => {
+  const setMany = useCallback((ids: string[], open: boolean) => {
     const next = new Set(state.exceptions);
-    if (open === state.open) next.delete(id);
-    else next.add(id);
+    for (const id of ids) {
+      if (open === state.open) next.delete(id);
+      else next.add(id);
+    }
     save(state.open, next);
   }, [save, state]);
-  return { defaultOpen: state.open, isOpen, setOne, setAll: (open: boolean, exceptions?: string[]) => save(open, new Set(exceptions)) };
+  const setOne = useCallback((id: string, open: boolean) => setMany([id], open), [setMany]);
+  return { defaultOpen: state.open, isOpen, exceptions: state.exceptions, setOne, setMany, setAll: (open: boolean, exceptions?: string[]) => save(open, new Set(exceptions)) };
 }
 
 // Something in folded boxes has to be seen: all that are around it open. It is not remembered, for nobody asked for it.

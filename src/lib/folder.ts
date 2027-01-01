@@ -38,6 +38,22 @@ export async function openFolder(value: unknown, use: PathUse) {
   return "폴더 창 열림";
 }
 
+// Makes the folder that was typed for something to be saved in, with all above it. Gives back why not, in words: that keeps nothing from being saved.
+export async function makeReady(dest: string): Promise<string | undefined> {
+  if (!path.isAbsolute(dest)) return;
+  try {
+    const found = await within(isFolder(dest));
+    if (found) return;
+    if (found === false) return `폴더가 아니라 파일: ${dest}`;
+    if (!(await within(isFolder(diskOf(dest))))) return `드라이브나 공유 폴더를 찾을 수 없음: ${dest}`;
+    await within(fs.mkdir(dest, { recursive: true }));
+  } catch (e) {
+    return `폴더를 만들 수 없음: ${dest} (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`;
+  }
+}
+
+export const EMPTY_FOLDER = "폴더가 비어 있음"; // worth knowing, and no fault
+export const TO_COME = "새로 만들 예정"; // not there yet
 // Only looks: nothing is written.
 export async function testPath(value: unknown, use: PathUse): Promise<string> {
   const p = folder(value, isFile(use) ? "파일 위치" : "폴더");
@@ -60,7 +76,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
       const items = await fs.readdir(p).catch((e: NodeJS.ErrnoException) => {
         throw new Error(`폴더를 읽을 수 없음. (${e.code})`);
       });
-      if (!items.length) throw new Error("폴더가 비어 있음");
+      if (!items.length) return EMPTY_FOLDER;
       return "정상";
     }
     if (use === "svn") {
@@ -91,7 +107,7 @@ export async function testPath(value: unknown, use: PathUse): Promise<string> {
     }
     if (found === null) {
       if (!(await isFolder(diskOf(p)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-      return "첫 백업 때 자동 생성";
+      return TO_COME;
     }
     return "정상";
   })());

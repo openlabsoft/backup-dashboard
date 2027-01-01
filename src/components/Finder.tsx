@@ -3,12 +3,14 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Found, JobType } from "@/lib/types";
 import form from "./Backups.module.css";
 import styles from "./Choose.module.css";
+import { freeName, TAKEN } from "@/lib/free-name";
+import { TOP, topOf } from "@/lib/top";
 import { fill } from "./Choose";
 import { Sign } from "./Icon";
 import Popup from "./Popup";
 import { ask } from "./ask";
 import { pcThere } from "./me";
-import Tree, { type Here } from "./Tree";
+import Tree, { atEnd, browsePage, type Here } from "./Tree";
 
 // What it looks for: the fields right below it.
 type Other = { input: HTMLInputElement; value: string; label: string };
@@ -86,6 +88,17 @@ export function Finder({ type, now, onFilled, children }: { type: JobType; now: 
   );
 }
 
+// The name for a new folder that is free there, among all that is in it: also files, and what is not on the page yet.
+async function freeIn(at: string, wanted: string) {
+  const names: string[] = [];
+  let page: Here | undefined;
+  do {
+    page = await browsePage(at, true, wanted, page);
+    names.splice(0, names.length, ...page.items.map((i) => i.name));
+  } while (page.next);
+  return freeName(wanted, names);
+}
+
 const VIEW = "backup-folder-view"; // the way the folders were shown last in this browser
 
 // The folders above a path, each with its own path: D:\Git\Web is D:, Git and Web.
@@ -119,8 +132,8 @@ function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boole
   );
 }
 
-// Goes through the folders of the PC with the dashboard, for a field that wants one of them. make: a new one can be made on the way.
-export function Browse({ title, start, files, make, onPick, onClose }: { title: string; start: string; files: boolean; make?: boolean; onPick: (path: string) => void; onClose: () => void }) {
+// Goes through the folders of the PC with the dashboard, for a field that wants one of them. make: a new one can be made on the way; store: it is for backups, so not the top of a drive.
+export function Browse({ title, start, files, make, store, onPick, onClose }: { title: string; start: string; files: boolean; make?: boolean; store?: boolean; onPick: (path: string) => void; onClose: () => void }) {
   const [here, setHere] = useState<Here | null>(null);
   const [said, setSaid] = useState("");
   const [word, setWord] = useState("");
@@ -129,16 +142,22 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
   const [tree, setTree] = useState(() => { try { return localStorage.getItem(VIEW) === "tree"; } catch { return false; } });
   const [round, setRound] = useState(0); // of the tree: read again once a folder was made
   const view = (as: boolean) => { setTree(as); try { localStorage.setItem(VIEW, as ? "tree" : "list"); } catch { /* only for now then */ } };
+  const turn = useRef(0), pending = useRef(false);
   const go = useCallback(async (at: string) => {
+    const token = ++turn.current;
+    pending.current = true;
     try {
-      setHere(await ask<Here>("/api/check/browse", "POST", { at, files }));
+      const page = await browsePage(at, files);
+      if (turn.current !== token) return true;
+      setHere(page);
       setSaid("");
       setWord("");
       setFresh(null);
     } catch (e) {
+      if (turn.current !== token) return true;
       setSaid((e as Error).message);
       return false;
-    }
+    } finally { if (turn.current === token) pending.current = false; }
     return true;
   }, [files]);
   const begun = useRef(false);
@@ -148,6 +167,12 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
     void go(start).then((ok) => { if (!ok) void go(""); }); // what is typed is not there (yet)
   }, [go, start]);
   const folder = useRef<HTMLInputElement>(null);
+  async function begin() {
+    const token = turn.current;
+    setSaid("");
+    const name = await freeIn(here!.at, "새 폴더").catch(() => "새 폴더");
+    if (turn.current === token) setFresh(name);
+  }
   async function create() {
     if (making) return;
     if (!fresh?.trim()) return missing(folder.current);
@@ -156,9 +181,26 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
       await go((await ask<{ at: string }>("/api/check/new-folder", "POST", { at: here!.at, name: fresh })).at); // and into it, so that it only has to be chosen
       setRound((n) => n + 1);
     } catch (e) {
-      setSaid((e as Error).message);
+      const field = folder.current, { message } = e as Error;
+      if (message === TAKEN && field) {
+        field.select();
+        field.focus();
+        explain(field, TAKEN, 60000); // until the name is changed
+      } else setSaid(message);
     }
     setMaking(false);
+  }
+  async function search(value: string, append = false) {
+    if (!append) setWord(value);
+    if (!here || (append && pending.current)) return;
+    const token = ++turn.current;
+    pending.current = true;
+    try {
+      const page = await browsePage(here.at, files, value, append ? here : undefined);
+      if (turn.current === token) { setHere(page); setSaid(""); }
+    } catch (e) {
+      if (turn.current === token) setSaid((e as Error).message);
+    } finally { if (turn.current === token) pending.current = false; }
   }
   const name = steps(here?.at ?? "").at(-1)?.name ?? pcThere();
   const shown = here?.items.filter((i) => i.name.normalize("NFC").toLowerCase().includes(word.trim().normalize("NFC").toLowerCase())) ?? [];
@@ -167,8 +209,14 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
       <div className={styles.bar}>
         <button type="button" aria-label="위로" title="위로" onClick={(e) => here?.up == null ? explain(e.currentTarget, here ? "없음" : said || "불러오는 중") : void go(here.up)}><Sign of="up" /></button>
         <Address at={here?.at ?? ""} onGo={go} />
-        <label className={styles.search}><input type="search" value={word} onChange={(e) => setWord(e.target.value)} placeholder={`${name} 검색`} aria-label={`${name} 검색`} /><Sign of="search" /></label>
+        <label className={styles.search}><input type="search" value={word} onChange={(e) => void search(e.target.value)} placeholder={`${name} 검색`} aria-label={`${name} 검색`} /><Sign of="search" /></label>
       </div>
+      <div className={styles.views} role="group" aria-label="보기">
+        <button type="button" aria-pressed={!tree} onClick={() => view(false)}>목록뷰</button>
+        <button type="button" aria-pressed={tree} onClick={() => view(true)}>트리뷰</button>
+      </div>
+      {/* As high whatever is in it, so that nothing below it moves. */}
+      <div className={styles.pane}>
       {said && <p className={form.failed} role="alert">{said}</p>}
       {fresh !== null && (
         <div className={styles.fresh}>
@@ -185,17 +233,14 @@ export function Browse({ title, start, files, make, onPick, onClose }: { title: 
           <button type="button" onClick={() => { setFresh(null); setSaid(""); }}>취소</button>
         </div>
       )}
-      <div className={form.tabs} role="group" aria-label="보기">
-        <button type="button" aria-pressed={!tree} onClick={() => view(false)}>목록뷰</button>
-        <button type="button" aria-pressed={tree} onClick={() => view(true)}>트리뷰</button>
-      </div>
       {/* What is searched for comes as a list. */}
       {tree && !word.trim() ? here && <Tree at={here.at} above={steps(here.at).map((s) => s.path)} files={files} round={round} onGo={(at) => void go(at)} onPick={onPick} onSaid={setSaid} /> : <div className={`${styles.list} ${styles.folders}`} data-keep>
-        {shown.map((i) => <button key={i.path} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
+        {shown.map((i) => <button key={i.path} ref={here?.next && i === shown.at(-1) ? (node) => atEnd(node, () => void search(word, true)) : undefined} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
         {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
       </div>}
+      </div>
       {!files && <p className={styles.picked} title={here?.at || undefined}><b>경로</b><span data-keep>{here?.at || "\u00a0"}</span></p>}
-      {!files && <div className={form.actions}>{make && <button type="button" {...block(!here?.at ? "만들 위치 선택 필요" : fresh !== null && "새 폴더 이름")} onClick={() => { setSaid(""); setFresh("새 폴더"); }}>+ 새 폴더 만들기</button>}<button type="button" className={`${form.primary} ${styles.last}`} {...block(!here?.at ? "만들 위치 선택 필요" : fresh !== null && "새 폴더 이름")} onClick={() => onPick(here!.at)}>폴더 선택</button></div>}
+      {!files && <div className={styles.foot}>{make && <button type="button" {...block(!here?.at ? "만들 위치 선택 필요" : fresh !== null && "새 폴더 이름")} onClick={() => void begin()}>+ 새 폴더 만들기</button>}<button type="button" className={form.primary} {...block(!here?.at ? "만들 위치 선택 필요" : fresh !== null ? "새 폴더 이름" : !!store && !!topOf(here.at) && TOP)} onClick={() => onPick(here!.at)}>폴더 선택</button></div>}
     </div></Popup>
   );
 }

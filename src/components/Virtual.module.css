@@ -11,7 +11,7 @@
 .bar :is(p, label) b { flex: 1; min-width: 0; font-weight: 500; }
 .bar output { min-width: 2.2em; font-weight: 700; text-align: end; }
 .bar p button { width: 42px; padding: 4px 0; border-radius: 99px; font-weight: 700; }
-.bar .ends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 10px; background: var(--tint); }
+.bar .ends { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 3px; padding: 3px; border-radius: 10px; background: var(--tint); }
 .bar .ends button { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 2px; border: 0; border-radius: 8px; background: none; color: var(--soft); }
 .bar .ends [aria-pressed="true"] { background: var(--solid); color: var(--accent-strong); font-weight: 700; }
 .bar .run { width: 100%; margin-top: 9px; background: var(--accent); color: var(--on-accent); }
@@ -23,13 +23,33 @@
 .bar .tabs [aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); font-weight: 700; }
 .pages { display: grid; margin-bottom: 9px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 .pages > div { display: flex; flex-direction: column; grid-area: 1 / 1; min-width: 0; }
-.pages > [data-off] { visibility: hidden; }
+.size[data-off], .pages > [data-off] { visibility: hidden; }
+/* Stays in sight at the top while the rest is scrolled. The room is always the same, however long the number is. */
+.pinned { position: sticky; z-index: 1; top: -5px; margin: 0 -14px; padding: 0 14px; background: var(--solid); box-shadow: 0 -12px 0 var(--solid); }
+.size { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 -14px 3px; padding: 8px 14px 7px; border-bottom: 1px solid var(--line); }
+.size > b { min-width: 0; font-size: 0.78rem; font-weight: 600; }
+.bar .size output { flex: none; min-width: 0; white-space: nowrap; font-weight: 500; color: var(--soft); }
+.size strong { font-size: 0.98rem; font-weight: 700; color: var(--accent-strong); }
 .choice { display: grid; gap: 4px; padding: 5px 0; }
+/* Five numbers of one to five digits: each has the room it needs, and what is left over is shared. */
+.pages .ends { grid-auto-columns: auto; }
+.bar .pages .ends [aria-pressed="true"] { font-weight: 600; -webkit-text-stroke: 0.45px; } /* bold without being wider, so that nothing moves */
+.bar .ends [data-pale] { opacity: 0.38; }
 .choice > b { font-size: 0.78rem; font-weight: 600; }
 .bar .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
 .bar .checks label { gap: 7px; min-height: 27px; border: 0; font-size: 0.8rem; cursor: pointer; }
+.choice .checks label { overflow-wrap: anywhere; hyphens: auto; }
 .bar .checks input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .bar .checks input::after { content: none; }
+.more { margin-top: 5px; border-top: 1px solid var(--line); }
+.bar .title { justify-content: space-between; width: 100%; padding: 5px 0 3px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-size: 0.78rem; }
+.bar .title b { font-weight: 600; }
+.lists { min-width: 0; margin: 0; padding: 0 0 7px; border: 0; }
+.lists legend { padding: 3px 0 1px; color: var(--soft); font-size: 0.74rem; font-weight: 600; }
+.bar .lists label { gap: 8px; min-height: 34px; font-size: 0.8rem; cursor: pointer; }
+.bar .lists label:last-child { border-bottom: 0; }
+.bar .lists b { overflow-wrap: anywhere; line-height: 1.25; }
+.bar .lists select { flex: none; box-sizing: border-box; width: 98px; height: 28px; min-height: 0; padding-block: 0; padding-inline-start: 10px; border-width: 1px; border-radius: 8px; font-size: 0.78rem; font-variant-numeric: tabular-nums; cursor: pointer; }
 .lines { flex: 1 1 0; min-height: 120px; overflow-y: auto; }
 .bar .lines label { min-height: 34px; padding-inline-end: 3px; }
 .bar .lines b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

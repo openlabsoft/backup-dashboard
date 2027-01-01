@@ -3,20 +3,35 @@ import { drillNow, drillReady, leftDrills, removeDrill, stopDrillNow, waitingDri
 import { through } from "../lib/pcs";
 import { clearSelection, remoteTests } from "../lib/test-hub";
 import { clearTests, drillPage } from "../lib/drill-log";
+import { drillMarks, drillsPage, drillSums } from "../lib/drill-pages";
 
 // The restore drills there were, and one right now. Looking needs the level "view", deletion "delete", the rest "edit", see needs() in login.ts.
 @Controller("api/drills")
 export class DrillsController {
   @Get()
-  async look(@Query("from") from?: string, @Query("tests") tests?: string) {
+  async look(@Query("from") from?: string, @Query("tests") tests?: string, @Query("after") after?: string) {
     const at = Number(from ?? 0);
-    return { ...(await drillPage(Number.isSafeInteger(at) && at > 0 ? at : 0, tests === "1")), waits: waitingDrills(), ...(!at && { left: await leftDrills() }) };
+    return { ...(await drillPage(Number.isSafeInteger(at) && at > 0 ? at : 0, tests === "1", after)), waits: waitingDrills(), ...(!at && { left: await leftDrills() }) };
+  }
+
+  // The same in pages, of this PC or of another one.
+  @Get("page")
+  page(@Query() { after, ...of }: Record<string, string | undefined> = {}) {
+    return drillsPage(of, through, after);
+  }
+  @Get("sums")
+  sums(@Query() { after, fresh, ...of }: Record<string, string | undefined> = {}) {
+    return drillSums(of, through, fresh === "yes", after);
+  }
+  @Get("marks")
+  marks(@Query("jobs") jobs = "", @Query("pc") pc?: string) {
+    return drillMarks(jobs.split(","), { pc }, through);
   }
 
   @Get("remote")
-  remote(@Query("pc") pc: string, @Query("from") offset?: string) {
+  remote(@Query("pc") pc: string, @Query("from") offset?: string, @Query("after") after?: string) {
     const from = Number(offset);
-    return remoteTests(pc, Number.isSafeInteger(from) && from > 0 ? from : 0, through);
+    return remoteTests(pc, Number.isSafeInteger(from) && from > 0 ? from : 0, through, after);
   }
 
   @Delete("selection")

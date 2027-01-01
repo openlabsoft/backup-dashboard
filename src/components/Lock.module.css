@@ -1,0 +1,20 @@
+/* The password for a cloud, under the places that it is for. Off it is one line. */
+.lock.lock { gap: 0; margin-top: -11px; padding-bottom: 0; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--solid); box-shadow: var(--rise); }
+.lock > header { min-height: 48px; }
+.lock:not([data-on]) > header { border-bottom-color: transparent; border-radius: 10px; }
+.lock h4 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lock h4 > svg { flex: none; }
+.lock label[data-no] input { opacity: 0.45; }
+.lock header > label { flex: none; width: auto; margin-bottom: 0; white-space: nowrap; }
+.inside { display: grid; gap: 15px; padding: 16px 0 18px; }
+.set { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.set p { display: grid; gap: 2px; }
+.set span { color: var(--soft); font-size: 0.84rem; }
+.set button { display: inline-flex; align-items: center; gap: 7px; }
+.set svg { width: 15px; height: 15px; }
+.typed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+@media (max-width: 480px) { .typed { grid-template-columns: minmax(0, 1fr); } }
+.end { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 1.4em; margin-top: -7px; }
+.end > p { min-width: 0; color: var(--accent-strong); font-size: 0.8rem; line-height: 1.4; }
+.end > p[data-wrong-word] { color: var(--failed); }
+.end > button { flex: none; }

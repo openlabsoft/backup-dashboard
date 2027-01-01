@@ -6,6 +6,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { createGzip } from "node:zlib";
+import { no2 } from "./names";
 import { ask, type Call, fetchTo, hold, program, said, shell } from "./call";
 import { always, check, count, signal } from "./cancel";
 import type { Phase } from "./fill";
@@ -24,7 +25,6 @@ type Way = { test: (job: Job) => Promise<string>; save: (job: Job, work: Work) =
 const pack = () => createGzip({ level: 1 });
 const lines = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 const safe = (name: string) => name.replace(/[^\p{L}\p{N}_.-]/gu, "_").slice(0, 60);
-const no2 = (n: number) => String(n).padStart(2, "0");
 
 // Who to sign in as: what was typed, or else what the container was made with.
 const MADE: Partial<Record<Database, { user?: string[]; password: string[] }>> = {

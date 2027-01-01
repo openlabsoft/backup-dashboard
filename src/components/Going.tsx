@@ -6,7 +6,8 @@ import { language, tr } from "@/i18n";
 import { placesOf } from "@/lib/places";
 import { cloudName, outlook, steps } from "@/lib/steps";
 import { FIXED } from "@/lib/fixed";
-import type { JobView, LogEntry } from "@/lib/types";
+import type { Ended } from "@/lib/latest-lines";
+import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import Bubble from "./Bubble";
 import { about, bytes, date, time, took } from "./format";
@@ -14,9 +15,9 @@ import styles from "./Going.module.css";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { may } from "./me";
+import { type Crowd, useVirtual } from "./virtual-line";
 import { Edge } from "./Ring";
 
-const PAST = FIXED.done; // of those that are done
 const MOST = FIXED.going; // of those that run or wait, before the rest are only three dots
 
 // How far one is, in percent. A trial goes by its steps alone.
@@ -36,7 +37,7 @@ export function progressText(job: JobView, at: number) {
 
 // Current destinations and the last good backup, even while the next one is running.
 export function backupFacts(job: JobView, includeLast = true, lastLabel = "마지막 성공"): [string, string][] {
-  const locations = placesOf(job).map((p) => job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest)).filter(Boolean);
+  const locations = placesOf(job).filter((p) => !p.placeOff).map((p) => job.called?.[p.id] || (p.drive ? cloudName(p.drive) : p.dest)).filter(Boolean);
   const facts: [string, string][] = [];
   if (locations.length) facts.push(["저장 위치", locations.join(", ")]);
   if (includeLast && job.lastSuccess) facts.push([lastLabel, [time(job.lastSuccess), job.size != null && bytes(job.size)].filter(Boolean).join("\u2002")]);
@@ -70,24 +71,30 @@ export function About({ job, pc }: { job: JobView; pc?: string }) {
   );
 }
 
+// Those that run and then those that wait, real and virtual ones, and how many there are when not all of them are here.
+export function useBusy(jobs: JobView[], crowd?: Crowd) {
+  const { cards } = useVirtual(), far = crowd ? cards : undefined, all = [...jobs, ...far?.first ?? []];
+  const busy = [...all.filter((j) => j.status === "running"), ...all.filter((j) => j.status === "queued")];
+  return { busy, many: busy.length + (far ? far.running + far.queued - far.first.length : 0) };
+}
+
 // A thin line that is always there: how many backups run right now, on all PCs, and for each its picture and how far it is: a press tells the rest. Those that wait for their turn are pale.
-export default function Going({ jobs, pcOf, onMore }: { jobs: JobView[]; pcOf?: (job: JobView) => string; onMore: () => void }) {
+export default function Going({ jobs, crowd, pcOf, onMore }: { crowd?: Crowd; jobs: JobView[]; pcOf?: (job: JobView) => string; onMore: () => void }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const busy = [...jobs.filter((j) => j.status === "running"), ...jobs.filter((j) => j.status === "queued")];
-  const shown = busy.slice(0, MOST);
+  const { busy, many } = useBusy(jobs, crowd), shown = busy.slice(0, MOST);
   const told = shown.find((j) => j.id === picked);
   const runs = busy.some((j) => j.status === "running");
   const at = useClock(frame, shown.some(estimates), (t) => shown.map((j) => percentOf(j, t)).join());
   return (
     <div className={styles.going} ref={frame} data-going>
       <div className={styles.group}>
-      <span className={styles.count}>{runs && <Edge />}<span>진행 중</span>{busy.length > 0 && <b>{busy.length}</b>}</span>
+      <span className={styles.count}>{runs && <Edge />}<span>진행 중</span>{many > 0 && <b>{many}</b>}</span>
       {shown.map((job) => {
         const name = [tr(job.status === "queued" ? "차례 기다림" : "백업 중"), nameOf(job), pcOf?.(job)].filter(Boolean).join(", ");
         return <TipButton key={job.id} type="button" data-kind={job.type} className={job.status === "queued" ? styles.waits : undefined} head={name} at={job.progress?.began ? new Date(job.progress.began).toISOString() : undefined} aria-expanded={picked === job.id} onClick={() => pick(picked === job.id ? null : job.id)}><Icon type={job.type} /><em>{`${percentOf(job, at)}%`}</em></TipButton>;
       })}
-      {busy.length > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
+      {many > MOST && <button type="button" className={styles.rest} title="더보기" aria-label="더보기" onClick={onMore}>…</button>}
       </div>
       {told && <Bubble info key={told.id} frame={frame} onClose={() => pick(null)}><About job={told} pc={pcOf?.(told)} /></Bubble>}
     </div>
@@ -111,10 +118,10 @@ function drag(e: React.PointerEvent<HTMLElement>) {
 }
 
 // The same for those that are done, day by day, the newest first, in one line that goes on sideways. This is the only place of the schedule that tells how they ended: one that failed has a mark.
-export function Done({ jobs, now, pcOf, tell }: { jobs: JobView[]; now: number; pcOf?: (job: JobView) => string; tell: (job: JobView, entry: LogEntry) => React.ReactNode }) {
+export function Done({ ended, now, pcOf, tell }: { ended: { job: JobView; entry: Ended }[]; now: number; pcOf?: (job: JobView) => string; tell: (job: JobView, entry: Ended) => React.ReactNode }) {
   const [picked, pick] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const all = useMemo(() => jobs.flatMap((job) => job.log.filter((e) => !e.cancelled).map((e) => ({ job, entry: e, ok: e.ok, at: Date.parse(e.at), key: `${job.id} ${e.at}` }))).sort((a, b) => b.at - a.at).slice(0, PAST), [jobs]);
+  const all = useMemo(() => ended.map(({ job, entry }) => ({ job, entry, ok: entry.ok, at: Date.parse(entry.at), key: `${job.id} ${entry.at}` })), [ended]);
   const days = [...new Set(all.map((one) => nightOf(one.at)))];
   const told = all.find((one) => one.key === picked);
   const today = nightOf(now);
