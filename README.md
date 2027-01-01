@@ -51,6 +51,8 @@
 
 http://localhost:3011
 
+**Android app:** [Backup Dashboard for Android](https://github.com/openlabsoft/backup-dashboard-android), receives the notifications of the dashboard on a phone
+
 ![Backup Dashboard](docs/dashboard.png)
 
 ## Supported data and services
