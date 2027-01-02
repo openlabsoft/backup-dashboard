@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { inDocker } from "@/lib/drill-kinds";
 import { placesOf } from "@/lib/places";
 import { isPre, preJob, PRE_NAME } from "@/lib/pre";
-import { cannotPut, UNPACKS, type PreKind, type RestoreLive, type RestoreReady, type RestoreRecord, type RestoreStepId } from "@/lib/restore-types";
+import { cannotPut, UNPACKED, UNPACKS, type PreKind, type RestoreLive, type RestoreReady, type RestoreRecord, type RestoreStepId } from "@/lib/restore-types";
 import { locks, needsTemp, outlook, packsTwice, steps as stepsOf, whereOf } from "@/lib/steps";
 import type { DrillRecord, JobView, KeptFile, StepId } from "@/lib/types";
 import { tr } from "@/i18n";
@@ -13,7 +13,7 @@ import styles from "./DrillLog.module.css";
 import { Stage } from "./DrillLog";
 import { useDepots } from "./depots";
 import { buttonState, explain } from "./explain";
-import { bytes, timestamp, took } from "./format";
+import { bytes, madeAt, took } from "./format";
 import FolderHold from "./FolderHold";
 import FolderLine from "./FolderLine";
 import FilePicker, { fileKey, nameAt, type PickedFile } from "./FilePicker";
@@ -63,6 +63,8 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
   const [chosen, setChosen] = useState<PickedFile | null>(was?.chosen ?? null);
   const [loaded, setReady] = useState<(RestoreReady & { dir?: string }) | null>(null); // dir: it was asked for that folder
   const [into, setInto] = useState<Into>(was?.into ?? { other: false, dir: "" }), [picking, setPicking] = useState(false);
+  const [hint, setHint] = useState(0), chooser = useRef<HTMLButtonElement>(null); // hint: how often the other folder was asked for while none is chosen
+  useEffect(() => { if (hint) chooser.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [hint]);
   const [away, show] = useState<PreKind | "">(""), [making, setMaking] = useState(false), [formed, setFormed] = useState<PreKind>("depot"), [busy, setBusy] = useState(false), [said, setSaid] = useState(""), [asked, setAsked] = useState(false);
   const [given, setGiven] = useState<string>(), live = told && told.at === given ? undefined : told; // given: it was given up here for another file
   const resting = !!live && !!(live.asks || live.rests), active = !!live && !resting; // resting: between two parts
@@ -117,10 +119,11 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
   // Only the last part has to do with the other folder. An older version does not know of it.
   const fresh = ready?.dir === dir ? ready : null;
   const target = tab === 2 && other && !active ? (!into.dir ? "복원할 폴더 선택 필요" : fresh && !ripe ? hinders(fresh) || (fresh.to ? "" : "프로그램 버전업 필요") : "") : "";
+  const wrong = target && fresh?.to !== undefined && !fresh.problem ? target : target && fresh?.no; // it is the chosen folder that hinders it, and that is told at the folder
   // The backup can be left out, which the last question tells, but not when it was tried and failed.
   const first = testing ? "복원 테스트 중" : tab === 0 ? cut : other ? target || (!ripe && !fresh && "확인 중") : live && parts[0].bad === "failed" ? "현재 데이터 백업 먼저" : !ripe && verdict !== "ok" && "복원 테스트 먼저";
   const reason = !job ? "등록된 백업 없음" : active ? "" : hinder || ((idle || live?.rests) && !known ? "확인 중" : "") || first || "";
-  const problem = said || live?.said || (tab === 0 && !active && !parts[0].its.length && (!away && tight ? "복원 전 백업을 저장할 위치의 남은 용량 부족" : !making && narrow && "중간 저장 폴더의 남은 용량 부족")) || hinder || (into.dir && target) || (done && done.result !== "ok" ? done.message : "");
+  const problem = said || live?.said || (tab === 0 && !active && !parts[0].its.length && (!away && tight ? "복원 전 백업을 저장할 위치의 남은 용량 부족" : !making && narrow && "중간 저장 폴더의 남은 용량 부족")) || hinder  || (!wrong && into.dir && target) || (done && done.result !== "ok" ? done.message : "");
   const fileReason = active ? "복원 중" : !job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (ready.problem || "복원할 백업 파일 없음"));
   // The form of the last kind stays until it is folded. From one kind to another only its height changes.
   const setAway = (next: PreKind | "") => {
@@ -184,7 +187,7 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
     const its = job && placesOf(job).find(({ id }) => id === one);
     return its && <FolderLine key={one} job={job} name={name} at={its.drive ? its.drive.folder : its.dest} place={one} drive={its.drive} called={its.depot && storeOfPlace(job, one)!.name} room={job.rooms?.[one]} onOpen={open(its.dest, "save")} />;
   };
-  const beside = (name: string, at: string, note?: string) => <FolderLine key={name + at} job={job!} name={name} at={at} note={note} room={job!.rooms?.source} onOpen={note ? undefined : open(at)} />;
+  const beside = (name: string, at: string, note?: string, there = !note, more = false) => <FolderLine key={name + at} job={job!} name={name} at={at} note={note} more={more} room={job!.rooms?.source} onOpen={there ? open(at) : undefined} />;
   // The same lines as on the card, so that they are known at once. Above the places stands what goes there, and what kind of place it is.
   const fixedNow = active || busy ? "진행 중" : may("edit") ? "" : "권한 없음";
   const kinds = job?.prePlaces && <span className={`${pick.field} ${own.sort}`} data-sort><span className={pick.caption} aria-hidden="true"><bdi>{KINDS.find(([one]) => one === sort)![1]}</bdi></span>
@@ -195,33 +198,35 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
       change: job.preTemps && <button type="button" {...buttonState(fixedNow, "busy")} onClick={() => setMaking(true)}><Sign of="folder" />위치 변경</button> },
     form: <PreWhere key={formed} job={job} kind={formed} out={!away} onClose={() => setAway("")} />,
     change: job.prePlaces && <button type="button" {...buttonState(fixedNow, "busy")} onClick={() => (to ? setAway(to.of) : stage.current!.querySelector<HTMLElement>("[data-sort] button")!.click())}><Sign of="folder" />위치 변경</button> }} />;
-  const choosing = (name: string) => !active && <button type="button" aria-haspopup="dialog" {...buttonState(fixedNow, "busy")} onClick={() => setPicking(true)}><Sign of="folder" />{name}</button>;
+  const choosing = (name: string) => !active && <button ref={chooser} type="button" aria-haspopup="dialog" data-hint={(!goal && !into.dir && !picking && !fixedNow) || undefined} {...buttonState(fixedNow, "busy")} onClick={() => setPicking(true)}><span className={own.face}><Sign of="folder" />{name}</span></button>;
   // What is over stays to be seen until something else is chosen.
   const aim = (next: Into) => { if (done) change(() => setInto(next)); else { setSaid(""); setInto(next); } };
-  // Unpacked is beside the original folder, and what belongs on another drive is brought there then. The end of the name is not known before.
+  // Unpacked is beside the original folder, and what belongs on another drive is brought there then. Before it is made it is the name that is free now.
   const drive = (at: string) => /^[a-z]:/i.exec(at)?.[0].toLowerCase(), source = job?.source ?? "";
-  const unpacks = live?.works ?? [source, ...where.filter((at) => drive(at) !== drive(source))].map((at) => `${at.replace(/[\\/]+$/, "")}${UNPACKS}…`);
-  // With several original folders each has the place that it is unpacked to below it.
+  const unpacks = live?.works ?? [(!other && known?.work) || `${source.replace(/[\\/]+$/, "")}${UNPACKS}`];
+  const end = (at: string) => at.slice(Math.max(at.lastIndexOf(UNPACKS), at.lastIndexOf(UNPACKED))), unmade = (at: string) => !live?.works?.some((one) => at.startsWith(one));
+  // Each of several original folders has a place that it is unpacked to. First all the original ones are shown, then all those places.
   const beds = live ? live.into : loaded?.into, coupled = where.length > 1 && where.every((at) => beds?.some((one) => one.at === at));
-  const temp = (at: string, under = false) => {
+  const temps = done && !live ? [] : where.flatMap((at, i) => (coupled ? beds!.find((one) => one.at === at)!.path : unpacks[i]) ?? []);
+  const temp = (at: string, i: number) => {
     const same = drive(at) === drive(source);
-    return <FolderLine key={at} job={job!} name="임시로 푸는 곳" under={under} at={at} made={at.slice(at.lastIndexOf(UNPACKS))} room={same ? job!.rooms?.source : undefined} need={same && known?.exact ? known.need : undefined} />;
+    return <FolderLine key={at} job={job!} name="임시로 푸는 곳" at={at} more={i > 0} made={end(at)} yet={unmade(at)} room={same ? job!.rooms?.source : undefined} need={same && known?.exact ? known.need : undefined} />;
   };
   // Into another folder: a new one that is called as the original, and until it is complete it has the other name.
-  const goal = (active || done || ripe ? its?.to : undefined) ?? known?.to, roomy = known?.free !== undefined ? { total: null, free: known.free } : undefined, bed = live?.to ? live.works?.[0] : undefined;
+  const goal = (active || done || ripe ? its?.to : undefined) ?? (known?.no ? undefined : known?.to), roomy = known?.free !== undefined ? { total: null, free: known.free } : undefined, bed = (live?.to ? live.works?.[0] : undefined) ?? known?.work ?? `${goal}${UNPACKS}`;
   const another = other && job && <>
-    {goal ? <FolderLine job={job} name="복원할 폴더" at={goal} made={goal.slice(Math.max(goal.lastIndexOf("\\"), goal.lastIndexOf("/")) + 1)} yet={done?.result !== "ok"} room={roomy} onOpen={done?.result === "ok" ? open(goal) : undefined}>{choosing("폴더 변경")}</FolderLine>
+    {goal || (into.dir && known?.no) ? <FolderLine job={job} name="복원할 폴더" bad={wrong || undefined} {...(goal ? { at: goal, made: goal.slice(Math.max(goal.lastIndexOf("\\"), goal.lastIndexOf("/")) + 1), yet: done?.result !== "ok" } : { at: into.dir })} room={roomy} onOpen={goal && done?.result === "ok" ? open(goal) : undefined}>{choosing("폴더 변경")}</FolderLine>
       : <div className={own.fact}><b>복원할 폴더</b><span className={own.choice}>{into.dir ? <em data-keep>{into.dir}</em> : "폴더 선택 필요"}</span><div className={own.acts}>{choosing(into.dir ? "폴더 변경" : "찾아보기")}</div></div>}
-    {goal && !(done && !live) && <FolderLine job={job} name="임시로 푸는 곳" under at={bed ?? `${goal}${UNPACKS}…`} made={bed ? bed.slice(bed.lastIndexOf(UNPACKS)) : `${UNPACKS}…`} room={roomy} need={known?.exact ? known.need : undefined} />}
+    {!goal ? <div className={own.fact}><b>임시로 푸는 곳</b><span className={own.choice}>복원할 폴더를 고르면 정해짐</span></div> : !(done && !live) && <FolderLine job={job} name="임시로 푸는 곳" at={bed} made={end(bed)} yet={unmade(bed)} room={roomy} need={known?.exact ? known.need : undefined} />}
   </>;
   const folders = !job || tab !== 2 ? null
-    : other ? <>{place && stored(place, "백업 파일 위치")}{job.source && beside("원본 폴더", job.source, "그대로 둠")}{another}</>
-    : <>{place && stored(place, "백업 파일 위치")}{where.map((at, i) => [beside("원본 폴더", at), (coupled || unpacks[i]) && !(done && !live) && temp(coupled ? beds!.find((one) => one.at === at)!.path : unpacks[i], true)])}{left.map(({ old }) => beside("이전 폴더", old!, size > 0 ? bytes(size) : done ? undefined : "이 이름으로 남김"))}</>;
+    : other ? <>{place && stored(place, "백업 파일 위치")}{job.source && beside("원본 폴더", job.source, "그대로 둠", true)}{another}</>
+    : <>{place && stored(place, "백업 파일 위치")}{where.map((at, i) => beside("원본 폴더", at, undefined, true, i > 0))}{temps.map(temp)}{left.map(({ old }, i) => beside("이전 폴더", old!, size > 0 ? bytes(size) : done ? undefined : "이 이름으로 남김", undefined, i > 0))}</>;
   // A server whose backup was only unpacked. What a restore that is over was about is in its own record.
   const unsure = !!job && inDocker(job.type) && (its?.steps.some(({ id }) => id === "tried") ? its.how === "unzip" : verdict === "ok" && test!.how !== "docker");
   const loose = !!job && inDocker(job.type), saved = live ? live.saved : done && done.result !== "ok" ? done.saved : undefined, nothing = ripe ? !left.length : known?.there === false;
   const facts: Fact[] = !job || tab === 1 ? [] : tab === 0 ? [["새 백업 파일", its?.saved && lines([its.saved])]]
-    : other ? [["서비스", loose && "파일만 복원. 서비스가 이 폴더를 저절로 쓰지는 않음"]]
+    : other ? [["서비스", loose && "파일만 복원. 서비스가 이 폴더를 자동으로 쓰지는 않음"]]
     : [["이전 폴더", !left.length && (none ? "없음" : done && done.result !== "ok" ? "그대로 있음" : "지우지 않고 이름을 바꿔 남김")], ["잠시 끄는 서비스", job.service], ["복원 테스트", unsure && <em className={own.unsure}><Sign of="help" />프로그램이 켜지는지는 확인 안 함</em>]];
   const shownFacts = facts.filter(([, value]) => value && (!Array.isArray(value) || value.length > 0));
   const clock = pairs([["처리한 양", amount], spent(tab), ["남은 시간", tab === 0 ? seen && seen.left && `약 ${took(seen.left)}` : tab === 2 && rest > 0 && `약 ${took(rest)}`], ["푼 파일 개수", tab === 2 && done?.files !== undefined && count(done.files)]]);
@@ -230,8 +235,8 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
       <header><h2><Sign of="bring" />지금 복원</h2></header>
       <div className={styles.picks}>
         <label><small>백업 카드</small><CardPicker quiet className={styles.target} value={id ?? ""} empty={job ? undefined : NONE} cards={picker} onPick={(next) => { if (next !== id) change(() => { setChosen(null); onPick(next); }); }} /></label>
-        <FilePicker key={job?.id} className={styles.file} job={job} files={(!why && loaded?.files) || NOTHING} when={timestamp} where={its?.where} no={fileReason} value={chosen && loaded ? fileKey(chosen) : ""}
-          any={why || (chosen && !loaded ? timestamp(chosen.at) : its && !chosen ? its.file ?? NONE : newest ? `최신 백업 ${timestamp(newest.at)}` : "최신 백업")} latest={why ? undefined : chosen && loaded ? newest?.places[0] : place} anyFile={why ? undefined : chosen && !loaded ? chosen.name : its && !chosen ? undefined : nameAt(newest, chosen ? newest?.places[0] : place)} onPick={choose} />
+        <FilePicker key={job?.id} className={styles.file} job={job} files={(!why && loaded?.files) || NOTHING} when={madeAt} where={its?.where} no={fileReason} value={chosen && loaded ? fileKey(chosen) : ""}
+          any={why || (chosen && !loaded ? madeAt(chosen.at) : its && !chosen ? its.file ?? NONE : newest ? `최신 백업 ${madeAt(newest.at)}` : "최신 백업")} latest={why ? undefined : chosen && loaded ? newest?.places[0] : place} anyFile={why ? undefined : chosen && !loaded ? chosen.name : its && !chosen ? undefined : nameAt(newest, chosen ? newest?.places[0] : place)} onPick={choose} />
       </div>
       <Parts parts={parts} here={running} picked={tab} says={says} panel={panel} onPick={(i) => setLook({ turn: turnOf, i })} />
       <div ref={body} className={own.panel} role="tabpanel" id={panel} aria-labelledby={`${panel}-${tab}`} data-at={tab} data-r={part.bad}>
@@ -241,7 +246,7 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
             onNow={(what) => tested("now", what)} onStop={() => tested("stop")} />
           : <div className={own.soon} />)}
         {savesTo}
-        {tab === 2 && job && !why && <div className={own.ways}><RestoreWhere job={job} into={{ ...into, other }} no={fixedNow} picking={picking} onPicking={setPicking} onInto={aim} /></div>}
+        {tab === 2 && job && !why && <div className={own.ways}><RestoreWhere job={job} own={where} into={{ ...into, other }} no={fixedNow} picking={picking} onPicking={setPicking} onAsk={() => setHint((n) => n + 1)} onInto={aim} /></div>}
         {(folders || shownFacts.length > 0) && <div className={own.rows}>{folders}{tab === 2 && job && !active && !done && !why && !other && known?.there && <FolderHold job={job} turn={`${turn} ${live?.said}`} />}{shownFacts.map(([name, value]) => <div key={name} className={own.fact}><b>{name}</b><span>{value}</span></div>)}</div>}
         {tab !== 1 && <section className={own.work}>
           <h4>진행{clock}</h4>
@@ -255,7 +260,7 @@ export default function RestoreStage({ jobs, job, live: told, tests, waits, reco
           {tab !== 1 && <button type="button" ref={main} className={active ? own.main : `${own.main} ${own.big}`} {...buttonState(busy ? "진행 중" : reason || fixed, busy || fixed ? "busy" : "unavailable")} onClick={press}><Sign of={active ? "stop" : tab === 2 ? "bring" : "run"} /><Steady of={WORDS} now={(active ? STOPS : STARTS)[active ? current : tab]} /></button>}
         </footer>
       </div>
-      {asked && job && !active && <Confirm job={job} to={other ? (ripe ? live!.to : fresh?.to) : undefined} file={take?.name ?? live?.file ?? ""} puts={live?.asks ? live.puts : where.map((at) => ({ at }))} there={!nothing} saved={saved} when={its?.steps.find(({ id }) => id === "save")?.at} unsure={unsure} onClose={() => setAsked(false)} onBack={() => { setAsked(false); setLook({ turn: turnOf, i: 0 }); document.getElementById(`${panel}-0`)?.focus(); }} onYes={(save) => { setAsked(false); if (other) begin("into", { dir: into.dir }); else begin("go", { save }); }} />}
+      {asked && job && !active && <Confirm at={main} job={job} to={other ? (ripe ? live!.to : fresh?.to) : undefined} file={take?.name ?? live?.file ?? ""} puts={live?.asks ? live.puts : where.map((at) => ({ at }))} there={!nothing} saved={saved} when={its?.steps.find(({ id }) => id === "save")?.at} unsure={unsure} onClose={() => setAsked(false)} onBack={() => { setAsked(false); setLook({ turn: turnOf, i: 0 }); document.getElementById(`${panel}-0`)?.focus(); }} onYes={(save) => { setAsked(false); if (other) begin("into", { dir: into.dir }); else begin("go", { save }); }} />}
     </section>
   );
 }

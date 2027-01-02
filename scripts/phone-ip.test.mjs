@@ -147,6 +147,15 @@ test("a phone in the same network, without Firebase", { skip: !home && "no netwo
   assert.equal((await asks()).id, added.id);
   assert.deepEqual([(await asks({ once: randomUUID() })).at, (await read()).jobs.length, (await read()).acts[0].by], ["to", 2, "폰 (Test phone)"]);
 
+  // When a backup runs: looked at at any time, changed only when that is switched on.
+  const plan = async (more) => phone.answer((await phone.command({ kind: "plan", pc: phone.pcId, card: added.id, enabled: true, weekdays: [1], time: "04:00", retry: 30, ...more })).id), seen = async () => (await plan({ kind: "read", what: "plan", page: 1 })).data;
+  const { rev: mark, plan: its } = await seen();
+  assert.deepEqual([phone.state().plan, its.days, its.time, (await plan({ rev: mark })).why], [false, 2, "03:00", "폰에서 백업 일정 변경 꺼짐"]);
+  await saveNotify("phone", { plan: true });
+  for (let i = 0; i < 20 && !phone.state().plan; i++) await phone.wait(1000);
+  assert.equal((await plan({ rev: mark })).state, "ok");
+  assert.deepEqual([(await seen()).plan, (await plan({ rev: mark, time: "05:00" })).now.plan.time, (await read()).acts[0].by], [{ enabled: true, weekdays: [1], time: "04:00", retry: 30 }, "04:00", "폰 (Test phone)"]);
+
   // A restore test: looked at at any time, begun only when that is switched on.
   const tries = async (more) => phone.answer((await phone.command({ kind: "drill", act: "now", pc: phone.pcId, card: "card", ...more })).id);
   assert.equal(phone.state().drill.can, false);
@@ -160,6 +169,19 @@ test("a phone in the same network, without Firebase", { skip: !home && "no netwo
   assert.deepEqual((await phone.answer(followed.id)).drills, { now: [], waits: [] });
   assert.deepEqual(await tries({ made: undefined }), { v: 1, state: "refused", why: (await tries({ kind: "read", what: "drills", ask: "ready", page: 1 })).data.why });
   assert.ok(rev && phone.state().cardPages);
+
+  // The connection with another PC: cut only when that is switched on, and the state says so soon after.
+  await update((d) => { d.pcs = { key: "k", list: [{ id: "worker", name: "Worker", secret: "s" }] }; });
+  const cuts = async () => phone.command({ kind: "pcs", act: "cut", pc: "worker", side: "worker" });
+  assert.deepEqual([phone.state().unlink, await phone.answer((await cuts()).id)], [false, { v: 1, state: "refused", why: "폰에서 PC 연결 끊기 꺼짐" }]);
+  await saveNotify("phone", { unlink: true });
+  for (let i = 0; i < 20 && !(phone.state().unlink && phone.state().pcs.length === 2); i++) await phone.wait(1000);
+  assert.deepEqual([phone.state().unlink, phone.state().pcs.map(({ id, busy }) => [id, busy])], [true, [[phone.pcId, 0], ["worker", undefined]]]);
+  const gone = await cuts();
+  assert.deepEqual(await phone.answer(gone.id), { v: 1, state: "ok" });
+  assert.equal((await phone.command({ kind: "pcs", act: "cut", pc: "worker", side: "worker" }, gone.id)).state, "known");
+  for (let i = 0; i < 20 && phone.state().pcs.length > 1; i++) await phone.wait(1000);
+  assert.deepEqual([phone.state().pcs.length, (await read()).acts[0].by], [1, "폰 (Test phone)"]);
 
   // A backup, and the same command once more: it is not done twice.
   const backup = await phone.command({ kind: "backup", card: "card", pc: phone.pcId });

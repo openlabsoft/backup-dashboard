@@ -116,7 +116,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),
       drillHome,
-      ...(dockerDrill(job) && { drillDocker: true as const, drillKept: keptOf(data, job.id) }),
+      ...(dockerDrill(job) && { drillDocker: true as const, drillKept: keptOf(data, job.id), drillFolder: true as const }),
       copying: copyView(job.id),
       rooms,
       log: logs?.[job.id] ?? [],

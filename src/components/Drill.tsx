@@ -21,7 +21,7 @@ const MORE = 5; // times the size of the backup: only told, generous for what is
 // The part of the form about the restore drill. It can need a lot of room, so that is said before it is switched on.
 // onDock: why it could not be done in Docker as it is set now.
 export default function Drill({ job, onDock }: { job: Job; onDock: (why: string) => void }) {
-  const { drillHome, size, pc, drillNext, drillSkipTested, drillDocker, drillKept } = job as Partial<JobView>;
+  const { drillHome, size, pc, drillNext, drillSkipTested, drillDocker, drillKept, drillFolder } = job as Partial<JobView>;
   const legacy = !!pc && drillNext === undefined;
   const canSkip = !pc || drillSkipTested !== undefined;
   const [skip, setSkip] = useState(drillSkipTested ?? job.drill?.skipTested !== false);
@@ -36,7 +36,7 @@ export default function Drill({ job, onDock }: { job: Job; onDock: (why: string)
   const [said, setSaid] = useState("");
   if (wish !== null && wish === is) setWish(null);
   const on = wish ?? is;
-  const inDocker = !!drillDocker && way.how === "docker", docks = useDocks(job, on && inDocker), dock = docks.looks[way.pc ?? ""];
+  const inDocker = !!drillDocker && way.how === "docker", docks = useDocks(job, on && inDocker, "", true), dock = docks.looks[way.pc ?? ""];
   const trouble = on && inDocker && dock ? dockWhy(dock) : "", tell = useRef(onDock);
   useEffect(() => { tell.current = onDock; });
   useEffect(() => { tell.current(trouble); }, [trouble]);
@@ -45,7 +45,7 @@ export default function Drill({ job, onDock }: { job: Job; onDock: (why: string)
     const typed = (name: string) => frame.current!.closest("[data-drill]")!.querySelector<HTMLInputElement>(`[name=${name}]`)?.value;
     setWish(next);
     setSaid("");
-    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir"), ...(!legacy && { drillTime: typed("drillTime"), drillRepeat: period.repeat, drillWeekdays: period.picked, ...(canSkip && { drillSkipTested: skip }), ...(drillDocker && { drillHow: way.how, drillPc: way.pc ?? "", ...(drillKept && { drillKeep: !!way.keep }) }) }) } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(restoreText(e.message)); });
+    ask(`/api/jobs/${job.id}`, "PUT", next ? { drill: true, drillDays: typed("drillDays"), drillDir: typed("drillDir"), ...(!legacy && { drillTime: typed("drillTime"), drillRepeat: period.repeat, drillWeekdays: period.picked, ...(canSkip && { drillSkipTested: skip }), ...(drillDocker && { drillHow: way.how, drillPc: way.pc ?? "", ...(drillKept && { drillKeep: !!way.keep }), ...(drillFolder && { drillFolder: !!way.folder }) }) }) } : { drill: false }).catch((e: Error) => { setWish(null); setSaid(restoreText(e.message)); });
   }
   const [asks, setAsks] = useState(false);
   const frame = useRef<HTMLSpanElement>(null);
@@ -68,12 +68,12 @@ export default function Drill({ job, onDock }: { job: Job; onDock: (why: string)
       </span>}>
       <input type="hidden" name="drill" value={on ? "yes" : "no"} />
       {said && <p className={styles.failed} role="alert">{said}</p>}
-      {drillDocker && <><input type="hidden" name="drillHow" value={way.how} /><input type="hidden" name="drillPc" value={way.pc ?? ""} />{drillKept && <input type="hidden" name="drillKeep" value={way.keep ? "yes" : "no"} />}</>}
+      {drillDocker && <><input type="hidden" name="drillHow" value={way.how} /><input type="hidden" name="drillPc" value={way.pc ?? ""} />{drillKept && <input type="hidden" name="drillKeep" value={way.keep ? "yes" : "no"} />}{drillFolder && <input type="hidden" name="drillFolder" value={way.folder ? "yes" : "no"} />}</>}
       <Guard reason={!on && "자동 복원 테스트 꺼짐"}>
         <div className={own.all}>
           {drillDocker && <section className={own.part}>
             <h4>테스트 방식</h4>
-            <DrillWays type={job.type} keeps={!!drillKept} way={way} docks={docks} what={on ? "" : "자동 복원 테스트 꺼짐"} onPick={setWay} />
+            <DrillWays type={job.type} keeps={!!drillKept} folders={!!drillFolder} way={way} docks={docks} what={on ? "" : "자동 복원 테스트 꺼짐"} onPick={setWay} />
           </section>}
           <section className={own.part}>
             <h4>언제</h4>

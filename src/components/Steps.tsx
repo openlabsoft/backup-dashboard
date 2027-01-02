@@ -27,7 +27,7 @@ const ONE_ROW = 7; // boxes; more than that stand in two rows
 
 // One box, with its picture. percent: how far it is, when that is known; only: it is left out here; places: with what it works, in the box itself; facts: what its bubble tells, and without any it cannot be pressed.
 export type Stop = { id: string; name: string; sign: Picture; percent?: number | null; state: "plain" | "later" | "done" | "now" | "stopped"; note: string; only?: boolean; places?: string[]; facts?: [string, React.ReactNode][] };
-// Raised boxes side by side, each with a picture and, once it is over, a mark: how the order of a backup looks, and that of a restore.
+// Raised boxes side by side with an arrow from each to the next: a picture, the number, the name, and below it how far it is. How the order of a backup looks, and that of a restore.
 export function Flow({ stops, detail = false, least = 1 }: { stops: Stop[]; detail?: boolean; least?: number }) {
   const wide = Math.max(least, stops.length > ONE_ROW ? Math.ceil(stops.length / 2) : stops.length);
   const [picked, pick] = useState<string | null>(null), nth = stops.findIndex((s) => s.id === picked), told = stops[nth]?.facts && stops[nth];
@@ -37,13 +37,11 @@ export function Flow({ stops, detail = false, least = 1 }: { stops: Stop[]; deta
     <div ref={frame} className={styles.frame} data-keep>
       <ol className={styles.flow} style={{ "--wide": wide } as CSSProperties}>
         {stops.map(({ id, name, sign, percent, state, note, only, places, facts }, i) => (
-          <li key={id} style={{ "--i": i } as CSSProperties} className={`${styles[state]} ${only ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
+          <li key={id} data-end={(i + 1) % wide === 0 || undefined} style={{ "--i": i } as CSSProperties} className={`${styles[state]} ${only ? styles.only : ""}`} aria-current={state === "now" ? "step" : undefined}>
             <div className={`${styles.box} ${picked === id && facts ? styles.picked : ""}`} {...(facts && { role: "button", tabIndex: 0, "aria-expanded": picked === id, onClick: () => press(id), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(id); } } })}>
-              <span className={styles.number} aria-label={stepNumber(i + 1)}>{i + 1}</span>
-              {(state === "done" || state === "stopped" || only) && <span className={styles.mark}>{only ? <i /> : <Sign of={state === "done" ? "check" : "close"} />}</span>}
-              <span className={styles.sign}><StepSign of={sign} /></span>
+              <span className={styles.top}><span className={styles.sign}><StepSign of={sign} /></span><span className={styles.number} aria-label={stepNumber(i + 1)}>{i + 1}</span></span>
               <b>{name}</b>
-              <span className={styles.note}>{note}</span>
+              <span className={styles.note}>{(state === "done" || state === "stopped" || only) && <span className={styles.mark}>{only ? <i /> : <Sign of={state === "done" ? "check" : "close"} />}</span>}{note}</span>
               {typeof percent === "number" && <span className={styles.part}><i style={{ inlineSize: `${percent}%` }} /></span>}
               {places && <Fold open={detail} className={styles.places}>{places.map((one) => <span key={one} className={styles.where} title={one}>{one.split(/(?<=[\\/])/).map((piece, n) => <Fragment key={n}>{piece}<wbr /></Fragment>)}</span>)}</Fold>}
             </div>

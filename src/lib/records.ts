@@ -114,7 +114,7 @@ export function settingsOf(d: Settings): Known {
     if (!job.drill?.weekdays) put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
     if (job.drill) put(job.id, "drillSkipTested", "이미 테스트한 파일이면 건너뛰기", YES(job.drill.skipTested !== false));
     if (dockerDrill(job)) put(job.id, "drillWay", "테스트 방식", job.drillWay?.how !== "docker" ? "압축만 풀기" : inDocker(job.type) ? "도커에 설치하고 직접 복원" : "도커 안에서 풀기");
-    if (dockerDrill(job)) put(job.id, "drillKeep", "테스트 뒤 삭제", YES(!job.drillWay?.keep));
+    if (dockerDrill(job)) { const { how, keep, folder } = job.drillWay ?? {}, docked = how === "docker"; put(job.id, "drillFolder", "테스트 폴더 삭제", YES(!(docked ? folder : keep))); put(job.id, "drillKeep", "도커 삭제", YES(!(docked && keep))); }
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir ?? job.drillDir);
     (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `영구 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `영구 저장소 ${i + 1} 위치`, dest); });
     const ordinary = ordinaryOf(job);

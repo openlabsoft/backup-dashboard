@@ -3,10 +3,10 @@ export type Theme = "plain" | "white" | "base" | "night" | "glass" | "waves" | "
 
 // heavy: takes several times the work of the plain ones to draw: a picture that moves, or glass.
 export const THEMES: { id: Theme; name: string; heavy?: true }[] = [
-  { id: "base", name: "연녹색" },
+  { id: "base", name: "기본" },
   { id: "white", name: "흰색" },
   { id: "plain", name: "남보라색" },
-  { id: "night", name: "어둡게" },
+  { id: "night", name: "다크 모드" },
   { id: "glass", name: "리퀴드 글라스", heavy: true },
   { id: "waves", name: "블록 물결", heavy: true },
   { id: "space", name: "우주", heavy: true },

@@ -66,7 +66,7 @@ export function notifyView(notify: NotifySettings = {}, relay?: Relay): NotifyVi
     weekly: { ...WEEKLY, ...weekly, last: undefined } as NotifyView["weekly"],
     slack: hook("slack"), discord: hook("discord"), teams: hook("teams"), webhook: hook("webhook"),
     telegram: { on: !!telegram?.on, hasToken: !!telegram?.token, chat: telegram?.chat ?? "" },
-    phone: { on: !!phone?.on, hasKey: !!phone?.key, file: phone?.file ?? "", ip: { on: !!phone?.ip?.on, url: phone?.ip?.url ?? "", own: phone?.ip?.own ?? "", ownOn: ownOn(phone), out: isFar(phone?.ip?.own), addresses: phoneAddresses() }, web: { on: !!phone?.web?.on, url: phone?.web?.url ?? "" }, port: phone?.port ?? firstPort(), door: doorState(), show: phone?.show ?? true, run: phone?.run ?? true, files: phone?.files ?? true, add: !!phone?.add, drill: !!phone?.drill, stores: !!phone?.stores, minutes: phone?.minutes ?? 10, list: phonesView(phone, relay) },
+    phone: { on: !!phone?.on, hasKey: !!phone?.key, file: phone?.file ?? "", ip: { on: !!phone?.ip?.on, url: phone?.ip?.url ?? "", own: phone?.ip?.own ?? "", ownOn: ownOn(phone), out: isFar(phone?.ip?.own), addresses: phoneAddresses() }, web: { on: !!phone?.web?.on, url: phone?.web?.url ?? "" }, port: phone?.port ?? firstPort(), door: doorState(), show: phone?.show ?? true, run: phone?.run ?? true, files: phone?.files ?? true, add: !!phone?.add, drill: !!phone?.drill, stores: !!phone?.stores, plan: !!phone?.plan, unlink: !!phone?.unlink, minutes: phone?.minutes ?? 10, list: phonesView(phone, relay) },
     kakao: { on: !!kakao?.on, restKey: kakao?.restKey ?? "", hasSecret: !!kakao?.clientSecret, connection: connection(kakao), redirect: kakaoReturn() },
     mail: { on: !!mail?.on, user: mail?.user ?? "", hasPassword: !!mail?.password, to: mail?.to ?? "", host: mail?.host ?? MAIL_HOST },
   };
@@ -127,9 +127,9 @@ export async function saveNotify(way: Way, body: Record<string, unknown>, domain
       if (!Number.isSafeInteger(minutes * 60000) || !Number.isInteger(minutes) || minutes < 1) throw new Error("신호 유효 시간은 1분 이상");
       if (old?.key && key && old.list.some((p) => !p.ip) && key.project !== old.key.project) throw new Error(OTHER);
       // The page saves each on its own, as it is changed: what does not come along stays.
-      const may = (what: "show" | "run" | "files" | "add" | "drill" | "stores", first = true) => (body[what] === undefined ? old?.[what] ?? first : body[what] === true || body[what] === "on");
+      const may = (what: "show" | "run" | "files" | "add" | "drill" | "stores" | "plan" | "unlink", first = true) => (body[what] === undefined ? old?.[what] ?? first : body[what] === true || body[what] === "on");
       all.phone = { on, ...(key && { key }), file, ...(ip && { ip }), ...(web && { web }), port: port ?? old?.port, list: old?.list ?? [], minutes,
-        show: may("show"), files: may("files"), run: may("run"), add: may("add", false), drill: may("drill", false), stores: may("stores", false) };
+        show: may("show"), files: may("files"), run: may("run"), add: may("add", false), drill: may("drill", false), stores: may("stores", false), plan: may("plan", false), unlink: may("unlink", false) };
     } else if (isHook(way)) all[way] = { on, url: readHook(way, text(body.url)) || all[way]?.url || need("주소 필요") };
     else if (way === "kakao") {
       const old = all.kakao;

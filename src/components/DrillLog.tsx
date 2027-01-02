@@ -20,15 +20,15 @@ import FilePicker, { fileKey, nameAt, type PickedFile } from "./FilePicker";
 import { placeCalled } from "./store-of-place";
 import { testPeriod } from "./Drills";
 import Fold from "./Fold";
-import { bytes, time, timestamp, took } from "./format";
+import { bytes, madeAt, time, timestamp, took } from "./format";
 import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
 import Bubble from "./Bubble";
 import KeptTests from "./KeptTests";
-import { dockWhy, type DrillWay, onlyUnpacks } from "@/lib/drill-kinds";
-import DrillWays, { dockOf, factsOf, notDocked, pulled, useDocks, wayName } from "./DrillWays";
+import { dockWhy, type DrillWay, onlyUnpacks, startWay } from "@/lib/drill-kinds";
+import DrillWays, { dockOf, factsOf, notDocked, pulled, staysOf, useDocks, wayName } from "./DrillWays";
 import type { OwnTest } from "./own-test";
 import { ALL, OURS } from "@/lib/virtual-id";
 import { rowsOf, type Sort } from "./both";
@@ -41,10 +41,17 @@ type Result = DrillRecord["result"];
 const WORD: Record<Result, string> = { ok: "성공", failed: "실패", skipped: "건너뜀", stopped: "중단" };
 const DID: Record<Result, string> = { ok: "성공했음", failed: "실패했음", skipped: "건너뛰었음", stopped: "중단했음" };
 const RESULTS = Object.keys(WORD) as Result[];
-const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["dock", "프로그램 설치"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["put", "백업 넣기"], ["boot", "켜기"], ["look", "내용 확인"], ["clear", "테스트 파일 삭제"]];
-const DOCKED: DrillStepId[] = ["dock", "put", "boot", "look"]; // only when it is put back in Docker
-const PLAINLY: DrillStepId[] = ["find", "dock", "unpack", "look", "clear"]; // any other kind is unpacked right into it
-const stepsOf = (type?: string, how?: string) => (how !== "docker" ? STEPS.filter(([id]) => !DOCKED.includes(id)) : type && onlyUnpacks(type, how) ? STEPS.filter(([id]) => PLAINLY.includes(id)).map(([id, name]): (typeof STEPS)[number] => [id, id === "dock" ? "도커 준비" : name]) : STEPS);
+const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["dock", "프로그램 설치"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["put", "백업 넣기"], ["boot", "켜기"], ["look", "내용 확인"], ["clear", "테스트 폴더 삭제"], ["drop", "도커 삭제"]];
+const DOCKED: DrillStepId[] = ["dock", "put", "boot", "look", "drop"]; // only when it is put back in Docker
+const PLAINLY: DrillStepId[] = ["find", "dock", "unpack", "look", "drop"]; // any other kind is unpacked right into it
+const ENDS: DrillStepId[] = ["clear", "drop"]; // what goes at the end, or stays
+// old: a record of a version that deleted the folder and the container in one step.
+const stepsOf = (type?: string, how?: string, old?: boolean): typeof STEPS => {
+  const all = waysOf(type, how);
+  return old ? [...all.filter(([id]) => !ENDS.includes(id)), ["clear", "테스트 파일 삭제"]] : all;
+};
+const isOld = (how?: string, steps?: DrillStep[]) => how === "docker" && !!steps?.some((s) => s.id === "clear") && !steps.some((s) => s.id === "drop");
+const waysOf = (type?: string, how?: string) => (how !== "docker" ? STEPS.filter(([id]) => !DOCKED.includes(id)) : type && onlyUnpacks(type, how) ? STEPS.filter(([id]) => PLAINLY.includes(id)).map(([id, name]): (typeof STEPS)[number] => [id, id === "dock" ? "도커 준비" : name]) : STEPS);
 const DOTS = 8; // the last ones on a card: as many as its column has room for
 const FEW = 5; // in a narrower window
 const LINES = 6;
@@ -67,7 +74,7 @@ const spent = (r: DrillRecord) => onDrive(r, r.most ?? r.size);
 
 // What the bubble of a drill says. Older records do not know everything: what is missing has no line.
 function told(r: DrillRecord): Told {
-  const steps = r.steps.filter((s) => s.id !== "clear"), stop = r.result === "ok" ? undefined : steps.find((s) => s.result !== "ok" && s.result !== "none") ?? steps.at(-1);
+  const steps = r.steps.filter((s) => !ENDS.includes(s.id)), stop = r.result === "ok" ? undefined : steps.find((s) => s.result !== "ok" && s.result !== "none") ?? steps.at(-1);
   const at = STEPS.find(([id]) => id === stop?.id)?.[1], room = spent(r);
   return {
     head: DID[r.result], sub: time(r.at), tone: r.result,
@@ -77,18 +84,19 @@ function told(r: DrillRecord): Told {
 
 const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={Math.min(String(nth).length, 4)}><Mark of={r.result} /><b>{n(nth)}</b></Tip>;
 
-const Stepper = ({ type, steps, live, how }: { type?: string; steps?: DrillStep[]; live?: JobView["drilling"]; how?: string }) => {
-  const last = live && steps?.at(-1);
+// stays: what will not be deleted, as it is chosen before one begins.
+const Stepper = ({ type, steps, live, how, stays }: { type?: string; steps?: DrillStep[]; live?: JobView["drilling"]; how?: string; stays?: DrillStepId[] }) => {
+  const last = live && steps?.at(-1), all = stepsOf(type, how, isOld(how, steps) && (!live || onlyUnpacks(type ?? "", how)));
   // eslint-disable-next-line react-hooks/purity -- a clock
   const now = Date.now();
   return (
-    <ol className={styles.steps} data-many={stepsOf(type, how).length > 6 || undefined}>{stepsOf(type, how).map(([id, name]) => {
+    <ol className={styles.steps} data-many={all.length > 6 || undefined}>{all.map(([id, name]) => {
       const step = steps?.find((s) => s.id === id), here = !!step && step === last && step.result !== "none", bad = step && step.result !== "ok" && step.result !== "none" ? step.result : undefined;
       return (
-        <li key={id} data-l={!step ? undefined : here ? "here" : step.result === "none" ? "none" : "done"} data-r={bad}>
+        <li key={id} data-stays={(step ? step.result === "none" && ENDS.includes(id) : stays?.includes(id)) || undefined} data-l={!step ? undefined : here ? "here" : step.result === "none" ? "none" : "done"} data-r={bad}>
           <span className={styles.node}>{step && !here && step.result !== "none" && <Mark of={step.result} />}</span>
           <b>{name}</b>
-          <small>{!step || step.result === "none" ? NONE : here ? <><span>{took(now - Date.parse(step.at))}</span>{!!live?.total && <span>{`${bytes(live.done ?? 0)} / ${bytes(live.total)}`}</span>}</> : step.ms ? took(step.ms) : NONE}</small>
+          <small>{(step ? step.result === "none" && ENDS.includes(id) : stays?.includes(id)) ? "남김" : !step || step.result === "none" ? NONE : here ? <><span>{took(now - Date.parse(step.at))}</span>{!!live?.total && <span>{`${bytes(live.done ?? 0)} / ${bytes(live.total)}`}</span>}</> : step.ms ? took(step.ms) : NONE}</small>
         </li>
       );
     })}</ol>
@@ -110,7 +118,7 @@ const hinders = ({ problem, exact, free, need }: DrillReady, apart = false) => r
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
 // inside: it is a part of a restore, where the card and the file are chosen above it. no: why none can begin there.
-export function Stage({ inside, no = "", crowd, jobs, job, begun, first = "", source: given, pcOf, records, waits, onPick, onNow, onStop }: { inside?: boolean; no?: string; crowd?: Crowd; jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: DrillRecord[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string; how?: string; dock?: string; keep?: boolean; on?: boolean }) => Promise<void>; onStop: () => Promise<void> }) {
+export function Stage({ inside, no = "", crowd, jobs, job, begun, first = "", source: given, pcOf, records, waits, onPick, onNow, onStop }: { inside?: boolean; no?: string; crowd?: Crowd; jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: DrillRecord[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string; how?: string; dock?: string; keep?: boolean; folder?: boolean; on?: boolean }) => Promise<void>; onStop: () => Promise<void> }) {
   // given: the one file that this is about. Else the newest one is taken, until one is chosen with its store.
   const [chosen, setChosen] = useState<PickedFile | null>(null), file = chosen?.at ?? first;
   const source = useMemo((): FileSource | undefined => given ?? (chosen ? { place: chosen.place, name: chosen.name } : undefined), [given, chosen]);
@@ -123,9 +131,9 @@ export function Stage({ inside, no = "", crowd, jobs, job, begun, first = "", so
   const done = before !== null && !live && !waits && records[0] && records[0].id !== before ? records[0] : undefined;
   const idle = !live && !waits && !done;
   const [wish, setWay] = useState<DrillWay>(); // until one is chosen, it is done as the card says
-  const mine: DrillWay = job?.drillDocker ? wish ?? job.drillWay ?? { how: "unzip" } : { how: "unzip" };
+  const mine: DrillWay = job?.drillDocker ? wish ?? (job.drillKept ? startWay(job.type, job.drillWay) : job.drillWay) ?? { how: "unzip" } : { how: "unzip" };
   const shown = live ?? done, how = shown ? shown.how ?? "unzip" : mine.how;
-  const plain = !!job && onlyUnpacks(job.type, how), keeps = !!job?.drillKept; // plain: no folder of the PC is used
+  const plain = !!job && onlyUnpacks(job.type, how), keeps = !!job?.drillKept, folders = !!job?.drillFolder; // plain: no folder of the PC is used
   const docks = useDocks(job, !!job?.drillDocker && !why && mine.how === "docker", file), dock = mine.how === "docker" ? docks.looks[mine.pc ?? ""] : undefined;
   const button = useRef<HTMLButtonElement>(null), pressed = useRef(0);
   const stage = useRef<HTMLElement>(null);
@@ -172,7 +180,7 @@ export function Stage({ inside, no = "", crowd, jobs, job, begun, first = "", so
       const no = dockWhy(await dockOf(job!, mine.pc, file));
       if (no) { docks.look(mine.pc ?? ""); if (button.current) explain(button.current, restoreText(no)); return; }
     }
-    await onNow({ at: file || undefined, ...(job!.drillDocker && { how: mine.how, ...(mine.pc && { dock: mine.pc }), ...(keeps && { keep: !!mine.keep }), ...(mine.on && mine.how === "docker" && { on: true }) }), ...(source && { place: source.place, stored: source.name }) });
+    await onNow({ at: file || undefined, ...(job!.drillDocker && { how: mine.how, ...(mine.pc && { dock: mine.pc }), ...(keeps && { keep: !!mine.keep }), ...(folders && mine.how === "docker" && { folder: !!mine.folder }), ...(mine.on && mine.how === "docker" && { on: true }) }), ...(source && { place: source.place, stored: source.name }) });
     setBefore(last);
   };
   const press = () => {
@@ -199,18 +207,18 @@ export function Stage({ inside, no = "", crowd, jobs, job, begun, first = "", so
             crowd={crowd} cards={picker}
             onPick={(next) => change(() => { setChosen(null); setWay(undefined); setList(undefined); onPick(next); })} />
         </label>
-        <FilePicker key={job?.id} className={styles.file} job={job} files={(!why && list?.files) || NOTHING} when={timestamp} any={given ? undefined : why ? NONE : newest ? `최신 백업 ${timestamp(newest.at)}` : "최신 백업"} latest={latest} where={where} only={given?.place} anyFile={why ? undefined : (!file && done?.file) || nameAt(list?.files[0], latest)} no={fileReason}
+        <FilePicker key={job?.id} className={styles.file} job={job} files={(!why && list?.files) || NOTHING} when={madeAt} any={given ? undefined : why ? NONE : newest ? `최신 백업 ${madeAt(newest.at)}` : "최신 백업"} latest={latest} where={where} only={given?.place} anyFile={why ? undefined : (!file && done?.file) || nameAt(list?.files[0], latest)} no={fileReason}
           value={chosen ? fileKey(chosen) : first ? fileKey({ at: first, place: given?.place ?? ready?.place ?? "" }) : ""} onPick={(next) => change(() => setChosen(next))} />
       </div></>}
       {job && <div className={styles.ways}><small>테스트 방식</small>
-        <DrillWays live type={job.type} keeps={keeps} way={live ? { ...mine, how: live.how ?? "unzip" } : mine} docks={docks} box={{ job, on: !!live, kept: done?.box }} no={notDocked(job)} what={active || (!may("edit") ? "권한 없음" : no || why)} onPick={(way) => { setBefore(null); setSaid(""); setWay(way); }} />
+        <DrillWays key={job.id} live type={job.type} keeps={keeps} folders={folders} way={live ? { ...mine, how: live.how ?? "unzip" } : mine} docks={docks} box={{ job, on: !!live, kept: done?.box }} no={notDocked(job)} what={active || (!may("edit") ? "권한 없음" : no || why)} onPick={(way) => { setBefore(null); setSaid(""); setWay(way); }} />
       </div>}
       <div className={styles.body}>
         {done
           ? <Tip {...told(done)} className={styles.ring} data-end={done.result} style={{ "--p": 100 } as React.CSSProperties}><b><Mark of={done.result} /></b><small>{WORD[done.result]}</small></Tip>
           : <div className={styles.ring} style={{ "--p": live ? share : 0 } as React.CSSProperties}><b>{live ? `${share}%` : job ? <Icon type={job.type} /> : null}</b><small>{live ? "테스트 중" : waits ? "대기" : problem || !known ? NONE : "준비"}</small></div>}
         <div>
-          <Stepper type={job?.type} steps={live?.steps ?? done?.steps} live={live} how={how} />
+          <Stepper type={job?.type} steps={live?.steps ?? done?.steps} live={live} how={how} stays={shown ? undefined : staysOf(mine)} />
           <dl style={{ "--n": facts.length } as React.CSSProperties}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
         </div>
         <div className={styles.press}>
@@ -315,18 +323,19 @@ function Regular({ job, filling, leaving, onGone, pc, marks, picked, waits, left
 
 // What there is to say about a step, one fact after the other.
 function notes(r: Rec, s: DrillStep): string[] {
-  const stuck = s.result === "ok" || s.result === "none" ? [] : [s.id === "clear" ? "지우지 못한 파일이 있음" : r.message];
+  const stuck = s.result === "ok" || s.result === "none" ? [] : [s.id === "clear" ? "지우지 못한 파일이 있음" : s.id === "drop" ? "지우지 못한 컨테이너가 있음" : r.message];
   const room = r.need !== undefined && r.free !== undefined ? [`필요 ${bytes(r.need)}, 남음 ${bytes(r.free)}`] : [];
   if (s.id === "find") return [r.where ?? "", ...(r.parts ? [`파일 ${n(r.parts)}개`] : []), ...stuck];
   if (s.id === "fetch") return s.result === "none" ? ["저장 위치에서 바로 읽음"] : s.result === "ok" ? [`받은 용량 ${bytes(r.packed ?? 0)}`, "크기 일치"] : [...stuck, ...(s.result === "skipped" ? room : [])];
   if (s.id === "room") return [...stuck, ...room];
   if (s.id === "unpack") return s.result === "ok" ? [`파일 ${n(r.files ?? 0)}개`, r.folder ? "파일마다 크기 일치" : "파일마다 검사 값 일치"] : [...stuck, ...(r.last ? [`마지막으로 푼 파일 ${r.last}`] : [])];
-  if (s.id === "dock") return s.result === "ok" ? [...(r.maker ? [`버전 ${r.maker}`] : []), r.dock ?? ""] : stuck;
+  if (s.id === "dock") return s.result === "ok" ? [...(r.maker ? [`버전 ${r.maker}`, ...(r.made ? [`백업은 ${r.made}`] : [])] : []), r.dock ?? ""] : stuck;
   if (s.id === "put") return s.result === "ok" ? ["컨테이너에 복사"] : stuck;
   if (s.id === "boot") return s.result === "ok" ? ["정상 응답"] : stuck;
   if (s.id === "look") return s.result === "ok" ? factsOf(r.facts ?? {}) : stuck;
   if (s.result === "none") return ["삭제하지 않고 남김"];
-  return s.result === "ok" ? [onlyUnpacks(r.type, r.how) ? "컨테이너 삭제" : r.how ? "테스트 폴더와 컨테이너 삭제" : "테스트 폴더 비움", ...(r.most ? [`비운 용량 ${bytes(r.most)}`] : [])] : stuck;
+  if (s.id === "drop") return s.result === "ok" ? [r.box ? "컨테이너 삭제" : ""] : stuck;
+  return s.result === "ok" ? [!isOld(r.how, r.steps) ? "테스트 폴더 비움" : onlyUnpacks(r.type, r.how) ? "컨테이너 삭제" : "테스트 폴더와 컨테이너 삭제", ...(r.most ? [`비운 용량 ${bytes(r.most)}`] : [])] : stuck;
 }
 
 function Detail({ r, pc }: { r: Rec; pc?: string }) {
@@ -335,13 +344,13 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
   const rows: [string, string][] = [
     ["백업 파일", r.file ?? ""], ["저장 위치", r.where ?? ""], ...(pc ? [["PC", pc]] as [string, string][] : []), ["테스트 폴더", r.dir ?? ""],
     ["시작", `${day(r.at)} ${exact(r.at)}`], ["끝", r.durationMs ? `${day(r.at)} ${exact(new Date(Date.parse(r.at) + r.durationMs).toISOString())}` : ""],
-    ["푼 파일 개수", r.files === undefined ? "" : n(r.files)], ["테스트 방식", wayName(r.type, r.how)], ...(r.how ? [["도커를 쓴 PC", r.dock ?? ""], ["프로그램 버전", r.maker ?? ""], ...(r.box ? [["이미지", r.box.image], ["테스트 컨테이너", r.box.name]] : [])] as [string, string][] : []), ["시작한 사람", r.by ?? "자동"],
+    ["푼 파일 개수", r.files === undefined ? "" : n(r.files)], ["테스트 방식", wayName(r.type, r.how)], ...(r.how ? [["도커를 쓴 PC", r.dock ?? ""], ["프로그램 버전", r.maker ?? ""], ...(r.made ? [["백업을 만든 버전", r.made]] : []), ...(r.box ? [["이미지", r.box.image], ["테스트 컨테이너", r.box.name]] : [])] as [string, string][] : []), ["시작한 사람", r.by ?? "자동"],
   ];
   return (
     <div className={styles.detail}>
       <section>
         <h4>진행 단계</h4>
-        <ol className={styles.line}>{stepsOf(r.type, r.how).map(([id, name]) => {
+        <ol className={styles.line}>{stepsOf(r.type, r.how, isOld(r.how, r.steps)).map(([id, name]) => {
           const s = r.steps.find((one) => one.id === id);
           return (
             <li key={id} data-r={s && s.result !== "none" ? s.result : undefined}>
@@ -371,7 +380,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
         <span className={styles.end}><Drilled r={r} nth={nth} /><em>{WORD[r.result]}</em></span>
         <Kind type={r.type} />
         <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}{r.how && <span>도커</span>}<span>{r.where || NONE}</span></small></span>
-        <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} pin activateOnly head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
+        <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} pin activateOnly head={stepsOf(r.type, r.how, isOld(r.how, r.steps)).find(([id]) => id === s.id)?.[1] ?? ""} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || ENDS.includes(s.id) || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
         <span className={styles.much}><b>{spent(r) || NONE}</b><small>테스트에 쓴 공간</small></span>
         <span className={styles.duration}><b>{r.durationMs ? took(r.durationMs) : NONE}</b></span>
         <Arrow open={open} />

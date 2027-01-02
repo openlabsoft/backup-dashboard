@@ -26,13 +26,13 @@ export async function browsePage(path: string, files: boolean, word = "", previo
 }
 
 // As one folder is written in different ways: what was typed or saved can have other letters, or a stroke at its end.
-const keyOf = (path: string) => (/^[a-z]:|^\\\\/i.test(path) ? path.replaceAll("/", "\\").replace(/\\+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, ""));
+export const keyOf = (path: string) => (/^[a-z]:|^\\\\/i.test(path) ? path.replaceAll("/", "\\").replace(/\\+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, ""));
 const ROW_HEIGHT = 34; // px, the height of a line in Tree.module.css
 
-type Props = { at: string; above: string[]; files: boolean; round: number; onGo: (at: string) => void; onPick: (path: string) => void; onSaid: (text: string) => void };
+type Props = { at: string; above: string[]; files: boolean; round: number; onGo: (at: string) => void; onPick: (path: string) => void; onSaid: (text: string) => void; not?: (path: string) => string };
 
-// The folders as a tree. `at` is the chosen one, `above` the folders it lies in: they are open when the tree is. round: read again when it changes.
-export default function Tree({ at, above, files, round, onGo, onPick, onSaid }: Props) {
+// The folders as a tree. `at` is the chosen one, `above` the folders it lies in: they are open when the tree is. round: read again when it changes. not: why one of them cannot be chosen.
+export default function Tree({ at, above, files, round, onGo, onPick, onSaid, not }: Props) {
   const [inside, setInside] = useState<Record<string, Here>>({}); // by keyOf its path; "" is the PC
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [size] = useState(() => Math.max(1, Math.ceil(innerHeight / ROW_HEIGHT)));
@@ -79,11 +79,11 @@ export default function Tree({ at, above, files, round, onGo, onPick, onSaid }: 
   }
   const branch = (path: string, deep: number): React.ReactNode => {
     const here = inside[keyOf(path)], items = here?.items ?? [];
-    const row = (i: Item) => { const key = keyOf(i.path), mine = key === own; return (
+    const row = (i: Item) => { const key = keyOf(i.path), mine = key === own, no = not?.(i.path) || undefined; return (
       <li key={i.path} ref={here?.next && i === items.at(-1) && open[keyOf(path)] ? (node) => atEnd(node, () => void read(path, undefined, here).catch((e) => onSaid(e.message))) : undefined} role="treeitem" aria-selected={mine} aria-expanded={i.folder ? !!open[key] : undefined}>
         <div className={`${styles.line} ${mine ? styles.chosen : ""}`} style={{ paddingInlineStart: deep * 20 }}>
           {i.folder ? <button type="button" className={styles.flip} aria-label={`${i.name} ${open[key] ? "접기" : "펴기"}`} onClick={() => flip(i.path)}><Sign of="down" /></button> : <span className={styles.flip} />}
-          <button type="button" ref={mine ? chosen : undefined} className={styles.name} onClick={() => (i.folder ? onGo(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>
+          <button type="button" ref={mine ? chosen : undefined} className={styles.name} aria-disabled={!!no || undefined} title={no} onClick={() => (i.folder ? onGo(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>
         </div>
         {/* What leads to the chosen one is open at once, or the line would have no place yet. */}
         {i.folder && inside[key] && open[key] !== undefined && <Fold open={open[key]} enter={!(way === first ? over : over.slice(0, -1)).includes(key)}>{branch(i.path, deep + 1)}</Fold>}

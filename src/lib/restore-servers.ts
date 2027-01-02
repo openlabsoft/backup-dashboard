@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +9,7 @@ import { partsOf, TOLD } from "./extra";
 import { system } from "./platform";
 import type { Put } from "./restore-log";
 import { isIn, there } from "./restore-place";
-import { type RestoreInto, UNPACKS } from "./restore-types";
+import type { RestoreInto } from "./restore-types";
 import { loadSqlite } from "./restore-sql";
 import type { Job } from "./types";
 
@@ -59,8 +58,8 @@ export async function spotsFor(job: Job): Promise<Spot[]> {
   return topsOf(spotsOf(job, text)).filter(({ as }) => as !== "app.ini");
 }
 export const placesFor = async (job: Job) => (await spotsFor(job)).map(({ at }) => at);
-// Where each of them is unpacked, when there are several: all of it in one folder beside the one of the card. work: that folder, once it is made.
-export const intoFor = (job: Job, spots: Spot[], work = `${path.resolve(job.source)}${UNPACKS}…`): RestoreInto[] | undefined => (spots.length > 1 ? spots.map(({ as, at }) => ({ at, path: path.join(work, "files", ...as.split("/")) })) : undefined);
+// Where each of them is unpacked, when there are several: all of it in one folder beside the one of the card. work: that folder.
+export const intoFor = (spots: Spot[], work: string): RestoreInto[] | undefined => (spots.length > 1 ? spots.map(({ as, at }) => ({ at, path: path.join(work, "files", ...as.split("/")) })) : undefined);
 
 // The parts of a dump, moved to where they lie in each other. own: a folder beside them for what is made here.
 async function layDump(job: Job, into: string, own: string): Promise<Put[]> {
@@ -160,16 +159,13 @@ export async function readyServer(job: Job, into: string): Promise<Put[]> {
 }
 
 // A name can only be changed on the same drive. What belongs on another one is brought there first, into a folder of its own beside its place.
-export async function beside(puts: Put[], made: (work: string) => Promise<void>, room: (dir: string, from: string) => Promise<void>) {
+export async function beside(puts: Put[], make: (at: string) => Promise<string>, room: (dir: string, from: string) => Promise<void>) {
   for (const put of puts) {
     let up = path.dirname(put.at);
     while (!(await there(up)) && path.dirname(up) !== up) up = path.dirname(up);
     if ((await fs.stat(up)).dev === (await fs.stat(put.from)).dev) continue;
     await room(up, put.from);
-    const work = `${put.at}_복원중_${randomUUID().slice(0, 8)}`, to = path.join(work, "files");
-    await fs.mkdir(path.dirname(work), { recursive: true });
-    await fs.mkdir(work);
-    await made(work);
+    const to = path.join(await make(put.at), "files");
     await fs.cp(put.from, to, { recursive: true, preserveTimestamps: true, errorOnExist: true, filter: () => { check(); return true; } });
     await fs.rm(put.from, { recursive: true, force: true, maxRetries: 5 });
     put.from = to;

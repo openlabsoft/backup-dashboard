@@ -16,7 +16,7 @@ export type Recipe = {
   settle?: (box: Box) => Promise<void>; // when it stays: it is laid out so that SERVE can put its program up for people, with the accounts and rights it had
   live?: Live;
 };
-// How a container that was left is switched on. SERVE is a script in it that gets the port people use, and its number of the process is in /bd/pid.
+// How a container that was left is switched on. SERVE is a script in it that gets the address people use, like 127.0.0.1:3000, and its number of the process is in /bd/pid.
 export const SERVE = "/bd/serve.sh";
 export type Live = { good: string; line: string[] }; // good: says whether it answers; line: the program in there that joins its input and output to the port of the program
 const script = (box: Box, text: string) => box.sh(`printf '%s' "$1" > ${SERVE}`, [text]);
@@ -64,7 +64,7 @@ const gitea: Recipe = {
   },
   async settle(box) {
     await box.sh("pkill -x gitea; for n in $(seq 60); do pgrep -x gitea > /dev/null || exit 0; sleep 0.5; done; exit 1");
-    await script(box, `sed -i "s#^ROOT_URL = .*#ROOT_URL = http://127.0.0.1:$1/#" /bd/conf/app.ini\necho $$ > /bd/pid\nexec ${GITEA} gitea web -c /bd/conf/app.ini > /bd/gitea.log 2>&1\n`);
+    await script(box, `sed -i "s#^ROOT_URL = .*#ROOT_URL = http://$1/#" /bd/conf/app.ini\necho $$ > /bd/pid\nexec ${GITEA} gitea web -c /bd/conf/app.ini > /bd/gitea.log 2>&1\n`);
   },
   live: { good: "curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3000/api/healthz", line: ["nc", "127.0.0.1", "3000"] },
 };
@@ -94,7 +94,7 @@ async function until(box: Box, good: string, alive: string, problem: () => Promi
 const fault = (text: string) => last(text.split("\n").filter((one) => !/^\s*(Recovering|Perforce (server|db files)|Using the|Dumping|MD5|\.\.\.|Validating|$)/.test(one)).join("\n")).slice(0, 200);
 
 // The maker has no image of the server. Its program comes from the maker when it is needed, and is never kept or handed on.
-const FROM = process.env.BACKUP_P4_FROM ?? "https://cdist2.perforce.com/perforce";
+export const P4_FROM = process.env.BACKUP_P4_FROM ?? "https://cdist2.perforce.com/perforce";
 const P4_SIZE = 32 * 1024 * 1024; // both programs, about
 const ROOT = '"$1"';
 const P4 = "HOME=/bd p4 -p 127.0.0.1:1666 -u backup-dashboard -c backup-dashboard";
@@ -118,6 +118,9 @@ open my $a, ">", "/bd/accounts"; for (@stay) { (my $n = $_->{name}) =~ s/\@\@/@/
 `;
 // Stops the server and waits for its end.
 const HALT = `for p in /proc/[0-9]*; do case "$(tr '\\0' ' ' < "$p/cmdline" 2> /dev/null)" in "p4d -r"*) kill "\${p#/proc/}";; esac; done; for n in $(seq 120); do grep -a -l '^p4d' /proc/[0-9]*/cmdline > /dev/null 2>&1 || exit 0; sleep 0.5; done; exit 1`;
+// Since 2025 a server where nothing else was set asks everybody for a strong password and knows nobody new. What was not set when the backup was made meant this.
+const MEANT = { security: "0", "run.users.authorize": "0" };
+const LOOSE = Object.entries({ ...MEANT, "dm.user.noautocreate": "0" }).map(([name, value]) => `-v ${name}=${value}`).join(" "); // in the test nobody but this program is there
 const BACK = ["user", "user.rp", "protect", "group"];
 const RULES = /^(?:[^:=\n]*:\s*)?((?:security|dm\.user\.[a-z]+|dm\.protects\.[a-z.]+|dm\.password\.[a-z]+|run\.users\.authorize))\s*=\s*(\w+)/gm;
 
@@ -139,7 +142,7 @@ const perforce: Recipe = {
   extra: P4_SIZE,
   room: (size) => size * 2, // the database grows when it is made again
   async prepare(box, arch) {
-    const from = `${FROM}/r${box.spec.version.slice(2)}/bin.linux26${arch === "arm64" ? "aarch64" : "x86_64"}`;
+    const from = `${P4_FROM}/r${box.spec.version.slice(2)}/bin.linux26${arch === "arm64" ? "aarch64" : "x86_64"}`;
     let done = 0;
     const sums = (await bring(from, "SHA256SUMS", () => {})).toString("latin1");
     const items = [];
@@ -183,7 +186,7 @@ const perforce: Recipe = {
     const depots = depotsIn(/server\.depot\.root\s*=\s*(.+)/.exec(kept)?.[1]?.replace(/\s*\((configure|default|-v)\).*$/, "").trim() ?? "", box.spec.options.source ?? "", root, given[2] === "-C1");
     Object.assign(box.spec.options, { cased: given[2], depots, rules: [...kept.matchAll(RULES)].map(([, name, value]) => `${name}=${value}`).join(" ") });
     await box.sh(`cd ${ROOT} && for one in ${ASIDE.join(" ")}; do if [ -e "/bd/aside/db.$one" ]; then rm -f "db.$one"; elif [ -e "db.$one" ]; then mv "db.$one" /bd/aside/; fi; done`, given);
-    await box.ask(`exec p4d -r ${ROOT} "$3" -p 127.0.0.1:1666 -v server.depot.root="$4" -L /bd/p4d.log -J off > /bd/out.log 2>&1`, [...given, depots], { back: true });
+    await box.ask(`exec p4d -r ${ROOT} "$3" -p 127.0.0.1:1666 ${LOOSE} -v server.depot.root="$4" -L /bd/p4d.log -J off > /bd/out.log 2>&1`, [...given, depots], { back: true });
     await until(box, `${P4} info > /dev/null 2>&1 || P4CHARSET=utf8 ${P4} info > /dev/null 2>&1`, "grep -a -l '^p4d' /proc/[0-9]*/cmdline > /dev/null 2>&1", async () => `퍼포스가 켜지지 않음. ${fault((await box.ask("tail -3 /bd/out.log; true")).output)}`.trim());
   },
   async look(box) {
@@ -219,7 +222,8 @@ const perforce: Recipe = {
       rm -f /bd/user.txt /bd/protect.txt /bd/users.out; exit $done`, [...given, PEOPLE, other ? "yes" : ""]);
     // Nobody gets in who could not before: no new accounts, and nobody can give a first password to an account without one.
     const own = rules.split(" ").filter((one) => one && !/^dm\.user\.(noautocreate|setinitialpasswd)=/.test(one) && !(other && one.startsWith("security=")));
-    const set = [...own, "dm.user.noautocreate=2", "dm.user.setinitialpasswd=0", ...(other ? ["security=3"] : [])].map((one) => `-v ${one}`).join(" ");
+    const unset = Object.entries(MEANT).filter(([name]) => !own.some((one) => one.startsWith(`${name}=`)) && !(other && name === "security")).map(([name, value]) => `${name}=${value}`);
+    const set = [...own, ...unset, "dm.user.noautocreate=2", "dm.user.setinitialpasswd=0", ...(other ? ["security=3"] : [])].map((one) => `-v ${one}`).join(" ");
     const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
     await script(box, `echo $$ > /bd/pid\nexec p4d -r ${quoted(root)} ${cased} -p 127.0.0.1:1666 ${set} -v server.depot.root=${quoted(depots)} -L /bd/p4d.log -J off > /bd/out.log 2>&1\n`);
   },

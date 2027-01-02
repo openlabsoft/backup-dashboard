@@ -1,12 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BoxLive, DrillKept } from "@/lib/drill-kinds";
 import { restoreText } from "@/lib/words";
 import type { JobView } from "@/lib/types";
 import { ask } from "./ask";
 import cards from "./Backups.module.css";
 import Bubble from "./Bubble";
-import { copy } from "./copy";
-import { buttonState, explain } from "./explain";
+import DockAccess, { Copied } from "./DockAccess";
+import { buttonState } from "./explain";
 import { bytes, timestamp } from "./format";
 import Glide from "./Glide";
 import Icon, { Sign } from "./Icon";
@@ -40,23 +40,18 @@ function useLive(job: JobView, one: DrillKept, say: (text: string) => void): [Lo
   return [live, turn];
 }
 
-function Copied({ name, text, children }: { name: string; text: string; children?: React.ReactNode }) {
-  const id = useId();
-  return <div className={styles.line}><small>{name}</small><code id={id} data-keep dir="ltr">{text}</code><button type="button" aria-describedby={id} onClick={(e) => { const on = e.currentTarget; void copy(text).then((done) => explain(on, done ? "복사 완료" : "복사 실패", 1500, undefined, !done)); }}><Sign of="copy" />복사</button>{children}</div>;
-}
 // How to get into one that is on. Its program answers on the PC with that Docker alone, so elsewhere the address leads nowhere.
 function LookInside({ job, one, live }: { job: JobView; one: DrillKept; live: Look }) {
-  const name = one.box!.name, far = !!(job.pc || one.pc), port = live.port;
+  const name = one.box!.name, far = !!(job.pc || one.pc), { port, host, blocked } = live;
+  const ends = live.ends && <span>{`${timestamp(live.ends)}에 자동으로 꺼짐`}</span>;
   if (!port) return <div className={styles.inside}>
-    <Copied name="파일 보기" text={`docker exec -it -w /bd/files ${name} sh`} />
-    <Copied name="PC로 꺼내기" text={`docker cp ${name}:/bd/files .`} />
-    <p><b data-keep>{one.dock}</b><span>이 PC의 터미널에서 실행</span></p>
+    <Copied name="파일 보기"><span data-keep>{`docker exec -it -w /bd/files ${name} sh`}</span></Copied>
+    <Copied name="PC로 꺼내기"><span data-keep>{`docker cp ${name}:/bd/files .`}</span></Copied>
+    <p><b data-keep>{one.dock}</b><span>이 PC의 터미널에서 실행</span>{ends}</p>
   </div>;
-  const web = job.type === "gitea", url = web ? `http://127.0.0.1:${port}/` : `127.0.0.1:${port}`;
   return <div className={styles.inside}>
-    <Copied name={web ? "주소" : "P4V 서버 주소"} text={url}>{web && (far ? <button type="button" className={styles.go} onClick={(e) => explain(e.currentTarget, "도커가 있는 PC의 브라우저에서만 열림")}><Sign of="open" />열기</button> : <a className={styles.go} href={url} target="_blank" rel="noopener noreferrer"><Sign of="open" />열기</a>)}</Copied>
-    {live.accounts && <div className={styles.line}><small>로그인 계정</small><span className={styles.names}>{live.accounts.map((who) => <b key={who} data-keep>{who}</b>)}</span></div>}
-    <p><b data-keep>{one.dock}</b><span>이 PC에서만 열림</span><span>{web ? "백업할 때의 계정으로 로그인" : "백업할 때의 비밀번호로 로그인하고 새 워크스페이스 만들기"}</span><span>밖으로 나가는 연결 없음</span></p>
+    <DockAccess short on type={job.type} port={port} host={host} open={!!host} far={far} blocked={blocked} accounts={live.accounts} />
+    <p><b data-keep>{one.dock}</b><span>밖으로 나가는 연결 없음</span>{ends}</p>
   </div>;
 }
 

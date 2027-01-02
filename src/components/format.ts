@@ -19,6 +19,11 @@ export const timestamp = (iso: string) => {
   const date = language === "ko" ? dayKey(iso).replaceAll("-", ".") : rowDate.format(Date.parse(iso));
   return `${date} ${hour(iso)}`;
 };
+// The same in words, for choosing a backup file. Other languages keep their own form.
+export const madeAt = (iso: string) => {
+  const d = new Date(iso);
+  return language === "ko" ? `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${d.getMinutes()}분` : timestamp(iso);
+};
 // How many records at most: 100만, and in full where the word for it would be a long one.
 const most = new Intl.NumberFormat(language, { notation: /^(ko|ja|zh)/.test(language) ? "compact" : "standard", useGrouping: "always" });
 export const mostWord = (max: number, unit = "") => (max ? `${most.format(max)}${unit}` : "제한 없음");

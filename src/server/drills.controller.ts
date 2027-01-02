@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Query } from "@nestjs/common";
-import { liveBox, turnBox } from "../lib/drill-live";
-import { closeWork, dockPcs, doWork, dropKept, endWork, openWork, seeBox, seeWork, stepWork, writeWork } from "../lib/drill-dock";
+import { liveBox, lookDocking, setDocking, turnBox } from "../lib/drill-live";
+import { versionsFor } from "../lib/drill-versions";
+import { closeWork, docking, dockPcs, doWork, dropKept, endWork, openWork, seeBox, seeWork, stepWork, writeWork } from "../lib/drill-dock";
 import { lookFor } from "../lib/drill-box";
 import { isBoxed } from "../lib/drill-kinds";
 import { wayOf } from "../lib/validate";
@@ -55,7 +56,16 @@ export class DrillsController {
   @Get("docks")
   docks() { return dockPcs(); }
   @Get(":id/dock")
-  dock(@Param("id") id: string, @Query("dock") pc = "", @Query("at") at?: string, @Query("more") more?: string) { return drillDock(id, pc, at || undefined, more === "yes"); }
+  dock(@Param("id") id: string, @Query("dock") pc = "", @Query("at") at?: string, @Query("more") more?: string, @Query("set") set?: string) { return drillDock(id, pc, at || undefined, more === "yes", set === "yes"); }
+  // Other versions of its program that a backup can be tried out with.
+  @Get(":id/versions")
+  versions(@Param("id") id: string, @Query("at") at?: string) { return versionsFor(id, at || undefined); }
+  // How the containers of that Docker are switched on.
+  @Get(":id/docking")
+  docking(@Param("id") id: string, @Query("dock") pc = "") { return docking(pc, id); }
+  @Post(":id/docking")
+  @HttpCode(200)
+  setDocking(@Param("id") id: string, @Query("dock") pc = "", @Body() body: Record<string, unknown> = {}) { return docking(pc, id, body); }
   // The container of its test, while that runs.
   @Get(":id/box")
   seen(@Param("id") id: string) { return seeBox(id); }
@@ -80,6 +90,12 @@ export class DrillsController {
     if (what === "drop") return dropKept("", String(body.name)).then(() => ({ ok: true }));
     if (what === "live") return liveBox(String(body.name));
     if (what === "turn") return turnBox(String(body.name), body.on === true);
+    if (what === "setup") {
+      const { card, set } = body;
+      if (typeof card !== "string" || !card || card.length > 200) throw new Error("잘못된 요청");
+      const type = isBoxed(body.type) ? body.type : undefined;
+      return set && typeof set === "object" ? setDocking(card, set as Record<string, unknown>, type) : lookDocking(card, type);
+    }
     throw new NotFoundException();
   }
 
@@ -92,7 +108,7 @@ export class DrillsController {
   @Post(":id/now")
   @HttpCode(200)
   async now(@Param("id") id: string, @Body() body: Record<string, unknown> = {}) {
-    await drillNow(id, { at: typeof body.at === "string" && body.at ? body.at : undefined, ...(body.place !== undefined && { source: { place: String(body.place), name: String(body.stored ?? "") } }), ...(body.how !== undefined && { way: wayOf(body.how, body.dock, body.keep, body.on) }) });
+    await drillNow(id, { at: typeof body.at === "string" && body.at ? body.at : undefined, ...(body.place !== undefined && { source: { place: String(body.place), name: String(body.stored ?? "") } }), ...(body.how !== undefined && { way: wayOf(body.how, body.dock, body.keep, body.on, body.folder) }) });
     return { ok: true };
   }
 

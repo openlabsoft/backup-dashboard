@@ -46,6 +46,7 @@ import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } 
 import type { Job, JobType } from "../lib/types";
 import { asDownload, breakOff, downloadState, liesAt } from "./as-download";
 import { addPeer } from "../lib/relay-add";
+import { planPeer } from "../lib/relay-plan";
 import { explorePeer } from "../lib/relay-explore";
 import { phoneTakes } from "../lib/relay-takes";
 import { takes } from "../lib/takes";
@@ -578,6 +579,15 @@ export class JobsController {
     const who = member(req);
     if (who?.id !== "" || req.headers["x-backup-phone"] !== "read" || !atLeast(who, "edit") || !body) throw new Error("권한 없음");
     return addPeer(body);
+  }
+
+  // When a backup runs, for the phone that is connected with another PC, see relay-plan.ts.
+  @Post("phone-plan")
+  @HttpCode(200)
+  async phonePlan(@Req() req: Request, @Body() { body }: { body?: Record<string, unknown> } = {}) {
+    const who = member(req);
+    if (who?.id !== "" || req.headers["x-backup-phone"] !== "read" || !atLeast(who, "edit") || !body) throw new Error("권한 없음");
+    return planPeer(body);
   }
 
   @Get("phone-read")

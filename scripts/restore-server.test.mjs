@@ -11,12 +11,13 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { after } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
+import { player } from "./play.mjs";
 
 const home = process.cwd(), root = await mkdtemp(join(import.meta.dirname, "fake-restore-server-")), at = (...names) => join(root, ...names);
 after(async () => { process.chdir(home); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 Object.assign(process.env, { BACKUP_DATA_DIR: at("data"), BACKUP_QUIET_MS: "0", PORT: "3999" });
 const require = createRequire(import.meta.url), lib = (name) => require(`../dist/lib/${name}.js`);
-const play = (name, more) => { const file = require.resolve(`../dist/lib/${name}.js`); require(file); require.cache[file].exports = { ...require.cache[file].exports, ...more }; };
+const play = player(require, "../dist/lib");
 
 // The server: on or off by its service. stuck: it answers although its service is off; dead: what it has now keeps it from answering.
 const server = { state: "RUNNING", did: [], stuck: false, dead: async () => false };
@@ -26,12 +27,11 @@ play("gitea", { serviceState: async () => server.state, stopService: async () =>
 play("perforce", { answers: up, waitForAnswer: again });
 play("drill-pack", { makerOf: async ({ type }) => (type === "gitea" ? "1.24.2" : "NTX64/2024.1") });
 const docker = { did: [], wrong: "", pc: undefined, got: 0 };
-play("drill-dock", { dockName: async () => "도커 PC", dockAt: (pc, spec) => {
+play("drill-dock", { dockName: async () => "도커 PC", docking: async () => ({ version: "" }), dockAt: (pc, spec) => {
   Object.assign(docker, { did: [], pc, got: 0 });
   const does = (what) => async () => { docker.did.push(what); if (docker.wrong === what) throw new Error(`${what} 실패`); };
   return { spec, install: does("install"), put: async (tar) => { for await (const part of tar) docker.got += part.length; await does("put")(); }, boot: does("boot"), look: async () => { await does("look")(); return { repos: 1, users: 2 }; }, close: does("close") };
 } });
-delete require.cache[require.resolve("../dist/lib/drill.js")]; // it came with the first of them, and knows none of what is played
 
 const P4D = process.env.P4D ?? "C:\\Program Files\\Perforce\\DVCS\\p4d.exe", live = (...names) => at("live", ...names);
 const card = (id, more) => ({ id, name: id, type: "folder", method: "zip", prefix: id, source: at("dump", id), tempDir: at("temp"), address: "localhost:1", program: "", dest: at("places", id), days: 1, keep: 3, time: "02:00", retryMinutes: 10, enabled: false, ...more });
@@ -57,7 +57,7 @@ const turn = (id, more) => update((d) => { Object.assign(d.jobs.find((j) => j.id
 const now = async () => (await restoreView()).now;
 const asked = async () => { for (let i = 0; i < 2000; i++) { const its = await now(); if (!its) assert.fail((await restoreView()).records[0].message); if (its.asks) return its; await wait(20); } assert.fail("never ready"); };
 const ended = async () => { for (let i = 0; i < 2000; i++) { if (!(await now())) return (await restoreView()).records[0]; await wait(20); } assert.fail("never over"); };
-const left = async (id) => (await readdir(live())).filter((name) => name.startsWith(id) && name.includes("_복원"));
+const left = async (id) => (await readdir(live())).filter((name) => name.startsWith(id) && /_restoring|_before-restore|_복원/.test(name));
 
 // As Gitea writes it: names in ` and ", texts with every sign that could end an order too early.
 const ODD = "한글; '따옴표' -- 그냥\n글 /* \" ` ;";
@@ -83,7 +83,7 @@ test("a dump of Gitea that is not sound in Docker changes nothing", async () => 
   assert.equal(ready.problem, undefined);
   assert.deepEqual(ready.puts.toSorted(), [live("tea", "custom"), live("tea", "data"), live("tea-lfs"), live("tea-repos")].sort());
   // Each of them is shown with the place that it is unpacked to.
-  const into = (work, ...names) => live(work, "files", ...names), before = "tea_복원중_…";
+  const into = (work, ...names) => live(work, "files", ...names), before = "tea_restoring";
   assert.deepEqual(Object.fromEntries(ready.into.map(({ at, path }) => [at, path])), { [live("tea", "custom")]: into(before, "custom"), [live("tea", "data")]: into(before, "data"), [live("tea-lfs")]: into(before, "data", "lfs"), [live("tea-repos")]: into(before, "repos") });
   for (const wrong of ["install", "boot", "look"]) {
     docker.wrong = wrong;
@@ -99,7 +99,7 @@ test("a dump of Gitea that is not sound in Docker changes nothing", async () => 
 
 test("into another folder only the files of a server come out, and it keeps running", async () => {
   const { files: [file], place } = await restoreReady("tea"), did = server.did.length;
-  assert.match((await restoreReady("tea", file.at, place, live("tea-repos", "me"))).problem, /원본 폴더 안/); // also in the folders that only its settings name
+  assert.match((await restoreReady("tea", file.at, place, live("tea-repos", "me"))).problem, /원본 폴더와 그 안/); // also in the folders that only its settings name
   await restoreGo("tea", false, file.at, place, at("other"));
   const r = await ended();
   assert.deepEqual([r.result, r.message, r.to], ["ok", "", at("other", "tea")]);
@@ -121,7 +121,7 @@ test("one of several folders in use: all stay, and it can be tried again", { ski
   await restoreGo("tea");
   assert.match((await asked()).said, /사용 중/);
   await isSecond("tea");
-  assert.deepEqual((await left("tea")).filter((name) => name.includes("복원전")), []);
+  assert.deepEqual((await left("tea")).filter((name) => name.includes("before-restore")), []);
   const gone = new Promise((done) => holder.on("exit", done));
   holder.stdin.write("x");
   await gone;
@@ -200,7 +200,7 @@ test("a dump of Gitea comes back, every part at its place", async () => {
   assert.equal(r.puts.length, 4);
   for (const { at: to, old } of r.puts) assert.ok(existsSync(to) && existsSync(old), old);
   assert.equal(await text(join(r.puts.find((one) => one.at.endsWith("data")).old, "gitea.db")), "second");
-  assert.deepEqual((await left("tea")).filter((name) => name.includes("복원중")), []);
+  assert.deepEqual((await left("tea")).filter((name) => name.includes("restoring")), []);
 });
 
 test("what does not fit says why", async () => {
@@ -245,8 +245,8 @@ test("what belongs on another drive is brought there first", async (t) => {
   t.after(() => rm(far, { recursive: true, force: true }));
   if ((await stat(far)).dev === (await stat(root)).dev) return t.skip("one drive only");
   await put(at("near", "깊은", "a"), "x");
-  const puts = [{ at: join(far, "repos"), from: at("near") }], made = [];
-  await beside(puts, async (work) => { made.push(work); }, async () => {});
+  const puts = [{ at: join(far, "repos"), from: at("near") }], made = [], { makeWork } = lib("restore-place");
+  await beside(puts, async (to) => { const { work } = await makeWork(to); made.push(work); return work; }, async () => {});
   assert.deepEqual([await text(join(puts[0].from, "깊은", "a")), existsSync(at("near")), dirname(made[0])], ["x", false, far]);
   await rename(puts[0].from, puts[0].at); // which is all that is left to do
 });

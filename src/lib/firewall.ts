@@ -7,11 +7,11 @@ import { windows } from "./platform";
 import { addAct, update } from "./store";
 
 // The firewall of Windows, in front of the port of the dashboard: firewall.ps1 looks at it and opens it, here it is asked. Another firewall is not seen.
-// far: the port for phones alone, to which they come from the internet.
-async function ask(what: "look" | "open", timeout: number, far?: number): Promise<string> {
+// port: another one than that of the dashboard, which is only looked at. far: the port for phones alone, to which they come from the internet.
+async function ask(what: "look" | "open", timeout: number, far?: number, port?: number): Promise<string> {
   const file = path.join(os.tmpdir(), `backup-dashboard-${randomUUID()}.json`);
   try {
-    await run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(process.cwd(), "firewall.ps1"), "-Do", what, "-Port", String(far ?? process.env.PORT), ...(far ? ["-Far"] : []), "-Node", process.execPath, "-Say", file], timeout);
+    await run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(process.cwd(), "firewall.ps1"), "-Do", what, "-Port", String(far ?? port ?? process.env.PORT), ...(far ? ["-Far"] : []), "-Node", process.execPath, "-Say", file], timeout);
     return await fs.readFile(file, "utf8").then((t) => String((JSON.parse(t) as { is: string }).is), () => "");
   } finally {
     await fs.rm(file, { force: true }).catch(() => {});
@@ -19,8 +19,8 @@ async function ask(what: "look" | "open", timeout: number, far?: number): Promis
 }
 
 // null: not known, which is always so elsewhere than on Windows.
-export async function firewall(far?: number): Promise<boolean | null> {
-  const is = windows ? await ask("look", 30000, far) : "";
+export async function firewall(far?: number, port?: number): Promise<boolean | null> {
+  const is = windows ? await ask("look", 30000, far, port) : "";
   return is === "open" ? true : is === "closed" ? false : null;
 }
 

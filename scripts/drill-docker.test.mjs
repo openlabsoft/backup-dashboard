@@ -118,6 +118,7 @@ echo "$*" >> "${asked}"
 case "$1 $2" in
   "version "*) echo "27.1.0|linux|amd64";;
   "image inspect") case "$*" in *1.24.2) echo "sha256:1";; *) exit 1;; esac;;
+  "images "*) exit 0;;
   "pull "*) echo "Error response from daemon: unknown: failed to resolve reference: unexpected status from HEAD request to https://registry-1.docker.io/v2/: 429 Too Many Requests" >&2; exit 1;;
   "system df") printf 'Images|1.5GB\nContainers|500MB\nLocal Volumes|0B\n';;
   *) exit 1;;
@@ -141,4 +142,37 @@ esac
     assert.doesNotMatch(await readFile(asked, "utf8"), /^(ps|images|container|stats|inspect)\b/m); // nothing of others is listed
     await assert.rejects(new Box({ type: "gitea", version: "1.24.1", size: 1, hours: 1 }).install(), /도커 허브의 내려받기 한도를 넘음/);
   } finally { process.env.PATH = path; globalThis.fetch = fetch; }
+});
+
+// What is deleted after a test bears a name of ours. An image that somebody had without this name, with the same content, never gets one.
+test("an image that was here already is never marked as ours", { skip: process.platform === "win32" }, async () => {
+  const bin = join(home, "bin2"), asked = join(home, "asked2.txt"), path = process.env.PATH, { fetch } = globalThis, one = `sha256:${"a".repeat(64)}`, other = `sha256:${"b".repeat(64)}`;
+  await mkdir(bin);
+  await writeFile(join(bin, "docker"), `#!/bin/sh
+echo "$*" >> "${asked}"
+case "$1 $2" in
+  "version "*) echo "27.1.0|linux|amd64";;
+  "images -a") printf '%s\\n' "$HAD";;
+  "image inspect") [ -e "${bin}/pulled" ] && case "$*" in *backup-dashboard*) exit 1;; *) echo ${one};; esac;;
+  "pull "*) touch "${bin}/pulled";;
+  "run "*) printf '%064d\\n' 7;;
+  "exec "*) echo "overlay 99999999 1 99999999 1% /";;
+  *) exit 0;;
+esac
+`);
+  await chmod(join(bin, "docker"), 0o755);
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  globalThis.fetch = async () => Response.json({ images: [{ os: "linux", architecture: "amd64", size: 3 }] });
+  try {
+    const { Box } = require("../dist/lib/drill-box.js");
+    for (const [had, ours] of [[one, false], [other, true]]) {
+      process.env.HAD = had;
+      await rm(join(bin, "pulled"), { force: true }); await rm(asked, { force: true });
+      const box = new Box({ type: "gitea", version: "1.24.1", size: 1, hours: 1, options: {} });
+      await box.install(); await box.close();
+      const said = await readFile(asked, "utf8");
+      assert.deepEqual([/^pull /m.test(said), /^tag /m.test(said), /^rmi /m.test(said)], [true, ours, ours]);
+      assert.match(said, ours ? /^run .*backup-dashboard-drill-[0-9a-f]+\/gitea:1\.24\.1 /m : /^run .* gitea\/gitea:1\.24\.1 /m);
+    }
+  } finally { process.env.PATH = path; globalThis.fetch = fetch; delete process.env.HAD; }
 });

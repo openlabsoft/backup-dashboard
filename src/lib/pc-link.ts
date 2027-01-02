@@ -104,7 +104,7 @@ async function obey(line: Sealed, { do: did, method, url, level, by, body, parce
     // Only the hub's transfer loop may exchange pieces. A forwarded browser request cannot start a second hop.
     if (path.startsWith("/api/ship") && (!parcel || method !== "POST" || !/^\/api\/ship\/(offer|names|read|close|leave|accept|list|write|finish|step|abort)$/.test(path))) return answer(403, { error: "권한 없음" });
     // The same for the containers of restore drills.
-    if (path.startsWith("/api/drills/box") && (!parcel || method !== "POST" || !/^\/api\/drills\/box\/(look|open|do|write|end|step|see|close|drop|live|turn)$/.test(path))) return answer(403, { error: "권한 없음" });
+    if (path.startsWith("/api/drills/box") && (!parcel || method !== "POST" || !/^\/api\/drills\/box\/(look|open|do|write|end|step|see|close|drop|live|turn|setup)$/.test(path))) return answer(403, { error: "권한 없음" });
     const look = method === "GET" || method === "HEAD";
     // Through the same door as everybody else: the level is looked at there.
     const r = await fetch(to, { method, headers: { ...INSIDE, ...(phoneRead && { "x-backup-phone": "read" }), ...(admin && { "x-backup-admin": "yes" }), "x-backup-level": level, "x-backup-by": encodeURIComponent(String(by ?? "")), "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });

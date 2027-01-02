@@ -12,7 +12,7 @@ import { change, freeOf, isLost, keptOf, logOf, lostText, MAKES, one, pcOf, stir
 
 // Virtual restore drills: those there were, and one right now. Nothing is unpacked anywhere. Those from before the card was made are worked out by a rule, as its log is.
 type Result = DrillRecord["result"];
-type Step = Exclude<DrillStepId, "dock" | "put" | "boot" | "look">; // nothing virtual is put in Docker
+type Step = Exclude<DrillStepId, "dock" | "put" | "boot" | "look" | "drop">; // nothing virtual is put in Docker
 type End = { result: Result; message: string; at?: DrillStepId }; // at: the step it ends at
 const PACE: Partial<Record<DrillStepId, number>> & Record<Step, number> = { find: 700, fetch: 4000, room: 700, unpack: 6000, clear: 700 }; // ms for a step of one right now
 export const HOME = `${MAKES}\\virtual\\drill`;

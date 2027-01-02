@@ -37,7 +37,7 @@ export function useKept<T>(there: T, save: (value: T) => Promise<unknown>) {
   return { value: mine ? mine.value : there, set, said: <small role="status">{state === "saved" ? "저장됨" : ""}</small> };
 }
 
-function Switch({ text, name, on }: { text: string; name: "on" | "show" | "run" | "files" | "add" | "drill" | "stores"; on: boolean }) {
+function Switch({ text, name, on }: { text: string; name: "on" | "show" | "run" | "files" | "add" | "drill" | "stores" | "plan" | "unlink"; on: boolean }) {
   const { value, set, said } = useKept(on, (next) => put({ [name]: next }));
   return <label className={styles.toggle}>{text}{said}<input type="checkbox" role="switch" name={name} checked={value} onChange={(e) => void set(e.target.checked, e.currentTarget)} /></label>;
 }
@@ -56,7 +56,7 @@ function Minutes({ minutes }: { minutes: number }) {
 }
 
 // What the app may do. There is no button to save it.
-export default function PhoneCan({ view: { on, show = true, run = true, files = true, add = false, drill = false, stores = false, minutes = 10 } }: { view: NotifyView["phone"] }) {
+export default function PhoneCan({ view: { on, show = true, run = true, files = true, add = false, drill = false, stores = false, plan = false, unlink = false, minutes = 10 } }: { view: NotifyView["phone"] }) {
   return (
     <div className={look.can}>
       <Switch text="알림 받기" name="on" on={on} />
@@ -64,8 +64,10 @@ export default function PhoneCan({ view: { on, show = true, run = true, files = 
       <Switch text="지금 백업" name="run" on={run} />
       <Switch text="파일 관리" name="files" on={files} />
       <Switch text="백업 추가" name="add" on={add} />
+      <Switch text="백업 일정 변경" name="plan" on={plan} />
       <Switch text="복원 테스트" name="drill" on={drill} />
       <Switch text="공용 저장소 변경" name="stores" on={stores} />
+      <Switch text="PC 연결 끊기" name="unlink" on={unlink} />
       <Minutes minutes={minutes} />
     </div>
   );

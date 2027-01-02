@@ -51,7 +51,7 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
   const checked = [...(r.how === "unzip" ? ["프로그램이 켜지는지는 확인 안 함"] : []), ...(r.facts ? [["도커", ...factsOf(r.facts)].join(" ")] : [])];
   const notes = (i: number) => (i === 0 ? (r.saved ? [r.saved] : []) : i === 1 ? [...(apart ? [] : found), ...checked] : apart ? found : []);
   const rows: [string, React.ReactNode][] = [
-    ["백업 파일", r.file], ["저장 위치", r.where], ...(pc ? [["PC", pc]] as [string, string][] : []), ["복원 위치", r.to && !r.puts.length ? r.to : r.puts.map(({ at }) => <span key={at} data-keep>{at}</span>)], ...(r.dock ? [["도커를 쓴 PC", r.dock], ["프로그램 버전", r.maker], ["이미지", r.box?.image], ["테스트 컨테이너", r.box?.name]] as [string, string | undefined][] : []),
+    ["백업 파일", r.file], ["저장 위치", r.where], ...(pc ? [["PC", pc]] as [string, string][] : []), ["복원 위치", r.to && !r.puts.length ? r.to : r.puts.map(({ at }) => <span key={at} data-keep>{at}</span>)], ...(r.dock ? [["도커를 쓴 PC", r.dock], ["프로그램 버전", r.maker], ["백업을 만든 버전", r.made], ["이미지", r.box?.image], ["테스트 컨테이너", r.box?.name]] as [string, string | undefined][] : []),
     r.to ? ["원본 폴더", "그대로 둠"] : ["이전 폴더", r.puts.filter((one) => one.old).map(({ old, bytes: size }) => <span key={old}><span data-keep>{old}</span>{!!size && <b>{` ${bytes(size)}`}</b>}</span>)],
     ["시작", timestamp(r.at)], ["시작한 사람", r.by],
   ];

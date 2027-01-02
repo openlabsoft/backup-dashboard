@@ -13,7 +13,8 @@ const MOST = 1000; // told to a page
 // One original folder. from: where the unpacked one lies until then.
 export type Put = { at: string; from: string; old?: string };
 // What has to be tidied up or brought to its end when the program is cut off. work: the folder that it made itself beside the original; more: the same beside originals on other drives; putting: from here on the originals are exchanged; locked: the backup that was locked only meanwhile.
-export type Under = { record: RestoreRecord; work?: string; more?: string[]; puts?: Put[]; putting?: boolean; locked?: At[] };
+// ids: what the system knows each of those folders by. Their names are easily guessed, so one that somebody made since is told apart by that.
+export type Under = { record: RestoreRecord; work?: string; more?: string[]; ids?: Record<string, string>; puts?: Put[]; putting?: boolean; locked?: At[] };
 
 const parse = (text: string) => text.split("\n").flatMap((line) => { try { return [JSON.parse(line) as RestoreRecord]; } catch { return []; } }); // empty, or cut short by a power loss
 const all = () => fs.readFile(file, "utf8").then(parse, (e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return []; throw new Error(`복원 기록을 읽을 수 없음. (${e.code})`); });
@@ -45,7 +46,7 @@ export async function clearRestores({ card, result, until }: Record<string, unkn
 // One after the other, or an older one could be written last.
 let marking: Promise<unknown> = Promise.resolve();
 export function markRestore(under: Under | null): Promise<unknown> {
-  const text = under && JSON.stringify({ record: under.record, work: under.work, more: under.more, puts: under.puts, putting: under.putting, locked: under.locked });
+  const text = under && JSON.stringify({ record: under.record, work: under.work, more: under.more, ids: under.ids, puts: under.puts, putting: under.putting, locked: under.locked });
   return (marking = marking.catch(() => {}).then(async () => {
     if (!text) return fs.rm(mark, { force: true });
     await fs.mkdir(home, { recursive: true });

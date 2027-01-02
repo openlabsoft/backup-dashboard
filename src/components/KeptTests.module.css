@@ -16,21 +16,12 @@
 /* How to get into a container that is on. */
 .open { --gap: 0px; flex-basis: 100%; min-width: 0; }
 .open:empty { display: none; }
-.inside { display: grid; gap: 7px; margin-top: 10px; padding: 11px 12px; border-radius: 9px; background: var(--well); }
-.line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-.line > small { flex: none; width: 92px; color: var(--soft); font-size: 0.79rem; }
-.line code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 0.86rem; font-weight: 600; text-align: start; }
-.kept .line :is(button, a) { display: inline-flex; flex: none; align-items: center; gap: 5px; margin: 0; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 0.82rem; font-weight: 650; line-height: 1.3; text-decoration: none; }
-.kept .line :is(button, a):hover { background: var(--tint); }
-.kept .line .go { background: var(--accent); box-shadow: none; color: var(--on-accent); }
-.kept .line .go:hover { background: var(--accent-strong); }
-.line svg { width: 14px; height: 14px; }
-.names { display: flex; flex: 1; flex-wrap: wrap; gap: 5px; min-width: 0; }
-.names b { padding: 1px 9px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 13%, var(--solid)); color: var(--accent-strong); font-size: 0.8rem; overflow-wrap: anywhere; }
-.inside p { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; color: var(--soft); font-size: 0.79rem; }
-.inside p b { color: var(--ink); overflow-wrap: anywhere; }
+.inside { display: grid; gap: 7px; margin-top: 10px; padding: 2px 0 8px; border-radius: 10px; background: var(--well); }
+.inside > :not([data-access]) { padding-inline: 14px; }
+.inside > p { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; color: var(--soft); font-size: 0.79rem; }
+.inside > p b { color: var(--ink); overflow-wrap: anywhere; }
 .kept .act > button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 9px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 0.84rem; font-weight: 650; }
 .kept .act > button:hover { background: var(--well); }
 .act svg { width: 14px; height: 14px; }
-@media (max-width: 680px) { .kept { margin-inline: 14px; } .about { flex-basis: calc(100% - 46px); } .act { margin: 6px 0 0 auto; } .line > small { width: 100%; } }
+@media (max-width: 680px) { .kept { margin-inline: 14px; } .about { flex-basis: calc(100% - 46px); } .act { margin: 6px 0 0 auto; } }
 .kept[data-inside] { margin-inline: 0; }

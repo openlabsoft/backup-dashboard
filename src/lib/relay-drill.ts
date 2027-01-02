@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { as } from "./actor";
 import { drillDock, drillNow, drillReady, dropDrillNow, drillView, liveDrill, stopDrillNow, turnDrill, waitingDrills } from "./drill";
 import { type DockPc, dockPcs, seeBox } from "./drill-dock";
-import { type BoxLive, type BoxSeen, dockWhy, type DockLook, type DrillWay, onlyUnpacks } from "./drill-kinds";
+import { type BoxLive, type BoxSeen, dockWhy, type DockLook, type DrillWay, inDocker, onlyUnpacks, startWay } from "./drill-kinds";
 import { type Drill, MARKS } from "./drill-lists";
 import { drillsMark } from "./drill-log";
 import { allDrills } from "./drill-pages";
@@ -41,7 +41,7 @@ const titled = (job: Job | JobView, id: string) => { const p = placesOf(job).fin
 const cannot = (job: JobView) => (job.method === "sync" ? "동기화 백업은 복원 테스트 없음" : job.draft ? "설정 필요" : !job.lastSuccess ? "백업 파일 없음" : "");
 const hinders = ({ problem, exact, free, need }: DrillReady) => (problem ? mask(problem) : exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
 const notDocked = (job: JobView) => (job.drillDocker ? "" : job.method === "sync" ? cannot(job) : job.pc && !virtualId(job.pc) ? upgrade : "도커를 쓸 수 없음");
-const wayFor = (way?: DrillWay): DrillWay => ({ how: way?.how ?? "unzip", ...(way?.pc && { pc: way.pc }), ...(way?.keep && { keep: true }) });
+const wayFor = (way?: DrillWay): DrillWay => ({ how: way?.how ?? "unzip", ...(way?.pc && { pc: way.pc }), ...(way?.keep && { keep: true }), ...(way?.folder && { folder: true }), ...(way?.on && { on: true }) });
 
 // ---- What the state tells ----
 
@@ -106,7 +106,7 @@ const byCard = (rows: Row[]) => { const all = new Map<string, Row[]>(); for (con
 
 const cardOf = ({ pc }: Side, job: JobView, its: Row[] = []) => {
   const why = cannot(job), noDocker = notDocked(job);
-  return { ...origin(pc), id: job.id, name: mask(job.name), type: job.type, ...(its.length && { last: new Date(its[0].at).toISOString() }), n: its.length, ...(why && { why }), docker: !!job.drillDocker, ...(noDocker && { noDocker }), way: wayFor(job.drillDocker && job.drillWay), ...(job.drillKept && { kept: job.drillKept.map(({ dir, file, ...one }) => ({ ...one, ...(dir && { dir: mask(dir) }), ...(file && { file: mask(file) }) })) }) };
+  return { ...origin(pc), id: job.id, name: mask(job.name), type: job.type, ...(its.length && { last: new Date(its[0].at).toISOString() }), n: its.length, ...(why && { why }), docker: !!job.drillDocker, ...(noDocker && { noDocker }), way: wayFor(job.drillDocker && job.drillKept ? startWay(job.type, job.drillWay) : job.drillDocker ? job.drillWay : undefined), ...(job.drillFolder && inDocker(job.type) && { folder: true }), ...(job.drillKept && { kept: job.drillKept.map(({ dir, file, ...one }) => ({ ...one, ...(dir && { dir: mask(dir) }), ...(file && { file: mask(file) }) })) }) };
 };
 // As on the page, see testPeriod.
 function periodOf({ weekdays, days, time }: NonNullable<Job["drill"]>, { tr, language }: Speak) {
@@ -244,7 +244,7 @@ async function order(d: Data, request: Body, world?: World) {
     else await (peer ? there(peer, "DELETE", `${job.id}/kept/${test}`) : dropDrillNow(job.id, test));
     return;
   }
-  const picked = pickOf(request), asked = how === undefined ? undefined : wayOf(how, request.dock, request.keep, request.on), way = asked ?? (job.drillDocker ? job.drillWay : undefined);
+  const picked = pickOf(request), asked = how === undefined ? undefined : wayOf(how, request.dock, request.keep, request.on, request.folder), way = asked ?? (job.drillDocker ? job.drillWay : undefined);
   const no = cannot(job) || (way?.how === "docker" && notDocked(job));
   if (no) throw new Unavailable(no);
   // As on the page: what stands in its way is told before it begins.
@@ -252,7 +252,7 @@ async function order(d: Data, request: Body, world?: World) {
   if (why) throw new Unavailable(why);
   if (spot.world) return void spot.world.run(() => { drillAnswer(job.id, "now", new URLSearchParams(), picked); go(); });
   const { at, place, stored } = picked;
-  if (peer) await there(peer, "POST", `${job.id}/now`, { at, place, stored, ...(asked && job.drillDocker && { how: asked.how, dock: asked.pc, keep: asked.keep, on: asked.on }) });
+  if (peer) await there(peer, "POST", `${job.id}/now`, { at, place, stored, ...(asked && job.drillDocker && { how: asked.how, dock: asked.pc, keep: asked.keep, on: asked.on, folder: asked.folder }) });
   else await drillNow(job.id, { at, ...(place !== undefined && { source: { place, name: stored ?? "" } }), ...(asked && { way: asked }) });
 }
 export async function drillFor(request: Body, name: string, world?: World): Promise<Answer> {

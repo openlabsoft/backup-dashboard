@@ -10,8 +10,10 @@ import { ALREADY_TESTED, addDrill, markDrill, markedDrill, readDrills } from "./
 import { tidyBoxes, Undone } from "./drill-box";
 import { type Dock, dockAt, dockName, liveKept, lookDock, turnKept } from "./drill-dock";
 import { resumeBoxes } from "./drill-live";
+import { usedFor } from "./drill-versions";
 import { RECIPES } from "./drill-recipes";
-import { boxFor, type BoxLive, type DockLook, dockerDrill, type DrillWay, inDocker, onlyUnpacks, PLAIN_SYSTEM } from "./drill-kinds";
+import { needIn, tooFull, unpackedIn, unpackedOf } from "./drill-room";
+import { boxFor, type BoxLive, type DockLook, dockerDrill, type DrillWay, inDocker, onlyUnpacks, PLAIN_SYSTEM, startWay } from "./drill-kinds";
 import { dropDrill, keepFolder, keptAt, noteKept, tidyKept } from "./drill-kept";
 import { flowOf } from "./drill-stream";
 import { makerOf, pack, readMaker, unfit } from "./drill-pack";
@@ -61,10 +63,13 @@ export const drillView = (id: string) => {
   return { share: how ? overall(steps.at(-1)?.id, progress.share ?? 0, onlyUnpacks(type, how) ? PLAINLY : PARTS) : progress.share ?? 0, at, where, dir, steps, packed, ...(how && { how, maker, dock }), done: progress.done, total: progress.total };
 };
 // One that is put back in Docker has more parts, and each tells its own share.
-const PARTS: Partial<Record<DrillStepId, [from: number, to: number]>> = { dock: [0, 0.15], fetch: [0.15, 0.5], room: [0.15, 0.5], unpack: [0.15, 0.5], put: [0.5, 0.7], boot: [0.7, 0.8], look: [0.8, 1], clear: [1, 1] };
-const PLAINLY: typeof PARTS = { dock: [0, 0.1], unpack: [0.1, 0.95], look: [0.95, 1], clear: [1, 1] };
+const PARTS: Partial<Record<DrillStepId, [from: number, to: number]>> = { dock: [0, 0.15], fetch: [0.15, 0.5], room: [0.15, 0.5], unpack: [0.15, 0.5], put: [0.5, 0.7], boot: [0.7, 0.8], look: [0.8, 1], clear: [1, 1], drop: [1, 1] };
+const PLAINLY: typeof PARTS = { dock: [0, 0.1], unpack: [0.1, 0.95], look: [0.95, 1], drop: [1, 1] };
 const overall = (step: DrillStepId | undefined, share: number, parts: typeof PARTS) => { const [from, to] = (step && parts[step]) ?? [0, 0]; return from + (to - from) * Math.min(1, share); };
-const wayOf = (job: Job, pick: Pick): DrillWay => { const way = pick.way ?? job.drillWay, keep = way?.keep ?? job.drillWay?.keep ?? false; return way?.how === "docker" && dockerDrill(job) ? { ...way, keep } : { how: "unzip", keep }; };
+const wayOf = (job: Job, pick?: Pick): DrillWay => { // pick: somebody asked for it
+  const way = pick ? pick.way ?? startWay(job.type, job.drillWay) : job.drillWay, keep = way?.keep ?? job.drillWay?.keep ?? false;
+  return way?.how === "docker" && dockerDrill(job) ? { ...way, keep, folder: inDocker(job.type) && (way.folder ?? job.drillWay?.folder ?? false) } : { how: "unzip", keep };
+};
 export const waitingDrills = () => [...asked.keys()];
 export const drilling = () => !!now;
 // Those that wait, to go on after an update: what a person asked for, and those whose day had come.
@@ -180,7 +185,7 @@ async function newest(job: Job, pick: Pick) {
     Object.assign(now!.record, { place: place.id, where: job.called?.[place.id] || (place.drive ? cloudName(place.drive) : place.dest), file: called });
     if (!found) throw problem ?? new Error(NOT_THERE);
     // A skip is not a new verdict. A later failure or interruption needs another try.
-    const previous = records?.find((r) => r.job === job.id && (r.place ?? FIRST_PLACE) === place.id && r.file === called && r.how === now!.record.how && r.result !== "skipped"); // each way is for itself
+    const previous = records?.find((r) => r.job === job.id && (r.place ?? FIRST_PLACE) === place.id && r.file === called && r.how === now!.record.how && !r.made && r.result !== "skipped"); // each way is for itself, and so is another version
     if (previous?.result === "ok") throw new SkipTest(ALREADY_TESTED);
     return { found, entry };
   }
@@ -193,7 +198,7 @@ async function unpack(job: Job, pick: Pick, way: DrillWay) {
   enter("find");
   const { found, entry } = await newest(job, pick);
   // Only one of each card stays, and the one before makes room. What lies in a Docker that cannot be reached goes another time.
-  if (way.keep) await dropDrill(job.id).catch((e) => { if (way.how !== "docker") throw new Undone(`남겨 둔 지난 테스트를 지우지 못함. ${(e as Error).message}`); });
+  if (way.keep || way.folder) await dropDrill(job.id).catch((e) => { if (way.how !== "docker") throw new Undone(`남겨 둔 지난 테스트를 지우지 못함. ${(e as Error).message}`); });
   if (way.how !== "docker") return open(job, pick, found);
   if (!inDocker(job.type)) return pour(job, found, way);
   const begin = (id: DrillStepId) => { enter(id); now!.run.progress.share = 0; };
@@ -202,10 +207,12 @@ async function unpack(job: Job, pick: Pick, way: DrillWay) {
   const made = entry.maker ?? await makerOf(job);
   if (!made) throw new Undone("프로그램 버전을 알 수 없음");
   const maker = readMaker(job.type, made);
-  Object.assign(record, { maker: maker.version, dock: await dockName(way.pc ?? "") });
+  // A set test is about the backup, and takes the version that made it. With another one somebody looks whether the program could be updated.
+  const version = now!.asked ? await usedFor(job, way.pc ?? "", maker.version) : maker.version;
+  Object.assign(record, { maker: version, ...(version !== maker.version && { made: maker.version }), dock: await dockName(way.pc ?? "") });
   begin("dock");
-  const size = entry.whole ?? entry.size ?? 0;
-  const dock: Dock = dockAt(way.pc ?? "", { type: job.type as "gitea", version: maker.version, size, hours: limitsNow().hours, ...(way.keep && { keep: true }), card: job.id, options: {} }, job.id);
+  const size = (await unpackedOf(only(job, placesOf(job).find((p) => p.id === record.place)!), found)) ?? entry.whole ?? entry.size ?? 0;
+  const dock: Dock = dockAt(way.pc ?? "", { type: job.type as "gitea", version, size, hours: limitsNow().hours, ...(way.keep && { keep: true }), card: job.id, options: {} }, job.id);
   now!.dock = dock;
   await dock.install();
   now!.run.progress.share = 0;
@@ -328,7 +335,7 @@ async function drill(id: string): Promise<boolean> {
   if (shared.active.size || shared.reserved) return false;
   asked.delete(id);
   lined.delete(id);
-  const run = newRun(), began = Date.now(), way = wayOf(job, wish ?? {});
+  const run = newRun(), began = Date.now(), way = wayOf(job, wish);
   run.name = `${job.name || id} (restore drill)`;
   run.tell = () => shared.changed?.();
   const record: DrillRecord = { id: randomUUID(), job: id, name: job.name, type: job.type, result: "stopped", at: new Date(began).toISOString(), durationMs: 0, message: "", ...(wish && { by }), ...(!onlyUnpacks(job.type, way.how) && { dir: homeOf(job) }), ...(way.how === "docker" && { how: "docker" }), steps: [] };
@@ -340,7 +347,7 @@ async function drill(id: string): Promise<boolean> {
   const own = ownOf(job);
   try {
     // A set one does not take away what somebody is looking into just now.
-    if (!wish && way.keep) for (const { pc, box } of (await read()).keptDrills?.filter((one) => one.job === id) ?? []) if (box && /^(on|starts)$/.test((await liveKept(pc ?? "", box.name)).state)) way.keep = false;
+    if (!wish && (way.keep || way.folder)) for (const { pc, box } of (await read()).keptDrills?.filter((one) => one.job === id) ?? []) if (box && /^(on|starts)$/.test((await liveKept(pc ?? "", box.name)).state)) way.keep = way.folder = false;
     log(`${run.name}: begins in ${record.dir ?? "Docker"}`);
     await remember(record);
     if (record.dir) await fs.mkdir(homeOf(job), { recursive: true });
@@ -355,6 +362,7 @@ async function drill(id: string): Promise<boolean> {
     const undone = e instanceof Undone, little = e instanceof Little || (e as NodeJS.ErrnoException).code === "ENOSPC";
     if (run.abort.signal.aborted && !run.late) Object.assign(record, { result: "stopped", message: mine.why ?? "" });
     else Object.assign(record, { result: little || skip || undone ? "skipped" : "failed", message: run.late ? "최대 시간을 넘어서 중단" : little ? NO_ROOM : (e as Error).message });
+    if (record.made && record.result === "failed") record.message = `테스트한 버전 ${record.maker}, 백업은 ${record.made}. ${record.message}`;
     if (record.result === "stopped") log(`${run.name}: stopped`);
     else if (!skip) console.error("restore drill", record.result, run.name, e);
     close(record.result);
@@ -362,19 +370,29 @@ async function drill(id: string): Promise<boolean> {
   } finally {
     unwatch();
     close("ok");
-    const stays = !!way.keep && record.result === "ok";
-    enter("clear", stays ? "none" : undefined);
-    const docked = mine.dock ? await mine.dock.close(stays).then(() => null, (e) => e as Error) : null;
-    const box = mine.dock?.kept;
-    if (box) record.box = box.stays ? box : { ...box, gone: !docked };
-    if (stays) await always(async () => {
+    const good = record.result === "ok", docked = way.how === "docker", folder = good && !!(docked ? way.folder : way.keep), stays = good && docked && !!way.keep;
+    const kept = { at: record.at, how: way.how, file: record.file, files: record.files, size: record.size };
+    const unkept = (e: unknown) => { record.message = "테스트한 것을 남기지 못함"; console.error("restore drill not kept", run.name, e); };
+    // First the folder of this PC, then the container. Each can stay by itself.
+    if (!onlyUnpacks(job.type, way.how)) enter("clear", folder ? "none" : undefined);
+    if (folder) await always(async () => {
       const dir = keptAt(homeOf(job), id);
-      if (way.how !== "docker") await keepFolder(path.join(own, "files"), dir);
-      else if (!box?.stays) throw new Error("the container did not stay");
-      await noteKept(id, { id: record.id, at: record.at, how: way.how, file: record.file, files: record.files, size: record.size, ...(way.how === "docker" ? { pc: way.pc, dock: record.dock, box } : { dir }) });
-      if (way.on && box) await turnKept(way.pc ?? "", box.name, true).catch((e) => console.error("kept container not switched on", e)); // the line of what was left says whether it is
-    }).catch((e) => { record.message = "테스트한 것을 남기지 못함"; console.error("restore drill not kept", run.name, e); });
-    await always(() => fs.rm(own, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })).then(() => { if (docked) throw docked; }).then(() => close("ok"), (e) => { close("failed"); console.error("restore drill not tidied up", own, e); });
+      await keepFolder(path.join(own, "files"), dir);
+      await noteKept(id, { ...kept, how: "unzip", id: docked ? randomUUID() : record.id, dir });
+    }).catch(unkept);
+    await always(() => fs.rm(own, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })).then(() => close("ok"), (e) => { close("failed"); console.error("restore drill not tidied up", own, e); });
+    if (docked) {
+      enter("drop", stays ? "none" : undefined);
+      const problem = mine.dock ? await mine.dock.close(stays).then(() => null, (e) => e as Error) : null, box = mine.dock?.kept;
+      if (box) record.box = box.stays ? box : { ...box, gone: !problem };
+      if (stays) await always(async () => {
+        if (!box?.stays) throw new Error("the container did not stay");
+        await noteKept(id, { ...kept, id: record.id, pc: way.pc, dock: record.dock, box });
+        if (way.on) await turnKept(way.pc ?? "", box.name, true).catch((e) => console.error("kept container not switched on", e)); // the line of what was left says whether it is
+      }).catch(unkept);
+      close(problem ? "failed" : "ok");
+      if (problem) console.error("container of a restore drill not deleted", run.name, problem);
+    }
     record.durationMs = Date.now() - began;
     await addDrill(record).then(() => remember(null)).catch((e) => console.error("restore drill not written down", e));
     const { result, at, message, file, files, size, durationMs } = record;
@@ -444,21 +462,29 @@ export async function kept(job: Job, pick: Pick) {
   return { files: its ? [{ at: its.at, name: stored, size: its.size, places: [place] }] : [], all: preLast(files) };
 }
 
-// Docker for a backup, on the PC that is asked for, and what would be downloaded there.
-export async function drillDock(id: string, pc: string, at?: string, more = false): Promise<DockLook & { name?: string }> {
+// Docker for a backup, on the PC that is asked for, and what would be downloaded there. set: for the tests that are held by themselves.
+export async function drillDock(id: string, pc: string, at?: string, more = false, set = false): Promise<DockLook & { name?: string }> {
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (!dockerDrill(job)) throw new Error("도커 복원이 없는 종류");
   const entries = await readHistory(id), entry = at ? entries.find((e) => e.at === at) : entries.find((e) => e.ok && !e.gone && !isPre(fileOf(e.message)));
-  const size = entry?.whole ?? entry?.size;
+  const size = (entry && await unpackedIn(job, entry)) ?? entry?.whole ?? entry?.size;
+  // What the last test of this card left in that Docker goes first. A set test looks for itself once its time has come.
+  const left = ((await read()).keptDrills ?? []).filter((one) => one.job === id && one.box && (one.pc ?? "") === pc).reduce((n, one) => n + (one.size ?? 0), 0);
+  const roomy = (look: DockLook): Partial<DockLook> => {
+    if (look.state !== "ok" || !size) return {};
+    const room = needIn(RECIPES[boxFor(job.type)].room(size), look.pull), free = look.free === undefined ? undefined : look.free + left;
+    return { room, ...(free !== undefined && { free }), ...(!set && free !== undefined && free < room && { no: tooFull(room, free) }) };
+  };
   if (!inDocker(job.type)) {
     const look = await lookDock(pc, boxFor(job.type), PLAIN_SYSTEM, more);
-    return { ...look, version: undefined, ...(look.state === "ok" && size && { room: RECIPES[boxFor(job.type)].room(size) + (look.pull ?? 0) }) };
+    return { ...look, version: undefined, ...roomy(look) };
   }
   const [no, made] = await Promise.all([unfit(job), entry?.maker ?? makerOf(job)]);
-  const look = await lookDock(pc, job.type, made && readMaker(job.type, made).version, more);
+  const own = made && readMaker(job.type, made).version, problem: { no?: string } = {}, version = own && !set ? await usedFor(job, pc, own).catch((e: Error) => { problem.no = e.message; return undefined; }) : own;
+  const look = await lookDock(pc, job.type, version, more);
   if (look.state !== "ok") return look;
-  return no ? { state: "bad", why: no, name: look.name } : made ? { ...look, ...(size && { room: RECIPES[boxFor(job.type)].room(size) + (look.pull ?? 0) }) } : { state: "bad", why: "프로그램 버전을 알 수 없음", name: look.name };
+  return no ? { state: "bad", why: no, name: look.name } : made ? { ...look, ...roomy(look), ...problem, ...(version !== own && { made: own }) } : { state: "bad", why: "프로그램 버전을 알 수 없음", name: look.name };
 }
 
 // The room it takes and the room there is, before it begins. A zip on a disk tells how big it is inside; of one in a cloud that is reckoned.

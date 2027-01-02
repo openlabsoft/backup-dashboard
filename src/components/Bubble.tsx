@@ -3,7 +3,7 @@ import styles from "./Bubble.module.css";
 
 // Puts the speech bubble over what was pressed, or under it when there is no room. It is a popover, so that nothing cuts it off.
 const PRESSED = '[aria-expanded="true"]';
-export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = "", below = false) {
+export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at = "", below = false, end = false) {
   const box = (at ? frame?.querySelector(at) : frame)?.getBoundingClientRect(); // without `at`: over the frame itself
   if (!bubble || !box) return;
   if (bubble instanceof HTMLDialogElement) {
@@ -18,7 +18,8 @@ export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at
   const { offsetWidth: width, offsetHeight: height } = bubble;
   const page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right); // the room kept for a scrollbar is not in the first
   const middle = box.left + box.width / 2;
-  const left = Math.max(8, Math.min(middle - width / 2, page - width - 8));
+  const wanted = !end ? middle - width / 2 : getComputedStyle(bubble).direction === "rtl" ? box.left : box.right - width;
+  const left = Math.max(8, Math.min(wanted, page - width - 8));
   const over = box.top >= height + 20, room = box.bottom + height + 20 <= window.innerHeight;
   const under = !over || (below && room);
   bubble.toggleAttribute("data-under", under);
@@ -70,16 +71,17 @@ export function useInformation(open: boolean, close: () => void) {
 
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
 // beside: the frame is a list in another bubble, and this one stands next to that. held: such a one is open beside it, and is closed first.
-export default function Bubble({ info, frame, at = PRESSED, below, beside, held, confirm, followSize, onClose, children }: { info?: boolean; beside?: boolean; held?: boolean; followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+// end: it ends where the frame does, so that its last button is right over what was pressed.
+export default function Bubble({ info, frame, at = PRESSED, below, end, beside, held, confirm, followSize, onClose, children }: { info?: boolean; beside?: boolean; held?: boolean; followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; end?: boolean; onClose: () => void; children: React.ReactNode }) {
   useInformation(!!info, onClose);
   const bubble = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
-  useLayoutEffect(() => { close.current = onClose; if (beside) settleBeside(bubble.current, frame.current, at); else settle(bubble.current, frame.current, at, below); });
+  useLayoutEffect(() => { close.current = onClose; if (beside) settleBeside(bubble.current, frame.current, at); else settle(bubble.current, frame.current, at, below, end); });
   useEffect(() => {
     let later = 0;
     const follow = () => {
-      if (!beside) return settle(bubble.current, frame.current, at, below);
+      if (!beside) return settle(bubble.current, frame.current, at, below, end);
       cancelAnimationFrame(later);
       later = requestAnimationFrame(() => settleBeside(bubble.current, frame.current, at)); // once the other one has its place
     };
@@ -104,7 +106,7 @@ export default function Bubble({ info, frame, at = PRESSED, below, beside, held,
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [frame, at, below, beside, held, confirm, followSize]);
+  }, [frame, at, below, end, beside, held, confirm, followSize]);
   const attach = (node: HTMLElement | null) => { bubble.current = node; };
   if (confirm) return (
     <dialog ref={attach} className={styles.bubble} data-confirm aria-label={confirm}

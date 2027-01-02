@@ -14,6 +14,8 @@ import { cardsPage, firstCards, withCards } from "./relay-cards";
 import { addFor, addRead } from "./relay-add";
 import { calm, drillFor, drillRead, drillsNow, drillState, DRILL_OFF } from "./relay-drill";
 import { monthRead } from "./relay-month";
+import { planFor, PLAN_OFF, planRead } from "./relay-plan";
+import { UNLINK_OFF, unlinkFor } from "./relay-unlink";
 import { storeFor, STORES_OFF, storesRead, storesState } from "./relay-stores";
 import { confirmFor } from "./relay-hold";
 import { markFor } from "./relay-mark";
@@ -26,7 +28,7 @@ import { settleSends } from "./phone-send";
 import { cloud, disconnect, publish, revoke, seal, unseal, type Cloud } from "./relay-cloud";
 import { forgetLocal, localCloud, localCommand } from "./relay-local";
 import type { Kept } from "./phone-box";
-import { BUSY, busyOn, offline, phoneProgress, readTarget, relayPeer, startThere, summary, tabCounts, target, Unavailable, virtualSummary } from "./relay-pcs";
+import { BUSY, busyCount, busyOn, offline, phoneProgress, readTarget, relayPeer, startThere, summary, tabCounts, target, Unavailable, virtualSummary } from "./relay-pcs";
 export { relayPeer } from "./relay-pcs";
 import { isNews, realTransfers, type Sent, sentOf, type Transfer, virtualTransfers, withTransfers } from "./relay-transfers";
 import { read, saved, shared, update, type Data } from "./store";
@@ -213,7 +215,7 @@ async function sendState(force?: Refresh) {
     const counts = await tabCounts(live!, active);
     return {
       ...told, at, overwrite: true, explore: true, send: true, mirror: true, across: true, usual: true, live: true, month: true, marks: true, inside: true, rows: 100, cardPages: true, // month: the calendar can be asked for, see relay-month.ts; cardPages: "refresh" with cards: true leaves only the first cards in the state, see relay-cards.ts; rows: every list can be asked for with so many on a page; inside: how many files a backup holds, see relay-explore.ts; marks: with act "mark" a note or a lock is put on a file, see relay-mark.ts; send: files of the phone can be sent into a store, see relay-send.ts; mirror: all that is new on a phone can be sent into a folder of its own, see phone-send.ts; live: the running backups can be had as messages, and a backup that was asked for with "tell" is told, see relay-running.ts; usual: "files" with act "usual" confirms a card that is held, see relay-hold.ts; across: files go to a store of another PC; files: a file that is there already can be overwritten; explore: the files can be gone through, see relay-explore.ts
-      pcs: told.pcs.map(p => ({ ...p, counts: counts.get(p.id), seen: p.self ? at : p.seen,
+      pcs: told.pcs.map(p => ({ ...p, ...(p.connected && { busy: busyCount(live!, p.id, active) }), counts: counts.get(p.id), seen: p.self ? at : p.seen,
         disks: p.disks.map(disk => ({ ...disk, ...origin(p) })),
       })),
       clouds: told.clouds.map(cloud => ({ ...cloud, pcName: names.get(cloud.pc) })),
@@ -350,7 +352,7 @@ async function answerRead(c: Cloud, doc: QueryDocumentSnapshot, request: Record<
       }
       const result = request.what === "download"
         ? await phoneDownload(d, request, () => !!live?.notify?.phone?.files && relayWatching() && member(uid)?.key === phone.key && active === visibleWorld())
-        : request.what === "refresh" ? await refreshState(uid, when, request.cards === true) : request.what === "cards" ? cardsNow(request, active) : request.what === "explore" ? await exploreRead(d, request, active) : request.what === "add" ? await addRead(d, request, active) : request.what === "drills" ? await drillRead(d, request, { tr: translate, language: language ?? osLanguage() }, active) : request.what === "shared" ? await storesRead(d, request, active) : request.what === "month" ? await monthRead(d, request, active) : request.what === "stores" ? await storesForPhone(d, request, page, active) : progress ?? withCards(await readTarget(d, request, active), request.what, snapshotOf(active)?.pcs ?? []);
+        : request.what === "refresh" ? await refreshState(uid, when, request.cards === true) : request.what === "cards" ? cardsNow(request, active) : request.what === "explore" ? await exploreRead(d, request, active) : request.what === "add" ? await addRead(d, request, active) : request.what === "drills" ? await drillRead(d, request, { tr: translate, language: language ?? osLanguage() }, active) : request.what === "shared" ? await storesRead(d, request, active) : request.what === "month" ? await monthRead(d, request, active) : request.what === "plan" ? await planRead(d, request, active) : request.what === "stores" ? await storesForPhone(d, request, page, active) : progress ?? withCards(await readTarget(d, request, active), request.what, snapshotOf(active)?.pcs ?? []);
       if (active !== visibleWorld()) throw Error();
       if (request.what === "download" && ipPhone(uid)) sealDownload(result.data as { pass: string }, phone.key, live);
       let reply = seal(phone.key, ref.path, { v: 1, state: "ok", ...result });
@@ -441,10 +443,10 @@ async function fileReply(c: Cloud, doc: QueryDocumentSnapshot, uid: string, key:
   }
 }
 
-// A restore test begun or stopped. Or a store for all backups, see relay-stores.ts. Or a new backup, or with check only whether it can be one. The command itself is the mark of one that has none.
+// A restore test begun or stopped. Or the connection with another PC cut, see relay-unlink.ts. Or when a backup runs, see relay-plan.ts. Or a store for all backups, see relay-stores.ts. Or a new backup, or with check only whether it can be one. The command itself is the mark of one that has none.
 async function actReply(c: Cloud, doc: QueryDocumentSnapshot, uid: string, key: string, request: Record<string, unknown>) {
   const ref = c.answers.doc(doc.id), { name } = live!.notify!.phone!.list.find(p => p.relay?.uid === uid)!;
-  const by = "폰 (" + name + ")", result = request.kind === "drill" ? await drillFor(request, by, visibleWorld()) : request.kind === "stores" ? await storeFor({ once: doc.id, ...request }, by, visibleWorld()) : await addFor(live!, { once: doc.id, ...request }, by, visibleWorld());
+  const by = "폰 (" + name + ")", result = request.kind === "drill" ? await drillFor(request, by, visibleWorld()) : request.kind === "stores" ? await storeFor({ once: doc.id, ...request }, by, visibleWorld()) : request.kind === "pcs" ? await unlinkFor(request, by) : request.kind === "plan" ? await planFor(request, by, visibleWorld()) : await addFor(live!, { once: doc.id, ...request }, by, visibleWorld());
   const box = member(uid)?.key === key ? seal(key, ref.path, { v: 1, ...result }) : undefined;
   const sent = box && (await ref.set({ uid, at: c.time(), box })).writeTime.toMillis();
   await update(d => {
@@ -470,7 +472,7 @@ async function command(c: Cloud, doc: QueryDocumentSnapshot) {
   if (!membership.exists) return remove();
   if (queries.has(doc.id)) return remove();
   if (managing.has(doc.id)) return;
-  if (request.kind === "read" && (request.what === "download" || request.what === "explore" || request.what === "add" || request.what === "drills" || request.what === "shared" || request.what === "month")) {
+  if (request.kind === "read" && (request.what === "download" || request.what === "explore" || request.what === "add" || request.what === "drills" || request.what === "shared" || request.what === "month" || request.what === "plan")) {
     // Looking something up in a cloud or on another PC can take a while. Other questions do not wait for it.
     managing.add(doc.id);
     void answerRead(c, doc, request, uid, membership.readTime.toMillis()).catch(trouble).finally(() => managing.delete(doc.id));
@@ -502,11 +504,12 @@ async function command(c: Cloud, doc: QueryDocumentSnapshot) {
     if (kind === "files") return way.files === true && way.show === true && v === 1 && age >= 0 && age <= limit &&
       typeof request.at === "string" && Math.abs(membership.readTime.toMillis() - Date.parse(request.at)) <= limit &&
       way.list.some(p => p.relay?.uid === uid && p.relay?.key === phone.key);
-    if (kind === "add" || kind === "drill" || kind === "stores") {
+    if (kind === "add" || kind === "drill" || kind === "stores" || kind === "plan" || kind === "pcs") {
+      const can = kind === "pcs" ? way.unlink : way[kind];
       const right = way.show === true && v === 1 && age >= 0 && age <= limit && typeof request.at === "string" && Math.abs(membership.readTime.toMillis() - Date.parse(request.at)) <= limit &&
         way.list.some(p => p.relay?.uid === uid && p.relay?.key === phone.key);
-      if (way[kind] !== true) relay.used.at(-1)!.why = kind === "add" ? "폰에서 백업 추가 꺼짐" : kind === "stores" ? STORES_OFF : DRILL_OFF;
-      return right && way[kind] === true;
+      if (can !== true) relay.used.at(-1)!.why = kind === "add" ? "폰에서 백업 추가 꺼짐" : kind === "stores" ? STORES_OFF : kind === "pcs" ? UNLINK_OFF : kind === "plan" ? PLAN_OFF : DRILL_OFF;
+      return right && can === true;
     }
     return way.run && request.pcs === undefined && request.not === undefined && age >= 0 && age <= limit && kind === "backup" && v === 1 &&
       typeof request.at === "string" && Number.isFinite(Date.parse(request.at)) &&
@@ -518,7 +521,7 @@ async function command(c: Cloud, doc: QueryDocumentSnapshot) {
     void fileReply(c, doc, uid, phone.key, request).catch(trouble).finally(() => { managing.delete(doc.id); wake(); });
     return;
   }
-  if (accepted && (kind === "add" || kind === "drill" || kind === "stores")) {
+  if (accepted && (kind === "add" || kind === "drill" || kind === "stores" || kind === "plan" || kind === "pcs")) {
     await remove();
     managing.add(doc.id);
     void actReply(c, doc, uid, phone.key, request).catch(trouble).finally(() => { managing.delete(doc.id); wake(); });

@@ -22,6 +22,8 @@
 .edge[data-edge$="w"] { left: 0; } .edge[data-edge$="e"] { right: 0; }
 @media (max-width: 700px) { .popup.sized { width: calc(100vw - 32px); height: calc(100dvh - 32px); } .edge { display: none; } }
 .popup::backdrop { background: rgb(4 20 17 / 0.55); animation: dim 0.2s; }
+html[data-theme="night"] .popup::backdrop { background: rgb(6 10 22 / 0.66); }
+html[data-theme="night"] .popup:has([data-page-width])::backdrop { background: rgb(6 10 22 / 0.2); }
 .popup:has([data-page-width])::backdrop { background: rgb(4 20 17 / 0.16); } /* how wide the page gets is seen behind it */
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 @keyframes dim { from { opacity: 0; } }

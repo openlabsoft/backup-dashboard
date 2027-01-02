@@ -172,7 +172,7 @@ export function summary(d: Data, tr: Translate) {
   const self = { id, name: label(os.hostname(), "PC"), self: true, system, version, connected: true, seen: null, disks: volumes, cards };
   // Those that look after this PC. Never how they are reached.
   const bosses = bossesView(d.bosses).slice(0, PAGE).map(({ id, name, online }) => ({ id, name: label(name, "PC"), online }));
-  return { v: 2, bosses, files: !!d.notify?.phone?.files, add: !!d.notify?.phone?.add, pcs: [self, ...others], clouds: connections };
+  return { v: 2, bosses, files: !!d.notify?.phone?.files, add: !!d.notify?.phone?.add, plan: !!d.notify?.phone?.plan, unlink: !!d.notify?.phone?.unlink, pcs: [self, ...others], clouds: connections };
 }
 
 export function virtualSummary(d: Data, world: World, tr: Translate) {
@@ -228,6 +228,8 @@ function progressOf(d: Data, pc: unknown, world?: World) {
 }
 
 export const busyOn = (d: Data, pc: string, world?: World) => { try { return progressOf(d, pc, world).data.cards.slice(0, PAGE).map(({ id }) => id); } catch { return []; } };
+// How many backups run or wait for their turn there.
+export const busyCount = (d: Data, pc: string, world?: World) => { try { return progressOf(d, pc, world).total; } catch { return 0; } };
 
 export function selection(d: Data, request: Record<string, unknown>, world?: World) {
   const ids = requestedIds(request);

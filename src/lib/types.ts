@@ -170,7 +170,7 @@ export type Usual = { key: string; since: string; size?: number; over?: true; ho
 export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number; regular?: { at: string; result: string } | null }; // regular: this one was asked for by a person; the next regular one is counted from that one, or null: from none
 
 // One restore drill as it is kept for good, see drill-log.ts. Its steps, in order: the ones it came to.
-export type DrillStepId = "find" | "dock" | "fetch" | "room" | "unpack" | "put" | "boot" | "look" | "clear"; // dock, put, boot, look: only of one that is put back in Docker
+export type DrillStepId = "find" | "dock" | "fetch" | "room" | "unpack" | "put" | "boot" | "look" | "clear" | "drop"; // dock, put, boot, look, drop: only of one in Docker; drop: its container goes, which the records of older versions have in clear
 export type DrillStep = { id: DrillStepId; at: string; ms: number; result: "ok" | "failed" | "skipped" | "stopped" | "none" }; // none: not needed this time
 export type DrillRecord = {
   id: string; job: string; name: string; type: JobType; // name and type: the backup can be gone later
@@ -181,7 +181,7 @@ export type DrillRecord = {
   file?: string; folder?: true; parts?: number; packed?: number; // folder: kept as a folder and not as a zip; packed: size of the backup
   files?: number; size?: number; most?: number; last?: string; // what was unpacked; most: the room taken at the end, before all was deleted; last: the last file unpacked, when it did not end well
   need?: number; free?: number; // in the drill folder, when it was last looked at
-  how?: "docker"; maker?: string; dock?: string; facts?: DockFacts; box?: BoxKept; // put back in Docker: which version, on which PC, and what was there. Without it only unpacked
+  how?: "docker"; maker?: string; made?: string; dock?: string; facts?: DockFacts; box?: BoxKept; // put back in Docker: which version, made: and which one made the backup when that was another, on which PC, and what was there. Without it only unpacked
   steps: DrillStep[];
 };
 // Before a drill right now: the kept backups there are, and the room one of them would take. exact: measured; else reckoned from the last one or from its size.
@@ -235,7 +235,7 @@ export type TelegramWay = { on: boolean; token: string; chat: string };
 export type PhoneKey = { project: string; email: string; keyId?: string; privateKey: string };
 export type DomainLink = { state: "ok" | "unsure"; why?: string };
 export type Phone = { relay?: { uid: string; key: string }; ip?: true; web?: true; running?: true; mute?: true; cards?: true; id: string; name: string; token: string; at: string }; // cards: its app reads the cards page by page, see relay-cards.ts; mute: its token is dead, no message gets there until the app sends another one; ip: it comes to this PC itself, without Firebase, see relay-ip.ts; web: and was told the https address
-export type PhoneOptions = { add?: boolean; drill?: boolean; stores?: boolean; files?: boolean; show?: boolean; run?: boolean; minutes?: number };
+export type PhoneOptions = { add?: boolean; drill?: boolean; stores?: boolean; plan?: boolean; unlink?: boolean; files?: boolean; show?: boolean; run?: boolean; minutes?: number };
 export type PhoneWay = PhoneOptions & { on: boolean; key?: PhoneKey; file?: string; ip?: { on: boolean; url?: string; own?: string; ownOn?: boolean }; web?: { on: boolean; url: string }; port?: number; list: Phone[] }; // own: an address and port that somebody wrote down instead, with its own switch, see phone-way.ts; web: they come by this https address; port: where both of these arrive, see phone-door.ts; file: the name of the key file, unknown for one from before; url: the address of this PC that a phone is told, none for the one that leads out
 export type PhoneLink = { state: "none" | "ok" | "bad" | "unknown"; why?: string }; // whether Google takes the key; unknown: it could not be asked
 export type HookName = "slack" | "discord" | "teams" | "webhook";
@@ -334,6 +334,7 @@ export type JobView = Job & {
   copying?: Copying | null; // none from a PC with an older version
   drillDocker?: true; // it can be tried out in Docker; absent on PCs without that
   drillKept?: DrillKept[]; // what its tests left on purpose; absent on PCs without that option
+  drillFolder?: true; // the folder that is unpacked on the way to Docker can stay too; absent on PCs without that
   drillSkipTested?: boolean; // effective default, absent on PCs without this option
   drillNext?: number | null; // missing on PCs without timed restore tests
   drillHome?: string; // where one is held when no other folder was chosen

@@ -11,7 +11,7 @@ import { exe, fold, windows } from "./platform";
 import { lockNo } from "./lock-rule";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import { drillHome } from "./drill";
-import { dockerDrill, type DrillWay } from "./drill-kinds";
+import { dockerDrill, type DrillWay, inDocker } from "./drill-kinds";
 import { tempHome } from "./store";
 import { notTop } from "./top";
 import type { Depot, Drive, In, Job, JobInput, JobType, Lock, S3, Store } from "./types";
@@ -241,14 +241,14 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
 export function wayField(b: Record<string, unknown>, of: Pick<Job, "type" | "method">, old?: Job): Partial<JobInput> {
   if (!dockerDrill(of)) return {};
   if (b.drillHow === undefined) return old?.drillWay ? { drillWay: old.drillWay } : {};
-  const { keep = old?.drillWay?.keep, ...way } = wayOf(b.drillHow, b.drillPc, b.drillKeep); // an older page says nothing of it
-  return way.how === "docker" || keep ? { drillWay: { ...way, ...(keep && { keep }) } } : {};
+  const { keep = old?.drillWay?.keep, folder = old?.drillWay?.folder, ...way } = wayOf(b.drillHow, b.drillPc, b.drillKeep, undefined, b.drillFolder); // an older page says nothing of them
+  return way.how === "docker" || keep ? { drillWay: { ...way, ...(keep && { keep }), ...(folder && way.how === "docker" && inDocker(of.type) && { folder }) } } : {};
 }
-export function wayOf(how: unknown, pc: unknown, keep?: unknown, on?: unknown): DrillWay {
+export function wayOf(how: unknown, pc: unknown, keep?: unknown, on?: unknown, folder?: unknown): DrillWay {
   const at = text(pc);
   if ((how !== "docker" && how !== "unzip") || (at && !/^[\w-]{1,64}$/.test(at))) throw new Error("잘못된 설정");
-  if (keep !== undefined && typeof keep !== "boolean" && keep !== "yes" && keep !== "no") throw new Error("잘못된 설정");
-  return { how, ...(how === "docker" && at && { pc: at }), ...(keep !== undefined && { keep: keep === true || keep === "yes" }), ...(how === "docker" && on === true && (keep === true || keep === "yes") && { on: true }) };
+  for (const one of [keep, folder]) if (one !== undefined && typeof one !== "boolean" && one !== "yes" && one !== "no") throw new Error("잘못된 설정");
+  return { how, ...(how === "docker" && at && { pc: at }), ...(keep !== undefined && { keep: keep === true || keep === "yes" }), ...(how === "docker" && folder !== undefined && { folder: folder === true || folder === "yes" }), ...(how === "docker" && on === true && (keep === true || keep === "yes") && { on: true }) };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.
@@ -359,6 +359,13 @@ function scheduleFields(b: Record<string, unknown>, gaps: Gaps) {
   const days = weekdays?.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   if (days?.length !== weekdays?.length) gaps.bad("요일 필요");
   return { time, weekdays: days, ...(b.miss === "wait" && { wait: true as const }), retryMinutes: gaps.fill(b.retryMinutes, 0, () => whole(b.retryMinutes, "다시 할 간격", MOST.retryMinutes)) };
+}
+
+// Only when it runs, for the phone: with the same checks, and nothing can stay empty.
+export function planFields(b: Record<string, unknown>): Pick<Job, "time" | "weekdays" | "wait" | "retryMinutes" | "days"> {
+  const gaps = new Gaps(), its = scheduleFields(b, gaps), days = its.weekdays ? 0 : gaps.fill(b.days, 0, () => whole(b.days, "백업 주기", MOST.days));
+  if (gaps.found) throw new Error(!its.time ? "백업 시작 시각 필요" : its.weekdays && !its.weekdays.length ? "요일 필요" : "설정 필요");
+  return { ...its, days };
 }
 
 // The password for what goes to a cloud. Not sent: it stays as it is. Those before are kept, for what was made with them.

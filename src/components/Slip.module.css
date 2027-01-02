@@ -1,0 +1,5 @@
+/* The distance to the one before belongs to it, so that nothing is left of it once it is gone. */
+.slip { display: flex; flex: none; justify-content: flex-end; width: 0; max-width: 100%; overflow: clip; overflow-clip-margin: 5px; opacity: 0; visibility: hidden; transition: width var(--slide), opacity 0.16s ease-out, visibility 0s 0.24s; }
+.slip[data-on] { width: var(--wide, auto); opacity: 1; visibility: visible; transition: width var(--slide), opacity 0.2s ease-out 0.06s, visibility 0s; }
+.slip > span { flex: none; max-width: 100vw; padding-inline-start: var(--apart, 8px); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .slip, .slip[data-on] { transition: none; } }

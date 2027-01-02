@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
+import { player } from "./play.mjs";
 
 const home = process.cwd(), root = await mkdtemp(join(import.meta.dirname, "fake-restore-")), at = (...names) => join(root, ...names);
 after(async () => { process.chdir(home); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
@@ -15,15 +16,14 @@ Object.assign(process.env, { BACKUP_DATA_DIR: at("data"), BACKUP_QUIET_MS: "0", 
 const require = createRequire(import.meta.url), lib = (name) => require(`../dist/lib/${name}.js`);
 
 // A service that is only played.
-const service = { state: "RUNNING", did: [], bad: false }, file = require.resolve("../dist/lib/gitea.js");
-require(file);
-require.cache[file].exports = { ...require.cache[file].exports,
+const service = { state: "RUNNING", did: [], bad: false };
+player(require, "../dist/lib")("gitea", {
   serviceState: async () => service.state,
   stopService: async () => { service.did.push("stop"); service.state = "STOPPED"; },
-  startService: async () => { service.did.push("start"); if (service.bad && (await readFile(at("live", "serve", "a.txt"), "utf8")) === "first") throw new Error("서비스가 켜지지 않음"); service.state = "RUNNING"; } };
+  startService: async () => { service.did.push("start"); if (service.bad && (await readFile(at("live", "serve", "a.txt"), "utf8")) === "first") throw new Error("서비스가 켜지지 않음"); service.state = "RUNNING"; } });
 
 const card = (id, more) => ({ id, name: id, type: "folder", method: "zip", prefix: id, source: at("live", id), tempDir: at("temp"), address: "", program: "", dest: at("places", id), days: 1, keep: 3, time: "02:00", retryMinutes: 10, enabled: false, ...more });
-const all = [card("plain", { keep: 1 }), card("copy", { method: "copy" }), card("fails"), card("two", { placeId: "one", more: [{ id: "second", dest: at("places", "second") }] }), card("apart", { keep: 2, chain: { days: 7 } }), card("apartcopy", { method: "copy", keep: 2 }), card("used"), card("alone"), card("turned"), card("whole"), card("again"), card("halt"), card("away"), card("else"), card("lost"), card("cut"), card("broken"), card("serve", { service: "made-up" }),
+const all = [card("plain", { keep: 1 }), card("copy", { method: "copy" }), card("fails"), card("two", { placeId: "one", more: [{ id: "second", dest: at("places", "second") }] }), card("apart", { keep: 2, chain: { days: 7 } }), card("apartcopy", { method: "copy", keep: 2 }), card("used"), card("alone"), card("turned"), card("whole"), card("again"), card("halt"), card("away"), card("else"), card("lost"), card("named"), card("cut"), card("broken"), card("serve", { service: "made-up" }),
   card("tea", { type: "gitea" }), card("over", { source: at("places") }), card("sync", { method: "sync" })];
 for (const dir of ["data", "program", ...all.map(({ id }) => `live/${id}`)]) await mkdir(at(...dir.split("/")), { recursive: true });
 await writeFile(at("data", "backups.json"), JSON.stringify({ state: {}, depotsSplit: true, storesMoved: true, jobs: all, depots: [{ id: "shared-1", name: "S", dest: at("depots", "s") }, { id: "copies-1", name: "C", dest: at("depots", "c"), copy: true }] }));
@@ -66,7 +66,7 @@ test("it comes back, what was there is backed up and stays beside it", async () 
   await assert.rejects(restoreNow("copy"), /다른 백업 복원 중/);
   const its = await asked();
   assert.equal(await text("live", "plain", "a.txt"), "second"); // nothing was changed yet
-  assert.match(its.puts[0].old, /plain_복원전_\d{8}-\d{6}$/);
+  assert.match(its.puts[0].old, /plain_before-restore_\d{8}-\d{6}$/);
   assert.ok(its.saved && (await zips("plain")).includes(its.saved)); // backed up before anything else
   await restoreGo("plain");
   const r = await ended();
@@ -274,7 +274,7 @@ test("each part alone, and the last one only after both", async () => {
   await part("alone", "unpack"); // once more: what was unpacked before is gone
   its = await rests();
   assert.deepEqual(did(its), ["save ok", "find ok", "fetch none", "test ok"]);
-  assert.deepEqual((await around()).filter((name) => name.startsWith("alone_복원중_")).map((name) => at("live", name)), its.works);
+  assert.deepEqual((await around()).filter((name) => name.startsWith("alone_restoring")).map((name) => at("live", name)), its.works);
   await restoreGo("alone");
   const r = await ended();
   assert.equal(r.result, "ok", r.message);
@@ -467,7 +467,7 @@ test("the backup of now goes to the place that was chosen for it, and only there
   };
   const shared = await saves({ kind: "depot", depot: "shared-1" }), copy = await saves({ kind: "copy", depot: "copies-1" }), own = await saves({ kind: "own", storage: "folder", dest: at("own", "new folder") });
   assert.equal(shared.place.dest, at("depots", "s", "away"));
-  assert.equal(copy.place.dest, at("depots", "c", "away 복원 전 백업"));
+  assert.equal(copy.place.dest, at("depots", "c", "away pre-restore"));
   const its = await job();
   assert.equal(its.more.length, 3); // each has a backup, so each stays in sight
   const { files } = await restoreReady("away");
@@ -549,10 +549,19 @@ test("into another folder: a new one, and what is there stays", async () => {
   assert.deepEqual([await text("other", "deep", "else", "a.txt"), await text("other", "deep", "else (2)", "a.txt")], ["mine", "first"]);
   assert.deepEqual((await readdir(to)).sort(), ["else", "else (2)"]);
   // Where it may not go.
-  for (const [dir, why] of [[at("live", "else"), /원본 폴더 안/], [at("live", "else", "sub", "none yet"), /원본 폴더 안/], [at("places", "else"), /저장소/], [at("depots", "s"), /저장소/], [at("data"), /시스템이나/], [join(to, "else", "a.txt"), /폴더가 아님/], ["odd", /전체 경로/]]) {
+  for (const [dir, why] of [[at("live", "else"), /원본 폴더와 그 안/], [at("live", "else", "sub", "none yet"), /원본 폴더와 그 안/], [at("places", "else"), /저장소/], [at("depots", "s"), /저장소/], [at("data"), /시스템이나/], [join(to, "else", "a.txt"), /폴더가 아님/], ["odd", /전체 경로/]]) {
     await assert.rejects(go(dir), why, dir);
-    assert.match((await restoreReady("else", file.at, place, dir)).problem, why);
+    const not = await restoreReady("else", file.at, place, dir);
+    assert.match(not.problem, why); assert.equal(not.no, not.problem);
+    assert.deepEqual([not.place, not.need > 0, not.free > 0], [place, true, dir !== "odd"], dir); // all else is still told
   }
+  // The original by its name in the network is the original too.
+  if (process.platform === "win32") for (const dir of [at("live", "else"), at("live", "else", "sub")]) { const far = `\\\\localhost\\${dir[0]}$${dir.slice(2)}`; if (existsSync(far)) await assert.rejects(go(far), /원본 폴더와 그 안/, far); }
+  // Right above it there is a new one beside it.
+  await go(at("live"));
+  const near = await ended();
+  assert.deepEqual([near.result, near.to], ["ok", at("live", "else (2)")]);
+  await rm(near.to, { recursive: true });
   assert.equal(await now(), null);
   assert.deepEqual(await before(), was);
   // To the original place it still takes its test.
@@ -566,7 +575,7 @@ test("into another folder: stopped, cut off and taken meanwhile", async () => {
   await restoreGo("lost", false, file.at, place, to);
   while (!(await now())?.works) await wait(1);
   const its = await now();
-  assert.deepEqual([its.to, its.dir, its.works[0].startsWith(`${join(to, "lost")}_복원중_`)], [join(to, "lost"), to, true]);
+  assert.deepEqual([its.to, its.dir, its.works], [join(to, "lost"), to, [`${join(to, "lost")}_restoring`]]);
   await stopRestore("lost", "직접 중단");
   const r = await ended();
   assert.deepEqual([r.result, r.puts, await readdir(to)], ["stopped", [], []]);
@@ -589,4 +598,33 @@ test("into another folder: stopped, cut off and taken meanwhile", async () => {
     assert.deepEqual([last.result, await readdir(to)], whole ? ["ok", ["lost"]] : ["stopped", []]);
   }
   assert.equal(await text("live", "lost", "a.txt"), "second");
+});
+
+test("a folder of the same name is left alone, and only what was made itself goes", async () => {
+  await stand("named");
+  const mine = at("live", "named_restoring"), third = at("live", "named_restoring_3");
+  await mkdir(mine); await writeFile(join(mine, "mine.txt"), "mine");
+  assert.equal((await restoreReady("named")).work, at("live", "named_restoring_2"));
+  // One more comes between the look and the start: on to the next number.
+  await mkdir(at("live", "named_restoring_2")); await writeFile(at("live", "named_restoring_2", "mine.txt"), "mine");
+  await part("named", "unpack");
+  const its = await rests();
+  assert.deepEqual(its.works, [third]);
+  await stopRestore("named", "직접 중단");
+  const mines = async () => { assert.deepEqual([await text("live", "named_restoring", "mine.txt"), await text("live", "named_restoring_2", "mine.txt"), await text("live", "named", "a.txt"), existsSync(third)], ["mine", "mine", "second", false]); };
+  await mines();
+  // All of them at once: each gets its own.
+  const { makeWork } = lib("restore-place"), made = await Promise.all([1, 2, 3].map(() => makeWork(at("live", "named"))));
+  assert.deepEqual(made.map(({ work }) => work).sort(), [3, 4, 5].map((n) => at("live", `named_restoring_${n}`)));
+  assert.ok(existsSync(third));
+  // Cut off. What was written down goes, unless it is not the same folder any more.
+  const [last] = (await restoreView()).records, cut = async (id, its) => { await markRestore({ record: { ...last, id, steps: [] }, ...its }); await tidyRestores(); };
+  await cut("named-1", made.find(({ work }) => work === third));
+  await mines();
+  const fourth = made.find(({ work }) => work.endsWith("_4")), fifth = made.find(({ work }) => work.endsWith("_5"));
+  await rename(fourth.work, at("live", "named elsewhere")); await mkdir(fourth.work); await writeFile(join(fourth.work, "mine.txt"), "mine");
+  await cut("named-2", fourth);
+  assert.equal(await readFile(join(fourth.work, "mine.txt"), "utf8"), "mine");
+  await cut("named-3", { work: fifth.work }); // by its name alone nothing goes
+  assert.ok(existsSync(fifth.work));
 });

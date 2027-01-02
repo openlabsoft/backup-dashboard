@@ -21,7 +21,7 @@ export async function keepFolder(from: string, to: string) {
     }
   }
 }
-export const noteKept = (job: string, one: DrillKept) => update((d) => { d.keptDrills = [...(d.keptDrills ?? []), { ...one, job }]; });
+export const noteKept = (job: string, one: DrillKept) => update((d) => { d.keptDrills = [...(d.keptDrills ?? []).filter((its) => !one.dir || its.dir !== one.dir), { ...one, job }]; });
 
 async function drop({ job, ...one }: DrillKept & { job: string }) {
   if (one.box) await dropKept(one.pc ?? "", one.box.name);

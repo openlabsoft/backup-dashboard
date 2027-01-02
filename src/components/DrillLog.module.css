@@ -79,6 +79,8 @@
 .steps [data-r] .node.node { border-color: var(--c); background: var(--c); color: var(--solid); }
 .steps [data-r] b { color: var(--c); }
 .steps [data-l="none"] .node { border-style: dashed; border-color: var(--field); }
+.steps [data-stays] .node { border: 2px dashed var(--accent); background: none; }
+.steps [data-stays] small { color: var(--accent-strong); font-weight: 650; }
 .steps [data-l="here"] .node { border: 8px solid var(--accent); animation: beat 1.8s ease-out infinite; }
 @keyframes beat { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } to { box-shadow: 0 0 0 11px transparent; } }
 @media (prefers-reduced-motion: reduce) { .steps [data-l="here"] .node { animation: none; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }

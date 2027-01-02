@@ -163,7 +163,7 @@ export function PhoneDomain({ view: { web, port, door } }: { view: View }) {
             {door === "taken" && <Taken />}
           </div>
         </li>
-        <li>https 인증서 켜기 (Cloudflare Tunnel은 저절로 켜짐)</li>
+        <li>https 인증서 켜기 (Cloudflare Tunnel은 자동으로 켜짐)</li>
         <li>도메인을 적고 연결 누르기</li>
       </ol>}
     </div>

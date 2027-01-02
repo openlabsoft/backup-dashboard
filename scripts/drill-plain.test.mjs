@@ -14,8 +14,10 @@ import { after, test } from "node:test";
 const home = await mkdtemp(join(os.tmpdir(), "drill-plain-")), at = (...way) => join(home, ...way);
 after(() => rm(home, { recursive: true, force: true, maxRetries: 3 }));
 process.env.BACKUP_DATA_DIR = at("data");
+process.env.PORT = "4801"; // as the dashboard has one
 const require = createRequire(import.meta.url), lib = (name) => require(`../dist/lib/${name}.js`);
 const yazl = require("yazl"), { flowOf } = lib("drill-stream"), { wayField, wayOf } = lib("validate"), { read, update } = lib("store"), { drillNow, drillView, dropDrillNow, liveDrill, turnDrill, waitingDrills } = lib("drill"), { readDrills } = lib("drill-log"), { saveMarker } = lib("marker"), { onlyUnpacks } = lib("drill-kinds"), { addLog } = lib("store"), { tidyKept } = lib("drill-kept");
+const { endDue, setDocking, lookDocking } = lib("drill-live");
 
 const LONG = `${"가".repeat(200)}.txt`;
 async function zipTo(file, all) {
@@ -61,6 +63,11 @@ test("the settings: every kind may use Docker, and deleting is what happens unle
   assert.deepEqual(wayField({ drillHow: "docker", drillPc: "p" }, { type: "folder" }, { drillWay: { how: "unzip", keep: true } }), { drillWay: { how: "docker", pc: "p", keep: true } }); // an older page
   assert.deepEqual(wayField({ drillHow: "docker" }, { type: "folder", method: "sync" }), {});
   assert.deepEqual(wayField({ drillHow: "docker", drillKeep: "yes", on: true, drillOn: "yes" }, { type: "gitea" }), { drillWay: { how: "docker", keep: true } }); // staying on is for one test, and no setting
+  // The folder on the way to a program is a choice of its own, which an older page does not know.
+  assert.deepEqual(wayField({ drillHow: "docker", drillKeep: "no", drillFolder: "yes" }, { type: "gitea" }), { drillWay: { how: "docker", folder: true } });
+  assert.deepEqual(wayField({ drillHow: "docker", drillKeep: "no" }, { type: "gitea" }, { drillWay: { how: "docker", folder: true } }), { drillWay: { how: "docker", folder: true } });
+  assert.deepEqual(wayField({ drillHow: "docker", drillKeep: "no", drillFolder: "yes" }, { type: "folder" }), { drillWay: { how: "docker" } });
+  assert.deepEqual(wayField({ drillHow: "unzip", drillKeep: "no", drillFolder: "yes" }, { type: "gitea" }), {});
   assert.deepEqual([wayOf("docker", "", true, true), wayOf("docker", "", false, true), wayOf("unzip", "", true, true)], [{ how: "docker", keep: true, on: true }, { how: "docker", keep: false }, { how: "unzip", keep: true }]);
   assert.deepEqual([onlyUnpacks("folder", "docker"), onlyUnpacks("gitea", "docker"), onlyUnpacks("folder")], [true, false, false]);
 });
@@ -80,7 +87,7 @@ case "$1" in
   stop) touch "$D/c/$(last "$@")/.off";;
   start) rm -f "$D/c/$2/.off";;
   update) exit 0;;
-  inspect) echo files;;
+  inspect) case "$*" in *backup-dashboard.card*) echo 8367cd66fdd136bb;; *) echo files;; esac;;
   rename) [ -e "$D/c/$2/.off" ] || exit 1; mv "$D/c/$2" "$D/c/$3";;
   rm) rm -rf "$D/c/$(last "$@")";;
   *) exit 1;;
@@ -109,18 +116,19 @@ test("in Docker, and what stays", { skip: process.platform === "win32" }, async 
     assert.deepEqual([gone.result, gone.message, gone.files, gone.facts, gone.dir, gone.box.gone], ["ok", "", 2, { files: 2 }, undefined, true]);
     assert.deepEqual([await boxes(), await there(at("tests")), await left()], [[], false, []]); // no folder of the PC was used
 
+    assert.equal((await lookDocking("card", "files")).auto, "restore-test"); // told before, and so it is
     const first = await run({ how: "docker", keep: true }), [name] = await boxes();
-    assert.match(name, /^backup-dashboard-kept-[0-9a-f]{12}$/);
-    assert.deepEqual([first.box.name, first.box.stays, first.steps.at(-1).result], [name, true, "none"]);
+    assert.match(name, /^restore-test$/);
+    assert.deepEqual([first.box.name, first.box.stays, first.steps.at(-1).result, gone.steps.map(({ id }) => id).join()], [name, true, "none", "find,dock,unpack,look,drop"]);
     const ran = await readFile(at("docker", "c", name, ".run"), "utf8");
     assert.match(ran, /--network none/);
     assert.doesNotMatch(ran, /--rm| -p | --publish| -v | --volume| --mount/);
 
     await run({ how: "docker" }); // one that is deleted does not take along what was left
     assert.deepEqual(await boxes(), [name]);
-    await run({ how: "docker", keep: true });
-    assert.equal((await boxes()).length, 1);
-    assert.notEqual((await boxes())[0], name);
+    const second = await run({ how: "docker", keep: true });
+    assert.deepEqual(await boxes(), [name]); // another one, which took its place
+    assert.deepEqual((await left()).map((one) => one.id), [second.id]);
 
     // Switched on by hand or at once. It is off when it is only kept, and a set test never leaves one on.
     const state = async () => { for (;;) { const its = await liveDrill("card", (await left())[0].id); if (its.state !== "starts") return its; await new Promise((done) => setTimeout(done, 25)); } };
@@ -132,9 +140,17 @@ test("in Docker, and what stays", { skip: process.platform === "win32" }, async 
     assert.deepEqual(await state(), { state: "off" });
     await run({ how: "docker", keep: true, on: true });
     assert.deepEqual([await state(), (await boxes()).length], [{ state: "on" }, 1]);
+    // It goes off by itself once its time is over, and stays where it is.
+    await setDocking("card", { off: 3 });
+    await endDue(Date.now() + 2.9 * 3600_000);
+    const still = await state();
+    assert.deepEqual([still.state, Math.round((Date.parse(still.ends) - Date.now()) / 3600_000)], ["on", 3]);
+    await endDue(Date.now() + 3.1 * 3600_000);
+    assert.deepEqual([await state(), (await boxes()).length], [{ state: "off" }, 1]);
 
     const folder = await run({ how: "unzip", keep: true }), [only, ...more] = await left();
     assert.deepEqual([await boxes(), more, only.id, only.dir], [[], [], folder.id, at("tests", "restore-kept-card")]);
+    assert.deepEqual([folder.steps.at(-1).id, folder.steps.at(-1).result], ["clear", "none"]);
     assert.equal(await readFile(join(only.dir, "b", "one.txt"), "utf8"), "one");
     await run({ how: "unzip" });
     assert.deepEqual(await readdir(at("tests")), ["restore-kept-card"]);

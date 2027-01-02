@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { PassThrough, type Readable } from "node:stream";
 import { always, check, count, newRun, type Run, sleep, within } from "./cancel";
-import { Box, dropBox, lookFor, type Spec, Undone } from "./drill-box";
-import { forgetBox, liveBox, turnBox } from "./drill-live";
-import { type BoxKept, type BoxLive, type BoxSeen, type DockFacts, type DockLook, isBoxed, PLAIN } from "./drill-kinds";
+import { dockSettings, viewOf } from "./dock-settings";
+import { Box, cardMark, dropBox, lookFor, type Spec, Undone } from "./drill-box";
+import { forgetBox, liveBox, lookDocking, setDocking, turnBox } from "./drill-live";
+import { type BoxKept, type BoxLive, type BoxSeen, type DockFacts, type DockLook, type DockSettings, boxFor, isBoxed, PLAIN } from "./drill-kinds";
 import { mask } from "./log";
 import { PIECE } from "./parcels";
 import { system } from "./platform";
@@ -227,5 +228,12 @@ export async function liveKept(pc: string, name: string): Promise<BoxLive> {
 export async function turnKept(pc: string, name: string, on: boolean) {
   if (!pc) return void turnBox(name, on);
   await order(pc, "turn", { name, on }).catch((e: Error) => { throw e instanceof Away ? new Undone("PC와 연결이 끊김") : e; });
+}
+// How the containers of that Docker are switched on. card: whose port it is about. set: what is to be another way from now on. plain: only what was chosen, without a look at what this Docker has. An older version there knows none of it.
+export async function docking(pc: string, card: string, set?: Record<string, unknown>, plain = false): Promise<DockSettings> {
+  if (!pc && plain) return viewOf(await dockSettings(), cardMark(card));
+  const job = (await read()).jobs.find(({ id }) => id === card), type = job && boxFor(job.type);
+  if (!pc) return set ? setDocking(card, set, type) : lookDocking(card, type);
+  return order<DockSettings>(pc, "setup", { card, type, ...(set && { set }) }).catch((e: Error) => { if (plain && !(e instanceof Away)) return viewOf({}, ""); throw e instanceof Away ? new Undone("PC와 연결이 끊김") : e; });
 }
 export const dockName = async (pc: string) => (await named(pc)) ?? "";

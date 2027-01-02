@@ -38,7 +38,7 @@ export function whyStays({ jobs, depots = [] }: Data, at: string): string {
   }
   for (const depot of depots) {
     if (depot.drive || !depot.dest || !isAt(depot.dest, at)) continue;
-    if (depot.copy) return "공용 영구 저장소 폴더는 저절로 다시 만들어지지 않아 삭제 불가"; // what other PCs send is refused without it, see parcels.ts
+    if (depot.copy) return "공용 영구 저장소 폴더는 자동으로 다시 만들어지지 않아 삭제 불가"; // what other PCs send is refused without it, see parcels.ts
     if (jobs.some((job) => placesOf(job).some((p) => p.depot?.id === depot.id && p.depot.sub.includes("/")))) return "다음 백업이 실패하게 되어 삭제 불가"; // see checkNested
   }
   return "";

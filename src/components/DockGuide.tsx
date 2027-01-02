@@ -12,16 +12,28 @@ import Popup from "./Popup";
 // How Docker gets onto a PC, as its makers write it: https://docs.docker.com/desktop/setup/install/windows-install/, mac-install/ and https://docs.docker.com/engine/install/linux-postinstall/ (read in January 2027).
 const DOCS = "https://docs.docker.com/", FROM: Record<System | "any", string> = { windows: `${DOCS}desktop/setup/install/windows-install/`, mac: `${DOCS}desktop/setup/install/mac-install/`, linux: `${DOCS}engine/install/`, any: `${DOCS}get-started/get-docker/` };
 const NAMES: Record<System, string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
-type Step = { title: string; say?: string; lines?: string[]; page?: true };
+type Step = { title: string; say?: string; lines?: string[]; page?: true; bios?: true };
 const OPEN: Step = { title: "도커 켜기", say: "Docker Desktop을 열고, 처음이면 약관에 동의" };
 const SET_UP: Record<System | "any", Step[]> = {
-  windows: [{ title: "WSL 2 준비", say: "PowerShell을 관리자로 열어 실행. 끝나면 PC 다시 시작", lines: ["wsl --install", "wsl --update"] }, { title: "도커 데스크톱 설치", say: "받은 파일을 실행하고 WSL 2 사용을 선택", page: true }, OPEN],
+  windows: [{ title: "바이오스에서 가상화 켜기", bios: true }, { title: "WSL 2 준비", say: "PowerShell을 관리자로 열어 실행. 끝나면 PC 다시 시작", lines: ["wsl --install", "wsl --update"] }, { title: "도커 데스크톱 설치", say: "받은 파일을 실행하고 WSL 2 사용을 선택", page: true }, OPEN],
   mac: [{ title: "도커 데스크톱 설치", say: "내 맥의 칩(Apple, Intel)에 맞는 파일을 받아 응용 프로그램 폴더로 끌기", page: true }, OPEN],
   linux: [{ title: "도커 엔진 설치", say: "내 배포판의 안내대로 설치", page: true }, { title: "도커 켜기", lines: ["sudo systemctl enable --now docker"] }, { title: "사용 권한 주기", say: "관리자와 같은 권한이 생김. 다시 로그인하고 대시보드도 다시 켜기", lines: ["sudo usermod -aG docker $USER"] }],
   any: [{ title: "도커 설치", say: "그 PC의 운영체제에 맞는 것을 설치", page: true }, { title: "도커 켜기" }],
 };
 const START: Record<System | "any", Step[]> = { windows: [{ title: "도커 켜기", say: "시작 메뉴에서 Docker Desktop 열기" }], mac: [{ title: "도커 켜기", say: "응용 프로그램에서 Docker 열기" }], linux: [{ title: "도커 켜기", lines: ["sudo systemctl start docker"] }], any: [{ title: "도커 켜기" }] };
 const NEEDS: Partial<Record<System | "any", string>> = { windows: "Windows 10 22H2나 Windows 11 23H2 이상, 메모리 8GB 이상. Windows Server는 안 됨", mac: "최근 세 버전의 macOS, 메모리 4GB 이상" };
+
+// What that looks like, drawn by ourselves: every maker has another screen, so these are only examples. The switch has another name on each kind of processor.
+const BIOS: { name: string; rows: [string, string, true?][] }[] = [
+  { name: "AMD 예시", rows: [["SMT Mode", "Auto"], ["SVM Mode", "Enabled", true], ["Core Boost", "Auto"]] },
+  { name: "인텔 예시", rows: [["Hyper-Threading", "Auto"], ["Intel Virtualization Technology", "Enabled", true], ["Turbo Mode", "Auto"]] },
+];
+const Bios = () => <div className={styles.bios}>{BIOS.map(({ name, rows }) => (
+  <figure key={name}>
+    <figcaption>{name}</figcaption>
+    <div data-keep dir="ltr" translate="no"><p><span>Main</span><b>Advanced</b><span>Boot</span></p>{rows.map(([what, how, here]) => <div key={what} data-here={here}><span>{what}</span><span>[{how}]</span></div>)}</div>
+  </figure>
+))}</div>;
 
 function Line({ text }: { text: string }) {
   const id = useId();
@@ -37,10 +49,11 @@ export default function DockGuide({ pc: { name, system }, its, last, onLook, onC
     <Popup broad title={off ? "도커 켜는 방법" : "도커 설치 방법"} sign="bring" onClose={onClose}><div ref={frame} className={styles.guide}>
       <div className={styles.head} aria-live="polite"><span><b data-keep>{name}</b>{system && <small data-keep>{NAMES[system]}</small>}</span><em data-good={good || undefined}>{its ? restoreText(dockWhy(its)) || "도커 사용 가능" : "확인 중"}</em></div>
       {good ? <div className={styles.good}><i><Sign of="check" /></i><b>도커 준비 완료</b><button type="button" onClick={() => frame.current?.closest("dialog")?.close()}>닫기</button></div> : <><ol>
-        {steps.map(({ title, say, lines, page }) => (
-          <li key={title}>
+        {steps.map(({ title, say, lines, page, bios }) => (
+          <li key={title} data-bios={bios}>
             <b>{title}</b>
             {say && <p>{say}</p>}
+            {bios && <Bios />}
             {lines?.map((text) => <Line key={text} text={text} />)}
             {page && <a href={FROM[kind]} target="_blank" rel="noopener noreferrer"><Sign of="bring" />공식 설치 페이지</a>}
           </li>

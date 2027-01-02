@@ -23,7 +23,8 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 
 - The page is in `src/components` (React), the server in `src/server` (NestJS), the backups in `src/lib`. `dist` is built; do not edit it.
 - What differs between Windows, macOS and Linux goes through `src/lib/platform.ts`.
-- `npm run check` and `npm run build` both have to pass.
+- To push a version: one commit, then `npm run push -- <the tests of what was changed>`. It takes the newest number, checks types once, builds, runs those tests and pushes. When somebody else was faster it does all that again only if both changed the same files or files that use each other, and otherwise only checks types.
+- Try out only what was changed: a real Docker only when something about Docker was changed, and pictures only of screens that look different. For a word or a colour, neither. For code that deletes, overwrites or restores, leave out no test.
 - For a trial run set `BACKUP_DATA_DIR` to an empty folder and `PORT` to another number, so that real settings and backups are left alone.
 - Never use a middle dot as a separator in visible or accessible text, notifications, mail, Help or translations. Use spacing for values, commas for lists and parentheses for extra context. Preserve required spelling.
 - Make each screen clear at a glance. If anything needs explaining, improve its name and appearance without adding text.
@@ -34,3 +35,11 @@ This is the backup dashboard. Some people have you install it, set it up or chan
 - Texts on the page are written in Korean in the code and looked up in `src/i18n/<language>.json` by that Korean text. After adding or changing one, `node scripts/i18n.mjs en` lists what is missing. Fill in English at least.
 - When the way to use it changes, change `docs/manual.md` and `docs/manual.ko.md` too. The README stays short, in English only, with facts instead of instructions.
 - A new version is one commit. Its title is `Version <last number + 1>: <what was done, short, in English>`, with the details under it in English, and nothing personal in either. The program reads the number from the title (`src/lib/version.ts`).
+
+## Before a public version
+
+1. `npm run check` and `npm run build` pass.
+2. All tests: `node --test "scripts/*.test.mjs"`. Only those that failed in the last public version too may fail.
+3. `docs/manual.md` and `docs/manual.ko.md` are up to date.
+4. Restore tests in a real Docker with made-up backups, and pictures of the screens that changed since then: Korean and English, wide and narrow.
+5. Nothing personal in files, pictures or commits.

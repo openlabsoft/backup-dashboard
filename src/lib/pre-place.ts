@@ -46,7 +46,10 @@ async function wanted(d: Data, job: Job, kind: PreKind, body: Record<string, unk
     const sent = { share: "yes", depot: depot.id };
     return extraPlace(sent, job, others, await sharedFor(sent, job), files, placesOf(job).find((p) => p.depot?.id === depot.id));
   }
-  const sub = `${folderFor(job)} ${PRE_NAME}`;
+  // Up to version 1308 its name was Korean. One that the card has already stays.
+  const korean = inside(depot, `${folderFor(job)} ${PRE_NAME}`, files);
+  if ((!depot.drive || depot.drive.s3) && placesOf(job).some((p) => sameAt(p, korean))) return korean;
+  const sub = `${folderFor(job)} pre-restore`;
   return inside(depot, sub, files, depot.drive && !depot.drive.s3 ? await roomIn(asJob(depot), driveFolderId(depot.drive.folder), `${job.id} pre`, sub) : undefined);
 }
 

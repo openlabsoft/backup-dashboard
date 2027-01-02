@@ -1,10 +1,13 @@
-import { language } from "@/i18n";
-import type { RestorePut, RestoreResult, RestoreStep } from "@/lib/restore-types";
+import { language, tr } from "@/i18n";
+import { BEFORE, type RestorePut, type RestoreResult, type RestoreStep } from "@/lib/restore-types";
 import type { JobView } from "@/lib/types";
+import form from "./Backups.module.css";
+import Bubble from "./Bubble";
 import { timestamp } from "./format";
 import { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
+import { type RefObject, useState } from "react";
 import own from "./RestoreTab.module.css";
 
 export const NONE = "\u00a0";
@@ -49,19 +52,20 @@ export function Parts({ parts, here, picked, says, panel, onPick }: { parts: Par
 
 // The last question: what goes where. Nothing was changed until here. The name of an old folder ends with the time, which is only known later. Without a backup of what is there now, it is the way back to that one that is offered first.
 // to: into this new folder instead, and then nothing that is there now is touched.
-type Asked = { job: JobView; file: string; to?: string; puts: RestorePut[]; there: boolean; saved?: string; when?: string; unsure: boolean };
-export function Confirm({ job, file, to, puts, there, saved, when, unsure, onClose, onBack, onYes }: Asked & { onClose: () => void; onBack: () => void; onYes: (saved: boolean) => void }) {
+// at: the button that was pressed. It asks in a bubble there, and on a narrow page in a popup.
+type Asked = { at: RefObject<HTMLElement | null>; job: JobView; file: string; to?: string; puts: RestorePut[]; there: boolean; saved?: string; when?: string; unsure: boolean };
+export function Confirm({ at: frame, job, file, to, puts, there, saved, when, unsure, onClose, onBack, onYes }: Asked & { onClose: () => void; onBack: () => void; onYes: (saved: boolean) => void }) {
   const skip = job.type === "folder" ? job.skip ?? [] : [], bare = !to && there && !saved; // when: what changed since then is only in the folder that gets another name
-  return (
-    <Popup title="복원" sign="bring" onClose={onClose}>
+  const [narrow] = useState(() => matchMedia("(max-width: 700px)").matches);
+  const asks = (
       <div className={own.ask}>
         <dl>
           <div><dt>백업 카드</dt><dd data-keep>{nameOf(job)}</dd></div>
           <div><dt>백업 파일</dt><dd data-keep>{file}</dd></div>
           {to && <div className={own.change}><dt>복원할 폴더</dt><dd><span data-keep>{to}</span><span>새로 만듦</span></dd><dt>원본 폴더</dt><dd>그대로 둠</dd></div>}
-          {!to && puts.map(({ at, old }) => <div key={at} className={own.change}>
+          {!to && puts.map(({ at, old }) => <div key={at} className={own.change} data-swap={there || undefined}>
             <dt>복원 위치</dt><dd data-keep>{at}</dd>
-            <dt>지금 있는 폴더</dt><dd>{there ? <><span>이름을 바꿔 남김</span><span data-keep>{old ?? `${at}_복원전_…`}</span></> : "없음"}</dd>
+            <dt>지금 있는 폴더</dt><dd>{there ? <><span>이름을 바꿔 남김</span><span data-keep>{old ?? `${at}${BEFORE}${tr("날짜-시각")}`}</span></> : "없음"}</dd>
           </div>)}
           {!to && !bare && <div><dt>현재 데이터 백업</dt><dd>{saved ? <><span>{when ? timestamp(when) : "완료"}</span><span data-keep>{saved}</span></> : "지금 폴더가 없어 건너뜀"}</dd></div>}
           {!to && unsure && <div><dt>복원 테스트</dt><dd><span>압축만 풀고 검사</span><span>프로그램이 켜지는지는 확인 안 함</span></dd></div>}
@@ -74,6 +78,7 @@ export function Confirm({ job, file, to, puts, there, saved, when, unsure, onClo
           ? <><button type="button" onClick={() => onYes(false)}>백업 없이 복원</button><button type="button" className={own.yes} onClick={onBack} autoFocus>백업하러 가기</button></>
           : <button type="button" className={own.yes} onClick={() => onYes(true)}><Sign of="bring" />복원</button>}</div>
       </div>
-    </Popup>
   );
+  return narrow ? <Popup title="복원" sign="bring" onClose={onClose}>{asks}</Popup>
+    : <Bubble frame={frame} at="" end confirm={tr("복원")} onClose={onClose}><section className={`${form.form} ${own.says}`}><h3><Sign of="bring" />복원</h3>{asks}</section></Bubble>;
 }

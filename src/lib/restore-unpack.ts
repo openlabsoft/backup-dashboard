@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Transform } from "node:stream";
@@ -12,7 +11,7 @@ import { FIXED } from "./fixed";
 import { only, type Place, placesOf } from "./places";
 import { isPre } from "./pre";
 import { markRestore, type Put, readRestores, type Under } from "./restore-log";
-import { newIn, putsOf, sameRights, sizeIn, whyNotPut } from "./restore-place";
+import { makeWork, newIn, putsOf, sameRights, sizeIn, whyNotPut, workFor } from "./restore-place";
 import { beside, intoFor, readyServer, type Spot, spotsFor } from "./restore-servers";
 import { cannotPut, type RestoreReady, type RestoreStep, type RestoreStepId } from "./restore-types";
 import { cloudName } from "./steps";
@@ -94,9 +93,8 @@ export async function whereTo(job: Job): Promise<{ puts: string[]; spots: Spot[]
 }
 
 // The new folder in one that somebody chose instead.
-export async function otherPlace(job: Job, dir: string) {
-  return newIn(job, folder(dir, "복원할 폴더"), [job.source, ...(await spotsFor(job).catch(() => [])).map(({ at }) => at)]);
-}
+const originals = async (job: Job) => [...new Set([job.source, ...(await spotsFor(job).catch(() => [])).map(({ at }) => at)])];
+export const otherPlace = async (job: Job, dir: string) => newIn(job, folder(dir, "복원할 폴더"), await originals(job));
 
 // What can be restored, where it goes, and the room it takes. Nothing is changed.
 export async function restoreReady(id: string, at?: string, from?: string, dir?: string): Promise<RestoreReady> {
@@ -109,14 +107,15 @@ export async function restoreReady(id: string, at?: string, from?: string, dir?:
     ready.file = file.at;
     ready.there = await there(job.source);
     if (dir) {
-      const { at: to, why } = await otherPlace(job, dir);
-      ready.to = to;
-      if (why) return { ...ready, problem: why };
-      ready.free = await roomAt(path.dirname(to));
+      const { at: to, why } = await otherPlace(job, dir).catch((e: Error) => ({ at: undefined, why: e.message }));
+      ready.puts = await originals(job);
+      if (why) ready.problem = ready.no = why; // all else is told too, so that nothing else goes from the screen
+      if (to) Object.assign(ready, { to, work: await workFor(to), free: await roomAt(path.dirname(to)) });
     } else {
       const { puts, spots, why } = await whereTo(job);
-      Object.assign(ready, { puts, into: intoFor(job, spots) });
-      if (why) return { ...ready, problem: why };
+      const work = await workFor(path.resolve(job.source));
+      Object.assign(ready, { puts, work, into: intoFor(spots, work) });
+      if (why) ready.problem = why;
       ready.free = await roomAt(path.dirname(job.source));
     }
     const { place, found } = await findIt(job, file), packed = sizeOf(found), bits = found.files.flatMap(({ bit }) => bit ?? []);
@@ -126,7 +125,7 @@ export async function restoreReady(id: string, at?: string, from?: string, dir?:
     const last = (await readRestores()).find((r) => r.job === id && r.size && r.packed);
     return { ...ready, need: packed + spare(packed * (last ? last.size! / last.packed! : GROWS)) };
   } catch (e) {
-    return { ...ready, problem: (e as Error).message };
+    return { ...ready, problem: ready.problem ?? (e as Error).message };
   }
 }
 
@@ -149,7 +148,7 @@ export async function unpack(mine: Doing, job: Job, file: Chosen) {
 }
 const intoOf = ({ work }: Doing) => path.join(work!, "files");
 async function lay(mine: Doing, puts: Put[]) {
-  await beside(puts, async (work) => { (mine.more ??= []).push(work); await remember(mine); }, async (dir, from) => enough(mine, dir, await sizeIn(from)));
+  await beside(puts, async (at) => { const { work, ids } = await makeWork(at, mine); (mine.more ??= []).push(work); mine.ids = ids; await remember(mine); return work; }, async (dir, from) => enough(mine, dir, await sizeIn(from)));
   check();
   for (const put of puts) await sameRights(put);
   mine.puts = puts;
@@ -158,7 +157,6 @@ async function lay(mine: Doing, puts: Put[]) {
 // All of it into a folder of its own beside the original one, so that it only has to be renamed later.
 async function open(mine: Doing, job: Job, file: Chosen) {
   const { record } = mine, source = record.to ?? path.resolve(job.source), up = path.dirname(source);
-  const work = path.join(up, `${path.basename(source)}_복원중_${randomUUID().slice(0, 8)}`), into = path.join(work, "files");
   enter(mine, "find");
   const { place, called, found } = await findIt(job, file), whole = sizeOf(found), bits = found.files.flatMap(({ bit }) => bit ?? []);
   Object.assign(record, { place: place.id, where: job.called?.[place.id] || (place.drive ? cloudName(place.drive) : place.dest), file: called, packed: whole, ...(found.folder && { folder: true }) });
@@ -173,12 +171,11 @@ async function open(mine: Doing, job: Job, file: Chosen) {
     if (made) await fs.utimes(to, new Date(), new Date(made));
   };
   // One zip is read where it is when it is on a disk, and else fetched first.
-  const here = !found.folder && bits.length === 1 && bits[0].at, zip = here || path.join(work, "backup.zip"), from = here ? 0 : 0.5;
+  const here = !found.folder && bits.length === 1 && bits[0].at, from = here ? 0 : 0.5;
   enter(mine, "fetch", here || found.folder ? "none" : "ok");
   await enough(mine, up, here ? 0 : whole);
-  await fs.mkdir(up, { recursive: true });
-  await fs.mkdir(work); // never one that is there
-  mine.work = work;
+  const made = await makeWork(source), { work } = made, into = path.join(work, "files"), zip = here || path.join(work, "backup.zip");
+  Object.assign(mine, made);
   await remember(mine);
   await fs.mkdir(into);
   if (found.folder) {

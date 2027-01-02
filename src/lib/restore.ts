@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { actor, as } from "./actor";
 import { always, isCancel, newRun, sleep, within } from "./cancel";
 import { judged } from "./chain-log";
@@ -13,7 +14,7 @@ import { log } from "./log";
 import { answers, waitForAnswer } from "./perforce";
 import { PRE_NAME } from "./pre";
 import { addRestore, markedRestore, type Put, readRestores, type Under } from "./restore-log";
-import { clearWork, exchange, InUse, isPut, nameOld, putBack, sizeIn, there, whyNotPut } from "./restore-place";
+import { clearWork, exchange, InUse, isPut, nameOld, putBack, sizeIn, there, whyNotPut, workFor } from "./restore-place";
 import { heldWhy, holdersOf } from "./restore-hold";
 import { intoFor } from "./restore-servers";
 import type { RestoreInto, RestoreLive, RestoreRecord, RestoreStep, RestoreView } from "./restore-types";
@@ -150,16 +151,17 @@ async function aim(mine: Now, job: Job, to?: To) {
   if (why) throw new Error(why);
   Object.assign(mine.record, { puts: puts.map((at) => ({ at })), to: to?.at });
   mine.dir = to?.dir;
-  mine.into = to ? undefined : (work) => intoFor(job, spots, work);
+  const first = to ? "" : await workFor(path.resolve(job.source));
+  mine.into = to ? undefined : (work = first) => intoFor(spots, work);
 }
 const savedFor = (id: string, file: Chosen) => (before?.job === id && before.file === file.at && Date.now() - Date.parse(before.step.at) < WAITS ? before : undefined);
 // What the record says of its test. Without a backup of what is there now that part was left out.
 function tried(record: RestoreRecord, test?: DrillRecord) {
   if (!record.steps.some((s) => s.id === "save")) record.steps.unshift({ id: "save", at: new Date().toISOString(), ms: 0, result: "none" });
   if (!test) { record.steps.push({ id: "tried", at: new Date().toISOString(), ms: 0, result: "none" }); return; }
-  const { at, durationMs, how, dock, maker, facts, box } = test;
+  const { at, durationMs, how, dock, maker, made, facts, box } = test;
   record.steps.push({ id: "tried", at, ms: Math.max(1, durationMs), result: "ok" });
-  Object.assign(record, { how: inDocker(record.type) && how !== "docker" ? "unzip" : undefined, dock, maker, facts, box });
+  Object.assign(record, { how: inDocker(record.type) && how !== "docker" ? "unzip" : undefined, dock, maker, made, facts, box });
 }
 
 const AFTER = ["save", "put"];
@@ -176,13 +178,13 @@ async function again(mine: Now, part: Part, test?: DrillRecord, to?: To) {
     record.steps = record.steps.filter((s) => s.id !== "put" && AFTER.includes(s.id) !== (part === "save"));
     if (part === "save") record.saved = undefined;
     else {
-      const old = { work: mine.work, more: mine.more, puts: mine.puts };
+      const old = { work: mine.work, more: mine.more, ids: mine.ids, puts: mine.puts };
       mine.ready = false;
       await clearWork(old);
-      Object.assign(mine, { work: undefined, more: undefined, puts: undefined });
+      Object.assign(mine, { work: undefined, more: undefined, ids: undefined, puts: undefined });
       if (to || record.to) await aim(mine, job, to);
       record.puts = record.puts.map(({ at }) => ({ at }));
-      Object.assign(record, { how: undefined, dock: undefined, maker: undefined, facts: undefined, box: undefined });
+      Object.assign(record, { how: undefined, dock: undefined, maker: undefined, made: undefined, facts: undefined, box: undefined });
       if (test || to) tried(record, test);
     }
     void work(mine, job, [part], true, !!test || !!to);

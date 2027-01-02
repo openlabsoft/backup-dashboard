@@ -12,6 +12,7 @@ import { freeName } from "./free-name";
 import { placesOf } from "./places";
 import { isRoot, windows } from "./platform";
 import type { Put, Under } from "./restore-log";
+import { BEFORE, UNPACKED, UNPACKS } from "./restore-types";
 import { dataDir, read, shared, tempOf } from "./store";
 import { isRepo } from "./svn";
 import type { Job } from "./types";
@@ -22,9 +23,24 @@ import { walk } from "./zip";
 export const isIn = (at: string, top: string) => key(at).startsWith(key(top)); // or the same
 const HELD = ["EPERM", "EACCES", "EBUSY", "ENOTEMPTY"];
 export class InUse extends Error {}
-export const WORK = /_복원중_[\da-f]{8}$/;
+const BY_CHANCE = new RegExp(`${UNPACKED}[\\da-f]{8}$`);
 
 export const there = (at: string) => fs.lstat(at).then(() => true, (e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return false; throw e; });
+
+// The folder that a backup is unpacked into, beside the one that it is for: the first name that is free, "Source_restoring", "Source_restoring_2".
+const workAt = (at: string, n: number) => `${at}${UNPACKS}${n > 1 ? `_${n}` : ""}`;
+export async function workFor(at: string) { for (let n = 1; ; n++) if (!(await there(workAt(at, n)))) return workAt(at, n); }
+const idOf = (at: string) => fs.lstat(at, { bigint: true }).then((s) => `${s.dev}:${s.ino}`);
+// Makes it. Never one that is there already, also when that came only now.
+export async function makeWork(at: string, { ids = {} }: Pick<Under, "ids"> = {}): Promise<{ work: string; ids: Record<string, string> }> {
+  await fs.mkdir(path.dirname(at), { recursive: true });
+  for (let n = 1; ; n++) {
+    const work = workAt(at, n);
+    if (await there(work)) continue;
+    try { await fs.mkdir(work); } catch (e) { if ((e as NodeJS.ErrnoException).code === "EEXIST") continue; throw e; }
+    return { work, ids: { ...ids, [work]: await idOf(work) } };
+  }
+}
 
 // Why a folder that a card takes its backups from cannot be exchanged. file: it can be a single file, as the database of Gitea.
 export async function whyNotPut(job: Job, at: string, file = false): Promise<string> {
@@ -41,6 +57,8 @@ export async function whyNotPut(job: Job, at: string, file = false): Promise<str
   return busy ? `"${busy.name}" 백업 중. 끝난 뒤 가능` : "";
 }
 
+const IN_ITSELF = "원본 폴더와 그 안에는 복원할 수 없음";
+const idAt = (at: string) => fs.stat(at, { bigint: true }).then((s) => (s.ino ? `${s.dev} ${s.ino}` : ""), () => "");
 // Another folder to restore into. A new one is made in it, called as the original, so nothing that is there is ever written over.
 // own: every folder that the card is backed up from, for in one of them it would be in the next backup too.
 export async function newIn(job: Job, dir: string, own: string[]): Promise<{ at: string; why: string }> {
@@ -48,7 +66,10 @@ export async function newIn(job: Job, dir: string, own: string[]): Promise<{ at:
   const name = path.basename(path.resolve(job.source)) || job.name.replace(/[\\/:*?"<>|]/g, "_"), at = path.join(up, freeName(name, its?.isDirectory() ? await fs.readdir(up) : []));
   if (its && !its.isDirectory()) return { at, why: "폴더가 아님" };
   const real = await realNear(at);
-  for (const source of own) if (source && path.isAbsolute(source)) for (const one of [source, await soon(realNear(source)) ?? source]) if (isIn(at, one) || isIn(real, one)) return { at, why: `원본 폴더 안이라 불가: ${source}` };
+  for (const source of own) if (source && path.isAbsolute(source)) for (const one of [source, await soon(realNear(source)) ?? source]) if (isIn(at, one) || isIn(real, one)) return { at, why: IN_ITSELF };
+  // The same folder by another way, such as its name in the network.
+  const ids = new Set((await Promise.all(own.map(idAt))).filter(Boolean));
+  for (let top = up; ; top = path.dirname(top)) { const id = await idAt(top); if (id && ids.has(id)) return { at, why: IN_ITSELF }; if (path.dirname(top) === top) break; }
   return { at, why: await whyNotPut(job, at) };
 }
 
@@ -64,12 +85,12 @@ export async function putsOf(job: Job, into: string): Promise<Put[]> {
 
 const two = (n: number) => String(n).padStart(2, "0");
 export const stampOf = (at: Date) => `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}`;
-// What the folder that is there now will be called: "Gitea_복원전_20270101-235900".
+// What the folder that is there now will be called: "Gitea_before-restore_20270101-235900".
 export async function nameOld(puts: Put[], at = new Date()) {
   for (const put of puts) {
     if (!(await there(put.at))) { delete put.old; continue; }
     const up = path.dirname(put.at);
-    put.old = path.join(up, freeName(`${path.basename(put.at)}_복원전_${stampOf(at)}`, await fs.readdir(up)));
+    put.old = path.join(up, freeName(`${path.basename(put.at)}${BEFORE}${stampOf(at)}`, await fs.readdir(up)));
   }
 }
 
@@ -148,8 +169,9 @@ export async function putBack(puts: Put[]) {
 }
 export const isPut = async (puts: Put[]) => { for (const { at, from } of puts) if ((await there(from)) || !(await there(at))) return false; return true; };
 
-export async function clearWork({ work: first, more = [], puts = [] }: Pick<Under, "work" | "more" | "puts">) {
-  for (const work of [first, ...more]) if (work && WORK.test(path.basename(work)) && !puts.some(({ at }) => isIn(at, work)) && await fs.lstat(work).then((s) => s.isDirectory(), () => false)) await fs.rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch((e) => console.error("restore not tidied up", work, e));
+// Only what it wrote down when it made it, and only as long as that is still the same folder.
+export async function clearWork({ work: first, more = [], ids = {}, puts = [] }: Pick<Under, "work" | "more" | "ids" | "puts">) {
+  for (const work of [first, ...more]) if (work && (ids[work] ? ids[work] === await idOf(work).catch(() => "") : BY_CHANCE.test(path.basename(work))) && !puts.some(({ at }) => isIn(at, work)) && await fs.lstat(work).then((s) => s.isDirectory(), () => false)) await fs.rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch((e) => console.error("restore not tidied up", work, e));
 }
 export async function sizeIn(at: string) {
   let sum = 0;

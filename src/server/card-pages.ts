@@ -6,13 +6,13 @@ import type { JobView } from "../lib/types";
 // Keep the index used by search, schedules, activity and actions on all cards.
 // Settings, test results and per-file details are for the open pages only.
 function index(job: JobView) {
-  const { id, pc, type, name, enabled, draft, wrong, status, next, time, days, weekdays, lastSuccess, size, durationMs, rooms, called, dest, drive, more, tempDir, copying, drill, drilled, drillHome, drillNext, drillSkipTested, drillWay, drillDocker, drillKept, drilling } = job;
+  const { id, pc, type, name, enabled, draft, wrong, status, next, time, days, weekdays, lastSuccess, size, durationMs, rooms, called, dest, drive, more, tempDir, copying, drill, drilled, drillHome, drillNext, drillSkipTested, drillWay, drillDocker, drillKept, drillFolder, drilling } = job;
   const running = status === "running" || status === "queued" ? {
     progress: job.progress, during: job.during, detail: job.detail, cancel: job.cancel, laps: job.laps, trying: job.trying,
     method: job.method, gone: job.gone, configFile: job.configFile, latest: job.latest, chain: job.chain, service: job.service, via: job.via, extras: job.extras,
   } : undefined;
   const log = job.log.map(({ at, ok, cancelled, message, size, durationMs, gone }) => ({ at, ok, cancelled, message, size, durationMs, gone }));
-  return { ...running, id, pc, type, name, enabled, draft, wrong, status, next, time, days, weekdays, lastSuccess, size, durationMs, rooms, called, dest, drive, more, tempDir, copying, drill, drilled, drillHome, drillNext, drillSkipTested, drillWay, drillDocker, drillKept, drilling, log, copies: (job as JobView & { copies?: number }).copies, indexOnly: true };
+  return { ...running, id, pc, type, name, enabled, draft, wrong, status, next, time, days, weekdays, lastSuccess, size, durationMs, rooms, called, dest, drive, more, tempDir, copying, drill, drilled, drillHome, drillNext, drillSkipTested, drillWay, drillDocker, drillKept, drillFolder, drilling, log, copies: (job as JobView & { copies?: number }).copies, indexOnly: true };
 }
 
 export class CardPages {

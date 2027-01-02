@@ -39,14 +39,15 @@
   --accent: #4d4db5; --accent-strong: #3c3c98; --on-accent: #ffffff; --tint: #ebebfa;
   --ok: #1d7a3c; --failed: #b3322a; --running: #4d4db5; --off: #5a6275;
 }
+/* Dark mode: cards of navy on a darker navy, as the picture of the steps in the README. */
 [data-theme="night"] {
   --sky: none;
   color-scheme: dark;
-  /* The greys and the blue of a game editor. */
-  --bg: #151515; --panel: #242424; --well: #1a1a1a; --ink: #e4e4e4; --soft: #a6a6a6; --line: #3a3a3a; --field: #6f6f6f;
-  --wash: #9a9a9a; --wash-kind: #9a9a9a;
-  --accent: #2f8dff; --accent-strong: #7db7ff; --on-accent: #00142b; --tint: #2f3a48;
-  --ok: #5ccb7f; --failed: #ff8078; --running: #7db7ff; --off: #a6a6a6;
+  --wash: #7f9be0; --wash-kind: #7f9be0;
+  --lift: 0 0 0 1px #2f3b58, 0 2px 5px rgb(3 7 16 / 0.35), 0 14px 32px rgb(3 7 16 / 0.35);
+  --bg: #121828; --panel: #212a41; --well: #1a2236; --ink: #ffffff; --soft: #bcc6dc; --line: #35425f; --field: #7485ab;
+  --accent: #5ab0ff; --accent-strong: #93cbff; --on-accent: #06172b; --tint: #2b3b5e;
+  --ok: #7ddc86; --failed: #ff918a; --running: #93cbff; --off: #bcc6dc;
 }
 /* Liquid glass: thick clear cards over a sky of colours, see glass.css. */
 [data-theme="glass"] {

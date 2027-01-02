@@ -132,8 +132,8 @@ function Address({ at, onGo }: { at: string; onGo: (at: string) => Promise<boole
   );
 }
 
-// Goes through the folders of the PC with the dashboard, for a field that wants one of them. make: a new one can be made on the way; store: it is for backups, so not the top of a drive.
-export function Browse({ title, start, files, make, store, onPick, onClose }: { title: string; start: string; files: boolean; make?: boolean; store?: boolean; onPick: (path: string) => void; onClose: () => void }) {
+// Goes through the folders of the PC with the dashboard, for a field that wants one of them. make: a new one can be made on the way; store: it is for backups, so not the top of a drive; not: why a folder cannot be chosen, and then nobody gets into it either, also not by typing it.
+export function Browse({ title, start, files, make, store, not, onPick, onClose }: { title: string; start: string; files: boolean; make?: boolean; store?: boolean; not?: (path: string) => string; onPick: (path: string) => void; onClose: () => void }) {
   const [here, setHere] = useState<Here | null>(null);
   const [said, setSaid] = useState("");
   const [word, setWord] = useState("");
@@ -143,12 +143,18 @@ export function Browse({ title, start, files, make, store, onPick, onClose }: { 
   const [round, setRound] = useState(0); // of the tree: read again once a folder was made
   const view = (as: boolean) => { setTree(as); try { localStorage.setItem(VIEW, as ? "tree" : "list"); } catch { /* only for now then */ } };
   const turn = useRef(0), pending = useRef(false);
+  const refuse = useRef(not);
+  useEffect(() => { refuse.current = not; });
   const go = useCallback(async (at: string) => {
+    const no = at && refuse.current?.(at);
+    if (no) { setSaid(no); return false; }
     const token = ++turn.current;
     pending.current = true;
     try {
       const page = await browsePage(at, files);
       if (turn.current !== token) return true;
+      const not = refuse.current?.(page.at); // typed in a way that only now shows where it leads
+      if (not) { setSaid(not); return false; }
       setHere(page);
       setSaid("");
       setWord("");
@@ -234,8 +240,8 @@ export function Browse({ title, start, files, make, store, onPick, onClose }: { 
         </div>
       )}
       {/* What is searched for comes as a list. */}
-      {tree && !word.trim() ? here && <Tree at={here.at} above={steps(here.at).map((s) => s.path)} files={files} round={round} onGo={(at) => void go(at)} onPick={onPick} onSaid={setSaid} /> : <div className={`${styles.list} ${styles.folders}`} data-keep>
-        {shown.map((i) => <button key={i.path} ref={here?.next && i === shown.at(-1) ? (node) => atEnd(node, () => void search(word, true)) : undefined} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
+      {tree && !word.trim() ? here && <Tree at={here.at} above={steps(here.at).map((s) => s.path)} files={files} round={round} onGo={(at) => void go(at)} onPick={onPick} onSaid={setSaid} not={not} /> : <div className={`${styles.list} ${styles.folders}`} data-keep>
+        {shown.map((i) => <button key={i.path} aria-disabled={!!not?.(i.path) || undefined} title={not?.(i.path) || undefined} ref={here?.next && i === shown.at(-1) ? (node) => atEnd(node, () => void search(word, true)) : undefined} type="button" onClick={() => (i.folder ? void go(i.path) : onPick(i.path))}><Sign of={i.folder ? "folder" : "log"} />{i.name}</button>)}
         {here && !shown.length && <p className={form.soft}>{word ? "그런 이름이 없음" : files ? "비어 있음" : "하위 폴더 없음"}</p>}
       </div>}
       </div>
