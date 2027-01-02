@@ -3,10 +3,12 @@ import { stopCopy } from "./copies";
 import { standing, type Standing } from "./disk-moves";
 import { about, find, listOf, makeIn, roots, shelfOf } from "./explore";
 import { isAccount, isCloud } from "./explore-cloud";
+import { insideOf } from "./explore-count";
 import { all, OUTSIDE } from "./explore-lines";
 import { carryAll, checkAll, rename } from "./explore-moves";
-import { realOf } from "./explore-path";
+import { packNo, realOf, written, zipOf } from "./explore-path";
 import type { ExploreAbout, ExploreCheck, ExploreEntry, ExploreFolder, ExploreFound, ExploreGoal, ExploreItem, ExplorePage, ExploreRoots, ExploreStep } from "./explore-types";
+import { sureBackup, zipAbout, zipList } from "./explore-zip";
 import { inOrder } from "./disk-files";
 import { GUEST } from "./guests";
 import { through } from "./pcs";
@@ -15,6 +17,7 @@ import { target, Unavailable, upgrade } from "./relay-pcs";
 import { fileTag, inventory, type SourceFile } from "./relay-read";
 import { virtualId, virtualPart, virtualPcs, type VirtualPart } from "./relay-virtual";
 import { shipThere, stopShip } from "./ship";
+import { phoneSend, SENDS, sendStep } from "./relay-send";
 import { read, type Data } from "./store";
 import type { Level } from "./types";
 import { exploreAnswer } from "./virtual/explore";
@@ -25,8 +28,8 @@ import type { World } from "./virtual/world";
 // An order of the phone has to be short, so what was chosen is called by an id. Only the PC that it lies on knows which path that is, and only while it has told it.
 type Body = Record<string, unknown>;
 const OFF = "폰에서 파일 관리 꺼짐", SETTING = "대시보드에서만 설정 가능", LOST = "목록이 바뀜. 새로 고침 필요", CHANGED = "확인한 뒤에 파일이 바뀜. 다시 확인 필요";
-const SAME = "같은 저장소입니다", ONLY_CARD = "이 카드의 폴더에만 놓을 수 있음", NOT_OURS = "백업 파일이 아니라 보기만 가능";
-const CHOSEN = 100, TOLD = 50, KEPT = 50_000, VALID = 5 * 60_000; // chosen at once, told one by one, ids that are remembered, ms that a question holds
+const SAME = "같은 저장소입니다", ONLY_CARD = "이 카드의 폴더에만 놓을 수 있음", NOT_OURS = "백업 파일이 아니라 보기만 가능", NO_ZIP = "가상 백업 파일은 열어 보기 불가";
+const CHOSEN = 100, TOLD = 50, KEPT = 50_000, VALID = 5 * 60_000, COUNTING = 8000; // chosen at once, told one by one, ids that are remembered, ms that a question holds, ms that are waited for a count
 
 const known = new Map<string, string>();
 // The same on whichever PC it is asked for.
@@ -65,11 +68,45 @@ function whereIn({ way, store, path }: ExplorePage, entry: ExploreEntry) {
   return [...names, ...realOf(entry.path).slice(realOf(path).length).split(/[\\/|]/).filter(Boolean).slice(0, -1)].join(", ");
 }
 
+// Why a backup cannot be opened like a folder; empty when it can, and none of what is no zip or the like.
+function packOf({ name, folder, file }: ExploreEntry, virtual: boolean) {
+  const no = folder || !file || file.shape === "folder" ? undefined : packNo(name);
+  return no === undefined ? {} : { pack: no || (virtual ? NO_ZIP : "") };
+}
+// In a zip. pick: why a file in it cannot be fetched, empty when it can.
+async function inside(zip: string, { ask, ...body }: Body, acts: boolean) {
+  await sureBackup(zip, acts);
+  const line = ({ free, ...its }: ExploreEntry) => ({ ...its, id: idOf("", its.path), ...(!its.folder && { pick: acts ? free?.copy ?? "" : OFF }) });
+  if (ask === "about") {
+    const its = await zipAbout(body, acts);
+    return { page: 1, pages: 1, total: 1, data: { ...its, entry: line(its.entry), ...(!isCloud(zip) && { address: written(String(body.path)) }) } };
+  }
+  if (ask !== "list") throw new Error("조회 불가");
+  const its = await zipList(body, acts), deep = body.deep === true && !!body.word;
+  return { page: 1, pages: 1, total: its.total, data: { ...its, entries: its.entries.map((one) => ({ ...line(one), ...(deep && { where: whereIn(its, one) }) })) } };
+}
+
+// Only the folders of the disks, to choose one for a new backup, see relay-add.ts.
+async function pickIn(ask: unknown, { path, after, sort, down, word }: Body, part?: VirtualPart) {
+  const body = { path, after, sort, down, word, pick: true }, asked = async <T>(what: string, real: () => Promise<T>): Promise<T> => (part ? part.world.run(() => exploreAnswer(part.pc, what, body)) as T : real());
+  const answer = (data: object, total = 1) => ({ page: 1, pages: 1, total, data: { ...data, pick: true } });
+  if (ask === "roots") {
+    const its = await asked<ExploreRoots>("roots", () => roots(true));
+    return answer({ whole: true, stores: its.stores.filter((one) => !one.cloud), drives: its.drives.filter((one) => !one.cloud) });
+  }
+  if (ask !== "list" || isCloud(path) || zipOf(path)) throw new Error("폴더만 선택 가능");
+  const { entries, total, name, way, up, next, path: at } = await asked<ExplorePage>("list", () => listOf(body, true));
+  return answer({ path: at, name, way, up, entries: entries.map(({ path, name, folder, bytes, at }) => ({ id: idOf(part?.pc ?? "", path), path, name, folder, bytes, at })), total, ...(next && { next }) }, total);
+}
+
 // acts: the phone may do something with files. If not, it sees only the stores, as a member who may only look does.
 async function look({ ask, ...body }: Body, acts: boolean, part?: VirtualPart) {
+  if (body.pick === true) return pickIn(ask, body, part);
+  const zip = zipOf(body.path)?.zip;
+  if (zip !== undefined) { if (part) throw new Error(NO_ZIP); return inside(zip, { ask, ...body }, acts); }
   const asked = async <T>(what: string, real: () => Promise<T>, its: Body = body): Promise<T> => (part ? part.world.run(() => exploreAnswer(part.pc, what, its)) as T : real());
   // out: it lies outside of the stores. What the page can do there, see outs.ts and explore-free.ts, the phone is not told of.
-  const line = (its: ExploreEntry, tags?: Map<string, string>, out = false, entry: ExploreEntry = out ? { ...its, file: undefined } : its) => ({ ...entry, free: undefined, take: undefined, ...(out && { no: all(OUTSIDE), ...(entry.folder && { drop: OUTSIDE }) }), id: idOf(part?.pc ?? "", entry.path), ...(entry.file && { file: { ...entry.file, main: undefined, fid: tags?.get(nameOf(entry.file.card.id, entry.file.place, entry.file.name)) } }), ...(!acts && { no: all(OFF), ...(entry.folder && { drop: OFF }) }) });
+  const line = (its: ExploreEntry, tags?: Map<string, string>, out = false, entry: ExploreEntry = out ? { ...its, file: undefined } : its) => ({ ...entry, free: undefined, take: undefined, ...packOf(entry, !!part), ...(out && { no: all(OUTSIDE), ...(entry.folder && { drop: OUTSIDE }) }), id: idOf(part?.pc ?? "", entry.path), ...(entry.file && { file: { ...entry.file, main: undefined, fid: tags?.get(nameOf(entry.file.card.id, entry.file.place, entry.file.name)) } }), ...(!acts && { no: all(OFF), ...(entry.folder && { drop: OFF }) }) });
   const answer = (data: object, total = 1) => ({ page: 1, pages: 1, total, data });
   if (ask === "roots") {
     const its = await asked<ExploreRoots>("roots", () => roots(acts));
@@ -79,15 +116,23 @@ async function look({ ask, ...body }: Body, acts: boolean, part?: VirtualPart) {
     const its = await asked<ExplorePage>("list", () => listOf(body, acts));
     if (!acts && !its.store && !isAccount(its.path)) throw new Error("권한 없음. 저장소 안만 볼 수 있음");
     const tags = await tagsFor(its.entries, part), deep = body.deep === true && !!body.word, outs = new Set(its.store || !acts ? [] : await inOrder(its.entries, async ({ path }) => (await isOut(path, part) ? path : "")));
-    return answer({ ...its, entries: its.entries.map((one) => ({ ...line(one, tags, outs.has(one.path)), ...(deep && { where: whereIn(its, one) }) })), into: its.into || SETTING, ...(!its.store && { make: OUTSIDE, drop: OUTSIDE }), ...(!acts && { make: OFF, drop: OFF }) }, its.total);
+    return answer({ ...its, entries: its.entries.map((one) => ({ ...line(one, tags, outs.has(one.path)), ...(deep && { where: whereIn(its, one) }) })), into: its.into || SETTING, ...(!its.store && { make: OUTSIDE, drop: OUTSIDE }), ...(!acts && { make: OFF, drop: OFF, ...(its.send !== undefined && { send: OFF }) }) }, its.total);
+  }
+  const named = async () => {
+    const files = (await filesOn(part)).filter((file) => file.fid === body.fid);
+    if (files.length !== 1) throw new Error("백업 파일이 저장 위치에 없음");
+    return { job: files[0].id, place: files[0].from, name: files[0].name };
+  };
+  // How many files a backup holds. Each question and its answer go over the relay, so a long count is waited for here, and only then is it asked again.
+  if (ask === "inside") {
+    if (part) throw new Error(NO_ZIP);
+    const wish = await named(), until = Date.now() + COUNTING;
+    let its = await insideOf(wish, acts);
+    while ("seen" in its && Date.now() < until) its = await insideOf(wish, acts);
+    return answer(its);
   }
   if (ask === "find") {
-    let wish = body;
-    if (body.fid !== undefined) {
-      const files = (await filesOn(part)).filter((file) => file.fid === body.fid);
-      if (files.length !== 1) throw new Error("백업 파일이 저장 위치에 없음");
-      wish = { job: files[0].id, place: files[0].from, name: files[0].name };
-    }
+    const wish = body.fid !== undefined ? await named() : body;
     const its = await asked<ExploreFound>("find", () => find(wish, acts), wish);
     return answer({ ...its, ...(its.entry && { entry: line(its.entry, await tagsFor([its.entry], part), await isOut(its.entry.path, part)) }) });
   }
@@ -111,7 +156,7 @@ type Order = What & { act: Action };
 type Inspected = ExploreCheck & { fids?: Record<string, string> }; // fids: by the path
 const some = (its: unknown, most: number, shape: RegExp): its is string[] => Array.isArray(its) && !!its.length && its.length <= most && new Set(its).size === its.length && its.every((id) => typeof id === "string" && shape.test(id));
 const ACTS = ["move", "copy", "delete"];
-export const levelOf = ({ act, overwrite, ask }: Body): Level => (ask !== undefined ? "view" : act === "folder" || act === "inspect" || (act === "copy" && overwrite !== true) ? "edit" : "delete");
+export const levelOf = ({ act, overwrite, ask }: Body): Level => (ask !== undefined ? "view" : act === "folder" || act === "inspect" || (SENDS.includes(String(act)) && overwrite !== true) || (act === "copy" && overwrite !== true) ? "edit" : "delete");
 function orderOf({ act, ids, to, fids, store, overwrite, check }: Body): Order {
   const marks = overwrite === undefined || (typeof overwrite === "boolean" && check !== true && act !== "delete");
   if (fids !== undefined) {
@@ -294,15 +339,27 @@ export function routeFor(d: Data, { pc, toPc }: Body, world?: World): Route & { 
   return { from, to, world, ...(from && from === to && !virtualId(from) && { peer: from }) };
 }
 export async function exploreRead(d: Data, request: Body, world?: World) {
-  const { from, peer } = routeFor(d, { pc: request.pc }, world), { ask, path, after, sort, down, word, deep, eggs, job, place, name, fid } = request;
+  const { from, peer } = routeFor(d, { pc: request.pc }, world), { ask, path, after, sort, down, word, deep, eggs, job, place, name, fid } = request, pick = request.pick === true, can = d.notify?.phone;
   if (typeof ask !== "string" || request.pcs !== undefined || request.not !== undefined) throw Error();
-  const acts = !!d.notify?.phone?.files, body = { ask, path, after, sort, down, word, deep, eggs, job, place, name, fid };
-  return told(() => (peer ? askPeer<Awaited<ReturnType<typeof look>>>(peer, { ...body, acts }) : look(body, acts, partOf(world, from))));
+  const acts = pick || !!can?.files, body = { ask, path, after, sort, down, word, deep, eggs, job, place, name, fid, ...(pick && { pick }) };
+  if (pick && !can?.add && !can?.stores) throw new Unavailable("폰에서 백업 추가 꺼짐");
+  return told(async () => {
+    const its = await (peer ? askPeer<Awaited<ReturnType<typeof look>>>(peer, { ...body, acts }) : look(body, acts, partOf(world, from)));
+    if (pick && (its.data as { pick?: true }).pick !== true) throw new Unavailable(upgrade); // it has a version that tells of files too
+    return its;
+  });
 }
 export const exploreOrder = (d: Data, request: Body, owner: string, name: string, world: World | undefined, allowed: () => boolean) => told<object>(() => {
   const { act, ids, to, fids, store, path, name: called, check, once, overwrite } = request;
   if (act === "inspect") throw new Unavailable("처리 실패");
-  const body = { act, ids, to, fids, store, path, name: called, check, once, overwrite }, route = routeFor(d, request, world);
+  const route = routeFor(d, request, world);
+  if (act === "send" || act === "mirror") {
+    if (virtualId(route.from) || request.toPc !== undefined) throw new Unavailable("가상 PC에는 폰 파일 보내기 불가");
+    const { peer } = route;
+    return phoneSend(request, (its) => (peer ? askPeer<object>(peer, its, owner) : sendStep(its, owner, name)), !!peer, allowed);
+  }
+  if (SENDS.includes(String(act))) throw new Unavailable("처리 실패"); // only behind a pass, or by another PC
+  const body = { act, ids, to, fids, store, path, name: called, check, once, overwrite };
   return route.peer ? askPeer<object>(route.peer, body, owner) : exploreStep(body, owner, name, route, allowed);
 });
 // The reasons are in words that can be shown.
@@ -313,9 +370,13 @@ async function told<T>(work: () => Promise<T>): Promise<T> {
 // Asked by the PC that the phone is connected with. level: how much that may do here.
 export async function explorePeer(body: Body, owner: unknown, name: string, may: (level: Level) => boolean) {
   try {
-    if (!may(levelOf(body))) throw new Error("권한 없음");
-    if (body.ask !== undefined) return { result: await look(body, body.acts === true && may("edit")) };
+    if (!may(levelOf(body))) throw new Error(body.act === "mirror" ? "폰 백업 권한 없음" : "권한 없음"); // told apart from a version that does not know of it, see relay-send.ts
+    if (body.ask !== undefined) {
+      if (body.pick === true && !may("edit")) throw new Error("권한 없음");
+      return { result: await look(body, body.acts === true && may("edit")) };
+    }
     if (typeof owner !== "string" || (!owner && body.act !== "inspect")) throw new Error("권한 없음");
+    if (SENDS.includes(String(body.act))) return { result: await sendStep(body, owner, name) };
     return { result: await exploreStep(body, owner, name, { from: "", to: "" }) };
   } catch (e) { return { why: text(e) }; }
 }

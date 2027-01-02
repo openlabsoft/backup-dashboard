@@ -1,0 +1,43 @@
+/* The file that is chosen: when it was made and how large it is, under it the store it lies in and its name. */
+.file > :first-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; line-height: 1.45; }
+.file > :first-child > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.file > :first-child > :first-child bdi { font-variant-numeric: tabular-nums; }
+.file > :first-child > :last-child { gap: 5px; font-size: .8rem; line-height: 1.4; }
+.file svg { flex: none; }
+.newest { flex: none; padding: 0 8px; border-radius: 99px; background: var(--accent); color: var(--solid); font-size: .74rem; font-style: normal; font-weight: 700; line-height: 1.6; }
+.called { flex: 1 1 0; min-width: 40%; margin-inline-start: 5px; overflow: hidden; color: var(--soft); font-weight: 500; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.store { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; text-align: start; }
+.store > bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store[data-path] > bdi { direction: rtl; } /* cut off at its beginning */
+.store > em { flex: none; color: var(--soft); font-size: .78rem; font-style: normal; font-weight: 500; }
+/* A file in the list: one line. */
+[popover] [data-more][data-more]:has(> .store) { display: grid; grid-template: "when new sign store called size" auto / auto 3.6em 18px minmax(0, 32%) minmax(0, 1fr) 4.4em; gap: 0 10px; align-items: center; min-height: 2.55rem; padding-inline: 12px; }
+[popover] [data-more][data-more]:has(> .store) > bdi { grid-area: when; font-weight: 600; font-variant-numeric: tabular-nums; }
+[popover] [data-more] > .newest { grid-area: new; justify-self: start; }
+[popover] [data-more] > .called { grid-area: called; min-width: 0; margin: 0; font-size: .84rem; }
+[popover] [data-more]:has(> .store) > svg { grid-area: sign; }
+[popover] [data-more] > .store { grid-area: store; font-size: .9rem; }
+[popover] [data-more][data-more]:has(> .store) > small { grid-area: size; text-align: end; font-variant-numeric: tabular-nums; }
+.top { display: grid; flex: none; margin: -4px -4px 4px; padding: 9px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--wash) 14%, var(--panel)); }
+.top.top .find { position: relative; display: block; width: 100%; margin: 0; }
+.find svg { position: absolute; top: 9px; inset-inline-start: 11px; width: 17px; height: 17px; color: var(--soft); pointer-events: none; }
+.top.top .find input { width: 100%; height: 36px; min-height: 0; margin: 0; padding: 0 11px; padding-inline-start: 36px; border: 1px solid var(--field); border-radius: 9px; background: var(--solid); color: var(--ink); font-size: .9rem; font-weight: 500; }
+/* The folders: a check for all of them, and the list with one for each. */
+.folders.folders { grid-template-columns: auto auto minmax(0, 1fr); gap: 9px; height: 54px; border: 1px solid var(--field); border-radius: 11px; }
+.folders.folders input { flex: none; width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.folders.folders > input { position: relative; z-index: 1; }
+.folders > b { min-width: 0; overflow: hidden; color: var(--accent-strong); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.folders > span { overflow: hidden; color: var(--soft); font-size: .84rem; font-variant-numeric: tabular-nums; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+.places.places { padding: 0; overflow-y: auto; }
+.places.places > label { display: grid; flex: none; grid-template-columns: auto 18px fit-content(46%) minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; margin: 0; padding: 4px 16px; cursor: pointer; }
+.places > label + label { border-top: 1px solid var(--line); }
+.places > label:hover { background: var(--well); }
+.places > label > :nth-child(4) { min-width: 0; overflow: hidden; color: var(--soft); font-size: .84rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.places > label > small { color: var(--soft); font-size: .84rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  [popover] [data-more][data-more]:has(> .store) { grid-template: "when when new size" auto "sign store store store" auto "called called called called" auto / 18px auto minmax(0, 1fr) auto; padding-block: 6px; }
+  .places.places > label { grid-template: "check sign name count" auto "check path path path" auto / auto 18px minmax(0, 1fr) auto; gap: 1px 9px; padding-block: 7px; }
+  .places > label > input { grid-area: check; }
+  .places > label > :nth-child(4) { grid-area: path; }
+  .places > label > :nth-child(4):empty { display: none; }
+}

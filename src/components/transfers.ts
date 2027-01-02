@@ -6,7 +6,7 @@ import type { Copying, JobView } from "@/lib/types";
 import { nameOf } from "./kinds";
 
 type Source = "card" | "ship" | "virtual" | "delete" | "many"; // many: several files that one press sent, see send-many.ts
-type Going = Omit<Copying, "kind"> & { kind: Copying["kind"] | "delete" | "download" };
+type Going = Omit<Copying, "kind"> & { kind: Copying["kind"] | "delete" | "download" | "put" };
 export type Transfer = { key: string; source: Source; id: string; pc: string; name: string; copying: Going; failed?: boolean; stop?: () => Promise<void> };
 const shown = new Map<string, Transfer>();
 const last = new Map<string, string>();
@@ -107,7 +107,7 @@ function conclude(item: Transfer, at: string, brief: boolean) {
   if (brief) setTimeout(() => dismiss(result), 3000);
 }
 
-export function drawMany(id: string, copying: Copying, stop: () => Promise<void>) {
+export function drawMany(id: string, copying: Going, stop: () => Promise<void>) {
   const item: Transfer = { key: id, source: "many", id, pc: "", name: `${copying.of}개`, copying, stop };
   if (copying.ended) { shown.delete(id); conclude(item, copying.ended.at, copying.ended.good || copying.ended.text === "취소됨"); } else shown.set(id, item);
   publish();

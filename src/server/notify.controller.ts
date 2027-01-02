@@ -1,7 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { forgetNotify, saveNotify, saveNotifyLanguage, testNotify } from "../lib/notify";
+import { firewall, openFirewall } from "../lib/firewall";
+import { firstPort } from "../lib/phone-door";
+import { read } from "../lib/store";
+import { forgetNotify, linkDomain, linkPhone, saveNotify, saveNotifyLanguage, testNotify } from "../lib/notify";
 import { type Way, WAYS } from "../lib/notify-base";
+import { checkPhoneKey } from "../lib/notify-phone";
 import { beginKakao, finishKakao } from "../lib/notify-kakao";
 import { answerPage } from "./google";
 
@@ -10,6 +14,8 @@ const known = (way: string): Way => {
   if (!found) throw new Error("없는 알림");
   return found;
 };
+
+const phonePort = async () => (await read()).notify?.phone?.port ?? firstPort();
 
 @Controller("api/notify")
 export class NotifyController {
@@ -23,6 +29,37 @@ export class NotifyController {
   @HttpCode(200)
   async connect() {
     return { url: await beginKakao() };
+  }
+
+  @Post("phone/check")
+  @HttpCode(200)
+  check() {
+    return checkPhoneKey();
+  }
+
+  @Post("phone/link")
+  @HttpCode(200)
+  link(@Body() body: Record<string, unknown> = {}) {
+    return linkPhone(body);
+  }
+
+  @Post("phone/domain")
+  @HttpCode(200)
+  domain(@Body() body: Record<string, unknown> = {}) {
+    return linkDomain(body);
+  }
+
+  // The firewall of Windows in front of the port for phones from outside.
+  @Get("phone/firewall")
+  async firewall() {
+    return { open: await firewall(await phonePort()) };
+  }
+
+  @Post("phone/firewall")
+  @HttpCode(200)
+  async openFirewall() {
+    await openFirewall(await phonePort());
+    return { open: true };
   }
 
   @Post(":way/test")

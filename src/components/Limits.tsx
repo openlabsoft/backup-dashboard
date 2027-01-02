@@ -1,4 +1,4 @@
-import { invalid, block, explain } from "./explain";
+import { block, explain, notSaved, unsaved } from "./explain";
 import { useEffect, useState } from "react";
 import { HIGHEST, LOWEST, type Limits as Values } from "@/lib/limits";
 import { ask } from "./ask";
@@ -31,7 +31,7 @@ function Form({ title, names }: { title: string; names: Names }) {
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!now || busy) return;
-    const typed = Object.fromEntries(new FormData(e.currentTarget));
+    const form = e.currentTarget, typed = Object.fromEntries(new FormData(form));
     setBusy(true);
     setSaid(null);
     try {
@@ -39,13 +39,14 @@ function Form({ title, names }: { title: string; names: Names }) {
       setSaid({ text: "저장 완료", good: true });
     } catch (e) {
       setSaid({ text: (e as Error).message, good: false });
+      notSaved(form.querySelector("button"), (e as Error).message);
     }
     setBusy(false);
   }
   return (
     <div className={styles.group}>
       <h3>{title}</h3>
-      <form onInvalidCapture={invalid} onSubmit={save}>
+      <form onInvalidCapture={unsaved} onSubmit={save}>
         <div className={styles.across}>
           {names.map(([id, name]) => <label key={id}>{name}<input key={now ? "known" : "asked"} name={id} type="number" min={LOWEST[id]} max={HIGHEST[id]} required readOnly={!now} onClick={(e) => { if (!now) explain(e.currentTarget, said?.text || "불러오는 중"); }} defaultValue={now?.[id]} /></label>)}
         </div>

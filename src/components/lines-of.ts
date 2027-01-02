@@ -8,17 +8,20 @@ import { may } from "./me";
 import type { Egg, Spot } from "./files-of";
 
 // The lines of an open card that eggs lie in and are dragged to.
-export type Line = { id: string; title: string; drive?: Pick<Drive, "s3" | "folder">; to?: string; no: string }; // to: the store that takes it; no: why nothing can be put there
+export type Line = { id: string; title: string; drive?: Pick<Drive, "s3" | "folder">; to?: string; same?: string[]; no: string }; // to: the store that takes it; same: others that are the same folder; no: why nothing can be put there
 
 export const ONLY_KEPT = "영구 저장소에만 놓을 수 있음"; // said for every backup store, whatever lies there, but the one the egg was taken from
 export const linesOf = (job: JobView): Line[] => [
   ...placesOf(job).flatMap(({ id, dest, drive }) => ((drive ? drive.folder : dest) ? [{ id, title: titleOf(job, id), no: ONLY_KEPT }] : [])),
   ...(job.method === "sync" ? [] : [
-    ...(job.stores ?? []).map((s, i) => ({ id: storeAt(s.id), title: permanentName(s.name) || `영구 저장소 ${i + 1}`, to: s.depot?.id ?? s.id, no: s.dest ? "" : "설정 필요" })),
-    ...(job.cloudStores ?? []).map((s) => ({ id: storeAt(s.id), title: s.title, drive: s.drive, to: s.id, no: s.lacks ?? "" })),
+    ...(job.stores ?? []).map((s, i) => ({ id: storeAt(s.id), title: permanentName(s.name) || `영구 저장소 ${i + 1}`, to: s.depot?.id ?? s.id, same: s.depot?.same, no: s.dest ? "" : "설정 필요" })),
+    ...(job.cloudStores ?? []).map((s) => ({ id: storeAt(s.id), title: s.title, drive: s.drive, to: s.id, same: s.same, no: s.lacks ?? "" })),
   ]),
 ];
-export const liesIn = (s: Spot, { id, to }: Line) => (to ? s.file.depot === to || s.id.startsWith(`${id} `) : !s.copy && s.id === id);
+// What lies in another store that is the same folder lies here too.
+const inStore = (s: Spot, { to, same }: Pick<Line, "to" | "same">) => s.file.depot === to || !!same?.includes(s.file.depot ?? "");
+const isHere = (s: Spot, { id, to }: Line) => (to ? s.file.depot === to || s.id.startsWith(`${id} `) : !s.copy && s.id === id);
+export const liesIn = (s: Spot, line: Line) => isHere(s, line) || (!!line.to && inStore(s, line));
 
 // An egg was dropped where that backup lies already: nothing is done then. SAME: that is where it was taken from. One that stands for files in several stores was taken from none of them.
 export const SAME = "같은 저장소입니다", HAS = "이미 있는 파일입니다";
@@ -40,7 +43,7 @@ export const NO_STORES = "이 카드에 영구 저장소 없음", FOR_ONE = "다
 export function refusedBy(card: JobView, to: Line, egg: Pick<Egg, "job" | "sync" | "spots" | "also">, list: PcView[], over: boolean) {
   const pc = card.pc ?? "", at = list.find((one) => one.id === pc);
   if (card.stores?.some((s) => !s.depot && s.id === to.to) || card.cloudStores?.some((s) => !s.link && s.id === to.to)) return FOR_ONE;
-  const lies = lying(egg, (s) => s.pc === pc && s.file.depot === to.to, true);
+  const lies = lying(egg, (s) => s.pc === pc && inStore(s, to), true);
   if (lies && !(over && lies === HAS)) return lies;
   return to.no || (at ? egg.spots.map((s) => reaches(list, egg.job, at, s.pc, !!to.drive || !!s.file.guest)).sort((a, b) => a.length - b.length)[0] : "연결 끊김") || holds(egg, egg.job);
 }

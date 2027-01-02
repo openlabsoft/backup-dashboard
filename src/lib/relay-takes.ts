@@ -1,6 +1,6 @@
 import path from "node:path";
 import { storeDir } from "./copies";
-import { STORE_PLACE, placesOf } from "./places";
+import { isListed, STORE_PLACE, placesOf } from "./places";
 import { cardQuestion } from "./relay-card";
 import { virtualId, type VirtualPart } from "./relay-virtual";
 import { needsTemp } from "./steps";
@@ -49,7 +49,7 @@ export async function phoneTakes(d: Data, question: Record<string, unknown>, vir
   }
   const clouds = (d.cardClouds ?? []).flatMap((s) => { const depot = s.owner !== job.id ? undefined : s.link ? d.depots?.find((one) => one.id === s.link) : s; return depot?.drive ? [{ id: depot.id, drive: depot.drive }] : []; });
   return answer([...(needsTemp(job) ? line("temp", tempOf(job), sizes.temp) : []),
-    ...placesOf(job).filter((p) => !p.placeOff).flatMap((p) => line(p.depot?.id ?? job.id + ":" + p.id, p.dest, sizes[p.id], p.drive, p.drive && wayOf(d, p.drive))),
+    ...placesOf(job).filter(isListed).flatMap((p) => line(p.depot?.id ?? job.id + ":" + p.id, p.dest, sizes[p.id], p.drive, p.drive && wayOf(d, p.drive))),
     ...(job.stores ?? []).flatMap((s) => line(s.depot?.id ?? job.id + ":store:" + s.id, s.dest && storeDir(job, s), sizes[STORE_PLACE + s.id])),
     ...clouds.flatMap(({ id, drive }) => line(id, "", sizes[STORE_PLACE + id], drive, wayOf(d, drive)))]);
 }

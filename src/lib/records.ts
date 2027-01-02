@@ -1,5 +1,6 @@
+import { dockerDrill, inDocker } from "./drill-kinds";
 import { osLanguage } from "./languages";
-import { placesOf } from "./places";
+import { ASIDE, ordinaryOf, placesOf } from "./places";
 import type { Act, Depot, Drive, DrillRecord, Job, JobType, NotifySettings, PhoneKey } from "./types";
 
 // What the page "기록" lists: what was done, not what the program had to say. For the page too, so nothing here may need Node.
@@ -104,6 +105,7 @@ export function settingsOf(d: Settings): Known {
     put(job.id, "lock", "클라우드 백업 암호", YES(job.lock?.on));
     put(job.id, "lock pass", "클라우드 백업 암호 값", job.lock?.passes?.[0], true);
     put(job.id, "latest", "깃, SVN 최신으로", YES(job.latest));
+    put(job.id, "chain", "바뀐 파일만 백업", job.chain ? `전체 백업 ${job.chain.fullDays}일마다` : YES(undefined));
     put(job.id, "wait", "실패하거나 못 했을 때", job.wait ? "다음 백업까지 기다림" : "다시 함");
     put(job.id, "weekdays", "요일", job.weekdays?.map((n) => WEEKDAYS[n]));
     put(job.id, "drill", "복원 훈련", YES(job.drill));
@@ -111,17 +113,20 @@ export function settingsOf(d: Settings): Known {
     put(job.id, "drillWeekdays", "요일", job.drill?.weekdays?.map((n) => WEEKDAYS[n]));
     if (!job.drill?.weekdays) put(job.id, "drillDays", "복원 훈련 주기 (일)", job.drill?.days);
     if (job.drill) put(job.id, "drillSkipTested", "이미 테스트한 파일이면 건너뛰기", YES(job.drill.skipTested !== false));
+    if (dockerDrill(job)) put(job.id, "drillWay", "테스트 방식", job.drillWay?.how !== "docker" ? "압축만 풀기" : inDocker(job.type) ? "도커에 설치하고 직접 복원" : "도커 안에서 풀기");
+    if (dockerDrill(job)) put(job.id, "drillKeep", "테스트 뒤 삭제", YES(!job.drillWay?.keep));
     put(job.id, "drillDir", "복원 훈련 폴더", job.drill?.dir ?? job.drillDir);
     (job.stores ?? []).forEach(({ id, name, dest }, i) => { put(job.id, `store ${id} name`, `영구 저장소 ${i + 1} 이름`, name); put(job.id, `store ${id}`, `영구 저장소 ${i + 1} 위치`, dest); });
-    placesOf(job).forEach(({ id, dest, drive, placeOff }, i) => {
-      const n = i + 1;
-      put(job.id, `place ${id}`, `저장 위치 ${n}`, drive ? cloud(drive) : dest);
-      put(job.id, `power ${id}`, `저장 위치 ${n} 사용`, YES(!placeOff));
-      put(job.id, `called ${id}`, `저장 위치 ${n} 이름`, job.called?.[id]);
+    const ordinary = ordinaryOf(job);
+    placesOf(job).forEach(({ id, dest, drive, placeOff, aside }) => {
+      const at = aside ? ASIDE : `저장 위치 ${ordinary.findIndex((p) => p.id === id) + 1}`;
+      put(job.id, `place ${id}`, at, drive ? cloud(drive) : dest);
+      put(job.id, `power ${id}`, `${at} 사용`, YES(!placeOff));
+      put(job.id, `called ${id}`, `${at} 이름`, job.called?.[id]);
       if (!drive) return;
-      put(job.id, `keys ${id}`, `저장 위치 ${n} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""], true);
-      put(job.id, `split ${id}`, `저장 위치 ${n} 나눠서 올리기 (GB)`, drive.split ? drive.splitGb : "");
-      put(job.id, `files ${id}`, `저장 위치 ${n} 파일 하나씩 올리기`, YES(drive.files));
+      put(job.id, `keys ${id}`, `${at} 키`, [drive.clientId, drive.clientSecret, drive.s3?.accessKey, drive.s3 && !["onedrive", "dropbox"].includes(drive.s3.kind) ? drive.s3.secretKey : ""], true);
+      put(job.id, `split ${id}`, `${at} 나눠서 올리기 (GB)`, drive.split ? drive.splitGb : "");
+      put(job.id, `files ${id}`, `${at} 파일 하나씩 올리기`, YES(drive.files));
     });
   }
   put("", "dev", "개발 모드", YES(d.dev));

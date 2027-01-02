@@ -63,6 +63,7 @@ test("virtual cards", async () => {
   clearInterval(world.timer);
   const { pcs, local } = virtualSummary(await read(), world, same), cards = [...local, ...pcs.flatMap((pc) => pc.cards)];
   assert(cards.length > 3);
+  for (const { system, version } of pcs) assert.deepEqual([system, version === null || version > 0], ["windows", true]);
   for (const { safety } of cards) { assert(["safe", "fair", "danger", "unknown"].includes(safety.level)); for (const kind of ["disk", "pc", "cloud"]) assert(Array.isArray(safety[kind].at)); }
   assert(new Set(cards.map(({ safety }) => safety.level)).size > 1);
 });
@@ -82,6 +83,25 @@ test("a card where nothing older is deleted now", async () => {
   delete d.usual;
   await relayPeer(d);
   assert.equal(summary(d, same).pcs[0].cards[0].hold, undefined);
+});
+
+test("the PCs that are connected, and those that look after this one", async () => {
+  const d = await read(), { links, linkOf } = lib("pc-link"), at = "2026-12-31T10:00:00.000Z";
+  assert.deepEqual(summary(d, same).bosses, []);
+  const boss = (id, name) => ({ id, name, addresses: ["http://203.0.113.5:3999"], key: "fake-key", secret: "fake-secret" });
+  links.set("one", Object.assign(linkOf(), { line: {} }));
+  d.bosses = [boss("one", "Main"), boss("two", "203.0.113.5"), ...Array.from({ length: 120 }, (_, i) => boss("more" + i, "More"))];
+  d.pcs = { key: "fake-key", list: [{ id: "far", name: "Office", system: "linux", hash: "fake-hash", disconnectedAt: at }] };
+  await relayPeer(d);
+  const told = summary(d, same), [own, far] = told.pcs;
+  assert.deepEqual(told.bosses.slice(0, 2), [{ id: "one", name: "Main", online: true }, { id: "two", name: "PC", online: false }]);
+  assert.equal(told.bosses.length, 100);
+  assert.deepEqual([own.system, Number.isInteger(own.version)], [lib("platform").system, true]);
+  assert.deepEqual([far.system, far.version, far.connected, far.seen], ["linux", null, false, at]);
+  assert(!/fake-|203\.0/.test(JSON.stringify(told)));
+  links.delete("one");
+  delete d.bosses;
+  delete d.pcs;
 });
 
 test("when a backup last went well", async () => {

@@ -12,7 +12,8 @@ const POLL = 700; // ms between looks at how far it is
 const VIRTUAL = "virtual-"; // of developer mode: see lib/virtual-id.ts
 const n = (many: number) => many.toLocaleString(language);
 
-type Order = { pc: string; pcName: string; spot: string; title: string; by: "days" | "count"; value: string; files: number; size: number | null; note: string[]; body: { listed: Listed[]; token: string } & Record<string, unknown>; onDone: () => void };
+// spot: what it is known by here: the disk, or one card at one of its places there.
+type Order = { pc: string; pcName: string; spot: string; title: string; by: "days" | "count" | "all" | "picked"; value: string; files: number; size: number | null; note: string[]; body: ({ listed: Listed[]; token: string } | { files: { id: string; place: string; name: string }[] }) & Record<string, unknown>; onDone: () => void };
 export type Cleanup = Pick<Order, "pc" | "spot" | "by" | "value" | "files" | "size"> & { gone: number; over: boolean; said: string; problem: string };
 type Task = Awaited<ReturnType<typeof startTask>>;
 type Going = { order: Order; view: Cleanup; task?: Task; stopped: boolean };
@@ -49,15 +50,16 @@ export async function stopCleanup(pc: string, spot: string) {
   if (going.task) await ask(at(pc, `/api/disks/task/${going.task.id}/stop`), "POST").catch((e) => { going.stopped = false; throw e; });
 }
 
-export function startCleanup(order: Order) {
+// begun: it was let go by an administrator already.
+export function startCleanup(order: Order, begun?: Task) {
   const { pc, spot, by, value, files, size } = order, key = keyOf(pc, spot);
   if (all.get(key)?.view.over === false) return;
   const going: Going = { order, stopped: false, view: { pc, spot, by, value, files, size, gone: 0, over: false, said: "", problem: "" } };
   all.set(key, going);
-  void run(key, going);
+  void run(key, going, begun);
 }
 
-async function run(key: string, going: Going) {
+async function run(key: string, going: Going, begun?: Task) {
   const { order } = going, { pc, spot, files, body } = order, why = new Set<string>();
   let gone = 0, failed = 0, sent = false;
   const show = (more: Partial<Cleanup> = {}, ended?: { good: boolean; text: string }) => {
@@ -67,7 +69,7 @@ async function run(key: string, going: Going) {
   };
   show();
   try {
-    let task = going.task = await startTask(pc, { ...body, free: true, confirmed: true });
+    let task = going.task = begun ?? await startTask(pc, { ...body, free: true, confirmed: true });
     for (;;) {
       ({ gone, failed } = task);
       for (const one of task.why) why.add(one);

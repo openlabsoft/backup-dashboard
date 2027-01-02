@@ -5,16 +5,20 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 import Bubble from "./Bubble";
 import { cloudName, needsTemp, outlook, offOf, serverOf, steps, whereOf } from "@/lib/steps";
 import { EXTRAS, isAway, isHeld, viaOf } from "@/lib/held";
-import { placesOf, titleOf } from "@/lib/places";
-import type { JobView, Progress as Now } from "@/lib/types";
+import { type Place, placesOf, titleOf } from "@/lib/places";
+import type { Drive, JobView, Progress as Now } from "@/lib/types";
 import { Needs } from "./Checkup";
 import styles from "./Backups.module.css";
 import { language, stepNumber } from "@/i18n";
 import { about, bytes, clock, time, took } from "./format";
+import Band from "./Band";
+import band from "./Band.module.css";
 import Fold from "./Fold";
+import { useFold } from "./folds";
 import { useShow } from "./show";
 import CloudAccount from "./CloudAccount";
 import { placeAccount } from "./accounts";
+import { filledOf, pathOf, useWay, wholeOf } from "./folder-names";
 import Steps from "./Steps";
 
 const amount = ({ done, total, unit, more }: Now) => {
@@ -38,7 +42,7 @@ function Views({ id }: { id: string }) {
 }
 
 // While a backup runs: how far it is as a whole, and which step it is at.
-function Running({ job, now }: { job: JobView; now: Now }) {
+function Running({ job, now, open, onOpen }: { job: JobView; now: Now; open: boolean; onOpen: (open: boolean) => void }) {
   const [show] = useShow(job.id);
   const box = useRef<HTMLDivElement>(null);
   const at = useClock(box, true, (t) => progressText(job, t), now.began + 500);
@@ -46,12 +50,13 @@ function Running({ job, now }: { job: JobView; now: Now }) {
   const { here, step, percent: whole, left } = outlook(list, now, job.laps ?? null, at);
   const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole; // the steps of a trial are all short
   const stopped = now.stopped ? list.findIndex((s) => s.id === now.stopped) : -1;
+  const says = <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트</span>}</p>;
   return (
-    <div ref={box} className={styles.now} data-now data-keep>
-      <p><b>{percent}%</b> {job.detail}{job.trying && <span className={styles.trial}>백업 테스트</span>}</p>
+    <div ref={box} className={styles.now} data-bar data-keep>
+      {show.steps ? <Band plain name="백업 순서" open={open} onOpen={onOpen}>{says}</Band> : says}
       <div className={styles.whole} role="progressbar" aria-label="백업 진행" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
       <p className={styles.times}><span>{took(Math.max(0, at - now.began))}째 하는 중</span>{!job.trying && stopped < 0 && left !== null && <span>{about(left)}</span>}</p>
-      <Fold open={show.steps}>
+      <Fold open={show.steps && open}>
         <Steps list={list} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped >= 0 ? stopped : here} stopped={stopped >= 0} running part={step} laps={now.laps} skipped={now.skipped} />
         {here >= 0 && (step !== null || amount(now)) && (
           <div className={styles.own}>
@@ -64,6 +69,13 @@ function Running({ job, now }: { job: JobView; now: Now }) {
   );
 }
 
+const DAYS = "일월화수목금토";
+// How often it is backed up, and when.
+function rhythm({ weekdays, days, time: set }: JobView, numeric = false) {
+  const at = set ? ` ${clock(set, numeric).replace(" ", "\u00a0")}` : "";
+  return weekdays?.length ? (weekdays.length === 7 ? `매일${at}` : `매주 ${[...weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join(", ")}요일${at}`) : days === 1 ? `매일${at}` : `${days}일마다${at}`;
+}
+
 // The same card in one line: what runs now or went wrong, or else when it was last and is next.
 export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
   const box = useRef<HTMLDivElement>(null);
@@ -72,7 +84,7 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
     const list = steps(job);
     const { here, percent: whole } = outlook(list, job.progress, job.laps ?? null, at);
     const percent = job.trying ? Math.floor((Math.max(0, here) / list.length) * 100) : whole;
-    return <div ref={box} className={styles.brief}><p className={styles.going}><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
+    return <div ref={box} className={styles.brief}><p className={styles.going} data-bar><b>{percent}%</b> {job.detail}<span className={styles.whole}><span style={{ width: `${percent}%` }} /></span></p></div>;
   }
   if (wrong.length) return <div className={styles.brief}><Tip as="p" className={styles.failed} head={wrong.join("\n")}>{wrong[0]}{wrong.length > 1 && ` 외 ${wrong.length - 1}개`}</Tip></div>;
   if (job.draft) return <div className={styles.brief}><p className={styles.soft}><Needs job={job} /></p></div>;
@@ -80,13 +92,12 @@ export function Brief({ job, wrong }: { job: JobView; wrong: string[] }) {
   if (trouble) return <div className={styles.brief}><p className={styles.failed} title={trouble}>{trouble}</p></div>;
   return (
     <dl className={styles.brief}>
+      <div><dt>백업 주기</dt><dd className={styles.rhythm}>{job.enabled ? rhythm(job, true) : "자동 백업 꺼짐"}</dd></div>
       <div><dt>최근 백업</dt><dd>{job.lastSuccess ? time(job.lastSuccess) : "\u00a0"}</dd></div>
       <div><dt>다음 백업</dt><dd>{job.next ? time(job.next) : "\u00a0"}</dd></div>
     </dl>
   );
 }
-
-const DAYS = "일월화수목금토";
 
 // What a database, a container or Jenkins is saved as.
 function wayOf({ type, extras }: Pick<JobView, "type" | "extras">) {
@@ -94,12 +105,17 @@ function wayOf({ type, extras }: Pick<JobView, "type" | "extras">) {
   return { oracle: "Data Pump 덤프", postgres: "pg_dumpall 덤프", mssql: "데이터베이스마다 백업 파일 하나", mongodb: "mongodump 덤프", mysql: "mysqldump 덤프", mariadb: "mariadb-dump 덤프", redis: "RDB 파일", sqlite: "데이터베이스 파일", teamcity: ["maintainDB 백업", ...EXTRAS.teamcity!.filter(({ id }) => extras?.includes(id)).map(({ name }) => name)].join(", "), elasticsearch: "스냅샷", cassandra: "스냅샷" }[type as string] ?? "";
 }
 
+// A cloud, whose it is, and below them the whole way to the folder there. Of a folder in Google Drive only once its names are known.
+function SavedIn({ job, place, drive }: { job: JobView; place: Place; drive: Drive }) {
+  const way = useWay(job.id, drive.folder, drive), path = drive.s3 || (way && drive.connection === "ok") ? pathOf(filledOf(place), way) : undefined;
+  return <><span className={styles.cloud}>{drive.s3 ? cloudName(drive) : "구글 드라이브 API"}</span><wbr /><CloudAccount pc={job.pc} drive={drive} of={placeAccount(job.id, place.id)} />{path && <bdi className={styles.way} data-keep>{wholeOf(path)}</bdi>}</>;
+}
+
 // What is set for this backup: a name and a value on every line, no sentences.
 function plan(job: JobView): [string, React.ReactNode][] {
   const { method, type } = job;
   const server = serverOf(job);
-  const at = job.time ? ` ${clock(job.time)}` : "";
-  const every = job.weekdays?.length ? (job.weekdays.length === 7 ? `매일${at}` : `매주 ${[...job.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join(", ")}요일${at}`) : job.days === 1 ? `매일${at}` : `${job.days}일마다${at}`;
+  const every = rhythm(job);
   const remote = isAway(job);
   const how = method === "sync" ? "동기화"
     : type === "svn" ? (method === "dump" ? "덤프" : "저장소 복사")
@@ -117,12 +133,12 @@ function plan(job: JobView): [string, React.ReactNode][] {
     ["다음 백업", job.enabled && job.next ? (Date.parse(job.next) <= Date.now() ? "곧 시작" : time(job.next)) : "자동 백업 꺼짐"],
     ["백업 주기", every],
     [remote ? "백업할 서버" : "원본 폴더", remote ? (viaOf(job) === "ssh" ? [job.host, job.container].filter(Boolean).join(" ") : viaOf(job) === "docker" ? `도커 컨테이너 ${job.container}` : "이 PC") : job.source],
-    ...placesOf(job).map(({ id, dest, drive, placeOff }, _, places): [string, React.ReactNode] => [placeOff ? `${titleOf(job, id)} (꺼짐)` : places.length > 1 || job.called?.[id] ? titleOf(job, id) : "저장 위치", drive ? <>{drive.s3 ? `${cloudName(drive)} (${drive.folder})` : "구글 드라이브 API"}<CloudAccount className={styles.beside} pc={job.pc} drive={drive} of={placeAccount(job.id, id)} /></> : dest]),
     ["중간 저장 폴더", needsTemp(job) && job.tempDir ? job.tempDir : ""],
+    ...placesOf(job).map((place): [string, React.ReactNode] => [titleOf(job, place.id) + (place.placeOff && !place.aside ? " (꺼짐)" : ""), place.drive ? <SavedIn job={job} place={place} drive={place.drive} /> : place.dest]),
     ["백업 방식", how],
     ["보관 개수", method === "sync" ? "1개" : `최대 ${job.keep}개`],
     ["삭제된 원본 파일", method !== "sync" ? "" : job.gone === "delete" ? "백업에서도 삭제" : job.gone === "keep" ? "백업에는 유지" : job.drive && !job.drive.s3 ? "드라이브 휴지통에 30일 보관" : `${job.goneDays}일 보관`],
-    ["서버 정지", off ? (server && !long ? `${off} (마지막 단계)` : `${off} (백업 파일 생성 중)`) : type === "folder" ? "" : isHeld(type) ? "없음" : "서비스 이름 미설정"],
+    ["백업 중 서버 정지", off ? (server && !long ? `${off} (마지막 단계)` : off) : type === "folder" ? "" : isHeld(type) ? "없음" : "서비스 이름 미설정"],
   ].filter(([, text]) => text) as [string, React.ReactNode][];
 }
 
@@ -224,14 +240,18 @@ export function News({ job, hint, hidden }: { job: JobView; hint?: string; hidde
 // The steps of this backup, and with "자세히 보기" also what happens, in words.
 export default function Progress({ job }: { job: JobView }) {
   const [show] = useShow(job.id);
-  if (job.progress) return <Running job={job} now={job.progress} />;
+  const [open, setOpen] = useFold(`order ${job.id}`, true); // the same while it runs: it stays folded then
+  if (job.progress) return <Running job={job} now={job.progress} open={open} onOpen={setOpen} />;
   const { trial } = job;
   const stopped = stoppedAt(job);
+  const title = show.steps || !show.detail ? "백업 순서" : "자세히";
   return (
-    <Fold open={show.steps || (show.detail && !job.draft)}><section data-tour="steps" className={`${styles.order} ${styles.slab}`}>
-      <div className={styles.head}><h3>{show.steps || !show.detail ? "백업 순서" : "백업 정보"}</h3></div>
-      <Fold open={show.steps}><Steps list={steps(job)} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped} stopped={stopped >= 0} trial={!!trial} skipped={trial?.skipped} /></Fold>
-      {!job.draft && <Fold open={show.detail}><div className={styles.more}><Lines job={job} /></div></Fold>}
+    <Fold open={show.steps || (show.detail && !job.draft)}><section data-tour="steps" className={`${styles.order} ${styles.slab} ${band.box}`}>
+      <Band name={title} open={open} onOpen={setOpen}><h3>{title}</h3></Band>
+      <Fold open={open}><div className={band.steps}>
+        <Fold open={show.steps}><Steps list={steps(job)} where={(id) => whereOf(job, id)} detail={show.detail} before={job.laps} at={stopped} stopped={stopped >= 0} trial={!!trial} skipped={trial?.skipped} /></Fold>
+        {!job.draft && <Fold open={show.detail}><div className={styles.more}><Lines job={job} /></div></Fold>}
+      </div></Fold>
     </section></Fold>
   );
 }

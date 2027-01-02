@@ -1,9 +1,13 @@
+import { tidyKept } from "../lib/drill-kept";
 import { archiveFrom } from "../lib/archive-plan";
+import { phonePick } from "../lib/relay-download";
 import { fileStep, phoneFile, phoneStores } from "../lib/relay-files";
 import { cardEggs } from "../lib/relay-card";
+import { markByFid } from "../lib/relay-mark";
 import { eggDetails } from "../lib/relay-egg";
 import { phoneRead } from "../lib/relay-read";
 import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { forgetCards } from "../lib/file-marks";
 import { atLeast, member } from "../lib/login";
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
@@ -25,6 +29,7 @@ import { confirmUsual } from "../lib/odd";
 import { list } from "../lib/job-list";
 import { free, starts } from "../lib/filename";
 import { removeFile } from "../lib/remove-file";
+import { restoring } from "../lib/restore";
 import { cardName, TYPE_NAME } from "../lib/names";
 import { FIRST, fileOf } from "../lib/steps";
 import { beginLogin, finishLogin } from "../lib/google";
@@ -33,17 +38,20 @@ import { numbersOf, pageById, pageInOrder } from "../lib/pages";
 import { madeBy } from "../lib/shelf-pages";
 import type { Span } from "../lib/plan-sums";
 import { calendar, calendarDay, history, past, pastDays, reasons, shelf, statistics } from "../lib/plans";
+import { offOf } from "../lib/plan-sums";
 import { placeTitle } from "../lib/operations";
 import { placed, placesOf, titleOf } from "../lib/places";
+import { chainView } from "../lib/chain-read";
 import { addAct, emptyTrash, read, readHistory, removeHistory, shared, update } from "../lib/store";
 import type { Job, JobType } from "../lib/types";
 import { asDownload, breakOff, downloadState, liesAt } from "./as-download";
+import { addPeer } from "../lib/relay-add";
 import { explorePeer } from "../lib/relay-explore";
 import { phoneTakes } from "../lib/relay-takes";
 import { takes } from "../lib/takes";
 import { learnWays } from "../lib/ways";
 import { wordsOf } from "./words-of";
-import { drillOf, checkPrefix, clash, parseJob, text } from "../lib/validate";
+import { drillOf, wayField, checkPrefix, clash, parseJob, text } from "../lib/validate";
 
 const OK = { ok: true };
 
@@ -69,6 +77,7 @@ const PARTS: [string, (keyof Job)[]][] = [
   ["지운 파일 처리", ["gone", "goneDays"]],
   ["제외할 폴더", ["skip"]],
   ["추가할 폴더", ["also"]],
+  ["바뀐 파일만 백업", ["chain"]],
   ["깃, SVN 최신으로", ["latest"]],
   ["일정", ["time", "days", "weekdays", "retryMinutes", "wait"]],
   ["백업 파일 최대 보관 개수", ["keep"]],
@@ -94,6 +103,7 @@ export async function runNow(id: string, phone?: string, started?: (at: string) 
   if (job.draft) throw new Error(job.wrong ? `잘못된 설정: ${job.wrong.join(". ")}` : "설정 필요");
   if (job.returned) throw new Error(RETURNED);
   notCopying(id);
+  if (restoring(id)) throw new Error("복원 중. 끝난 뒤 가능");
   if (shared.active.has(id)) throw new Error("이미 백업 중");
   if (!shared.updating) await update((d) => {
     if (phone) {
@@ -189,6 +199,9 @@ export class JobsController {
         checkDrillRemoval(id);
         const drill = drillOf(body, old);
         delete old.drillRemoved;
+        const way = wayField(body, old, old);
+        delete old.drillWay;
+        Object.assign(old, way);
         if (!old.drill) addAct(d, old, "복원 훈련 켜짐");
         const since = old.drill ? old.drill.since : scheduledFrom;
         delete old.drillDir;
@@ -397,10 +410,12 @@ export class JobsController {
       const found = d.trash?.find((t) => t.job.id === id);
       if (!found) throw new Error("휴지통에 없는 백업");
       d.trash = d.trash!.filter((t) => t !== found);
+      forgetCards(d, [id]);
       if (d.cardClouds) d.cardClouds = d.cardClouds.filter((s) => s.owner !== id);
       addAct(d, found.job, "휴지통에서 완전히 삭제");
     });
     await removeHistory(id).catch((e) => console.error("log not removed", e));
+    void tidyKept().catch(console.error);
     return OK;
   }
 
@@ -411,10 +426,12 @@ export class JobsController {
       const all = d.trash ?? [];
       if (all.length) addAct(d, null, `휴지통 비움 (${all.length}개)`);
       d.trash = [];
+      forgetCards(d, all.map((t) => t.job.id));
       if (d.cardClouds) d.cardClouds = d.cardClouds.filter((s) => !all.some((t) => t.job.id === s.owner));
       return all.map((t) => t.job.id);
     });
     for (const id of gone) await removeHistory(id).catch((e) => console.error("log not removed", e));
+    void tidyKept().catch(console.error);
     return OK;
   }
 
@@ -423,6 +440,12 @@ export class JobsController {
   async run(@Param("id") id: string) {
     await runNow(id);
     return OK;
+  }
+
+  // Of a card that keeps only what changed: which days cannot be restored.
+  @Get(":id/chain")
+  async chain(@Param("id") id: string) {
+    return chainView(await find(id));
   }
 
   // The backup that was much smaller than usual is all right: older ones are deleted again from the next one on. at: of that one.
@@ -525,7 +548,7 @@ export class JobsController {
   }
   @Get("past/day")
   past(@Query() { from, to, off, of, after, ...part }: Record<string, string | undefined> = {}) {
-    return past(numbersOf(from, 1)[0] ?? 0, numbersOf(to, 1)[0] ?? 0, off === "yes", of, after, part);
+    return past(numbersOf(from, 1)[0] ?? 0, numbersOf(to, 1)[0] ?? 0, offOf(off), of, after, part);
   }
   @Post("phone-files")
   @HttpCode(200)
@@ -533,7 +556,9 @@ export class JobsController {
     const who = member(req);
     if (who?.id !== "" || req.headers["x-backup-phone"] !== "read" || !atLeast(who, "edit")) throw new Error("권한 없음");
     if (body?.what === "download" && atLeast(who, "admin") && typeof body.fid === "string") return phoneFile(await read(), body.fid);
+    if (body?.what === "download" && atLeast(who, "admin") && typeof body.path === "string") return phonePick(body.path);
     if (stores === true) return phoneStores(await read(), pc, card);
+    if (body?.act === "mark") return markByFid(await read(), body);
     if (typeof owner !== "string" || !owner || !body || !atLeast(who, body.act === "copy" && body.overwrite !== true ? "edit" : "delete")) throw new Error("권한 없음");
     return fileStep(body, owner, who.name);
   }
@@ -546,11 +571,20 @@ export class JobsController {
     return explorePeer(body, owner, who.name, (level) => atLeast(who, level));
   }
 
+  // Adding a backup from the phone that is connected with another PC, see relay-add.ts.
+  @Post("phone-add")
+  @HttpCode(200)
+  async phoneAdd(@Req() req: Request, @Body() { body }: { body?: Record<string, unknown> } = {}) {
+    const who = member(req);
+    if (who?.id !== "" || req.headers["x-backup-phone"] !== "read" || !atLeast(who, "edit") || !body) throw new Error("권한 없음");
+    return addPeer(body);
+  }
+
   @Get("phone-read")
   async phoneRead(@Req() req: Request, @Query() query: Record<string, string>) {
     if (member(req)?.id !== "" || req.headers["x-backup-phone"] !== "read") throw new Error("권한 없음");
     if (query.what === "egg") return eggDetails(await read(), { ...query, index: query.index === undefined ? undefined : Number(query.index) });
-    if (query.what === "eggs") return cardEggs(await read(), { ...query, page: Number(query.page) });
+    if (query.what === "eggs") return cardEggs(await read(), { ...query, page: Number(query.page), rows: query.rows === undefined ? undefined : Number(query.rows) });
     if (query.what === "takes") return phoneTakes(await read(), { card: query.card, page: Number(query.page), wait: query.wait === "true" });
     const running = query.what === "stats" && query.running === "true";
     const answer = await phoneRead(await read(), { ...query, page: Number(query.page), running, away: Number(query.away ?? 0), rows: query.rows === undefined ? undefined : Number(query.rows), lines: query.lines === undefined ? undefined : query.lines === "stores" ? "stores" : query.lines === "true" });

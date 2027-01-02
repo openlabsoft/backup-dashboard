@@ -50,10 +50,18 @@ test("disk cleanup removes only the confirmed store's files", async (t) => {
   const stays = async (dir, name) => assert.equal(await readFile(join(dir, name), "utf8"), "fake");
   await tidy("main", { n: 1 }, names[0]);
   await stays(copies, names[0]);
-  const age = { days: 365 };
-  await tidy("copies", { n: 1 }, names[0]);
-  await tidy("copies", age, names[1]);
+  // As the page with the files asks: only what it lists, and first only the numbers.
+  const { cards: [{ remove: [{ place }] }] } = await retention({ ids: base.ids, free: true, where: "copies", days: 365 }, false), listed = [{ job: job.id, place, names }];
+  const { token, sums } = await retention({ ids: base.ids, free: true, where: "copies", days: 365, listed, sums: true, counts: true }, false);
+  assert.deepEqual([token, sums.files, sums.kept, sums.size, sums.spared], ["", 1, 1, 4, 1]);
+  await tidy("copies", { days: 365, listed }, names[0]);
+  // Both are old: the newest one stays at each store, until all of it goes.
+  for (const where of ["main", "copies"]) {
+    const { cards } = await retention({ ids: base.ids, free: true, where, days: 365 }, false);
+    assert.deepEqual(cards.map((card) => [card.spared, card.keep.map((f) => f.name), card.remove]), [[true, [names[1]], []]]);
+  }
+  await tidy("copies", { all: true }, names[1]);
   await stays(main, names[1]);
-  await tidy("main", age, names[1]);
+  await tidy("main", { all: true }, names[1]);
   for (const dir of [main, copies]) await stays(dir, extra);
 });

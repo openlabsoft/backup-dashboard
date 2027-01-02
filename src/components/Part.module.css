@@ -19,6 +19,14 @@
 .big.big > :first-child:hover { background: color-mix(in srgb, var(--accent) 19%, var(--solid)); }
 .big.big[data-shut] > :first-child { border-bottom-color: transparent; border-radius: 11px; }
 .big > :first-child > h3 { flex: none; max-width: 100%; }
+/* Something in it has to be filled in: its number is red, and the line says so. */
+.needs { display: none; flex: none; margin-inline-start: -4px; }
+.needs em { padding: 1px 10px; border-radius: 99px; background: #c62f27; color: #fff; font-size: 0.76rem; font-style: normal; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+.big[data-blank] > :first-child > .needs { display: flex; }
+.big.big.big[data-blank] > :first-child > h3::before { background: #c62f27; color: #fff; }
+/* As the window opens, the border of each of them swells and fades three times, see JobForm.tsx. */
+@media (prefers-reduced-motion: no-preference) { .big[data-call][data-blank] { animation: call 1s ease-in-out 0.25s 3; } }
+@keyframes call { 45% { border-color: var(--caution-line); box-shadow: 0 0 0 3px var(--caution-line), 0 0 22px 7px color-mix(in srgb, var(--caution-line) 55%, transparent); } }
 .big > :first-child > .brief { gap: 0; }
 .big[data-shut] > :first-child > .brief { opacity: 1; }
 .big:not([data-shut]) > :first-child > .brief { pointer-events: none; }
@@ -94,6 +102,15 @@
 @container stores-head (max-width: 270px) {
   .big.big:is([data-storage], [data-copies]) > :first-child > h3::before { width: 18px; height: 18px; margin-inline-end: 3px; font-size: .72rem; }
   .big.big:is([data-storage], [data-copies]) > :first-child > button[data-arrow] { width: 26px; }
+}
+
+/* On a phone it has a line of its own. */
+@container stores-head (max-width: 620px) { .big[data-blank] > :first-child > h3 { margin-inline-end: 0; } .big > :first-child > .needs { margin-inline-end: auto; } }
+@media (max-width: 480px) {
+  .big.big[data-blank][data-blank]:is([data-storage], [data-copies]) > :first-child { flex-wrap: wrap; }
+  .big[data-blank]:is([data-storage], [data-copies]) > :first-child > h3 { flex: 1 1 0; }
+  .big.big > :first-child > .needs { order: 8; flex: 1 0 100%; margin: 0 0 4px; }
+  .big[data-blank] > :first-child > .brief:empty { display: none; }
 }
 
 /* One of two, in the title line of a place: like tabs, and unlike the button beside them. */

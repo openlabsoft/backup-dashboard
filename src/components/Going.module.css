@@ -58,3 +58,12 @@
 .mark.mark.mark > button[data-bad] { background: var(--failed); color: var(--solid); }
 .mark.mark.mark > button:hover:not([data-bad]) { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 .fresh { position: absolute; z-index: 1; top: -8px; inset-inline-end: -8px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #c62f2f; color: #fff; box-shadow: 0 0 0 1.5px var(--solid); font-size: 0.62rem; font-style: normal; font-weight: 800; line-height: 1; }
+
+/* How a backup of the plan stands, in a word. What has not been yet has only a dashed edge, here and in the calendar. */
+.state.state.state { flex: none; box-sizing: border-box; margin: 0; padding: 0 7px; border: 1px solid transparent; border-radius: 99px; background: color-mix(in srgb, var(--accent) 15%, var(--solid)); color: var(--accent-strong); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 17px; letter-spacing: 0; white-space: nowrap; }
+.state.state.state:is([data-state="next"], [data-state="queued"]) { border: 1px dashed color-mix(in srgb, var(--soft) 75%, var(--solid)); background: var(--solid); color: var(--soft); }
+.state.state.state[data-state="running"] { background: var(--live); color: var(--on-live); }
+.state.state.state[data-state="failed"] { background: var(--failed); color: var(--solid); }
+.state.state.state[data-state="late"] { border-color: var(--failed); background: var(--solid); color: var(--failed); }
+.about header > .state.state.state { margin-inline-start: auto; }
+.about header > .state + strong { margin-inline-start: 0; }

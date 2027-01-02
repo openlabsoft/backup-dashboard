@@ -1,3 +1,4 @@
+import { offOf } from "../plan-sums";
 import { FIXED } from "../fixed";
 import { numbersOf, PAGE } from "../pages";
 import type { Say } from "../record-text";
@@ -70,10 +71,10 @@ export async function answerAll(path: string, query: URLSearchParams, say: (quer
   if (path === "/api/jobs/statistics/reasons") return long(world, whole.reasons(hide, number(of.from), number(of.to), after));
   if (path === "/api/jobs/calendar") return long(world, whole.calendar(hide, { edges: numbersOf(of.days, 500), spans: spans(), until: number(of.until), brief: of.brief === "yes", first: number(of.first) }));
   if (path === "/api/jobs/calendar/cards") return whole.calendarRows(hide, from, { spans: spans(), until: number(of.until) }, Math.min(PAGE, number(of.take) || PAGE));
-  if (path === "/api/jobs/calendar/day" && of.start !== undefined) return long(world, whole.dayPart(hide, { from: number(of.from), to: number(of.to), until: number(of.until), now: number(of.now) || Date.now() }, of));
+  if (path === "/api/jobs/calendar/day" && of.start !== undefined) return long(world, whole.dayPart(hide, { from: number(of.from), to: number(of.to), until: number(of.until), now: number(of.now) || Date.now(), ...(of.only === "plan" && { only: "plan" }) }, of));
   if (path === "/api/jobs/calendar/day") return long(world, whole.calendarDay(hide, { from: number(of.from), to: number(of.to), until: number(of.until), now: number(of.now) || Date.now(), ...(of.only === "plan" && { only: "plan" }), after }));
   if (path === "/api/jobs/past") { const { day } = await say(query); return long(world, whole.pastDays(hide, day, after)); }
-  if (path === "/api/jobs/past/day") return long(world, whole.past(hide, number(of.from), number(of.to), of.off === "yes", after, of));
+  if (path === "/api/jobs/past/day") return long(world, whole.past(hide, number(of.from), number(of.to), offOf(of.off), after, of));
   if (path === "/api/logs/page") { const words = await say(query); return long(world, recordPage(hide, of, words)); }
   if (path === "/api/logs/cards") return long(world, recordCards(hide, after));
   if (path === "/api/logs/counts") return long(world, recordCounts(hide, numbersOf(of.from, 100), numbersOf(of.old, 100)));

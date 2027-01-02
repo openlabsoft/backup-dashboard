@@ -2,7 +2,9 @@
   display: grid;
   grid-template: "search search" auto "menu page" minmax(0, 1fr) "foot foot" auto / 200px minmax(0, 1fr);
   gap: 14px 22px;
-  height: min(536px, calc(100dvh - 144px));
+  width: 1100px;
+  max-width: 100%;
+  height: min(760px, calc(100dvh - 144px));
   min-height: 230px;
   line-height: 1.45;
   word-break: keep-all;
@@ -36,6 +38,21 @@
 .inside [fill="var(--accent)"] { fill: var(--egg-mark); }
 .notice { padding: 10px 12px; border-radius: 9px; background: var(--tint); }
 .notice p { font-size: .84rem; text-wrap: pretty; }
+.docker { padding: 12px 14px 13px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, var(--solid)); }
+.docker > p { margin: 6px 0 10px; font-size: .86rem; text-wrap: pretty; }
+.docker h4, .part { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
+.docker h4 svg, .part svg { flex: none; width: 20px; height: 20px; }
+.part { margin: 20px 0 9px; }
+.docker dl { display: grid; gap: 7px; margin: 0; font-size: .86rem; }
+.docker dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding-top: 7px; border-top: 1px solid var(--line); }
+.docker dt { color: var(--soft); font-weight: 600; }
+.docker dd { margin: 0; }
+.kinds { display: flex; flex-wrap: wrap; gap: 5px 18px; }
+.kinds > span { display: inline-flex; align-items: center; gap: 7px; }
+.page .kinds b { display: inline; margin: 0; font-size: .88rem; }
+.docker ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: at; }
+.page .docker li { display: flex; gap: 8px; padding: 0; border: 0; counter-increment: at; }
+.docker li::before { content: counter(at); display: grid; flex: none; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 18%, var(--solid)); color: var(--accent-strong); font-size: .74rem; font-weight: 700; }
 .step { margin-top: 12px; }
 .step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .94rem; font-weight: 700; }
 .step h4 span { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: .82rem; }
@@ -48,7 +65,7 @@
 .guide footer { grid-area: foot; display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
 .guide footer button { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 680px) {
-  .guide { height: min(584px, calc(100dvh - 144px)); grid-template: "search" auto "menu" auto "page" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 9px; }
+  .guide { height: calc(100dvh - 144px); grid-template: "search" auto "menu" auto "page" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 9px; }
   .guide .search input[type="search"] { font-size: 16px; }
   .menu { flex-direction: row; padding: 4px; gap: 2px; scrollbar-width: thin; }
   .guide .menu button { min-height: 38px; font-size: 0.82rem; padding: 6px 10px; gap: 6px; white-space: nowrap; }

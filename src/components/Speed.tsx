@@ -1,4 +1,4 @@
-import { block, buttonState, explain } from "./explain";
+import { block, buttonState, explain, notSaved, unsaved } from "./explain";
 import { useEffect, useState } from "react";
 import { minuteOf, partsOfDay, type Slot, type Speed as Values, speedAt, SPEEDS } from "@/lib/speed";
 import { ask } from "./ask";
@@ -27,7 +27,7 @@ export default function Speed() {
     ask<Values>(URL).then((v) => { if (!left) { setKept(v); setNow(draftOf(v)); } }, (e: Error) => { if (!left) setSaid({ text: e.message, good: false }); });
     return () => { left = true; };
   }, []);
-  async function save(next: object, flip = false) {
+  async function save(next: object, flip = false, button?: HTMLElement | null) {
     setBusy(true);
     setSaid(null);
     try {
@@ -37,6 +37,7 @@ export default function Speed() {
       setSaid({ text: "저장 완료", good: true });
     } catch (e) {
       setSaid({ text: (e as Error).message, good: false });
+      notSaved(button, (e as Error).message);
     }
     setBusy(false);
   }
@@ -54,7 +55,7 @@ export default function Speed() {
   };
   const waits = said && !said.good ? said.text : "불러오는 중";
   return (
-    <form className={styles.group} aria-label="클라우드 업로드 속도 제한" onSubmit={(e) => { e.preventDefault(); if (now && !busy) void save(sent(now)); }}>
+    <form className={styles.group} aria-label="클라우드 업로드 속도 제한" onInvalidCapture={unsaved} onSubmit={(e) => { e.preventDefault(); if (now && !busy) void save(sent(now), false, e.currentTarget.querySelector<HTMLElement>("[data-save]")); }}>
       <div className={styles.heading}>
         <h3>클라우드 업로드 속도 제한</h3>
         <label className={styles.toggle}><input type="checkbox" role="switch" aria-label="클라우드 업로드 속도 제한" checked={!!now?.on} onChange={(e) => (kept && !busy ? void save({ ...kept, on: e.target.checked }, true) : explain(e.currentTarget, busy ? "저장하는 중" : waits))} />{now?.on ? "켜짐" : "꺼짐"}</label>
@@ -79,7 +80,7 @@ export default function Speed() {
       </div>
       <dl className={look.except}><dt>적용 안 됨</dt><dd>PC에 설치한 클라우드 앱의 동기화 폴더</dd></dl>
       <div className={styles.connect}>
-        <button className={styles.primary} {...block(busy ? "저장하는 중" : !now && waits, busy || !now)}>저장</button>
+        <button data-save className={styles.primary} {...block(busy ? "저장하는 중" : !now && waits, busy || !now)}>저장</button>
         <button type="button" {...buttonState(!now ? waits : now.rows.length >= SPEEDS.slots && `최대 ${SPEEDS.slots}개`, "unavailable")} onClick={(e) => { if (!add()) explain(e.currentTarget, "빈 시간 없음"); }}>시간대 추가</button>
       </div>
       <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.text ?? "\u00a0"}</p>

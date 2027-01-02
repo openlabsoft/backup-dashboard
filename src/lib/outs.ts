@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { key } from "./depot-place";
+import { refuseLocked } from "./file-marks";
 import { type Data, read, update } from "./store";
 import { markAt } from "./swap";
 
@@ -22,11 +23,16 @@ export async function outAt(job: string, from: string, name: string): Promise<Ou
 // Once it has arrived in a store.
 export async function dropOut(job: string, from: string, name: string) {
   const one = await outAt(job, from, name);
+  await refuseLocked({ job, place: from, name });
   await fs.rm(one.at, { recursive: true, force: true, maxRetries: 3 });
   await update((d) => { d.outs = d.outs?.filter((its) => key(its.at) !== key(one.at)); });
 }
 // A folder or file outside got another path on its disk: those in it are still the same ones.
 export async function followOuts(from: string, to: string) {
   const mine = ({ at }: Out) => key(at).startsWith(key(from));
-  if ((await read()).outs?.some(mine)) await update((d: Data) => { for (const one of d.outs ?? []) if (mine(one)) one.at = path.join(to, path.relative(from, one.at)); });
+  if ((await read()).outs?.some(mine)) await update((d: Data) => { for (const one of d.outs ?? []) if (mine(one)) {
+    const was = OUT + one.at;
+    one.at = path.join(to, path.relative(from, one.at));
+    for (const mark of d.marks ?? []) if (mark.place === was) mark.place = OUT + one.at;
+  } });
 }

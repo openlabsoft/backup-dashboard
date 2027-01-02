@@ -103,7 +103,7 @@ const One = memo(function One({ one, look, view, on, id, cut, cloud, below }: { 
     <div role="option" tabIndex={0} className={styles.one} aria-selected={on} title={one.name} data-look={look || undefined} data-more={!!(role || where) || undefined} data-path={id} data-into={one.folder ? "" : undefined} data-cut={cut}>
       <input type="checkbox" tabIndex={-1} aria-hidden="true" checked={on} readOnly />
       <i>{file && !SMALL.includes(view) ? (
-        <svg viewBox="-20 -22 40 44" aria-hidden="true"><FileEgg at={file.at} shapes={[file.shape]} places={[{ id: "here", drive: cloud && driveOf(cloud) }]} drill={file.drill} nth={file.nth ?? 0} fresh={false} size={one.bytes} stored={file.copy} /></svg>
+        <svg viewBox="-22 -21.5 44 48.4" aria-hidden="true"><FileEgg at={file.at} shapes={[file.shape]} places={[{ id: "here", drive: cloud && driveOf(cloud) }]} drill={file.drill} nth={file.nth ?? 0} fresh={false} size={one.bytes} stored={file.copy} look={file} small /></svg>
       ) : <Picture of={one} />}</i>
       {rich ? <>
         <span className={styles.says}><span><b data-keep>{one.name}</b>{role}</span>{where}<span className={page.what}><What of={one} /></span>{view === "tiles" && <em>{sizeWord(one.bytes)}</em>}</span>

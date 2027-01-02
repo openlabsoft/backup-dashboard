@@ -89,6 +89,21 @@ for (const [name, scene, laps, ends] of [["nothing ran yet", {}, 0], ["some ran"
     await compare(world, ids.filter((_, i) => i % 3 !== 1));
   });
 }
+test("all files of one card at one place, in developer mode", async () => {
+  const world = await worldOf({ pcs: 2, cards: 3 }, 60, "ok"), pc = world.pcs[0].id;
+  const ask = (url, body) => world.run(() => answer({ url: `/api/pc/${pc}${url}`, method: body ? "POST" : "GET", body: body ?? {} }, () => (text) => text));
+  const filesOf = async (spot) => { const found = []; for (let after; ;) { const page = await ask(`/api/disks/files?spot=${encodeURIComponent(spot)}${after ? `&after=${encodeURIComponent(after)}` : ""}`); found.push(...page.items); if (!(after = page.next)) return found; } };
+  const { items: spots } = await ask("/api/disks/page"), spot = spots.find((s) => !s.cloud && s.uses > 1).id, before = await filesOf(spot);
+  const { job, place } = before[0], own = before.filter((f) => f.job === job && f.place === place), ids = world.run(() => shownOn(pc)).map(({ id }) => id);
+  const body = { all: true, ids, where: "spot", free: true, spot, listed: [{ job, place, names: own.map((f) => f.name) }] };
+  const plan = await ask("/api/disks/retention/preview", body);
+  assert.match(plan.token, /^spot:all:/);
+  const { id } = await ask("/api/disks/retention/apply", { ...body, token: plan.token, confirmed: true });
+  while (!(await ask(`/api/disks/task/${id}`)).over) await new Promise((done) => setTimeout(done, 50));
+  const after = await filesOf(spot);
+  assert.ok(own.length && !after.some((f) => f.job === job && f.place === place));
+  assert.equal(after.length, before.length - own.length);
+});
 test("backup files after a cleanup", async () => {
   const world = await worldOf({}, 60, "ok"), ids = ["", ...world.pcs.map(({ id }) => id)];
   for (const [pc, where, rule] of [[1, "main", { n: 2 }], [2, "copies", { n: 1 }], [3, "main", { all: true }], [4, "main", { n: 1 }], [4, "copies", { all: true }]]) {

@@ -28,7 +28,7 @@ export type State = "ok" | "other" | "unknown" | "looks";
 
 export type Kept = { folder?: true; dir?: string; stamp?: string; parts?: number; name: string; bytes: number | null; sync?: boolean; whole?: boolean; look?: () => Promise<unknown>; key?: string; other?: true }; // other: in a copy store, and as big as no backup with that name; whole: known at once; look: how to find out, once for each key
 export type Seen = { kept: Kept[]; problem?: string };
-export const seen = new Map<string, { key: string; at: number; busy: boolean; value?: Seen; work?: Promise<void> }>();
+export const seen = new Map<string, { key: string; at: number; busy: boolean; took?: number; value?: Seen; work?: Promise<void> }>(); // took: ms, the last time
 const sizes = new Map<string, number | null>(); // of what was measured. null: it is being measured, or waits for it
 let line: Promise<unknown> = Promise.resolve();
 
@@ -161,16 +161,19 @@ export const pastOf = (job: Job, acts: Act[]) => { const its = acts.filter((a) =
 export const ready = ({ drive }: Pick<Job, "drive">) => !drive || (drive.s3 ? !!drive.s3.secretKey && !drive.s3.expired : connection(drive) === "ok");
 
 // Answers with what was last seen, and looks again in the background. The first time it is waited for a little.
-export async function keptAt(job: Job, place: string, one: boolean, log: LogEntry[], size?: number): Promise<Seen | undefined> {
+// A disk that answers at once is looked at anew almost each time. eager: somebody has the files open, so a cloud is asked sooner, too.
+const staleAfter = (cloud: boolean, took = Infinity, eager = false) => (cloud ? (eager ? FIXED.cloudOpen : FIXED.cloud) : Math.min(FIXED.disk, Math.max(FIXED.diskLeast, 50 * took)));
+export const stillLooks = (job: string, place: string) => !!seen.get(`${job} ${place}`)?.busy;
+export async function keptAt(job: Job, place: string, one: boolean, log: LogEntry[], size?: number, eager = false): Promise<Seen | undefined> {
   const id = `${job.id} ${place}`, key = `${job.dest}|${job.drive?.folder}|${log[0]?.at}|${log.filter((e) => e.gone).length}`;
   if (!ready(job)) return { kept: [], problem: `${cloudName(job.drive)} 연결 안 됨` };
   const now = seen.get(id) ?? { key: "", at: 0, busy: false };
   seen.set(id, now);
-  if (!now.busy && (now.key !== key || Date.now() - now.at > (job.drive ? FIXED.cloud : FIXED.disk) || now.value?.kept.some((k) => k.bytes === null))) {
+  if (!now.busy && (now.key !== key || Date.now() - now.at > staleAfter(!!job.drive, now.took, eager) || now.value?.kept.some((k) => k.bytes === null))) {
     now.busy = true;
     now.key = key;
-    const before = now.value?.problem;
-    now.work = (job.drive ? inCloud : onDisk)(job, place, one, log, size).then((kept) => { now.value = { kept }; }, (e) => { now.value = { kept: now.value?.kept ?? [], problem: (e as Error).message }; }).finally(() => { now.busy = false; now.at = Date.now(); if (before !== now.value?.problem) shared.changed?.(); });
+    const before = now.value?.problem, began = Date.now();
+    now.work = (job.drive ? inCloud : onDisk)(job, place, one, log, size).then((kept) => { now.value = { kept }; }, (e) => { now.value = { kept: now.value?.kept ?? [], problem: (e as Error).message }; }).finally(() => { now.busy = false; now.at = Date.now(); now.took = now.at - began; if (before !== now.value?.problem) shared.changed?.(); });
     await Promise.race([now.work, new Promise((done) => setTimeout(done, now.value ? 300 : 1500))]);
   } else if (!now.value && now.busy) await Promise.race([now.work, new Promise((done) => setTimeout(done, 1500))]); // somebody else looks for the first time: nothing known yet is not the same as no files
   return now.value;

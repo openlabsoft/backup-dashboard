@@ -1,4 +1,6 @@
 import type { Archive, Archived, ArchivedView, Job, LogEntry } from "./types";
+import { isChanged } from "./chain";
+import { isPre } from "./pre";
 import { fileOf } from "./steps";
 
 // Which backup is the one to keep for a week, a month or a year. Nothing here may need Node.
@@ -17,17 +19,17 @@ export function periodOf(every: Archive["every"], time: number) {
 // Up to where it is done there. With another rhythm or at another place it begins anew.
 export const doneUntil = (rule: Archive, to: string, state?: Archived) => (state?.last && state.last.to === to && state.last.every === rule.every ? state.last.period : "");
 
-// The first good backup of the newest week, month or year there is one of. A run that found nothing changed stands for the file before it.
+// The first good backup of the newest week, month or year there is one of. A run that found nothing changed stands for the file before it. One that holds only what changed is of no use without the others, so the first full one is taken.
 // log: the newest first; until: from then on they wait for somebody to say that they are all right, see odd.ts.
 export function choose(rule: Archive, done: string, log: LogEntry[], until = Infinity): { entry: LogEntry; period: string } | undefined {
-  const good = log.filter((e) => e.ok && Date.parse(e.at) < until).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const good = log.filter((e) => e.ok && Date.parse(e.at) < until && !isPre(fileOf(e.message))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   if (!good.length) return;
   const of = (e: LogEntry) => periodOf(rule.every, Date.parse(e.at)), period = of(good.at(-1)!);
   if (period <= done || period < periodOf(rule.every, Date.parse(rule.since))) return;
   for (const [i, its] of good.entries()) {
     if (of(its) !== period) continue;
     const entry = fileOf(its.message) ? its : good.slice(0, i).findLast((e) => fileOf(e.message));
-    if (entry && !entry.gone) return { entry, period };
+    if (entry && !entry.gone && !isChanged(fileOf(entry.message)!)) return { entry, period };
   }
 }
 

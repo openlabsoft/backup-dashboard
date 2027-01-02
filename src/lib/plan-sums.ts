@@ -1,3 +1,4 @@
+import type { Stored } from "./stored-log";
 import { counts, sum } from "./month-count";
 import { inTime, type Page, PAGE, pageById, pageOf } from "./pages";
 import { sinceTime, type Wanted, windowOf } from "./record-pages";
@@ -100,7 +101,7 @@ export function dayOf(from: number, to: number, until: number) {
 
 export type Room = { size: number; sure: boolean };
 export type CardSums = { id: string; sum: Sum; room: Room };
-export type Statistics = { order?: [number, number, string[]][]; spans: Sum[]; since: Sum[]; first: number | null; size: number; room: Room; why: Page<Why>; cards: Page<CardSums>; outSince?: number };
+export type Statistics = { order?: [number, number, string[]][]; spans: Sum[]; since: Sum[]; first: number | null; size: number; room: Room; why: Page<Why>; cards: Page<CardSums>; outSince?: number; stored?: (Stored | null)[]; storedSince?: number };
 
 export const STATS_ROWS = 15;
 // Across PCs only the sort keys are needed before the visible IDs are known.
@@ -118,6 +119,7 @@ export function cardPage(cards: CardSums[], after?: string, rows?: string): Pick
 export const statsIds = (rows?: string) => rows && rows !== "order" ? new Set(rows.split(",").slice(0, STATS_ROWS)) : undefined;
 
 // add: `found` is the same log with the places that older backups do not tell, see found-log.ts. Only what is still kept is counted with it: what a run wrote then went to a single place.
+// stored: what lay in the permanent stores at the end of each span, null where nobody looked; storedSince: from when on that is written down, see stored-log.ts.
 // since: from when on each of the tiles at the top counts. first: when the first run was. outSince: from when on the log says which older backups were deleted, 0 when it always did. A PC that does not tell it has an older version.
 export function statisticsOf({ edges, since, rows }: { rows?: string; edges: number[]; since: number[] }) {
   const spans = edges.slice(1).map(noSum), tiles = since.map(noSum), cards: CardSums[] = [], why = new Map<string, Why>(), room: Room = { size: 0, sure: true };
@@ -183,18 +185,22 @@ export function pastDaysOf(nameOf: (at: number) => string) {
     over: ({ after }: { after?: string } = {}): Page<PastDay> => pageOf([...days.values()].sort(inTime), after),
   };
 }
-export const PAST_ROWS = 7; // on one page of a day
+export const PAST_ROWS = 10; // on one page of the list
 export type PastPage = Page<Past> & { counts?: number[] };
 export type Part = Pick<Wanted, "start" | "take" | "points">;
 export type Past = { id: string; job: string; at: string; entry: LogEntry; eggs?: Omit<import("./file-eggs").Egg, "job">[] };
-// Every backup between two times, the newest first. off: only those that were cancelled, or all but those. part: only so many from one on, and how many there are since some times.
-export function pastOf(from: number, to: number, off: boolean) {
+// off: only those that were cancelled, all but those, or both.
+export type Off = boolean | "all";
+export const offOf = (value: unknown): Off => (value === "all" ? "all" : value === "yes");
+export const fitsOff = (cancelled: boolean, off: Off) => off === "all" || cancelled === off;
+// Every backup between two times, the newest first. part: only so many from one on, and how many there are since some times.
+export function pastOf(from: number, to: number, off: Off) {
   const all: Past[] = [];
   let place = 0;
   return {
     add(job: JobView, log: LogEntry[]) {
       const nth = String(place++).padStart(6, "0");
-      for (const entry of log) { const at = Date.parse(entry.at); if (at >= from && at < to && (!entry.ok && !!entry.cancelled) === off) all.push({ id: `${nth} ${job.id} ${entry.at}`, job: job.id, at: entry.at, entry }); }
+      for (const entry of log) { const at = Date.parse(entry.at); if (at >= from && at < to && fitsOff(!entry.ok && !!entry.cancelled, off)) all.push({ id: `${nth} ${job.id} ${entry.at}`, job: job.id, at: entry.at, entry }); }
     },
     over({ after, part }: { after?: string; part?: Part } = {}): PastPage {
       all.sort(inTime);

@@ -29,6 +29,7 @@ test("the same backup in two stores is two files for the phone", async (t) => {
   const state = knownEggs(d, own);
   assert.deepEqual(state.files.map((f) => [f.nth, !!f.permanent, f.name, f.kind, !!f.fresh]), [[1, false, names[2], "folder", true], [1, true, names[2], "folder", true], [2, false, names[1], "folder", false], [3, false, names[0], "folder", false], [3, true, names[0], "folder", false]]);
   assert.equal(state.fileCount, 5);
+  assert.ok(!("filePre" in state)); // none is from before a restore
   assert.deepEqual(peerEggs(JSON.parse(JSON.stringify(state))).files, JSON.parse(JSON.stringify(state.files)));
 
   const rows = (await phoneRead(d, { what: "files", by: "file", page: 1 })).data;
@@ -58,6 +59,14 @@ test("the same backup in two stores is two files for the phone", async (t) => {
   assert.ok((await phoneRead(d, { what: "files", by: "card", lines: "stores", page: 1 })).data[0].stores.every((s) => !("archive" in s)));
   const page = await cardEggs(d, { card: "card", place: all.stores[0].id, page: 1 });
   assert.deepEqual(page.data.map((e) => e.fid), all.stores[0].eggs.map((e) => e.fid));
+});
+
+test("the phone is told how many files are from before a restore", async (t) => {
+  const dir = await fs.mkdtemp(join(tmpdir(), "fake-phone-pre-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const { spawnSync } = await import("node:child_process");
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "phone-pre.mjs"), dir], { encoding: "utf8", env: { ...process.env, BACKUP_DATA_DIR: join(dir, "data") } });
+  assert.equal(status, 0, stdout + stderr);
 });
 
 test("the phone is told what is there already, and overwrites it only when it says so", async (t) => {

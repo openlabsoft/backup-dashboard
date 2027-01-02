@@ -1,5 +1,5 @@
 import type { FormEvent, MouseEvent } from "react";
-import { announce } from "./Bubble";
+import { announce, settle } from "./Bubble";
 import { tr } from "@/i18n";
 
 let close: (() => void) | undefined;
@@ -11,11 +11,7 @@ export function explain(at: HTMLElement, reason: string, duration = 2000, maxWid
 
 // Use for a localized message containing a literal name that must not be translated.
 export function explainText(at: HTMLElement, text: string, duration = 2000, maxWidth?: number, failed = false) {
-  close?.();
-  const note = document.createElement("div");
-  note.setAttribute("role", "alert");
-  note.popover = "manual";
-  (at.closest("dialog") ?? document.body).append(note);
+  const note = noteFor(at);
   note.textContent = text;
   if (failed) note.style.color = "var(--failed)";
   if (text.includes("\n")) note.style.whiteSpace = "pre-line";
@@ -25,7 +21,23 @@ export function explainText(at: HTMLElement, text: string, duration = 2000, maxW
     note.style.textWrap = "balance";
   }
   announce(note, at);
+  stay(note, duration);
+}
+
+function noteFor(at: HTMLElement) {
+  close?.();
+  const note = document.createElement("div");
+  note.setAttribute("role", "alert");
+  note.popover = "manual";
+  (at.closest("dialog") ?? document.body).append(note);
+  return note;
+}
+
+// Until its time is over or something is pressed. follows: what it stands at, which may move meanwhile; any other goes with the first move.
+function stay(note: HTMLElement, duration: number, follows?: HTMLElement) {
+  let frame = 0;
   const end = () => {
+    cancelAnimationFrame(frame);
     clearTimeout(fade);
     clearTimeout(timer);
     window.removeEventListener("resize", end);
@@ -37,11 +49,28 @@ export function explainText(at: HTMLElement, text: string, duration = 2000, maxW
   };
   const fade = setTimeout(() => { note.dataset.away = "true"; }, duration);
   const timer = setTimeout(end, duration + 300);
-  window.addEventListener("resize", end);
   close = end;
   document.addEventListener("pointerdown", end, true);
   document.addEventListener("keydown", end, true);
+  if (follows) {
+    const follow = () => { if (!follows.isConnected) return end(); settle(note, follows); frame = requestAnimationFrame(follow); };
+    frame = requestAnimationFrame(follow);
+    return;
+  }
+  window.addEventListener("resize", end);
   document.addEventListener("scroll", end, true);
+}
+
+// At the button that was pressed to save something, and why it was not. It goes along when a box above it unfolds, and stays in view when the page moves to the field that is wrong.
+export function notSaved(at: HTMLElement | null | undefined, reason: string) {
+  if (!at) return;
+  const note = noteFor(at), head = document.createElement("strong"), why = document.createElement("span"), title = tr("저장 안 됨");
+  note.dataset.unsaved = "true";
+  head.textContent = title;
+  why.textContent = tr(reason).replace(`${title}: `, "");
+  note.append(head, why);
+  announce(note, at);
+  stay(note, 5000, at);
 }
 
 type Reason = string | false | undefined | null;
@@ -84,6 +113,17 @@ export function missing(field: HTMLInputElement | null) {
   if (!field) return;
   field.focus();
   explain(field, "빈칸");
+}
+
+// The same for a form that saves: of its fields the first one that is wrong.
+export function unsaved(e: FormEvent<HTMLFormElement>) {
+  const field = e.target;
+  if (!(field instanceof HTMLInputElement)) return;
+  e.preventDefault();
+  if (field !== e.currentTarget.querySelector("input:invalid")) return;
+  field.focus();
+  const { valueMissing, rangeOverflow, rangeUnderflow } = field.validity;
+  notSaved(field, valueMissing ? "빈칸" : rangeOverflow || rangeUnderflow ? `${field.min}에서 ${field.max} 사이` : field.validationMessage);
 }
 
 // The browser reports every invalid field. Announce and focus just the first.

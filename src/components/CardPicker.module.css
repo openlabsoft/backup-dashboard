@@ -28,11 +28,26 @@
 }
 .field:hover { border-color: var(--accent); }
 .field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.caption { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pc { margin-inline-start: 7px; color: var(--accent-strong); font-size: .9em; font-weight: 600; }
+.caption, .menu [role="option"] { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.caption bdi, .menu [role="option"] bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caption small, .menu [role="option"] small { flex: none; color: var(--soft); font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.icon { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--own, var(--accent)); color: var(--solid); }
+.icon svg { width: 15px; height: 15px; }
+/* More than a name: what it is stands first. */
+.field > .caption > svg, .menu [role="option"] > svg { flex: none; }
+.menu .options [data-more] { padding-block: 5px; line-height: 1.5; }
+/* A store: its name, with its account or folder under it. */
+.menu .options [data-more]:has(> .under), .file > .caption:has(> .under) { display: grid; grid-template: "sign when" auto "sign called" auto / 18px minmax(0, 1fr); gap: 0 8px; align-items: center; line-height: 1.4; }
+.menu .options [data-more]:has(> .under) { min-height: 3rem; line-height: 1.5; }
+:is(.menu [data-more], .file > .caption):has(> .under) > svg { grid-area: sign; }
+:is(.menu [data-more], .file > .caption):has(> .under) > bdi { grid-area: when; }
+.under { grid-area: called; display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--soft); font-size: .78rem; font-weight: 500; line-height: 1.35; }
+.under > * { flex: 0 99999 auto; min-width: 0; overflow: hidden; color: inherit; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.none { padding: 18px 9px; color: var(--soft); font-size: .86rem; text-align: center; }
+.pc { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-strong); font-size: .9em; font-weight: 600; }
 .pcField { position: relative; display: grid; min-width: 0; }
 .pcField:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.field select, .field .trigger, .pcField .trigger {
+.field .trigger, .pcField .trigger {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -42,26 +57,6 @@
   cursor: pointer;
   background: var(--solid);
   color: var(--ink);
-}
-.field optgroup { font-weight: 700; color: var(--accent-strong); background: var(--solid); }
-.field option { font-weight: 500; color: var(--ink); background: var(--solid); }
-.field option:disabled { color: var(--soft); }
-@supports (appearance: base-select) {
-  .field select:has(optgroup[label]), .field select:has(optgroup[label])::picker(select) { appearance: base-select; }
-  .field select::picker(select) {
-    margin-block: 4px;
-    max-width: calc(100vw - 32px);
-    padding: 4px;
-    box-shadow: var(--lift);
-    background: var(--solid);
-    border: 1px solid var(--line);
-    border-radius: 9px;
-  }
-  .field optgroup { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .86rem; padding-block: 4px; }
-  .field optgroup legend { display: block; width: 100%; padding-inline: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .field optgroup + optgroup { border-top: 1px solid var(--line); }
-  .field select:has(optgroup) option { padding: 5px 9px; border-radius: 5px; font-size: .94rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .field option:hover, .field option:focus { background: var(--well); }
 }
 .menu {
   position: fixed;
@@ -81,8 +76,10 @@
 .menu:empty { visibility: hidden; }
 .menu:popover-open { display: flex; flex-direction: column; }
 .options { display: flex; flex-direction: column; min-height: 0; }
-.rows { height: calc(15 * 2.1rem + 2 * 1.8rem); overflow-y: auto; overscroll-behavior: contain; }
-.rows strong, .menu [role="option"] {
+.rows[data-paged] { height: calc(15 * 2.1rem + 2 * 1.8rem); }
+.rows[data-paged]:has([data-more]) { height: calc(15 * 2.55rem); }
+.rows { overflow-y: auto; overscroll-behavior: contain; }
+.rows strong {
   display: block;
   padding-inline: 9px;
   white-space: nowrap;
@@ -91,6 +88,6 @@
 }
 .rows strong { color: var(--accent-strong); font-size: .86rem; line-height: 1.8rem; }
 .rows strong:not(:first-child) { border-top: 1px solid var(--line); }
-.menu [role="option"] { flex: none; line-height: 2.1rem; border-radius: 5px; cursor: pointer; }
+.menu [role="option"] { flex: none; padding-inline: 9px; line-height: 2.1rem; border-radius: 5px; cursor: pointer; }
 .menu [role="option"]:hover, .menu [data-active] { background: var(--well); }
 .menu [aria-selected="true"] { color: var(--accent-strong); background: var(--tint); font-weight: 700; }

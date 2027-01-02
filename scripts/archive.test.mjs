@@ -73,7 +73,7 @@ const all = [
   card("plain", { stores: [store("plain-store")] }), card("zip", { method: "zip", stores: [store("zip-store-1"), store("zip-store-2")] }),
   card("from-cloud", { method: "zip", dest: "", drive: google("top-zip"), stores: [store("from-store")] }),
   card("to-cloud", { method: "zip" }), card("clash", { method: "zip", stores: [store("clash-store")] }), card("byhand", { method: "zip", stores: [store("hand-store")] }),
-  card("folder", { stores: [store("folder-store")] }), card("odd", { method: "zip", stores: [store("odd-store-1")] }), card("off", { method: "zip", stores: [store("off-store-1")] }),
+  card("folder", { stores: [store("folder-store")] }), card("odd", { method: "zip", stores: [store("odd-store-1")] }), card("locks", { method: "zip", stores: [store("lock-store")] }), card("off", { method: "zip", stores: [store("off-store-1")] }),
 ];
 for (const id of ["top-zip", "top-keep"]) drive.set(id, { id, name: id, parents: ["account"], mimeType: FOLDER, capabilities: { canAddChildren: true } });
 for (const { id, stores = [] } of all) { await mkdir(at("source", id), { recursive: true }); for (const s of stores) await mkdir(s.dest, { recursive: true }); }
@@ -183,6 +183,29 @@ test("another file with that name is never written over, and it is tried again",
   ahead += 61 * 60_000;
   await archiveDue(); await idle(id);
   assert.deepEqual([(await state(id, key)).last.name, (await state(id, key)).fail, await inStore(key)], [first, undefined, [first]]);
+});
+
+test("what is locked stays and is not counted", async () => {
+  const { setMark, lookAt } = lib("file-marks"), { storeSubs } = lib("places");
+  const id = "locks", key = "lock-store", job = (await read()).jobs.find((j) => j.id === id), place = `store ${key} ${storeSubs(job, job.stores[0])[0]}`;
+  await set(id, key, "week", 1);
+  await back(id);
+  const first = await last(id), mark = { job: id, place, name: first };
+  await setMark(mark, job, { note: "before the release", lock: true });
+  const names = [];
+  for (let i = 0; i < 2; i++) { later(7); await back(id); names.push(await last(id)); }
+  assert.deepEqual(await inStore(key), [first, names[1]], "the locked one, and one more");
+  await setMark(mark, job, { lock: false });
+  later(7); await back(id);
+  assert.deepEqual(await inStore(key), [await last(id)], "unlocked it counts again");
+  assert.deepEqual(lookAt(await read(), mark), {}, "its note goes with it");
+  // The same in a cloud.
+  const cloud = "to-cloud", line = "cloud-line", kept = (await state(cloud, line)).files[0], guest = { job: cloud, place: `guest ${kept.guest}`, name: kept.name };
+  await setMark(guest, (await read()).jobs.find((j) => j.id === cloud), { lock: true });
+  await set(cloud, line, "month", 1);
+  for (let i = 0; i < 2; i++) { later(32); await back(cloud); }
+  const left = (await state(cloud, line)).files;
+  assert.ok(left.length === 2 && left[0].guest === kept.guest && (await read()).guests.some((g) => g.id === kept.guest));
 });
 
 test("what somebody copied there is never deleted", async () => {

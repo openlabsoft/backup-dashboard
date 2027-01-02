@@ -1,8 +1,10 @@
 # Whether other devices get through the firewall of Windows to the dashboard (look), or lets them through (open).
 # Tells in the file $Say, which src/lib/firewall.ts reads. Only that one port is opened. On a network that is public only devices of the same network get in.
-param([ValidateSet("look", "open")][string]$Do, [int]$Port, [string]$Node, [string]$Say)
+param([ValidateSet("look", "open")][string]$Do, [int]$Port, [string]$Node, [string]$Say, [switch]$Far)
 $ErrorActionPreference = "Stop"
-$name = "Backup Dashboard"
+# Far: the port for phones alone, which the router lets in from the internet.
+$name = if ($Far) { "Backup Dashboard phones" } else { "Backup Dashboard" }
+$from = if ($Far) { @("*") } else { @("*", "LocalSubnet") }
 function Tell($what) { [IO.File]::WriteAllText($Say, (@{ is = $what } | ConvertTo-Json)) }
 $firewall = New-Object -ComObject HNetCfg.FwPolicy2
 
@@ -30,7 +32,7 @@ function Get-State {
     if ($firewall.BlockAllInboundTraffic($kind)) { return "closed" }
     $here = @($ours | Where-Object { $_.Profiles -band $kind })
     if ($here | Where-Object { $_.Action -eq 0 -and $_.RemoteAddresses -eq "*" }) { return "closed" } # comes before what is allowed
-    $allowed = $here | Where-Object { $_.Action -eq 1 -and $_.RemoteAddresses -in "*", "LocalSubnet" }
+    $allowed = $here | Where-Object { $_.Action -eq 1 -and $_.RemoteAddresses -in $from }
     if (-not $allowed -and $firewall.DefaultInboundAction($kind) -ne 1) { return "closed" }
   }
   "open"
@@ -41,7 +43,7 @@ if ($Do -eq "look") { Tell (Get-State); exit }
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   # Windows asks for permission, then the same script goes on.
-  try { Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Do open -Port $Port -Node `"$Node`" -Say `"$Say`"" }
+  try { Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Do open -Port $Port -Node `"$Node`" -Say `"$Say`"$(if ($Far) { ' -Far' })" }
   catch { Tell "refused" }
   exit
 }
@@ -50,7 +52,7 @@ try {
   foreach ($rule in @(Get-Ours)) { if ($rule.Action -eq 0) { $rule.Enabled = $false } }
   Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain, Private | Out-Null
-  New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Public -RemoteAddress LocalSubnet | Out-Null
+  New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Public -RemoteAddress $(if ($Far) { "Any" } else { "LocalSubnet" }) | Out-Null
   $firewall = New-Object -ComObject HNetCfg.FwPolicy2
   Tell (Get-State)
 } catch { Tell "failed: $($_.Exception.Message)" }

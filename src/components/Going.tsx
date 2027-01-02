@@ -45,7 +45,7 @@ export function backupFacts(job: JobView, includeLast = true, lastLabel = "마�
 }
 
 // What is told of one of them, and what can be done with it from here.
-export function About({ job, pc }: { job: JobView; pc?: string }) {
+export function About({ job, pc, word }: { job: JobView; pc?: string; word?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const at = useClock(box, job.status === "running" && !!job.progress, (t) => progressText(job, t), (job.progress?.began ?? 0) + 500);
   const [said, setSaid] = useState("");
@@ -55,7 +55,7 @@ export function About({ job, pc }: { job: JobView; pc?: string }) {
   const percent = percentOf(job, at);
   return (
     <div ref={box} className={styles.about} data-kind={job.type} data-keep>
-      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<strong>{seen ? `${percent}%` : ""}</strong></header>
+      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}{word && <em className={styles.state} data-state={job.status}>{word}</em>}<strong>{seen ? `${percent}%` : ""}</strong></header>
       <div className={styles.whole}><i style={{ width: `${percent}%` }} /></div>
       <dl>
         <dt>지금 단계</dt><dd>{!seen ? "차례 기다림" : <>{seen.here >= 0 && `${seen.here + 1}/${list.length} `}{job.detail}</>}</dd>

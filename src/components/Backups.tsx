@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FileSource, JobStatus, JobType, JobView, Note } from "@/lib/types";
 import { ExplorerButton } from "./Explore";
 import Activity from "./Activity";
@@ -15,15 +15,18 @@ import { type Checked, Checks, combine, StoreChecks } from "./Checkup";
 import { Depots, StorePcs } from "./depots";
 import Disks from "./Disks";
 import DrillLog from "./DrillLog";
+import RestoreTab from "./RestoreTab";
 import DrillWindow from "./DrillWindow";
 import Guide from "./Guide";
 import { Sign } from "./Icon";
 import JobCard, { type Telling } from "./JobCard";
 import JobForm from "./JobForm";
 import { useFolds } from "./folds";
+import { Tori, useGardener } from "./gardener";
 import { Drill, Live } from "./keep";
 import { finds, isA, ONLY, type Only } from "./list-only";
 import ListBar from "./ListBar";
+import { Out } from "./OpensIn";
 import { useFull, useNews } from "./news";
 import { useTabCounts } from "./tab-counts";
 import TransferToast from "./TransferToast";
@@ -48,6 +51,7 @@ import Sift from "./Sift";
 import Title from "./Title";
 import Together from "./Together";
 import Tour, { seen, type TourName } from "./Tour";
+import Tools from "./Tools";
 import Trash from "./Trash";
 import { TIME } from "./slide";
 import Files from "./Files";
@@ -244,7 +248,7 @@ export default function Backups() {
   const [hint, setHint] = useState<{ id: string; text: string } | null>(null);
   // Shows a folder of a backup in a window on this PC.
   async function openPlace(job: JobView, which: Place, at: string) {
-    const folder = { save: at, source: at, store: at, temp: job.tempDir ?? "" }[which];
+    const folder = { save: at, source: at, store: at, temp: at || (job.tempDir ?? "") }[which];
     const { good, text } = await check({ value: folder, use: which === "source" ? "folder" : "save", open: true, job: job.id });
     if (!good) setHint({ id: job.id, text: which === "save" && text === "폴더 없음" ? "저장 위치는 첫 백업 때 자동 생성" : which === "store" && text === "폴더 없음" ? "영구 저장소 폴더는 처음 복사할 때 자동 생성" : `폴더를 열지 못함. ${text}` });
   }
@@ -332,6 +336,7 @@ export default function Backups() {
     selectCards(needsAll ? null : visibleJobs.flatMap(({ id }) => (id.startsWith(OURS) ? [] : id)));
   }, [needsAll, visibleJobs, selectCards]);
   const loadedCards = useMemo(() => visibleJobs.filter((job) => !("indexOnly" in job) && !job.id.startsWith(OURS)), [visibleJobs]);
+  const gardener = useGardener(), tended = useMemo(() => [...known ?? [], ...virtual.held.values()], [known, virtual.held]);
   const isShort = useCallback((job: JobView) => (editing?.id === job.id ? tucked : !isOpen(job.id) && hint?.id !== job.id), [editing, tucked, isOpen, hint]);
   const brief = useMemo(() => {
     if (view !== "all") return !defaultOpen;
@@ -410,20 +415,22 @@ export default function Backups() {
           {jobs && <Activity jobs={[...known ?? [], ...virtual.cards.first]} acts={acts} pcName={pcName} />}
         </div>
         <Together notify={notify}>
+          <Install />
           <Version jobs={known?.filter((j) => !j.pc) ?? []} pc={real.list[0]?.name ?? ""} update={update} updating={updating} onUpdating={setUpdating} />
         </Together>
         <div className={styles.tools}>
-          <div className={styles.bar}>
-            {jobs && may("delete") && <Trash trash={trash} pcOf={pcName} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={async () => (await Promise.all([...new Set(trash.map((t) => t.pc))].map((one) => quietly("DELETE", at(one, "/api/jobs/trash/all"))))).find(Boolean) ?? ""} />}
-            <Preferences notify={notify} waiting={waiting + others.waits} />
-            <Guide onTour={setTour} />
-            <a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />문제 알리기</a>
-            <AppLink notify={notify} />
-            <Install />
+          <div className={styles.tied} data-tied>
+          <Tools
+            trash={jobs && may("delete") && <Trash trash={trash} pcOf={pcName} onRestore={(id) => { setLeaving((ids) => ids.filter((one) => one !== id)); return quietly("POST", `/api/jobs/${id}/restore`); }} onErase={(id) => quietly("DELETE", `/api/jobs/${id}/trash`)} onEmpty={async () => (await Promise.all([...new Set(trash.map((t) => t.pc))].map((one) => quietly("DELETE", at(one, "/api/jobs/trash/all"))))).find(Boolean) ?? ""} />}
+            settings={<Preferences notify={notify} waiting={waiting + others.waits} />}
+            help={<Guide onTour={setTour} />}
+            tell={<a className={`${styles.quiet} ${styles.bin}`} href={ISSUES} target="_blank" rel="noopener noreferrer" title="깃허브에 공개로 등록. 비밀번호나 주소가 들어가면 안 됨"><Sign of="tell" />깃허브에 문제 알리기<Out /></a>}
+            phone={<AppLink notify={notify} />}
+            lately={jobs && <History jobs={known ?? []} crowd={whole} pcOf={several ? pcName : undefined} />}
+          />
           </div>
           <div className={styles.pushed}>
           <ExplorerButton className={styles.past} />
-          {jobs && <History jobs={known ?? []} crowd={whole} pcOf={several ? pcName : undefined} />}
           {may("edit") && <Add pcs={pcs.list} first={one} onPick={add} />}
           </div>
         </div>
@@ -432,15 +439,16 @@ export default function Backups() {
       {may("admin") && <Stay />}
       {dev && <Virtual />}
       <Tabs view={view} dev={dev} news={news} full={full} counts={tabCounts} onView={(next) => morph(() => setView(next))} />
-      <Pick list={pcs.list} fixed={view === "logs" || view === "connections"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => setWhich({ off })} sift={siftBox} />
+      <Pick middle={view === "all"} list={pcs.list} fixed={view === "logs" || view === "connections"} one={one} off={which.off} onOne={(next) => morph(() => setWhich({ one: next }))} onOff={(off) => setWhich({ off })} sift={siftBox} />
       {view !== "logs" && view !== "files" && view !== "connections" && filterPane(siftBar)}
       {view === "connections" && <Pcs pcs={pcs} />}
 
       {complete && view === "stores" && <Stores panel={storePanel} folds={storeFolds} list={shownPcs} jobs={complete} several={several} />}
       {complete && view === "month" && <Month jobs={seenJobs} crowd={crowd} pcOf={several ? pcName : undefined} />}
       {complete && view === "drills" && <DrillLog list={shownReal} crowd={crowd} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원 테스트" />}
+      {complete && view === "restores" && <RestoreTab onOpen={(job, which, at) => void openPlace(job, which, at)} list={shownReal} jobs={seenJobs} pcOf={several ? pcName : undefined} label="복원" />}
       {complete && view === "files" && <Files management={fileManage} bar={fileBar} summary={fileSummary} filtering={fileFilter} filterPane={filterPane} list={shownPcs} crowd={crowd} jobs={seenJobs} pcOf={several ? pcName : undefined} label="백업 파일" />}
-      {complete && view === "disks" && <Disks folds={diskFolds} done={crowd?.done} management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
+      {complete && view === "disks" && <Disks news={acts.find(({ text }) => /파일/.test(text))?.id} folds={diskFolds} done={crowd?.done} management={diskManage} list={shownPcs} jobs={seenJobs} pcOf={several ? pcName : undefined} label="디스크 관리" />}
       {complete && view === "stats" && <Stats list={shownPcs} crowd={crowd} jobs={seenJobs} pcOf={several ? pcName : undefined} label="통계" />}
       {view === "logs" && <Logs list={pcs.list} label="기록 화면" />}
       {jobs && view === "all" && <Fold open={scheduled} lazy><Queue jobs={stayed} lines={lines} crowd={whole} pcOf={several ? pcName : undefined} onAll={may("edit") ? () => { for (const job of ready) void act("POST", `/api/jobs/${job.id}/run`); if (whole) void act("POST", "/api/settings/virtual/do", { what: "run" }); } : undefined} ready={ready.length} /></Fold>}
@@ -479,6 +487,7 @@ export default function Backups() {
       {told && telling.what === "restore" && <Restore job={told} onClose={close} />}
       {told && telling.what === "process" && <Process job={told} onClose={close} />}
     </main>
+    {gardener && jobs && <Suspense><Tori jobs={tended} problem={updating ? "" : problem} checks={checks} /></Suspense>}
     {tour.length > 0 && <Tour key={tour.join()} names={tour} scheduled={scheduled} onClose={() => setTour([])} />}
     </Drill.Provider></Depots.Provider></StorePcs.Provider>
   );

@@ -7,31 +7,33 @@ import { OURS } from "../virtual-id";
 import { ENDS, endOf } from "./cards";
 import { inTurn } from "./crowd";
 import { copiesOf, removeKept } from "./stores";
-import { cardsOn, change, copiedOf, faultOf, isBusy, isLost, logOf, stir, w } from "./world";
+import { cardsOn, change, copiedOf, diskOf, faultOf, isBusy, isLost, logOf, stir, w } from "./world";
 import { fileOf } from "../steps";
 
 // Old backup files of all cards of a PC deleted at once, without a list of them: there can be a hundred thousand on each. Of every card only is reckoned how many of its newest ones stay.
 export type Where = "main" | "copies";
-type Clean = { kept: number; files: number; size: number; lost: number };
+type Clean = { kept: number; files: number; size: number; lost: number; spared: number; stores: number };
 type Plan = Clean & { mark: string; cards: { id: string; stay: number; of: number }[] }; // of: how many there are
 type Ticket = { pc: string; where: Where; rule: Rule; mark: string };
 type Mine = { sums: TaskSums; at?: string }; // at: when it was over
 const TICKETS = 5000, WHOLE = 4000, TURN = 80, TELL = 1000; // ms for all of them, between two times that some go, and until the pages are told again
 
-const staysOf = (rule: Rule, many: number, since: (at: number) => number) => ("all" in rule ? 0 : "n" in rule ? Math.min(rule.n, many) : Math.min(many, since(Date.parse(rule.before))));
+const staysOf = (rule: Rule, many: number, since: (at: number) => number) => ("all" in rule ? 0 : "n" in rule ? Math.min(rule.n, many) : Math.max(Math.min(1, many), Math.min(many, since(Date.parse(rule.before)))));
+const sparedOf = (rule: Rule, files: number, newest: () => string | undefined) => Number("days" in rule && files > 0 && Date.parse(newest()!) < Date.parse(rule.before)); // the newest one stays, see goes
 function* planOf(pc: string, where: Where, rule: Rule): Generator<void, Plan> {
   let n = 0;
-  const plan: Plan = { kept: 0, files: 0, size: 0, lost: 0, mark: "", cards: [] }, hash = createHash("sha256");
+  const plan: Plan = { kept: 0, files: 0, size: 0, lost: 0, spared: 0, stores: 0, mark: "", cards: [] }, hash = createHash("sha256"), stores = new Set<string>();
   const add = (id: string, of: number, stay: number, size: number) => { plan.kept += stay; if (stay === of) return; plan.files += of - stay; plan.size += size; plan.cards.push({ id, stay, of }); hash.update(`${id} ${of} ${stay};`); };
   for (const job of cardsOn(pc)) {
     if (!(++n % 50)) yield;
     if (where === "copies") {
       let of = 0, stay = 0, size = 0;
-      for (const { files } of copiesOf(job)) { const left = staysOf(rule, files.length, (at) => files.filter((e) => Date.parse(e.at) >= at).length); of += files.length; stay += left; for (const e of files.slice(left)) size += e.size ?? 0; }
+      for (const { store, files } of copiesOf(job)) { const left = staysOf(rule, files.length, (at) => files.filter((e) => Date.parse(e.at) >= at).length); of += files.length; stay += left; if (left < files.length) stores.add(store.id); plan.spared += sparedOf(rule, files.length, () => files[0].at); for (const e of files.slice(left)) size += e.size ?? 0; }
       add(job.id, of, stay, size);
     } else if (isLost(job)) plan.lost++;
-    else { const log = logOf(job.id)!, of = job.count ?? 0, stay = staysOf(rule, of, (at) => log.keptFrom(of, at)); add(job.id, of, stay, log.keptSize(of) - log.keptSize(stay)); }
+    else { const log = logOf(job.id)!, of = job.count ?? 0, stay = staysOf(rule, of, (at) => log.keptFrom(of, at)); if (stay === 1) plan.spared += sparedOf(rule, of, () => log.keptPart(of, 0, 1)[0]?.at); if (stay < of) stores.add(diskOf(job)); add(job.id, of, stay, log.keptSize(of) - log.keptSize(stay)); }
   }
+  plan.stores = stores.size;
   plan.mark = hash.digest("base64url");
   return plan;
 }
@@ -44,8 +46,8 @@ export class Cleans {
 
 // counts: only the numbers, nothing is going to be deleted yet.
 export function* cleanPreview(pc: string, where: Where, rule: Rule, free: boolean, counts: boolean): Generator<void, PreviewSums> {
-  const { kept, files, size, lost, mark } = yield* planOf(pc, where, rule), sums = { kept, files, size, lost, mark }, its = { where, ...(free && { free }) };
-  if (counts) return { token: "", ...its, sums: { ...sums, size: null, mark: "", synced: 0 } };
+  const { kept, files, size, lost, spared, stores, mark } = yield* planOf(pc, where, rule), sums = { kept, files, size, lost, spared, stores, mark }, its = { where, ...(free && { free }) };
+  if (counts) return { token: "", ...its, sums: { ...sums, mark: "", synced: 0 } };
   const { tickets } = w.tasks.cleans, token = ("all" in rule ? allPrefix(where) : "days" in rule ? dayPrefix(where, rule.days) : where + ":") + `${OURS}plan-${++w.made.tasks}`;
   if (tickets.size >= TICKETS) tickets.delete(tickets.keys().next().value!);
   tickets.set(token, { pc, where, rule, mark: sums.mark });

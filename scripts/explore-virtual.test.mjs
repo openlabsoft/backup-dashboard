@@ -49,3 +49,16 @@ test("the explorer has the disks of a virtual PC", async () => {
   const card = world.jobs.list(pc).find((j) => !j.draft && j.count), { sizes } = await world.run(() => answer({ url: `/api/pc/${pc}/api/jobs/${card.id}/takes`, method: "GET" }, () => (text) => text));
   assert.ok(Object.keys(sizes).length && Object.values(sizes).every((one) => one.state === "done" && Number.isFinite(one.bytes)) && Object.values(sizes).some((one) => one.files === card.count));
 });
+
+test("a scene with too many files is refused at once, and only some PCs are kept ready", async () => {
+  const sceneOf = (scene) => { const world = begin(new World(), "tester", () => ({ list: [], depots: {} })); make(world, { drills: false, troubles: [], ...scene }); clearInterval(world.timer); return world; };
+  const rootsOn = (world, pc) => world.run(() => answer({ url: `/api/pc/${pc}/api/explore/roots`, method: "GET", body: {} }, () => (text) => text));
+  const big = sceneOf({ pcs: 1, cards: 1000, runs: 3650, files: 3000 }), at = performance.now();
+  await assert.rejects(rootsOn(big, big.pcs[0].id), /5만 개를 넘어/);
+  assert.ok(performance.now() - at < 5000);
+  const many = sceneOf({ pcs: 30, cards: 20, runs: 365, files: 300 });
+  for (const { id } of many.pcs) assert.ok((await rootsOn(many, id)).stores.length);
+  const held = [...many.tasks.looks.values()].reduce((n, { made }) => n + made.size, 0);
+  assert.ok(held > 0 && held <= 200_000, String(held));
+  assert.ok((await rootsOn(many, many.pcs[0].id)).stores.length); // one that is not ready any more is made anew
+});

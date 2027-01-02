@@ -11,6 +11,8 @@
 .lines .line:last-child { border-bottom: 0; }
 .line b { flex: none; width: 78px; font-size: 0.88rem; font-weight: 600; }
 .line code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 0.9rem; text-align: start; }
+.line code:has(+ small) { flex: 0 1 auto; }
+.line small { flex: none; margin-inline: 8px auto; color: var(--soft); font-size: 0.82rem; font-weight: 600; }
 .guide .line :is(button, a) { display: inline-flex; flex: none; align-items: center; gap: 5px; margin: 0; padding: 6px 10px; border: 0; border-radius: 8px; background: var(--tint); color: var(--accent-strong); font-size: 0.82rem; font-weight: 600; line-height: 1.3; text-decoration: none; }
 .guide .line :is(button, a):hover { background: color-mix(in srgb, var(--accent) 18%, var(--solid)); }
 .line svg { width: 15px; height: 15px; }
@@ -19,6 +21,9 @@
   .guide li { padding-inline-start: 36px; }
   .line:not(:has(b)) { flex-wrap: wrap; }
   .line:not(:has(b)) code { flex-basis: 100%; padding-block: 3px; }
+  .line:has(a) { flex-wrap: wrap; }
+  .line:has(a) small { flex-basis: 100%; box-sizing: border-box; margin: -4px 0 2px; padding-inline-start: 72px; }
+  .line b:has(~ a) + code { flex: 1 1 calc(100% - 140px); }
   .line b { width: 66px; font-size: 0.84rem; }
   .line b + code { font-size: 0.8rem; }
 }

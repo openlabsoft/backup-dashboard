@@ -4,7 +4,7 @@ import test from "node:test";
 import keep from "../dist/lib/keep.js";
 import retention from "../dist/lib/retention.js";
 
-const { listedIn, narrow, onlyListed, ruleOf, scope, preview, confirmPlan, verifyRemaining } = retention;
+const { listedIn, marked, narrow, onlyListed, ruleOf, scope, preview, confirmPlan, verifyRemaining } = retention;
 const files = [2, 1, 4, 3].map((day) => ({ name: String(day), at: "2026-01-0" + day, last: day === 1 || day === 4, stamp: "v1" }));
 const cards = ["a", "b"].map((id) => ({ id, name: "same", config: "one", files }));
 
@@ -47,6 +47,20 @@ test("a rule spares nothing: by the number, and by the age", () => {
   assert.deepEqual(goes({ before: "2026-01-03" }), ["2", "1"]);
   assert.deepEqual(goes({ before: "2027-01-01" }), ["4", "3", "2", "1"]);
   assert.deepEqual(goes({ before: "2025-01-01" }), []);
+});
+
+test("by the age the newest one of each place stays, and it is told", () => {
+  const rule = { days: 1, before: "2027-01-01" }, goes = (list, by = rule) => { const p = preview("p", list, by, "main"); return [p.cards.map((c) => !!c.spared), confirmPlan("p", list, by, p.token, true, "main").map((t) => t.name)]; };
+  assert.deepEqual(goes([marked(cards[0])]), [[true], ["3", "2", "1"]]);
+  assert.deepEqual(goes([marked(cards[0])], { days: 1, before: "2026-01-03" }), [[false], ["2", "1"]]);
+  assert.deepEqual(goes([marked(cards[0])], { all: true }), [[false], ["4", "3", "2", "1"]]);
+  // A locked one stays anyway: no other is spared for it.
+  const locked = { ...cards[0], files: files.map((f) => (f.name === "4" ? { ...f, lock: true } : f)) };
+  assert.deepEqual(goes([marked(locked)]), [[false], ["3", "2", "1"]]);
+  // Of a part that was looked for the newest of all counts, on one disk that of the listed ones.
+  const listed = listedIn([{ job: "a", place: "first", names: ["3", "2"] }]);
+  assert.deepEqual(goes(onlyListed([marked(cards[0])], listed)), [[false], ["3", "2"]]);
+  assert.deepEqual(goes(onlyListed([marked(cards[0], listed)], listed)), [[true], ["2"]]);
 });
 
 test("only a day-aware PC can confirm, using the preview instant", (t) => {

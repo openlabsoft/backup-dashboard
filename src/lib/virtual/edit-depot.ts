@@ -1,7 +1,8 @@
 import { virtualUses } from "../virtual-id";
 import { CLOUDS } from "../steps";
 import { notTop } from "../top";
-import type { DepotView, Drive, S3 } from "../types";
+import type { Depot, DepotView, Drive, S3 } from "../types";
+import { sameFolder } from "../validate";
 import { depotsOf } from "./stores";
 import { cardsOn, change, type Pc, stir, w } from "./world";
 
@@ -54,5 +55,5 @@ export function editDepot(pc: Pc, id: string, method: string, body: Record<strin
   w.stores.edits.set(pc.id, edits);
   w.tasks.looks.delete(pc.id); w.tasks.sights.delete(pc.id); w.tasks.pages.delete(pc.id);
   stir(pc.id);
-  return { ok: true, lacks: next?.lacks };
+  return { ok: true, lacks: next?.lacks, ...(next && !rename && sameFolder([...all.filter((d) => d.id !== id), next] as Depot[], next as Depot).length > 0 && { same: true as const }) };
 }

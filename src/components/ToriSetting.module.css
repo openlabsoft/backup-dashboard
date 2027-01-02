@@ -1,0 +1,10 @@
+.card.card { display: flex; flex-direction: row; align-items: center; gap: 16px; margin: 0; padding: 8px 20px 8px 8px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; transition: box-shadow 0.15s; }
+.card:hover { box-shadow: inset 0 0 0 1.5px var(--field); }
+.card[data-on] { box-shadow: inset 0 0 0 2.5px var(--accent); }
+.card:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card > b { flex: 1; min-width: 0; }
+.card.card > span:last-child { flex: none; width: auto; }
+.card input:focus-visible { outline: none; }
+.meadow { flex: none; position: relative; width: 104px; height: 84px; border-radius: 9px; background: linear-gradient(transparent 74%, color-mix(in srgb, #4d9d63 42%, transparent) 74%), var(--tint); overflow: hidden; }
+.portrait { position: absolute; left: 24px; bottom: 7px; width: 56px; }
+.card:not([data-on]) .portrait { filter: saturate(0.35); opacity: 0.75; }

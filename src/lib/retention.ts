@@ -1,10 +1,13 @@
 import type { Preview, Shown } from "./retention-sums";
 import { createHash, randomUUID } from "node:crypto";
+import { isPre } from "./pre";
 import { allOf, allPrefix, byDays, dayPrefix, daysOf, goes, type Rule, type Where } from "./keep";
 
 // place, store: only of what is counted by itself: the folder in a copy store or one of several places of a backup, and what it is called.
+// lock: it stays, and is not counted for the number to keep.
+// newest: the last one of all at its place, which the rule by the age spares, see marked.
 // bytes: null while it is being measured. It is only shown, and does not make another plan.
-export type Inventory = { name: string; at: string; last: boolean; stamp: string; place?: string; bytes?: number | null };
+export type Inventory = { name: string; at: string; last: boolean; stamp: string; place?: string; bytes?: number | null; lock?: true; newest?: true };
 export type Card = { id: string; name: string; store?: string; config: string; files: Inventory[]; reason?: string };
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sure = (value: unknown) => digest(JSON.stringify(value, (key, one) => (key === "bytes" ? undefined : one)));
@@ -29,6 +32,11 @@ export function listedIn(sent: unknown): Map<string, Set<string>> | undefined {
     all.set(keyOf(one.job, one.place), new Set(one.names));
   }
   return all;
+}
+// listed: only of these and of the locked ones, which are not listed: the page leaves out what is not as the backup left it.
+export function marked(card: Card, listed?: Map<string, Set<string>>): Card {
+  const newest = card.files.filter((f) => !isPre(f.name) && (!listed || f.lock || listed.get(keyOf(card.id, f.place))?.has(f.name))).reduce<Inventory | undefined>((a, b) => (a && Date.parse(a.at) >= Date.parse(b.at) ? a : b), undefined);
+  return newest ? { ...card, files: card.files.map((f) => (f === newest ? { ...f, newest: true } : f)) } : card;
 }
 export const narrow = (card: Card, listed?: Map<string, Set<string>>): Card => (listed ? { ...card, files: card.files.filter((f) => listed.get(keyOf(card.id, f.place))?.has(f.name)) } : card);
 // All that is listed has to be there, or the page shows something that is not so any more. Cards of which nothing is listed are left out.
@@ -56,10 +64,12 @@ export function plan(card: Card, rule: number | Rule) {
   const files = card.files.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (new Set(files.map((f) => f.name)).size !== files.length || files.some((f, i) => !Number.isFinite(Date.parse(f.at)) || (i && Date.parse(f.at) === Date.parse(files[i - 1].at)))) throw new Error(changed);
   const visible = ({ name, at, place, bytes }: Inventory): Shown => ({ name, at, ...(place && { place }), ...(bytes !== undefined && { bytes }) });
-  const stays = (f: Inventory, i: number) => !!card.reason || (typeof rule === "number" ? i < rule || f.last : !goes(f.at, i, rule));
-  return { id: card.id, name: card.name, ...(card.store && { store: card.store }), reason: card.reason,
+  const nth = new Map(files.filter((f) => !f.lock).map((f, i) => [f, i]));
+  const spared = (f: Inventory) => !card.reason && !f.lock && !!f.newest && typeof rule !== "number" && "days" in rule && goes(f.at, nth.get(f)!, rule);
+  const stays = (f: Inventory) => !!card.reason || !!f.lock || spared(f) || (typeof rule === "number" ? nth.get(f)! < rule || f.last : !goes(f.at, nth.get(f)!, rule));
+  return { id: card.id, name: card.name, ...(card.store && { store: card.store }), reason: card.reason, ...(files.some(spared) && { spared: true as const }),
     keep: files.filter(stays).map(visible),
-    remove: files.filter((f, i) => !stays(f, i)).map(visible) };
+    remove: files.filter((f) => !stays(f)).map(visible) };
 }
 
 // Only the PC that read the inventory can redeem this one-use preview. No paths or credentials go to the browser.

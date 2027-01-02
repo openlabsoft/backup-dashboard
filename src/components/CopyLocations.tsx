@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useState } from "react";
 import { sameCopy, type StoredCopy } from "@/lib/copy-identity";
 import type { Page } from "@/lib/pages";
-import { fileOf } from "@/lib/steps";
+import { fileOf, plainName } from "@/lib/steps";
 import type { JobView, LogEntry } from "@/lib/types";
 import { ask } from "./ask";
 import { Depots, isCopy, StorePcs } from "./depots";
@@ -71,9 +71,9 @@ export function CopyLocations({ job, revision, children }: { job: JobView; revis
   for (const pc of pcs) {
     const id = `${job.id} ${pc.id}`;
     for (const item of (pc.online ? known : last).get(id) ?? []) {
-      const own = marks.get(item.name) ?? [];
+      const own = marks.get(plainName(item.name)) ?? [];
       own.push({ ...item, title: [pc.name, item.title].filter(Boolean).join(" "), offline: !pc.online });
-      marks.set(item.name, own);
+      marks.set(plainName(item.name), own);
     }
   }
   return <Locations.Provider value={marks}>{children}</Locations.Provider>;
@@ -82,7 +82,7 @@ export function CopyLocations({ job, revision, children }: { job: JobView; revis
 export function CopySign({ entry }: { entry?: LogEntry }) {
   const marks = useContext(Locations);
   const found = entry ? [...new Set([fileOf(entry.message), ...Object.values(entry.names ?? {})])].flatMap((name) =>
-    name ? (marks.get(name) ?? []).filter((m) => sameCopy(m, { made: entry.at, bytes: entry.names ? undefined : entry.size })) : []) : [];
+    name ? (marks.get(plainName(name)) ?? []).filter((m) => sameCopy(m, { made: entry.at, bytes: entry.names || m.name !== name ? undefined : entry.size })) : []) : [];
   const titles = [...new Set(found.map((m) => m.title))];
   return <span className={styles.copySlot}>
     {!!titles.length && <Tip pin tone="copies" head={titles.join("\n")} sub={found.some((m) => m.offline) ? "지금 연결 되지 않음" : undefined}><Sign of="copy" /></Tip>}

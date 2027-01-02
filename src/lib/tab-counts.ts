@@ -1,8 +1,7 @@
 import { drillHome } from "./drill";
 import { diskId, localDisks } from "./disk-view";
-import { allStores, ownStore } from "./depot-place";
 import { FIXED } from "./fixed";
-import { GUEST, rootOf } from "./guests";
+import { GUEST, shelfOf } from "./guests";
 import { farView, through } from "./pcs";
 import { placesOf } from "./places";
 import { filesHere } from "./relay-counts";
@@ -18,7 +17,7 @@ import type { World } from "./virtual/world";
 export type TabCount = { files?: number; disks?: number; soon?: true };
 
 export async function countsHere(): Promise<TabCount> {
-  const d = await read(), { files, from, soon } = await filesHere(d), disks = new Set((await localDisks()).map(({ name }) => name)), depots = allStores(d);
+  const d = await read(), { files, from, soon } = await filesHere(d), disks = new Set((await localDisks()).map(({ name }) => name));
   const jobs = [...d.jobs, ...(d.trash ?? []).map(({ job }) => job)].filter((job) => !job.draft);
   // A disk that is away and every cloud stand there too, as soon as something is to be saved to them.
   const where = jobs.flatMap((job) => placesOf(job).map(({ dest, drive }) => diskId(dest, drive)));
@@ -29,7 +28,7 @@ export async function countsHere(): Promise<TabCount> {
     for (const store of job.stores ?? []) if ([...from].some((one) => one.startsWith(`${job.id} ${STORE}${store.id} `))) where.push(diskId(store.dest));
   }
   for (const guest of d.guests ?? []) {
-    const depot = from.has(`${guest.job.id} ${GUEST}${guest.id}`) && depots.find((one) => one.copy && ownStore(one, guest.job.id) && rootOf(one) === guest.root);
+    const depot = from.has(`${guest.job.id} ${GUEST}${guest.id}`) && shelfOf(d, guest);
     if (depot) where.push(diskId(depot.dest, depot.drive));
   }
   for (const id of await Promise.all(where)) disks.add(id);

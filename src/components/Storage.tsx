@@ -2,7 +2,7 @@ import { OURS } from "@/lib/virtual-id";
 import { block, explain } from "./explain";
 import { useContext, useRef, useState } from "react";
 import Steady from "./Steady";
-import { FIRST_PLACE, placesOf } from "@/lib/places";
+import { ASIDE, FIRST_PLACE, placesOf } from "@/lib/places";
 import { flushSync } from "react-dom";
 import { MOST, START } from "@/lib/limits";
 import { CLOUDS, onlyFiles } from "@/lib/steps";
@@ -30,7 +30,6 @@ import { EMPTY, filledIn, filledOf, inDepot, useWay, wayIn } from "./folder-name
 import { arrive, New } from "./New";
 import part from "./Part.module.css";
 import Part, { Numbered, Row, Rows } from "./Part";
-import { partOf } from "./parts";
 import { resize } from "./resize";
 import { Choice, Either, Give, Joined, swap, useEndFolder } from "./Shared";
 import SignAt from "./SignAt";
@@ -160,9 +159,10 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
   const [pending, setPending] = useState<Record<string, string>>({});
   const unsaved = (id: string) => id !== FIRST_PLACE && isNew(id) && !placesOf(live).some((p) => p.id === id);
   const nameOf = (id: string) => (unsaved(id) ? pending[id] : live.called?.[id]) ?? "";
-  const names = all.map(({ id }, i) => nameOf(id) || `저장 위치 ${i + 1}`);
+  const aside = new Set(live.more?.flatMap((p) => (p.aside && off.has(p.id) ? [p.id] : []))), ordinary = all.filter(({ id }) => !aside.has(id)); // that for the backup before a restore is neither counted nor numbered
+  const names = all.map(({ id }) => nameOf(id) || (aside.has(id) ? ASIDE : `저장 위치 ${ordinary.findIndex((p) => p.id === id) + 1}`));
   const [initialShares, setInitialShares] = useState<Record<string, boolean>>({});
-  const count = more.length + 1, limit = most().places;
+  const count = ordinary.length, limit = most().places;
   const full = count >= limit && `최대 ${limit}개`;
   function add(e: React.MouseEvent<HTMLElement>, shared: boolean) {
     const all = e.currentTarget.closest<HTMLElement>("[data-storage]")!;
@@ -175,8 +175,8 @@ export default function Storage({ more, connections, onMore, onAdd, onRemove, lo
     arrive(all.querySelector<HTMLElement>(`[data-place="${id}"]`));
   }
   return (
-    <Numbered data-storage id={partOf(first.job, "storage")} first={begun} must={begun} title={<>백업 저장소 설정<small>({count}/{limit})</small></>}
-      brief={() => [...names.slice(0, 2), ...(names.length > 2 ? [`외 ${names.length - 2}곳`] : [])]}
+    <Numbered data-storage title={<>백업 저장소 설정<small>({count}/{limit})</small></>}
+      brief={() => { const its = names.filter((_, i) => !aside.has(all[i].id)); return [...its.slice(0, 2), ...(its.length > 2 ? [`외 ${its.length - 2}곳`] : [])]; }}
       tools={<>
         <button type="button" className={styles.primary} {...block(full)} onClick={(e) => add(e, false)}><Sign of="add" /><span data-add>개별 저장소 추가</span><span aria-hidden="true" data-short>개별</span></button>
         <button type="button" className={styles.primary} {...block(full)} onClick={(e) => add(e, true)}><Sign of="add" /><span data-add>공용 저장소 추가</span><span aria-hidden="true" data-short>공용</span></button>

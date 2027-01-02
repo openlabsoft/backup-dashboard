@@ -1,0 +1,51 @@
+.ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ways.ways > label { display: grid; grid-template: "sign name pick" auto "note note note" 1fr / auto minmax(0, 1fr) auto; align-items: center; gap: 8px 9px; width: auto; min-width: 0; margin: 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.ways > label:hover { border-color: var(--accent); }
+.ways > label[data-on] { border-color: var(--accent); background: var(--tint); box-shadow: 0 0 0 1.5px var(--accent); }
+.ways > label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ways.ways input { grid-area: pick; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); outline: none; }
+.ways i { grid-area: sign; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--wash) 22%, var(--panel)); color: var(--accent-strong); }
+.ways [data-on] i { background: var(--panel); }
+.ways i svg { width: 20px; height: 20px; }
+.ways b { grid-area: name; font-size: 0.95rem; font-weight: 700; }
+.ways small { grid-area: note; align-self: start; display: grid; color: var(--soft); font-size: 0.8rem; font-weight: 400; line-height: 1.4; word-break: keep-all; }
+.box { overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 45px; padding: 4px 12px; font-size: 0.9rem; }
+.line + .line, .steps { border-top: 1px solid var(--line); }
+.box .address { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: auto; min-width: 0; margin: 0; }
+.address > b { flex: none; min-width: 4.2em; font-weight: 600; }
+.address > span:not(.own) { color: var(--soft); }
+.address small { flex: none; color: var(--ok); font-size: 0.8rem; font-weight: 600; }
+.address.address select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 300px; min-height: 35px; padding-block: 4px; }
+.own { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.address.address input { width: 9.6em; min-height: 0; height: 35px; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.own.own b ~ input, .address.address .port { width: 5.6em; }
+.address.name { flex-wrap: nowrap; }
+.address.name input { flex: 1; width: auto; min-width: 0; }
+.bad.bad { margin: 0; font-size: 0.82rem; font-style: normal; font-weight: 600; word-break: keep-all; }
+.bad { color: var(--failed); }
+p.bad { flex: 1 0 100%; padding-bottom: 5px; }
+.box button { display: inline-flex; align-items: center; gap: 6px; }
+.box button svg { width: 16px; height: 16px; }
+.address > .route.route { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 10px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.route i { font-style: normal; }
+.address .route small { flex: 0 1 auto; color: var(--soft); font-weight: 500; }
+.line.line > .on { display: flex; flex: none; align-items: center; gap: 10px; width: auto; margin: 0; color: var(--soft); font-weight: 600; }
+.line.line > .on[data-on] { color: var(--ok); }
+.steps { display: grid; gap: 4px; margin: 0; padding: 10px 14px 11px; padding-inline-start: 32px; color: var(--soft); font-size: 0.86rem; line-height: 1.5; }
+.steps .address { margin: 5px 0 3px; color: var(--ink); }
+@media (max-width: 860px) {
+  .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .ways.ways > label { padding-block: 8px; }
+  .line { padding-block: 8px; }
+}
+@media (max-width: 560px) {
+  .ways.ways > label { gap: 7px 6px; padding: 10px; }
+  .ways i { width: 28px; height: 28px; border-radius: 8px; }
+  .ways i svg { width: 17px; height: 17px; }
+  .ways b { font-size: 13px; }
+  .box .address { flex: 1 1 100%; }
+  .line > :not(.address):not(.bad) { margin-inline-start: auto; }
+}

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { handed } from "./chain-read";
 import { randomBytes } from "node:crypto";
 import { FIXED } from "./fixed";
 import { copyView, notCopying, storesOf } from "./copies";
@@ -10,15 +11,17 @@ import { copyOnDisk, grantPhone, locate } from "./download";
 import { given } from "./lock";
 import { isLast } from "./disk-view";
 import { deleting, drop, verify, type TaskView } from "./disks";
+import { KEEPS, LOCKED, refuseLocked } from "./file-marks";
 import { checkCopyPath, GUEST } from "./guests";
 import { mask } from "./log";
 import { sendingCard } from "./parcels";
 import { asOne, follow as watch, placeTitle } from "./operations";
-import { only, placesOf } from "./places";
+import { isListed, only, placesOf } from "./places";
 import { kindOf } from "./relay-eggs";
 import { fileTag, inventory, safe, type EggSource, type SourceFile } from "./relay-read";
 import { virtualId, virtualPart, virtualPcs, type VirtualPart } from "./relay-virtual";
 import { knownCapacity, onDisk as diskRoom } from "./room";
+import { plainName } from "./steps";
 import { ship, shippingCard, shipThere, shipView } from "./ship";
 import { bucketOf } from "./steps";
 import { CHANGED as SWAPPED } from "./swap";
@@ -49,7 +52,7 @@ const why = (e: unknown) => {
   const text = e instanceof Error ? e.message : String(e);
   if (/ENOSPC|용량이 모자|공간이 부족/.test(text)) return FULL;
   return [CHANGED, FULL, BUSY, LAST, "이미 그 저장소에 있음", "백업 중. 끝난 뒤 가능", "동기화 백업은 삭제 불가",
-    "백업할 때와 내용이 달라 삭제 불가", "연결 끊김", "취소됨", SWAPPED].includes(text) ? text : "백업 파일 확인 또는 처리 불가";
+    "백업할 때와 내용이 달라 삭제 불가", "연결 끊김", "취소됨", SWAPPED, LOCKED, KEEPS].includes(text) ? text : "백업 파일 확인 또는 처리 불가";
 };
 
 export function orderOf(b: Body): Order {
@@ -123,7 +126,7 @@ export async function phoneStores(d: Data, pc: string, card: unknown, world?: Wo
 
 async function original(job: Job, f: SourceFile, act: Action) {
   const log = await readHistory(job.id), all = placesOf(job), place = all.find(p => p.id === f.from);
-  if (!place || place.placeOff) throw Error(CHANGED);
+  if (!place || !isListed(place)) throw Error(CHANGED);
   const list = await (place.drive ? inCloud : onDisk)(only(job, place), place.id, all.length === 1, log, undefined, true);
   const matching = list.filter(k => !k.sync && k.name === f.name);
   if (matching.length !== 1 || !matching[0].stamp) throw Error(CHANGED);
@@ -142,12 +145,12 @@ export async function phoneFile(d: Data, fid: string) {
   if (file.virtual || virtualId(id) || !name || /[\\/:\0]/.test(name) || name === "." || name === "..") throw Error();
   if (from.startsWith(GUEST) || from.startsWith(STORE)) return grantPhone(await given((await downloadCopy(id, from, name)).found, id));
   const job = d.jobs.find(j => j.id === id && !j.draft);
-  const place = job && placesOf(job).find(p => p.id === from && !p.placeOff);
+  const place = job && placesOf(job).find(p => p.id === from && isListed(p));
   if (!job || !place || !file.at) throw Error();
   await original(job, file, "copy");
   const found = !place.drive && file.dir ? await copyOnDisk(file.dir, path.join(file.dir, name), name) : await locate(only(job, place), name);
   if (!found) throw Error();
-  return grantPhone(await given(found, id));
+  return grantPhone(await handed(only(job, place), found));
 }
 
 const ships = (target: Choice, from: string) => target.kind !== "folder" || from.startsWith(GUEST);
@@ -170,6 +173,7 @@ async function inspect(d: Data, file: SourceFile, order: Order, part?: VirtualPa
   } else {
     if (part?.pc || shared.active.has(id) || shippingCard(id) || sendingCard(id) || d.state[id]?.status === "running" || deleting()) throw Error(BUSY);
     notCopying(id);
+    if (order.act === "delete") await refuseLocked({ job: id, place: from, name });
     const job = d.jobs.find(j => j.id === id && !j.draft);
     if (from.startsWith(GUEST)) {
       if (target && !target.shared) throw Error(CHANGED);
@@ -194,7 +198,7 @@ async function inspect(d: Data, file: SourceFile, order: Order, part?: VirtualPa
   if (target) {
     const wish = { id, name, from, pc: virtual ? part!.pc : "", to: virtual ? part!.pc : "", depot: target.id };
     there = virtual ? part!.world.run(() => standingOn(id, wish)) : !ships(target, from) ? await standing(id, { name, from, [target.shared ? "depot" : "store"]: target.id })
-      : d.guests?.some(g => g.job.id === id && g.name === name) ? await shipThere(wish, "edit") : undefined;
+      : d.guests?.some(g => g.job.id === id && (g.name === name || plainName(g.name) === name)) ? await shipThere(wish, "edit") : undefined;
     if (there?.same) throw Error("이미 그 저장소에 있음");
   }
   return { file, size, target, there, tag: fileTag([file.fid, stamp, size, target?.tag, there?.there?.mark]) };

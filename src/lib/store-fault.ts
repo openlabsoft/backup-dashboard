@@ -35,6 +35,12 @@ export function ownSubs(job: Job, store: Store, past: string[] = []): string[] {
   return [...storeSubs(job, store), ...past].filter((sub) => !had.has(key(path.join(store.dest, sub))));
 }
 
+// The other stores of this card whose copies lie in the same folder: one file there is a file of all of them.
+export const sharing = (job: Pick<Job, "id" | "name" | "stores">, id: string): Store[] => {
+  const mine = job.stores?.find((s) => s.id === id);
+  return mine?.dest ? job.stores!.filter((s) => s.id !== id && s.dest && key(copiesAt(job, s)) === key(copiesAt(job, mine))) : [];
+};
+
 // All there is to say, as the stores are now. bad: that store is not used.
 export function storeNotes(job: Job, { jobs, depots = [], cardClouds = [] }: { jobs: Job[]; depots?: Depot[]; cardClouds?: CardCloud[] }): Note[] {
   if (!job.stores?.length || job.method === "sync") return [];

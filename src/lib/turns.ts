@@ -1,7 +1,12 @@
+import { FIXED } from "./fixed";
 import type { JobView } from "./types";
 
 export type State = "running" | "queued" | "next";
 export type Turn = { job: JobView; at: number; state: State };
+
+// Its time has come and gone, and it has not begun. turns() tells such a one at the present moment.
+export const isOverdue = (job: JobView, now: number) => !job.draft && job.enabled && !!job.next && job.status !== "running" && job.status !== "queued" && Date.parse(job.next) < now - FIXED.late;
+export const isLate = ({ job, at, state }: Turn, now: number) => state === "next" && at <= now + 60_000 && isOverdue(job, now);
 
 // When a backup will be until then. How those before it ended is told in the line of what is done alone. The first time comes from the program, the ones after it from the settings.
 export function turns(job: JobView, now: number, until: number): Turn[] {

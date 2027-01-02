@@ -18,6 +18,7 @@ import { NotifyController } from "./notify.controller";
 import { LinkGateway, PcsController } from "./pcs.controller";
 import { PhonesController } from "./phones.controller";
 import { SchedulerService } from "./scheduler.service";
+import { RestoresController } from "./restores.controller";
 import { SelfController } from "./self.controller";
 import { SettingsController } from "./settings.controller";
 import { ShipController } from "./ship.controller";
@@ -25,7 +26,7 @@ import { VersionController } from "./version.controller";
 import { VirtualController } from "./virtual";
 
 @Module({
-  controllers: [ActivityController, JobsController, CheckController, DailyController, WeeklyController, DepotsController, DisksController, DrillsController, ExploreController, ExploreFreeController, ExploreMovesController, FilesController, LoginController, LogsController, McpController, NotifyController, PcsController, PhonesController, SelfController, SettingsController, ShipController, VersionController, VirtualController],
+  controllers: [ActivityController, JobsController, CheckController, DailyController, WeeklyController, DepotsController, DisksController, DrillsController, ExploreController, ExploreFreeController, ExploreMovesController, FilesController, LoginController, LogsController, McpController, NotifyController, PcsController, PhonesController, RestoresController, SelfController, SettingsController, ShipController, VersionController, VirtualController],
   providers: [SchedulerService, LiveGateway, LinkGateway],
 })
 export class AppModule {}

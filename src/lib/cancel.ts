@@ -1,12 +1,13 @@
 import { log } from "./log";
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { Pack } from "./chain-zip";
 import type { Hold, Job, Progress, StepId } from "./types";
 
 // An older backup that was deleted, as there were more than are kept. bytes: how big it was there, where that is known.
 export type Went = { name: string; bytes?: number };
 
 // The backup that is running, known to everything it calls.
-export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; went: Went[]; trial?: boolean; job?: Job; stale?: boolean; auto?: boolean; by?: string; late?: string; tell?: () => void; name?: string; stored?: boolean; usual?: number | null; held?: boolean; hold?: Hold; slow?: { now: number; since: number; ms: number } }; // name: of the backup, for the log; stored: a new backup is at one place at least; usual, held, hold: see odd.ts; job: the settings it began with, once it did; stale: they were changed while it was only tried out; auto, by: its time had come, or who asked for it
+export type Run = { abort: AbortController; begun: boolean; final: boolean; progress: Progress; laps: Partial<Record<StepId, number>>; told: number; notes: string[]; went: Went[]; trial?: boolean; back?: () => Promise<unknown>; pre?: boolean; job?: Job; stale?: boolean; auto?: boolean; by?: string; late?: string; tell?: () => void; name?: string; stored?: boolean; usual?: number | null; held?: boolean; hold?: Hold; pack?: Pack; slow?: { now: number; since: number; ms: number } }; // pre: it is a backup before a restore; back: how the card is put back as it was after that; name: of the backup, for the log; stored: a new backup is at one place at least; usual, held, hold: see odd.ts; pack: see chain-zip.ts; job: the settings it began with, once it did; stale: they were changed while it was only tried out; auto, by: its time had come, or who asked for it
 
 const current = new AsyncLocalStorage<Run | undefined>();
 

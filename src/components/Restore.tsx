@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { Job, JobView } from "@/lib/types";
 import { placed, placesOf, titleOf } from "@/lib/places";
+import { chained } from "@/lib/chain";
 import { alsoOf, cloudName, packsTwice } from "@/lib/steps";
+import { programDrill } from "@/lib/drill-kinds";
+import Docked from "./Docked";
 import { forPc, type On } from "./me";
 import { Sign } from "./Icon";
 import RestoreLinks from "./RestoreLinks";
@@ -11,7 +14,7 @@ import { placeAccount, tellsAccount, useAccounts } from "./accounts";
 import { TYPE_NAME } from "./kinds";
 import styles from "./Backups.module.css";
 
-type Guide = { caution?: string; steps: string[]; command?: string; note?: string };
+type Guide = { caution?: string; steps: string[]; alone?: string[]; command?: string; note?: string };
 
 const RIGHTS = "실행 계정에 맞게 파일 소유자와 권한 설정";
 const CHECK = "복원한 데이터와 접속 확인";
@@ -121,9 +124,15 @@ const GUIDES: Record<string, Guide> = {
   },
 };
 
-function guideFor(job: Job): Guide {
+function guideFor(job: Job & On): Guide {
   if (job.type === "gitea") return gitea(job);
   if (job.type === "perforce") return perforce(job);
+  if (chained(job)) return {
+    steps: ["빈 임시 폴더에 압축 풀기", "필요한 파일과 폴더 선택", "기존 파일은 별도 위치에 보관", "폴더 구조를 유지해 원래 위치로 복사"],
+    alone: ["필요한 백업 zip을 모두 한 폴더에 모으기. 나눈 파일(.001)은 먼저 하나로 연결", "되살릴 날짜의 zip에서 _backup-dashboard 폴더 꺼내기", "꺼낸 폴더에서 아래 명령 실행. 지운 파일까지 그날 그대로 복원"],
+    command: forPc('powershell -ExecutionPolicy Bypass -File restore.ps1 -Backups "백업 폴더" -To "빈 폴더"', 'python3 restore.py "백업 폴더" "빈 폴더"', job),
+    note: "이름에 .changed가 없는 zip은 전체 백업이라 그대로 압축 풀기",
+  };
   if (job.type === "folder") return {
     steps: [job.method === "zip" ? "빈 임시 폴더에 압축 풀기" : "백업의 파일과 폴더 구조 확인", "필요한 파일과 폴더 선택", "기존 파일은 별도 위치에 보관", "폴더 구조를 유지해 원래 위치로 복사", "복사한 파일의 내용과 접근 권한 확인"],
   };
@@ -132,6 +141,7 @@ function guideFor(job: Job): Guide {
 }
 
 function source(job: Job) {
+  if (chained(job)) return "되살릴 날짜의 알을 눌러 내려받기. 앞의 백업과 합친 온전한 zip으로 받음";
   if (job.method === "sync") return job.drive ? "마지막 동기화가 성공한 폴더를 받아 압축된 경우 풀기" : "저장 위치에서 마지막 동기화가 성공한 폴더 가져오기";
   if (job.drive?.files) return "저장 위치에서 해당 날짜의 폴더를 받아 압축된 경우 풀기";
   if (job.drive?.split && !job.drive.files) return "저장 위치에서 해당 날짜의 분할 파일을 모두 받아 번호순으로 연결";
@@ -150,6 +160,7 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
   return (
     <Popup title={`${TYPE_NAME[job.type]} 백업 복원 방법`} sign="restore" onClose={onClose}>
       {places.length > 1 && <select className={styles.from} value={from} aria-label="저장 위치" onChange={(e) => setFrom(e.target.value)}>{places.map(({ id, dest, drive }) => <option key={id} value={id}>{[`${titleOf(job, id)}: ${drive ? cloudName(drive) : dest}`, tellsAccount(drive) && tr(mailAt(whole.pc ?? "", placeAccount(whole.id, id)))].filter(Boolean).join("\u2002")}</option>)}</select>}
+      {programDrill(whole) && <p className={styles.docked}><Docked type={whole.type} /><span>"복원 테스트" 탭에서 도커로 바로 복원해 볼 수 있음</span></p>}
       {guide.caution && <p>{guide.caution}</p>}
       {(job.type === "svn" || job.type === "forgejo" || job.type === "gitlab") && <p>원래 폴더는 지우지 말고 이름만 변경. 잘못돼도 되돌릴 수 있음</p>}
       {locked && <section className={styles.unlock}>
@@ -163,6 +174,7 @@ export default function Restore({ job: whole, onClose }: { job: Job & On; onClos
         <pre className={styles.command}>age -d -o backup.zip backup.zip.age</pre>
       </section>}
       <ol className={styles.steps}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
+      {guide.alone && <><p><b>대시보드 없이 복원</b></p><ol className={styles.steps}>{guide.alone.map((step) => <li key={step}>{step}</li>)}</ol></>}
       {guide.command && <pre className={styles.command}>{forPc(guide.command, guide.command.replaceAll("\\", "/"), job)}</pre>}
       {guide.note && <p className={styles.soft}>{guide.note}</p>}
       <p className={styles.soft}>클로드나 코덱스에 이 순서를 보여 주면 함께 복구 가능</p>

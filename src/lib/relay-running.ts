@@ -1,3 +1,4 @@
+import { selfOn } from "./phone-way";
 import { runningNow } from "./relay-pcs";
 import { relayOf, type Relay } from "./relay";
 import { warn } from "./log";
@@ -40,7 +41,7 @@ export function lasting(all: Going[], now: number): Going[] {
 
 // Called whenever something changed, and by itself as long as there is something to tell.
 export function tellRunning(d: Data | undefined, now = Date.now()) {
-  const way = d?.notify?.phone, phones = way?.show ? way.list.filter((p) => p.relay && p.running) : [];
+  const way = d?.notify?.phone, phones = way?.show ? way.list.filter((p) => p.relay && p.running && !p.mute && (!p.ip || selfOn(way))) : [];
   for (const id of said.keys()) if (!phones.some((p) => p.id === id)) said.delete(id);
   clearTimeout(timer);
   timer = undefined;

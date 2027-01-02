@@ -6,7 +6,8 @@ import FileEgg from "./FileEgg";
 import { CLOUDS } from "@/lib/steps";
 import { ALSO, TYPE_NAME } from "./kinds";
 import { HELP, type Picture } from "./help-data";
-import { Sign } from "./Icon";
+import Docked from "./Docked";
+import Icon, { Sign } from "./Icon";
 import Popup from "./Popup";
 import Steady from "./Steady";
 import type { TourName } from "./Tour";
@@ -48,11 +49,12 @@ function Help({ onStart }: { onStart: () => void }) {
       })).filter((group) => group.links.length),
     })).filter((step) => step.groups.length);
     const showAll = intro && matches(intro);
+    const inDocker = ({ docker: d }: NonNullable<typeof restore>) => matches(d.title, d.about, d.needs, ...d.order, d.after, ...d.kinds.flatMap(({ key, name }) => [key, name, services[key]]));
     return {
       title,
       intro,
       items: showAll ? items : items.filter(([, name, meaning]) => matches(name, meaning ?? "")),
-      restore: restore && matches(restore.procedure) ? restore : restore && steps?.length ? { ...restore, steps } : undefined,
+      restore: !restore ? undefined : matches(restore.title, restore.procedure) ? restore : inDocker(restore) || steps?.length ? { ...restore, docker: inDocker(restore) ? restore.docker : undefined, steps: steps ?? [] } : undefined,
     };
   }).filter(({ items, restore }) => items.length || restore) : [topic];
 
@@ -79,13 +81,24 @@ function Help({ onStart }: { onStart: () => void }) {
             <h3>{title}</h3>
             {intro && <p className={own.intro}>{intro}</p>}
             {restore ? <div className={own.restore}>
-              <div className={own.notice}><p>{restore.procedure}</p></div>
+              {restore.docker && <section className={own.docker}>
+                <h4><Icon type="docker" />{restore.docker.title}</h4>
+                <p>{restore.docker.about}</p>
+                <dl>
+                  <div><dt>지원하는 종류</dt><dd className={own.kinds}>{restore.docker.kinds.map(({ key, name }) => <span key={key}><b>{name}</b><Docked type={key} /></span>)}</dd></div>
+                  <div><dt>필요한 것</dt><dd>{restore.docker.needs}</dd></div>
+                  <div><dt>순서</dt><dd><ol>{restore.docker.order.map((one) => <li key={one}>{one}</li>)}</ol></dd></div>
+                  <div><dt>끝난 뒤</dt><dd>{restore.docker.after}</dd></div>
+                </dl>
+              </section>}
+              {restore.steps.length > 0 && <h4 className={own.part}><Sign of="restore" />{restore.title}</h4>}
+              {restore.steps.length > 0 && <div className={own.notice}><p>{restore.procedure}</p></div>}
               {restore.steps.map(({ number, heading, groups }) => (
                 <div key={number} className={own.step}>
                   <h4><span>{number}</span>{heading}</h4>
                   <div>
                     {groups.flatMap((group) => group.links.map(({ key, name, href }) => (
-                      <p key={key} className={own.address}><b>{name}:</b> <a dir="ltr" href={href} target="_blank" rel="noopener noreferrer">{href}</a></p>
+                      <p key={key} className={own.address}><b>{name}:</b> <a dir="ltr" href={href} target="_blank" rel="noopener noreferrer">{href}</a>{number === 2 && <Docked type={key} />}</p>
                     )))}
                   </div>
                 </div>
@@ -112,7 +125,7 @@ export default function Guide({ onTour }: { onTour: (names: TourName[]) => void 
     <>
       <button type="button" data-tour="guide" className={`${styles.quiet} ${styles.bin}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><Sign of="help" /><Steady of={["사용법", "도움말"]} now="도움말" /></button>
       {open && (
-        <Popup broad title="도움말" sign="help" onClose={() => setOpen(false)}>
+        <Popup broad fits title="도움말" sign="help" onClose={() => setOpen(false)}>
           <Help onStart={() => { setOpen(false); onTour(["start", "card"]); }} />
         </Popup>
       )}

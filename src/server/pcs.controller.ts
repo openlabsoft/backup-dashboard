@@ -8,6 +8,7 @@ import { firewall, openFirewall } from "../lib/firewall";
 import { daysOf, dayTicket, scoped, tooOld, upgrade, whereOf } from "../lib/keep";
 import { isHere, member } from "../lib/login";
 import type { Level } from "../lib/types";
+import { mayDeleteAll } from "./delete-all";
 import { asDownload } from "./as-download";
 import { admit, forget, handOn, invite, pageOf, startPcs, stateOf, stopPcs, through } from "../lib/pcs";
 import { placeTitle } from "../lib/operations";
@@ -111,7 +112,7 @@ export class PcsController {
     if (taken) return this.pass(res, id, level, taken);
     // Google comes back to the PC in front of the person, which is this one.
     const connects = req.method === "POST" && /^\/api\/jobs\/[\w-]+\/connect\/?$/i.test(url);
-    const { status, body } = await through(id, level, req.method, url, connects ? { ...req.body, port: req.headers.host?.split(":")[1] ?? "80" } : req.body);
+    const { status, body } = await through(id, level, req.method, url, connects ? { ...req.body, port: req.headers.host?.split(":")[1] ?? "80" } : req.body, mayDeleteAll(req) ? "admin" : false);
     if (retention?.[1].toLowerCase() === "preview" && req.body.days) {
       const reply = body as { token?: string; error?: string } | null;
       if ((status < 400 && !dayTicket(reply?.token, req.body.where, req.body.days)) || status === 404 || reply?.error === "1 이상의 정수 입력 필요") throw new Error(upgrade);

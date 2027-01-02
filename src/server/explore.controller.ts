@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { about, find, linksOf, listOf, makeIn, roots, setStore } from "../lib/explore";
 import { compareTwo } from "../lib/explore-compare";
+import { insideOf } from "../lib/explore-count";
 import { zipOf } from "../lib/explore-path";
 import { zipAbout, zipList } from "../lib/explore-zip";
 import { atLeast, member } from "../lib/login";
@@ -26,6 +27,9 @@ export class ExploreController {
   @Post("compare")
   @HttpCode(200)
   compare(@Req() req: Request, @Body() body: Record<string, unknown> = {}) { return compareTwo(body, whole(req)); }
+  @Post("inside")
+  @HttpCode(200)
+  inside(@Req() req: Request, @Body() body: Record<string, unknown> = {}) { return insideOf(body, whole(req)); }
   @Post("link")
   @HttpCode(200)
   link(@Req() req: Request, @Body() body: Record<string, unknown> = {}) { return linksOf(body, whole(req)); }

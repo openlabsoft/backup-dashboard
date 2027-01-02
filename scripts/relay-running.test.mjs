@@ -116,6 +116,15 @@ test("the phone says whether it wants the running ones", async () => {
   assert.deepEqual(await running(), ["two"]);
 });
 
+test("a phone tells its new token, for itself alone", async () => {
+  const tokens = async () => (await read()).notify.phone.list.map((p) => [p.id, p.token, !!p.mute]), before = await tokens(), old = before.find(([id]) => id === "one")[1];
+  await update((d) => { d.notify.phone.list.find((p) => p.id === "one").mute = true; });
+  assert.deepEqual(await states(order("one", { kind: "token", token: "x" })), ["refused"]);
+  assert.deepEqual(await states(order("one", { kind: "token", token: "another-token-of-one-123" })), ["ok"]);
+  assert.deepEqual(await tokens(), before.map(([id, token]) => [id, id === "one" ? "another-token-of-one-123" : token, false]));
+  await update((d) => { d.notify.phone.list.find((p) => p.id === "one").token = old; });
+});
+
 test("the running ones go to that phone alone, and an empty list at the end", async () => {
   pushed.length = 0;
   const d = structuredClone(await read()), t0 = Date.now() + 1e6, go = async (s) => { tellRunning(d, t0 + s * 1000); await wait(40); return took("running").splice(0).map((m) => m) && pushed.splice(0); };

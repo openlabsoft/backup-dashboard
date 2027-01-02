@@ -2,8 +2,9 @@ import { Body, Controller, Delete, HttpCode, Param, Post, Put, Req } from "@nest
 import type { Request } from "express";
 import { openDepot, removeDepot, renameDepot, saveDepot, shareFrom } from "../lib/depots";
 import { DEPOT } from "../lib/depot-place";
-import { isHere } from "../lib/login";
+import { atLeast, isHere, member } from "../lib/login";
 import { placesOf } from "../lib/places";
+import { storesPeer } from "../lib/relay-stores";
 import { text } from "../lib/validate";
 import { learnWays } from "../lib/ways";
 
@@ -17,6 +18,15 @@ export class DepotsController {
   @HttpCode(200)
   async share(@Body() body: Record<string, unknown> = {}) {
     return shareFrom(text(body.from), { place: text(body.place) || undefined, store: text(body.store) || undefined, empty: body.empty === true }, text(body.name));
+  }
+
+  // A change from the phone that is connected with another PC, see relay-stores.ts.
+  @Post("phone")
+  @HttpCode(200)
+  async phone(@Req() req: Request, @Body() { body }: { body?: Record<string, unknown> } = {}) {
+    const who = member(req);
+    if (who?.id !== "" || req.headers["x-backup-phone"] !== "read" || !atLeast(who, "admin") || !body) throw new Error("권한 없음");
+    return storesPeer(body);
   }
 
   // A new one, or a change. Only its name with { called }.

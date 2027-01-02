@@ -49,7 +49,7 @@
 .spot dd { margin: 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .spot[data-low="2"] [data-of="free"] dd { color: var(--failed); }
 .spot ul { margin: 0; padding: 0; border-top: 1px solid var(--line); background: var(--solid); list-style: none; }
-.spot .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 5.4em 38px; align-items: center; gap: 10px; min-height: 48px; padding: 6px 20px 6px 14px; font-size: 0.86rem; }
+.spot .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 5.4em auto 38px; align-items: center; gap: 10px; min-height: 48px; padding: 6px 20px 6px 14px; font-size: 0.86rem; }
 .pages { padding: 0 14px 12px; background: var(--solid); }
 .cards > li + li { border-top: 1px solid var(--line); }
 .icon { display: grid; place-items: center; width: 26px; height: 26px; color: var(--own, var(--accent-strong)); }
@@ -58,6 +58,13 @@
 .name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name b { font-weight: 600; }
 .name small { color: var(--soft); font-size: 0.76rem; }
+/* A path that is copied with a click. A long one goes on in the next line. */
+.name .way { overflow: visible; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .spot .row:has(.way) { row-gap: 2px; } .row:has(.way) .name { display: contents; } .row:has(.way) .name b { grid-area: 1 / 2 / 3 / 3; align-self: center; } .name .way { grid-area: 3 / 2 / auto / -1; } } /* below the line, or it would be a narrow column */
+.path { margin-inline: -5px; padding: 1px 5px; border-radius: 6px; cursor: copy; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (hover: hover) { .path:hover { background: var(--tint); color: var(--accent-strong); text-decoration: underline dotted; text-underline-offset: 3px; } }
+.path:active { background: color-mix(in srgb, var(--accent) 22%, var(--tint)); }
+.path:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .count { max-width: 9em; overflow: hidden; color: var(--soft); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .size { font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .size em { color: var(--failed); font-style: normal; }
@@ -65,22 +72,23 @@
 
 /* Every file of a backup, below its line. */
 .sum { display: flex; align-items: center; padding: 5px 20px 5px 14px; border-top: 1px solid var(--line); font-size: 0.84rem; }
-.sum button.manage { margin-inline: 9px auto; padding: 4px 10px; font-size: .81rem; }
+/* Too narrow for all of it side by side: how many goes below how much, and the name keeps its room. */
+@media (max-width: 560px) {
+  .spot .row { grid-template-columns: 26px minmax(0, 1fr) auto auto 38px; gap: 0 8px; }
+  .spot .row > * { grid-row: 1 / 3; }
+  .spot .row > .size { grid-area: 1 / 3 / 2 / 4; align-self: end; }
+  .spot .row > .count { grid-area: 2 / 3 / 3 / 4; align-self: start; justify-self: end; max-width: 8em; }
+}
+/* As wide in every line, also in one without it. */
+.clean { display: flex; min-width: 0; margin-inline-start: 4px; }
+.spot .clean > button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--solid); box-shadow: none; color: var(--accent-strong); font-size: 0.8rem; font-weight: 600; white-space: nowrap; transition: background-color 0.15s, border-color 0.15s; }
+.spot .clean > button > svg { width: 15px; height: 15px; }
+.spot .clean > button:is(:hover, [aria-expanded="true"]) { border-color: var(--accent); background: var(--tint); }
+.sum .clean { margin-inline: auto 10px; }
+@media (max-width: 560px) { .spot .clean > button { width: 34px; padding: 0; justify-content: center; } .clean > button > span { display: none; } }
 .sum em { margin-inline: 8px; color: var(--failed); font-size: 0.78rem; font-style: normal; font-weight: 700; }
 .spot .name .problem { color: var(--failed); }
 .sum b { margin-inline-start: 8px; font-variant-numeric: tabular-nums; }
-.spot .inside { overflow-y: auto; border-top: 1px solid var(--line); background: var(--well); }
-.file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 54px; padding: 6px 14px 6px 60px; font-size: 0.84rem; }
-.file + .file { border-top: 1px solid var(--line); }
-.spot .name .states { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; overflow: visible; white-space: normal; }
-.states time { margin-inline-end: 3px; color: var(--soft); font-size: 0.77rem; }
-.states em { --tone: var(--ok); padding: 0 7px; border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); border-radius: 99px; color: var(--tone); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 1.55; white-space: nowrap; }
-.states [data-state="last"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.states [data-state="other"] { --tone: var(--failed); }
-.states :is([data-state="unknown"], [data-state="looks"]) { --tone: var(--soft); }
-.disks .drop { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: none; color: var(--accent-strong); font-size: 0.8rem; }
-.disks .drop:hover:enabled { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.drop svg { width: 14px; height: 14px; }
 
 /* Before one is deleted. */
 .confirm { width: min(350px, calc(100vw - 68px)); max-height: calc(100dvh - 56px); overflow: auto; }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lack, OpenedView, SelfView } from "@/lib/self-types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
-import { block, explain, invalid } from "./explain";
+import { block, explain, invalid, notSaved } from "./explain";
 import { Browse } from "./Finder";
 import { time } from "./format";
 import { Sign } from "./Icon";
@@ -30,6 +30,7 @@ export default function Self() {
   useEffect(() => { void load(); }, [load]);
   if (!view) return <p className={wrong ? styles.failed : styles.soft} role="status">{wrong || "불러오는 중"}</p>;
   return <>
+    <p className={look.about}>대시보드의 카드와 설정을 저장해 두고, PC를 바꾸거나 새로 깔았을 때 되살립니다. 백업 파일 자체는 들어가지 않습니다.</p>
     {view.restored && <Waiting of={view.restored} onCheck={() => setChecking(true)} />}
     <Make view={view} />
     <Daily key={view.keep.dir} view={view} onView={setView} />
@@ -87,6 +88,7 @@ function Make({ view }: { view: SelfView }) {
   return (
     <div className={styles.group}>
       <h3>카드와 설정 백업</h3>
+      <p className={look.about}>카드, 공용 저장소, 알림 설정, 백업 기록을 파일 하나로 받습니다.</p>
       <dl className={look.tiles}>
         <div><dt>백업 카드</dt><dd>{view.cards}</dd></div>
         <div><dt>공용 저장소</dt><dd>{view.stores}</dd></div>
@@ -98,6 +100,7 @@ function Make({ view }: { view: SelfView }) {
           <label>파일 암호<input type="password" autoComplete="new-password" required placeholder={`${SHORTEST}자 이상`} /></label>
           <label>파일 암호 다시 입력<input type="password" autoComplete="new-password" required /></label>
         </div>}
+        {!locked && <p className={look.about}>암호를 잊으면 비밀번호와 연결은 되살릴 수 없습니다.</p>}
         {locked && <p className={look.careful}><Caution />이 암호를 잊으면 비밀번호와 연결은 되살릴 수 없음</p>}
         <div className={look.foot}>
           <p className={said?.good ? styles.ok : styles.failed} role="status">{said?.text ?? "\u00a0"}</p>
@@ -111,12 +114,12 @@ function Make({ view }: { view: SelfView }) {
 function Daily({ view, onView }: { view: SelfView; onView: (view: SelfView) => void }) {
   const { keep } = view, [dir, setDir] = useState(keep.dir), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [wrong, setWrong] = useState("");
   const box = useRef<HTMLInputElement>(null);
-  async function save(on: boolean, at = dir) {
+  async function save(on: boolean, at = dir, button?: HTMLElement | null) {
     if (busy) return;
-    if (on && !at.trim()) return box.current && explain(box.current, "저장할 폴더 필요");
+    if (on && !at.trim()) return box.current && (button ? notSaved : explain)(box.current, "저장할 폴더 필요");
     setBusy(true);
     setWrong("");
-    try { onView(await ask<SelfView>("/api/self/keep", "PUT", { on, dir: at })); } catch (e) { setWrong((e as Error).message); }
+    try { onView(await ask<SelfView>("/api/self/keep", "PUT", { on, dir: at })); } catch (e) { setWrong((e as Error).message); notSaved(button, (e as Error).message); }
     setBusy(false);
   }
   const fault = wrong || (keep.on && keep.fault) || "";
@@ -126,10 +129,11 @@ function Daily({ view, onView }: { view: SelfView; onView: (view: SelfView) => v
         <h3>매일 자동 저장</h3>
         <label className={styles.toggle}><input type="checkbox" role="switch" aria-label="매일 자동 저장" checked={keep.on} onChange={(e) => void save(e.target.checked)} />{busy ? "저장하는 중" : keep.on ? "켜짐" : "꺼짐"}</label>
       </div>
-      <form className={look.folder} onSubmit={(e) => { e.preventDefault(); void save(true); }}>
+      <p className={look.about}>{`매일 저장하고 최근 ${keep.most}개를 남깁니다. 다른 드라이브를 추천합니다.`}</p>
+      <form className={look.folder} onSubmit={(e) => { e.preventDefault(); void save(true, dir, e.currentTarget.querySelector<HTMLElement>("[data-save]")); }}>
         <label>저장할 폴더<input ref={box} value={dir} spellCheck={false} onChange={(e) => { setDir(e.target.value); setWrong(""); }} /></label>
         <button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)}>찾아보기</button>
-        {keep.on && dir.trim() !== keep.dir && <button className={styles.primary} {...block(busy && "저장하는 중", true)}>저장</button>}
+        {keep.on && dir.trim() !== keep.dir && <button data-save className={styles.primary} {...block(busy && "저장하는 중", true)}>저장</button>}
       </form>
       <dl className={look.facts}>
         <div><dt>마지막 저장</dt><dd>{keep.at ? time(keep.at) : "없음"}</dd></div>
@@ -157,6 +161,7 @@ function Restore({ view, onOpen }: { view: SelfView; onOpen: (file: OpenedView) 
   return (
     <div className={styles.group}>
       <h3>되살리기</h3>
+      <p className={look.about}>바뀌는 내용을 먼저 보여 주고, 확인한 뒤에 되살립니다.</p>
       <button type="button" className={look.drop} data-over={over || undefined} onClick={() => pick.current?.click()} {...(busy && { "aria-busy": true })}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}>
         <Sign of="restore" /><b>{busy ? "파일 읽는 중" : "대시보드 백업 파일 선택"}</b><small>또는 여기에 끌어 놓기</small>

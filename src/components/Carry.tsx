@@ -1,3 +1,4 @@
+import { isChanged, NO_MOVE } from "@/lib/chain";
 import { permanentName } from "@/lib/words";
 import { buttonState, explain } from "./explain";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -36,7 +37,7 @@ export const BACKING_UP = "백업 중. 끝난 뒤 가능";
 // A file at a place where the card saves to, that no backup in its log made: the program sends none of these.
 const unknown = ({ copy, file }: Spot) => !copy && !file.guest && !file.at;
 // What keeps the whole backup from it.
-export const holds = (egg: Pick<Egg, "sync"> & Partial<Pick<Egg, "spots">>, job: Pick<JobView, "status">) => (!may("edit") ? "권한 없음" : egg.sync ? "동기화 백업은 복사와 이동 불가" : egg.spots?.length && egg.spots.every(unknown) ? "백업 기록이 없어 복사와 이동 불가" : job.status === "running" || job.status === "queued" ? BACKING_UP : "");
+export const holds = (egg: Pick<Egg, "sync"> & Partial<Pick<Egg, "spots">>, job: Pick<JobView, "status">) => (!may("edit") ? "권한 없음" : egg.sync ? "동기화 백업은 복사와 이동 불가" : egg.spots?.length && egg.spots.every(unknown) ? "백업 기록이 없어 복사와 이동 불가" : egg.spots?.some((s) => isChanged(s.file.name)) ? NO_MOVE : job.status === "running" || job.status === "queued" ? BACKING_UP : "");
 
 // What keeps a file on one PC from a store of another, or from a cloud.
 export function reaches(list: PcView[], job: Pick<JobView, "id">, pc: PcView, from: string, cloud: boolean) {
@@ -78,7 +79,8 @@ export default function Carry({ egg, live, pc, way, to: put, there = "", anchor,
   const moves = way === "move";
   const sources = [...egg.spots].sort((a, b) => Number(a.copy) - Number(b.copy)), able = may("delete") ? sources.filter((s) => !stays(s, true)) : []; // able: what can go from where it is
   // What is in a store already is not copied there again. A move compares it and then takes away one that lies elsewhere.
-  const lies = (s: Spot, id: string) => `${s.pc} ${s.file.depot}` === id || s.id.startsWith(`store ${id} `), holdsIt = (id: string) => [...egg.spots, ...egg.also ?? []].some((s) => lies(s, id));
+  const same = (s: Spot, id: string) => id.startsWith(`${s.pc} `) && !!all[s.pc]?.find((d) => `${s.pc} ${d.id}` === id)?.same?.includes(s.file.depot ?? ""); // another store for the same folder
+  const lies = (s: Spot, id: string) => `${s.pc} ${s.file.depot}` === id || same(s, id) || s.id.startsWith(`store ${id} `), holdsIt = (id: string) => [...egg.spots, ...egg.also ?? []].some((s) => lies(s, id));
   const full = (id: string) => !overwrites && holdsIt(id) && (way === "copy" || able.every((s) => lies(s, id)));
   // Those that are registered at the card itself: the others can be chosen too, but only when they are asked for.
   const own = (pc: string, depot: string) => pc === home && (!!job.stores?.some((s) => s.depot?.id === depot) || !!job.cloudStores?.some((s) => s.id === depot));

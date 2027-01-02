@@ -5,7 +5,7 @@ import { notCopying } from "./copies";
 import { saveDepot } from "./depots";
 import { MOST } from "./limits";
 import { openDest } from "./marker";
-import { only, placesOf } from "./places";
+import { only, ordinaryOf } from "./places";
 import { lookAgain } from "./room";
 import { addAct, type Data, read, shared, update } from "./store";
 import type { Job } from "./types";
@@ -49,7 +49,7 @@ export async function makeStore(dest: string, role: "backup" | "permanent", name
           const made = storeFields([...was, { id: randomUUID().slice(0, 8), name: called, dest }], job, others(d, job.id), { job, depots: d.depots ?? [] }, job.stores).at(-1)!;
           now.stores = [...job.stores ?? [], made];
         } else {
-          if (placesOf(job).length >= MOST.places) throw new Error(`저장 위치는 ${MOST.places}곳까지`);
+          if (ordinaryOf(job).length >= MOST.places) throw new Error(`저장 위치는 ${MOST.places}곳까지`);
           now.more = [...job.more ?? [], { id, dest: check(d, job) }];
           if (called) now.called = { ...job.called, [id]: called };
           afresh(d, job.id, job, now);

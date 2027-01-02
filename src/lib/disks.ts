@@ -1,5 +1,6 @@
 import { deletion, follow, placeTitle } from "./operations";
 import { foldersOf } from "./folder-history";
+import { isPre } from "./pre";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { actor } from "./actor";
@@ -13,9 +14,11 @@ import { ownSubs, refuse, storeFault } from "./store-fault";
 import { list } from "./job-list";
 import { checkCopyPath, dropGuest, GUEST } from "./guests";
 import { daysOf, whereOf } from "./keep";
+import { ALONE } from "./mark-words";
+import { forgetMark, looksIn, refuseLocked } from "./file-marks";
 import { FIRST_PLACE, only, type Place, placesOf, storeSubs, titleOf } from "./places";
 import { removeFile } from "./remove-file";
-import { type Card, confirmPlan, digest, type Listed, listedIn, narrow, onlyListed, plan, preview, ruleOf, scope, verifyRemaining } from "./retention";
+import { type Card, confirmPlan, digest, type Listed, listedIn, marked, narrow, onlyListed, plan, preview, ruleOf, scope, verifyRemaining } from "./retention";
 import { type Preview, previewSums } from "./retention-sums";
 import { lookAgain, settlingRooms } from "./room";
 import { PAGE } from "./pages";
@@ -39,7 +42,7 @@ export type TaskView = { id: string; over: boolean; stops?: true; stopped?: true
 function filesOf(job: Job, log: LogEntry[], found: (Seen | undefined)[], index?: Map<string, Seen["kept"][number]>[]): FileView[] {
   if (job.method === "sync") return [];
   const places = placesOf(job), there = found.map((s) => s?.kept.filter((k) => !k.sync) ?? []);
-  const newest = places.map(({ id }, i) => log.flatMap((e) => (e.ok && !e.gone ? nameAt(e, id) ?? [] : [])).find((name) => index ? index[i].has(name) : there[i].some((k) => k.name === name)));
+  const newest = places.map(({ id }, i) => log.flatMap((e) => (e.ok && !e.gone ? nameAt(e, id) ?? [] : [])).find((name) => !isPre(name) && (index ? index[i].has(name) : there[i].some((k) => k.name === name))));
   const done = new Set<string>();
   const all: FileView[] = [];
   for (const e of log) {
@@ -50,7 +53,8 @@ function filesOf(job: Job, log: LogEntry[], found: (Seen | undefined)[], index?:
     if (its.length) all.push({ job: job.id, name, at: e.at, places: its.map(({ id, bytes }) => ({ id, bytes })), last: its.some((one) => one.last) });
   }
   // The newest of all stays as well, wherever it is.
-  if (all[0]) all[0].last = true;
+  const first = all.find(({ name }) => !isPre(name));
+  if (first) first.last = true;
   return all;
 }
 
@@ -178,6 +182,7 @@ async function inventory(job: Job, locked = false, apart = false): Promise<Card[
       if (entries) entries.push(entry);
       else byName.set(name, [entry]);
     }
+    const look = looksIn(await read());
     const files = filesOf(job, log, found, remaining).map(({ name, last }) => {
       const entries = byName.get(name)!;
       const at = entries.at(-1)!.at;
@@ -188,14 +193,14 @@ async function inventory(job: Job, locked = false, apart = false): Promise<Card[
         if (!called || !one) return null; // taken away there, or never brought: the list of the place is whole, so it is known
         if (!one.stamp) throw new Error(incomplete);
         remaining[i].delete(called);
-        return { name: called, stamp: one.stamp, place: id, bytes: one.bytes };
+        return { name: called, stamp: one.stamp, place: id, bytes: one.bytes, ...(look(job.id, id, called).lock && { lock: true as const }) };
       });
       return { name, last, at, stamps };
     });
     if (remaining.some((m) => m.size)) throw new Error(incomplete);
     const result: Card[] = apart && (places.length > 1 || job.placeId)
       ? places.map((p, i) => ({ ...card, store: titleOf(job, p.id), config: digest([card.config, p.id]), files: files.flatMap(({ at, stamps }) => (stamps[i] ? [{ ...stamps[i], at, last: false }] : [])) }))
-      : [{ ...card, files: files.map(({ name, last, at, stamps }) => ({ name, last: last && !apart, at, stamp: digest(stamps.map((s) => s && [s.place, s.name, s.stamp])), bytes: stamps.some((s) => s?.bytes === null) ? null : stamps.reduce((n, s) => n + (s?.bytes ?? 0), 0) })) }];
+      : [{ ...card, files: files.map(({ name, last, at, stamps }) => ({ name, last: last && !apart, at, stamp: digest(stamps.map((s) => s && [s.place, s.name, s.stamp])), bytes: stamps.some((s) => s?.bytes === null) ? null : stamps.reduce((n, s) => n + (s?.bytes ?? 0), 0), ...(stamps.some((s) => s?.lock) && { lock: true as const }) })) }];
     for (const one of result) plan(one, 1); // reject ambiguous creation times
     return result;
   } catch {
@@ -219,13 +224,15 @@ async function copied(job: Job, store: StoreView, locked = false, apart = false)
     for (const e of log) if (e.ok) {
       for (const name of [fileOf(e.message), ...Object.values(e.names ?? {})]) if (name) dates.set(name, e.at);
     }
+    const look = looksIn(await read());
     const files = found.flatMap(({ dir, kept }) => kept.map((k) => {
       if (!k.stamp || k.whole === false || (k.whole === undefined && !k.look)) throw new Error("not as it was copied");
       const at = dates.get(k.name);
       if (!at) throw new Error("not as it was copied");
-      return { name: k.name, at, last: false, stamp: k.stamp, bytes: k.bytes, place: `${STORE}${store.id} ${path.relative(store.dest, dir).split(path.sep).join("/")}` };
-    })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    const result = { ...card, files: files.map((f, i) => ({ ...f, last: !i && !apart })) }; // the newest one there stays
+      const place = `${STORE}${store.id} ${path.relative(store.dest, dir).split(path.sep).join("/")}`;
+      return { name: k.name, at, last: false, stamp: k.stamp, bytes: k.bytes, place, ...(look(job.id, place, k.name).lock && { lock: true as const }) };
+    })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), first = files.find((f) => !isPre(f.name));
+    const result = { ...card, files: files.map((f) => ({ ...f, last: f === first && !apart })) }; // the newest one there stays
     plan(result, 1); // reject ambiguous creation times
     return result;
   } catch {
@@ -258,6 +265,17 @@ async function diskCards(jobs: Job[], spot: string, listed: Listed[]) {
   return [...cards.flat(), ...stores];
 }
 
+// From how many stores something goes. One that several cards share counts once.
+function storesIn(jobs: Job[], { cards }: Preview) {
+  const byId = new Map(jobs.map((job) => [job.id, job])), all = new Set<string>();
+  for (const { id, remove } of cards) for (const at of new Set(remove.map(({ place }) => place))) {
+    const job = byId.get(id)!, places = placesOf(job);
+    const its = at?.startsWith(STORE) ? storesOf(job.stores).find((one) => at.startsWith(`${STORE}${one.id} `)) : places.find((one) => one.id === at) ?? places[0];
+    all.add(JSON.stringify(its?.depot ? [its.depot.id] : [id, at?.startsWith(STORE) ? its?.id : at]));
+  }
+  return all.size;
+}
+
 // `where` is mandatory, even for a preview. `free`: by a rule of the page for the disks, which spares nothing.
 export async function retention(body: Record<string, unknown>, apply: boolean) {
   const where = whereOf(body?.where);
@@ -268,15 +286,18 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
   if (listed) for (const job of jobs) for (const p of placesOf(job)) if (p.placeOff) listed.delete(JSON.stringify([job.id, p.id]));
   const spot = typeof body.spot === "string" ? body.spot : undefined;
   if (where === "spot" ? !spot || !free : body.spot !== undefined) throw new Error("디스크 확인 불가");
-  const cards = onlyListed(where === "spot" ? await diskCards(jobs, spot!, body.listed as Listed[]) : where === "copies"
+  const asSeen = (card: Card) => marked(card, spot ? listed : undefined);
+  const cards = onlyListed((where === "spot" ? await diskCards(jobs, spot!, body.listed as Listed[]) : where === "copies"
     ? (await Promise.all(jobs.flatMap((job) => storesOf(job.stores).map((store) => copied(job, store, false, free))))).filter((c) => c.files.length || c.reason)
-    : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat(), listed);
+    : (await Promise.all(jobs.map((job) => inventory(job, false, free)))).flat()).map(asSeen), listed);
   if (!apply) {
     const result = free && !spot && body.counts === true && body.sums === true
       ? { token: "", cards: cards.map((card) => plan(card, n)) }
       : preview(actor(), cards, n, where, spot);
     const all: Preview = { ...result, where, ...(spot && { spot }), ...(free && { free }), ...(listed && { listed: true }) };
-    return body.sums === true ? previewSums(all, (id) => jobs.some((j) => j.id === id && j.method === "sync"), digest) : all;
+    if (body.sums !== true) return all;
+    const its = previewSums(all, (id) => jobs.some((j) => j.id === id && j.method === "sync"), digest);
+    return { ...its, sums: { ...its.sums, stores: storesIn(jobs, all) } };
   }
   const targets = confirmPlan(actor(), cards, n, body.token, body.confirmed, where, spot);
   if (!spot && targets.some(({ place }) => !!place?.startsWith(STORE) !== (where === "copies"))) throw new Error("저장소 선택 필요");
@@ -290,7 +311,7 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
       if (place?.startsWith(STORE)) {
         row.bytes = await dropCopy(row.job, place, row.name, async (job, store) => {
           if (spot) await checkDisk(spot, job, place);
-          verifyRemaining(card, narrow(await copied(job, store, true, free), listed), n, row.name);
+          verifyRemaining(card, narrow(asSeen(await copied(job, store, true, free)), listed), n, row.name);
           // The newest one that stays has to be a backup in truth, not only by its name. Without an original it is known by its size and by when it came.
           const [stays] = compared.has(card) ? [] : plan(card, n).keep;
           if (stays?.place && await isBackup(job, await readHistory(job.id), path.join(store.dest, stays.place.slice(`${STORE}${store.id} `.length), stays.name)) === false) throw new Error("남길 파일이 원본과 다름. 정리 안 함");
@@ -303,7 +324,11 @@ export async function retention(body: Record<string, unknown>, apply: boolean) {
       const before = async (job: Job) => {
         if (spot) await checkDisk(spot, job, place ?? FIRST_PLACE);
         const now = (await inventory(job, true, free)).find((one) => one.config === card.config);
-        verifyRemaining(card, now ? narrow(now, listed) : { ...card, files: [] }, n, row.name);
+        verifyRemaining(card, now ? narrow(asSeen(now), listed) : { ...card, files: [] }, n, row.name);
+        // By the age the newest one stays: it has to be whole, or the last good one could go.
+        const last = typeof n !== "number" && "days" in n && !compared.has(card) && now && asSeen(now).files.find((f) => f.newest), its = last && placesOf(job).find((p, i) => (last.place ? p.id === last.place : !i));
+        if (last && its) await verify(job, its, last.name, await readHistory(job.id)).catch(() => { throw new Error("남길 파일이 원본과 다름. 정리 안 함"); });
+        compared.add(card);
       };
       let bytes: number;
       if (place || spot) bytes = await dropAt(row.job, place ?? FIRST_PLACE, row.name, false, false, before);
@@ -333,6 +358,22 @@ export async function drop(id: string, place: string, name: string, every: boole
   }, { name, from: placeTitle(job, place) });
 }
 
+// Several that were chosen on the page, each only where it lies. Every one is looked at as if it went alone, and one that has to stay does not keep the others.
+const MOST = 2000;
+export async function dropMany(files: unknown): Promise<TaskSums> {
+  if (!Array.isArray(files) || !files.length || files.length > MOST || !files.every((f) => f && [f.id, f.place, f.name].every((one) => typeof one === "string" && one))) throw new Error("삭제할 백업 파일 선택 필요");
+  const all = new Map((files as { id: string; place: string; name: string }[]).map(({ id, place, name }) => [JSON.stringify([id, place, name]), { job: id, place, name }]));
+  const { id } = begin([...all.values()].map((one): Row => ({ ...one, bytes: 0, state: "waits" })), async (row) => {
+    const place = row.place!;
+    if (place.startsWith(GUEST)) {
+      if (!(await read()).jobs.some((j) => j.id === row.job)) throw new Error(ALONE);
+      row.bytes = await dropGuest(place, { id: row.job, name: row.name });
+    } else row.bytes = await (place.startsWith(STORE) ? dropCopy(row.job, place, row.name) : dropAt(row.job, place, row.name, false));
+    row.state = "gone";
+  });
+  return taskSums(id);
+}
+
 // `held`: by a move, which has the backup for itself already.
 export async function dropAt(id: string, at: string, name: string, every: boolean, held = false, before?: (job: Job) => Promise<void>, protectLast = false): Promise<number> {
   const job = (await read()).jobs.find((j) => j.id === id), place = job && placesOf(job).find((p) => p.id === at);
@@ -343,6 +384,7 @@ export async function dropAt(id: string, at: string, name: string, every: boolea
   // As it is called in the log, where it goes by its name at the first place that got it.
   const entry = log.find((e) => e.ok && !e.gone && nameAt(e, at) === name && fileOf(e.message)), main = entry && fileOf(entry.message)!;
   if (!main || !found[placesOf(job).findIndex((p) => p.id === at)].kept.some((k) => !k.sync && k.name === name)) throw new Error("없는 백업 파일");
+  await refuseLocked({ job: id, place: at, name });
   if (protectLast && isLast(job, log, found, at, name)) throw new Error("마지막 성공 백업은 삭제 불가");
   const others = besides(job, log, found, at, name);
   if (every) { const { entry: its, bytes } = await look(id, main, false); await removeFile(id, its, main); return bytes; }
@@ -363,10 +405,11 @@ export async function dropCopy(id: string, at: string, name: string, before?: (j
   shared.active.add(id); // nothing is copied there meanwhile
   try {
     await before?.(job, store);
+    await refuseLocked({ job: id, place: at, name });
     const { file, bytes } = await copyThere(job, store, at, name, single);
     if (single) await checkCopyPath(store.dest, file);
     await fs.rm(file, { recursive: true, force: true, maxRetries: 3 });
-    await update((d) => addAct(d, job, `백업 파일 삭제 ${name} (${store.title})`));
+    await update((d) => { forgetMark(d, { job: id, place: at, name }); addAct(d, job, `백업 파일 삭제 ${name} (${store.title})`); });
     return bytes;
   } finally {
     if (!held) shared.active.delete(id);

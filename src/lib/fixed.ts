@@ -13,11 +13,12 @@ export const FIXED = {
   relayPcs: 10, relayCards: 20, relayVirtual: 10 * S,
   relayTransfers: 10, relayResult: 30 * S, relayPass: 2 * M,
   relayRead: 10 * M, relayAlive: 30 * M, relayDay: D, relayPart: 899_000, relayBatch: 9_000_000, relayWait: 3 * S, relayRetry: M, relayCommand: 4096,
-  notifyAgain: [10 * S, M, 5 * M], pairCode: 10 * M, pcGone: 5 * M, cutSoon: 2 * D, fullSoon: 14, // fullSoon: days
-  spare: 0.2, little: 0.05, disk: 30 * S, cloud: 5 * M, original: 6 * H,
+  sendFile: 20 * 1024 ** 3, sendFiles: 50, mirrorFiles: 1000, mirrorList: 512 * 1024, mirrorAll: 200_000, sendWait: 10 * M, // files of a phone: how big one may be, how many are asked for at once, how many a list of a phone backup tells of and how many bytes it has, how many files one brings, how long a broken one is kept
+  notifyAgain: [10 * S, M, 5 * M], pairCode: 2 * H, pcGone: 5 * M, cutSoon: 2 * D, fullSoon: 14, // fullSoon: days
+  spare: 0.2, little: 0.05, disk: 30 * S, diskLeast: 3 * S, cloud: 5 * M, cloudOpen: M, original: 6 * H, originalFailed: 10 * M,
   members: 50, keys: 20, password: 8, tries: 5, rest: M, stay: 30 * D,
   virtual: 24 * H,
   trash: 500, logDays: 30 * D, logFile: 10 * 1024 ** 2, logs: 200 * 1024 ** 2, records: 5 * S, ship: 30 * M, shipLeft: 2 * H, // the log in data/logs: how long, how big one file and all of them; how often the page "기록" is read anew at most
   repoDeep: 6, svnDeep: 5,
-  going: 10, done: 100, drills: 100, days: 100, lines: 200, recent: 30 * D, // icons in the lines of those that run, of those that are done and of the regular restore tests, days in the list of the recent backups, and lines of the backup history before more are asked for; how long a backup counts as recent
+  going: 10, done: 100, drills: 100, recent: 30 * D, // icons in the lines of those that run, of those that are done and of the regular restore tests; how long a backup counts as recent
 };

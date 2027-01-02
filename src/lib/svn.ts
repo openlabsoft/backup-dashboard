@@ -10,7 +10,7 @@ import type { Job, StepId } from "./types";
 
 const DEEP = FIXED.svnDeep; // repositories can be grouped in folders
 
-const isRepo = (dir: string) => existsSync(path.join(dir, "format")) && existsSync(path.join(dir, "db", "format"));
+export const isRepo = (dir: string) => existsSync(path.join(dir, "format")) && existsSync(path.join(dir, "db", "format"));
 
 export function checkSvn(job: Job) {
   if (!existsSync(job.program)) throw new Error(`${exe("svnadmin")}가 없음: ${job.program}`);

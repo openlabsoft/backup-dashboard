@@ -71,7 +71,7 @@ async function usable(dest: string, sub: string, job: Job, copy?: boolean) {
 // The whole store can still be missing: it is made with the settings.
 const there = async (dest: string, sub: string, parents = false) => (await fs.stat(dest).then(() => true, () => false)) && storePath(dest, sub, parents);
 // The name that a folder gets by itself is never one that something else uses.
-async function freeFolder(depot: Depot, job: Job, all: Job[], paths: string[]) {
+export async function freeFolder(depot: Depot, job: Job, all: Job[], paths: string[]) {
   const reserved: string[] = [];
   for (;;) {
     const sub = freeSub(depot, job, all, paths, reserved);
@@ -93,7 +93,7 @@ async function disk(plan: Plan, job: Job, d: Data) {
   if (!files.length) return;
   if (!copy && (!files.includes(MARKER) || JSON.parse(await fs.readFile(path.join(from, MARKER), "utf8")).jobId !== job.id)) throw new Error(taken);
   plan.files = true;
-  const mine = (s: Store, j: Job) => id.startsWith(OWN) && !(j.id === job.id && s.id === plan.slot) && !!s.dest && within(path.join(s.dest, storeSub(j, s)).toUpperCase(), from.toUpperCase());
+  const mine = (s: Store, j: Job) => !(j.id === job.id && (s.id === plan.slot || s.depot?.id === id)) && !!s.dest && within(path.join(s.dest, storeSub(j, s)).toUpperCase(), from.toUpperCase());
   if (jobs(d).some((j) => j.stores?.some((s) => mine(s, j)))) return;
   // Files of another card lie there too, or something is at the new place already: then nothing is moved.
   if (jobs(d).some((j) => j.id !== job.id && j.stores?.some((s) => s.depot?.id === id && overlaps(s.depot.sub, old.sub)))) return;
@@ -283,7 +283,9 @@ async function attempt(body: Field, job: Job, save: Save) {
     try {
       if (depot.pending || lacking(depot)) throw new Error("저장소 확인 불가");
       const local = !!depot.copy && !depot.drive, mine = [job.source, ...job.also ?? [], job.tempDir ?? "", ...placesOf(job).filter((p) => p.id !== v.id && p.id !== source?.id).map((p) => p.dest), ...(job.stores ?? []).filter((s) => s.id !== v.id && s.dest).map((s) => path.join(s.dest, storeSub(job, s)))];
-      const sub = manual ? folderPath(v.tail) : match ? folderName(v.tail) : linked ? folderFor({ id: job.id, name: job.name + " (" + os.hostname() + ")" }) : await freeFolder(depot, job, jobs(data), mine);
+      // Under another entry for the same folder the card goes on with the folder that it has there.
+      const twin = local && !old ? job.stores?.find((s) => s.depot && s.depot.id !== depot.id && s.dest && rootOf(s) === rootOf(depot))?.depot : undefined;
+      const sub = manual ? folderPath(v.tail) : match ? folderName(v.tail) : twin ? twin.sub : linked ? folderFor({ id: job.id, name: job.name + " (" + os.hostname() + ")" }) : await freeFolder(depot, job, jobs(data), mine);
       if (!sub || (depot.drive?.s3 && (prefix(depot.drive.s3) + sub).length > 200)) throw new Error("안에 만들 폴더가 올바르지 않음");
       if (old?.sub === sub && !!old.manual === manual) continue;
       if (old && (!old.sub || folderPath(old.sub) !== old.sub)) throw new Error(changed);

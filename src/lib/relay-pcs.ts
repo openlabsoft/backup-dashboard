@@ -16,11 +16,12 @@ import { list } from "./job-list";
 import { mask } from "./log";
 import { disks } from "./machine";
 import { noticeFailures } from "./notify";
-import { contactOf, farView, stateOf, through, type Known } from "./pcs";
+import { bossesView, contactOf, farView, stateOf, through, type Known } from "./pcs";
 import { operations } from "./operations";
 import { placesOf, titleOf } from "./places";
 import { cardEggs, cardQuestion, peerCard, type CardAnswer } from "./relay-card";
 import { type Counts, localCounts, peerCounts, together, virtualCounts } from "./relay-counts";
+import { ownDrills } from "./relay-drill";
 import { eggDetails, eggQuestion } from "./relay-egg";
 import { filesState, knownEggs, peerEggs, readSums, viewEggs, withStored } from "./relay-eggs";
 import { fileTotals, olderFiles, part, phoneRead, phoneStats, rowsIn, safe, sideIn, virtualList } from "./relay-read";
@@ -31,6 +32,8 @@ import { virtualId, virtualPart, virtualPcs } from "./relay-virtual";
 import { spotsOn } from "./virtual/disks";
 import { depotsOf } from "./virtual/stores";
 import { roomsOn, type World } from "./virtual/world";
+import { system } from "./platform";
+import { running } from "./version";
 import { knownCapacity } from "./room";
 import { nextTime } from "./schedule";
 import { QUEUED } from "./status";
@@ -66,6 +69,7 @@ export function fullOf(its?: Trend): Full | undefined {
 }
 const withFull = (its?: Trend) => { const full = fullOf(its); return full && { full }; };
 let holds = new Map<string, HoldView>(); // of the cards of this PC
+let version: number | null = null; // of this dashboard
 // When a backup last went well, null when none ever did. Missing for a card that is not set up yet, and when its PC does not say.
 const withSuccess = ({ draft }: { draft?: unknown }, at?: string | null) => {
   if (draft || at === undefined) return;
@@ -84,9 +88,10 @@ export async function relayPeer(d: Data, refresh = false) {
     measured = Date.now();
   }
   await readSums(d);
+  version = (await running)?.number ?? null;
   safety = await ownSafety(d).catch(() => safety);
   holds = new Map(d.jobs.some(job => d.usual?.[job.id]?.hold) ? (await list(d)).flatMap(job => { const hold = holdOf(job); return hold ? [[job.id, hold] as const] : []; }) : []);
-  return { counts: await localCounts(d).catch(() => undefined), id: d.relay?.pc ?? d.bosses?.[0]?.id, ...safety, disks: volumes, filling, transfers: operations(), eggs: Object.fromEntries(d.jobs.map(job => [job.id, knownEggs(d, job)])) };
+  return { counts: await localCounts(d).catch(() => undefined), id: d.relay?.pc ?? d.bosses?.[0]?.id, ...safety, drills: await ownDrills(d), disks: volumes, filling, transfers: operations(), eggs: Object.fromEntries(d.jobs.map(job => [job.id, knownEggs(d, job)])) };
 }
 
 type Cloud = { id: string; pc: string; name: string; kind: string; state: "ok" | "soon" | "cut"; until?: string; free?: number; size?: number; full?: Full };
@@ -162,10 +167,12 @@ export function summary(d: Data, tr: Translate) {
     }
     connections.push(...remote.all.values());
     const disks = (known?.phone?.disks ?? []).map(({ name, free, size, full }, i) => ({ name: /^[A-Z]:$/.test(name) ? name : "Disk " + (i + 1), free, size, ...withFull(full && { days: "days" in full ? full.days : null, ...("state" in full && { trend: full.state, ...(full.state === "short" && { have: full.have }) }) }) }));
-    return { id, name: label(p.name, "PC"), self: false, connected: peer.online, seen: contactOf(p.id) ?? peer.disconnectedAt ?? p.away ?? null, disks, cards: jobs.map(j => ({ ...remoteCard(j, tr), ...withStored(j.id, peerEggs(known?.phone?.eggs?.[j.id])), ...(!j.draft && safetyFor(p.id, j.id, known?.phone?.safety)) })) };
+    return { id, name: label(p.name, "PC"), self: false, system: p.system, version: peer.version ?? null, connected: peer.online, seen: contactOf(p.id) ?? peer.disconnectedAt ?? p.away ?? null, disks, cards: jobs.map(j => ({ ...remoteCard(j, tr), ...withStored(j.id, peerEggs(known?.phone?.eggs?.[j.id])), ...(!j.draft && safetyFor(p.id, j.id, known?.phone?.safety)) })) };
   });
-  const self = { id, name: label(os.hostname(), "PC"), self: true, connected: true, seen: null, disks: volumes, cards };
-  return { v: 2, files: !!d.notify?.phone?.files, pcs: [self, ...others], clouds: connections };
+  const self = { id, name: label(os.hostname(), "PC"), self: true, system, version, connected: true, seen: null, disks: volumes, cards };
+  // Those that look after this PC. Never how they are reached.
+  const bosses = bossesView(d.bosses).slice(0, PAGE).map(({ id, name, online }) => ({ id, name: label(name, "PC"), online }));
+  return { v: 2, bosses, files: !!d.notify?.phone?.files, add: !!d.notify?.phone?.add, pcs: [self, ...others], clouds: connections };
 }
 
 export function virtualSummary(d: Data, world: World, tr: Translate) {
@@ -179,7 +186,7 @@ export function virtualSummary(d: Data, world: World, tr: Translate) {
       connections.push(...remote.all.values());
       const disks = spotsOn(pc).flatMap(({ cloud, name, total, free }, i) => cloud || total === null || free === null ? [] :
         [{ name: /^[A-Z]:$/.test(name) ? name : "Disk " + (i + 1), size: total, free }]);
-      return { id: pc.id, name: label(pc.name, "PC"), virtual: true, self: false, connected: pc.online, seen: null, disks, cards: cards(pc.id) };
+      return { id: pc.id, name: label(pc.name, "PC"), virtual: true, self: false, system: "windows", version: version && Math.max(1, version - pc.behind), connected: pc.online, seen: null, disks, cards: cards(pc.id) };
     });
     return { pcs, local: cards(""), clouds: connections };
   });
@@ -220,7 +227,9 @@ function progressOf(d: Data, pc: unknown, world?: World) {
   return { page: 1, pages: 1, total: cards.length, data: { cards } };
 }
 
-function selection(d: Data, request: Record<string, unknown>, world?: World) {
+export const busyOn = (d: Data, pc: string, world?: World) => { try { return progressOf(d, pc, world).data.cards.slice(0, PAGE).map(({ id }) => id); } catch { return []; } };
+
+export function selection(d: Data, request: Record<string, unknown>, world?: World) {
   const ids = requestedIds(request);
   const pcs = [{ id: d.relay!.pc, name: label(os.hostname(), "PC"), connected: true },
     ...(d.pcs?.list ?? []).map(p => ({ id: publicId(p), name: label(p.name, "PC"), connected: farView(p).online })),
@@ -312,14 +321,14 @@ export async function tabCounts(d: Data, world?: World) {
   return new Map(each);
 }
 
-async function phoneFaults(d: Data, pcs: Chosen, { page, fault }: Record<string, unknown>, world?: World) {
+async function phoneFaults(d: Data, pcs: Chosen, { page, fault, rows: size }: Record<string, unknown>, world?: World) {
   if (typeof page !== "number" || !Number.isSafeInteger(page) || page < 1 ||
       fault !== undefined && !kinds.some(kind => kind === fault)) throw Error();
   const all = await faultsOn(d, pcs, world), counts = new Map<string, number>();
   for (const { issue: { kind } } of all) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const rows = all.filter(({ issue }) => fault === undefined || fault === issue.kind);
   rows.sort((a, b) => (b.issue.since ?? 0) - (a.issue.since ?? 0));
-  const result = part(rows, page);
+  const result = part(rows, page, rowsIn(size));
   const data = result.data.map(({ issue, pc }) => {
     const { name, names, type, kind, reason, since } = issue;
     const card = names ? name + " " + faultText(names, "Backup") : name;
@@ -327,7 +336,7 @@ async function phoneFaults(d: Data, pcs: Chosen, { page, fault }: Record<string,
     return { id, fault: kind, ...((type || kind === "디스크") && { card: faultText(card, "Backup"), cardKind: type }), pc: pc.id, pcName: faultText(pc.name, "PC"),
       reason: faultText(reason, kind), ...(since !== undefined && Number.isFinite(since) && { since: new Date(since).toISOString() }) };
   });
-  return { ...result, data, faults: kinds.filter(kind => kind === "디스크" || counts.has(kind)).map(fault => ({ fault, count: counts.get(fault) ?? 0 })) };
+  return { ...result, ...(size !== undefined && { rows: rowsIn(size) }), data, faults: kinds.filter(kind => kind === "디스크" || counts.has(kind)).map(fault => ({ fault, count: counts.get(fault) ?? 0 })) };
 }
 
 export async function readTarget(d: Data, request: Record<string, unknown>, world?: World) {
@@ -350,7 +359,7 @@ export async function readTarget(d: Data, request: Record<string, unknown>, worl
       const part = world?.run(() => virtualPart(world, virtualId(pc.id) ? pc.id : ""));
       detail = await eggDetails(d, question, part);
     }
-    return { page: 1, pages: 1, total: 1, data: { ...detail, ...origin(pc), files: !!d.notify?.phone?.files } };
+    return { page: 1, pages: 1, total: 1, data: { ...detail, ...origin(pc), ...(virtualId(question.card) && { virtual: true }), files: !!d.notify?.phone?.files } };
   }
   if (request.what === "eggs") {
     if (typeof request.pc !== "string" || pcs.length !== 1) throw Error();
@@ -358,7 +367,7 @@ export async function readTarget(d: Data, request: Record<string, unknown>, worl
     const peer = virtualId(pc.id) ? undefined : target(d, pc.id);
     if (!peer) return cardEggs(d, question, world?.run(() => virtualPart(world, virtualId(pc.id) ? pc.id : "")));
     if (virtualId(question.card)) throw Error();
-    const query = new URLSearchParams({ what: "eggs", card: question.card, page: String(question.page), ...(question.place && { place: question.place }) });
+    const query = new URLSearchParams({ what: "eggs", card: question.card, page: String(question.page), ...(question.place && { place: question.place }), ...(question.rows && { rows: String(question.rows) }) });
     const reply = await through(peer, "view", "GET", "/api/jobs/phone-read?" + query, undefined, "phone");
     if (reply.status !== 200) throw new Unavailable(upgrade);
     return peerCard(reply.body as CardAnswer);
@@ -377,14 +386,13 @@ export async function readTarget(d: Data, request: Record<string, unknown>, worl
   if (request.what === "faults") return phoneFaults(d, pcs, request, world);
   if (!byPc) {
     if (!["files", "stats", "recent", "activity"].includes(String(request.what)) ||
-      [request.rows, request.side, request.lines].some(n => n !== undefined) && request.what !== "files" ||
-      request.rows !== undefined && request.side === undefined && pcs.length !== 1) throw Error();
+      [request.side, request.lines].some(n => n !== undefined) && request.what !== "files") throw Error();
     const ask = (request: Record<string, unknown>) => combined(pcs, request, (pc, page) => readOne(d, { ...request, pc, page }, world));
     try { return await ask(request); } catch (e) {
       // A PC with an older dashboard does not know the two sides. All are told as before then.
       if (!(e instanceof NoSides)) throw e;
       if (request.card !== undefined && request.lines !== undefined) throw new Unavailable(upgrade);
-      return ask({ ...request, side: undefined, lines: undefined, rows: pcs.length === 1 ? request.rows : undefined });
+      return ask({ ...request, side: undefined, lines: undefined });
     }
   }
   const { page } = request;
@@ -406,7 +414,7 @@ export async function readTarget(d: Data, request: Record<string, unknown>, worl
     return { ...pc, count: 0, size: null, last: null };
   }));
   const known = groups.filter(group => "count" in group);
-  return { ...part(groups.map(p => ({ ...p, ...origin(p) })), page), ...fileTotals(known), ...partial(groups) };
+  return { ...part(groups.map(p => ({ ...p, ...origin(p) })), page, rowsIn(request.rows)), ...(request.rows !== undefined && { rows: rowsIn(request.rows) }), ...fileTotals(known), ...partial(groups) };
 }
 
 async function readOne(d: Data, request: Record<string, unknown>, world?: World) {
@@ -441,13 +449,15 @@ async function readOne(d: Data, request: Record<string, unknown>, world?: World)
   if (typeof span === "string") query.set("span", span);
   if (typeof card === "string") query.set("card", card);
   const reply = await through(pc, "view", "GET", "/api/jobs/phone-read?" + query, undefined, "phone");
+  let early: Awaited<ReturnType<typeof phoneStats>> | undefined; // what a version without all charts said
   if (reply.status === 200) {
     const answer = reply.body as Awaited<ReturnType<typeof phoneRead>>;
-    const { page, pages, total, data } = answer;
+    const { page, pages, total, data } = answer, sized = typeof answer.rows === "number" && { rows: answer.rows };
     // Older workers ignore away. Recompute from their logs instead of mixing spans.
-    const older = what === "stats" && running === true && !("from" in data && "to" in data);
-    if (what !== "files" && !older) return { page, pages, total, data };
-    if ("count" in answer) return { page, pages, total, data, count: answer.count, size: answer.size, ...("sides" in answer && { sides: answer.sides }),
+    const older = what === "stats" && running === true && !("from" in data && "to" in data && "charts" in data);
+    if (older && "from" in data && "to" in data) early = { page, pages, total, data } as typeof early;
+    if (what !== "files" && !older) return { page, pages, total, data, ...sized };
+    if ("count" in answer) return { page, pages, total, data, count: answer.count, size: answer.size, ...sized, ...("sides" in answer && { sides: answer.sides }),
       ...(card !== undefined && store !== undefined && "account" in answer && typeof answer.account === "string" && { account: answer.account.slice(0, 320) }) };
   } else if (reply.status !== 404) throw Error();
   const state = stateOf(pc), jobs = state?.jobs;
@@ -461,7 +471,8 @@ async function readOne(d: Data, request: Record<string, unknown>, world?: World)
       return body as import("./disk-pages").FilesPage;
     });
   }
-  if (what !== "stats" || !jobs) throw new Unavailable(upgrade);
+  if (what !== "stats" || !jobs) { if (early) return early; throw new Unavailable(upgrade); }
+  // What it said itself has ten on a page, so this has too.
   return phoneStats(jobs, page, span, async id => {
     if (!/^[\w-]+$/.test(id)) throw Error();
     return readLog(id, async (url) => {
@@ -469,7 +480,7 @@ async function readOne(d: Data, request: Record<string, unknown>, world?: World)
       if (status !== 200) throw new Error((body as { error?: string })?.error);
       return body;
     }).catch(() => { throw new Unavailable(upgrade); });
-  }, undefined, running === true, away);
+  }, undefined, running === true, away).catch((e) => { if (early) return early; throw e; });
 }
 
 export const BUSY = "이미 백업 중";

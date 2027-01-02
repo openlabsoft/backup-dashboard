@@ -1,5 +1,5 @@
 import type { JobView } from "./types";
-import { placesOf } from "./places";
+import { ordinaryOf, placesOf } from "./places";
 import { isAway, isBuilder, isHeld, viaOf } from "./held";
 import { cloudName, needsTemp, signsIn } from "./steps";
 
@@ -19,7 +19,7 @@ export function missingOf(job: JobView, exe: (name: string) => string): string[]
     ...(needsTemp(job) ? [["중간 저장 폴더", job.tempDir]] as [string, unknown][] : []),
     ...(job.time === undefined ? [] : [["백업 파일 이름", job.prefix]] as [string, unknown][]),
     ...(job.type === "gitea" || job.type === "perforce" ? [["서비스 이름", job.service]] as [string, unknown][] : []),
-    ...placesOf(job).flatMap(({ dest, drive, placeOff }, i, places) => placeOff ? [] : ((drive?.s3
+    ...ordinaryOf(job).flatMap(({ dest, drive, placeOff }, i, places) => placeOff ? [] : ((drive?.s3
       ? [[`${cloudName(drive)}에 저장할 곳`, drive.folder && (drive.s3.region || drive.s3.kind === "azure" || signsIn(drive.s3))], [`${cloudName(drive)}의 키`, drive.s3.accessKey && (drive.hasSecret || signsIn(drive.s3))]] : drive
       ? [["클라이언트 ID", drive.clientId], ["클라이언트 보안 비밀", drive.hasSecret], ["구글 드라이브 저장 URL", drive.folder], ...(drive.split ? [["압축 파일 하나당 최대 용량", drive.splitGb]] : [])]
       : [["백업 파일 폴더", dest]]) as [string, unknown][]).map(([text, value]): [string, unknown] => [places.length > 1 ? `저장 위치 ${i + 1} ${text}` : text, value])),

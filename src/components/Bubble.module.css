@@ -4,6 +4,12 @@ dialog.bubble::backdrop { background: transparent; }
 .bubble[data-under] { transform-origin: var(--tail) 0; }
 .bubble::after { content: ""; position: absolute; left: var(--tail); bottom: -9px; width: 14px; height: 14px; margin-left: -7px; border: solid var(--accent); border-width: 0 2px 2px 0; border-bottom-right-radius: 3px; background: inherit; transform: rotate(45deg); }
 .bubble[data-under]::after { top: -9px; bottom: auto; transform: rotate(225deg); }
+/* Beside a list in another bubble: the tail points at the line that was pressed. */
+.bubble[data-side="right"] { transform-origin: 0 var(--tail); }
+.bubble[data-side="left"] { transform-origin: 100% var(--tail); }
+.bubble[data-side]::after { top: var(--tail); bottom: auto; margin-top: -7px; }
+.bubble[data-side="right"]::after { left: -9px; margin-left: 0; transform: rotate(135deg); }
+.bubble[data-side="left"]::after { left: auto; right: -9px; margin-left: 0; transform: rotate(-45deg); }
 .bubble b { color: var(--accent-strong); }
 .bubble p { margin: 4px 0 6px; }
 .bubble dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; font-size: 0.86rem; }
@@ -13,4 +19,9 @@ dialog.bubble::backdrop { background: transparent; }
 @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
 .says { box-sizing: border-box; max-width: min(240px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); padding: 7px 13px; border-radius: 16px; font-size: 0.82rem; font-weight: 600; pointer-events: none; transition: opacity 0.3s; }
 .says[data-away] { opacity: 0; }
+/* What was not saved, and why: see notSaved in explain.ts. */
+.says[data-unsaved] { display: grid; gap: 2px; max-width: min(340px, calc(100vw - 16px)); padding: 9px 15px 10px; border-color: var(--failed); line-height: 1.4; }
+.says[data-unsaved]::after { border-color: var(--failed); }
+.says[data-unsaved] strong { color: var(--failed); font-size: 0.88rem; font-weight: 750; }
+.says[data-unsaved] span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 @media (prefers-reduced-motion: reduce) { .bubble { animation: none; } .says { transition: none; } }

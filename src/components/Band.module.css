@@ -1,0 +1,12 @@
+/* As high folded as open. The room around what is in the box folds with it, so nothing jumps at the end. */
+.band.band.band { flex-wrap: nowrap; justify-content: space-between; cursor: pointer; user-select: none; margin-bottom: 0; transition: background-color 0.15s, border-radius var(--slide), border-color var(--slide); }
+.band.band.band:hover { background: color-mix(in srgb, var(--wash) 24%, var(--solid)); }
+.band.band.band[data-shut] { border-radius: 11px; border-bottom-color: transparent; }
+.line { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; cursor: pointer; }
+.line > p { flex: 1; min-width: 0; }
+/* The arrow is higher than the words, and takes no room for that. */
+.band.band > button, .line > button { margin-block: -6px; margin-inline-end: -10px; }
+.box.box.box { padding-bottom: 0; }
+.steps { padding: 12px 0; }
+.rows { padding-bottom: 5px; }
+@media (prefers-reduced-motion: reduce) { .band.band.band { transition: none; } }

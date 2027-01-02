@@ -2,6 +2,7 @@ import { checkNested } from "./store-path";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isPre } from "./pre";
 import { MARKER } from "./status";
 import { diskThere, fold } from "./platform";
 import { read } from "./store";
@@ -68,5 +69,8 @@ export async function dropLeft(job: Job) {
 }
 
 // Nothing changed since the newest backup.
-export const isSame = (m: Marker, print: string) => m.print === print && m.of !== undefined && m.of === m.snapshots.at(-1);
+export const isSame = (m: Marker, print: string) => m.print === print && m.of !== undefined && m.of === m.snapshots.findLast((name) => !isPre(name));
 export const saveMarker = (job: Job, m: Marker) => fs.writeFile(path.join(job.dest, MARKER), JSON.stringify(m, null, 2));
+
+// Those of its own that lie there now.
+export const onDiskNames = async (job: Job) => (await readDest(job)).snapshots;

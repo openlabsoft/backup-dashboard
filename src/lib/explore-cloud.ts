@@ -44,7 +44,7 @@ export function pathIn(root: Pick<Root, "path" | "drive">, folder: string): stri
 
 // ---- What a cloud says ----
 
-type Item = { drive?: string; ref: string; name: string; folder: boolean; size: number | null; at?: string; owner?: string; set?: string; parent?: string };
+export type Item = { drive?: string; ref: string; name: string; folder: boolean; size: number | null; at?: string; owner?: string; set?: string; parent?: string };
 const KEEP = 30_000, KNOWN = 300_000, FRESH = 1000; // ms
 const MANY = 10_000; // of one folder outside of the stores, more of it is not read
 const levels = new Map<string, { at: number; work: Promise<Item[]> }>(), met = new Map<string, { at: number; item: Item }>();
@@ -497,6 +497,22 @@ export async function cloudMake(g: Ground, body: Body): Promise<ExploreStep> {
   if (!s3) return { path: pathTo(store, (await make(jobOf(store), { name, parents: [dir.ref || googleTop(store)] })).id), name };
   await newFolder(s3, [s3.prefix, `${dir.ref}${name}/`].filter(Boolean).join("/"));
   return { path: pathTo(store, `${dir.ref}${name}/`), name };
+}
+// A folder of Google Drive outside of the stores, for files that are dropped into it, see explore-put.ts. No folder of a store or a backup in it is ever given.
+const ONLY_BACKUPS = "저장소에는 백업 파일만 넣을 수 있음";
+export async function cloudInto(g: Ground, raw: string) {
+  const { store, trail, item } = await reach(g, raw, FRESH), dir = trail.at(-1)!, job = jobOf(store);
+  if (item) throw new Error("폴더가 아님");
+  if (!store.out) throw new Error(ONLY_BACKUPS);
+  if (store.drive!.s3) throw new Error("PC 폴더와 구글 드라이브에만 가능");
+  if (dir.ref === SHARED || dir.ref === DRIVES) throw new Error("안의 폴더를 연 뒤 가능");
+  const top = dir.ref || await topId(store), whole = { ...store, out: undefined }, shops = new Set(g.stores.filter((s) => s.cloud && !s.drive!.s3).map(subOf));
+  const block = ({ ref, owner }: { ref: string; owner?: string }) => (shops.has(ref) ? ONLY_BACKUPS : owner ? "백업 파일이라 불가" : "");
+  const no = store.out.some((s) => !subOf(s)) ? ONLY_BACKUPS : [{ ref: top }, ...trail.slice(1).map(({ ref }) => met.get(metId(store, ref))?.item ?? { ref })].map(block).find(Boolean);
+  if (no) throw new Error(no);
+  const { capabilities } = await twice(async () => json<{ capabilities?: { canAddChildren?: boolean } }>(await ask(job, `${FILES}/${top}?supportsAllDrives=true&fields=capabilities(canAddChildren)`)));
+  if (capabilities?.canAddChildren === false) throw new Error("이 폴더에 넣을 권한 없음");
+  return { job, top, block, title: dir.name, where: trail.map((one) => one.name).join(" > "), free: roomOf(g, store).free, inside: (ref: string) => googleLevel(whole, ref) };
 }
 // A zip there, or the parts of one, to be read from any place in it: see explore-zip.ts.
 export async function cloudPack(g: Ground, raw: string, whole: boolean): Promise<Pack> {

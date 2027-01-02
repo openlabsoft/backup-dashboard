@@ -57,8 +57,8 @@ export default function Eggs({ pane }: { pane: Pane }) {
             <div className={styles.board}>
               {(whole ? files : files.slice(0, FEW)).map((one) => (
                 <button key={one.path} type="button" className={styles.egg} {...attributes(one)}>
-                  <svg viewBox="-20 -22 40 44" width="62" height="68" aria-hidden="true">
-                    <FileEgg at={one.file!.at} shapes={[one.file!.shape]} places={[{ id: "here", drive: its?.store?.cloud && driveOf(its.store.cloud) }]} drill={one.file!.drill} nth={one.file!.nth ?? 0} fresh={false} size={one.bytes} stored={one.file!.copy} />
+                  <svg viewBox="-22 -21.5 44 48.4" width="66" height="73" aria-hidden="true">
+                    <FileEgg at={one.file!.at} shapes={[one.file!.shape]} places={[{ id: "here", drive: its?.store?.cloud && driveOf(its.store.cloud) }]} drill={one.file!.drill} nth={one.file!.nth ?? 0} fresh={false} size={one.bytes} stored={one.file!.copy} look={one.file} />
                   </svg>
                   <span>{one.file!.at ? day(one.file!.at) : <b data-keep>{one.name}</b>}</span>
                 </button>

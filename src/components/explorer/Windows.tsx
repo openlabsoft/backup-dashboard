@@ -105,7 +105,7 @@ export function About({ x, pc, path, its, way, onClose }: { x: Explorer; pc: str
   const unknown = many && its.some((each) => each.bytes === null);
   const rows: [string, React.ReactNode][] = many ? [["안에 있는 것", countWord(its)], ["용량", unknown ? "확인 중" : bytes(sumOf(its))]] : !one ? [] : [
     ["종류", kindWord(one)],
-    ...(file ? [["백업 카드", <span key="card" data-keep>{file.card.name}</span>], ["백업한 날짜", file.at ? time(file.at) : ""], ["나눈 파일", file.parts ? `${file.parts}개` : ""], ["복원 테스트", file.drill ? DRILL[file.drill] : ""]] as [string, React.ReactNode][] : []),
+    ...(file ? [["백업 카드", <span key="card" data-keep>{file.card.name}</span>], ["백업한 날짜", file.at ? time(file.at) : ""], ["나눈 파일", file.parts ? `${file.parts}개` : ""], ["복원 테스트", file.drill ? DRILL[file.drill] : ""], ["메모", file.note ?? ""], ["잠금", file.lock ? "잠김" : ""]] as [string, React.ReactNode][] : []),
     ...(one.folder ? [["안에 있는 것", insideWord(one.inside)], ["하위 폴더까지", about ? two(about.folders, about.files) : problem ? "" : "확인 중"]] as [string, React.ReactNode][] : []),
     ["용량", about ? (about.bytes === null ? "확인 불가" : bytes(about.bytes)) : one.folder && one.bytes === null ? (problem ? "" : "확인 중") : sizeWord(one.bytes)],
     ["만든 날짜", about?.made ? time(about.made) : ""], ["바뀐 날짜", one.at ? time(one.at) : ""],

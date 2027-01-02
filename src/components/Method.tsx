@@ -38,10 +38,10 @@ export function formName({ type, method }: Pick<Job, "type" | "method">) {
   return FORMS[method === "sync" ? 2 : CHOICES[type].findIndex((c) => c && (c.own || (!!c.way && c.way === method)))];
 }
 
-type CardProps = { group: string; value?: string; name: string; checked: boolean; can: boolean; best?: boolean; onPick: () => void };
-export const Card = ({ group, value, name, checked, can, best: suggested, onPick }: CardProps) => (
+type CardProps = { group: string; value?: string; name: string; checked: boolean; can: boolean; best?: boolean; no?: string; onPick: () => void }; // no: why it cannot be picked
+export const Card = ({ group, value, name, checked, can, best: suggested, no = "지원 안 함", onPick }: CardProps) => (
   <label data-can={can}>
-    <input type="radio" name={group} value={value} checked={checked} onChange={(e) => can ? onPick() : explain(e.currentTarget, "지원 안 함")} />
+    <input type="radio" name={group} value={value} checked={checked} onChange={(e) => can ? onPick() : explain(e.currentTarget, no)} />
     <span><b>{name}{suggested && <em>권장</em>}{!can && <small>지원 안 함</small>}</b></span>
   </label>
 );

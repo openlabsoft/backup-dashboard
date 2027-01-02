@@ -17,13 +17,13 @@ const field = { type: "password", autoComplete: "new-password", maxLength: LOCK_
 
 // The password for what goes up to a cloud, one for the whole backup. The page is told only whether there is one.
 export default function Lock({ job, method, clouds }: { job: Job; method: string; clouds: boolean }) {
-  const { lock, locks, pc } = (useContext(Live) ?? job) as JobView;
+  const { lock, locks, pc, cloudStores } = (useContext(Live) ?? job) as JobView;
   const [on, setOn] = useState(!!lock?.on);
   const [changes, setChanges] = useState(false);
   const [typed, setTyped] = useState({ pass: "", again: "" });
   const box = useRef<HTMLElement>(null);
   const whole = onlyFiles({ type: job.type, method: method as Job["method"] });
-  const why = !locks ? (pc && !pc.startsWith(OURS) ? "그 PC의 프로그램 버전업 필요" : "가상 카드에서는 사용 불가") : whole ? "압축 파일로 올리는 백업만 가능" : !clouds ? "클라우드 저장 위치 필요" : "";
+  const why = !locks ? (pc && !pc.startsWith(OURS) ? "그 PC의 프로그램 버전업 필요" : "가상 카드에서는 사용 불가") : whole ? "압축 파일로 올리는 백업만 가능" : !clouds && !cloudStores?.length ? "클라우드 저장 위치 필요" : "";
   const asks = on && (!lock?.has || changes);
   // Saved with the form still open: what was typed is never shown again.
   useEffect(() => {
@@ -54,7 +54,7 @@ export default function Lock({ job, method, clouds }: { job: Job; method: string
         <div className={look.inside}>
           {lock?.has && !changes && (
             <div className={look.set}>
-              <p><b>암호 설정됨</b><span>새 백업부터 암호를 걸어 올림</span></p>
+              <p><b>암호 설정됨</b><span>새로 올리는 파일부터 암호 적용</span></p>
               <button type="button" className={styles.quiet} onClick={() => setChanges(true)}><Sign of="lock" />암호 바꾸기</button>
             </div>
           )}

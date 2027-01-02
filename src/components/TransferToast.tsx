@@ -73,6 +73,7 @@ function useLayer() {
 function outcome({ ended, kind }: Transfer["copying"]) {
   if (!ended) return "";
   if (kind === "delete" || kind === "download") return ended.text;
+  if (kind === "put") return ended.text === "취소됨" ? tr(ended.text) : ended.text;
   if (!ended.good) return ended.text === "취소됨" || ended.text.includes("개 실패") ? tr(ended.text) : `${tr("실패")}  ${tr(ended.text)}`;
   const copied = /^백업 파일 (\d+)개 복사 완료(?:\. (\d+)개는 이미 있음)?$/.exec(ended.text);
   if (!copied) return tr(ended.text);
@@ -101,7 +102,7 @@ function Line({ item }: { item: Transfer }) {
     } finally { setBusy(false); }
   };
   const name = [!deletes && source !== "virtual" && pc && pcNameOf(pc), source === "many" ? tr(item.name) : item.name].filter(Boolean).join("  ");
-  const state = deletes ? "삭제 중" : fetches ? "내려받는 중" : kind === "move" ? "이동 중" : "복사 중", count = (many: number) => (deletes ? many.toLocaleString(language) : many);
+  const state = deletes ? "삭제 중" : fetches ? "내려받는 중" : kind === "put" ? "넣는 중" : kind === "move" ? "이동 중" : "복사 중", count = (many: number) => (deletes ? many.toLocaleString(language) : many);
   return (
     <div className={styles.line} data-failed={failed || undefined}>
       <div className={styles.info}>

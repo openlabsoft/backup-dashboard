@@ -1,24 +1,30 @@
+import { ordinary } from "@/lib/kept-log";
 import { OURS } from "@/lib/virtual-id";
-import { type DisksPage, disksPage, FILES_PER_PAGE, type FilesPage, filesPage, type Folder, type SpotSum, type Use, usesPage } from "@/lib/disk-pages";
+import { type DisksPage, type SpotSum, type Use } from "@/lib/disk-pages";
+import { ALONE } from "@/lib/mark-words";
+import DiskFiles from "./DiskFiles";
+import { type Pages, readFiles, readSpots, readUses, type Row, rowKey } from "./disk-read";
+import { stateOf } from "./Lying";
 import { FIXED } from "@/lib/fixed";
+import { whyKept } from "@/lib/mark-words";
 import { fullIn, TREND } from "@/lib/full-in";
 import { flushSync } from "react-dom";
-import type { Page } from "@/lib/pages";
-import type { Listed } from "@/lib/retention";
-import { everyPage, paged, query } from "./paged";
+import { everyPage } from "./paged";
 import { pollAfter } from "./poll";
 import Tip from "./Tip";
 import { deleteWait, useTransfers } from "./transfers";
 import { block } from "./explain";
+import { language, tr } from "@/i18n";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DisksView, KeptView } from "@/lib/disks";
+import type { KeptView } from "@/lib/disks";
 import type { JobView, PcView } from "@/lib/types";
-import { ask } from "./ask";
 import styles from "./Disks.module.css";
 import Arrow from "./Arrow";
 import PageNumbers from "./PageNumbers";
-import DisksDrop from "./DisksDrop";
-import { bytes, time } from "./format";
+import DrivePath, { DriveName } from "./DrivePath";
+import { placeAccount } from "./accounts";
+import { placesOf } from "@/lib/places";
+import { bytes } from "./format";
 import Fold from "./Fold";
 import { hold } from "./still";
 import { useFold, type useFolds } from "./folds";
@@ -26,13 +32,13 @@ import Icon, { Sign } from "./Icon";
 import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import { Near } from "./near";
-import { at, may } from "./me";
 import State from "./Online";
-import Tidy, { ManageDisk } from "./Tidy";
+import Tidy, { type Disk, type Gathered, ManageDisk } from "./Tidy";
 
 const PER_PAGE = 10, CLOUD = 690; // px: about as high as one with ten cards
 const AGAIN = 30_000, SOON = 3000; // ms until it is asked again: usually, and while something is still being measured
 const NONE = "\u00a0";
+const n = (many: number) => many.toLocaleString(language);
 type View = Pick<DisksPage, "all" | "soon"> & { spots: SpotSum[]; turn: number }; // turn: another number for each look at the disks
 type Known = { view?: View; problem?: string };
 const LOW = ["", "용량 얼마 안 남음", "용량 부족"];
@@ -40,25 +46,11 @@ const LOW = ["", "용량 얼마 안 남음", "용량 부족"];
 let last: Record<string, Known> = {}; // what was said before, to begin with when somebody comes back to this tab
 let turns = 0;
 
-// A PC with an older version says everything at once: the pages are made of that here.
-const wholes = new Map<string, { turn: number; value: Promise<DisksView> }>();
-function wholeOf(pc: string, turn: number, open = false) {
-  const key = `${pc} ${open}`;
-  let known = wholes.get(key);
-  if (known?.turn !== turn) wholes.set(key, known = { turn, value: ask<DisksView>(at(pc, `/api/disks${open ? "?open=yes" : ""}`)) });
-  return known.value;
-}
 async function readView(pc: string): Promise<View> {
-  const turn = ++turns, read = (after?: string) => paged<DisksPage>(pc, `/api/disks/page${query({ after })}`, async () => disksPage(await wholeOf(pc, turn), after));
+  const turn = ++turns, read = (after?: string) => readSpots(pc, turn, after);
   const first = await read(), spots = first.next ? [...first.items, ...await everyPage((after) => read(after ?? first.next), ({ id }) => id)] : first.items;
   return { all: first.all, soon: first.soon, spots, turn };
 }
-type Row = Use | Folder;
-type Pages<T> = Page<T> & { soon?: true };
-const rowKey = (row: Row) => ("what" in row ? `${row.what} ${row.job}` : `${row.id} ${row.place.id}`);
-const readUses = (pc: string, turn: number, spot: string, after?: string) => paged<Pages<Row>>(pc, `/api/disks/uses${query({ spot, after })}`, async () => usesPage(await wholeOf(pc, turn), spot, after));
-const readFiles = (pc: string, turn: number, of: { spot: string; card?: string; place?: string; page?: string }, open: boolean, after?: string) => paged<FilesPage>(pc, `/api/disks/files${query({ ...of, open: open ? "yes" : "", after })}`, async () => filesPage(await wholeOf(pc, turn, open), of, after));
-
 // A list of which the next ones are read when one gets near its end, and all that were read anew with each look at the disks.
 function useList<T>(active: boolean, turn: number, read: (after?: string) => Promise<Pages<T>>, keyOf: (one: T) => string) {
   const [its, setIts] = useState<{ all: T[]; next?: string; total: number; soon?: true } | null>(null);
@@ -101,8 +93,8 @@ function useList<T>(active: boolean, turn: number, read: (after?: string) => Pro
   return { all: its?.all ?? [], total: its?.total ?? 0, more: its?.next ? more : undefined };
 }
 // What each PC says of its disks. One that cannot be asked keeps what it said last.
-// done: another number when something came of the virtual cards.
-function useDisks(list: PcView[], jobs: JobView[], done?: number): [Record<string, Known>, () => void, number] {
+// done: another number when something came of the virtual cards. news: the newest of what was done with a backup file anywhere.
+function useDisks(list: PcView[], jobs: JobView[], done?: number, news?: string): [Record<string, Known>, () => void, number] {
   const [known, setKnown] = useState(last);
   const [turn, setTurn] = useState(0);
   const polls = useRef(new Map<string, { key: string; stop: () => void }>());
@@ -113,10 +105,10 @@ function useDisks(list: PcView[], jobs: JobView[], done?: number): [Record<strin
   useEffect(() => {
     // A new reading from one worker only calls that PC, including when a second store changed.
     const byPc = new Map<string, unknown[]>();
-    for (const pc of list) if (pc.online) byPc.set(pc.id, pc.id.startsWith(OURS) ? [pc.count, done] : []);
+    for (const pc of list) if (pc.online) byPc.set(pc.id, pc.id.startsWith(OURS) ? [pc.count, done] : [news]);
     for (const job of jobs) {
       const rooms = Object.values(job.rooms ?? {}).map((r) => [r.free, r.short, r.more]);
-      byPc.get(job.pc ?? "")?.push([job.id, job.log[0]?.at, job.keep, job.count, job.counts, rooms]);
+      byPc.get(job.pc ?? "")?.push([stateOf(job), job.keep, rooms]);
     }
     const active = polls.current;
     for (const [id, poll] of active) if (!byPc.has(id)) {
@@ -139,90 +131,38 @@ function useDisks(list: PcView[], jobs: JobView[], done?: number): [Record<strin
       active.set(id, { key, stop: () => { left = true; timer?.(); } });
       if (document.hidden) timer = pollAfter(look, 0); else void look();
     }
-  }, [list, jobs, turn, done]);
+  }, [list, jobs, turn, done, news]);
   return [known, useCallback(() => setTurn((n) => n + 1), []), turn];
 }
 
 // Not among the signs that all share.
 const DiskSign = () => <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 5h13l2.500 9v4a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18v-4z" /><path d="M3 14h18M16.500 17h1" /></svg>;
-const STATE: Record<NonNullable<KeptView["state"]>, string> = { looks: "확인 중", ok: "정상", other: "백업할 때와 내용이 다름", unknown: "확인 불가" };
-const DRILL: Record<NonNullable<KeptView["drill"]>, string> = { ok: "복원 테스트 성공", failed: "복원 테스트 실패", skipped: "복원 테스트 건너뜀" };
-
-// One kept backup in the box of its disk.
-function File({ file, ...props }: Omit<React.ComponentProps<typeof DisksDrop>, "frame" | "onClose" | "at">) {
-  const frame = useRef<HTMLLIElement>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <li ref={frame} className={styles.file}>
-      <span className={styles.name}><b title={file.name}>{file.name}</b>
-        <span className={styles.states}><time>{file.at ? time(file.at) : NONE}</time>{file.state && <em data-state={file.state}>{STATE[file.state]}</em>}{file.last && <em data-state="last">가장 최근</em>}{file.drill && <em data-state={file.drill === "ok" ? "drill" : file.drill === "failed" ? "other" : "unknown"}>{DRILL[file.drill]}</em>}</span>
-      </span>
-      <span className={styles.size}>{file.bytes === null ? NONE : bytes(file.bytes)}</span>
-      {may("delete") && <button type="button" className={styles.drop} aria-label={`${file.name} 삭제`} {...block(file.no || props.waiting || (file.state === "looks" && "확인 중"), !file.no && (!!props.waiting || file.state === "looks"))} aria-expanded={open || undefined} onClick={() => setOpen(!open)}><Sign of="remove" />삭제</button>}
-      {open && may("delete") && <DisksDrop {...props} file={file} frame={frame} onClose={() => setOpen(false)} />}
-    </li>
-  );
-}
-
 // One disk or account: how full it is and with what, and below it every backup that is there.
 type Opened = [string[], (keys: string[]) => void]; // the backups of which every file is shown
-// The files of one card at one place.
-function Files({ open, turn, pc, spot, card, place, children }: { open: boolean; turn: number; pc: string; spot: string; card: string; place: string; children: (file: KeptView) => React.ReactNode }) {
-  const page = useRef(1);
-  const list = useRef<HTMLUListElement>(null);
-  const [height, setHeight] = useState<number>();
-  const [shown, setShown] = useState<FilesPage>();
-  const [again, setAgain] = useState(0);
-  useEffect(() => {
-    if (!open) return;
-    let left = false, timer: (() => void) | undefined;
-    const read = async () => {
-      const requested = page.current;
-      const of = { spot, card, place };
-      let result = await readFiles(pc, turn, { ...of, page: String(requested) }, true);
-      // Older PCs only support cursors. Stop at the batch containing the requested page.
-      if (result.page === undefined) {
-        const number = Math.max(1, Math.min(requested, Math.ceil(result.total / FILES_PER_PAGE)));
-        let from = (number - 1) * FILES_PER_PAGE;
-        while (!left && result.next && from >= result.items.length) {
-          from -= result.items.length;
-          result = await readFiles(pc, turn, of, true, result.next);
-        }
-        result = { ...result, items: result.items.slice(from, from + FILES_PER_PAGE), page: number };
-      }
-      if (left) return;
-      page.current = result.page ?? 1;
-      setShown(result);
-      if (result.soon) timer = pollAfter(() => setAgain((n) => n + 1), SOON);
-    };
-    void read().catch(() => { /* retry with the next disk reading */ });
-    return () => { left = true; timer?.(); };
-  }, [open, turn, pc, spot, card, place, again]);
-  const showPage = (next: number) => {
-    if (next === page.current) return;
-    if (list.current && height === undefined) setHeight(list.current.getBoundingClientRect().height);
-    page.current = next;
-    setAgain((n) => n + 1);
-  };
-  const pages = Math.ceil((shown?.total ?? 0) / FILES_PER_PAGE);
-  return (
-    <Fold open={open && !!shown?.items.length} lazy>
-      <ul className={styles.inside} ref={list} style={{ height: pages > 1 ? height : undefined }}>{shown?.items.map(children)}</ul>
-      {pages > 1 && <div className={styles.pages}><PageNumbers page={shown?.page ?? 1} pages={pages} onPage={showPage} /></div>}
-    </Fold>
-  );
+// Where the files of a card lie. A folder in Google Drive is written as on the card itself, when the card is known here.
+function At({ job, place: { id, at: where, store }, plain }: { job?: JobView; place: Use["place"]; plain?: boolean }) {
+  const drive = job && !store ? placesOf(job).find((p) => p.id === id)?.drive : undefined;
+  if (!job || !drive || drive.s3 || drive.folder !== where) return plain ? store ? `${store} (${where})` : where : <small title={where}>{store ? `${store} (${where})` : where}</small>;
+  if (plain) return <DriveName job={job} drive={drive} />;
+  return <small className={styles.way}><DrivePath job={job} drive={drive} className={styles.path} of={placeAccount(job.id, id)} shown={{ place: id }} /></small>;
+}
+// The button that deletes old files of one disk, or of one card at one place there, and its speech bubble. no: why nothing can go.
+function Clean({ name, no, ...its }: { name: string; no?: string } & Omit<React.ComponentProps<typeof ManageDisk>, "frame" | "onClose">) {
+  const frame = useRef<HTMLSpanElement>(null), [open, setOpen] = useState(false);
+  return <span ref={frame} className={styles.clean}>
+    <button type="button" aria-label={`${name} ${tr("파일 정리")}`} aria-haspopup="dialog" aria-expanded={open} {...block(no)} onClick={() => setOpen(!open)}><Sign of="disk" /><span>파일 정리</span></button>
+    {open && <ManageDisk {...its} frame={frame} onClose={() => setOpen(false)} />}
+  </span>;
 }
 const Spot = memo(function Spot({ turn, spot, jobs, owner, opened: [open, setOpen], onDone }: { turn: number; spot: SpotSum; jobs: JobView[]; owner: PcView; opened: Opened; onDone: () => void }) {
   const on = owner.id;
   const transfers = useTransfers();
-  const [manage, setManage] = useState(false);
-  const controls = useRef<HTMLDivElement>(null);
   const { total, free, ours, low, more, count, hidden } = spot;
   const rest = total !== null && free !== null && ours !== null ? Math.max(0, total - free - ours) : null;
   const part = (n: number | null) => ({ width: `${total && n ? Math.min(100, Math.max(0.6, (n / total) * 100)) : 0}%` });
   const summary = spot.uses > 0, hasList = summary || spot.others > 0, temp = spot.temp ?? spot.others;
   const [expanded, setExpanded] = useFold(`disk cards ${on} ${spot.id}`, summary);
-  const { all: rows, total: folders, more: next } = useList<Row>(hasList && (expanded || manage), turn, (after) => readUses(on, turn, spot.id, after), rowKey);
+  const { all: rows, total: folders, more: next } = useList<Row>(hasList && expanded, turn, (after) => readUses(on, turn, spot.id, after), rowKey);
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(folders / PER_PAGE));
   const current = Math.min(page, pages);
@@ -240,17 +180,24 @@ const Spot = memo(function Spot({ turn, spot, jobs, owner, opened: [open, setOpe
     if (!row) return;
     keepPage(row.closest<HTMLElement>(`section.${styles.disks}`)!, () => row.getBoundingClientRect().bottom, () => setPage(number));
   }
-  // Every file that can be deleted there, of all cards: not only of those that were read so far.
-  const gather = async (): Promise<Listed[]> => {
-    const left = new Set<string>(), found = new Map<string, Listed>();
-    for (const row of await everyPage<Row>((after) => readUses(on, turn, spot.id, after), rowKey)) if (!("what" in row) && (row.trashed || row.sync || row.place.problem)) left.add(rowKey(row));
-    for (const file of await everyPage<KeptView>((after) => readFiles(on, turn, { spot: spot.id }, false, after), (one) => JSON.stringify([one.job, one.place, one.name]))) {
+  // Every file that can be deleted there, of all cards: not only of those that were read so far. only: of this card at this place.
+  const gather = async (only?: { card: string; place: string }): Promise<Gathered> => {
+    const left = new Set<string>(), found = new Map<string, { job: string; place: string; files: KeptView[] }>();
+    const newest = new Map<string, KeptView>(); // of those that are as the backup left them, also when it is locked
+    let total = 0;
+    if (!only) for (const row of await everyPage<Row>((after) => readUses(on, turn, spot.id, after), rowKey)) if (!("what" in row) && (row.trashed || row.sync || row.place.problem)) left.add(rowKey(row));
+    for (const file of await everyPage<KeptView>((after) => readFiles(on, turn, { spot: spot.id, ...only }, false, after), (one) => JSON.stringify([one.job, one.place, one.name]))) {
       const key = `${file.job} ${file.place}`;
-      if (file.guest || file.no || left.has(key)) continue;
+      if (left.has(key)) continue;
+      total++;
+      if (file.guest) continue; // these stay
+      if (!file.no && !(Date.parse(newest.get(key)?.at ?? "") >= Date.parse(file.at ?? ""))) newest.set(key, file);
+      if (whyKept(file)) continue;
       const its = found.get(key);
-      if (its) its.names.push(file.name); else found.set(key, { job: file.job, place: file.place, names: [file.name] });
+      if (its) its.files.push(file); else found.set(key, { job: file.job, place: file.place, files: [file] });
     }
-    return [...found.values()];
+    const all = [...found.values()];
+    return { total, listed: all.map(({ files, ...its }) => ({ ...its, names: files.map((f) => f.name) })), files: all.map(({ files }) => files.map((f) => ({ at: f.at ?? "", bytes: f.bytes, newest: newest.get(`${f.job} ${f.place}`) === f })).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) };
   };
   const facts: [string, string, number | null][] = [["ours", "백업", ours], ["rest", "백업이 아닌 것", rest], ["free", "남은 용량", free], ["", "전체", total]];
   const nameAt = (id: string, or?: string) => { const job = jobs.find((j) => j.id === id); return job ? nameOf(job) : or || NONE; };
@@ -264,18 +211,17 @@ const Spot = memo(function Spot({ turn, spot, jobs, owner, opened: [open, setOpe
       </header>
       <div className={styles.bar} data-none={!total || undefined} aria-hidden="true"><i data-of="ours" style={part(ours)} /><i data-of="rest" style={part(rest)} /></div>
       <dl>{facts.map(([of, name, n]) => <div key={name} data-of={of}><dt>{of && <i aria-hidden="true" />}{name}</dt><dd key={n === null ? NONE : bytes(n)}>{n === null ? NONE : bytes(n)}</dd></div>)}</dl>
-      {summary && <div className={styles.sum} ref={controls}>
-        <span>백업 파일<b key={count}>{`${count}개`}</b></span>
-        <button type="button" className={styles.manage} aria-haspopup="dialog" aria-expanded={manage} onClick={() => setManage(!manage)}>관리</button>
+      {summary && <div className={styles.sum}>
+        <span>백업 파일<b key={count}>{`${n(count)}개`}</b></span>
         {hidden && <Tip as="em" head={hidden || "목록 확인 불가"}>목록 확인 불가</Tip>}
+        <Clean name={spot.name} title={spot.name} about={spot.about} sign={spot.cloud ? <Mark drive={spot.cloud as never} size={19} /> : <DiskSign />} binned={spot.cloud?.s3?.kind === "onedrive"} pc={owner} jobs={jobs} turn={turn} onDone={onDone}
+          disk={{ spot: spot.id, cards: rows.flatMap((row) => ("what" in row ? [] : [row.id])) }} gather={() => gather()} />
         <Arrow open={expanded} name="백업 파일" onTurn={() => setExpanded(!expanded)} />
       </div>}
       {!summary && hasList && <div className={styles.sum} style={{ justifyContent: "space-between" }}>
         <span>중간 저장 폴더<b key={temp}>{`${temp}개`}</b></span>
         <Arrow open={expanded} name="중간 저장 폴더" onTurn={() => setExpanded(!expanded)} />
       </div>}
-      {manage && summary && <ManageDisk frame={controls} pc={owner} jobs={jobs} title={spot.name} onDone={onDone} onClose={() => setManage(false)}
-        disk={{ spot: spot.id, cards: rows.flatMap((row) => ("what" in row ? [] : [row.id])) }} gather={gather} />}
       {hasList && (
         <Fold open={expanded} lazy><ul className={styles.cards}>
           {rows.slice((current - 1) * PER_PAGE, current * PER_PAGE).map((row) => {
@@ -285,20 +231,24 @@ const Spot = memo(function Spot({ turn, spot, jobs, owner, opened: [open, setOpe
                 <span className={styles.name}><b>{row.what === "temp" ? "중간 저장 폴더" : "복원 테스트 폴더"}</b><small title={row.at}>{row.at}</small></span>
                 <span className={styles.count} title={nameAt(row.job, row.name)}>{nameAt(row.job, row.name)}</span>
                 <span className={styles.size}>{row.bytes === null ? NONE : bytes(row.bytes)}</span>
+                <span className={styles.clean} />
               </li>
             );
             const card = row, { place } = row;
             const key = `${on} ${card.id} ${place.id}`, shown = open.includes(key);
-            const title = nameAt(card.id, nameOf(card));
+            const title = `${nameAt(card.id, nameOf(card))}${card.from ? ` (${card.from})` : ""}`, { guests } = place;
+            const job = jobs.find((j) => j.id === card.id && (j.pc ?? "") === on), disk: Disk = { spot: spot.id, id: `${spot.id} ${card.id} ${place.id}`, cards: [card.id] };
             const waiting = deleteWait(jobs.find(j => j.id === card.id && (j.pc ?? "") === on), transfers);
             return (
               <li key={key} data-kind={card.type} className={styles.both}><div className={styles.row}>
                 <span className={styles.icon}><Icon type={card.type} /></span>
-                <span className={styles.name}><b>{nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} (${place.at})`}>{place.problem}</small> : <small title={place.at}>{place.store ? `${place.store} (${place.at})` : place.at}</small>}</span>
-                <span key={place.count} className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${place.count}개` : `${place.count} / ${card.keep}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${place.count} / ${card.keep}개`}</span>
+                <span className={styles.name}><b>{card.from ? title : nameOf(card)}</b>{place.problem ? <small className={styles.problem} title={`${place.problem} (${place.at})`}>{place.problem}</small> : guests && spot.cloud ? <small data-keep>{place.store}</small> : <At job={job} place={place} />}</span>
+                <span key={place.count} className={styles.count}>{place.store || (place.problem && place.count) ? (place.store ? `${n(place.count)}개` : `${n(ordinary(place))} / ${n(card.keep)}개`) : card.trashed ? "휴지통" : card.sync ? "동기화" : place.problem && !place.count ? NONE : `${n(ordinary(place))} / ${n(card.keep)}개`}</span>
                 <span key={`size ${place.bytes}`} className={styles.size}>{place.problem ? <em>확인 불가</em> : place.bytes === null ? <small>용량 재는 중</small> : bytes(place.bytes)}</span>
+                <Clean name={nameOf(card)} title={nameOf(card)} about={<At job={job} place={place} plain />} sign={<Icon type={card.type} />} binned={spot.cloud?.s3?.kind === "onedrive"} pc={owner} jobs={jobs} turn={turn} onDone={onDone} disk={disk} gather={() => gather({ card: card.id, place: place.id })}
+                  no={guests ? card.from ? ALONE : "영구 저장소에 복사한 파일은 체크해서 삭제 가능" : card.trashed ? "휴지통에 있는 백업 카드의 파일은 삭제 불가" : card.sync ? "동기화 백업은 삭제 불가" : place.problem || (!card.files ? "백업 파일 없음" : undefined)} />
                 {card.files > 0 && <Arrow open={shown} name={nameOf(card)} onTurn={() => setOpen(shown ? open.filter((k) => k !== key) : [...open, key])} />}
-              </div><Files open={shown && card.files > 0} turn={turn} pc={on} spot={spot.id} card={card.id} place={place.id}>{(file) => <File key={file.name} waiting={waiting} file={file} spot={spot} type={card.type} card={title} on={on} onDone={onDone} />}</Files></li>
+              </div><DiskFiles open={shown && card.files > 0} turn={turn} pc={on} pcName={owner.name} spot={spot} row={card} job={job} title={title} waiting={waiting} onDone={onDone} /></li>
             );
           })}
         </ul>
@@ -339,12 +289,12 @@ function PcBox({ pc, folds, several, all, problem, paged, children }: { folds: D
 }
 
 // How much room the backups take, on every PC and in every cloud. Only files that this program made are ever listed or deleted here.
-export default function Disks({ folds, done, management, list, jobs, pcOf, label }: { folds: DiskFolds; done?: number; management: boolean; list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
+export default function Disks({ news, folds, done, management, list, jobs, pcOf, label }: { news?: string; folds: DiskFolds; done?: number; management: boolean; list: PcView[]; jobs: JobView[]; pcOf?: (job: JobView) => string; label: string }) {
   const [open, setOpen] = useState<string[]>([]);
   const opened = useMemo<Opened>(() => [open, setOpen], [open]);
   const [page, setPage] = useState(1);
   const visible = useMemo(() => list.slice((page - 1) * PER_PAGE, page * PER_PAGE), [list, page]);
-  const [known, again, turn] = useDisks(visible, jobs, done);
+  const [known, again, turn] = useDisks(visible, jobs, done, news);
   const [byPc, setByPc] = useState<Record<string, number>>({});
   const panel = useRef<HTMLElement>(null);
   function changePage(next: number, id: string) {

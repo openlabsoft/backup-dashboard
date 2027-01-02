@@ -1,6 +1,6 @@
 import { type Page, PAGE, pageById } from "../pages";
 import { sinceTime, windowOf } from "../record-pages";
-import { type Asked, type Calendar, calendarOf, type CardSums, type Counted, type Day, FIT, joinDays, type One, type Part, type PastDay, type Past, type PastPage, type Statistics, statisticsOf } from "../plan-sums";
+import { type Asked, type Calendar, calendarOf, type CardSums, type Counted, type Day, FIT, fitsOff, joinDays, type Off, type One, type Part, type PastDay, type Past, type PastPage, type Statistics, statisticsOf } from "../plan-sums";
 import { counts, sum } from "../month-count";
 import { addOut, joinSum as join, lessSum as less, noSum, type Sum, type Why } from "../run-sums";
 import { stepText } from "../steps";
@@ -9,7 +9,8 @@ import type { JobView, LogEntry } from "../types";
 import { virtualEggs } from "./disks";
 import { endOf } from "./cards";
 import { type Crowd, crowdOf, did, idNumber, idOf, type Kind, membersOf, views } from "./crowd";
-import { cardsOn, type Drawn, keptSize, logOf, w } from "./world";
+import { addCopies, noCopies } from "./copied";
+import { copiedOf, leftOf, cardsOn, type Drawn, keptSize, logOf, w } from "./world";
 
 // The calendar and the statistics of all virtual PCs that are shown together: the same answers as lists.ts gives of one of them. See crowd.ts for how.
 type Viewed<T> = T & { views: Record<string, JobView> };
@@ -57,12 +58,14 @@ export function* statistics(off: string, { edges, since, from, take = PAGE }: { 
   const crowd = crowdOf(off), { jobs } = w, { rule } = jobs, spans = edges.slice(1).map(noSum), tiles = since.map(noSum), room = { size: 0, sure: true }, why = new Map<string, Why>(), inAll = noSum();
   const add = (told: Told, times: number) => { told.spans.forEach((one, i) => { join(spans[i], one, times); join(inAll, one, times); }); told.since.forEach((one, i) => join(tiles[i], one, times)); size += told.all.size * times; first = Math.min(first, told.first); for (const one of told.why.values()) { const had = why.get(one.key); if (had) had.n += one.n * times; else why.set(one.key, { ...one, n: one.n * times }); } };
   let size = 0, first = Infinity;
+  const stored = noCopies(edges);
   const known = memo<Told>(rule ?? jobs, `stats ${edges} ${since}`);
   const groups: { bad: number; n: number; kind: number; more: number; many: number; id?: string }[] = []; // cards that did as much and failed as often
   const group = (n: number, ok: number, one: { kind: number; more: number; many: number; id?: string }) => groups.push({ n, bad: n - ok, ...one });
   for (const { kind, model, many } of crowd.kinds) {
     add(known[kind] ??= toldOf(model.log, edges, since), many);
     room.size += model.lite.kept * many;
+    addCopies(stored, model.copied, edges, many);
     yield;
   }
   // What came since then.
@@ -85,6 +88,15 @@ export function* statistics(off: string, { edges, since, from, take = PAGE }: { 
       for (let i = 0, n = p * rule!.cards; i < rule!.cards; i++, n++) if (small.has(i) && jobs.plain(idOf(n)) >= 0) { const kind = rule!.kindOf(n); room.size += kept(n, kind) - rule!.modelOf(kind).lite.kept; if (!(++k % 200)) yield; }
     }
   }
+  // Copies that were deleted since.
+  for (const { p, small } of crowd.ran) for (let i = 0; i < (small.copies?.length ?? 0); i++) {
+    const n = p * rule!.cards + i, gone = small.copies![i];
+    if (!gone || jobs.plain(idOf(n)) < 0) continue;
+    const all = jobs.modelOf(n).copied;
+    addCopies(stored, all, edges, -1);
+    addCopies(stored, leftOf(all, gone), edges);
+    if (!(++k % SOME)) yield;
+  }
   const others = new Map<string, number>(), less = new Map<number, number>();
   for (const [n, more] of lately) { const kind = rule!.kindOf(n), key = `${kind} ${more}`; others.set(key, (others.get(key) ?? 0) + 1); less.set(kind, (less.get(kind) ?? 0) + 1); if (!(++k % SOME)) yield; }
   const sumOf = (told: Told) => { let n = 0, ok = 0; for (const one of told.spans) { n += one.n; ok += one.ok; } return { n, ok }; };
@@ -93,6 +105,7 @@ export function* statistics(off: string, { edges, since, from, take = PAGE }: { 
   for (const job of crowd.own) {
     const told = toldOf(logOf(job.id)!, edges, since), { n, ok } = sumOf(told);
     add(told, 1);
+    addCopies(stored, copiedOf(job.id), edges);
     room.size += keptSize(job);
     group(n, ok, { kind: -1, more: 0, many: 1, id: job.id });
     yield;
@@ -130,7 +143,7 @@ export function* statistics(off: string, { edges, since, from, take = PAGE }: { 
     for (const one of toldOf(logOf(id)!, edges, []).spans) join(its, one);
     return { id, sum: its, room: { size: keptSize(job), sure: true } };
   });
-  return { spans, since: tiles, first: first === Infinity ? null : first, size, room, why: pageById([...why.values()], ({ key }) => key), cards: { items, total: rows }, groups: order, away: away.told, outSince: 0, views: views(ids) };
+  return { spans, since: tiles, first: first === Infinity ? null : first, size, room, why: pageById([...why.values()], ({ key }) => key), cards: { items, total: rows }, groups: order, away: away.told, outSince: 0, stored, storedSince: 0, views: views(ids) };
 }
 export function* reasons(off: string, from: number, to: number, after?: string): Generator<void, Page<Why>> {
   const crowd = crowdOf(off), { rule } = w.jobs, all = new Map<string, Why>();
@@ -353,7 +366,7 @@ type Head = { at: number; kind: number; n: number; many: number };
 type Probe = { ats: number[]; heads: Head[] };
 const LAST = "\uffff"; // comes after every id
 // So many of a day from the how manyth on. counts: how many come before some times.
-export function* dayPart(off: string, day: { from: number; to: number; until: number; now: number }, part: Part): Generator<void, Viewed<Page<One> & { counts: number[] }>> {
+export function* dayPart(off: string, day: { from: number; to: number; until: number; now: number; only?: "plan" }, part: Part): Generator<void, Viewed<Page<One> & { counts: number[] }>> {
   const { skip, limit, times } = windowOf(part), probe: Probe = { ats: [], heads: [] }, { total } = yield* calendarDay(off, { ...day, probe });
   const own = Float64Array.from(probe.ats).sort(), sums = [0], { heads } = probe;
   for (const { many } of heads) sums.push(sums[sums.length - 1] + many);
@@ -394,14 +407,14 @@ export function* pastDays(off: string, dayName: (at: number) => string, after?: 
 }
 // Every backup between two times, the newest first. off: only those that were cancelled, or all but those.
 // Where the page begins that starts with the how manyth one: with what is before that moment, without so many. need: so many have to be looked for.
-function* nthOf(crowd: Crowd, from: number, to: number, off: boolean, part: Part) {
-  const { skip, limit, times } = windowOf(part), ats: number[] = [], fits = (e: LogEntry) => { const at = Date.parse(e.at); return at >= from && at < to && (!e.ok && !!e.cancelled) === off; };
+function* nthOf(crowd: Crowd, from: number, to: number, off: Off, part: Part) {
+  const { skip, limit, times } = windowOf(part), ats: number[] = [], fits = (e: LogEntry) => { const at = Date.parse(e.at); return at >= from && at < to && fitsOff(!e.ok && !!e.cancelled, off); };
   let k = 0;
   for (const { id } of crowd.own) for (const e of logOf(id)!.between(from, to)) if (fits(e)) ats.push(Date.parse(e.at));
   for (const job of awayOf(crowd).jobs) for (const e of job.log) if (fits(e)) ats.push(Date.parse(e.at));
-  for (const one of did(crowd)) { if (one.at >= from && one.at < to && endOf(one.how).off === off) ats.push(one.at); if (!(++k % SOME)) yield; }
+  for (const one of did(crowd)) { if (one.at >= from && one.at < to && fitsOff(endOf(one.how).off, off)) ats.push(one.at); if (!(++k % SOME)) yield; }
   const own = Float64Array.from(ats).sort().reverse(), heads: { at: number; many: number }[] = [];
-  if (!off) for (const { model, many } of crowd.kinds) { for (let n = model.log.since(to), end = model.log.since(from); n < end; n++) heads.push({ at: model.log.timeAt(n), many }); yield; }
+  if (off !== true) for (const { model, many } of crowd.kinds) { for (let n = model.log.since(to), end = model.log.since(from); n < end; n++) heads.push({ at: model.log.timeAt(n), many }); yield; }
   heads.sort((a, b) => b.at - a.at);
   const sums = [0];
   for (const { many } of heads) sums.push(sums[sums.length - 1] + many);
@@ -412,20 +425,20 @@ function* nthOf(crowd: Crowd, from: number, to: number, off: boolean, part: Part
   const pass = skip - since(high);
   return { total, counts, need: pass + limit, pass, before: high };
 }
-export function* past(pcs: string, from: number, to: number, off: boolean, after?: string, part?: Part): Generator<void, Viewed<PastPage>> {
+export function* past(pcs: string, from: number, to: number, off: Off, after?: string, part?: Part): Generator<void, Viewed<PastPage>> {
   const crowd = crowdOf(pcs), { rule } = w.jobs, nth = part?.start === undefined ? undefined : yield* nthOf(crowd, from, to, off, part);
   if (nth && !nth.need) return { items: [], total: nth.total, counts: nth.counts, views: {} };
   const [, time, last] = /^(-?\d+) ([\s\S]+)$/.exec(after ?? "") ?? [], before = nth ? nth.before : last === undefined ? Infinity : Number(time), most = nth?.need ?? PAGE;
   const late = (a: Past, b: Past) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? -1 : 1), pastOne = (id: string, entry: LogEntry): Past => ({ id: `${place(id)} ${id} ${entry.at}`, job: id, at: entry.at, entry });
   const comes = (one: Past) => { const at = Date.parse(one.at); return at < before || (at === before && last !== undefined && one.id > last); };
   let total = 0, k = 0;
-  const single: Past[] = [], fits = (e: LogEntry) => { const at = Date.parse(e.at); return at >= from && at < to && (!e.ok && !!e.cancelled) === off; };
+  const single: Past[] = [], fits = (e: LogEntry) => { const at = Date.parse(e.at); return at >= from && at < to && fitsOff(!e.ok && !!e.cancelled, off); };
   const take = (one: Past) => { total++; if (comes(one)) single.push(one); if (single.length > 4 * most) { single.sort(late); single.length = most + 1; } };
   for (const { id } of crowd.own) for (const e of logOf(id)!.between(from, to)) if (fits(e)) take(pastOne(id, e));
   for (const job of awayOf(crowd).jobs) for (const e of job.log) if (fits(e)) take(pastOne(job.id, e));
-  for (const one of did(crowd)) { if (one.at >= from && one.at < to && endOf(one.how).off === off) take({ id: `${place(idOf(one.n))} ${idOf(one.n)} ${new Date(one.at).toISOString()}`, job: idOf(one.n), at: new Date(one.at).toISOString(), entry: undefined as never }); if (!(++k % SOME)) yield; }
+  for (const one of did(crowd)) { if (one.at >= from && one.at < to && fitsOff(endOf(one.how).off, off)) take({ id: `${place(idOf(one.n))} ${idOf(one.n)} ${new Date(one.at).toISOString()}`, job: idOf(one.n), at: new Date(one.at).toISOString(), entry: undefined as never }); if (!(++k % SOME)) yield; }
   const heads: { at: number; kind: number; n: number }[] = [], items: Past[] = [];
-  if (!off) for (const { kind, model, many } of crowd.kinds) { for (let n = model.log.since(to), end = model.log.since(from); n < end; n++) { heads.push({ at: model.log.timeAt(n), kind, n }); total += many; } yield; }
+  if (off !== true) for (const { kind, model, many } of crowd.kinds) { for (let n = model.log.since(to), end = model.log.since(from); n < end; n++) { heads.push({ at: model.log.timeAt(n), kind, n }); total += many; } yield; }
   heads.sort((a, b) => b.at - a.at);
   for (let i = 0; i < heads.length && items.length <= most;) {
     const { at } = heads[i], same: Past[] = [], begin = at === before && last !== undefined ? Number(last.split(" ")[0]) : 0;

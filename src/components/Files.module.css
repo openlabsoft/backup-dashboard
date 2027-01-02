@@ -127,7 +127,7 @@
 .stage > header > span { color: var(--soft); font-variant-numeric: tabular-nums; }
 .stage > header > span:last-of-type { text-align: end; }
 @keyframes comes { from { opacity: 0; } }
-.mini { display: grid; place-items: center; transition: opacity var(--slide); }
+.mini { display: grid; place-items: center; padding-bottom: 9px; transition: opacity var(--slide); }
 .stage[data-open] .mini { opacity: 0; }
 .title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .stage[data-open] .title { grid-column: 2 / -2; }
@@ -174,7 +174,7 @@
 
 /* A shelf for each card: its name, twelve eggs at most, and the arrow. */
 .shelves { padding: 4px 18px 14px; list-style: none; }
-.shelf { --board-height: 72px; padding-top: 14px; }
+.shelf { --board-height: 62px; padding-top: 14px; }
 .stores .shelf + .shelf { margin-top: 8px; border-top: 1px solid var(--line); }
 .first { display: grid; grid-template-columns: calc(var(--shelf-name) - 12px) minmax(0, 1fr) calc(var(--shelf-end) - 12px); align-items: start; gap: 12px; }
 .first > .boards { grid-area: 1 / 2; }
@@ -183,9 +183,11 @@
 .name p b { color: var(--accent-strong); }
 .name p span:first-child:not(:last-child) { overflow: hidden; text-overflow: ellipsis; }
 .board { position: relative; display: grid; grid-template-columns: repeat(auto-fill, 50px); min-height: var(--board-height); padding: 0 4px; }
-.board::after { content: ""; position: absolute; inset: 47px 0 auto; height: 8px; border-radius: 2px; background: linear-gradient(light-dark(#d8b27c, #7a5b33) 3px, light-dark(#b88b50, #59411f) 3px); }
-.board figure { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; margin: 0; }
-.board figcaption { color: var(--soft); font-size: 0.72rem; line-height: 1.3; white-space: nowrap; }
+.board::after { content: ""; position: absolute; inset: 47px 0 auto; height: 15px; border-radius: 3px; background: linear-gradient(light-dark(#d8b27c, #7a5b33) 3px, light-dark(#b88b50, #59411f) 3px); }
+.board figure { position: relative; z-index: 1; display: grid; align-content: start; justify-items: center; height: var(--board-height); margin: 0; }
+/* How old it is stands on the edge of the board, as if written on the wood. */
+.board [data-age] text { fill: light-dark(#4a2e08, #efdcbc); }
+.board [data-age] [data-number] { fill: light-dark(#2e1b03, #fff6e6); }
 /* The arrow stands at the very end of the line, as on every card. */
 .end { grid-area: 1 / 3; display: grid; justify-items: end; gap: 2px; padding-top: 4px; }
 /* A card: its title line with how much there is of it in all, and below that a line for each store it lies in. */
@@ -209,9 +211,10 @@
 .takes[data-drop="over"]::after { background: color-mix(in srgb, var(--accent) 11%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .takes::after { transition: none; } }
 .lane { padding-top: 10px; }
-.takes:has(~ .takes > .lane) .rest:last-child, .takes:has(~ .takes > .lane) .rest + .pages { padding-bottom: 14px; }
-.lane .first > .side { box-sizing: border-box; height: var(--board-height); padding-top: 2px; }
-/* Line by line: its name, what it is, what it is for, and how much is there. All four are as high as the shelf. */
+/* A thin line between two stores, with the same room above and below. It is paler than the one between two cards. */
+.takes + .takes { margin-top: 10px; border-top: 1px solid color-mix(in srgb, var(--line) 80%, var(--solid)); }
+.lane .first > .side { box-sizing: border-box; height: 72px; padding-top: 2px; }
+/* Line by line: its name, what it is, what it is for, and how much is there. */
 .side { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-content: start; column-gap: 9px; min-width: 0; }
 .side > svg { align-self: center; justify-self: center; }
 .side > :not(svg) { grid-column: 2; min-width: 0; }
@@ -225,7 +228,7 @@
 .side p b { margin-inline-end: 7px; color: var(--accent-strong); }
 .side .whose { display: flex; gap: 6px; }
 .whose > :first-child { flex: none; }
-/* What it is for stands on its label. With it the four lines are just as high as the shelf. */
+/* What it is for stands on its label. */
 .side p:has([data-role]) { line-height: 18px; }
 /* A store with nothing in it: one low line without a shelf. */
 .none { padding-top: 10px; }
@@ -248,7 +251,7 @@
 
 /* Only the eggs, as the pictures of files in a folder. */
 .eggs { padding: 18px 14px 6px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
-.eggs figure { display: grid; align-content: start; justify-items: center; gap: 6px; min-width: 0; margin: 0; padding-inline: 4px; }
+.eggs figure { display: grid; align-content: start; justify-items: center; gap: 13px; min-width: 0; margin: 0; padding-inline: 4px; }
 .eggs figcaption { display: grid; justify-items: center; width: 100%; color: var(--soft); font-size: 0.74rem; line-height: 1.35; }
 .eggs figcaption b { max-width: 100%; overflow: hidden; color: var(--ink); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 

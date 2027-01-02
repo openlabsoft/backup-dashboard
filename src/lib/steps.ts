@@ -19,7 +19,7 @@ export const cloudName = (drive?: Named) => (drive?.s3 ? CLOUDS[drive.s3.kind] :
 const inCloud = (text: string, drive?: Named) => (drive?.s3 ? text.replace(/(?:구글 )?드라이브/g, cloudName(drive)) : text);
 
 // What a backup does, in order: the engine goes through these, and the page shows the same ones. Nothing here may need Node.
-export type Step = { id: StepId; name: string; about: string; long?: boolean }; // long: what usually takes the time
+export type Step = { id: StepId; name: string; about: string; long?: boolean; away?: boolean }; // long: what usually takes the time; away: what it works with is no folder of this PC
 
 const ON_GONE = { trash: "\"지운 파일\" 폴더의 날짜 폴더로 옮기고, 정한 날수가 지난 것은 삭제", delete: "백업에서도 삭제", keep: "그대로 유지" };
 
@@ -64,7 +64,7 @@ export const locks = (job: { lock?: Job["lock"]; drive?: { files?: boolean } }) 
 export const isMade = (job: Kind) => job.method === "zip" || job.type === "forgejo" || job.type === "gitlab" || isHeld(job.type) || (job.type === "svn" && job.method === "dump") || (job.type === "gitea" && (job.method ?? "dump") === "dump");
 // Whether it is made on this PC first. A plain folder goes up from where it is.
 // With several places it is made once there, for all of them.
-export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: unknown[] }) => (isMany(job) ? !isStraight(job) : job.drive ? !(job.type === "folder" && job.drive.files) : isMade(job));
+export const needsTemp = (job: Kind & { drive?: { files?: boolean }; more?: { aside?: true }[] }) => (isMany(job) ? !isStraight(job) : job.drive ? !(job.type === "folder" && job.drive.files) : isMade(job));
 
 export const serverOf = (job: Pick<Job, "type">) => (job.type === "gitea" ? "Gitea" : job.type === "perforce" ? "퍼포스" : null);
 
@@ -86,7 +86,7 @@ function stepsOfMany(job: Parameters<typeof steps>[0]): Step[] {
   const made = stepsOf({ ...job, more: undefined, drive: { clientId: "", folder: "", files } });
   return [
     ...made.slice(0, made.findIndex((s) => s.id === "drive")).filter((s) => !straight || s.id !== "same").map((s) => (s.id === "same" ? { ...s, about: "지난 백업 뒤로 바뀐 것이 없고 모든 저장 위치의 백업도 그대로이면 여기서 종료" } : s)),
-    ...places.flatMap(({ id, placeOff }, i): Step[] => placeOff ? [] : [{ id: `to${i}`, name: titleOf({ ...job, dest: job.dest ?? "" }, id), about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true }]),
+    ...places.flatMap(({ id, placeOff, drive }, i): Step[] => placeOff ? [] : [{ id: `to${i}`, ...(drive && { away: true }), name: titleOf({ ...job, dest: job.dest ?? "" }, id), about: straight ? "원본에서 바로 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함" : "만든 백업을 저장하고 오래된 백업 정리. 실패해도 다른 저장 위치에는 저장함", long: true }]),
   ];
 }
 
@@ -105,7 +105,7 @@ const TOOL: Record<Exclude<Held, "docker" | "jenkins" | "teamcity">, [name: stri
 };
 function heldSteps(job: { type: Held; via?: Job["via"]; extras?: Job["extras"] }): Step[] {
   const { type } = job;
-  const look = (about: string): Step => ({ id: "look", name: "연결 확인", about });
+  const look = (about: string): Step => ({ id: "look", away: true, name: "연결 확인", about });
   const verify = (about: string): Step => ({ ...VERIFY_ZIP, name: "백업 파일 검사", about });
   if (type === "docker") return [look("컨테이너와 볼륨을 확인. 바꾸는 것은 없음"),
     ...whileOff("컨테이너", [{ id: "dump", name: "볼륨 복사", about: "컨테이너가 쓰는 볼륨과 폴더를 하나씩 압축 파일로 저장. 이 컨테이너와 같은 볼륨에 쓰는 컨테이너만 정지. 원래 꺼져 있던 컨테이너는 켜지 않음", long: true }]),
@@ -267,10 +267,12 @@ export const fileOf = (message: string): string | undefined => /^(.*?\d{4}-?\d\d
 export const isZip = (name?: string) => !!name && /\.zip(\.age)?$/.test(name);
 export const isLocked = (name: string) => /\.zip\.age(\.\d{3})?$/i.test(name);
 export const unlocked = (name: string) => name.replace(/\.age(\.\d{3})?$/i, "");
+// What a file is called without its password. One that was locked on its way into a cloud is still the same backup.
+export const plainName = (name: string) => (isLocked(name) ? unlocked(name) : name);
 
 // Where a room is, by its id: see room.ts.
 export function placeName(job: Pick<Job, "dest" | "drive" | "more" | "called">, id: string) {
   if (id === "temp") return "중간 저장 폴더";
-  const places = placesOf(job), place = places.find((p) => p.id === id);
-  return [...(places.length > 1 || job.called?.[id] ? [titleOf(job, id)] : []), place?.drive ? cloudName(place.drive) : place?.dest].join(" ");
+  const place = placesOf(job).find((p) => p.id === id);
+  return [...(isMany(job) || place?.aside || job.called?.[id] ? [titleOf(job, id)] : []), place?.drive ? cloudName(place.drive) : place?.dest].join(" ");
 }

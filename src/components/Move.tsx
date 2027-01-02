@@ -31,7 +31,7 @@ const HOW = [
 type How = (typeof HOW)[number][0];
 
 // What is asked of the half that is seen.
-function asked(form: HTMLFormElement, box: HTMLElement) {
+export function asked(form: HTMLFormElement, box: HTMLElement) {
   const all = valuesIn(form, box);
   const unseen = all.share === "yes" ? /^(storage|dest|upload|splitGb|client|drive|s3)/ : all.storage === "folder" ? /^(depot|tail|upload|splitGb|client|drive|s3)/ : /^(depot|tail|dest)/;
   return Object.fromEntries(Object.entries(all).filter(([name]) => !unseen.test(name)));
@@ -121,7 +121,7 @@ export default function Move({ job, place, onClose }: { job: JobView; place: Pla
   return (
     <Popup wide title={`${nameOf(job)} 저장 위치 변경`} sign="folder" onClose={onClose}>
       <form ref={form} noValidate onSubmit={go} onChange={touched} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "radio") e.preventDefault(); }}>
-        <dl className={look.now}><dt>지금 위치</dt><dd>{path ? <><ExploreAt className={look.see} to={{ pc: job.pc ?? "", job: job.id, place: place.id }}><Mark drive={place.drive} size={18} /><span>{place.drive ? cloudName(place.drive) : "폴더"}</span></ExploreAt><PathCopy job={job} className={look.copies} at={place.drive ? place.drive.folder : place.dest} text={wholeOf(path)} drive={place.drive} of={placeAccount(job.id, place.id)} shown={{ place: place.id, folder: place.drive ? undefined : place.dest }}><Road path={path} /></PathCopy></> : <><Mark drive={place.drive} size={18} /><span>{place.drive ? cloudName(place.drive) : "폴더"}</span></>}</dd></dl>
+        <dl className={look.now}><dt>지금 위치</dt><dd>{path ? <><ExploreAt className={look.see} to={{ pc: job.pc ?? "", job: job.id, place: place.id }}><Mark drive={place.drive} size={18} /><span>{place.drive ? cloudName(place.drive) : "폴더"}</span></ExploreAt><PathCopy job={job} className={look.copies} at={place.drive ? place.drive.folder : place.dest} text={place.drive && !place.drive.s3 && !place.drive.way ? place.drive.folder : wholeOf(path)} drive={place.drive} of={placeAccount(job.id, place.id)} shown={{ place: place.id, folder: place.drive ? undefined : place.dest }}><Road path={path} /></PathCopy></> : <><Mark drive={place.drive} size={18} /><span>{place.drive ? cloudName(place.drive) : "폴더"}</span></>}</dd></dl>
         <FolderError value={wrong}><Keep value={keep}><Live value={job}>
           <fieldset className={styles.lock} disabled={under}>
             <section ref={box} data-storage data-place={place.id} className={styles.extra}>

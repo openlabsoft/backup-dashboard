@@ -17,7 +17,7 @@ import { version } from "./version";
 export type Boss = { name: string; addresses: string[]; key: string; id: string; secret: string }; // of a PC that is looked after; secret: that it is the same one again
 export type State = { noticeFailures?: { name: string; reason: string; since: number; began?: number }[]; phone?: { id: string; counts?: import("./relay-counts").Counts; transfers?: import("./operations").Operation[]; eggs?: Record<string, import("./relay-eggs").EggState>; safety?: Record<string, import("./relay-safety").Told>; lodgers?: import("./lodgers").Lodger[]; disks: { name: string; free: number; size: number; full?: import("./relay-pcs").Full }[]; filling?: Record<string, import("./disk-trend").Trend> }; ships?: boolean; jobs?: JobView[]; trash?: TrashView[]; limits?: Limits; depots?: DepotView[] };
 export type Hello = { v: number; id: string; secret: string; name: string; system: System };
-export type Order = { phoneRead?: boolean; parcel?: boolean; do: number; method: string; url: string; level: Level; by?: string; body?: unknown };
+export type Order = { admin?: boolean; phoneRead?: boolean; parcel?: boolean; do: number; method: string; url: string; level: Level; by?: string; body?: unknown };
 
 export const WAY = 2; // how the two talk; another number does not understand this one
 export const HEAD = "backup-dashboard-pc:";
@@ -94,7 +94,7 @@ export async function report({ jobs, trash, depots, phone, noticeFailures = [] }
 
 // What may be asked from there: what belongs to the backups, the room they take their restore drills and the records of what was done. Not the log, the members, the keys, where notices go or how the dashboard is reached.
 const MAY = /^\/api\/(jobs|check|disks|drills|explore|logs|depots|ship)(\/|$)/;
-async function obey(line: Sealed, { do: did, method, url, level, by, body, parcel, phoneRead }: Order) {
+async function obey(line: Sealed, { do: did, method, url, level, by, body, parcel, phoneRead, admin }: Order) {
   const answer = (status: number, body: unknown) => say(line, { did, status, body });
   try {
     const base = `http://127.0.0.1:${process.env.PORT}`;
@@ -103,9 +103,11 @@ async function obey(line: Sealed, { do: did, method, url, level, by, body, parce
     if (to.origin !== base || !MAY.test(path) || path.includes("..") || path.includes("//")) return answer(403, { error: "다른 PC에서는 사용 불가" });
     // Only the hub's transfer loop may exchange pieces. A forwarded browser request cannot start a second hop.
     if (path.startsWith("/api/ship") && (!parcel || method !== "POST" || !/^\/api\/ship\/(offer|names|read|close|leave|accept|list|write|finish|step|abort)$/.test(path))) return answer(403, { error: "권한 없음" });
+    // The same for the containers of restore drills.
+    if (path.startsWith("/api/drills/box") && (!parcel || method !== "POST" || !/^\/api\/drills\/box\/(look|open|do|write|end|step|see|close|drop|live|turn)$/.test(path))) return answer(403, { error: "권한 없음" });
     const look = method === "GET" || method === "HEAD";
     // Through the same door as everybody else: the level is looked at there.
-    const r = await fetch(to, { method, headers: { ...INSIDE, ...(phoneRead && { "x-backup-phone": "read" }), "x-backup-level": level, "x-backup-by": encodeURIComponent(String(by ?? "")), "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });
+    const r = await fetch(to, { method, headers: { ...INSIDE, ...(phoneRead && { "x-backup-phone": "read" }), ...(admin && { "x-backup-admin": "yes" }), "x-backup-level": level, "x-backup-by": encodeURIComponent(String(by ?? "")), "content-type": "application/json" }, ...(!look && { body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(PATIENCE) });
     answer(r.status, await r.json().catch(() => null));
   } catch (e) {
     console.error("order from the other PC", e);

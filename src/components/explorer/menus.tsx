@@ -55,7 +55,7 @@ type At = { left: number; right: number; top: number; bottom: number };
 async function copyAddress(on: HTMLElement, pc: string, paths: string[], cloud?: ExploreCloud) {
   try {
     const { texts } = await ask<ExploreLinks>("/api/explore/link", "POST", { paths }, pc);
-    if (await toClipboard(texts.join("\n"))) explain(on, cloud ? "URL 복사됨" : "경로 복사됨"); else explain(on, "복사 실패", 1500, undefined, true);
+    if (await toClipboard(texts.join("\n"))) explain(on, cloud ? "URL 경로 복사됨" : "경로 복사됨"); else explain(on, "복사 실패", 1500, undefined, true);
   } catch (e) { explain(on, (e as Error).message, 2500, 420, true); }
 }
 // Left out where the address cannot be told.

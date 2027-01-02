@@ -9,6 +9,7 @@ import { cloudTakes, locOf, whyNot } from "./explore-cloud";
 import type { ExploreFile } from "./explore-types";
 import { STORE_PLACE, placesOf } from "./places";
 import { MARKER } from "./status";
+import { preJob } from "./pre";
 import { needsTemp } from "./steps";
 import { type Data, tempOf } from "./store";
 import type { Drive, Job, Sum, Took } from "./types";
@@ -135,6 +136,8 @@ export async function takes(job: Job, data: Data, wait: boolean): Promise<Record
     const at = tempOf(job), its = told(look(key(at), FRESH.here, wait, () => folderTakes(at)), job.id, live.filter((j) => needsTemp(j) && key(tempOf(j)) === key(at)).length);
     found.temp = its;
   }
+  const pre = preJob(job);
+  if (needsTemp(pre) && (job.preTemp || !needsTemp(job))) { const at = tempOf(pre); found.preTemp = told(look(key(at), FRESH.here, wait, () => folderTakes(at)), job.id, live.filter((j) => needsTemp(j) && key(tempOf(j)) === key(at)).length); }
   for (const room of rooms(job)) {
     const { id, at, drive, depot } = room, no = drive && whyNot(drive);
     if (drive ? !drive.folder : !at) continue;

@@ -99,7 +99,7 @@ async function freeIn(at: string, wanted: string) {
   return freeName(wanted, names);
 }
 
-const VIEW = "backup-folder-view"; // the way the folders were shown last in this browser
+const VIEW = "backup-folder-look"; // the way that was chosen last in this browser: a tree until then. What "backup-folder-view" says is from before that and counts no more
 
 // The folders above a path, each with its own path: D:\Git\Web is D:, Git and Web.
 function steps(at: string) {
@@ -139,7 +139,7 @@ export function Browse({ title, start, files, make, store, onPick, onClose }: { 
   const [word, setWord] = useState("");
   const [fresh, setFresh] = useState<string | null>(null); // the name of the folder to be made
   const [making, setMaking] = useState(false);
-  const [tree, setTree] = useState(() => { try { return localStorage.getItem(VIEW) === "tree"; } catch { return false; } });
+  const [tree, setTree] = useState(() => { try { return localStorage.getItem(VIEW) !== "list"; } catch { return true; } });
   const [round, setRound] = useState(0); // of the tree: read again once a folder was made
   const view = (as: boolean) => { setTree(as); try { localStorage.setItem(VIEW, as ? "tree" : "list"); } catch { /* only for now then */ } };
   const turn = useRef(0), pending = useRef(false);
@@ -205,7 +205,7 @@ export function Browse({ title, start, files, make, store, onPick, onClose }: { 
   const name = steps(here?.at ?? "").at(-1)?.name ?? pcThere();
   const shown = here?.items.filter((i) => i.name.normalize("NFC").toLowerCase().includes(word.trim().normalize("NFC").toLowerCase())) ?? [];
   return (
-    <Popup title={title} sign="folder" onClose={onClose}><div className={form.stack}>
+    <Popup roomy title={title} sign="folder" onClose={onClose}><div className={form.stack}>
       <div className={styles.bar}>
         <button type="button" aria-label="위로" title="위로" onClick={(e) => here?.up == null ? explain(e.currentTarget, here ? "없음" : said || "불러오는 중") : void go(here.up)}><Sign of="up" /></button>
         <Address at={here?.at ?? ""} onGo={go} />

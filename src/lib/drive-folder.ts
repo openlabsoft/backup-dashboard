@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { lockedHere, lostHere } from "./file-marks";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { always, commit, count as told, each, sleep, wentAway } from "./cancel";
@@ -87,9 +88,11 @@ async function save(given: Job, from: string, name: string, phase: Phase, { skip
   const good = all.filter((b) => b.whole);
   let into = all.findLast((b) => b.folder && (sync || !b.done));
   for (const b of all) if (!b.done && b !== into) for (const f of b.files) await remove(job, f.id);
-  if (!sync && !into && good.length >= job.keep && good[0].folder) into = good[0];
+  const locked = await lockedHere(job), free = good.filter((b) => !locked.has(b.files[0].name));
+  if (!sync && !into && free.length >= job.keep && free[0].folder) into = free[0];
   const older = into?.done && !sync ? into.files[0].name : undefined; // an older backup that becomes the new one
   const set = into?.set ?? randomUUID();
+  if (older) await lostHere(job, older);
   let root = into?.files[0].id;
   if (root) await change(job, root, { name: BUSY + name, appProperties: { done: null } });
   else root = (await make(job, { name: BUSY + name, parents: [parent], appProperties: { [TAG]: job.id, set, folder: "1", ...(sync && { sync: "1" }) } })).id;

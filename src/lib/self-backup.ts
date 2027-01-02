@@ -8,6 +8,7 @@ import { actor, as } from "./actor";
 import { notCopying } from "./copies";
 import { drilling } from "./drill";
 import { limitsNow } from "./limits";
+import { addStored, storedText } from "./stored-log";
 import { parseSpeed } from "./speed";
 import { speedNow } from "./upload-speed";
 import { learn, log } from "./log";
@@ -33,7 +34,7 @@ export const ENDING = ".json.gz";
 
 type Lock = { salt: string; iv: string; tag: string; data: string };
 type File = { kind: string; format: number; version: number | null; made: string; from: Origin; sum: string; lock?: Lock; body: string };
-type Body = { data: Partial<Data>; notify?: NotifySettings; lacks: Lack[]; history: Record<string, string>; acts: string; drills: string };
+type Body = { data: Partial<Data>; notify?: NotifySettings; lacks: Lack[]; history: Record<string, string>; acts: string; drills: string; stored?: string }; // stored: see stored-log.ts
 type Secrets = Record<string, Record<string, string>>; // by keyOf, then by its name in the settings
 export type Parcel = Omit<File, "body"> & { body: Body; secrets?: Secrets };
 
@@ -113,7 +114,7 @@ export async function makeSelf(password = ""): Promise<{ name: string; made: str
   const taken = shared.lock.then(async () => {
     const all = await read(), history: Body["history"] = {};
     for (const { id } of all.jobs) { const text = await textOf(historyAt(id)); if (text) history[id] = text; }
-    return { all, history, acts: await textOf(historyAt("activity")), drills: await textOf(historyAt("drills")) };
+    return { all, history, acts: await textOf(historyAt("activity")), drills: await textOf(historyAt("drills")), stored: await storedText() };
   });
   shared.lock = taken.catch(() => {});
   const { all, ...records } = await taken;
@@ -272,12 +273,13 @@ export async function restoreSelf(token: unknown) {
   // Told as one thing, and not once for each card.
   const counts = await as("", () => update(async (d) => {
     atRest(d.jobs);
-    const { data, notify } = filled(parcel, d), { history, acts, drills } = parcel.body, jobs = data.jobs!;
+    const { data, notify } = filled(parcel, d), { history, acts, drills, stored } = parcel.body, jobs = data.jobs!;
     learn([jobs, data.depots, data.cardClouds, notify]);
     const old = new Map(d.jobs.map((j) => [j.id, j])), changed = jobs.filter((job) => { const its = old.get(job.id); return !its || plain(its) !== plain(job); }), now = new Date().toISOString();
     for (const { id } of jobs) if (history[id]) await addLines(historyAt(id), history[id], (e) => `${e.at} ${e.message}`);
     await addLines(historyAt("activity"), acts, (a) => String(a.id), await fs.access(historyAt("activity")).then(() => [], () => [...(d.acts ?? [])].reverse() as Act[]));
     await addLines(historyAt("drills"), drills, (r) => String(r.id));
+    await addStored(stored);
     const moved = new Set(changed.map((j) => j.id));
     d.jobs = [...d.jobs.flatMap((job) => { const its = jobs.find((j) => j.id === job.id); return [its && moved.has(job.id) ? { ...its, returned: true as const, scheduledFrom: now } : its ? { ...its, ...(job.returned && { returned: job.returned }), ...(job.scheduledFrom && { scheduledFrom: job.scheduledFrom }) } : job]; }), ...changed.filter((j) => !old.has(j.id)).map((job) => ({ ...job, returned: true as const, scheduledFrom: now }))];
     d.trash = d.trash?.filter((t) => !jobs.some((j) => j.id === t.job.id));

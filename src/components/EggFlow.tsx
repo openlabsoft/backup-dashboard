@@ -17,11 +17,14 @@ export function useEggRow(count: number | null) {
 
 const Held = createContext<Map<string, number> | null>(null);
 
-export function EggNumber({ id, nth, x, y }: { id?: string; nth: number; x: number; y: number }) {
+// At the lower right, above the age and beside the size: it covers neither. A longer one goes a little further out.
+const Y = 10.5;
+export function EggNumber({ id, nth }: { id?: string; nth: number }) {
   const held = useContext(Held);
   const n = (id ? held?.get(id) : undefined) ?? nth;
   if (!n) return null;
-  return <><circle className={styles.dot} cx={x} cy={y} r={4 + String(n).length * 1.5} /><text className={styles.number} data-ordinal={n} x={x} y={y + 3}>{n}</text></>;
+  const long = String(n).length, x = 13.5 + long;
+  return <><circle className={styles.dot} cx={x} cy={Y} r={4 + long * 1.5} /><text className={styles.number} data-ordinal={n} x={x} y={Y + 3}>{n}</text></>;
 }
 
 // still: with another one of these it is another part of the list that is shown, so nothing moves.

@@ -11,15 +11,17 @@ import { key, titled, within } from "./depot-place";
 import { foldersOf } from "./folder-history";
 import { openDest, readDest, saveMarker } from "./marker";
 import { afresh, copyThere, isFolder, nameAt, Other, seen, STORE, untouched } from "./disk-files";
+import { mayCarry, mayGo } from "./chain-read";
 import { dropAt, dropCopy, verify } from "./disks";
 import { copyOnDisk, itself, locate, type Located, onDisk as located } from "./download";
 import { intact } from "./drive";
+import { KEEPS, markCopy, markMove, refuseLocked } from "./file-marks";
 import { cloudJob, dropGuest, GUEST, guest, locateGuest, pathOf } from "./guests";
 import { only, type Place, placesOf, storeSub, storeSubs, titleOf } from "./places";
 import { guardOf, realNear } from "./explore-guard";
 import { dropOut, keepOut, OUT, outAt } from "./outs";
 import { diskOf } from "./platform";
-import { cloudName, fileOf } from "./steps";
+import { cloudName, fileOf, plainName } from "./steps";
 import { read, readHistory, recallFile, update } from "./store";
 import { CHANGED, markAt, settleSwaps } from "./swap";
 import { TransferResult } from "./transfer-result";
@@ -79,7 +81,9 @@ export async function pickUp(id: string, from: string, name: string, gone: boole
   const job = (await read()).jobs.find((j) => j.id === id);
   if (!job) throw new Error("없는 백업");
   if (job.method === "sync") throw new Error("동기화 백업은 복사와 이동 불가");
+  mayCarry(name);
   const log = await readHistory(id), place = placesOf(job).find((p) => p.id === from);
+  if (place && gone) await mayGo(only(job, place), name, true);
   const entry = place ? log.find((e) => e.ok && !e.gone && nameAt(e, from) === name && fileOf(e.message)) : log.findLast((e) => e.ok && [fileOf(e.message), ...Object.values(e.names ?? {})].includes(name));
   if (place && !entry) throw new Error("없는 백업 파일");
   if (place && (gone || !place.drive)) await verify(job, place, name, log);
@@ -87,12 +91,13 @@ export async function pickUp(id: string, from: string, name: string, gone: boole
 }
 
 // When the backup was made that a file with that name holds.
-const madeOf = (log: LogEntry[], from: string, name: string) => (log.find((e) => e.ok && !e.gone && nameAt(e, from) === name) ?? log.findLast((e) => e.ok && [fileOf(e.message), ...Object.values(e.names ?? {})].includes(name)))?.at;
+const madeOf = (log: LogEntry[], from: string, name: string) => (log.find((e) => e.ok && !e.gone && nameAt(e, from) === name) ?? [name, plainName(name)].map((one) => log.findLast((e) => e.ok && [fileOf(e.message), ...Object.values(e.names ?? {})].includes(one))).find(Boolean))?.at;
 
 // over: the mark of the file there that may be overwritten, whatever is in it, see standing.
 // sub: in another folder of that store than that of the card.
 async function deliver(job: Job, from: string, name: string, to: StoreView, one: Under, log: LogEntry[], move: boolean, place?: Place, overwrite = false, over = "", sub?: string) {
-  if (place && move) await verify(job, place, name, log);
+  mayCarry(name);
+  if (place && move) { await mayGo(only(job, place), name, true); await verify(job, place, name, log); }
   const { found, at } = await lies(job, from, name);
   if (!found) throw new Error("백업 파일이 저장 위치에 없음");
   const folder = sub ?? to.depot?.sub;
@@ -127,9 +132,12 @@ async function deliver(job: Job, from: string, name: string, to: StoreView, one:
   return false;
 }
 
-async function finishMove(id: string, from: string, name: string, place: boolean) {
+// How the place is called of what lies in that folder of a permanent store, as the view tells it.
+const placeIn = (to: Pick<StoreView, "id" | "dest">, dir: string) => `${STORE}${to.id} ${path.relative(to.dest, dir).split(path.sep).join("/")}`;
+// to: where it is now; same: it was there already.
+async function finishMove(id: string, from: string, name: string, place: boolean, to: string, same = false) {
   commit();
-  await (place ? dropAt(id, from, name, false, true) : from.startsWith(OUT) ? dropOut(id, from, name) : from.startsWith(GUEST) ? dropGuest(from, { id, name }) : dropCopy(id, from, name, undefined, true)).catch((e: Error) => { throw new Error(`복사 완료. 원본은 삭제 안 함: ${e.message}`); }).finally(() => seen.clear());
+  await markMove({ job: id, place: from, name }, { job: id, place: to, name }, same, async (): Promise<unknown> => place ? dropAt(id, from, name, false, true) : from.startsWith(OUT) ? dropOut(id, from, name) : from.startsWith(GUEST) ? dropGuest(from, { id, name }) : dropCopy(id, from, name, undefined, true)).catch((e: Error) => { throw new Error(`복사 완료. 원본은 삭제 안 함: ${e.message}`); }).finally(() => seen.clear());
 }
 
 // A checked name represents one backup, even if it is kept in several places.
@@ -156,9 +164,11 @@ export async function moveFiles(id: string, names: string[], store: string, over
       const place = places.find((p, j) => kept[j].has(nameAt(entry, p.id) ?? ""));
       if (!place) throw new Error("백업 파일이 저장 위치에 없음");
       const name = nameAt(entry, place.id)!;
+      const lands = placeIn(to, storeDir(job, to));
+      if (overwrite) await refuseLocked({ job: id, place: lands, name }, KEEPS);
       const outcome = await deliver(job, place.id, name, to, one, log, true, place, overwrite);
       if (outcome === true) return "present";
-      await finishMove(id, place.id, name, true);
+      await finishMove(id, place.id, name, true, lands);
       return outcome || "done";
     });
   }, "백업 파일 이동", undefined, { name: selected.length === 1 ? selected[0] : undefined, from: placesOf(job).length === 1 ? titleOf(job, placesOf(job)[0].id) : undefined });
@@ -192,7 +202,7 @@ async function routeOf(id: string, { from = "", name = "", store: wanted = "", d
   if (sub !== undefined) {
     if (!to.depot) throw new Error(ONLY_CARD);
     if (folderPath(sub) !== sub) throw new Error("잘못된 폴더 이름");
-    if (jobs.some((j) => [j.source, ...j.also ?? [], j.tempDir, ...placesOf(j).map((p) => p.dest)].some((at) => at && within(at, dir)))) throw new Error("백업 카드의 원본이나 저장 위치와 겹치는 폴더");
+    if (jobs.some((j) => [j.source, ...j.also ?? [], j.tempDir, j.preTemp, ...placesOf(j).map((p) => p.dest)].some((at) => at && within(at, dir)))) throw new Error("백업 카드의 원본이나 저장 위치와 겹치는 폴더");
   }
   // Two stores can be the same folder: then the file is there already, and it is the only one.
   if (source && ((source.id === to.id && !asked) || key(path.join(source.dest, from.slice(`${STORE}${source.id} `.length))) === key(dir))) throw new Error("이미 그 저장소에 있음");
@@ -241,7 +251,8 @@ export async function carry(id: string, wish: Record<string, string>, move: bool
   start(id, move ? "move" : "copy", title, facts, async (one) => {
     refuse(job, to, (await read()).jobs);
     if (!(await isFolder(diskOf(to.dest)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-    if (over) await settleSwaps();
+    const lands = placeIn(to, dir);
+    if (over) { await refuseLocked({ job: id, place: lands, name }, KEEPS); await settleSwaps(); }
     const there = await deliver(job, from, name, to, one, log, move, place, false, over, sub);
     if (!known) await update((d) => {
       const mine = d.jobs.find((j) => j.id === id);
@@ -250,8 +261,8 @@ export async function carry(id: string, wish: Record<string, string>, move: bool
     });
     if (sub !== undefined) await remember(id, to, sub);
     if (there === true) return "이미 있음";
-    if (!move) return "백업 파일 복사 완료";
-    await finishMove(id, from, name, !!place);
+    if (!move) { await markCopy({ job: id, place: from, name }, { job: id, place: lands, name }); return "백업 파일 복사 완료"; }
+    await finishMove(id, from, name, !!place, lands, there === "dropped");
     return there === "dropped" ? TransferResult.DROPPED : "백업 파일 이동 완료";
   }, move ? "백업 파일 이동" : "백업 파일 복사", name, { from: source?.title ?? visitor?.title ?? (from.startsWith(OUT) ? path.dirname(from.slice(OUT.length)) : titleOf(job, from)) }, from);
 }
@@ -287,7 +298,7 @@ export async function putBack(id: string, { from = "", name = "", back = "", was
       await saveMarker(home, marker);
       await recallFile(id, back, name);
     } catch (e) { await fs.rm(target, { recursive: true, force: true, maxRetries: 3 }); throw e; }
-    await finishMove(id, from, name, false);
+    await finishMove(id, from, name, false, back);
     return "백업 파일 이동 완료";
   }, "백업 파일 이동", name, { from: lay }, from);
 }
@@ -324,13 +335,14 @@ export async function carryOut(id: string, wish: Record<string, string>, move: b
   start(id, move ? "move" : "copy", title, [["파일", name], ["원래 위치", lay], [move ? "옮긴 곳" : "복사한 곳", dir]], async (one) => {
     await outRoute(id, wish); // it waited for its turn
     if (!(await isFolder(diskOf(dir)))) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-    if (over) await settleSwaps();
+    const lands = OUT + path.join(dir, name);
+    if (over) { await refuseLocked({ job: id, place: lands, name }, KEEPS); await settleSwaps(); }
     await fs.mkdir(dir, { recursive: true });
     const there = await deliver(job, from, name, { id: "", name: "", title, dest: dir }, one, log, move, place, false, over, "");
     if (local) await keepOut({ at: path.join(dir, name), job: id, name, made: madeOf(log, from, name) ?? "" });
     if (there === true) return "이미 있음";
-    if (!move) return "백업 파일 복사 완료";
-    await finishMove(id, from, name, !!place);
+    if (!move) { await markCopy({ job: id, place: from, name }, { job: id, place: lands, name }); return "백업 파일 복사 완료"; }
+    await finishMove(id, from, name, !!place, lands, there === "dropped");
     return there === "dropped" ? TransferResult.DROPPED : "백업 파일 이동 완료";
   }, move ? "백업 파일 이동" : "백업 파일 복사", name, { from: lay }, from);
 }

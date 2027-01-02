@@ -1,4 +1,4 @@
-/* What a folder takes up, to the right of its path: it never gives way to a long one. */
+/* What a folder takes up. */
 .takes { padding: 0 9px; border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 99px; background: var(--panel); font-variant-numeric: tabular-nums; }
 .takes[data-state], .takes[data-looks] { border-style: dashed; border-color: var(--line); background: none; }
 .takes[data-looks] { animation: looks 1.4s ease-in-out infinite alternate; }

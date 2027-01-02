@@ -4,13 +4,19 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { always, commit, remark, sleep, wentAway } from "./cancel";
 import { type Done, fillPerforce, fillServer, type Mark, type Phase, stamp, svnOff, zipStamp } from "./fill";
+import { isChanged } from "./chain";
+import { trim } from "./chain-trim";
+import { linksOf } from "./chain-log";
+import { markOf, nameIt, soundOf } from "./chain-zip";
 import { zipStart } from "./filename";
+import { isPre, PRE } from "./pre";
 import { backupGitea, copyChecked, inTemp } from "./gitea";
 import { dropWork, isSame, type Marker, openDest, readDest, saveMarker, WORK, WORK_ZIP } from "./marker";
 import { additive, COMMON, copy, dropSkipped, robocopySkip, sameFolder, STRICT } from "./robocopy";
 import { folderSize } from "./status";
 import { isMade } from "./steps";
 import { checkSvn, hotcopy } from "./svn";
+import { lockedHere, lostHere, unlocked } from "./file-marks";
 import { mayReuse, sizeOfOriginal, spared } from "./odd";
 import { clear, dropper, MIRROR, names, tidy } from "./sync";
 import { makeFolder, makeZip } from "./to-cloud";
@@ -39,7 +45,7 @@ async function settle(job: Job, marker: Marker, work: string, name: string, prin
   const at = path.join(job.dest, name);
   await fs.rename(work, at);
   marker.snapshots.push(name);
-  await saveMarker(job, Object.assign(marker, { print, of: print && name, from: undefined })).catch(async (e) => {
+  await saveMarker(job, Object.assign(marker, job.pre ? { from: undefined } : { print, of: print && name, from: undefined })).catch(async (e) => {
     marker.snapshots.pop();
     await always(() => fs.rm(at, { recursive: true, force: true, maxRetries: 3 })).catch((problem) => console.error("backup without a note not removed", at, problem));
     throw e;
@@ -53,32 +59,39 @@ async function takeAway(dest: string, name: string) {
   if (there) wentAway(name, there.isFile() ? there.size : undefined);
 }
 
+// The same where some hold only what changed: one that a later one needs stays. False when there are none of them.
+async function removeUnneeded(job: Job, marker: Marker) {
+  const all = [{ at: job, saved: marker }];
+  for (const at of job.depot?.previous?.length ? foldersOf(job).slice(1) : []) all.push({ at, saved: await readDest(at, true) });
+  if (!all.some(({ saved }) => saved.snapshots.some(isChanged))) return false;
+  const links = await linksOf(job.id), newest: { at: Job; saved: Marker; name: string; good: boolean }[] = [];
+  for (const { at, saved } of all) { const sound = await soundOf(at, saved.snapshots, links); for (const name of saved.snapshots.toReversed()) newest.push({ at, saved, name, good: sound.has(name) }); }
+  await trim(job, newest, async ({ at, saved, name }) => {
+    await takeAway(at.dest, name);
+    saved.snapshots = saved.snapshots.filter((one) => one !== name);
+    await saveMarker(at, saved);
+  });
+  return true;
+}
+
 // Only files this program made and listed in the marker are ever removed. The new backup is safe by now: a problem with the old ones does not make it fail.
 async function removeOld(job: Job, marker: Marker, phase: Phase) {
   await phase("old");
   try {
-    if (job.depot?.previous?.length) {
-      const older = [];
-      let total = marker.snapshots.length;
-      for (const at of foldersOf(job).slice(1)) {
-        if (!(await fs.lstat(at.dest)).isDirectory()) throw new Error("백업 파일 확인 불가");
-        const saved = await readDest(at, true);
-        total += saved.snapshots.length;
-        older.unshift({ at, saved });
-      }
-      for (const { at, saved } of older) {
-        while (total > job.keep && saved.snapshots.length) {
-          await takeAway(at.dest, saved.snapshots[0]);
-          saved.snapshots.shift();
-          await saveMarker(at, saved);
-          total--;
-        }
-      }
+    if (await removeUnneeded(job, marker)) return;
+    const all = [{ at: job, saved: marker }]; // the oldest first
+    if (job.depot?.previous?.length) for (const at of foldersOf(job).slice(1)) {
+      if (!(await fs.lstat(at.dest)).isDirectory()) throw new Error("백업 파일 확인 불가");
+      all.unshift({ at, saved: await readDest(at, true) });
     }
-    while (marker.snapshots.length > job.keep) {
-      await takeAway(job.dest, marker.snapshots[0]);
-      marker.snapshots.shift();
-      await saveMarker(job, marker);
+    // Locked ones stay and are not counted. That is looked at before each one that goes.
+    const free = async () => { const locked = await lockedHere(job); return all.flatMap(({ at, saved }) => saved.snapshots.filter((name) => !locked.has(name)).map((name) => ({ at, saved, name }))); };
+    for (let left = await free(); left.length > job.keep; left = await free()) {
+      const { at, saved, name } = left[0];
+      await takeAway(at.dest, name);
+      await lostHere(job, name);
+      saved.snapshots = saved.snapshots.filter((one) => one !== name);
+      await saveMarker(at, saved);
     }
   } catch (e) {
     console.error("old backups not removed", e);
@@ -88,7 +101,7 @@ async function removeOld(job: Job, marker: Marker, phase: Phase) {
 
 // Gives the finished zip its name, then removes what is over the number to keep.
 async function keepZip(job: Job, marker: Marker, work: string, phase: Phase, print?: string): Promise<Done> {
-  const fresh = () => `${zipStart(job)}-${zipStamp()}.zip`;
+  const fresh = () => `${zipStart(job)}${markOf(job)}-${zipStamp()}.zip`;
   let name = fresh();
   // Two small backups can finish within the same second.
   while (existsSync(path.join(job.dest, name))) {
@@ -96,6 +109,7 @@ async function keepZip(job: Job, marker: Marker, work: string, phase: Phase, pri
     name = fresh();
   }
   commit();
+  await nameIt(job, name);
   await settle(job, marker, work, name, print);
   const { size } = await fs.stat(path.join(job.dest, name));
   await removeOld(await spared(job, size), marker, phase);
@@ -104,7 +118,7 @@ async function keepZip(job: Job, marker: Marker, work: string, phase: Phase, pri
 
 // The same for a finished folder.
 async function keepFolder(job: Job, marker: Marker, work: string, phase: Phase, print?: string): Promise<Done> {
-  const fresh = () => (job.prefix === undefined ? stamp() : `${job.prefix}-${zipStamp()}`);
+  const fresh = () => (job.pre ? `${zipStart(job)}${PRE}-${zipStamp()}` : job.prefix === undefined ? stamp() : `${job.prefix}-${zipStamp()}`);
   let name = fresh();
   // Two small backups can finish within the same second.
   while (existsSync(path.join(job.dest, name))) {
@@ -125,12 +139,14 @@ async function keepFolder(job: Job, marker: Marker, work: string, phase: Phase, 
 // Full: updates the oldest backup instead of copying everything again. A zip cannot be updated; it is removed at the end.
 // size: how big the new one is going to be. The oldest one stays when that is odd.
 async function begin(job: Job, marker: Marker, work: string, size: () => Promise<number>) {
-  const fresh = marker.snapshots.length < job.keep || marker.snapshots[0].endsWith(".zip") || !(await mayReuse(job, size));
-  await saveMarker(job, Object.assign(marker, { from: fresh ? "" : marker.snapshots[0] }));
+  const free = await unlocked(job, marker.snapshots), [old] = free;
+  const fresh = free.length < job.keep || old.endsWith(".zip") || !(await mayReuse(job, size)) || (await lockedHere(job)).has(old);
+  await saveMarker(job, Object.assign(marker, { from: fresh ? "" : old }));
   if (fresh) return fs.mkdir(work);
-  await fs.rename(path.join(job.dest, marker.snapshots[0]), work);
-  wentAway(marker.snapshots[0]); // from now on there is no such backup, whatever becomes of the new one
-  marker.snapshots.shift();
+  await fs.rename(path.join(job.dest, old), work);
+  wentAway(old); // from now on there is no such backup, whatever becomes of the new one
+  marker.snapshots = marker.snapshots.filter((name) => name !== old);
+  await lostHere(job, old);
 }
 
 // The one folder that is kept equal to the original. What is gone from there leaves last, when everything else has arrived.
@@ -211,7 +227,7 @@ async function runMade(job: Job, phase: Phase, mark: Mark): Promise<Done> {
     if (job.type === "svn") checkSvn(job);
     await phase("diff");
     print = diskPrint(job, await fingerprint(job.source, job.skip ?? []));
-    if (isSame(marker, print) && (job.type === "svn" || marker.of?.endsWith(".zip"))) return { message: job.type === "svn" ? "바뀐 것이 없어 새로 저장하지 않음" : UNCHANGED };
+    if (!job.pre && isSame(marker, print) && (job.type === "svn" || marker.of?.endsWith(".zip"))) return { message: job.type === "svn" ? "바뀐 것이 없어 새로 저장하지 않음" : UNCHANGED };
   }
   if (job.type === "gitea") return backupGitea(job, phase, mark, (zip) => keepZipOf(job, zip, phase, print));
   return inTemp(job, async (own) => {
@@ -239,12 +255,12 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
   const work = path.join(job.dest, WORK);
   const unfinished = await isFolder(work);
   await fs.rm(path.join(job.dest, WORK_ZIP), { force: true }); // left by the other way of backing up
-  const newest = marker.snapshots.at(-1);
+  const newest = marker.snapshots.findLast((name) => !isPre(name));
 
   const skip = robocopySkip(job);
 
   if (job.type === "folder") await phase("diff");
-  if (job.type === "folder" && newest && !newest.endsWith(".zip") && !unfinished) {
+  if (!job.pre && job.type === "folder" && newest && !newest.endsWith(".zip") && !unfinished) {
     if (await sameFolder(job.source, path.join(job.dest, newest), skip)) return { message: UNCHANGED };
   }
   let print: string | undefined;
@@ -252,7 +268,7 @@ export async function runDisk(job: Job, phase: Phase, mark: Mark): Promise<Done>
     checkSvn(job);
     await phase("diff");
     print = `${job.method} ${await fingerprint(job.source, [])}`;
-    if (isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않음" };
+    if (!job.pre && isSame(marker, print) && !unfinished) return { message: "바뀐 것이 없어 새로 저장하지 않음" };
   }
   await saveMarker(job, marker);
   return orNothing(job, marker, async () => {

@@ -4,7 +4,7 @@ const { calendarOf, dayOf, pastDaysOf, pastOf, reasonsOf, statisticsOf } = (awai
 const { begin, make, runAll, setEnds, tick } = (await import("../dist/lib/virtual/run.js")).default;
 const { long } = (await import("../dist/lib/virtual/crowd.js")).default;
 const whole = (await import("../dist/lib/virtual/whole.js")).default;
-const { change, logOf, shown, World } = (await import("../dist/lib/virtual/world.js")).default;
+const { change, copiedOf, logOf, shown, World } = (await import("../dist/lib/virtual/world.js")).default;
 
 const TROUBLES = ["full", "cloud", "old", "late", "away", "fails", "folder", "due", "wrong", "changed", "test", "drill"];
 const day = 86_400_000, midnight = new Date().setHours(0, 0, 0, 0);
@@ -38,6 +38,8 @@ for (const [name, scene, laps, ends] of [["nothing ran yet", {}, 0], ["some ran"
     close([said.spans.map((s) => [s.n, s.ok, s.timed]), said.since.map((s) => [s.n, s.ok]), said.first, said.cards.total], [wanted.spans.map((s) => [s.n, s.ok, s.timed]), wanted.since.map((s) => [s.n, s.ok]), wanted.first, all.length]);
     for (const [a, b] of [[said.size, wanted.size], [said.room.size, wanted.room.size], ...said.spans.map((s, i) => [s.size, wanted.spans[i].size]), ...said.spans.map((s, i) => [s.ms, wanted.spans[i].ms]), ...[...said.spans, ...said.since].flatMap((s, i) => { const one = [...wanted.spans, ...wanted.since][i]; return [[s.out, one.out], [s.outSize, one.outSize]]; })]) assert.ok(Math.abs(a - b) <= 1e-6 * b, `${a} ${b}`);
     close(said.why, wanted.why);
+    const copies = world.run(() => world.pcs.filter((pc) => pc.online).flatMap((pc) => world.jobs.list(pc.id).flatMap((job) => Object.values(copiedOf(job.id)).flat())));
+    close(said.stored.map((s) => s.n), edges.slice(1).map((to) => copies.filter((e) => Date.parse(e.at) < to).length));
     close(await long(world, whole.reasons("", edges[0], edges[2])), why.over());
     // The table holds every card once, in order.
     const rows = [];
@@ -72,7 +74,7 @@ for (const [name, scene, laps, ends] of [["nothing ran yet", {}, 0], ["some ran"
     const name = (at) => new Date(at).toISOString().slice(0, 10), days = pastDaysOf(name);
     for (const { job, log } of all) days.add(job, log);
     close((await pages((after) => long(world, whole.pastDays("", name, after)))).all, (await pages((after) => days.over({ after }))).all);
-    for (const off of [false, true]) {
+    for (const off of [false, true, "all"]) {
       const list = pastOf(midnight - 2 * day, now, off);
       for (const { job, log } of all) list.add(job, log);
       const a = await pages((after) => long(world, whole.past("", midnight - 2 * day, now, off, after))), b = await pages((after) => list.over({ after }));

@@ -97,10 +97,11 @@ export async function testHealth(value: unknown): Promise<string> {
   return "정상";
 }
 
-async function answers(url: string) {
+// Whether it does right now.
+export const isUp = (url: string) => fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+export async function answers(url: string) {
   for (const end = Date.now() + WAIT; Date.now() < end; await sleep(2000)) {
-    const ok = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
-    if (ok) return;
+    if (await isUp(url)) return;
   }
   throw new Error(`Gitea를 켰지만 응답하지 않음: ${url}`);
 }

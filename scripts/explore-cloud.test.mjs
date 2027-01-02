@@ -223,6 +223,7 @@ test("the explorer shows the clouds as it shows a PC, with the whole accounts to
   }
   assert.ok(!asked.some((one) => one.startsWith("DELETE")));
 
+  let whole;
   // A zip there is opened like a folder: in one file or in parts, in a store and outside of them.
   {
     const { zipList, beginZip } = lib("explore-zip"), { freeTask } = lib("explore-free"), { inZip } = lib("explore-path"), zip = new yazl.ZipFile(), all = [], to = join(root, "out");
@@ -230,7 +231,7 @@ test("the explorer shows the clouds as it shows a PC, with the whole accounts to
     zip.addBuffer(Buffer.from("found"), "a/second.txt");
     zip.end();
     for await (const one of zip.outputStream) all.push(one);
-    const whole = Buffer.concat(all), parts = { z1: whole.subarray(0, 300), z2: whole.subarray(300), zip: whole };
+    whole = Buffer.concat(all); const parts = { z1: whole.subarray(0, 300), z2: whole.subarray(300), zip: whole };
     for (const [id, its] of Object.entries(parts)) content.set(id, its);
     put("z1", "other", "cut.zip.001", { size: String(parts.z1.length) }); put("z2", "other", "cut.zip.002", { size: String(parts.z2.length) }); put("zip", "private", "whole.zip", { size: String(whole.length) });
     await mkdir(to);
@@ -263,6 +264,17 @@ test("the explorer shows the clouds as it shows a PC, with the whole accounts to
     const before = asked.length, its = await ask(`cloud:keep|Sample/${folders[0]}/`, `cloud:keep|Sample/${folders[1]}/`);
     assert.deepEqual([brief(its), its.sizes, its.sums.same.files], [[["in/b.txt", "changed"], ["in/c.txt", "added"]], true, 1]);
     assert.ok(asked.slice(before).every((one) => one === "GET /fake" || one === "GET /fake/"), asked.slice(before).join());
+    // How many files there are, for the egg: of a folder, and of a zip.
+    const { insideOf } = lib("explore-count");
+    assert.deepEqual(await insideOf({ job: "card", place: "keep", name: folders[1] }, false), { files: 3, kinds: ["txt"] });
+    const split = [whole.subarray(0, 300), whole.subarray(300)], was = ["g1-1", "g1-2"].map((id) => drive.get(id));
+    for (const [n, its] of was.entries()) { content.set(its.id, split[n]); drive.set(its.id, { ...its, size: String(split[n].length) }); }
+    stale();
+    assert.deepEqual(await insideOf({ job: "card", place: "far", name: names[1] }, false), { files: 2, kinds: ["txt"] });
+    // The list of its files, as the popup of an egg asks for it.
+    const found = await find({ job: "card", place: "far", name: names[1] }, false), listed = await lib("explore-zip").zipList({ path: lib("explore-path").inZip(found.entry.path), sort: "name" }, false);
+    assert.equal(listed.zip.files, 2);
+    for (const its of was) drive.set(its.id, its);
     await assert.rejects(ask("cloud:keep|Sample/", `cloud:keep|Sample/${folders[1]}/`), /백업 파일만/);
   }
 });

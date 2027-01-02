@@ -1,6 +1,6 @@
 import { permanentName } from "./words";
 import path from "node:path";
-import { folderFor, placesOf, storeSub, type Place } from "./places";
+import { cloudAt, folderFor, placesOf, storeSub, type Place } from "./places";
 import { fold, windows } from "./platform";
 import { signsIn } from "./steps";
 import type { CardCloud, Depot, Job } from "./types";
@@ -50,10 +50,13 @@ export function freeSub(depot: Depot, job: Pick<Job, "id" | "name">, jobs: Job[]
     link?.id === depot.id ? [link, ...link.previous ?? []].map((p) => fold(p.sub.split("/")[0]).toLowerCase()) : []));
   for (const sub of reserved) subs.push(fold(sub.split("/")[0]).toLowerCase());
   const theirs = depot.drive ? [] : [...paths, ...others.flatMap((j) => [j.source, ...(j.also ?? []), ...placesOf(j).map((p) => p.dest), ...(j.stores ?? []).map((s) => s.dest && path.join(s.dest, storeSub(j, s)))])].filter(Boolean);
+  // Another store for all can be the same cloud folder. In Google Drive a folder is known by its id, not by its name.
+  const clouds = depot.drive?.s3 ? others.flatMap((j) => placesOf(j).flatMap((p) => (p.drive?.s3 && cloudAt(p.drive)?.toLowerCase()) || [])) : [];
+  const has = (sub: string) => { const at = cloudAt(inside(depot, sub, false).drive!)!.toLowerCase(); return clouds.some((one) => one.startsWith(at)); };
   const base = folderFor(job);
   for (let n = 1; n < 100; n++) {
     const sub = n === 1 ? base : `${base} ${n}`;
-    if (!subs.includes(fold(sub).toLowerCase()) && !theirs.some((at) => within(at, path.join(depot.dest, sub)))) return sub;
+    if (!subs.includes(fold(sub).toLowerCase()) && !(clouds.length && has(sub)) && !theirs.some((at) => within(at, path.join(depot.dest, sub)))) return sub;
   }
   return base;
 }

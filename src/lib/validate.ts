@@ -1,14 +1,17 @@
+import { MARK, noChain } from "./chain";
+import { PRE } from "./pre";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HIGHEST, limitsNow, type Limits, LOWEST, MOST, START } from "./limits";
 import { asJob, freeSub, inside, key, titled, within } from "./depot-place";
 import { crossing, storeFault } from "./store-fault";
-import { drivesOf, FIRST_PLACE, OWN, folderFor, folderIn, type Place, placesOf } from "./places";
+import { cloudAt, drivesOf, FIRST_PLACE, OWN, folderFor, folderIn, type Place, placesOf } from "./places";
 import { asksUser, EXTRAS, fromDisk, isBuilder, type Held, HELD, isHeld, viaOf } from "./held";
 import { exe, fold, windows } from "./platform";
 import { lockNo } from "./lock-rule";
 import { CLOUDS, FIRST, needsTemp, onlyFiles, signsIn } from "./steps";
 import { drillHome } from "./drill";
+import { dockerDrill, type DrillWay } from "./drill-kinds";
 import { tempHome } from "./store";
 import { notTop } from "./top";
 import type { Depot, Drive, In, Job, JobInput, JobType, Lock, S3, Store } from "./types";
@@ -175,6 +178,7 @@ export function bucketFields(b: Record<string, unknown>, others: Job[] = [], old
 
 export function checkPrefix(prefix: string, others: Job[]) {
   if (prefix.length > 60 || /[\\/:*?"<>|\x00-\x1f]/.test(prefix)) throw new Error("백업 파일 이름은 60자까지. \\ / : * ? \" < > | 사용 불가");
+  for (const mark of [MARK, PRE]) if (prefix.endsWith(mark)) throw new Error(`백업 파일 이름 끝에 "${mark}" 사용 불가`);
   // A Gitea backup saved before there was a prefix uses "gitea"; one that was only added has none yet.
   const same = others.find((o) => (o.prefix ?? (o.type !== "gitea" || o.configFile === undefined ? "" : "gitea")).normalize("NFC").toLowerCase() === prefix.normalize("NFC").toLowerCase());
   if (same) throw new Error(`"${same.name || FIRST[same.type]}" 백업이 이미 쓰는 파일 이름: "${prefix}"`);
@@ -231,6 +235,20 @@ function drillField(b: Record<string, unknown>, sources: string[], dests: string
   if (previous?.time) return { drill: { ...previous, dir, skipTested } };
   const days = whole(text(b.drillDays ?? START.drillDays), "복원 테스트 주기", MOST.drillDays);
   return { drill: { days, dir, skipTested, time: START.drillTime, from: new Date().toISOString() } };
+}
+
+// How it is tried out, also while it is not done by itself: one by hand begins with this. Not sent: it stays as it is.
+export function wayField(b: Record<string, unknown>, of: Pick<Job, "type" | "method">, old?: Job): Partial<JobInput> {
+  if (!dockerDrill(of)) return {};
+  if (b.drillHow === undefined) return old?.drillWay ? { drillWay: old.drillWay } : {};
+  const { keep = old?.drillWay?.keep, ...way } = wayOf(b.drillHow, b.drillPc, b.drillKeep); // an older page says nothing of it
+  return way.how === "docker" || keep ? { drillWay: { ...way, ...(keep && { keep }) } } : {};
+}
+export function wayOf(how: unknown, pc: unknown, keep?: unknown, on?: unknown): DrillWay {
+  const at = text(pc);
+  if ((how !== "docker" && how !== "unzip") || (at && !/^[\w-]{1,64}$/.test(at))) throw new Error("잘못된 설정");
+  if (keep !== undefined && typeof keep !== "boolean" && keep !== "yes" && keep !== "no") throw new Error("잘못된 설정");
+  return { how, ...(how === "docker" && at && { pc: at }), ...(keep !== undefined && { keep: keep === true || keep === "yes" }), ...(how === "docker" && on === true && (keep === true || keep === "yes") && { on: true }) };
 }
 
 // Switched on by itself, without the rest of the settings, which can still have blanks.
@@ -416,15 +434,15 @@ export function filledPlace(b: Record<string, unknown>, others: Job[], old: Driv
   return place;
 }
 
-function offField(b: Record<string, unknown>, old?: Place) {
+function offField(b: Record<string, unknown>, old?: Place): Pick<Place, "placeOff" | "aside"> {
   if (b?.placeOff !== undefined && b.placeOff !== "yes" && b.placeOff !== "no") throw new Error("저장 위치 변경됨");
-  return (b?.placeOff === undefined ? old?.placeOff : b.placeOff === "yes") ? { placeOff: true as const } : {};
+  return (b?.placeOff === undefined ? old?.placeOff : b.placeOff === "yes") ? { placeOff: true as const, ...(old?.aside && { aside: true as const }) } : {};
 }
 
 // The places after the first. Not sent: they stay as they are.
 function moreFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: Job | undefined, files: boolean, choice: Choice): Place[] {
   const sent = b.more === undefined ? (old?.more ?? []).map((p) => ({ id: p.id, ...placeForm(p) })) : Array.isArray(b.more) ? b.more as Record<string, unknown>[] : [];
-  if (sent.length >= MOST.places) throw new Error(`저장 위치는 ${MOST.places}곳까지`);
+  if (sent.filter((one) => !old?.more?.some((p) => p.aside && p.id === one?.id)).length >= MOST.places) throw new Error(`저장 위치는 ${MOST.places}곳까지`);
   const taken = new Set([FIRST_PLACE, String(b.placeId ?? old?.placeId ?? FIRST_PLACE)]);
   return sent.map((one) => {
     const known = old?.more?.find((p) => p.id === one?.id && !taken.has(p.id));
@@ -439,6 +457,15 @@ function moreFields(b: Record<string, unknown>, gaps: Gaps, others: Job[], old: 
   });
 }
 
+// One more place for a backup, with nothing left blank. others: the cards and stores that lend it their keys.
+export function extraPlace(b: Record<string, unknown>, job: Job, others: Job[], shared: Shared, files: boolean, old?: Place): Omit<Place, "id"> {
+  const gaps = new Gaps(), paths = [job.source, ...job.also ?? []].filter(Boolean);
+  const place = b.share === "yes" ? sharedPlace(b.depot, gaps, old, files, { ...shared, job, paths, jobs: others }) : placeFields(b, gaps, others, old?.drive, files);
+  if (gaps.found) throw new Error("저장할 곳과 키 모두 필요");
+  apart([...placesOf(job).filter((p) => p.id !== old?.id), place], gaps);
+  return place;
+}
+
 // Another folder for one place of a backup.
 export function checkPlace(job: Job, id: string, wanted: unknown, others: Job[]): string {
   notTop(wanted);
@@ -446,7 +473,7 @@ export function checkPlace(job: Job, id: string, wanted: unknown, others: Job[])
   const before = places.find((p) => p.id === id)!.dest;
   if (before && within(dest, before)) throw new Error("새 저장 위치가 지금 위치와 같거나 겹침");
   if ([job.source, ...(job.also ?? [])].some((at) => at && within(dest, at))) throw new Error("원본 폴더와 저장할 위치는 서로 안에 들어 있을 수 없음");
-  if (job.tempDir && within(dest, job.tempDir)) throw new Error("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
+  if ([job.tempDir, job.preTemp].some((at) => at && within(dest, at))) throw new Error("중간 저장 폴더와 원본 폴더, 저장할 위치는 서로 안에 들어 있을 수 없음");
   if (places.some((p) => p.id !== id && p.dest && within(dest, p.dest))) throw new Error("저장 위치끼리 서로 같거나 안에 들어 있을 수 없음");
   const taken = clash({ dest }, others);
   if (taken) throw new Error(`"${taken.name}" 백업이 이미 쓰는 저장 위치`);
@@ -480,7 +507,9 @@ export function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "d
     const lack = depot.drive ? "클라우드는 백업 파일에서 선택" : lacking(depot); // a folder cannot get lost later
     if (!depot.drive && !depot.dest && known?.depot?.id === depot.id) return [known];
     if (lack) return back(`공용 영구 저장소 "${titled(depots, depot)}" 사용 불가. ${lack}`, known);
-    return [{ id, name, dest: depot.dest, depot: folders?.get(depot.id) ?? (known?.depot?.id === depot.id ? known.depot : { id: depot.id, sub: freeSub(depot, self, [...others, ...gone], [...of(job), job.tempDir ?? "", ...mine]) }) }];
+    // Under another entry for the same folder the card goes on with the folder that it has there.
+    const there = old.find((s) => s.depot?.sub && s.depot.id !== depot.id && s.dest && key(s.dest) === key(depot.dest))?.depot;
+    return [{ id, name, dest: depot.dest, depot: folders?.get(depot.id) ?? (known?.depot?.id === depot.id ? known.depot : there ? { ...there, id: depot.id } : { id: depot.id, sub: freeSub(depot, self, [...others, ...gone], [...of(job), job.tempDir ?? "", ...mine]) }) }];
   });
   if (all.length > MOST.places) throw new Error(`영구 저장소는 ${MOST.places}곳까지`);
   const card = { ...job, ...self };
@@ -494,14 +523,25 @@ export function storeFields(sent: unknown, job: Pick<Job, "source" | "also" | "d
 
 // Two places of one backup must not be the same one, or lie in each other.
 function apart(places: Omit<Place, "id">[], gaps: Gaps) {
-  const where = places.flatMap(({ dest, drive }) => {
-    if (dest) return [key(dest)];
-    if (!drive?.folder) return [];
-    const { s3 } = drive;
-    if (s3) return [`${s3.kind} ${s3.region} ${signsIn(s3) || s3.kind === "azure" ? s3.accessKey : ""} ${s3.bucket}/${s3.prefix && `${s3.prefix}/`}`];
-    try { return [`drive ${driveFolderId(drive.folder)}/`]; } catch { return []; } // it was told already
-  });
-  if (where.some((a, i) => where.some((b, n) => i !== n && a.startsWith(b)))) gaps.bad("저장 위치끼리 서로 같거나 안에 들어 있을 수 없음");
+  const where = places.flatMap((p) => whereIs(p) ?? []);
+  if (where.some((a, i) => where.some((b, n) => i !== n && a.startsWith(b)))) gaps.bad(APART);
+}
+const APART = "저장 위치끼리 서로 같거나 안에 들어 있을 수 없음";
+const whereIs = ({ dest, drive }: Pick<Place, "dest" | "drive">) => (dest ? key(dest) : drive && cloudAt(drive));
+
+// The stores for all that are the same folder as this one, among those of its kind. Each can have backups of its own there.
+export const sameFolder = (depots: Depot[], depot: Depot) => {
+  const at = whereIs(depot);
+  return at ? depots.filter((d) => d.id !== depot.id && !d.copy === !depot.copy && whereIs(d) === at) : [];
+};
+// After a store for all went to another folder, where others can be already: why the places of this card cannot lie there. Two places in one folder would count, and delete, the same backups.
+// In Google Drive each card has a folder that is known by its id; elsewhere only the name tells them apart.
+export function meets(job: Job, others: Job[]): string | undefined {
+  const mine = placesOf(job).flatMap((p) => whereIs(p) ?? []);
+  if (mine.some((a, i) => mine.some((b, n) => i !== n && a.startsWith(b)))) return APART;
+  const its = new Set(placesOf(job).flatMap((p) => (p.drive?.s3 && cloudAt(p.drive)?.toLowerCase()) || []));
+  const other = its.size ? others.find((o) => placesOf(o).some((p) => p.drive?.s3 && its.has(cloudAt(p.drive)?.toLowerCase() ?? ""))) : undefined;
+  return other && `"${other.name}" 카드가 사용 중인 폴더`;
 }
 
 // `wrong` is told what is not right; without it that is refused. `lost`: what could not be kept even so. There everything stays as it was.
@@ -526,7 +566,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const placeId = String(b.placeId ?? old?.placeId ?? FIRST_PLACE);
   const primary = previous.find((p) => p.id === placeId);
   if (placeId !== (old?.placeId ?? FIRST_PLACE) && ((!primary && !/^[a-z0-9]{8}$/.test(placeId)) || !Array.isArray(b.more) || b.more.some((p) => p?.id === placeId))) throw new Error("저장 위치 변경됨");
-  const off = offField(b, primary);
+  const off = offField(b, primary && { ...primary, aside: undefined });
   const fields = off.placeOff ? new Gaps() : location;
   const { dest, drive, depot } = b.share === "yes" ? sharedPlace(b.depot, fields, primary, cloudFiles, choice) : placeFields(b, fields, old ? [...lenders, { ...old, drive: undefined }] : lenders, primary?.drive, cloudFiles, primary?.depot ? undefined : primary?.dest);
   const more = moreFields(b, location, lenders, old, cloudFiles, choice);
@@ -563,12 +603,13 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const extra: Partial<JobInput> = {
     ...(type === "gitea" && giteaFields(b, source, dests, gaps)),
     ...(needsTemp({ type, method, drive, more }) && tempField(b, [source, ...(type === "gitea" ? text(b.also).split("\n").map((s) => s.trim()) : [])], dests, gaps)),
-    ...(type === "folder" && { ...skipField(b.skip, gaps), ...(b.latest === "yes" && { latest: true as const }) }),
+    ...(type === "folder" && { ...skipField(b.skip, gaps), ...(b.latest === "yes" && { latest: true as const }), ...((b.chain === undefined ? old?.chain : b.chain === "yes") && !noChain({ type, method }) && { chain: b.chain === undefined ? old!.chain : { fullDays: gaps.fill(b.chainDays, START.chainDays, () => whole(b.chainDays, "전체 백업 주기", MOST.chainDays)) } }) }),
     ...((type === "gitea" || type === "perforce") && serviceField(b, gaps)),
     ...(type === "svn" && svnService(b, gaps)), // empty: there is no server, only the folder
     ...(held ? heldFields(type, b, gaps, old) : remote && remoteFields(b, gaps)),
     ...(method === "sync" && goneFields(b, gaps, type === "gitea" || type === "perforce", all.every((p) => p.drive && !p.drive.s3))),
     ...(method !== "sync" && former(() => drillField(b, [source, ...text(b.also).split("\n").map((s) => s.trim())], dests, old, gaps), old?.drill ? { drill: old.drill } : {})),
+    ...wayField(b, { type, method }, old),
     ...prefixField(b, others, old, gaps),
     ...lockField(b, old?.lock),
     ...scheduleFields(b, gaps),
@@ -579,7 +620,7 @@ export function parseJob(body: unknown, others: Job[], old?: Job, wrong?: string
   const taken_ = [depot, ...more.map((p) => p.depot)].flatMap((d) => d?.id || []);
   if (new Set(taken_).size < taken_.length) gaps.bad("한 백업에서 같은 공용 저장소는 한 번만 사용 가능");
   wrong?.push(...new Set(gaps.wrong));
-  return { type, name, source, dest, ...(placeId !== FIRST_PLACE && { placeId }), ...off, address, ...(method && { method }), program, ...(drive && { drive }), ...(depot && { depot }), ...(more.length && { more }), ...(called && { called }), ...(stores?.length && { stores }), ...extra, days, keep, ...((gaps.found || missingPlace) && { draft: true as const }), ...(missingPlace && !gaps.found && !gaps.wrong.length && { waitingForPlace: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
+  return { type, name, source, dest, ...(placeId !== FIRST_PLACE && { placeId }), ...off, address, ...(method && { method }), program, ...(drive && { drive }), ...(depot && { depot }), ...(more.length && { more }), ...(called && { called }), ...(old?.preTo && [placeId, ...more.map((p) => p.id)].includes(old.preTo.place) && { preTo: old.preTo }), ...(old?.preTemp && ![source, ...extra.also ?? [], dest, ...more.map((p) => p.dest)].some((at) => at && within(old.preTemp!, at)) && { preTemp: old.preTemp }), ...(stores?.length && { stores }), ...extra, days, keep, ...((gaps.found || missingPlace) && { draft: true as const }), ...(missingPlace && !gaps.found && !gaps.wrong.length && { waitingForPlace: true as const }), ...(gaps.wrong.length && { wrong: [...new Set(gaps.wrong)] }) };
 }
 
 // Why a store cannot be used yet. Empty: it can.
@@ -617,7 +658,5 @@ export function parseDepot(b: Record<string, unknown>, id: string, jobs: Job[], 
   const gaps = new Gaps(true), others = [...jobs, ...depots.filter((d) => d.id !== id).map(asJob)];
   const copy = old ? old.copy : b.copy === true || undefined;
   const { dest, drive } = placeFields(b, gaps, others, old?.drive, false, old?.dest);
-  const twin = depots.find((d) => d.id !== id && !d.copy === !copy && (dest ? !!d.dest && key(d.dest) === key(dest) : !!drive?.folder && d.drive?.folder === drive.folder && d.drive.s3?.kind === drive.s3?.kind && d.drive.s3?.accessKey === drive.s3?.accessKey && d.drive.s3?.region === drive.s3?.region));
-  if (twin) throw new Error(`이미 등록한 공용 저장소: "${titled(depots, twin)}"`);
   return { depot: { id, name: old?.name ?? text(b.name).slice(0, 40), dest, ...(drive && { drive }), ...(copy && { copy }) }, wrong: [...new Set(gaps.wrong)] };
 }

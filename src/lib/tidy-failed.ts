@@ -19,7 +19,7 @@ const LONG = 60_000; // ms for the clouds of one backup. What is not done by the
 
 async function tidy(job: Job, failed: boolean) {
   const attempt = async (what: string, work: () => Promise<unknown>) => { await work().catch((e) => warn(`${job.name || job.id}: ${what} not tidied`, (e as Error).message)); };
-  await attempt("the folder for work in progress", () => fs.rm(path.join(tempOf(job), `backup-dashboard-${job.id}`), { recursive: true, force: true, maxRetries: 3 }));
+  for (const at of new Set([tempOf(job), job.preTemp ?? tempOf(job)])) await attempt("the folder for work in progress", () => fs.rm(path.join(at, `backup-dashboard-${job.id}`), { recursive: true, force: true, maxRetries: 3 }));
   if (job.method === "sync") return;
   const history = await readHistory(job.id);
   if (!history.some((e) => !e.ok) && !job.stores?.length) return;

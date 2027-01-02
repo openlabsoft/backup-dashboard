@@ -2,16 +2,17 @@ import { storePath } from "./store-path";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { backups as inBucket, drop, intactBucket, roomInBucket } from "./bucket";
-import { allStores, asJob, inside, ownStore, titled } from "./depot-place";
+import { allStores, asJob, inside, ownStore, titled, usesOf } from "./depot-place";
 import { onlyOurs, sentOnly, untouched } from "./disk-files";
 import { type Located, locate, onDisk } from "./download";
 import { ask, backups as inDrive, intact, remove } from "./drive";
+import { arrive, forgetMark, refuseLocked } from "./file-marks";
 import { FIXED } from "./fixed";
 import { DRIVE } from "./google";
 import { fold, windows } from "./platform";
-import { signsIn } from "./steps";
-import { addAct, read, update } from "./store";
-import type { Depot, Guest, Job } from "./types";
+import { plainName, signsIn } from "./steps";
+import { addAct, type Data, read, update } from "./store";
+import type { Depot, Guest, Job, Look } from "./types";
 import { folderIn } from "./places";
 import { driveFolderId } from "./validate";
 
@@ -24,6 +25,13 @@ export const rootOf = ({ dest, drive }: Pick<Depot, "dest" | "drive">) => {
   if (!s3 && !folderIn(drive.folder)) return "";
   return `cloud ${s3 ? [s3.kind, s3.accessKey, s3.region, s3.bucket, s3.prefix].join("|") : `google|${driveFolderId(drive.folder)}`}`;
 };
+// The store in which it is shown, and only there: of several for the same folder the one that its card is linked to.
+export function shelfOf(d: Pick<Data, "depots" | "cardClouds" | "jobs">, { root, job }: Pick<Guest, "root" | "job">): Depot | undefined {
+  const all = allStores(d).filter((one) => one.copy && ownStore(one, job.id) && rootOf(one) === root);
+  if (all.length < 2) return all[0];
+  const mine = d.jobs.filter((j) => j.id === job.id);
+  return all.find((one) => "owner" in one || d.cardClouds?.some((s) => s.owner === job.id && s.link === one.id) || usesOf(one.id, mine).length > 0) ?? all[0];
+}
 // As if it were a backup with only this one file: so the same code sends, finds and deletes it. None of the others there is ever taken for it.
 export const cloudJob = (depot: Depot, { id, sub, address, folder }: Pick<Guest, "id" | "sub" | "address" | "folder">): Job =>
   ({ ...asJob(depot), id, draft: undefined, method: folder ? "copy" : "zip", keep: 1_000_000, ...inside(depot, sub, folder, address) });
@@ -31,7 +39,7 @@ export const pathOf = (depot: Depot, { sub, name }: Pick<Guest, "sub" | "name">)
 export const guestAt = (depot: Depot, one: Pick<Guest, "sub" | "address">) => (depot.drive ? inside(depot, one.sub, false, one.address).drive!.folder : path.join(depot.dest, one.sub));
 
 export async function guest(place: string): Promise<{ one: Guest; depot: Depot; title: string }> {
-  const data = await read(), { guests = [] } = data, depots = allStores(data), one = guests.find((g) => `${GUEST}${g.id}` === place), depot = one && depots.find((d) => d.copy && ownStore(d, one.job.id) && rootOf(d) === one.root);
+  const data = await read(), { guests = [] } = data, depots = allStores(data), one = guests.find((g) => `${GUEST}${g.id}` === place), depot = one && shelfOf(data, one);
   if (!one || !depot) throw new Error("없는 백업 파일");
   if (!depot.drive && one.sub.includes("/")) await storePath(depot.dest, one.sub);
   return { one, depot, title: titled(depots, depot) };
@@ -66,10 +74,10 @@ function stillThere(depot: Depot, one: Guest) {
 export type Shown = { one: Guest; depot: Depot; title: string; key: string; look?: () => Promise<unknown>; whole?: boolean };
 // Those that are there now.
 export async function guestsNow(card?: string, cached = false): Promise<Shown[]> {
-  const data = await read(), { guests = [] } = data, depots = allStores(data), copies = depots.filter((d) => d.copy);
+  const data = await read(), { guests = [] } = data, depots = allStores(data);
   return (await Promise.all(guests.map(async (one): Promise<Shown[]> => {
     if (card && one.job.id !== card) return [];
-    const depot = copies.find((d) => ownStore(d, one.job.id) && rootOf(d) === one.root);
+    const depot = shelfOf(data, one);
     if (!depot) return [];
     const its = { one, depot, title: titled(depots, depot), key: `${GUEST}${one.id}` };
     if (depot.drive && cached) return seen.get(one.id)?.there ? [{ ...its, whole: true }] : [];
@@ -87,15 +95,17 @@ export async function guestsNow(card?: string, cached = false): Promise<Shown[]>
   }))).flat();
 }
 
-export const addGuest = (one: Guest, quiet = false, previous?: Guest, lost?: string) => update((d) => {
+export const addGuest = (one: Guest, quiet = false, previous?: Guest, lost?: string, look: Look = {}) => update((d) => {
+  for (const id of [lost, previous?.id]) if (id) forgetMark(d, { job: one.job.id, place: `${GUEST}${id}`, name: d.guests?.find((g) => g.id === id)?.name ?? one.name });
+  arrive(d, look, { job: one.job.id, place: `${GUEST}${one.id}`, name: one.name });
   if (lost) d.guests = d.guests?.filter((g) => g.id !== lost); // it was there no more: this one came in its stead
   if (previous) {
-    const index = d.guests?.findIndex((g) => g.id === previous.id && g.set === previous.set && g.root === one.root && g.job.id === one.job.id && g.name === one.name) ?? -1;
+    const index = d.guests?.findIndex((g) => g.id === previous.id && g.set === previous.set && g.root === one.root && g.job.id === one.job.id && plainName(g.name) === plainName(one.name)) ?? -1;
     if (index < 0) throw new Error("같은 이름의 다른 파일");
     d.guests![index] = one;
   } else (d.guests ??= []).push(one);
   if (quiet) return;
-  const depot = allStores(d).find((o) => o.copy && ownStore(o, one.job.id) && rootOf(o) === one.root);
+  const depot = shelfOf(d, one);
   addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 받음 ${one.name}`, "ok", undefined, { kind: "copy", facts: [["영구 저장소", depot ? titled(d.depots ?? [], depot) : one.sub], ["원래 PC", one.job.pc]], size: one.bytes });
 });
 
@@ -129,6 +139,7 @@ export async function checkCopyPath(root: string, file: string) {
 export async function dropGuest(place: string, expected?: { id: string; name: string }): Promise<number> {
   const { one, depot, title } = await guest(place), { drive } = depot;
   if (expected && (one.job.id !== expected.id || one.name !== expected.name)) throw new Error("없는 백업 파일");
+  await refuseLocked({ job: one.job.id, place, name: one.name });
   if (expected && drive && (!one.set || !(await (drive.s3 ? intactBucket : intact)(cloudJob(depot, one), one.set)))) throw new Error("백업할 때와 내용이 달라 삭제 불가");
   if (!drive) {
     const at = pathOf(depot, one);
@@ -141,6 +152,7 @@ export async function dropGuest(place: string, expected?: { id: string; name: st
   } else await removeUpload(depot, one);
   await update((d) => {
     d.guests = d.guests?.filter((g) => g.id !== one.id);
+    forgetMark(d, { job: one.job.id, place, name: one.name });
     addAct(d, { id: one.job.id, name: one.job.name }, `백업 파일 삭제 ${one.name} (${title})`);
   });
   seen.delete(one.id);

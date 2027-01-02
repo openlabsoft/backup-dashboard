@@ -2,6 +2,8 @@ import { createReadStream, type Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { crc32 } from "node:zlib";
+import { isChanged } from "./chain";
+import { dayIn } from "./chain-read";
 import { inOrder } from "./disk-files";
 import { type Side, sideAt } from "./explore";
 import { plain } from "./explore-lines";
@@ -34,6 +36,13 @@ async function ofZip({ top, left }: Index, work: Work): Promise<All> {
   }
   return { files, shut: [], left };
 }
+// One that holds only what changed: as the whole folder that it stands for.
+async function ofDay(name: string, { mark, bits }: NonNullable<Side["pack"]>, work: Work): Promise<All> {
+  const files: All["files"] = new Map();
+  for (const { path, folder, size, mtime, crc } of await dayIn(name, mark, bits)) if (!folder) files.set(path, { size, crc, ...(mtime > 0 && { at: mtime }) });
+  work.seen += files.size;
+  return { files, shut: [], left: 0 };
+}
 async function ofFolder(top: string, work: Work): Promise<All> {
   const its: All = { files: new Map(), shut: [], left: 0 }, wave = [""];
   while (wave.length) {
@@ -59,7 +68,7 @@ async function ofCloud(side: Side & { walk: NonNullable<Side["walk"]> }, work: W
   return { files, shut: [], left: 0 };
 }
 async function allOf(side: Side, work: Work): Promise<All> {
-  const all = side.pack ? await ofZip(await indexOf(side.pack.mark, side.pack.bits), work) : side.folder ? await ofFolder(side.folder, work) : await ofCloud(side as Parameters<typeof ofCloud>[0], work);
+  const all = side.pack && isChanged(side.entry.name) ? await ofDay(side.entry.name, side.pack, work) : side.pack ? await ofZip(await indexOf(side.pack.mark, side.pack.bits), work) : side.folder ? await ofFolder(side.folder, work) : await ofCloud(side as Parameters<typeof ofCloud>[0], work);
   all.files.delete(TOLD); // it is written by the dashboard
   return all;
 }

@@ -7,7 +7,7 @@ export default function Sift({ on = false, brief, onChange, onBrief, schedule, s
   const sifts = !!onChange, name = management?.disks ? "파일 정리" : "파일 관리";
   const action = fold?.on ? "전체 접기" : "전체 펴기";
   return (
-    <div ref={barRef} className={onBrief ? `${styles.sift} ${styles.cards}` : styles.sift} role="group" aria-label={onBrief ? "백업 카드 보기" : sifts ? "백업 파일" : management ? "디스크" : "공용 저장소 설정"} data-sift={fold && !management ? "stores" : "yes"}>
+    <div ref={barRef} className={onBrief || management?.disks ? `${styles.sift} ${styles.end}` : styles.sift} role="group" aria-label={onBrief ? "백업 카드 보기" : sifts ? "백업 파일" : management ? "디스크" : "공용 저장소 설정"} data-sift={fold && !management ? "stores" : "yes"}>
       {onBrief && <button type="button" aria-label={brief ? "카드 펼치기" : "카드 접기"} aria-pressed={brief} title={brief ? "카드 펼치기" : "카드 접기"} onClick={onBrief}><Sign of={brief ? "cards" : "lines"} /><span data-word="yes"><Steady of={["카드 접기", "카드 펼치기"]} now={brief ? "카드 펼치기" : "카드 접기"} /></span></button>}
       {onChange && <label title="필터">
         <input type="checkbox" aria-label="필터" checked={on} onChange={(e) => onChange(e.target.checked)} />

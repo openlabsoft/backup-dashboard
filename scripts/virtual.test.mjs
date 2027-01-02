@@ -10,7 +10,7 @@ const { addCards, begin, clear, make, setEnds } = (await import("../dist/lib/vir
 const { recordPage } = (await import("../dist/lib/virtual/lists.js")).default;
 const { oldWords, recordText } = (await import("../dist/lib/record-text.js")).default;
 const { sayer } = (await import("../dist/lib/say.js")).default;
-const { logOf, World } = (await import("../dist/lib/virtual/world.js")).default;
+const { copiedOf, logOf, World } = (await import("../dist/lib/virtual/world.js")).default;
 
 const real = () => ({ list: [{ id: "", name: "이 PC", online: true, system: "windows" }], depots: {} });
 const TROUBLES = ["full", "cloud", "old", "late", "away", "fails", "folder", "due", "wrong", "changed", "test", "drill"];
@@ -33,7 +33,10 @@ test("the sums by the rule are those of all entries", async () => {
       const edges = [600, 300, 40, 3, 0, -1].map((n) => midnight - n * day), since = [midnight - 30 * day, midnight - 900 * day], until = midnight + 20 * day;
       const all = statisticsOf({ edges, since });
       jobs.forEach((job, i) => all.add(job, logs[i]));
-      close(await ask(world, `${at}/statistics?days=${edges}&since=${since}`), { ...all.over(), outSince: 0 });
+      const { stored, ...told } = await ask(world, `${at}/statistics?days=${edges}&since=${since}`);
+      close(told, { ...all.over(), outSince: 0, storedSince: 0 });
+      const copies = world.run(() => jobs.flatMap((job) => Object.values(copiedOf(job.id)).flat()));
+      close(stored, edges.slice(1).map((to) => { const its = copies.filter((e) => Date.parse(e.at) < to); return { n: its.length, size: its.reduce((n, e) => n + (e.size ?? 0), 0), sure: true }; }));
       const why = reasonsOf(edges[1], edges[4]);
       jobs.forEach((job, i) => why.add(job, logs[i]));
       close(await ask(world, `${at}/statistics/reasons?from=${edges[1]}&to=${edges[4]}`), why.over());
@@ -117,4 +120,26 @@ test("the plan goes on from the latest ones", async () => {
   const world = await worldOf({ runs: 60 });
   world.run(addCards);
   for (const job of world.run(() => [...world.jobs.values()])) { const log = [...logFor(world, job.id)]; assert.ok(sum(counts(job, log, turns(job, Date.now(), midnight + 3 * day)), 0, Infinity).done <= log.length); }
+});
+
+test("a card added by hand can be backed up, tried, stopped and fail", async (t) => {
+  const world = await worldOf({ pcs: 1, cards: 2, runs: 30 }, "ok"), pc = world.pcs[0].id, at = `/api/pc/${pc}/api/jobs`;
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: Date.now() });
+  const { id } = await ask(world, at, "POST", { type: "folder" }), job = () => world.run(() => world.jobs.get(id)), all = () => [...logFor(world, id)];
+  const pages = async () => { for (const url of [`${at}/statistics?days=${midnight - day},${midnight}&since=${midnight - day}`, `/api/pc/${pc}/api/logs/page`, `${at}/${id}/log/page`]) await ask(world, url); };
+  await pages();
+  await ask(world, `/api/jobs/${id}`, "PUT", { loose: true, prefix: "virtual-hand", source: "C:\\virtual\\from", dest: "D:\\virtual\\to", tempDir: "C:\\virtual\\temp", method: "zip", more: [], days: 1, time: "02:00", keep: 2, retryMinutes: 30 });
+  assert.equal(job().draft, false);
+  const done = async (what) => { await ask(world, `/api/jobs/${id}/${what}`, "POST"); t.mock.timers.tick(1000); assert.equal(job().status, "running"); for (let n = 0; n < 300 && job().status === "running"; n++) t.mock.timers.tick(400); await pages(); return job(); };
+  assert.ok((await done("try")).trial.ok);
+  assert.equal(all().length, 0);
+  for (const count of [1, 2, 2]) { const one = await done("run"); assert.equal(one.status, "ok"); assert.equal(one.count, count); }
+  world.run(() => setEnds("failed"));
+  assert.equal((await done("run")).status, "failed");
+  await ask(world, `/api/jobs/${id}/run`, "POST"); t.mock.timers.tick(1000);
+  await ask(world, `/api/jobs/${id}/cancel`, "POST"); t.mock.timers.tick(1000);
+  assert.equal(job().status, "cancelled");
+  assert.deepEqual(all().map((e) => e.ok), [false, false, true, true, true]);
+  await ask(world, `/api/jobs/${id}`, "DELETE");
+  await pages().catch((e) => assert.match(e.message, /찾을 수 없음/));
 });

@@ -7,8 +7,9 @@ import type { Shelved } from "../shelves";
 import { cloudName, fileOf } from "../steps";
 import { CHANGED } from "../swap";
 import { TransferResult } from "../transfer-result";
-import type { Copying, DepotView, Drive, JobType, JobView, LogEntry, PcView, StoreView } from "../types";
+import type { Copying, Depot, DepotView, Drive, JobType, JobView, LogEntry, PcView, StoreView } from "../types";
 import { OURS } from "../virtual-id";
+import { sameFolder } from "../validate";
 import { DROPBOX, GOOGLE } from "./scene";
 import { change, copiedOf, type Disk, diskOf, freeOf, isBusy, isLost, keep, logOf, type Pc, pcOf, stir, subOf, w } from "./world";
 
@@ -112,7 +113,8 @@ export function depotsOf(pc: Pc): DepotView[] {
     if (!edit) all.delete(id);
     else all.set(id, { ...edit, room: room(pc.disks.find(d => d.id === (edit.drive ? "cloud " + (edit.drive.s3?.kind ?? "google") : edit.copy ? COPIES : "D:"))) });
   }
-  return [...all.values()];
+  const list = [...all.values()];
+  return list.map((one) => ({ ...one, same: sameFolder(list as Depot[], one as Depot).map((d) => d.id) }));
 }
 
 // The checkboxes under the card and the single-file chooser use the same destinations.

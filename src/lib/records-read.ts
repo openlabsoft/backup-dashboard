@@ -5,7 +5,7 @@ import { drillsMark, readDrills } from "./drill-log";
 import { remembered } from "./lines";
 import { pageById } from "./pages";
 import { countRecords, findRecords, type Wanted } from "./record-pages";
-import { placesOf, titleOf } from "./places";
+import { isMany, placesOf, titleOf } from "./places";
 import { cloudName, fileOf, stepText } from "./steps";
 import { sayer } from "./say";
 import { addAct, forgetRecords, historyMark, read, readActs, readHistory, update } from "./store";
@@ -22,7 +22,7 @@ function backup(job: Job, e: LogEntry): Rec {
   const places = placesOf(job);
   const facts = e.ok && !e.gone ? places.flatMap((p): [string, string][] => {
     const file = e.names ? e.names[p.id] : job.placeId ? undefined : fileOf(e.message);
-    return file ? [[places.length > 1 || job.called?.[p.id] ? titleOf(job, p.id) : "저장 위치", p.drive ? [cloudName(p.drive), p.drive.folder].filter(Boolean).join(" ") : p.dest]] : [];
+    return file ? [[isMany(job) || p.aside || job.called?.[p.id] ? titleOf(job, p.id) : "저장 위치", p.drive ? [cloudName(p.drive), p.drive.folder].filter(Boolean).join(" ") : p.dest]] : [];
   }) : [];
   const file = e.ok ? (e.gone ? "삭제됨" : fileOf(e.message)) : undefined;
   return { id: `${job.id} ${e.at}`, kinds: ["backup"], at: e.at, end: e.ok ? "ok" : e.cancelled ? "off" : "failed", name: job.name, card: true, type: job.type, text: e.message, size: e.size, ms: e.durationMs || undefined, step: e.step && stepText(e), facts: [...(file ? [["백업 파일", file] as [string, string]] : []), ...facts] };

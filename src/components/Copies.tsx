@@ -1,6 +1,6 @@
 import { OWN, placesOf, storeSub } from "@/lib/places";
 import { followShip } from "./transfers";
-import { keptLog, retained } from "./egg-log";
+import { keptLog, mostOf, retained } from "./egg-log";
 import { everyPage, paged, query } from "./paged";
 import type { Page } from "@/lib/pages";
 import { permanentName } from "@/lib/words";
@@ -36,7 +36,6 @@ import tabs from "./StoreTab.module.css";
 import { cut, EMPTY, filledOf, inDepot, wayIn } from "./folder-names";
 import { arrive, New } from "./New";
 import Part, { Numbered, Row, Rows } from "./Part";
-import { partOf } from "./parts";
 import Popup from "./Popup";
 import CloudAccount from "./CloudAccount";
 import { tr } from "@/i18n";
@@ -252,7 +251,7 @@ export function CopyTo({ job, store, onClose }: { job: JobView; store: StoreView
     return () => { left = true; };
   }, [job.id, store.id, over, remote]);
   const count = Math.max(0, job.count ?? 0, ...Object.values(job.counts ?? {}).map((n) => n ?? 0));
-  const files = retained(log).flatMap((e) => { const name = fileOf(e.message); return name ? [{ name, at: e.at, size: e.size }] : []; }).slice(0, Math.min(count, job.keep));
+  const files = retained(log).flatMap((e) => { const name = fileOf(e.message); return name ? [{ name, at: e.at, size: e.size }] : []; }).slice(0, Math.min(count, mostOf(job)));
   const under = shipping || (!!job.copying && !job.copying.ended);
   async function go() {
     setSaid(null);
@@ -370,7 +369,7 @@ export function CopyStores({ job, kept, sync, begun }: { job: Job; kept: boolean
     arrive(all.querySelector<HTMLElement>(`[data-store="${id}"]`));
   }
   return (
-    <Numbered data-copies id={partOf(job, "copies")} first={begun} must={begun} title={<>영구 저장소 설정<small>({stores.length}/{limit})</small></>}
+    <Numbered data-copies title={<>영구 저장소 설정<small>({stores.length}/{limit})</small></>}
       brief={() => (sync ? ["동기화 백업은 영구 저장소 사용 불가"] : stores.length ? [permanentName(stores[0].name) || `영구 저장소 ${1}`, ...(stores.length > 1 ? [`외 ${stores.length - 1}곳`] : [])] : [])}
       tools={<>
         <button type="button" className={styles.primary} {...block(full)} onClick={(e) => add(e, false)}><Sign of="add" /><span data-add>개별 영구 저장소 추가</span><span aria-hidden="true" data-short>개별</span></button>

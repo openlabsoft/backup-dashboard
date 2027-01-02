@@ -450,26 +450,28 @@ export class Far {
     return eggs.flatMap(({ spots }) => spots.flatMap((s) => (s.id === place ? s.file.name : [])));
   }
   // The most files that a card of each PC has at one place, kept cards too.
-  *most(): Generator<void, { pc: string; copy: boolean; n: number }[]> {
-    const found: { pc: string; copy: boolean; n: number }[] = [], kinds = new Map<number, number>();
+  *most(): Generator<void, { pc: string; copy: boolean; n: number; stores: number }[]> {
+    const found: { pc: string; copy: boolean; n: number; stores: number }[] = [], kinds = new Map<number, Map<string, number>>();
     for (const { id: pc, p } of this.pcs) {
       const { cards, kindOf } = w.jobs.rule!, small = w.jobs.small.get(p);
       let main = 0, copies = 0;
+      const mains = new Set<string>(), stores = new Set<string>();
       for (const job of w.jobs.owned(pc).values()) {
         if (job.wrong) continue;
-        if (!isLost(job)) main = Math.max(main, job.count ?? 0);
-        for (const files of Object.values(copiedOf(job.id))) copies = Math.max(copies, files.length);
+        if (!isLost(job) && job.count) { main = Math.max(main, job.count); mains.add(diskOf(job)); }
+        for (const [store, files] of Object.entries(copiedOf(job.id))) if (files.length) { copies = Math.max(copies, files.length); stores.add(store); }
       }
       for (let i = 0; i < cards; i++) {
         const n = p * cards + i, kind = kindOf(n), gone = small?.copies?.[i] ?? 0;
         if (w.jobs.plain(cardId(n)) < 0) continue;
-        main = Math.max(main, small?.has(i) ? this.stateOf(n, small, i).left + this.stateOf(n, small, i).fresh.length : kinOf(kind).many);
+        const many = small?.has(i) ? this.stateOf(n, small, i).left + this.stateOf(n, small, i).fresh.length : kinOf(kind).many;
+        if (many) { main = Math.max(main, many); mains.add(kinOf(kind).disk); }
         let its = gone ? undefined : kinds.get(kind);
-        if (its === undefined) { const by = new Map<string, number>(); for (const { store } of alive(kinOf(kind), gone)) by.set(store, (by.get(store) ?? 0) + 1); its = Math.max(0, ...by.values()); if (!gone) kinds.set(kind, its); }
-        copies = Math.max(copies, its);
+        if (its === undefined) { its = new Map(); for (const { store } of alive(kinOf(kind), gone)) its.set(store, (its.get(store) ?? 0) + 1); if (!gone) kinds.set(kind, its); }
+        for (const [store, files] of its) { copies = Math.max(copies, files); stores.add(store); }
       }
-      if (main) found.push({ pc, copy: false, n: main });
-      if (copies) found.push({ pc, copy: true, n: copies });
+      if (main) found.push({ pc, copy: false, n: main, stores: mains.size });
+      if (copies) found.push({ pc, copy: true, n: copies, stores: stores.size });
       yield;
     }
     return found;

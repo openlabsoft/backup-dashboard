@@ -1,4 +1,4 @@
-.main { max-width: 1000px; margin: 0 auto; padding: 20px 20px 96px; }
+.main { max-width: calc(var(--page, 960px) + 40px); margin: 0 auto; padding: 20px 20px 96px; }
 .header { position: relative; display: grid; gap: 11px; margin: -20px 0 var(--apart); padding: 16px 0; }
 /* The band behind it goes from one edge of the window to the other. */
 .header::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); border-bottom: 1px solid var(--line); background: var(--solid); }
@@ -27,9 +27,9 @@
 .main .stay button { background: #a85a00; color: #fff; }
 .main .stay button:hover:enabled { background: #8d4b00; }
 .stack { display: grid; gap: 14px; }
-.together { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: -5px; color: var(--soft); font-size: 0.9rem; }
-.end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-inline-start: auto; }
-.main .together > button, .main .end > button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 0.8rem; }
+.together { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin-top: -5px; color: var(--soft); font-size: 0.9rem; }
+.end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-inline-start: auto; }
+.main .together > button, .main .end > button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 99px; font-size: 0.8rem; white-space: nowrap; }
 .named { display: grid; justify-items: start; gap: 9px; flex: none; }
 .named small { padding: 0 8px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.72rem; font-weight: 700; }
 .header h1 { position: relative; isolation: isolate; flex: none; }
@@ -215,6 +215,9 @@
 .plan div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 8px; }
 .plan dt { color: var(--soft); }
 .plan dd { color: var(--ink); overflow-wrap: anywhere; }
+.plan .cloud { margin-inline-end: 8px; }
+.plan [data-account] { overflow: visible; white-space: normal; }
+.plan .way { display: block; margin-top: 2px; }
 .trial { margin-left: 10px; padding: 2px 10px; border: 1.5px dashed var(--accent); border-radius: 99px; font-size: 0.8rem; }
 .views { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; gap: 6px 12px; margin-inline-start: auto; }
 .view { display: flex; align-items: center; gap: 5px; color: var(--soft); font-size: 0.8rem; cursor: pointer; }
@@ -236,7 +239,7 @@
 .pushed { display: flex; align-items: center; gap: 7px; flex: none; }
 .main .pushed .past { position: relative; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 7px; }
 .pushed .past svg { width: 17px; height: 17px; }
-.past [data-today], .newer > [data-today] { position: absolute; inset: -9px -8px auto auto; padding: 0 6px; border-radius: 99px; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 2px var(--solid); font-size: 0.66rem; font-style: normal; font-weight: 800; line-height: 17px; }
+.newer > [data-today] { position: absolute; inset: -9px -8px auto auto; padding: 0 6px; border-radius: 99px; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 2px var(--solid); font-size: 0.66rem; font-style: normal; font-weight: 800; line-height: 17px; }
 .main .bar { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 11px; background: var(--solid); box-shadow: 0 1px 3px rgb(8 40 34 / 0.08); overflow: hidden; }
 .main .bar .bin { display: flex; align-items: center; gap: 5px; padding: 7px 7px; border-radius: 0; background: none; color: var(--accent-strong); font-size: 0.84rem; font-weight: 600; text-decoration: none; }
 html:not(:lang(ko)) .main .bar .bin { padding: 7px 8px; font-size: 0.78rem; white-space: nowrap; }
@@ -245,9 +248,21 @@ html:not(:lang(ko)) .main .pushed button { padding-inline: 11px; font-size: 0.85
 .pushed { margin-inline-start: auto; }
 /* A line before and below each. Those at the edge lie outside, so a row that breaks in a long language stays a tidy grid. */
 .main .bar .bin { flex: auto; justify-content: center; margin-block-end: -1px; margin-inline-start: -1px; border: solid var(--line); border-width: 0 0 1px; border-inline-start-width: 1px; }
+.main .bar .lately { font-variant-numeric: tabular-nums; }
+.tied { position: relative; display: flex; min-width: 0; }
+.tied > .today { position: absolute; z-index: 1; margin-left: -7px; padding: 0 6px; border-radius: 99px; background: var(--failed); color: var(--solid); box-shadow: 0 0 0 2px var(--solid); font-size: 0.64rem; font-weight: 800; line-height: 15px; transform: translate(-100%, -50%); } /* its middle is on the upper line of the last button */
 .main .bar .bin:hover { background: var(--tint); color: var(--accent-strong); }
 .main .bar .bin[aria-pressed="true"] { background: color-mix(in srgb, var(--wash) 14%, var(--solid)); }
 .bar :focus-visible { outline-offset: -3px; }
+/* One that is dragged to another place lies above the others. */
+.bar > .bin, .tabs[data-arranging] button { user-select: none; -webkit-user-drag: none; }
+[data-arranging] * { cursor: grabbing; }
+.main .bar[data-arranging] .bin:hover:not([data-held]) { background: none; }
+.main .bar .bin[data-held], .main .bar .bin[data-held]:hover { position: relative; z-index: 2; border-color: transparent; border-radius: 9px; background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--accent), 0 4px 12px rgb(8 40 34 / 0.22); }
+.main .tabs[data-arranging] button:not([data-held], [aria-pressed="true"]):hover { background: transparent; }
+.main .tabs button[data-held] { z-index: 2; box-shadow: 0 0 0 1.5px var(--accent), 0 5px 14px rgb(8 40 34 / 0.24); }
+.main .tabs button[data-held]:not([aria-pressed="true"]) { background: var(--solid); color: var(--ink); }
+.tied:has([data-arranging]) > .today { visibility: hidden; }
 
 .faults { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding: 10px 16px; border-left: 4px solid var(--failed); border-radius: 10px; background: color-mix(in srgb, var(--failed) 9%, var(--panel)); font-size: 0.9rem; animation: arrive 0.3s ease-out; }
 .faults > div { flex: 1 1 300px; min-width: 0; }
@@ -353,12 +368,15 @@ dialog > div:has(> .form > .trashPages) { display: flex; flex-direction: column;
 .title.line:where(:has(> .name.wide)) { flex-wrap: wrap; padding-block-start: 3px; padding-inline-start: calc(var(--px) - 6px); }
 .brief { display: flex; flex: 1; min-width: 0; justify-content: flex-end; gap: 12px; font-size: 0.86rem; }
 .brief dt { color: var(--soft); font-size: 0.76rem; white-space: nowrap; }
-.brief dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brief dd { color: var(--accent-strong); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .main .line .pill { flex: none; gap: 6px; padding: 3px 9px; font-size: 0.8rem; }
 /* The names below each other, and the dates too. */
-.main dl.brief { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, max-content) max-content; justify-content: start; align-items: baseline; gap: 0 10px; }
+.main dl.brief { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, max-content) minmax(auto, 1fr); align-items: baseline; gap: 0 10px; }
 .brief > div { display: contents; }
-.brief :is(dt, dd) { line-height: 1.46; }
+.brief :is(dt, dd) { line-height: 1.38; }
+/* Many days go on in a second line. */
+.brief .rhythm { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.brief .rhythm::first-letter { text-transform: uppercase; }
 .brief dt { overflow: hidden; text-overflow: ellipsis; }
 /* Longer words in the same room. */
 html:not(:lang(ko)) .brief dt { font-size: 0.7rem; }
@@ -416,7 +434,6 @@ html:not(:lang(ko)) .brief dd { font-size: 0.79rem; }
 .name { min-width: 0; }
 .title > .name { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
 .nameRow { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; column-gap: 14px; }
-.nameRow .naming input { max-width: calc(100% + 8px); }
 @media (min-width: 521px) {
   .title:not(.line) > .name, .title:not(.line) .wide > .nameRow { flex: 1 1 160px; }
 }
@@ -431,7 +448,8 @@ html:not(:lang(ko)) .brief dd { font-size: 0.79rem; }
 .main .title .rename { display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% + 8px); margin: -3px 0; margin-inline-start: -8px; padding: 3px 0; padding-inline-start: 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; }
 .rename span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .main .title .rename:hover:enabled { background: color-mix(in srgb, currentColor 11%, transparent); }
-.naming input { box-sizing: border-box; width: min(300px, 60vw); height: calc(1.35em + 6px); margin: -3px 0 -3px -8px; padding: 0 6px; border: 2px solid var(--accent); border-radius: 8px; background: var(--solid); color: var(--ink); font: inherit; }
+.main .title .naming { inset: -3px auto auto -8px; width: 300px; height: calc(1.35em + 6px); padding: 0 6px; }
+[dir="rtl"] .main .title .naming { inset: -3px -8px auto auto; }
 .title h2:not(:where(dialog *)) { color: var(--own); font-size: 1.2rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 11px; border-radius: 99px; font-size: 0.88rem; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
@@ -505,6 +523,22 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .where > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: start; gap: 4px 14px; min-height: 47px; padding: 9px 16px; }
 .where > div + div { border-top: 1px solid var(--line); }
 .where > div > div { justify-self: end; }
+.where > div:has(> dt > small) > .set { align-self: end; } /* of a store: in the corner below */
+/* Above its buttons the path and the free space of a store go on to the end of the line. */
+@media (width > 680px) {
+  .where > div:not(:has(> .set:not(:empty))) > dd { grid-column: 2 / -1; }
+  .where > div > .set:empty { display: none; }
+  .where > div:has(> dt > small):has([data-bare]) > .set { grid-row: 2 / -1; } /* no files: beside the free space, which keeps the line low */
+  .where > div:has(> dt > small):has([data-bare]) > dd > :not(.address) { grid-column: 2; }
+  .took:empty { display: none; } /* beside its files there is room for it, and without files there is nothing to tell */
+  .where > div:has(> dt > small) { grid-template-rows: auto auto 1fr; row-gap: 0; }
+  .where > div:has(> dt > small) > dt { grid-row: 1 / -1; }
+  .where > div:has(> dt > small) > dd { display: contents; }
+  .where > div:has(> dt > small) > dd > * { grid-row: 2; grid-column: 2 / -1; min-width: 0; }
+  .where > div:has(> dt > small) > dd > .address { grid-row: 1; }
+  .where > div:has(> dt > small) > dd > .lower { grid-row: 3; grid-column: 2; }
+  .where > div:has(> dt > small) > .set { grid-row: 3; grid-column: 3; }
+}
 .where dt { color: var(--soft); font-size: 0.85rem; line-height: 28px; }
 .where dd { min-width: 0; font-size: 0.88rem; font-weight: 600; line-height: 28px; }
 /* One line each: what does not fit is cut off, the button copies all of it. */
@@ -518,7 +552,13 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .address > :is(b, small) { flex: none; line-height: 1.6; }
 .where dt b { display: table; margin: 1px 0; padding: 1px 9px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.76rem; line-height: 1.6; white-space: nowrap; }
 .where dt > :is(span, button, input) { vertical-align: top; }
+/* The name, and how many files there are right beside it. */
+.named { display: flex; align-items: center; }
+.named > :is(button, input, span:first-child) { flex: none; }
+.took .many { padding: 0 9px; border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 99px; background: var(--panel); color: var(--soft); font-size: 0.76rem; font-weight: 400; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; } /* as what the store takes up, above it */
+.many[data-waits] { visibility: hidden; }
 .where dt small { display: block; color: var(--soft); font-size: 0.76rem; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+.took { display: flex; min-height: 20px; margin-top: 3px; }
 .where dt small.kind { display: flex; align-items: center; gap: 5px; }
 .kind svg { flex: none; }
 .kind .explore { display: inline-flex; align-items: center; gap: 5px; margin: -2px -6px; padding: 2px 6px; border-radius: 7px; color: inherit; text-decoration: none; }
@@ -535,12 +575,11 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .info dd.none { color: var(--soft); font-weight: 400; opacity: 0.75; }
 .log { position: relative; z-index: 1; margin-top: 10px; font-size: 0.9rem; }
 .slab > .head { margin: -12px -16px 0; padding: 9px 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 11px 11px 0 0; background: color-mix(in srgb, var(--wash) 15%, transparent); }
-.order.slab > .head { margin-bottom: 12px; }
 .slab > .head h3 { margin: 0; color: var(--accent-strong); font-weight: 700; }
 .log.slab { padding-bottom: 5px; }
 /* The boxes of a card touch, one line between two of them; their round corners stay, so that a notch is left at both sides. */
 .corner, .info, .where, .job .slab:not(.todo) { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
-.corner + .info, .info + [data-open] > div > .where, [data-open] + [data-open] > div > .order, [data-open] + [data-open] > div > .log { margin-top: -1px; }
+.corner + .info, .info + [data-open] > div > .spots, [data-open] + [data-open] > div > .order, [data-open] + [data-open] > div > .log { margin-top: -1px; }
 .slab > ol > li + li { border-top: 1px solid var(--line); }
 .log h3 { margin-inline-end: 6px; font-size: inherit; font-weight: 700; }
 .log ol { list-style: none; }
@@ -557,7 +596,6 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .sure b { color: var(--ink); font-size: 0.93rem; }
 .sure:has(> .drillTitle) { width: min(290px, calc(100vw - 72px)); }
 .sure .drillTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
-.drillFacts { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 .drillTitle small { color: var(--soft); font-size: 0.8rem; font-weight: 400; }
 .sure > p { color: var(--soft); font-size: 0.82rem; }
 .main .sure button.danger.danger { background: var(--accent); }
@@ -573,6 +611,7 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .main .tabs button:hover:enabled { background: var(--tint); }
 .main .tabs button[aria-pressed="true"], .main .tabs button[aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .part { height: min(680px, calc(100dvh - 190px)); margin: 0 -14px -14px; padding: var(--apart) 14px 20px; overflow-y: auto; scrollbar-gutter: stable; }
+.part.part.part:has([data-page-width]) { height: auto; } /* leaves the page behind it in sight */
 .part > div { display: grid; }
 .part > div, .form > .stack:has(> .group) { gap: var(--apart); }
 :is(.part > div, .form > .stack) > .group { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--solid); box-shadow: var(--rise); }
@@ -632,6 +671,8 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .plus { display: flex; gap: 8px; }
 .plus input { flex: 1; min-width: 0; }
 .main .plus button { flex: none; padding: 0 16px; background: var(--accent); color: var(--on-accent); }
+.chain { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 14px; }
+.chain label { max-width: 190px; }
 .ignored ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .ignored li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border-radius: 99px; background: var(--tint); color: var(--accent-strong); font-size: 0.87rem; font-weight: 600; overflow-wrap: anywhere; }
 .main .ignored li button { display: inline-flex; padding: 5px; border-radius: 99px; background: none; color: inherit; }
@@ -676,11 +717,34 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .form form [data-storage] .connect[data-off] { border-color: light-dark(#a34a00, #f0ad5e); background: color-mix(in srgb, light-dark(#a34a00, #f0ad5e) 9%, var(--panel)); }
 .main .form .connect[data-off] > button { background: var(--accent); color: var(--on-accent); }
 .main .form .connect[data-off] > button:hover:enabled { background: var(--accent-strong); }
+.docked { margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* A field with its buttons in it: the box around both looks like the field. */
+.keyed { display: flex; align-items: center; min-width: 0; min-height: 41px; border: 1px solid var(--field); border-radius: 9px; background: var(--panel); }
+.keyed:focus-within { border-color: var(--accent); }
+.form .keyed > input:not([type="checkbox"], [type="radio"]) { flex: 1; min-width: 0; min-height: 39px; border: 0; background: none; outline: none; text-overflow: ellipsis; box-shadow: none; }
+.keyed:has(> [data-blank]) { border-color: var(--caution-line); box-shadow: 0 0 0 1.5px var(--caution-line); }
+.keyed:has(> [aria-invalid]) { border-color: var(--failed); }
+.keys { display: flex; flex: none; gap: 5px; padding-inline: 3px 6px; }
+.main .form .keys button { padding: 4px 10px; border-radius: 7px; background: var(--tint); color: var(--accent-strong); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.main .form .keys button.unsure, .main .form .keys button.unsure:hover:enabled { background: var(--caution-back); color: var(--caution-ink); box-shadow: inset 0 0 0 1px var(--caution-line); }
+.field[data-inside] > .head { justify-content: flex-start; }
+.field[data-inside] > .head > label { flex: 0 1 auto; }
+.field[data-inside] > .head > p { order: 1; margin-inline-start: auto; }
+@media (max-width: 680px) {
+  .field[data-inside] > .head > p[data-preview] { position: static; }
+  .keyed { flex-wrap: wrap; }
+  .form .keyed > input:not([type="checkbox"], [type="radio"]) { flex: 1 1 100%; }
+  .keys { flex: 1; justify-content: flex-end; padding-bottom: 6px; }
+}
 /* The choices on how many are kept and what the data looks like: the same cards for every kind of backup. */
 .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border: 0; }
 .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* The tabs of the settings of the dashboard. */
 .form .tabs { display: flex; gap: 6px; margin: 0 -17px; padding: 0 17px; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; }
+/* Always one line. Where there is no room for all of it, it goes sideways, and a shadow tells on which side there is more. */
+.form .line { flex-wrap: nowrap; padding-top: 4px; overflow: auto hidden; scrollbar-width: none; background: linear-gradient(90deg, var(--panel) 40%, transparent) left / 44px 100% no-repeat local, linear-gradient(270deg, var(--panel) 40%, transparent) right / 44px 100% no-repeat local, linear-gradient(90deg, color-mix(in srgb, var(--ink) 24%, transparent), transparent) left / 12px 100% no-repeat scroll, linear-gradient(270deg, color-mix(in srgb, var(--ink) 24%, transparent), transparent) right / 12px 100% no-repeat scroll; }
+.line > button { flex: none; white-space: nowrap; }
+.form > .under { width: 0; min-width: calc(100% + 28px); height: min(740px, calc(100dvh - 160px)); } /* as high as the themes with what is below them */
 :is(.settings, dialog [data-storage]) :is(.fields, .pair) { row-gap: 23px; }
 .page { display: contents; }
 .storeDivider { width: 100%; margin: 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--line) 65%, var(--soft)); }
@@ -743,13 +807,25 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 .settings > .form h2 { font-size: 1.08rem; }
 .steps ~ ul { display: grid; gap: 5px; margin: 6px 0 14px; padding-inline-start: 1.3em; font-size: 0.86rem; }
 /* A box of its own, with a dark title and another background, so that it is not taken for more of the card above it. */
-.settings { scroll-margin-top: 12px; margin-top: 24px; padding: 0 16px 16px; border: 2px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 17%, var(--solid)); overflow: hidden; }
+/* What is backed up and where it goes, on the card: in a box with a title band, as the log. */
+.spots { margin-top: 12px; }
+.spots > .head h3, .setting > .head h3 { font-size: 0.9rem; }
+.spots.spots .where { margin: 0 -16px; border: 0; border-radius: 0 0 11px 11px; }
+/* The line that opens the settings: closed on all sides, as they have a box of their own below it. */
+.setting.setting { margin-top: 10px; font-size: 0.9rem; }
+[data-open] + .setting.setting { margin-top: -1px; }
+.setting.setting > .head { border-bottom: 0; border-radius: 11px; }
+.settings { scroll-margin-top: 66px; margin-top: 12px; padding: 0 16px 16px; border: 2px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 17%, var(--solid)); overflow: hidden; }
 .settings > .form { padding: 0; border-radius: 0; background: none; }
 .settings .group, .settings .about { background: var(--solid); }
 .settings .group .about { background: var(--well); }
 .cap { container: form-title / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; margin: 0 -16px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); }
 .cap svg { flex: none; width: 19px; height: 19px; }
 .cap h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What stands beside the title goes below it where there is no room, and never moves the buttons. */
+.cap > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; min-width: 0; }
+.cap > div > h2 { max-width: 100%; }
+.cap p { min-width: 0; margin: 0; font-size: 0.82rem; font-weight: 500; line-height: 1.35; opacity: 0.88; }
 .cap > button { justify-self: end; }
 .main .cap button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; font-size: 0.82rem; font-weight: 700; }
 .main .cap button[data-close] { background: #ffd596; color: #4a2a00; }
@@ -758,6 +834,8 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
 @container form-title (max-width: 480px) {
   .cap [data-word] { display: none; }
   .cap button[aria-pressed] { align-self: stretch; }
+  .cap > div { display: contents; }
+  .cap p { grid-area: 2 / 1 / auto / -1; margin-top: -5px; }
 }
 @media (max-width: 420px) {
   .cap { gap: 5px; padding-inline: 8px; }
@@ -777,6 +855,7 @@ html:not(:lang(ko)) .info .every i:not(:last-child):has(~ i:last-child:nth-child
   .top, .tools { flex-wrap: wrap; }
   .tools > * { flex: 1 0 100%; }
   .tools [data-tour="add"] { width: 100%; }
+  .tied > .bar { flex: 1; }
   .main .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html .main .bar .bin.bin { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .bin > svg { flex: none; }

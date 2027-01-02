@@ -9,9 +9,10 @@ import { stale } from "./explore";
 import { type Guard, guardOf, realNear, realOne } from "./explore-guard";
 import { realOf } from "./explore-path";
 import type { ExploreStep, FreeAct, FreeCheck, FreeItem, FreeTask } from "./explore-types";
+import { KEEPS, LOCKED } from "./file-marks";
 import { folderName } from "./folder-name";
 import { TAKEN } from "./free-name";
-import { followOuts } from "./outs";
+import { followOuts, OUT } from "./outs";
 import { hasBin, recycle } from "./recycle";
 import { addAct, read, shared, update } from "./store";
 import { markAt, settleSwaps, swap } from "./swap";
@@ -19,13 +20,17 @@ import { markAt, settleSwaps, swap } from "./swap";
 // Files and folders outside of the stores, as in the explorer of Windows: only for an administrator who turned that on in the page, see explore-free.controller.ts.
 // What explore-guard.ts names is never touched. A link is never followed and never changed.
 type Body = Record<string, unknown>;
-const MANY = 1000, LINK = "링크는 이동, 복사, 이름 바꾸기, 삭제 불가", LINKED = "안에 링크가 있어 복사 불가", INSIDE = "자기 안으로는 이동과 복사 불가", SAME = "지금 위치와 같음", OTHER = "같은 이름의 폴더나 파일이 있음", CHANGED = "그 사이에 파일이 바뀜. 다시 확인 필요";
+export const LINK = "링크는 이동, 복사, 이름 바꾸기, 삭제 불가", OTHER = "같은 이름의 폴더나 파일이 있음";
+const MANY = 1000, LINKED = "안에 링크가 있어 복사 불가", INSIDE = "자기 안으로는 이동과 복사 불가", SAME = "지금 위치와 같음", CHANGED = "그 사이에 파일이 바뀜. 다시 확인 필요";
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const under = (at: string, top: string) => key(at).startsWith(key(top)); // or the same
 export const lie = (at: string) => fs.lstat(at).catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; return null; });
 const words: Record<string, string> = { ENOENT: "파일이나 폴더가 없음", ENOSPC: "용량 부족", ENAMETOOLONG: "이름이나 경로가 너무 김", EROFS: "권한 없음" };
 const inUse = ["EBUSY", "EPERM", "EACCES"];
-const why = (e: unknown) => { const { code = "", message } = e as NodeJS.ErrnoException; return words[code] ?? (inUse.includes(code) ? "다른 프로그램이 사용 중이거나 권한이 없음" : code ? `처리 실패 (${code})` : message); };
+export const why = (e: unknown) => { const { code = "", message } = e as NodeJS.ErrnoException; return words[code] ?? (inUse.includes(code) ? "다른 프로그램이 사용 중이거나 권한이 없음" : code ? `처리 실패 (${code})` : message); };
+
+// A locked backup file that was put there lies at that place or in it.
+export const holdsLocked = async (at: string) => (await read()).marks?.some((one) => one.lock && one.place.startsWith(OUT) && under(one.place.slice(OUT.length), at));
 
 export type One = { raw: string; at: string }; // raw: as it was asked for; at: where it really lies
 async function oneOf(raw: string): Promise<One> {
@@ -206,7 +211,7 @@ export async function beginFree(body: Body): Promise<FreeTask> {
       for (const its of all) {
         task.skips = false;
         const name = path.basename(its.at), failed = task.failed;
-        await one(async () => put(its, act === "copy" && key(path.dirname(its.at)) === key(to.at) ? await beside(to, name, (await fs.lstat(its.at)).isDirectory()) : inFolder(to, name), act === "move", task, keeps), task);
+        await one(async () => { if (task.over && await holdsLocked(path.join(to.at, name))) throw new Error(KEEPS); return put(its, act === "copy" && key(path.dirname(its.at)) === key(to.at) ? await beside(to, name, (await fs.lstat(its.at)).isDirectory()) : inFolder(to, name), act === "move", task, keeps); }, task);
         if (task.failed === failed && !task.skips) task.done++;
       }
       return;
@@ -214,6 +219,7 @@ export async function beginFree(body: Body): Promise<FreeTask> {
     const good: string[] = [];
     for (const its of all) await one(async () => {
       if ((await fs.lstat(its.at)).isSymbolicLink()) throw new Error(LINK);
+      if (await holdsLocked(its.at)) throw new Error(LOCKED);
       if (!forever) return good.push(its.at);
       task.stop.signal.throwIfAborted();
       await fs.rm(its.at, { recursive: true, maxRetries: 3 });

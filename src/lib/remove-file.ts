@@ -3,10 +3,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { backups as inBucket, drop } from "./bucket";
 import { backups as inDrive, remove } from "./drive";
+import { mayGo } from "./chain-read";
 import { notCopying } from "./copies";
 import { stopDrill } from "./drill";
+import { LOCKED, looksIn, lost } from "./file-marks";
 import { readDest, saveMarker } from "./marker";
-import { only, placesOf, titleOf } from "./places";
+import { isMany, only, placesOf, titleOf } from "./places";
 import { lookAgain } from "./room";
 import { cloudName } from "./steps";
 import { addAct, forgetAt, forgetFile, read, shared, update } from "./store";
@@ -49,7 +51,9 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
     if (!job) throw new Error("없는 백업");
     if (job.method === "sync") throw new Error("동기화는 백업 파일 하나만 있어 삭제 불가");
     await before?.(job);
-    const places = placesOf(job);
+    const places = placesOf(job), locks = looksIn(await read()), isLocked = (at: string, called?: string) => !!called && !!locks(id, at, called).lock;
+    if (places.some((p) => !(before && p.placeOff) && isLocked(p.id, entry.names ? entry.names[p.id] : name))) throw new Error(LOCKED);
+    for (const place of places) { const called = entry.names ? entry.names[place.id] : name; if (called && !(before && place.placeOff)) await mayGo(only(job, place), called); }
     const failed: string[] = [];
     let spared = false;
     const went: Record<string, string> = {};
@@ -63,6 +67,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
         if (!(await away(only(job, place), called))) continue;
         gone++;
         went[place.id] = called;
+        await lost({ job: id, place: place.id, name: called });
         const seen = shared.probes.get(`${id} ${place.id}`)?.value;
         if (seen?.count) seen.count--; // until it is looked at again
         if (place.drive) await update((d) => {
@@ -73,7 +78,7 @@ export async function removeFile(id: string, entry: LogEntry, name: string, befo
         });
       } catch (e) {
         console.error("backup file not removed", id, place.id, e);
-        failed.push(`${places.length > 1 ? `${titleOf(job, place.id)} ` : ""}${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
+        failed.push(`${isMany(job) ? `${titleOf(job, place.id)} ` : ""}${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
       }
     }
     // The log goes on telling of the backup as long as it is somewhere, but not of the places it is gone from.

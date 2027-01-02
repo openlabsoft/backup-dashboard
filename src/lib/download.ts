@@ -8,8 +8,8 @@ import { finished, pipeline } from "node:stream/promises";
 import { check, signal } from "./cancel";
 import yazl from "yazl";
 import { backups as inBucket, open as openInBucket, place as placeIn } from "./bucket";
+import { handed } from "./chain-read";
 import { backups as inDrive, openFile, tree } from "./drive";
-import { given } from "./lock";
 import { readDest } from "./marker";
 import { only, placesOf } from "./places";
 import { cloudName } from "./steps";
@@ -18,7 +18,7 @@ import { driveFolderId } from "./validate";
 import { walk, zipInputs } from "./zip";
 
 // A kept backup, handed to the browser as one file, from wherever it was saved: the zip as it is, one in parts put together again, and a folder as a zip that is made on the way.
-export type Bit = { size: number; sha256?: string; open: (from?: number) => Promise<Readable>; at?: string }; // from: the byte to begin with; at: the file itself, when it is on a disk
+export type Bit = { size: number; sha256?: string; open: (from?: number) => Promise<Readable>; at?: string; made?: number }; // from: the byte to begin with; made: when the file was changed last, where that is known; at: the file itself, when it is on a disk
 export type Located = { at?: string; id?: string; name: string; folder: boolean; files: { name: string; bit?: Bit }[] }; // at: the folder itself, when it is on a disk; id: the thing itself, when it is in a cloud; no folder: one file, maybe in several parts
 type Ready = { name: string; size?: number; open: () => Readable };
 const SOON = 10 * 60 * 1000; // between asking for it and fetching it
@@ -72,7 +72,7 @@ function zipped(files: Located["files"], measure?: (size?: number) => void): Rea
   try {
     for (const { name, bit } of files) {
       if (!bit) zip.addEmptyDirectory(name);
-      else zip.addReadStreamLazy(name, { size: bit.size, compress: false }, (go) => { if (!measure) feed(() => bit.open(), go); });
+      else zip.addReadStreamLazy(name, { size: bit.size, compress: false, ...(bit.made && { mtime: new Date(bit.made) }) }, (go) => { if (!measure) feed(() => bit.open(), go); });
     }
     zip.end(undefined, measure);
     return out;
@@ -193,7 +193,7 @@ export async function prepare(job: Job, entry: LogEntry, name: string, selected?
     if (!called) continue;
     try {
       const found = await locate(only(job, place), called);
-      if (found) return grant(await given(found, job.id));
+      if (found) return grant(await handed(only(job, place), found));
     } catch (e) {
       failed.push(`${place.drive ? cloudName(place.drive) : place.dest}: ${(e as Error).message}`);
     }

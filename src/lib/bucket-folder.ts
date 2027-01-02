@@ -6,6 +6,7 @@ import { readable, type How, type Saved } from "./drive-folder";
 import { hash } from "./gitea";
 import { backups, Changed, copy, COPY_MOST, drop, list, markOf, note, place, putText, remove, removeOldInBucket, rootOf, sumOf, unlike, upload, type Backup } from "./bucket";
 import { spared } from "./odd";
+import { isPre } from "./pre";
 import type { Job, StepId } from "./types";
 import { walk } from "./zip";
 
@@ -42,7 +43,7 @@ async function save(given: Job, from: string, name: string, phase: (step: StepId
   const job = await spared(given, total);
 
   const all = (await backups(job)).filter((b) => b.sync === sync);
-  const into = all.findLast((b) => b.folder && (sync || !b.done));
+  const into = all.findLast((b) => b.folder && (sync || (!b.done && isPre(b.name) === !!job.pre))); // the name stays
   for (const b of all) if (!b.done && b !== into) await drop(job, b);
   const b: Backup = { v: 1, set: into?.set ?? randomUUID(), name: into?.name ?? name, at: new Date().toISOString(), done: false, sync, folder: true, files: into?.files ?? {} };
   mine.b = b;

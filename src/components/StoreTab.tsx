@@ -7,15 +7,16 @@ import { useOpeningChecks } from "./opening-check";
 import Tip from "./Tip";
 import Guard from "./Guard";
 import { tr } from "@/i18n";
+import { Caution } from "./Wrong";
 import { nameOf } from "./kinds";
-import { block, buttonState, explain, explainText } from "./explain";
+import { block, buttonState, explain, explainText, notSaved } from "./explain";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DepotView, Job, JobView, PcView } from "@/lib/types";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import Bubble from "./Bubble";
-import { Depots, isCopy, join, Pc } from "./depots";
+import { Depots, isCopy, join, Pc, useDepots } from "./depots";
 import Sift from "./Sift";
 import StoreRole from "./StoreRole";
 import { readFolds, rememberFolds, unfold, type useFolds, useUnfold } from "./folds";
@@ -136,24 +137,26 @@ function One({ open, setOpen, shown, id, pc, copy, isNew, depot, title, jobs, le
 
   async function save(fold = true) {
     const list = moves && !cloud ? along : [];
-    const { wrong, failed, lacks } = await ask<{ wrong?: string[]; failed?: string[]; lacks?: string }>(at(pc, `/api/depots/${id}`), "PUT", { ...values(), ...(copy && { copy }), ...(!depot && { name: called }), ...(moves && { files: cloud ? "leave" : how }) });
+    const { wrong, failed, lacks, same } = await ask<{ wrong?: string[]; failed?: string[]; lacks?: string; same?: true }>(at(pc, `/api/depots/${id}`), "PUT", { ...values(), ...(copy && { copy }), ...(!depot && { name: called }), ...(moves && { files: cloud ? "leave" : how }) });
     for (const box of form.current!.querySelectorAll<HTMLInputElement>("[name=clientSecret], [name=s3SecretKey]")) box.value = ""; // saved, and never shown again
     rest();
     setFilled(undefined);
     if (!pc.startsWith(OURS) && how !== "leave") setGoing(list);
     const reason = wrong?.join(". ") || failed?.join(". ") || lacks;
     if (saveButton.current) explain(saveButton.current, reason || "저장됨", reason ? 3500 : 2000, 420);
-    if (fold && !reason) setOpen(false);
+    if (fold && !reason && !same) setOpen(false); // open while there is something to see
   }
   async function run(what: () => Promise<unknown>) {
     setBusy(true);
     await what().catch((e: Error) => {
-      const button = what === save ? saveButton.current : head.current?.querySelector("button");
+      if (what === save) return notSaved(saveButton.current, e.message);
+      const button = head.current?.querySelector("button");
       if (button) explain(button, e.message, 3500, 420);
     });
     setBusy(false);
   }
   const gone = async () => { setSure(false); if (depot) await ask(at(pc, `/api/depots/${id}`), "DELETE"); else onGone(); }; // a saved one goes when the program says so
+  const others = useDepots(pc), twins = others.filter((one) => depot?.same?.includes(one.id));
   const rows = going.length ? going : moves && !cloud ? along : [];
   const word = !depot ? "" : depot.lacks === "연결 필요" ? "연결 필요" : depot.lacks ? "설정 필요" : depot.drive && depot.drive.connection ? "연결됨" : "사용 가능";
 
@@ -192,6 +195,7 @@ function One({ open, setOpen, shown, id, pc, copy, isNew, depot, title, jobs, le
               : <div className={look.how} role="radiogroup" aria-label="있던 백업 파일">{HOW.map(([one, name]) => <label key={one}><input type="radio" checked={how === one} onChange={() => setHow(one)} /><span><b>{name}</b></span></label>)}</div>)}
           </div>
         </fieldset></Guard>
+        {twins.length > 0 && <div className={styles.caution} role="status"><Caution /><div><b>같은 폴더를 쓰는 저장소</b><ul>{twins.map((one) => <li key={one.id} data-keep>{copy ? permanentName(one.title) : one.title}</li>)}</ul></div></div>}
         {admin && <footer className={look.foot}><p className={styles.soft} role="status">{state.dirty ? "저장하지 않은 내용 있음" : NONE}</p>{going.length > 0 && going.every((u) => jobs.find((j) => j.id === u.job)?.copying?.ended ?? true) && <button type="button" onClick={() => setGoing([])}>목록 닫기</button>}<button ref={saveButton} className={styles.primary} {...buttonState(busy && "저장하는 중", "busy")}>저장</button></footer>}
       </Part>
       {sure && !inUse && admin && <Bubble frame={head} onClose={() => setSure(false)}>

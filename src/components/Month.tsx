@@ -20,14 +20,16 @@ import styles from "./Month.module.css";
 import { query } from "./paged";
 import PageNumbers from "./PageNumbers";
 import { byPc, fromAll } from "./plan-pages";
+import { isLate, isOverdue } from "./turns";
+import { realOnes } from "./day-window";
 import { askAll, type Crowd, heldCard } from "./virtual-line";
 
 const WEEKS = 6; // always, so that the page keeps its height from month to month
 
-type State = "ok" | "failed" | "running" | "queued" | "next";
+type State = "ok" | "failed" | "running" | "queued" | "next" | "late"; // late: its time is over, and it has not begun
 type One = { key: string; job: JobView; at: number; state: State; entry?: LogEntry };
-const MARK: Record<State, string> = { ok: "✓", failed: "!", running: "", queued: "", next: "" };
-const WORD: Record<State, string> = { ok: "완료", failed: "실패", running: "백업 중", queued: "차례 기다림", next: "예정" };
+const MARK: Record<State, string> = { ok: "✓", failed: "!", running: "", queued: "", next: "", late: "" };
+const WORD: Record<State, string> = { ok: "완료", failed: "실패", running: "진행 중", queued: "차례 기다림", next: "예정", late: "밀림" };
 
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 // From one day to another, with the names of the months: only numbers and dots look like a fraction. The year is only told when there are two.
@@ -55,7 +57,7 @@ const NONE: Counted = { done: 0, left: 0 };
 const join = (all: Counted[]) => all.reduce((a, b) => ({ done: a.done + b.done, left: a.left + b.left }), NONE);
 const whole = ({ done, left }: Counted) => done + left;
 
-const oneOf = ({ id, at, state, entry }: Told1, job: JobView): One => ({ key: id, job, at: Date.parse(at), state, entry });
+const oneOf = ({ id, at, state, entry }: Told1, job: JobView, now: number): One => { const time = Date.parse(at), late = state === "next" && isLate({ job, at: time, state }, now); return { key: id, job, at: time, state: late ? "late" : state, entry }; };
 
 // What is asked for: the days that are shown, and the spans of which the plan is counted. month, mode: what is drawn of it.
 type Wanted = { month: number; mode: "month" | "year"; edges: number[]; spans: Span[]; until: number; brief: boolean };
@@ -104,24 +106,33 @@ function useWanted<T>(jobs: JobView[], wanted: Wanted, day: string, read: (jobs:
 }
 
 function Told({ one: { job, at, state, entry }, pc }: { one: One; pc?: string }) {
-  if (state === "running" || state === "queued") return <About job={job} pc={pc} />;
-  const plan: [string, string][] = [["예정 시각", new Date(at).toLocaleString(language, { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })], ["지난번 걸린 시간", job.durationMs ? took(job.durationMs) : "\u00a0"], ...backupFacts(job)];
+  if (state === "running" || state === "queued") return <About job={job} pc={pc} word={WORD[state]} />;
+  const plan: [string, string][] = [["예정 시각", new Date(state === "late" ? job.next! : at).toLocaleString(language, { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })], ["지난번 걸린 시간", job.durationMs ? took(job.durationMs) : "\u00a0"], ...backupFacts(job)];
   return (
     <div className={look.about} data-kind={job.type}>
-      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}</header>
+      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}<em className={look.state} data-state={state}>{WORD[state]}</em></header>
       {entry ? <Line job={job} entry={entry} /> : <dl>{plan.map(([name, value]) => <div key={name} className={look.pair}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
     </div>
   );
 }
 
 const MODES = [["month", "월별"], ["year", "연도별"]] as const;
-const RANK: State[] = ["running", "queued", "ok", "next"]; // what a day of the year is shown as, when there are several and none failed
+const RANK = ["running", "queued", "ok", "next"] as const; // what a day of the year is shown as, when there are several and none failed
 const DAYS = [["ok", "모두 성공"], ["few", "일부 실패"], ["failed", "백업 절반 이상 실패"], ["next", "예정"]] as const;
 
 // A day of the year. One failure among many backups does not make the whole day a bad one: what counts is how each of them ended that day.
 function dayState(day: Day): State | "few" {
   if (!day.failed) return RANK.find((state) => day[state])!;
   return day.bad * 2 >= day.ended ? "failed" : "few";
+}
+// How the day stands, beside its number, with all its backups and not only those that are shown. A single word when it is the same for all of them.
+// short: for a cell of the calendar, where long numbers leave room for the worst only. The list of the day tells them all.
+function Stand({ day: { ok = 0, failed = 0, running = 0, queued = 0, next = 0 }, late, short }: { day: Day; late: number; short?: boolean }) {
+  const over = Math.min(late, next);
+  const parts = ([["failed", failed], ["running", running], ["late", over], ["ok", ok], ["next", next - over + queued]] as [State, number][]).filter(([, n]) => n);
+  if (!parts.length) return null;
+  const long = short && parts.length > 1 && parts.map(([, n]) => n).join("").length > 4, shown = long ? parts.slice(0, failed ? 1 : 2) : parts;
+  return <span className={styles.stand} data-many={parts.length > 1 || undefined}>{shown.map(([state, n]) => <em key={state} className={look.state} data-state={state}>{parts.length > 1 || state === "failed" ? `${WORD[state]} ${n.toLocaleString(language)}` : WORD[state]}</em>)}</span>;
 }
 const LEGEND = [["ok", "완료"], ["failed", "실패"], ["next", "예정"]] as const;
 
@@ -147,19 +158,7 @@ function wantedOf(chosen: Date, mode: Wanted["mode"], tops: Span[], until: numbe
 function dayReader(jobs: JobView[], from: number, to: number, until: number, crowd?: Crowd) {
   const began = Date.now(); // what waits now stays where it is while one goes on
   const far = (start: number, take: number, points?: number[]) => askAll<DayPage & { counts: number[] }>(`/api/jobs/calendar/day${query({ from, to, until, now: began, start: String(start), take: String(take), points: points?.join() })}`, crowd!);
-  let last: { n: number; own: number } | undefined;
-  // How many of the first n are real ones: those of which the place, with the virtual ones before them, is within these.
-  const ownOf = async (n: number) => {
-    if (last?.n === n) return last.own;
-    let low = 0, high = Math.min(n, order!.length); // low: that many surely are
-    while (low < high) {
-      const step = Math.max(1, Math.ceil((high - low) / POINTS)), at = Array.from({ length: Math.ceil((high - low) / step) }, (_, i) => Math.min(high - 1, low + (i + 1) * step - 1));
-      const { counts } = await far(0, 0, at.map((i) => order![i].time)), wrong = at.findIndex((i, k) => i + counts[k] >= n);
-      if (wrong < 0) low = high; else { high = at[wrong]; if (wrong) low = at[wrong - 1] + 1; if (step === 1) low = high; }
-    }
-    last = { n, own: low };
-    return low;
-  };
+  let ownOf: ReturnType<typeof realOnes>;
   const pcs = [...byPc(jobs).keys()];
   const get = (pc: string, start: number, take: number) => ask<DayPage>(at(pc, `/api/jobs/calendar/day${query({ from, to, until, start, take })}`));
   let order: { pc: string; index: number; time: number; id: string }[] | undefined;
@@ -173,8 +172,9 @@ function dayReader(jobs: JobView[], from: number, to: number, until: number, cro
       }));
       if (left()) return [];
       order = keys.flat().sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      ownOf = realOnes(order.map(({ time }) => time), async (times) => (await far(0, 0, times)).counts);
     }
-    const begin = crowd ? await ownOf(start) : start, end = crowd ? await ownOf(start + DAY_ROWS) : start + DAY_ROWS;
+    const begin = crowd ? await ownOf!(start) : start, end = crowd ? await ownOf!(start + DAY_ROWS) : start + DAY_ROWS;
     const shown = order.slice(begin, end), others = crowd && end - begin < DAY_ROWS ? (await far(start - begin, DAY_ROWS - (end - begin))).items : [];
     const groups = Map.groupBy(shown, (one) => one.pc);
     const rows = new Map<string, Told1>();
@@ -186,18 +186,17 @@ function dayReader(jobs: JobView[], from: number, to: number, until: number, cro
   };
 }
 
-const POINTS = 50;
-
-function DayList({ crowd, jobs, from, until, many, known, children }: { crowd?: Crowd; jobs: JobView[]; from: number; until: number; many: number; known: unknown; children: (items: One[]) => React.ReactNode }) {
+function DayList({ now: today, crowd, jobs, from, until, its, late, known, onTurn, children }: { now: number; onTurn: () => void; crowd?: Crowd; jobs: JobView[]; from: number; until: number; its?: Day; late: number; known: unknown; children: (items: One[]) => React.ReactNode }) {
   const [items, setItems] = useState<Told1[]>([]);
   const [requested, setPage] = useState(1);
   const [problem, setProblem] = useState("");
-  const pages = Math.ceil(many / DAY_ROWS), page = Math.min(requested, pages);
+  const many = its?.n ?? 0, pages = Math.max(1, Math.ceil(many / DAY_ROWS)), page = Math.min(requested, pages);
   const day = new Date(from), to = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
   const now = useRef({ jobs, crowd }), reader = useRef<ReturnType<typeof dayReader> | null>(null);
   useEffect(() => { now.current = { jobs, crowd }; });
   useEffect(() => { reader.current = dayReader(now.current.jobs, from, to, until, now.current.crowd); }, [from, to, until, known]);
   useEffect(() => {
+    if (!many) return;
     let left = false, timer: ReturnType<typeof setTimeout> | undefined;
     const read = async () => {
       try {
@@ -212,13 +211,14 @@ function DayList({ crowd, jobs, from, until, many, known, children }: { crowd?: 
     };
     void read();
     return () => { left = true; clearTimeout(timer); };
-  }, [from, to, until, known, page]);
+  }, [from, to, until, known, page, many]);
   const byId = useMemo(() => new Map(jobs.map((job) => [job.id, job])), [jobs]);
   return (
     <div className={styles.whole}>
-      <h3>{day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })}<small>{`${many}개`}</small></h3>
-      <div key={page} className={styles.entries} style={{ "--rows": Math.min(many, DAY_ROWS) } as CSSProperties}>{problem ? tr(problem) : children(items.flatMap((one) => { const job = byId.get(one.job) ?? heldCard(one.job); return job ? [oneOf(one, job)] : []; }))}</div>
-      <PageNumbers page={page} pages={pages} onPage={setPage} />
+      <h3>{day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })}{its && <Stand day={its} late={late} />}{many > 0 && <small>{`${many}개`}</small>}</h3>
+      {!many && <p className={styles.bare}>백업 없음</p>}
+      {many > 0 && <div key={page} className={styles.entries} style={{ "--rows": Math.min(many, DAY_ROWS) } as CSSProperties}>{problem ? tr(problem) : children(items.flatMap((one) => { const job = byId.get(one.job) ?? heldCard(one.job); return job ? [oneOf(one, job, today)] : []; }))}</div>}
+      <PageNumbers page={page} pages={pages} onPage={(to) => { onTurn(); setPage(to); }} />
     </div>
   );
 }
@@ -229,7 +229,7 @@ export default function Month({ jobs, pcOf, crowd }: { crowd?: Crowd; jobs: JobV
   const [away, setAway] = useState(0); // months from this one
   const [mode, setMode] = useState<"month" | "year">("month");
   const [open, setOpen] = useState<{ day?: string; one?: One } | null>(null); // a day of which all are told, or one backup, or one that was chosen of such a day
-  const frame = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
   const today = new Date(now), thisYear = today.getFullYear();
   const chosen = new Date(thisYear, today.getMonth() + away, 1);
   const monday = today.getDate() - ((today.getDay() - FIRST + 7) % 7); // the day this week begins with
@@ -260,18 +260,19 @@ export default function Month({ jobs, pcOf, crowd }: { crowd?: Crowd; jobs: JobV
 
   const running = (one: One) => one.state !== "running" && one.state !== "queued" || (jobOf.get(one.job.id) ?? heldCard(one.job.id))?.status === one.state;
   const told = open?.one && running(open.one) ? open.one : undefined;
-  const listed = open?.day && !told ? by.get(open.day) : undefined;
+  const listed = open?.day ? by.get(open.day) : undefined;
   const go = (to: number) => { setOpen(null); setAway(to); setPage(1); };
   const turn = (to: "month" | "year") => { setOpen(null); setMode(to); setPage(1); };
   const step = mode === "month" ? 1 : 12;
   const [back, on] = mode === "month" ? ["이전 달", "다음 달"] : ["이전 해", "다음 해"];
   const preview = (one: One) => ({
     head: [tr(WORD[one.state]), nameOf(one.job), pcOf?.(one.job)].filter(Boolean).join(", "),
-    at: one.entry?.at ?? (one.state === "next" ? new Date(one.at).toISOString() : one.job.progress?.began ? new Date(one.job.progress.began).toISOString() : undefined),
+    at: one.entry?.at ?? (one.state === "late" ? one.job.next! : one.state === "next" ? new Date(one.at).toISOString() : one.job.progress?.began ? new Date(one.job.progress.began).toISOString() : undefined),
     tone: one.state,
   });
-  const onesOf = (all: Told1[] = []) => all.flatMap((one) => { const job = jobOf.get(one.job) ?? heldCard(one.job); return job ? [oneOf(one, job)] : []; });
-  const chip = (one: One) => <><i aria-hidden="true"><Icon type={one.job.type} /></i><time>{hour(one.at)}</time><span>{nameOf(one.job)}</span><em aria-hidden="true">{MARK[one.state]}</em></>;
+  const onesOf = (all: Told1[] = []) => all.flatMap((one) => { const job = jobOf.get(one.job) ?? heldCard(one.job); return job ? [oneOf(one, job, now)] : []; });
+  const overdue = useMemo(() => jobs.filter((job) => isOverdue(job, now)).length, [jobs, now]);
+  const chip = (one: One, told = false) => <><i aria-hidden="true"><Icon type={one.job.type} /></i><time>{hour(one.at)}</time><span>{nameOf(one.job)}</span>{told ? <em className={look.state} data-state={one.state} aria-hidden="true">{WORD[one.state]}</em> : <em aria-hidden="true">{MARK[one.state]}</em>}</>;
   const weekday = (day: Date) => <span key={day.getDay()} data-day={day.getDay()}>{day.toLocaleDateString(language, { weekday: "short" })}</span>;
 
   return (
@@ -303,53 +304,52 @@ export default function Month({ jobs, pcOf, crowd }: { crowd?: Crowd; jobs: JobV
             {days.map((day, n) => {
               const id = dayOf(day), its = by.get(id), many = its?.n ?? 0, first = onesOf(its?.first).slice(0, many > FIT ? FIT - 1 : FIT), more = many > FIT ? many - first.length : 0, bad = more ? (its!.failed ?? 0) - first.filter((one) => one.state === "failed").length : 0;
               const cell = (
-                <div key={id} role="group" aria-label={day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })} className={styles.day} data-day={day.getDay()} data-other={day.getMonth() !== month.getMonth() || undefined} data-today={id === dayOf(now) || undefined}>
-                  <p><b>{day.toLocaleDateString(language, { day: "numeric" })}</b></p>
+                <div key={id} role="group" aria-label={`${day.toLocaleDateString(language, { month: "long", day: "numeric", weekday: "long" })}${id === dayOf(now) ? `, ${tr("오늘")}` : ""}`} aria-current={id === dayOf(now) ? "date" : undefined} className={styles.day} data-day={day.getDay()} data-other={day.getMonth() !== month.getMonth() || undefined} data-today={id === dayOf(now) || undefined}>
+                  <p><b>{day.toLocaleDateString(language, { day: "numeric" })}</b>{its && <Stand short day={its} late={id === dayOf(now) ? overdue : 0} />}</p>
                   {first.map((one) => (
                     <TipButton key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} {...preview(one)} aria-expanded={!open?.day && open?.one?.key === one.key} onClick={() => setOpen(!open?.day && open?.one?.key === one.key ? null : { one })}>{chip(one)}</TipButton>
                   ))}
-                  {more > 0 && <button type="button" className={styles.rest} data-bad={bad > 0 || undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}><span>외 {more}개 더</span>{bad > 0 && <em><Tip inside head="실패한 백업 있음" sub={date(day)} tone="failed">! {bad}</Tip></em>}</button>}
+                  {more > 0 && <button type="button" className={styles.rest} data-bad={bad > 0 || undefined} data-long={(bad > 0 && more > 999) || undefined} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}><span>외 {more}개 더</span>{bad > 0 && <em><Tip inside head="실패한 백업 있음" sub={date(day)} tone="failed">! {bad}</Tip></em>}</button>}
                 </div>
               );
               if (n % 7 !== 6) return cell;
               const from = days[n - 6].getTime(), of = parts[(n - 6) / 7] ?? NONE;
-              return [cell, <Tip as="div" key={`week ${id}`} className={styles.week} data-now={from === week.from || undefined} head={`끝난 것 ${of.done}, 남은 것 ${of.left}`}><b>{say(whole(of))}</b></Tip>];
+              return [cell, <Tip as="div" key={`week ${id}`} className={styles.week} data-now={from === week.from || undefined} head={`끝난 것 ${of.done}, 남은 것 ${of.left}`}><b data-long={whole(of) > 9999 || undefined}>{say(whole(of))}</b></Tip>];
             })}
           </div>
         </> : <>
           <ul className={styles.key}>{DAYS.map(([state, word]) => <li key={state}><i className={styles[state]} />{word}</li>)}</ul>
-          <div className={styles.year} style={{ "--fit": FIT } as CSSProperties}>
+          <div ref={frame} className={styles.year} style={{ "--fit": FIT } as CSSProperties}>
             {Array.from({ length: 12 }, (_, m) => {
               const first = new Date(year, m, 1), end = new Date(year, m + 1, 1), name = first.toLocaleDateString(language, { month: "long" });
-              const days = sheet(year, m), firstDay = days.find((d) => d.getMonth() === m && !!by.get(dayOf(d))?.n);
+              const isNow = year === thisYear && m === today.getMonth();
               return (
-                <button key={m} type="button" data-now={(year === thisYear && m === today.getMonth()) || undefined} onClick={() => { go((year - thisYear) * 12 + m - today.getMonth()); setMode("month"); }}>
+                <div key={m} role="group" aria-label={name} data-now={isNow || undefined}>
                   <span className={styles.head}><b>{name}</b><span>예상 <b>{say(whole(parts[m] ?? NONE))}</b></span></span>
                   <span className={styles.dots} onKeyDown={(e) => {
-                    const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
                     if (!step) return;
                     e.preventDefault();
                     const marks = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-day-mark]")];
                     marks[marks.indexOf(e.target as HTMLElement) + step]?.focus();
-                  }}>{days.map((day) => {
-                    const own = day.getMonth() === m, its = own ? by.get(dayOf(day)) : undefined;
-                    const today = (own && dayOf(day) === dayOf(now)) || undefined;
-                    if (!its?.n) return <i key={day.getTime()} data-out={!own || undefined} data-today={today} />;
-                    const state = dayState(its);
-                    const head = state === "running" || state === "queued" ? WORD[state] : DAYS.find(([key]) => key === state)![1];
-                    return <Tip inside key={day.getTime()} head={head} sub={date(day, true)} tone={state} className={styles[state]}
-                      data-day-mark="yes" data-today={today} tabIndex={day === firstDay ? 0 : -1} />;
+                  }}>{sheet(year, m).map((day) => {
+                    if (day.getMonth() !== m) return <i key={day.getTime()} data-out />;
+                    const id = dayOf(day), its = by.get(id), isToday = id === dayOf(now), state = its?.n ? dayState(its) : undefined;
+                    const head = !its || !state ? "백업 없음" : state === "running" || state === "queued" ? WORD[state] : state === "next" && isToday && overdue >= its.next! ? WORD.late : DAYS.find(([key]) => key === state)![1];
+                    return <TipButton key={day.getTime()} head={head} sub={date(day, true)} className={state && styles[state]} data-day-mark="yes" data-today={isToday || undefined}
+                      tabIndex={day.getDate() === (isNow ? today.getDate() : 1) ? 0 : -1} aria-expanded={open?.day === id} onClick={() => setOpen(open?.day === id ? null : { day: id })}>{state && <span aria-hidden="true"><b>{state === "few" ? WORD.failed : head === WORD.late ? head : WORD[state]}</b></span>}</TipButton>;
                   })}</span>
                   <span className={styles.sums}>{tally(first.getTime(), end.getTime()).map(({ state, word, n }) => <span key={state} data-state={n && known ? state : undefined}>{word} <b>{say(n)}</b></span>)}</span>
-                </button>
+                </div>
               );
             })}
           </div>
         </>}
-        {listed && <Bubble info key={open?.day} frame={frame} onClose={() => setOpen(null)}>
-          <DayList crowd={crowd} jobs={jobs} from={new Date(open!.day!).getTime()} until={until} many={listed.n} known={said}>{(items) => items.map((one) => <TipButton key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} {...preview(one)} aria-expanded={open?.one?.key === one.key} onClick={() => setOpen({ ...open, one })}>{chip(one)}</TipButton>)}</DayList>
+        {open?.day && known && <Bubble info key={open.day} held={!!told} frame={frame} onClose={() => setOpen(null)}>
+          <div ref={list}><DayList now={now} onTurn={() => setOpen({ day: open!.day })} crowd={crowd} jobs={jobs} from={new Date(open!.day!).getTime()} until={until} its={listed} late={open!.day === dayOf(now) ? overdue : 0} known={said}>{(items) => items.map((one) => <TipButton key={one.key} type="button" data-kind={one.job.type} className={`${styles.one} ${styles[one.state]}`} {...preview(one)} aria-expanded={open?.one?.key === one.key} onClick={() => setOpen({ day: open!.day, one: open?.one?.key === one.key ? undefined : one })}>{chip(one, true)}</TipButton>)}</DayList></div>
+          {told && <Bubble beside key={told.key} frame={list} onClose={() => setOpen({ day: open!.day })}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}
         </Bubble>}
-        {told && <Bubble info key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}
+        {told && !open?.day && <Bubble info key={told.key} frame={frame} onClose={() => setOpen(null)}><Told one={told} pc={pcOf?.(told.job)} /></Bubble>}
       </section>
       {(jobs.length > 0 || crowd) && <section className={`${styles.month} ${styles.each}`} aria-labelledby="month-each">
         <header className={styles.band}><h2 id="month-each">백업 카드별 예상 횟수</h2></header>

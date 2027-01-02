@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { unlocked } from "./file-marks";
 import { actor, as } from "./actor";
 import { archiveAfter, archiveAt, archiveDue } from "./archive";
 import { Cancelled, check, enter, isCancel, newRun, type Run, watch, within } from "./cancel";
@@ -6,6 +7,8 @@ import { settle } from "./changed";
 import { alarm, onSlept } from "./clock";
 import { cutsAt, tellCuts } from "./cuts";
 import { fullAt, tellFullSoon } from "./disk-full";
+import { programDrill } from "./drill-kinds";
+import { makerOf } from "./drill-pack";
 import { drillAgain, drillsAt, resetAutoDrillsOnce, scheduleDrills, stopDrill, tidyDrills } from "./drill";
 import { kindsOf, partsOf } from "./file-kind";
 import { type Done, type Mark, type Phase, ranOut, startContainers } from "./fill";
@@ -21,10 +24,12 @@ import { readDest } from "./marker";
 import { tell, tellOdd, tellRoom } from "./notify";
 import { kakaoAt, keepKakao } from "./notify-kakao";
 import { checkPerforce } from "./perforce";
-import { isMany } from "./places";
+import { FIRST_PLACE, isMany } from "./places";
+import { preJob } from "./pre";
 import { forgetOldest } from "./records-read";
 import { rehearse } from "./rehearse";
 import { REMOTE, startRemote } from "./remote";
+import { tidyRestores } from "./restore";
 import { lookAgain, shortOnes } from "./room";
 import { nextTime, settled, wokeUp } from "./schedule";
 import { QUEUED } from "./status";
@@ -65,15 +70,15 @@ export async function run(saved: Job, phase: Phase, auto: boolean): Promise<Done
   }
   if (job.type === "perforce") await checkPerforce(job);
   let note = "";
-  if (job.type === "folder" && job.latest) {
+  if (job.type === "folder" && job.latest && !job.pre) { // what is there now is to be kept as it is
     await phase("latest");
     note = await fetchLatest(job.source, job.skip);
   }
   const state = (await read()).state[job.id];
-  const done = await (isMany(job) ? runMany(job, phase, mark, state, auto, (change) => setState(job.id, change)) : job.drive ? runDrive(job, phase, mark, state && { same: state.same, count: state.count }) : runDisk(job, phase, mark));
-  if (!isMany(job) && job.placeId) {
+  const done = await (isMany(job) ? runMany(job, phase, mark, state, auto, (change) => (job.pre ? recount(job.id, change.saved) : setState(job.id, change))) : job.drive ? runDrive(job, phase, mark, state && { same: state.same, count: state.count }) : runDisk(job, phase, mark));
+  if (!isMany(job) && (job.placeId || job.more?.length)) {
     const name = fileOf(done.message);
-    if (name) done.names = { [job.placeId]: name };
+    if (name) done.names = { [job.placeId ?? FIRST_PLACE]: name };
   }
   return note ? { ...done, message: `${done.message}. ${note}` } : done;
 }
@@ -86,6 +91,25 @@ const setState = (id: string, change: Partial<RunState>, entry?: LogEntry) =>
     if (entry) addLog(d, id, entry);
     if (change.status && change.status !== "running") settle(d, id);
   });
+
+// With one ordinary place the state itself tells of that. Only what lies in those for a backup before a restore is told apart.
+async function asideOnly({ id, more }: Job) {
+  const its = Object.entries((await read()).state[id]?.saved ?? {}).filter(([at]) => more?.some((p) => p.id === at));
+  return its.length ? Object.fromEntries(its) : undefined;
+}
+
+// Of a backup before a restore a place only learns how many lie there now.
+const recount = (id: string, saved: RunState["saved"]) => update((d) => {
+  const state = d.state[id], all = state?.saved ?? {}, own = d.jobs.find((j) => j.id === id)?.preTo?.place;
+  for (const [place, one] of Object.entries(saved ?? {})) if (one.ok && one.count !== undefined && (all[place] || place === own)) all[place] = { ...all[place] ?? one, count: one.count };
+  if (state && Object.keys(all).length) state.saved = all;
+});
+// After it the card stands as it did before: its schedule and how its last backup went are not changed by it.
+const putBack = (id: string, was: RunState | undefined, count?: number, entry?: LogEntry) => update((d) => {
+  if (!d.jobs.some((j) => j.id === id)) return;
+  if (was) { const { status, phase, step, message, startedAt, finishedAt } = was; d.state[id] = { ...d.state[id], status, phase, step, message, startedAt, finishedAt, ...(count !== undefined && { count }) }; } else delete d.state[id];
+  if (entry) addLog(d, id, entry);
+});
 
 // Told once the state is saved, so that the next time is the right one.
 async function report(id: string, entry: LogEntry) {
@@ -125,7 +149,7 @@ export async function cancel(id: string) {
   if (current.begun) return setState(id, { phase: "취소하는 중" });
   // Still waiting for its turn: nothing to stop.
   try {
-    await setCancelled(id, Date.now());
+    await (current.back ?? (() => setCancelled(id, Date.now())))();
   } finally {
     shared.active.delete(id);
     shared.runs.delete(id);
@@ -145,8 +169,8 @@ function inTurn(current: Run, work: () => Promise<void>) {
   line();
 }
 
-// `auto`: its time had come, nobody asked for it.
-export async function start(id: string, auto = false, started?: (at: string) => void): Promise<boolean> {
+// `auto`: its time had come, nobody asked for it. `pre`: it is the one before a restore, see pre.ts, and is told how it went, unless it was cancelled.
+export async function start(id: string, auto = false, started?: (at: string) => void, pre?: (ended: LogEntry) => void): Promise<boolean> {
   if (shared.updating) throw new Error("버전업 중. 끝난 뒤 가능");
   if (shared.active.has(id)) return false;
   if ((await read()).jobs.some((j) => j.id === id && j.returned)) throw new Error(RETURNED);
@@ -155,7 +179,8 @@ export async function start(id: string, auto = false, started?: (at: string) => 
   const current = newRun();
   current.auto = auto;
   shared.runs.set(id, current);
-  const startedAt = new Date().toISOString();
+  const startedAt = new Date().toISOString(), was = pre && (await read()).state[id], back = (count?: number, entry?: LogEntry) => putBack(id, was, count, entry);
+  if (pre) Object.assign(current, { back, pre: true });
   try {
     await setState(id, { status: "running", phase: QUEUED, step: undefined, message: "", startedAt, finishedAt: undefined });
   } catch (e) {
@@ -180,8 +205,9 @@ export async function start(id: string, auto = false, started?: (at: string) => 
     };
     try {
       // What is saved from here on is for the next one.
-      const job = await update((d) => (current.job = d.jobs.find((j) => j.id === id)));
-      if (!job) return;
+      const its = await update((d) => (current.job = d.jobs.find((j) => j.id === id)));
+      if (!its) return;
+      const job: Job = pre ? { ...preJob(its), pre: true, keep: Infinity, chain: undefined } : its; // all of it, and nothing older goes
       current.name = job.name || id;
       log(`${current.name}: backup begins (${job.type}, ${job.method ?? "copy"}, ${id}), ${auto ? "its time had come" : `asked for by ${actor() || "the program"}`}${began - Date.parse(startedAt) > 5000 ? `, waited ${Math.round((began - Date.parse(startedAt)) / 1000)} s` : ""}`);
       list = steps(job);
@@ -196,11 +222,21 @@ export async function start(id: string, auto = false, started?: (at: string) => 
       const last = current.progress.step;
       enter(current, last); // so that the last one is timed too
       log(`${current.name}: backup succeeded after ${Math.round(durationMs / 1000)} s${size !== undefined ? `, ${size} bytes` : ""}. ${message}`);
-      const out = await outNow(id, current.went);
-      await learn({ ok: true, at: new Date(began).toISOString(), message, size, durationMs });
+      const out = await outNow(id, current.went), maker = programDrill(job) ? await makerOf(job).catch(() => undefined) : undefined;
+      const whole = size !== undefined && current.pack ? { whole: current.pack.link.whole } : {};
+      const entry: LogEntry = { ok: true, ...(maker && { maker }), at: new Date(began).toISOString(), message, size, ...whole, durationMs, names, kinds, parts, ...(out && { out }) };
+      if (pre) { await back(count, entry); return pre(entry); }
+      await learn({ ok: true, at: new Date(began).toISOString(), message, size, ...whole, durationMs });
       const laps = last === list.at(-1)?.id && { laps: current.laps }; // not when it ended early because nothing changed
-      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(!isMany(job) && job.placeId && { saved: undefined }), ...(size !== undefined && { size }) }, (ended = { ok: true, at: new Date(began).toISOString(), message, size, durationMs, names, kinds, parts, ...(out && { out }) }));
+      await setState(id, { status: "ok", phase: undefined, step: undefined, ...laps, message, finishedAt: now, lastSuccess: now, lastSuccessStart: startedAt, noSpace: false, durationMs, count, same, ...(!isMany(job) && (job.placeId || job.more?.length) && { saved: await asideOnly(job) }), ...(size !== undefined && { size, whole: undefined, ...whole, ...(current.pack ? current.pack.link.full && { full: size } : { full: undefined }) }) }, (ended = entry));
     } catch (e) {
+      if (pre) {
+        const at = new Date(began).toISOString(), durationMs = Date.now() - began, { kept } = e as { kept?: Done };
+        await back(undefined, kept && { ok: true, at, message: kept.message, size: kept.size, names: kept.names, durationMs }).catch(console.error);
+        if (isCancel(e) && !current.late) return;
+        console.error("backup before a restore failed", current.name ?? id, e);
+        return pre({ ok: false, at, message: current.late ?? (e as Error).message, durationMs });
+      }
       await learn(); // one of several places can have its backup
       if (isCancel(e) && !current.late) log(`${current.name}: backup cancelled after ${Math.round((Date.now() - began) / 1000)} s`);
       if (isCancel(e) && !current.late) return void (await setCancelled(id, began, current.progress.stopped ?? current.progress.step, await outNow(id, current.went)).catch(console.error));
@@ -257,8 +293,8 @@ export function tryOut(id: string): boolean {
       const message = await within(current, async () => {
         let full = false;
         const place = async () => {
-          const { snapshots, synced } = await readDest(mine);
-          full = mine.method === "sync" ? !!synced : mine.method !== "zip" && mine.method !== "dump" && snapshots.length >= mine.keep && !snapshots[0].endsWith(".zip");
+          const { snapshots, synced } = await readDest(mine), free = await unlocked(mine, snapshots);
+          full = mine.method === "sync" ? !!synced : mine.method !== "zip" && mine.method !== "dump" && free.length >= mine.keep && !free[0].endsWith(".zip");
         };
         const phase = async (step: StepId) => {
           check();
@@ -399,6 +435,7 @@ export async function startScheduler() {
   saved.add(plan);
   onSlept(slept);
   wake(ticked + TICK); // until everything below is done
+  await tidyRestores().catch((e) => console.error("restore not tidied up", e)); // before a service is on again that it switched off
   await switchOnAgain();
   await tidyDrills();
   // A backup that was running when the program closed did not finish.
@@ -424,7 +461,7 @@ export async function startScheduler() {
     for (const [id, entry] of cut) await report(id, entry);
   }
   for (const { id, auto, trial, by = "" } of again) if ((await read()).jobs.some((j) => j.id === id)) await as(by, async () => { if (trial) tryOut(id); else await start(id, auto); }).catch((e) => console.error("did not go on after the update", id, e));
-  for (const { id, at, source, by = "" } of resume?.drills ?? []) as(by, () => drillAgain(id, at, source));
+  for (const { id, at, source, way, by = "" } of resume?.drills ?? []) as(by, () => drillAgain(id, at, source, way));
   scheduleDrills(jobs, state);
   if (resume) await update((d) => { delete d.resume; });
   void tidyFailed(ran).catch((e) => console.error("unfinished backups not tidied", e));

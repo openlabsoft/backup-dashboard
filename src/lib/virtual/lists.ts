@@ -4,7 +4,7 @@ import { counts, sum } from "../month-count";
 import { type Page, PAGE, pageById, pageOf } from "../pages";
 import { placesOf } from "../places";
 import type { Entry } from "../plans";
-import { type Asked, type Calendar, calendarOf, monthIds, type CardCounts, type CardSums, type Counted, dayOf, type Part, pastDaysOf, pastOf, type Room, type Statistics, cardPage, statsIds } from "../plan-sums";
+import { type Asked, type Calendar, calendarOf, monthIds, type CardCounts, type CardSums, type Counted, dayOf, type Off, type Part, pastDaysOf, pastOf, type Room, type Statistics, cardPage, statsIds } from "../plan-sums";
 import { type Wanted, wants, windowOf, sinceTime, INDEX_LIMIT } from "../record-pages";
 import { oldWords, recordText, type Say } from "../record-text";
 import { drillRec, type Kind, type Rec, type RecordKey } from "../records";
@@ -14,7 +14,8 @@ import { turns } from "../turns";
 import type { JobView, LogEntry } from "../types";
 import type { Log } from "./log";
 import { recordsOn } from "./others";
-import { cardsOn, keptOf, keptSize, logOf as logFor, w } from "./world";
+import { addCopies, noCopies } from "./copied";
+import { cardsOn, copiedOf, keptOf, keptSize, logOf as logFor, w } from "./world";
 
 // The records, the calendar, the statistics and the history of virtual cards: the same answers as plans.ts and records-read.ts give of the real ones. Of the logs only that part is made that an answer holds or has to look through.
 
@@ -24,10 +25,10 @@ const cards = (pc: string, of?: string) => cardsOn(pc).filter((job) => !!logFor(
 // ---- The calendar
 
 const FEW = 3; // of the latest, that say from when on the plan goes on
-export function calendar(pc: string, { first, after, ...asked }: Asked): Calendar {
+export function calendar(pc: string, { first, after, ...asked }: Asked, mine = cards(pc)): Calendar {
   const { edges, spans, until } = asked, now = Date.now(), days = calendarOf({ ...asked, spans: [] }), sums = spans.map((): Counted => ({ done: 0, left: 0 })), its: CardCounts[] = [];
   const ids = monthIds(asked.rows);
-  for (const job of cards(pc)) {
+  for (const job of mine) {
     if (ids && !ids.has(job.id)) continue;
     const log = logOf(job);
     days.add(job, edges.length > 1 ? log.between(edges[0], edges[edges.length - 1]) : []);
@@ -40,9 +41,9 @@ export function calendar(pc: string, { first, after, ...asked }: Asked): Calenda
   }
   return { ...days.over({ first }), sums, cards: pageById(its, ({ id }) => id, after) };
 }
-export function calendarDay(pc: string, from: number, to: number, until: number, after?: string, part?: Part) {
+export function calendarDay(pc: string, from: number, to: number, until: number, after?: string, part?: Part, mine = cards(pc)) {
   const all = dayOf(from, to, until);
-  for (const job of cards(pc)) all.add(job, logOf(job).between(from, to));
+  for (const job of mine) all.add(job, logOf(job).between(from, to));
   return all.over({ after, part });
 }
 
@@ -51,9 +52,10 @@ export function calendarDay(pc: string, from: number, to: number, until: number,
 export function statistics(pc: string, { edges, since, of, after, rows }: { rows?: string; edges: number[]; since: number[]; of?: string; after?: string }): Statistics {
   const spans = edges.slice(1).map(noSum), tiles = since.map(noSum), its: CardSums[] = [], room: Room = { size: 0, sure: true }, why = new Map<string, Why>();
   let first: number | null = null, size = 0;
-  const ids = statsIds(rows);
+  const ids = statsIds(rows), stored = noCopies(edges);
   for (const job of cards(pc, of)) {
     if (ids && !ids.has(job.id)) continue;
+    addCopies(stored, copiedOf(job.id), edges);
     const log = logOf(job), sums = log.sumsAt([-Infinity, ...edges, ...since]), [all] = sums, at = sums.slice(1, 1 + edges.length), own = noSum(), takes = { size: keptSize(job), sure: true };
     if (log.length) { const oldest = log.timeAt(log.length - 1); if (first === null || oldest < first) first = oldest; }
     size += all.size;
@@ -63,7 +65,7 @@ export function statistics(pc: string, { edges, since, of, after, rows }: { rows
     room.size += takes.size;
     its.push({ id: job.id, sum: own, room: takes });
   }
-  return { spans, since: tiles, first, size, room, why: pageById([...why.values()], ({ key }) => key), ...cardPage(its, after, rows), outSince: 0 };
+  return { spans, since: tiles, first, size, room, why: pageById([...why.values()], ({ key }) => key), ...cardPage(its, after, rows), outSince: 0, stored, storedSince: 0 };
 }
 function tellWhy(all: Map<string, Why>, log: Log, from: number, to: number) {
   log.reasons(from, to, (why, times) => {
@@ -95,11 +97,11 @@ export function pastDays(pc: string, dayName: (at: number) => string, of?: strin
     if (!(oldest < from) || all.next) return all;
   }
 }
-export function past(pc: string, from: number, to: number, off: boolean, of?: string, after?: string, part?: Part) {
+export function past(pc: string, from: number, to: number, off: Off, of?: string, after?: string, part?: Part) {
   const all = pastOf(from, to, off);
   for (const job of cards(pc, of)) all.add(job, logOf(job).between(from, to));
   const page = all.over({ after, part });
-  if (!off && part?.start !== undefined) virtualEggs(page.items);
+  if (off !== true && part?.start !== undefined) virtualEggs(page.items);
   return page;
 }
 

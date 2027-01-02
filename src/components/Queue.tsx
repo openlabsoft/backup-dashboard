@@ -14,25 +14,28 @@ import Icon, { Sign } from "./Icon";
 import Going, { About, backupFacts, Done, useBusy } from "./Going";
 import Drills from "./Drills";
 import Fold from "./Fold";
-import More from "./More";
 import look from "./Going.module.css";
 import { nameOf } from "./kinds";
 import Popup from "./Popup";
-import { type State, type Turn, turns } from "./turns";
+import { isLate, type State, type Turn, turns } from "./turns";
 import { useShuffle } from "./shuffle";
 import { query } from "./paged";
+import { realOnes } from "./day-window";
+import { DAY_ROWS } from "@/lib/plan-sums";
+import PageNumbers from "./PageNumbers";
 import { askAll, type Crowd, heldCard, useHold, useVirtual } from "./virtual-line";
 
 const LINE = 7; // days in the line at the top, only those with a backup
 const LIST = 30; // days in the popup
 const BRIEF = "backup-queue-brief";
 const FIT = 3; // backups in a box of the line
-const SOME = 200; // of a long list are in the page, and as many more whenever its end is reached
 
 const near = new Intl.RelativeTimeFormat(language, { numeric: "auto" }); // today and tomorrow in every language
 const hour = (at: number) => new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const RANK: State[] = ["running", "queued", "next"];
-const WORD: Record<State, string> = { running: "백업 중", queued: "차례 기다림", next: "" };
+const WORD: Record<State, string> = { running: "진행 중", queued: "차례 기다림", next: "예정" };
+const wordOf = (t: Turn, now: number) => (isLate(t, now) ? "밀림" : WORD[t.state]);
+const Word = ({ of, now }: { of: Turn; now: number }) => <em className={look.state} data-state={isLate(of, now) ? "late" : of.state}>{wordOf(of, now)}</em>;
 // What runs is seen before what comes.
 const sorted = (list: Turn[]) => [...list].sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state));
 const idOf = (t: Turn) => `${t.job.id}-${t.at}`;
@@ -41,17 +44,18 @@ const names = new WeakMap<Turn, string>();
 const placeOf = (t: Turn) => names.get(t)!;
 
 // What is told of one backup of a day, or of one that is done.
-function Told({ job, pc, facts }: { job: JobView; pc?: string; facts: [string, string][] }) {
+function Told({ job, pc, facts, word }: { job: JobView; pc?: string; facts: [string, string][]; word?: React.ReactNode }) {
   return (
     <div className={look.about} data-kind={job.type}>
-      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}</header>
+      <header><span><Icon type={job.type} /></span><b>{nameOf(job)}</b>{pc && <small>{pc}</small>}{word}</header>
       <dl>{facts.map(([name, value]) => <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment>)}</dl>
     </div>
   );
 }
-function Turned({ turn: { job, at, state }, pc, day }: { turn: Turn; pc?: string; day: string }) {
-  if (state !== "next") return <About job={job} pc={pc} />;
-  return <Told job={job} pc={pc} facts={[["다음 백업", `${day} ${hour(at)}`], ["걸린 시간", job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"], ...backupFacts(job)]} />;
+function Turned({ turn, pc, day, now }: { turn: Turn; pc?: string; day: string; now: number }) {
+  const { job, at, state } = turn;
+  if (state !== "next") return <About job={job} pc={pc} word={WORD[state]} />;
+  return <Told job={job} pc={pc} word={<Word of={turn} now={now} />} facts={[isLate(turn, now) ? ["예정 시각", time(job.next!)] : ["다음 백업", `${day} ${hour(at)}`], ["걸린 시간", job.durationMs ? `지난번 ${took(job.durationMs)}` : "\u00a0"], ...backupFacts(job)]} />;
 }
 
 // many: how many there are, when not all of them are here; own: the real ones of them.
@@ -95,33 +99,52 @@ function useAhead(crowd: Crowd | undefined, now: number): Ahead | undefined {
   }, [key]);
   return crowd && known;
 }
-// So many turns of some days: the real ones and the virtual ones in their order.
-function useTurns(crowd: Crowd | undefined, wants: { of: Planned; most: number }[], now: number): Map<number, Turn[]> {
-  const [known, setKnown] = useState<Map<number, { all: Far[]; next?: string; at: number }>>(new Map()), key = crowd && wants.length ? wants.map(({ of, most }) => `${of.n} ${most} ${of.many}`).join() : "", from = useRef({ wants, known, now });
-  useEffect(() => { from.current = { wants, known, now }; });
+// One page of a day: of the real ones and the virtual ones in their order only those that are shown. Until it is read the page before stays.
+function useSheet(crowd: Crowd | undefined, day: Planned | undefined, page: number, now: number, all = day?.ranked ?? [], read = true): Turn[] {
+  const own = day?.own ?? [], key = read && crowd && day?.many ? `${crowd.key} ${day.day.toDateString()} ${day.many} ${own.map(placeOf).join()}` : "", from = useRef({ crowd, day, now });
+  const [known, setKnown] = useState<{ day: string; own: Set<string>; far: Far[] }>(), reader = useRef<(page: number) => Promise<{ own: Set<string>; far: Far[] }>>(undefined);
+  useEffect(() => { from.current = { crowd, day, now }; });
   useEffect(() => {
-    if (!crowd || !key) return;
-    let left = false;
-    void (async () => {
-      const { wants, known, now } = from.current, last = endOf(middays(now)[LIST - 1]) - 1000;
-      for (const { of, most } of wants) {
-        let its = known.get(of.n) ?? { all: [], at: Date.now() };
-        while (its.all.length < most && (its.next || !its.all.length)) {
-          const page = await askAll<{ items: Far[]; next?: string }>(`/api/jobs/calendar/day${query({ from: beginOf(of.day), to: endOf(of.day), until: last, now: its.at, only: "plan", after: its.next })}`, crowd), had = new Set(its.all.map(({ id }) => id));
-          its = { all: [...its.all, ...page.items.filter(({ id }) => !had.has(id))], next: page.next, at: its.at };
-          if (left) return;
-          if (!page.next) break;
-        }
-        setKnown((all) => new Map(all).set(of.n, its));
-      }
-    })().catch(() => { /* asked again with the next change */ });
-    return () => { left = true; };
-  }, [crowd, key]);
-  // What was read goes with the list.
-  if (!key && known.size) setKnown(new Map());
-  return useMemo(() => new Map(wants.flatMap(({ of }) => { const its = known.get(of.n); if (!its) return []; const list = [...of.own ?? [], ...turnsOf(its.all, of.day)].sort((a, b) => a.at - b.at || rankOf(a) - rankOf(b)), end = its.next ? Date.parse(its.all[its.all.length - 1].at) : Infinity; return [[of.n, list.filter((t) => t.at <= end)] as const]; })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says which ones are wanted
-    [known, key]);
+    const { crowd, day, now } = from.current;
+    if (!key || !crowd || !day) return;
+    const own = day.own ?? [], began = Date.now(), until = endOf(middays(now)[LIST - 1]) - 1000; // what waits now stays where it is
+    const ask = (start: number, take: number, points?: number[]) => askAll<{ items: Far[]; counts: number[] }>(`/api/jobs/calendar/day${query({ from: beginOf(day.day), to: endOf(day.day), until, now: began, only: "plan", start: String(start), take: String(take), points: points?.join() })}`, crowd);
+    const ownOf = realOnes(own.map(({ at }) => at), async (times) => (await ask(0, 0, times)).counts);
+    reader.current = async (page) => {
+      const start = (page - 1) * DAY_ROWS, begin = await ownOf(start), end = await ownOf(start + DAY_ROWS), rest = DAY_ROWS - (end - begin);
+      return { own: new Set(own.slice(begin, end).map(placeOf)), far: rest ? (await ask(start - begin, rest)).items : [] };
+    };
+  }, [key]);
+  const name = day?.day.toDateString() ?? "";
+  useEffect(() => {
+    if (!key) return;
+    let left = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const read = () => void reader.current!(page).then((its) => { if (!left) setKnown({ day: name, ...its }); }, () => { if (!left) timer = setTimeout(read, 1500); });
+    read();
+    return () => { left = true; clearTimeout(timer); };
+  }, [key, page, name]);
+  if (!day) return [];
+  if (!day.many) return all.slice((page - 1) * DAY_ROWS, page * DAY_ROWS);
+  return known?.day === name ? [...own.filter((t) => known.own.has(placeOf(t))), ...turnsOf(known.far, day.day)].sort((a, b) => a.at - b.at) : day.list.slice(0, DAY_ROWS);
+}
+
+// A day of the popup, with pages of its own. What is far below is read once it comes near.
+function DayGroup({ crowd, of, now, title, line, told, onTurn }: { crowd?: Crowd; of: Planned; now: number; title: React.ReactNode; line: (t: Turn) => React.ReactNode; told: (sheet: Turn[]) => React.ReactNode; onTurn: () => void }) {
+  const box = useRef<HTMLLIElement>(null), [near, setNear] = useState(false), [asked, setPage] = useState(1);
+  const many = manyOf(of), pages = Math.ceil(many / DAY_ROWS), page = Math.min(asked, pages), sheet = useSheet(crowd, of, page, now, of.list, near);
+  useEffect(() => {
+    const observer = new IntersectionObserver((all) => { if (all.some((one) => one.isIntersecting)) { setNear(true); observer.disconnect(); } }, { rootMargin: "400px" });
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <li ref={box} className={of.n === 0 ? styles.today : undefined}>
+      <h3>{title}</h3>
+      <div className={styles.sheet} style={{ "--rows": Math.min(many, DAY_ROWS) } as CSSProperties}>{sheet.map(line)}</div>
+      <PageNumbers snug page={page} pages={pages} onPage={(to) => { onTurn(); setPage(to); }} />
+      {told(sheet)}
+    </li>
+  );
 }
 
 // A word or two of the folded schedule. `none`: there is nothing to say. It gives its room to the others then, and takes it back the same way.
@@ -152,24 +175,18 @@ export default function Queue({ jobs, lines, crowd, pcOf, onAll, ready: mine }: 
   const full = useMemo((): Planned[] => { if (!far) return real; const by = new Map(real.map((one) => [one.n, one])); return days.flatMap((day, n) => { const its = by.get(n), more = far.days[n]; if (!more?.n) return its ? [its] : []; const list = [...its?.list ?? [], ...more.list].sort((a, b) => a.at - b.at || rankOf(a) - rankOf(b)); return [{ day, n, list, ranked: sorted(list), many: (its?.list.length ?? 0) + more.n, own: its?.list ?? [] }]; }); }, [real, far, days]);
   const line = full.slice(0, LINE);
   const day = line.find((one) => one.day.toDateString() === whole);
-  const [most, setMost] = useState(SOME); // of the open list, so many are in the page
-  // The lists that are open, as far as one has scrolled.
-  const wants = open ? full.reduce<{ of: Planned; most: number }[]>((all, one) => { const left = most - all.reduce((n, { of }) => n + manyOf(of), 0); return left > 0 ? [...all, { of: one, most: Math.min(left, manyOf(one)) }] : all; }, []) : day ? [{ of: day, most: Math.min(most, manyOf(day)) }] : [];
-  const listed = useTurns(crowd, wants.filter(({ of }) => of.many), now), wholeDay = day?.many ? listed.get(day.n) ?? day.ranked : [];
-  const one = picked && (day ? [wholeDay, day.list] : line.map(({ list }) => list)).flatMap((list) => list.filter((t) => placeOf(t) === picked))[0];
-  const selected = detail && [...listed.values(), ...full.map(({ list }) => list)].flatMap((list) => list.filter((t) => placeOf(t) === detail))[0];
-  const begins = [0]; // how many are planned before each day
-  for (const one of full) begins.push(begins[begins.length - 1] + manyOf(one));
+  const [asked, setPage] = useState(1), pages = day ? Math.ceil(manyOf(day) / DAY_ROWS) : 1, page = Math.min(asked, pages), sheet = useSheet(crowd, day, page, now); // of that day
+  const one = picked && (day ? [sheet, day.list] : line.map(({ list }) => list)).flatMap((list) => list.filter((t) => placeOf(t) === picked))[0];
   const preview = (t: Turn) => ({
-    head: [tr(WORD[t.state] || "예정"), nameOf(t.job), pcOf?.(t.job)].filter(Boolean).join(", "),
-    at: t.state === "next" ? new Date(t.at).toISOString() : t.job.progress?.began ? new Date(t.job.progress.began).toISOString() : undefined,
+    head: [tr(wordOf(t, now)), nameOf(t.job), pcOf?.(t.job)].filter(Boolean).join(", "),
+    at: isLate(t, now) ? t.job.next! : t.state === "next" ? new Date(t.at).toISOString() : t.job.progress?.began ? new Date(t.job.progress.began).toISOString() : undefined,
   });
   const accessibleName = (t: Turn) => {
     const { head, at } = preview(t);
     return [head, at ? time(at) : ""].filter(Boolean).map(tr).join(", ");
   };
-  const closeDay = () => { setWhole(null); pick(null); setMost(SOME); };
-  const closeSchedule = () => { setOpen(false); setDetail(null); setMost(SOME); };
+  const closeDay = () => { setWhole(null); pick(null); setPage(1); };
+  const closeSchedule = () => { setOpen(false); setDetail(null); };
   const next = useMemo(() => { for (const { list } of full) for (const t of list) if (t.state === "next") return t; }, [full]);
   const dayName = (at: number) => { const n = days.findIndex((d) => d.toDateString() === new Date(at).toDateString()); return n >= 0 && n < 2 ? near.format(n, "day") : date(at); };
   const { many } = useBusy(jobs, crowd), failed = useMemo(() => done.filter(({ entry }) => !entry.ok).length, [done]), when = next ? `${dayName(next.at)} ${hour(next.at)}` : "";
@@ -177,7 +194,7 @@ export default function Queue({ jobs, lines, crowd, pcOf, onAll, ready: mine }: 
   const seen = (brief ? [] : line).flatMap((one) => one.ranked.slice(0, manyOf(one) > FIT ? FIT - 1 : FIT).map((t) => ({ id: idOf(t), job: t.job, mood: t.state, days: one.n })));
   const frame = useRef<HTMLElement>(null);
   const said = useChatter(seen, frame);
-  const row = useRef<HTMLOListElement>(null);
+  const row = useRef<HTMLOListElement>(null), sheetBox = useRef<HTMLDivElement>(null);
   const gone = useRef<HTMLDivElement>(null);
   useShuffle(row, gone);
   const label = (day: Date, n: number) => <>{n < 2 && <><b>{near.format(n, "day")}{language === "ko" && <i> 백업</i>}</b> </>}<span>{date(day, n > 1)}</span></>;
@@ -230,46 +247,42 @@ export default function Queue({ jobs, lines, crowd, pcOf, onAll, ready: mine }: 
                     <i className={styles.face} aria-hidden="true" /><span>{nameOf(t.job)}<time>{t.state === "running" ? "지금" : hour(t.at)}</time>{pcOf && <small>{pcOf(t.job)}</small>}</span>
                   </button>
                 ))}
-                {many > FIT && <button type="button" className={styles.rest} aria-expanded={whole === day.toDateString()} onClick={() => { pick(null); setWhole(whole === day.toDateString() ? null : day.toDateString()); }}>외 {many - FIT + 1}개</button>}
+                {many > FIT && <button type="button" className={styles.rest} aria-expanded={whole === day.toDateString()} onClick={() => { pick(null); setPage(1); setWhole(whole === day.toDateString() ? null : day.toDateString()); }}>외 {many - FIT + 1}개</button>}
               </li>
             );
           })}
         </ol><div ref={gone} className={`${styles.days} ${styles.gone}`} aria-hidden="true" /></div>}
       </Fold>
-      {day && !one && <Bubble info key={whole} frame={row} onClose={closeDay}>
-        <div className={styles.whole}>
+      {day && <Bubble info key={whole} held={!!one} frame={row} onClose={closeDay}>
+        <div ref={sheetBox} className={styles.whole}>
           <h3>{label(day.day, day.n)}<strong>{manyOf(day)}개</strong></h3>
-          <ul className={styles.list}><li>{(day.many ? wholeDay : day.ranked).slice(0, most).map((t) => (
-            <button type="button" key={placeOf(t)} data-kind={t.job.type} className={styles[t.state]} onClick={() => pick(placeOf(t))}>
-              <time>{t.state === "running" ? "지금" : hour(t.at)}</time><Icon type={t.job.type} /><span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span><small>{WORD[t.state]}</small>
+          <ul key={page} className={styles.list} style={{ "--rows": Math.min(manyOf(day), DAY_ROWS) } as CSSProperties}><li>{sheet.map((t) => (
+            <button type="button" key={placeOf(t)} data-kind={t.job.type} className={styles[t.state]} aria-expanded={picked === placeOf(t)} onClick={() => pick(picked === placeOf(t) ? null : placeOf(t))}>
+              <time>{t.state === "running" ? "지금" : hour(t.at)}</time><Icon type={t.job.type} /><span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span><Word of={t} now={now} />
             </button>
-          ))}{manyOf(day) > most && <More key={most} onMore={() => setMost(most + SOME)} />}</li></ul>
+          ))}</li></ul>
+          <PageNumbers snug page={page} pages={pages} onPage={(to) => { pick(null); setPage(to); }} />
         </div>
+        {one && <Bubble beside key={picked} frame={sheetBox} onClose={() => pick(null)}><Turned now={now} turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
       </Bubble>}
-      {one && <Bubble info key={picked} frame={row} onClose={closeDay}><Turned turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
+      {one && !day && <Bubble info key={picked} frame={row} onClose={closeDay}><Turned now={now} turn={one} pc={pcOf?.(one.job)} day={dayName(one.at)} /></Bubble>}
       {said && !day && !one && seen.some((one) => one.id === said.id) && <Says key={`${said.id}${said.text}`} frame={frame} at={`[data-one="${said.id}"] i`}>{said.text}</Says>}
       {open && (
         <Popup title={`백업 일정 (${LIST}일)`} sign="queue" onClose={closeSchedule}>
             {!full.length && <p className={form.nothing}>예정된 백업 없음</p>}
             <ol ref={schedule} className={styles.list}>
-              {full.map((its, i) => { const { day, n } = its, list = its.many ? listed.get(n) ?? [] : its.list, before = begins[i]; return before < most && (
-                <li key={day.toDateString()} className={n === 0 ? styles.today : undefined}>
-                  <h3>{label(day, n)}</h3>
-                  {list.slice(0, most - before).map((t) => (
-                    <button type="button" key={placeOf(t)} data-kind={t.job.type} className={styles[t.state]} aria-expanded={detail === placeOf(t)} onClick={() => setDetail(detail === placeOf(t) ? null : placeOf(t))}>
-                      <time>{t.state === "running" ? "지금" : hour(t.at)}</time>
-                      <Icon type={t.job.type} />
-                      <span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span>
-                      <small>{WORD[t.state] || (t.job.durationMs !== null && t.job.durationMs > 0 ? `약 ${took(t.job.durationMs)}` : "")}</small>
-                    </button>
-                  ))}
-                </li>
-              ); })}
-              {begins[full.length] > most && <More key={most} onMore={() => setMost(most + SOME)} />}
+              {full.map((its) => <DayGroup key={its.day.toDateString()} crowd={crowd} of={its} now={now} title={label(its.day, its.n)} onTurn={() => setDetail(null)}
+                line={(t) => (
+                  <button type="button" key={placeOf(t)} data-kind={t.job.type} className={styles[t.state]} aria-expanded={detail === placeOf(t)} onClick={() => setDetail(detail === placeOf(t) ? null : placeOf(t))}>
+                    <time>{t.state === "running" ? "지금" : hour(t.at)}</time>
+                    <Icon type={t.job.type} />
+                    <span>{nameOf(t.job)}{pcOf && <em>{pcOf(t.job)}</em>}</span>
+                    {t.state === "next" && !!t.job.durationMs && t.job.durationMs > 0 && <small>{`약 ${took(t.job.durationMs)}`}</small>}
+                    <Word of={t} now={now} />
+                  </button>
+                )}
+                told={(sheet) => { const t = detail && sheet.find((one) => placeOf(one) === detail); return t && <Bubble info key={detail} frame={schedule} onClose={() => setDetail(null)}><Turned now={now} turn={t} pc={pcOf?.(t.job)} day={dayName(t.at)} /></Bubble>; }} />)}
             </ol>
-            {selected && <Bubble info key={detail} frame={schedule} onClose={() => setDetail(null)}>
-              <Turned turn={selected} pc={pcOf?.(selected.job)} day={dayName(selected.at)} />
-            </Bubble>}
         </Popup>
       )}
     </section>

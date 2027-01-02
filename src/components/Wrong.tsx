@@ -21,18 +21,18 @@ const box = (at: HTMLElement) => at.closest<HTMLElement>(`.${styles.field}`) ?? 
 
 export const Caution = () => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.6 2.6 20h18.8L12 3.6Z" /><path d="M12 10v4.4M12 17.2v.1" /></svg>;
 
-// What is not right in the settings. The fields are marked, and a press goes to one. problems: the backup does not run until they are put right; notes: only worth knowing; blanks: how many fields still have to be filled in.
-export default function Wrong({ form, problems, notes = [], blanks }: { form: RefObject<HTMLFormElement | null>; problems: string[]; notes?: Note[]; blanks?: { count: number; stops: boolean } }) {
+// What is not right in the settings. The fields are marked, and a press goes to one. problems: the backup does not run until they are put right; notes: only worth knowing; blanks: how many fields still have to be filled in; show: the boxes around the marked ones open, as after saving. The settings start with all of them folded.
+export default function Wrong({ form, problems, notes = [], blanks, show }: { form: RefObject<HTMLFormElement | null>; problems: string[]; notes?: Note[]; blanks?: { count: number; stops: boolean }; show: boolean }) {
   const text = problems.join("\n");
   useEffect(() => {
     const at = form.current!;
     const marked = text.split("\n").flatMap((one) => { const found = about(at, one); return found ? [box(found)] : []; });
-    for (const one of marked) { one.dataset.wrong = "yes"; unfold(one); }
+    for (const one of marked) { one.dataset.wrong = "yes"; if (show) unfold(one); }
     // What is changed is no longer marked.
     const changed = (e: Event) => { (e.target as HTMLElement).closest<HTMLElement>("[data-wrong]")?.removeAttribute("data-wrong"); };
     at.addEventListener("input", changed);
     return () => { at.removeEventListener("input", changed); for (const one of marked) one.removeAttribute("data-wrong"); };
-  }, [form, text]);
+  }, [form, text, show]);
   const goTo = (at?: HTMLElement | null) => {
     if (!at) return;
     const show = () => { box(at).scrollIntoView({ block: "center", behavior: "smooth" }); box(at).querySelector<HTMLElement>("input, select, textarea")?.focus({ preventScroll: true }); };

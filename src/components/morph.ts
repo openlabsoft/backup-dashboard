@@ -17,8 +17,10 @@ export function morph(change: () => void, held?: HTMLElement) {
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return make();
   const near = (el: Element) => { const { top, bottom } = el.getBoundingClientRect(); return bottom > -innerHeight && top < innerHeight * 2; };
   const cards = [...document.querySelectorAll<HTMLElement>("li[data-kind]")].filter(near);
+  const fairy = document.querySelector<HTMLElement>("[data-tori]"); // in front of the cards also while they move
+  fairy?.style.setProperty("view-transition-name", "fairy");
   const stays = held ? cards.indexOf(held) : -1;
   cards.forEach((el, i) => { el.style.setProperty("view-transition-name", `part-${i}`); if (i <= stays) el.style.setProperty("view-transition-class", "stays"); });
-  const tidy = () => cards.forEach((el) => { el.style.removeProperty("view-transition-name"); el.style.removeProperty("view-transition-class"); });
+  const tidy = () => [...cards, ...(fairy ? [fairy] : [])].forEach((el) => { el.style.removeProperty("view-transition-name"); el.style.removeProperty("view-transition-class"); });
   document.startViewTransition(make).finished.then(tidy, tidy);
 }

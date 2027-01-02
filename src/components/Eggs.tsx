@@ -1,22 +1,28 @@
+import { isChanged } from "@/lib/chain";
 import { ExploreFile, ExploreStore } from "./Explore";
 import { deleteWait, useTransfers } from "./transfers";
 import Age from "./Age";
 import EggFlow, { EggNumber, useEggRow } from "./EggFlow";
 import { CopyLocations, CopySign } from "./CopyLocations";
 import { useCopyMarks } from "./copy-marks";
-import { calledAt, countAt, keptAt, keptLog, type Laid, made, mostOf, sumText, useLog } from "./egg-log";
+import { calledAt, countAt, keptAt, keptLog, type Laid, made, mostOf, ordinary, sumText, useLog } from "./egg-log";
 import { everyName, useEggPages } from "./egg-pages";
 import PageNumbers from "./PageNumbers";
 import { block, buttonState, explain, explainText } from "./explain";
 import { tr } from "@/i18n";
 import { memo, type CSSProperties, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { FileSource, JobView, LogEntry } from "@/lib/types";
-import { type Place, placesOf, titleOf } from "@/lib/places";
+import { LOCKED } from "@/lib/mark-words";
+import type { FileSource, JobView, LogEntry, Look } from "@/lib/types";
+import { isMany, ordinaryOf, type Place, placesOf, titleOf } from "@/lib/places";
 import { type Form, formAt } from "@/lib/file-kind";
-import { bucketOf, cloudName, fileOf, isZip, signsIn } from "@/lib/steps";
+import { isPre, PRE_NAME } from "@/lib/pre";
+import { bucketOf, cloudName, fileOf, isZip, plainName, signsIn } from "@/lib/steps";
 import { ask } from "./ask";
+import NoteBox, { Locks, type Marking, putLook } from "./EggMark";
 import EggBubble, { AsMenu, type MenuAt, opensMenu, over } from "./EggMenu";
 import { fileLink, openExplorer } from "./explorer/link";
+import { FileCount, LIST, ListFiles, listNo } from "./EggInside";
+import FilesInside from "./FilesInside";
 import Menu, { type Item } from "./explorer/Menu";
 import { hasLink } from "@/lib/cloud-link";
 import type { ExploreFound, ExploreLinks } from "@/lib/explore-types";
@@ -31,8 +37,9 @@ import { Drill } from "./keep";
 import { fetchFile } from "./fetch-file";
 import { lockOf } from "./lines-of";
 import Copies from "./Copies";
-import { calledIn, EggTarget, Kinds, Lock, Marks, Shell, STORED, Stored } from "./Egg";
+import { calledIn, EggTarget, Kinds, LOCK, Lock, Marked, Marks, Shell, STORED, Stored } from "./Egg";
 import Mark from "./Mark";
+import { opensIn } from "./OpensIn";
 import StoreRole from "./StoreRole";
 import CloudAccount from "./CloudAccount";
 import { placeAccount } from "./accounts";
@@ -65,11 +72,12 @@ function Nest({ job, id, last }: { job: JobView; id: string; last?: LogEntry }) 
 }
 
 // What is kept at one of several places, in words, and a button that shows it: for its line on the card.
-export const Kept = memo(function Kept({ job, id }: { job: JobView; id: string }) {
+// apart: only backups before a restore lie there. bare: without the button, where the card that shows them is not on the page.
+export const Kept = memo(function Kept({ job, id, apart, bare }: { job: JobView; id: string; apart?: boolean; bare?: boolean }) {
   const [log] = useLog(job, false);
   const all = keptAt(job, log, id);
-  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{job.method === "sync" ? `${all.count}개` : `${all.count} / ${job.keep}개`}</b> <span>{sumText(all)}</span>{all.count > 0 && <Nest job={job} id={id} last={all.last} />}</>}</p>;
-}, (a, b) => a.job === b.job && a.id === b.id);
+  return <p className={styles.kept}>{all.count === null ? "\u00a0" : <>백업 파일 <b>{apart ? `${PRE_NAME} ${all.pre}개` : job.method === "sync" ? `${all.count}개` : `${ordinary(all)} / ${job.keep}개`}</b> {!apart && !!all.pre && <span>{`${PRE_NAME} ${all.pre}개`}</span>} <span>{sumText(all)}</span>{all.count > 0 && !bare && <Nest job={job} id={id} last={all.last} />}</>}</p>;
+}, (a, b) => a.job === b.job && a.id === b.id && a.apart === b.apart);
 
 // What can be done with an egg: a button in its bubble, and a line in its menu. no: why it cannot; busy: only for now. waits: not known yet. href: it opens that page instead. copies: the address of this place.
 export type EggAct = { id: string; text: string; sign: React.ComponentProps<typeof Sign>["of"]; className?: string; title?: string; no?: string | false; busy?: boolean; waits?: boolean; opens?: boolean; href?: string; copies?: EggDetailsProps["spots"][number]; run?: (on: HTMLElement) => void };
@@ -96,7 +104,8 @@ function LoggedDetails({ entry, onCarry, revision, ...its }: { revision: number;
   const egg = found?.egg, none = !source || (found && !egg && !found.error);
   const no = !may("edit") ? "권한 없음" : egg ? holds(egg, job) : found?.error || "";
   const fixed = no || (!may("delete") ? "권한 없음" : egg?.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
-  return <EggDetails {...its} transfers={none ? undefined : transfersOf(no, fixed, (way) => egg && onCarry(egg, way)).map((one) => ({ ...one, waits: !found }))} />;
+  const [spot] = its.spots, file = !its.sync && its.spots.length === 1 ? egg?.spots.find((s) => !s.copy && s.id === spot.id && s.file.name === spot.called)?.file : undefined;
+  return <EggDetails {...its} mark={file && { pc: job.pc ?? "", job: job.id, place: file.place, name: file.name, note: file.note, lock: file.lock }} transfers={none ? undefined : transfersOf(no, fixed, (way) => egg && onCarry(egg, way)).map((one) => ({ ...one, waits: !found }))} />;
 }
 
 // Results stay above the initiating button, including inside an egg popover.
@@ -116,7 +125,7 @@ async function copyLink(on: HTMLElement, { pc, ...file }: { pc: string; job: str
     const { path, entry } = await ask<ExploreFound>("/api/explore/find", "POST", file, pc);
     if (file.name && !entry) throw new Error("백업 파일 없음");
     const { texts } = await ask<ExploreLinks>("/api/explore/link", "POST", { paths: [entry?.path ?? path] }, pc);
-    if (await copy(texts[0])) explain(on, "URL 복사됨"); else explain(on, "복사 실패", 1500, undefined, true);
+    if (await copy(texts[0])) explain(on, "URL 경로 복사됨"); else explain(on, "복사 실패", 1500, undefined, true);
   } catch (e) { const { message } = e as Error; explain(on, message.startsWith("Cannot ") ? "프로그램 버전업 필요" : message, 2500, 420, true); }
 }
 
@@ -156,11 +165,12 @@ export const noDrill = ({ sync, known }: { sync?: boolean; known: boolean }) => 
 
 export { bucketOf };
 // What the owner called a place, or which of several it is.
-export const namedAt = (job: JobView, id: string) => (job.called?.[id] || placesOf(job).length > 1 ? titleOf(job, id) : undefined);
+export const namedAt = (job: JobView, id: string) => (job.called?.[id] || isMany(job) ? titleOf(job, id) : undefined);
 
 // The list and file timelines share the same details and permission checks.
 // Only a name verified by the backup log can be used for a download or deletion.
 type EggDetailsProps = {
+  mark?: Marking; // of the one file that it tells of: the note and the lock on it
   bare?: boolean; // only the buttons, all of them: one that cannot be used says why
   also?: { copy?: boolean }[]; // where else the same backup lies
   sync?: boolean;
@@ -173,11 +183,14 @@ type EggDetailsProps = {
   name?: string; main?: string; size?: number; at?: string; durationMs?: number;
   onDeleted: (name: string, place?: string) => void;
 };
-export function EggDetails({ bare, also = [], sync, singlePlace, allowDelete = true, transfers = [], copySource, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
+export function EggDetails({ bare, mark: known, also = [], sync, singlePlace, allowDelete = true, transfers = [], copySource, job, i, many, drive, spots, name, main, size, at, durationMs = 0, onDeleted }: EggDetailsProps) {
   const frame = useRef<HTMLDivElement>(null), menu = useContext(AsMenu);
   // Freeze the file names at the press. Live card updates must never retarget a confirmation.
   const [sure, setSure] = useState<{ main: string; places: DropPlace[] }>();
   const noEdit = !may("edit") && "권한 없음";
+  // What was just put on it is told at once, until the list with it came anew.
+  const [put, setPut] = useState<{ over: string; look: Look }>(), state = JSON.stringify([known?.name, known?.note, known?.lock]), mark = known && put?.over === state ? { ...known, note: undefined, lock: undefined, ...put.look } : known;
+  const [writing, setWriting] = useState(false), keep = (look: Look) => setPut({ over: state, look });
   const canOpen = (s: EggDetailsProps["spots"][number]) => !noEdit && !!s.dest && !s.drive && opens(job);
   const downloadName = main ?? copySource?.name;
   const noFetch = !may("admin") && "권한 없음";
@@ -188,6 +201,7 @@ export function EggDetails({ bare, also = [], sync, singlePlace, allowDelete = t
   const target = sure?.places[0];
   const samePlace = target?.pc === singleCopy?.copyPc && (!singleCopy || target?.file.place === singleCopy.place);
   const noDrop = !may("delete") ? "삭제 권한 없음"
+    : mark?.lock ? LOCKED
     : bare && spots[0]?.no ? spots[0].no
     : !singleCopy && !bare && (!allowDelete || !main || !spots.some((s) => s.called)) ? "백업 기록으로 확인할 수 없음"
     : singleCopy && spots[0].no ? spots[0].no : busy ? "백업 중. 끝난 뒤 가능" : waiting;
@@ -216,13 +230,14 @@ export function EggDetails({ bare, also = [], sync, singlePlace, allowDelete = t
   };
   // Where it is for the program of its PC, and for the explorer.
   const soughtOf = (s: EggDetailsProps["spots"][number]) => ({ pc: s.pc ?? job.pc ?? "", job: job.id, place: singleCopy?.place ?? s.id, name: singleCopy?.name ?? s.called });
+  const first = spots[0] && soughtOf(spots[0]), counted = first?.name && !listNo(first, spots[0].form?.shape) ? first : undefined; // what holds no files that can be told has no number of them
   // One button copies a path, however many places there are: that of the first, where the backup itself is kept.
   const final = spots.find((s) => s.at), copies = spots.find((s) => s.at && !s.web && !canOpen(s));
   const roads = spots.flatMap((s): EggAct[] => {
     const { id, web, at } = s, title = s.actionName || s.title;
     if (web) return [{ id, href: web, sign: "open", text: many ? `${title} 열기` : "구글 드라이브 열기" }];
     if (!at) return [];
-    if (canOpen(s)) return [{ id, className: base.primary, sign: "folder", text: many ? `${title} 열기` : "저장된 곳 열기", run: (on) => void openPath(on, at, job) }];
+    if (canOpen(s)) return [{ id, className: base.primary, sign: "folder", text: many ? `${title} 열기` : opensIn(), run: (on) => void openPath(on, at, job) }];
     if (s !== copies || !final) return [];
     return [{ id, className: base.primary, sign: "copy", text: "경로 복사", title: spots.length > 1 ? final.actionName || final.title : undefined, no: noEdit, copies: final, run: (on) => void copyHere(on, final) }];
   });
@@ -235,25 +250,33 @@ export function EggDetails({ bare, also = [], sync, singlePlace, allowDelete = t
   const unknown = "백업 기록으로 확인할 수 없음";
   const fetch: EggAct[] = downloadName ? [{ id: "fetch", text: "내려받기", sign: "down", no: noFetch, run: (on) => void download(on, job, downloadName, !!menu || bare, copySource ?? (singlePlace && spots[0]?.called ? { place: spots[0].id, name: spots[0].called } : undefined)) }] : bare ? [{ id: "fetch", text: "내려받기", sign: "down", no: noFetch || (sync ? "동기화 백업은 내려받기 없음" : unknown) }] : [];
   const drop: EggAct[] = dropName ? [{ id: "drop", text: "백업 파일 삭제", sign: "remove", opens: !!sure, no: noDrop, busy: !!(busy || waiting) && may("delete"), run: () => confirm(dropName) }] : bare ? [{ id: "drop", text: "백업 파일 삭제", sign: "remove", no: noDrop || unknown }] : [];
+  const marks: EggAct[] = mark ? [
+    { id: "note", text: mark.note ? "메모 수정" : "메모", sign: "note", opens: writing, no: noEdit || mark.no, run: () => setWriting(true) },
+    { id: "lock", text: mark.lock ? "잠금 풀기" : "잠그기", sign: mark.lock ? "unlock" : "lock", no: noEdit || mark.no, run: (on) => void putLook(mark, { lock: !mark.lock }).then(keep, (e: Error) => explain(on, e.message, 2500, 420, true)) },
+  ] : [];
+  const noting = (self?: HTMLElement) => writing && mark && <NoteBox of={mark} self={!!self} frame={self ? { current: self } : frame} onDone={keep} onClose={() => setWriting(false)} />;
   const confirmation = (self?: HTMLElement) => sure && dropName === sure.main && samePlace && <DisksDrop self={self ? true : bare ? false : undefined} single={!!singleCopy || singlePlace} frame={self ? { current: self } : frame} egg={{ main: dropName, blocked: noDrop }} file={sure.places.find((p) => !p.file.no)?.file ?? sure.places[0].file}
     at={sure.places} type={job.type} card={nameOf(job)} on={job.pc ?? ""}
     onClose={() => setSure(undefined)} onDone={(place) => { setSure(undefined); onDeleted(dropName, place); }} />;
   // Once a line of the menu was pressed only the question is left, if it asks one.
-  const [pressed, setPressed] = useState(false), ended = pressed && !sure, leave = useEffectEvent(() => menu?.onClose());
+  const [pressed, setPressed] = useState(false), [listing, setListing] = useState(false), ended = pressed && !sure && !writing && !listing, leave = useEffectEvent(() => menu?.onClose());
   useEffect(() => { if (ended) leave(); }, [ended]);
   if (menu) {
     const line = ({ id, text, sign, no, waits, href, run }: EggAct): Item => ({ id, text, sign: <Sign of={sign} />, no: waits ? "확인 중" : no || undefined, bad: id === "drop", act: () => { if (href) window.open(href, "_blank", "noopener,noreferrer"); else run?.(menu.on); } });
-    const parts: EggAct[][] = [[...(spots[0] ? [{ id: "see", text: "파일 탐색기에서 보기", sign: "folder", run: () => openExplorer(fileLink(soughtOf(spots[0]))) } satisfies EggAct] : []), ...paths.map((one) => (one.copies ? { ...one, sign: "link" } satisfies EggAct : one))], [...test, ...fetch], transfers, drop];
+    const parts: EggAct[][] = [[...(spots[0] ? [{ id: "see", text: "파일 탐색기에서 보기", sign: "folder", run: () => openExplorer(fileLink(soughtOf(spots[0]))) }, { id: "list", text: LIST, sign: "lines", opens: listing, run: () => setListing(true) }] satisfies EggAct[] : []), ...paths.map((one) => (one.copies ? { ...one, sign: "link" } satisfies EggAct : one))], [...test, ...fetch], marks, transfers, drop];
     return <>
       {!pressed && over(menu.on, <Menu at={menu.at} label="파일 메뉴" onClose={() => setPressed(true)} items={parts.filter((part) => part.length).flatMap((part, i) => [...(i ? ["line" as const] : []), ...part.map(line)])} />)}
       {confirmation(menu.on)}
+      {noting(menu.on)}
+      {listing && first && over(menu.on, <FilesInside to={first} shape={spots[0].form?.shape} onClose={() => setListing(false)} />)}
     </>;
   }
   const buttons = (some: EggAct[]) => some.filter((one) => !one.waits).map((one) => <EggButton key={one.id} {...one} />);
-  const all = buttons([...paths, ...test, ...fetch, ...drop, ...transfers]);
+  const all = buttons([...paths, ...test, ...fetch, ...marks, ...drop, ...transfers]);
   if (bare) return <>
-    <div ref={frame} className={`${styles.buttons} ${styles.set}`}>{spots[0] && <ExploreFile to={soughtOf(spots[0])} />}{all}</div>
+    <div ref={frame} className={`${styles.buttons} ${styles.set}`}>{spots[0] && <><ExploreFile to={soughtOf(spots[0])} /><ListFiles to={soughtOf(spots[0])} shape={spots[0].form?.shape} /></>}{all}</div>
     {confirmation()}
+    {noting()}
   </>;
   const elsewhere = [false, true].filter((copy) => also.some((s) => !!s.copy === copy)).map((copy) => (spots.some((s) => !!s.copy === copy) ? copy ? "다른 영구 저장소에도 있음" : "다른 백업 저장소에도 있음" : copy ? "영구 저장소에도 있음" : "백업 저장소에도 있음"));
   return <>
@@ -275,16 +298,22 @@ export function EggDetails({ bare, also = [], sync, singlePlace, allowDelete = t
       </ul>
       <dl>
         {name && <><dt>{file ? "파일 이름" : "폴더 이름"}</dt><dd>{calledIn(name, lies)}</dd></>}
+        {isPre(name) && <><dt>구분</dt><dd>{PRE_NAME}</dd></>}
+        {name && isChanged(name) && <><dt>담긴 것</dt><dd>바뀐 파일만</dd></>}
+        {counted && <FileCount key={`${counted.pc} ${counted.place} ${counted.name}`} to={counted} shape={spots[0].form?.shape} />}
         {size !== undefined && <><dt>{file ? "파일 크기" : "폴더 크기"}</dt><dd>{bytes(size)}</dd></>}
         {durationMs > 0 && <><dt>걸린 시간</dt><dd>{took(durationMs)}</dd></>}
+        {mark?.note && !(isPre(name) && mark.note === PRE_NAME) && <><dt>메모</dt><dd data-keep>{mark.note}</dd></>}
+        {mark?.lock && <><dt>잠금</dt><dd>잠김</dd></>}
       </dl>
       <footer>
         <div ref={frame} className={styles.buttons}>
-          {spots[0] && <ExploreFile to={soughtOf(spots[0])} />}{all}
+          {spots[0] && <><ExploreFile to={soughtOf(spots[0])} /><ListFiles to={soughtOf(spots[0])} shape={spots[0].form?.shape} /></>}{all}
         </div>
       </footer>
     </div>
     {confirmation()}
+    {noting()}
   </>;
 }
 
@@ -318,8 +347,8 @@ export function fitting(eggs: number, room: number, wide = SMALL, most = eggs) {
 }
 
 // One egg of a card. onPress: with where the menu of the right button opens, or without it for the bubble. lies: it can be dragged, told by this. stamp: another one is another backup, which is laid again. arrived: it is there without being laid. no: why it can be neither moved nor copied. stored: it lies in a permanent store, or there as well.
-export function CardEgg({ id, file, backup, lies, arrived, wide = LARGE, nth, stamp, shapes, marks, note, size, fresh, no, stored, picked, onPress }: { no?: string; stored?: boolean; id: string; file?: string; backup?: string; lies?: string; arrived?: boolean; wide?: number; nth: number; stamp?: string; shapes?: Form["shape"][]; marks: React.ComponentProps<typeof Marks>["places"]; note?: string; size?: number; fresh?: boolean; picked: boolean; onPress: (menu?: MenuAt) => void }) {
-  const order = { "--i": Math.min(nth - 1, 12) } as CSSProperties, says = [stored && STORED, no].filter((text) => !!text).map((text) => tr(text as string));
+export function CardEgg({ id, file, backup, lies, arrived, wide = LARGE, nth, stamp, shapes, marks, note, size, fresh, no, look, stored, picked, onPress }: { no?: string; look?: Look; stored?: boolean; id: string; file?: string; backup?: string; lies?: string; arrived?: boolean; wide?: number; nth: number; stamp?: string; shapes?: Form["shape"][]; marks: React.ComponentProps<typeof Marks>["places"]; note?: string; size?: number; fresh?: boolean; picked: boolean; onPress: (menu?: MenuAt) => void }) {
+  const order = { "--i": Math.min(nth - 1, 12) } as CSSProperties, says = [look?.note, ...[look?.lock && LOCK, stored && STORED, no].map((text) => text && tr(text))].filter((text) => !!text);
   return (
     <svg data-backup={backup} data-file={file} data-lies={lies} data-arrived={arrived || undefined} viewBox="0 0 36 40" width={wide} height={wide / 0.9} style={{ "--nth": nth } as React.CSSProperties} onContextMenu={opensMenu(onPress)}>
       <g className={styles.place} transform="translate(18 21)" role="button" tabIndex={0} aria-expanded={picked} aria-label={`백업 알 ${nth}`} aria-description={[note, ...says].filter(Boolean).join(", ") || undefined}
@@ -331,9 +360,10 @@ export function CardEgg({ id, file, backup, lies, arrived, wide = LARGE, nth, st
           <Shell of={shapes} />
           <Marks places={marks} />
           {size !== undefined && <text className={styles.size} x="-1" y="10">{brief(size)}</text>}
-          <Age at={stamp} />
-          <EggNumber id={id} nth={nth} x={13} y={14} />
-          {no && <Lock />}
+          <Age at={stamp} small={wide < LARGE} />
+          <EggNumber id={id} nth={nth} />
+          {no && <Lock over={look} />}
+          {look && <Marked {...look} />}
           {stored && <Stored />}
         </g>
         {fresh && <g key={`new ${stamp}`} className={styles.fresh}><rect x="-15" y="-21" width="22" height="10" rx="5" /><text x="-4" y="-13.4">NEW</text></g>}
@@ -403,7 +433,7 @@ export default function Eggs({ job, room, lying, held }: { held?: string; job: J
   const parts = all ? within.flatMap(({ id }) => book.by[id] ?? []) : [], sums = parts[0]?.sums;
   if (all) { ones.length = Math.min(ones.length, shown); for (const { items } of parts) for (const one of items) ones[one.nth] = one; }
   const fresh = ones[0] && now - Date.parse(ones[0].at) - ones[0].durationMs < DAY; // the newest one is marked for a day
-  const kept = places.map(({ id }) => { const own = keptAt(job, log, id), whole = sums?.[id]; return whole ? { ...own, sum: whole.bytes, exact: whole.exact } : own; });
+  const kept = places.map(({ id }) => { const own = keptAt(job, log, id), whole = sums?.[id]; return whole ? { ...own, sum: whole.bytes, exact: whole.exact, pre: whole.pre } : own; });
   const total = sumText({ sum: kept.reduce((n, one) => n + one.sum, 0), exact: kept.every((one) => one.exact) });
   const having = (e?: LogEntry, at = "") => (many && !sync && (e || at) ? places.filter(({ id }) => (e ? calledAt(e, id) : id === at)) : places);
   const shapesOf = (e: LogEntry, at = "") => (at ? places.filter(({ id }) => id === at) : having(e)).map((place) => formAt(job, e, place).shape);
@@ -422,7 +452,7 @@ export default function Eggs({ job, room, lying, held }: { held?: string; job: J
       return { id: place.id, named: namedAt(job, place.id), bucket: bucketOf(drive), ...(one && { form: formAt(job, one, place) }), drive, title: titleOf(job, place.id), word: wordOf(place), called, web, dest, at: web || (drive ? [drive.folder, called].filter(Boolean).join("/") : called ? `${dest.replace(/[\\/]$/, "")}${systemOf(job) === "windows" ? "\\" : "/"}${called}` : dest) };
     });
     return (
-      <LoggedDetails key={`${job.pc} ${job.id} ${one?.at} ${name}`} job={job} i={i} many={many} spots={spots} also={one && !sync ? [...having(one).filter(({ id }) => at && id !== at).map(() => ({})), ...(copiesByName.get(name ?? "") ?? []).map(() => ({ copy: true }))] : undefined}
+      <LoggedDetails key={`${job.pc} ${job.id} ${one?.at} ${name}`} job={job} i={i} many={many} spots={spots} also={one && !sync ? [...having(one).filter(({ id }) => at && id !== at).map(() => ({})), ...(copiesByName.get(plainName(name ?? "")) ?? []).map(() => ({ copy: true }))] : undefined}
         drive={spots[0]?.id ? places.find(({ id }) => id === spots[0].id)?.drive : job.drive}
         name={name} main={sync ? undefined : name} sync={sync} size={one?.size} at={one?.at} durationMs={one?.durationMs}
         entry={!sync && name ? one : undefined} revision={revision} onCarry={(egg, way) => setCarried({ egg, way })}
@@ -438,10 +468,10 @@ export default function Eggs({ job, room, lying, held }: { held?: string; job: J
   const identity = (i: number) => ones[i]?.at ?? `slot-${i}`;
   const visible = Array.from({ length: shown }, (_, i) => i);
   // `at`: under that place. On the card it is the file at the first one that has it. Only the mark of its own store is in it.
-  const egg = (i: number, inside = "", lies?: (place: string, name?: string) => string | undefined, at = inside || (many ? having(ones[i])[0]?.id ?? "" : ""), extra = inside ? copiesByName.get(fileOf(ones[i]?.message ?? "") ?? "") ?? [] : [], called = inside && !sync && ones[i] ? calledAt(ones[i], inside) : undefined) => (
+  const egg = (i: number, inside = "", lies?: (place: string, name?: string) => string | undefined, at = inside || (many ? having(ones[i])[0]?.id ?? "" : ""), extra = inside ? copiesByName.get(plainName(fileOf(ones[i]?.message ?? "") ?? "")) ?? [] : [], called = inside && !sync && ones[i] ? calledAt(ones[i], inside) : undefined, look?: (place: string, name?: string) => Look | undefined) => (
     <CardEgg key={identity(i)} id={identity(i)} file={called} lies={lies?.(inside, called)} backup={inside ? undefined : identity(i)} arrived={!inside && !((ones[i]?.at ?? "") > before)} wide={small && !inside ? SMALL : LARGE} nth={i + 1} stamp={ones[i]?.at}
       shapes={ones[i] ? shapesOf(ones[i], at) : undefined} marks={at ? places.filter(({ id }) => id === at) : having(ones[i])} note={extra.map((s) => s.title).join(", ") || undefined}
-      size={ones[i]?.size} fresh={i === 0 && fresh} no={ones[i] && lockOf({ sync, spots: [] }, job)} picked={isPicked(i, at)} onPress={(menu) => press(i, at, menu)} />
+      size={ones[i]?.size} fresh={i === 0 && fresh} no={ones[i] && lockOf({ sync, spots: [] }, job)} look={look?.(inside, called)} picked={isPicked(i, at)} onPress={(menu) => press(i, at, menu)} />
   );
   // Under each place what is there, the newest first. A backup has the same number wherever it is. One that is there but not in the log comes last.
   const groups = !all ? [] : within.map((place) => {
@@ -470,7 +500,7 @@ export default function Eggs({ job, room, lying, held }: { held?: string; job: J
   return (
     <div className={`${styles.eggs} ${small ? styles.small : ""}`} ref={all ? undefined : frame}>
       {small ? row : <>
-      <button type="button" className={styles.label} aria-haspopup="dialog" {...block(!eggs && (count === null && job.lastSuccess ? "백업 파일 확인 불가" : "백업 파일 없음"))} onClick={openAll}><b><Sign of="egg" />전체 파일</b><small>{files ? `${lying!.files.count}개` : "\u00a0"}</small><small className={styles.total} title={many ? "모든 저장 위치의 합계" : undefined}>{(files && sumText(lying!.files)) || "\u00a0"}</small></button>
+      <button type="button" className={styles.label} aria-haspopup="dialog" {...block(!eggs && (count === null && job.lastSuccess ? "백업 파일 확인 불가" : "백업 파일 없음"))} onClick={openAll}><b><Sign of="egg" />전체 파일</b><small>{files ? `${lying!.files.count}개` : "\u00a0"}<Locks n={lying?.locked} /></small><small className={styles.total} title={isMany(job) ? "모든 저장 위치의 합계" : undefined}>{(files && sumText(lying!.files)) || "\u00a0"}</small></button>
       <div ref={shelf} className={styles.shelf} style={{ containIntrinsicInlineSize: `${eggs > 1 ? LARGE + words(eggs) : eggs * LARGE}px` }}>
         {row}
       </div>
@@ -479,19 +509,19 @@ export default function Eggs({ job, room, lying, held }: { held?: string; job: J
       {!all && bubble}
       {all && (
         <Popup broad title={`${nameOf(job)} 백업 파일`} sign="log" onClose={() => { pick(null); setAll(false); }}>
-          {many && !asked && <p className={styles.sum}><b>{`저장 위치 ${places.length}곳`}</b>{total}</p>}
+          {isMany(job) && !asked && <p className={styles.sum}><b>{`저장 위치 ${ordinaryOf(job).length}곳`}</b>{total}</p>}
           <CopyLocations job={job} revision={revision}>
-          <AllDragged job={job} ticked={ticked} revision={revision} onLift={() => pick(null)} onDone={() => { refresh((n) => n + 1); void keptLog(job).then((log) => setLog(() => log)).catch(() => { /* the next press asks again */ }); }}>{({ lies, stray, again, held, row }) => <div className={styles.places} ref={frame}>
+          <AllDragged job={job} ticked={ticked} revision={revision} onLift={() => pick(null)} onDone={() => { refresh((n) => n + 1); void keptLog(job).then((log) => setLog(() => log)).catch(() => { /* the next press asks again */ }); }}>{({ lies, look, locked, stray, again, held, row }) => <div className={styles.places} ref={frame}>
             {groups.map(({ place: { id, dest, drive }, kept: its, list, all, still, pages, page, spare }) => (
               <section key={id} aria-label={titleOf(job, id)} data-arrived={id in book.turned ? "" : undefined} {...row(id)}>
                 <header>
                   <Mark drive={drive} size={22} />
                   <h3>{titleOf(job, id)}<small>{drive ? cloudName(drive) : "폴더"}</small><CloudAccount pc={job.pc} drive={drive} of={placeAccount(job.id, id)} /></h3>
-                  <p className={styles.sum}><b>{its.count === null ? "\u00a0" : `${its.count} / ${job.keep}개`}</b>{sumText(its)}</p>
+                  <p className={styles.sum}><b>{its.count === null ? "\u00a0" : `${ordinary(its)} / ${job.keep}개`}</b>{!!its.pre && <span>{`${PRE_NAME} ${its.pre}개`}</span>}{sumText(its)}<Locks n={locked(id)} /></p>
                   {(dest || drive) && <ExploreStore className={styles.explore} to={{ pc: job.pc ?? "", job: job.id, place: id }} />}
                   {(!drive || drive.s3) && <p className={styles.at}>{drive ? drive.folder : dest}</p>}
                 </header>
-                <EggFlow className={styles.all} still={still} ids={list.map(identity)}>{list.map((i) => { const alone = ones[i] || sync ? undefined : stray(id, i - all); return alone ? <Stray key={identity(i)} job={job} place={id} file={alone} held={held} reload={() => { again(); refresh((n) => n + 1); }} /> : <figure key={identity(i)} data-backup={identity(i)}>{egg(i, id, lies)}<figcaption>{tick(i)}{ones[i] ? time(ones[i].at) : "\u00a0"}<CopySign entry={ones[i]} /></figcaption></figure>; })}{Array.from({ length: spare }, (_, k) => <figure key={`spare ${k}`} className={styles.spare} aria-hidden="true"><i /><figcaption>{"\u00a0"}<i className={styles.copySlot} /></figcaption></figure>)}</EggFlow>
+                <EggFlow className={styles.all} still={still} ids={list.map(identity)}>{list.map((i) => { const alone = ones[i] || sync ? undefined : stray(id, i - all); return alone ? <Stray key={identity(i)} job={job} place={id} file={alone} held={held} reload={() => { again(); refresh((n) => n + 1); }} /> : <figure key={identity(i)} data-backup={identity(i)}>{egg(i, id, lies, undefined, undefined, undefined, look)}<figcaption>{tick(i)}<CopySign entry={ones[i]} /></figcaption></figure>; })}{Array.from({ length: spare }, (_, k) => <figure key={`spare ${k}`} className={styles.spare} aria-hidden="true"><i /><figcaption><i className={styles.copySlot} /></figcaption></figure>)}</EggFlow>
                 {pages > 1 && <div className={styles.pages}><PageNumbers page={page} pages={pages} onPage={(next) => { pick(null); book.turn(id, next); }} /></div>}
               </section>
             ))}

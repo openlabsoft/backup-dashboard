@@ -233,10 +233,10 @@ export function together(known: Known | undefined, own: { jobs: JobView[]; trash
 }
 
 // Does something on another PC in the name of a member here, who may do as much there as here.
-export function through(id: string, level: Level, method: string, url: string, body: unknown, parcel: boolean | "phone" = false): Promise<{ status: number; body: unknown }> {
+export function through(id: string, level: Level, method: string, url: string, body: unknown, parcel: boolean | "phone" | "admin" = false): Promise<{ status: number; body: unknown }> {
   const line = lines.get(id);
   if (!line) return Promise.reject(new Error("PC와 연결이 끊김"));
-  const order: Order = { parcel: parcel === true, ...(parcel === "phone" && { phoneRead: true }), do: ++orders, method, url, level, by: actor(), ...(body !== undefined && { body }) };
+  const order: Order = { parcel: parcel === true, ...(parcel === "phone" && { phoneRead: true }), ...(parcel === "admin" && { admin: true }), do: ++orders, method, url, level, by: actor(), ...(body !== undefined && { body }) };
   return new Promise<{ status: number; body: unknown }>((done, no) => {
     const timer = setTimeout(() => { line.waits.delete(order.do); no(new Error("PC가 응답하지 않음")); }, PATIENCE);
     line.waits.set(order.do, { done: (answer) => { clearTimeout(timer); done(answer); }, no: (e) => { clearTimeout(timer); no(e); } });

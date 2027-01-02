@@ -9,16 +9,17 @@ import { calledOn } from "./depots";
 import { Other, seen, untouched } from "./disk-files";
 import { locate } from "./download";
 import { nameAt } from "./file-kind";
+import { forgetMark, lookAt, markCopy } from "./file-marks";
 import { checkCopyPath, dropGuest, GUEST, rootOf } from "./guests";
 import { log, mask } from "./log";
-import { only, placesOf, storeSubs } from "./places";
+import { only, placesOf, STORE_PLACE, storeSubs } from "./places";
 import { diskThere } from "./platform";
 import { lookAgain } from "./room";
 import { quietUntil } from "./schedule";
 import { ship, shippingCard, shipView } from "./ship";
-import { refuse } from "./store-fault";
+import { refuse, sharing } from "./store-fault";
 import { storePath } from "./store-path";
-import { fileOf } from "./steps";
+import { fileOf, plainName } from "./steps";
 import { addAct, type Data, read, readHistory, shared, update } from "./store";
 import { markAt } from "./swap";
 import type { Archive, Archived, ArchivedFile, Job, LogEntry } from "./types";
@@ -52,6 +53,14 @@ export function archiveAt(d: Data): number | null {
   return all.length ? Math.max(quietUntil(), Math.min(...all)) : null;
 }
 
+// What the other stores of the card brought into the very same folder: two entries in the list of stores can be one folder. A file there is deleted only when none of them keeps it any more.
+function besides(d: Data, { job: { id }, key, cloud }: Pick<Line, "job" | "key" | "cloud">): ArchivedFile[] {
+  const job = d.jobs.find((j) => j.id === id), all = allStores(d), root = (to?: string) => { const its = all.find((s) => s.id === to); return its && rootOf(its); };
+  const keys = cloud ? (d.cardClouds ?? []).filter((s) => s.owner === id && s.key !== key && root(s.link ?? s.id) === root(cloud)).map((s) => s.key) : job ? sharing(job, key).map((s) => s.id) : [];
+  return keys.flatMap((one) => d.archived?.[id]?.[one]?.files ?? []);
+}
+const isOne = (a: ArchivedFile, b: ArchivedFile) => a.name === b.name && a.made === b.made && a.mark === b.mark && a.guest === b.guest;
+
 const going = new Set<string>();
 // One for each card at a time; what is left goes on when that one is over.
 export async function archiveDue(): Promise<void> {
@@ -84,14 +93,20 @@ async function keep(d: Data, line: Line): Promise<boolean> {
   if (!chosen) { nothing.set(keyOf(line), stampOf(d, line)); return true; }
   const { entry, period } = chosen, main = fileOf(entry.message)!;
   const names = new Set([main, ...Object.values(entry.names ?? {})]);
-  const done = (file?: Brought) => put(line, (one) => {
+  const isThis = (f: ArchivedFile) => (names.has(f.name) || names.has(plainName(f.name))) && f.made === entry.at;
+  const done = (brought?: Brought) => update((d) => {
+    const one = ((d.archived ??= {})[job.id] ??= {})[line.key] ??= { files: [] };
+    // Brought by another store of the card that is the same folder: then it counts here too.
+    const file = brought ?? (one.files.some(isThis) ? undefined : besides(d, line).find(isThis));
     one.last = { every: rule.every, period, to, name: main, made: entry.at, at: new Date().toISOString() };
     if (file) one.files.push({ ...file, at: one.last.at });
     delete one.fail;
   });
   try {
     // The same backup can be the first one of a week and of a month.
-    if (state?.last?.to === to && state.files.some((f) => names.has(f.name) && f.made === entry.at)) await done();
+    if (state?.last?.to === to && state.files.some(isThis)) await done();
+    // Sent there once more it would count as sent by hand, for both.
+    else if (line.cloud && besides(d, line).some((f) => isThis(f) && d.guests?.some((g) => g.id === f.guest))) await done();
     else await (line.cloud ? toCloud(line, entry, done) : toFolder(line, entry, done));
   } catch (e) {
     const why = mask((e as Error).message);
@@ -114,6 +129,7 @@ async function tidy(line: Line) {
   });
 }
 
+const lyingIn = (store: string, sub: string) => `${STORE_PLACE}${store} ${sub}`; // as the view calls it
 async function toFolder(line: Line, entry: LogEntry, done: (file?: Brought) => Promise<unknown>) {
   const { jobs } = await read(), job = jobs.find((j) => j.id === line.job.id), to = storesOf(job?.stores).find((s) => s.id === line.key);
   if (!job || !to || to.dest !== line.to) throw new Error("그 사이에 영구 저장소가 바뀜");
@@ -134,6 +150,7 @@ async function toFolder(line: Line, entry: LogEntry, done: (file?: Brought) => P
         if (to.depot?.sub.includes("/")) await storePath(to.dest, to.depot.sub, true);
         const target = path.join(storeDir(job, to), name), there = await alreadyThere(found, target, one);
         if (!there) await bring(from, found, target, one, { made: entry.at, replace: false });
+        if (!there) await markCopy({ job: job.id, place: place.id, name }, { job: job.id, place: lyingIn(to.id, path.relative(to.dest, storeDir(job, to)).split(path.sep).join("/")), name });
         // One that was there before was put there by somebody: it counts, and is not for this to delete.
         await done(there ? undefined : { name, made: entry.at, mark: await markAt(target) });
         good = true;
@@ -165,8 +182,8 @@ async function toCloud(line: Line, entry: LogEntry, done: (file?: Brought) => Pr
         break;
       }
       const d = await read(), depot = allStores(d).find((s) => s.id === cloud);
-      const guest = depot && d.guests?.findLast((g) => g.job.id === job.id && g.name === name && g.root === rootOf(depot));
-      return void await done(guest && { name, made: entry.at, guest: guest.id });
+      const guest = depot && d.guests?.findLast((g) => g.job.id === job.id && (g.name === name || plainName(g.name) === name) && g.root === rootOf(depot));
+      return void await done(guest && { name: guest.name, made: entry.at, guest: guest.id });
     } catch (e) {
       reason = (e as Error).message;
       if (reason === "이미 그 저장소에 있음") return void await done();
@@ -177,7 +194,7 @@ async function toCloud(line: Line, entry: LogEntry, done: (file?: Brought) => Pr
 }
 
 // It goes by what was written down when it came. The activity, by which copies made by hand are known, does not reach back for years.
-async function dropFile(id: string, key: string, target: string, file: ArchivedFile) {
+async function dropFile(id: string, key: string, target: string, file: ArchivedFile, place: string) {
   const { jobs } = await read(), job = jobs.find((j) => j.id === id), store = storesOf(job?.stores).find((s) => s.id === key);
   if (!job || !store) throw new Error("없는 영구 저장소");
   notCopying(id);
@@ -189,7 +206,7 @@ async function dropFile(id: string, key: string, target: string, file: ArchivedF
     if ((await fs.lstat(target)).isDirectory()) await untouched(target, Date.parse(file.at));
     if (await markAt(target) !== file.mark) throw new Error("백업할 때와 내용이 달라 삭제 불가");
     await fs.rm(target, { recursive: true, force: true, maxRetries: 3 });
-    await update((d) => addAct(d, job, `백업 파일 삭제 ${file.name} (${store.title})`));
+    await update((d) => { forgetMark(d, { job: id, place, name: file.name }); addAct(d, job, `백업 파일 삭제 ${file.name} (${store.title})`); });
   } finally {
     shared.active.delete(id);
     seen.clear();
@@ -198,16 +215,17 @@ async function dropFile(id: string, key: string, target: string, file: ArchivedF
   }
 }
 
-// The oldest ones that were brought by this go when there are more than wanted. One that is not as it was brought, or lies elsewhere now, is not counted and never touched.
+// The oldest ones that were brought by this go when there are more than wanted. One that is not as it was brought, or lies elsewhere now, is not counted and never touched. Nor is one that somebody locked; it stays written down, and counts again once it is unlocked.
 async function prune(line: Line, most: number) {
   const { job: { id }, key, cloud } = line, d = await read(), job = d.jobs.find((j) => j.id === id), all = d.archived?.[id]?.[key]?.files ?? [];
   if (!job || all.length <= most) return;
   const store = job.stores?.find((s) => s.id === key);
   if (!cloud && (!store || !diskThere(store.dest))) return;
-  const mine: { file: ArchivedFile; drop: () => Promise<unknown> }[] = [], gone: ArchivedFile[] = [];
+  const mine: { file: ArchivedFile; place: string; drop: () => Promise<unknown> }[] = [], gone: ArchivedFile[] = [], isLocked = (d: Data, place: string, { name }: ArchivedFile) => !!lookAt(d, { job: id, place, name }).lock;
   for (const file of all) {
     if (cloud) {
-      if (file.guest && d.guests?.some((g) => g.id === file.guest)) mine.push({ file, drop: () => dropGuest(GUEST + file.guest, { id, name: file.name }) });
+      const place = GUEST + file.guest;
+      if (file.guest && d.guests?.some((g) => g.id === file.guest)) mine.push({ file, place, drop: () => dropGuest(place, { id, name: file.name }) });
       else gone.push(file);
       continue;
     }
@@ -215,19 +233,21 @@ async function prune(line: Line, most: number) {
       const target = path.join(store!.dest, sub, file.name);
       const mark = await markAt(target);
       if (!mark || mark !== file.mark) continue;
-      mine.push({ file, drop: () => dropFile(id, key, target, file) });
+      const place = lyingIn(key, sub);
+      mine.push({ file, place, drop: () => dropFile(id, key, target, file, place) });
       break;
     }
     if (mine.at(-1)?.file !== file) gone.push(file);
   }
-  const old = mine.toSorted((a, b) => Date.parse(b.file.made) - Date.parse(a.file.made)).slice(most);
+  const old = mine.filter(({ file, place }) => !isLocked(d, place, file)).toSorted((a, b) => Date.parse(b.file.made) - Date.parse(a.file.made)).slice(most);
   const same = (a: ArchivedFile, b: ArchivedFile) => a.name === b.name && a.made === b.made;
   if (gone.length) await put(line, (one) => { one.files = one.files.filter((f) => !gone.some((g) => same(f, g))); });
-  for (const { file, drop } of old) {
+  for (const { file, place, drop } of old) {
     const now = await read();
     if (shared.updating || shippingCard(id) || now.usual?.[id]?.hold || !now.archived?.[id]?.[key]?.files.some((f) => same(f, file))) return;
+    if (isLocked(now, place, file)) continue;
     // One that somebody changed is theirs.
-    await drop().catch((e) => { if (!(e instanceof Other)) throw e; });
+    if (!besides(now, line).some((f) => isOne(f, file))) await drop().catch((e) => { if (!(e instanceof Other)) throw e; });
     await put(line, (one) => { one.files = one.files.filter((f) => !same(f, file)); });
   }
   if (line.state?.stuck) await put(line, (one) => { delete one.stuck; });

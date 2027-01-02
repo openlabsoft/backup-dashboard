@@ -16,9 +16,10 @@ import { formAt } from "./file-kind";
 import { openLocked, passesFor } from "./lock";
 import { isLocked } from "./steps";
 import { makeFolder } from "./find";
+import { LOCKED, looksIn } from "./file-marks";
 import { GUEST } from "./guests";
 import { all, byEgg, byName, compare, insideNo, type Inside, type No, NOT_OURS, ONLY_COPY, ONLY_DROP, ONLY_ZIP, OURS, OUTSIDE, pageOf, plain, RENAME, running, RUNS, soon, sortOf, type Sorted as Line, TO_PERMANENT, WITHIN } from "./explore-lines";
-import { accountsTold, cloudAbout, cloudDrives, cloudPlace, cloudFind, cloudFolder, type CloudHeld, cloudHome, cloudLink, cloudList, cloudLook, cloudMake, cloudPack, cloudShelf, cloudSide, cloudUnder, forgetClouds, isAccount, isCloud, locOf, ONLY_SETTINGS, pathIn, roomOf, usedIn, whyNot } from "./explore-cloud";
+import { accountsTold, cloudAbout, cloudDrives, cloudPlace, cloudFind, cloudFolder, type CloudHeld, cloudHome, cloudInto, cloudLink, cloudList, cloudLook, cloudMake, cloudPack, cloudShelf, cloudSide, cloudUnder, forgetClouds, isAccount, isCloud, locOf, ONLY_SETTINGS, pathIn, roomOf, usedIn, whyNot } from "./explore-cloud";
 import { linkedFolder } from "./depots";
 import { disks } from "./machine";
 import { isOut, OUT, type Out } from "./outs";
@@ -132,9 +133,9 @@ async function look(): Promise<Ground> {
     const copy = !!file.guest || file.place.startsWith(STORE_PLACE), place = job && placesOf(job).find((p) => p.id === file.place), guest = file.guest && data.guests?.find((g) => GUEST + g.id === file.place);
     const form = guest ? { shape: guest.folder ? "folder" as const : guest.parts ? "split" as const : "whole" as const, parts: guest.parts } : sync ? { shape: "folder" as const, parts: undefined } : job && file.entry ? formAt(job, file.entry, place ?? { id: file.place }, { parts: file.parts, copy }) : { shape: "whole" as const, parts: file.parts };
     const nth = file.at && !file.guest ? days.get(file.job)!.indexOf(file.at) + 1 : 0;
-    keep(dir, { bytes: file.bytes, no: against(file.no, sync), file: {
+    keep(dir, { bytes: file.bytes, no: { ...against(file.no, sync), ...(file.lock && !file.no && !sync && { delete: LOCKED }) }, file: {
       card: file.guest ? { id: file.job, name: file.guest.name, type: file.guest.type } : cardOf(job!), place: file.place, name: file.name, copy, shape: form.shape,
-      ...(file.depot && { depot: file.depot }), ...(file.guest && { guest: file.guest.pc }), ...(file.at && { at: file.at }), ...(nth && { nth }), ...(form.parts && { parts: form.parts }), ...(file.drill && { drill: file.drill }), ...(sync && { sync }), ...(!copy && !sync && file.entry && { main: fileOf(file.entry.message) }),
+      ...(file.depot && { depot: file.depot }), ...(file.guest && { guest: file.guest.pc }), ...(file.at && { at: file.at }), ...(nth && { nth }), ...(form.parts && { parts: form.parts }), ...(file.drill && { drill: file.drill }), ...(sync && { sync }), ...(file.note && { note: file.note }), ...(file.lock && { lock: file.lock }), ...(!copy && !sync && file.entry && { main: fileOf(file.entry.message) }),
     } }, file.spot);
   }
   for (const file of seen.kept ?? []) {
@@ -226,6 +227,23 @@ function dropNo(g: Ground, at: string, store: Root | undefined) {
   return store.any || key(at) === key(store.path) || g.homes.has(key(at)) ? "" : "이 카드의 폴더에만 놓을 수 있음";
 }
 
+// Why no file of a phone can be put into a folder, see phone-send.ts. The folders of the cards are left to their backup files.
+const CARDS = "백업 카드가 저장하는 폴더라 불가";
+function sendNo(g: Ground, at: string, store: Root | undefined) {
+  if (!store) return OUTSIDE;
+  if (store.role === "backup") return TO_PERMANENT;
+  if (fileOver(g, at)) return WITHIN;
+  const top = key(store.path), homes = [...g.homes.keys(), ...[...g.files.values()].filter(({ file }) => file.guest).map((held) => key(path.dirname(held.path)))];
+  // A card can keep its files at the very top of a store: then only that is left out, and not all below it.
+  return homes.some((home) => key(at) === home || (home !== top && within(at, home))) ? CARDS : "";
+}
+export const driveInto = async (raw: string) => cloudInto(await known(), raw);
+export async function sendInto(raw: unknown) {
+  if (isCloud(raw)) throw new Error("클라우드에는 폰 파일 보내기 불가");
+  const { at, store } = await reach(raw, true, FRESH), every = await known(FRESH);
+  return { no: sendNo(every, at, store), dir: at, title: store ? [store.name, ...path.relative(store.path, at).split(path.sep).filter(Boolean)].join(" / ") : "", isBackup: (one: string) => every.files.has(key(one)) };
+}
+
 // ---- Outside of the stores ----
 
 const nearOf = (g: Ground, at: string) => { let its = g.near.get(at); if (!its) { g.near.set(at, its = realNear(at)); its.catch(() => g.near.delete(at)); } return its; };
@@ -236,7 +254,8 @@ async function outside(g: Ground, one: Found): Promise<Partial<ExploreEntry>> {
   const took = one.folder && { take: one.link ? LINK : await takeOf(g, one.path) }, out = one.link ? undefined : g.outs.get(key(one.path)), job = out && g.data.jobs.find((j) => j.id === out.job);
   if (!out || !job || !await isOut(out)) return { free, ...took };
   // A backup file that the dashboard put there: it can go back into a store.
-  return { folder: false, free, no: { rename: OUTSIDE, delete: OUTSIDE }, drop: undefined, file: { card: cardOf(job), place: OUT + one.path, name: one.name, copy: true, shape: one.folder ? "folder" : "whole", ...(out.made && { at: out.made }) } };
+  const its = looksIn(g.data)(job.id, OUT + one.path, one.name);
+  return { folder: false, free: { ...free, ...(its.lock && !why && { delete: LOCKED }) }, no: { rename: OUTSIDE, delete: OUTSIDE }, drop: undefined, file: { ...its, card: cardOf(job), place: OUT + one.path, name: one.name, copy: true, shape: one.folder ? "folder" : "whole", ...(out.made && { at: out.made }) } };
 }
 
 // ---- One line ----
@@ -332,11 +351,12 @@ async function eggsIn(g: Ground, at: string, fits: (name: string) => boolean): P
   return (await inOrder(its, ({ path: p, file }) => measured({ path: p, name: file.name, folder: file.shape === "folder" }))).filter((one) => one.at); // none: it is there no more
 }
 
+// pick: only the folders, to choose one of them.
 export async function listOf(body: Body, whole: boolean): Promise<ExplorePage> {
   if (isCloud(body.path)) return cloudList(await known(), body, whole);
   const { g, at, store } = await reach(body.path, whole), sort = sortOf(body.sort), down = body.down === true, word = plain(text(body.word)), deep = !!word && body.deep === true, inFile = !!store && !!fileOver(g, at);
   const eggs = body.eggs === true && !!store && !inFile, fits = (name: string) => !word || plain(name).includes(word);
-  const found = (deep && !eggs ? await hunt(g, at, word) : (await inFolder(at)).filter((one) => fits(one.name) && (!eggs || (one.folder && !g.files.has(key(one.path)))))).filter((one) => !isForeign(g, one.path));
+  const found = (deep && !eggs ? await hunt(g, at, word) : (await inFolder(at)).filter((one) => fits(one.name) && (!eggs || (one.folder && !g.files.has(key(one.path)))))).filter((one) => !isForeign(g, one.path) && (body.pick !== true || (one.folder && !g.files.has(key(one.path)))));
   const told = eggs ? [...found.sort((a, b) => byName.compare(a.name, b.name)), ...await eggsIn(g, at, fits)] : sort === "at" || sort === "bytes" ? await inOrder(found, measured) : found;
   const lines = eggs ? told : told.map((one): Sorted => {
     const held = one.link ? undefined : g.files.get(key(one.path));
@@ -352,7 +372,7 @@ export async function listOf(body: Body, whole: boolean): Promise<ExplorePage> {
   return {
     path: callOf(g, at), name: way.at(-1)!.name, way, up: way.at(-2)?.path ?? null, entries, total: lines.length, ...(next && { next }),
     ...(store && { store: { path: callOf(g, store.path), name: store.name, role: store.role, shared: store.shared } }),
-    make: !whole ? "권한 없음" : inFile ? WITHIN : "", drop: dropNo(g, at, store), ...(whole && !store && { take: await takeOf(g, at) }), into: intoNo(g, at, store),
+    make: !whole ? "권한 없음" : inFile ? WITHIN : "", drop: dropNo(g, at, store), send: sendNo(g, at, store), ...(whole && !store && { take: await takeOf(g, at) }), into: intoNo(g, at, store),
   };
 }
 

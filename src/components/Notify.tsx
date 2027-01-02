@@ -1,4 +1,4 @@
-import { invalid, block, explain, missing, buttonState } from "./explain";
+import { block, explain, buttonState, notSaved, unsaved } from "./explain";
 import { useRef, useState } from "react";
 import { DAILY_PARTS, type DailySettings } from "@/lib/daily";
 import type { HookName, NotifyView } from "@/lib/types";
@@ -8,7 +8,6 @@ import styles from "./Backups.module.css";
 import Caption from "./Caption";
 import look from "./Daily.module.css";
 import { Languages } from "./Language";
-import { KeyFile, Phones } from "./Phones";
 import { resize } from "./resize";
 
 const GMAIL = "smtp.gmail.com";
@@ -23,7 +22,7 @@ const STATE = {
 
 const call = (method: string, path: string, body?: unknown) => ask<{ url?: string; message?: string }>(`/api/notify/${path}`, method, body);
 
-const Source = ({ url, of, label }: { url: string; of: string; label?: string }) => <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label ? `${label} (새 창)` : `${of} 열기 (새 창)`}>{label ?? "열기"}</a>;
+const Source = ({ url, of }: { url: string; of: string }) => <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${of} 열기 (새 창)`}>열기</a>;
 
 type FieldProps = { text: string; example?: string; children?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>;
 function Field({ text, example, children, ...input }: FieldProps) {
@@ -37,13 +36,13 @@ function Field({ text, example, children, ...input }: FieldProps) {
 
 const NAMES = { mail: "메일", slack: "슬랙", discord: "디스코드", telegram: "텔레그램", teams: "팀즈", webhook: "웹훅", kakao: "카카오톡", phone: "백업 대시보드 앱" };
 type WayName = keyof typeof NAMES;
-const TABS = (Object.keys(NAMES) as WayName[]).filter(w => w !== "phone"); // the app has a popup of its own, see AppLink.tsx
+const TABS = (Object.keys(NAMES) as WayName[]).filter(w => w !== "phone"); // the app has a popup of its own, see PhoneApp.tsx
 const displayOrder: WayName[] = ["phone", ...TABS];
 
-type WayProps = { revoking?: boolean; way: WayName; hidden: boolean; title: string; on: boolean; saved: boolean; children: React.ReactNode; more?: React.ReactNode };
+type WayProps = { way: WayName; hidden: boolean; title: string; on: boolean; saved: boolean; children: React.ReactNode; more?: React.ReactNode };
 
 // One way of being told: its switch, its fields, saving and a message to try it.
-function Way({ revoking, way, hidden, title, on, saved, children, more }: WayProps) {
+function Way({ way, hidden, title, on, saved, children, more }: WayProps) {
   const [said, setSaid] = useState<{ text: string; good?: boolean }>();
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -67,13 +66,14 @@ function Way({ revoking, way, hidden, title, on, saved, children, more }: WayPro
     const form = e.currentTarget;
     const revision = edits.current;
     const empty = [...form.querySelectorAll<HTMLInputElement>("input[required]")].find((field) => !field.value.trim());
-    if (empty) { setConfirmed(false); return missing(empty); }
+    if (empty) { setConfirmed(false); empty.focus(); return notSaved(empty, "빈칸"); }
     void run(async () => {
-      try { await call("PUT", way, Object.fromEntries(new FormData(form))); }
-      catch (error) { setConfirmed(false); throw error; }
+      const sent = new FormData(form);
+      try { await call("PUT", way, Object.fromEntries(sent)); }
+      catch (error) { setConfirmed(false); notSaved(form.querySelector<HTMLElement>("button[type=submit]"), (error as Error).message); throw error; }
       setConfirmed(revision === edits.current);
       setChanged(false);
-      for (const secret of form.querySelectorAll<HTMLInputElement>("[data-secret]")) { secret.value = ""; if (secret.type === "file") secret.dispatchEvent(new Event("change", { bubbles: true })); }
+      for (const secret of form.querySelectorAll<HTMLInputElement>("[data-secret]")) secret.value = "";
       return "저장 완료";
     }, "저장하는 중");
   };
@@ -91,28 +91,31 @@ function Way({ revoking, way, hidden, title, on, saved, children, more }: WayPro
       return "삭제 완료";
     }, "지우는 중");
   };
+  const toggle = <input type="checkbox" role="switch" aria-label={title} checked={on} disabled={busy} onChange={(e) => saved ? flip(e.target.checked) : explain(e.currentTarget, "저장 후 사용 가능")} />;
+  const submit = <button type="submit" className={`${styles.primary} ${look.save}`} {...buttonState(busy && "진행 중", "busy")}>
+    <span aria-hidden={showSaved}>저장</span>
+    <span aria-hidden={!showSaved}>저장됨</span>
+  </button>;
+  const removal = saved && (sure
+    ? <><button type="button" className={styles.danger} {...buttonState(busy && "진행 중", "busy")} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
+    : <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => setSure(true)}>설정 지우기</button>);
   return (
-    <form onInvalidCapture={(e) => { setConfirmed(false); invalid(e); }} hidden={hidden} className={styles.group} aria-label={title} onSubmit={save} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "checkbox" || (way === "phone" && (e.target as HTMLInputElement).name)) { edits.current++; setChanged(true); setSaid(undefined); } }}>
+    <form onInvalidCapture={(e) => { setConfirmed(false); unsaved(e); }} hidden={hidden} className={styles.group} aria-label={title} onSubmit={save} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "checkbox") { edits.current++; setChanged(true); setSaid(undefined); } }}>
       <div className={styles.heading}>
         <h3>{title}</h3>
         <label className={styles.toggle}>
-          <input type="checkbox" role="switch" aria-label={title} checked={on} disabled={way !== "phone" && busy} onChange={(e) => busy ? explain(e.currentTarget, "진행 중") : saved ? flip(e.target.checked) : explain(e.currentTarget, "저장 후 사용 가능")} />
+          {toggle}
           {on ? "켜짐" : "꺼짐"}
         </label>
       </div>
       <div key={round} className={styles.fields}>{children}</div>
       <div className={styles.connect}>
-        <button type="submit" className={`${styles.primary} ${look.save}`} {...buttonState(busy && "진행 중", "busy")}>
-          <span aria-hidden={showSaved}>저장</span>
-          <span aria-hidden={!showSaved}>저장됨</span>
-        </button>
+        {submit}
         {more}
         <button type="button" {...block(busy ? "진행 중" : (!saved || changed) && "저장 후 사용 가능", busy)} onClick={() => run(async () => (await call("POST", `${way}/test`)).message!, "보내는 중")}>시험으로 보내기</button>
-        {saved && (sure
-          ? <><button type="button" className={styles.danger} {...buttonState(busy && "진행 중", "busy")} onClick={forget}>정말 지우기</button><button type="button" className={styles.quiet} onClick={() => setSure(false)}>취소</button></>
-          : <button type="button" className={styles.quiet} {...buttonState(busy && "진행 중", "busy")} onClick={() => setSure(true)}>설정 지우기</button>)}
+        {removal}
       </div>
-      <p className={said?.good === false ? styles.failed : said?.good ? styles.ok : styles.soft} role="status">{sure && revoking ? "폰 해제가 끝날 때까지 키 보관" : said?.text ?? (changed ? "저장하지 않은 변경 있음" : "")}</p>
+      <p className={said?.good === false ? styles.failed : said?.good ? styles.ok : styles.soft} role="status">{said?.text ?? (changed ? "저장하지 않은 변경 있음" : "")}</p>
     </form>
   );
 }
@@ -180,20 +183,8 @@ function Settings({ view }: { view: NotifyView }) {
   );
 }
 
-// The app on a phone does more than tell. It is saved like the other ways, and follows the same language, report and kinds of notices.
-export function PhoneApp({ view: { phone } }: { view: NotifyView }) {
-  return (
-    <div data-box className={look.ways}>
-      <Way way="phone" revoking={phone.list.some(p => p.leaving || p.paired)} hidden={false} title="백업 대시보드 앱 알림" on={phone.on} saved={phone.hasKey}>
-        <KeyFile has={phone.hasKey}><Source url="https://console.firebase.google.com/project/_/settings/serviceaccounts/adminsdk" of="파이어베이스 계정 키 파일" label="키 받는 곳 바로가기" /></KeyFile>
-        <Phones view={phone} />
-      </Way>
-    </div>
-  );
-}
-
 // Where the daily report can go: every way that is set up, also one that is off for the single backups. And where it goes.
-const isSet = (view: NotifyView, w: WayName) => (w === "mail" ? !!view.mail.user : w === "kakao" ? view.kakao.connection === "ok" : w === "telegram" ? view.telegram.hasToken : w === "phone" ? view.phone.hasKey && view.phone.list.length > 0 : view[w].hasUrl);
+const isSet = (view: NotifyView, w: WayName) => (w === "mail" ? !!view.mail.user : w === "kakao" ? view.kakao.connection === "ok" : w === "telegram" ? view.telegram.hasToken : w === "phone" ? (view.phone.hasKey || view.phone.ip.on || view.phone.ip.ownOn || view.phone.web.on) && view.phone.list.length > 0 : view[w].hasUrl);
 const chosenWays = (view: NotifyView, which: "daily" | "weekly") => (Object.keys(NAMES) as WayName[]).filter((w) => isSet(view, w) && (view[which].ways?.includes(w) ?? view[w].on));
 function Receivers({ view, ways, onPick }: { view: NotifyView; ways: WayName[]; onPick: (ways: WayName[]) => void }) {
   return (

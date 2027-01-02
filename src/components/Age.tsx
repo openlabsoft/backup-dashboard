@@ -14,19 +14,25 @@ const listen = (tell: () => void) => {
   return () => { heard.delete(tell); if (!heard.size) { clearInterval(timer); document.removeEventListener("visibilitychange", turn); } };
 };
 
-function short({ n, unit }: Old) {
-  if (language === "ko") return `${n}${OLD[unit]}전`;
-  if (language.startsWith("en") && unit === "month") return `${n}mo`; // "m" alone is minutes
-  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "narrow" }).format(n).replace(/\s/g, "");
+// In the order of the language: what is the number, and what is said beside it.
+type Part = { text: string; number: boolean };
+function short({ n, unit }: Old): Part[] {
+  const own = language === "ko" ? `${OLD[unit]}전` : language.startsWith("en") && unit === "month" ? "mo" : ""; // "m" alone is minutes
+  if (own) return [{ text: String(n), number: true }, { text: own, number: false }];
+  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "narrow" }).formatToParts(n).map(({ type, value }) => ({ text: value.replace(/\s/g, ""), number: type === "integer" })).filter(({ text }) => text);
 }
 
-// At the lower left, behind the numbers: its box goes a little under its own. As wide as its words; long ones are drawn narrower, and smaller only then.
-const LEFT = -19, WIDE = 24.8, PAD = 1.4, SIZE = 10, UNDER = 1.6, NARROW = 0.74;
-const ems = (text: string) => [...text].reduce((sum, c) => sum + (c > "\u2e7f" ? 0.92 : /[\d\p{Lu}mwщшжмю]/u.test(c) ? 0.66 : 0.56), 0);
-export default function Age({ at }: { at?: string }) {
+// Below, in the middle, behind the numbers, only the words: the number large, the rest small and pale. What is too wide gets smaller, the number more than the rest, and then narrower.
+type Sizes = { wide: number; number: number; rest: number; least: { number: number; rest: number } };
+const LARGE: Sizes = { wide: 34, number: 12.6, rest: 8.4, least: { number: 11.2, rest: 7.8 } };
+const SMALL: Sizes = { wide: 36, number: 12.4, rest: 9.4, least: { number: 11.6, rest: 9 } }; // a small egg, with more room beside it: what is small stays readable
+const LINE = 25.8;
+const ems = (text: string) => [...text].reduce((sum, c) => sum + (c > "\u2e7f" ? 0.85 : /[\d\p{Lu}mwщшжмю]/u.test(c) ? 0.62 : 0.56), 0);
+const wideOf = (parts: Part[], number: number, rest: number) => parts.reduce((sum, one) => sum + ems(one.text) * (one.number ? number : rest), 0);
+export default function Age({ at, small }: { at?: string; small?: boolean }) {
   const said = useSyncExternalStore(listen, () => { const age = ageOf(at, now); return age && `${age.n} ${age.unit}`; });
   if (!said) return null;
-  const [n, unit] = said.split(" "), age = { n: Number(n), unit } as Old, text = short(age), room = WIDE;
-  const size = Math.min(SIZE, room / ems(text) / NARROW), full = ems(text) * size, taken = Math.max(11, Math.min(room, full));
-  return <g className={styles.age} data-age={text}><title>{old(age)}</title><rect x={LEFT} y="10.7" width={PAD + taken + (taken === room ? UNDER : PAD)} height="11.5" rx="4.4" /><text x={LEFT + PAD + taken / 2} y={16.45 + size * 0.36} fontSize={size} {...(full > room && { textLength: room, lengthAdjust: "spacingAndGlyphs" })}>{text}</text></g>;
+  const [n, unit] = said.split(" "), age = { n: Number(n), unit } as Old, parts = short(age), its = small ? SMALL : LARGE;
+  const { number, rest } = wideOf(parts, its.number, its.rest) <= its.wide ? its : its.least, narrow = Math.min(1, its.wide / wideOf(parts, number, rest));
+  return <g className={styles.age} data-age={parts.map(({ text }) => text).join("")}><title>{old(age)}</title><text y={LINE} transform={narrow < 1 ? `scale(${narrow.toFixed(3)} 1)` : undefined}>{parts.map((one, i) => <tspan key={i} data-number={one.number || undefined} fontSize={one.number ? number : rest}>{one.text}</tspan>)}</text></g>;
 }

@@ -7,6 +7,7 @@ import EggFlow from "./EggFlow";
 import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { placesOf, titleOf } from "@/lib/places";
+import { isPre, PRE_NAME } from "@/lib/pre";
 import { cloudName } from "@/lib/steps";
 import type { Drive, JobView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
@@ -19,9 +20,9 @@ import { useDrag } from "./drag-egg";
 import { aimAtHead, cardIn, headOf, PUT, refusedAt, shelvesAt } from "./heads";
 import { HAS, landing, lying, lyingDrop, ONLY_KEPT } from "./lines-of";
 import EggBubble, { type MenuAt, opensMenu, type Several, Together } from "./EggMenu";
-import { buttonState, explain } from "./explain";
-import { Account, bucketOf, copyPath, EggDetails, hasAccount, namedAt, openPath, transfersOf } from "./Eggs";
-import { calledIn, firstIn, EggTarget, Kinds, type Lies, Shell, STORED } from "./Egg";
+import { explain } from "./explain";
+import { Account, bucketOf, EggDetails, hasAccount, namedAt, transfersOf } from "./Eggs";
+import { calledIn, firstIn, EggTarget, Kinds, type Lies, LOCK, Shell, STORED } from "./Egg";
 import shell from "./Eggs.module.css";
 import { type At, atOf, cardFor, type Egg, eggFor, hadEggs, hadList, hadRows, readEggs, readFound, readGroups, readList, readNames, readRows, readTallest, type Scope, type Side, type Spot, useFiles, useLoaded } from "./files-of";
 import styles from "./Files.module.css";
@@ -31,9 +32,12 @@ import Line from "./Line";
 import { useFolds } from "./folds";
 import FileEgg from "./FileEgg";
 import { useWay } from "./folder-names";
+import { VIRTUAL, whyKept } from "@/lib/mark-words";
+import { OURS } from "@/lib/virtual-id";
 import { permanentName } from "@/lib/words";
 import { bytes, time } from "./format";
 import Icon, { Sign } from "./Icon";
+import { useChanged } from "./Lying";
 import { nameOf } from "./kinds";
 import Mark from "./Mark";
 import PathCopy from "./PathCopy";
@@ -44,6 +48,7 @@ import { may, opens, pcNameOf, systemOf } from "./me";
 import NameTags from "./NameTags";
 import { Near } from "./near";
 import Retention from "./Retention";
+import SpotAbout from "./SpotAbout";
 import Store from "./Store";
 import StoreRole from "./StoreRole";
 import { type Crowd, heldCard, useHold, useVirtual } from "./virtual-line";
@@ -80,7 +85,7 @@ function useRoom() {
 const STORE_CARDS_PER_PAGE = 7;
 const SOONEST = 3; // of the PCs and stores: they are there at once when their view opens
 const NO_ROWS: RowView[] = [];
-const HEAD = 34, LANES = 10, APART = 14, LOW = 34, NAME = 56; // px, the same as in the styles: the title of a card, the room above each of its shelves, more of it below one that is unfolded, the line of a store without files, and the name of a card in a store
+const BOARD = 62, SIDE = 72, HEAD = 34, LANES = 10, PART = 11, LOW = 34, NAME = 56; // px, the same as in the styles: a board with its eggs, what stands beside it about a store, the title of a card, the room above each of its shelves, the line between two stores with the room above it, the line of a store without files, and the name of a card in a store
 const EACH = 50; // px, the same as in the styles
 const OLD = 30; // days
 const PERIODS = [["", "전체 기간"], ["7", "최근 7일"], ["30", "최근 30일"], ["old", `${OLD}일 지남`]] as const; // as file-pages.ts looks for them
@@ -98,23 +103,22 @@ const whole = (s: Spot, name = s.file.name) => (s.drive ? [s.dir, name].filter(B
 // One of each for all eggs: to make them takes far longer than to use them.
 const made = new Map<string, Intl.DateTimeFormat>();
 const formOf = (name: string, how: Intl.DateTimeFormatOptions) => { let form = made.get(name); if (!form) made.set(name, form = new Intl.DateTimeFormat(language, how)); return form; };
-const short = (at: string) => formOf("short", { month: "numeric", day: "numeric" }).format(new Date(at)).replace(/\. (\d+)\.$/, ".$1");
 const long = (at: string) => formOf("long", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // The ids of the cards with a backup on its way or in the queue, each between spaces: as long as these are the same no egg is drawn anew.
 const Busy = createContext<string | undefined>(undefined);
 const isBusy = ({ status }: JobView) => status === "running" || status === "queued";
-function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; big?: boolean; picked?: boolean; onPick?: (menu?: MenuAt) => void }) {
+export function OneEgg({ egg, wide, big, picked, onPick }: { egg: Egg; wide: number; big?: boolean; picked?: boolean; onPick?: (menu?: MenuAt) => void }) {
   const busy = useContext(Busy), no = holds(egg, busy === undefined ? egg.job : { status: busy.includes(` ${egg.job.id} `) ? "running" : "ok" });
-  const stored = egg.spots.some((s) => s.copy), says = [stored && STORED, no].filter((text) => !!text).map((text) => tr(text as string));
+  const stored = egg.spots.some((s) => s.copy), look = egg.spots[0]?.file, says = [look?.note, ...[look?.lock && LOCK, stored && STORED, no].map((text) => text && tr(text))].filter((text) => !!text);
   const text = [nameOf(egg.job), egg.name, egg.at && long(egg.at)].filter(Boolean).join(", ");
   return (
     <svg className={styles.egg} data-file={egg.name} viewBox="0 0 36 40" width={wide} height={wide / 0.9} data-picked={picked || undefined} aria-hidden={big || undefined} onContextMenu={onPick && opensMenu(onPick)}>
       <g className={`${shell.place} ${styles.place}`} transform="translate(18 21)" {...(onPick && !big && { role: "button", tabIndex: 0, "aria-expanded": !!picked, "aria-label": text, "aria-description": says.join(", ") || undefined, onClick: () => onPick(), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(); } } })}>
         {says.length > 0 && <title>{says.join("\n")}</title>}
         <EggTarget />
-        <FileEgg id={egg.id} at={egg.at} shapes={egg.shapes} places={egg.spots} drill={egg.drill} nth={egg.nth} fresh={egg.fresh} size={egg.size} big={big} locked={!!no} stored={stored} />
+        <FileEgg id={egg.id} at={egg.at} shapes={egg.shapes} places={egg.spots} drill={egg.drill} nth={egg.nth} fresh={egg.fresh} size={egg.size} big={big} locked={!!no} look={look} stored={stored} />
       </g>
     </svg>
   );
@@ -127,6 +131,7 @@ export function RecentEggs({ job, files, reload }: { job: JobView; files?: Omit<
   const [picked, pick] = useState(""), [menu, setMenu] = useState<MenuAt>();
   const [carried, carry] = useState<{ egg: Egg; way: Way } | null>(null);
   const width = 30;
+  useChanged(job.id, reload);
   useLayoutEffect(() => {
     const node = frame.current!;
     const fit = () => setSlots(Math.floor(node.clientWidth / width));
@@ -158,12 +163,14 @@ const liesOf = ({ spots, job }: Egg): Lies[] => spots.map((s) => ({ id: s.id, ti
 // What keeps a backup from being moved.
 const whyFixed = (egg: Egg, job: JobView) => holds(egg, job) || (!may("delete") ? "권한 없음" : egg.spots.every((s) => stays(s, true)) ? stays(egg.spots[0], true) : "");
 
-// Where one file lies: the kind of the store, whose account or PC it is, and what the store is called. children: the kind, which opens it.
-function LiesAt({ job, spot, open, children }: { job: JobView; spot: Spot; open: boolean; children: React.ReactNode }) {
+// Where one file lies: the kind of the store, whose account or PC it is, and what the store is called. A press on the kind tells more of it. opens: on the screen of this PC; no: why one may not go there.
+function LiesAt({ job, spot, open, ...way }: { job: JobView; spot: Spot; open: boolean; web: string; opens: boolean; no: string | false }) {
+  const frame = useRef<HTMLDivElement>(null), [told, tell] = useState<HTMLElement | null>(null);
   const title = useContext(Depots)[spot.pc]?.find(({ id }) => id === spot.file.depot)?.title ?? (spot.copy ? spot.name : titleOf(job, spot.id));
-  return <div className={styles.at}>
-    <p>{children}{spot.copy && <small>복사본</small>}{!spot.drive ? <small data-keep>{pcNameOf(spot.pc)}</small> : open && hasAccount(spot.drive) && <Account className={styles.account} unknown={UNKNOWN} job={job.id} pc={spot.pc} place={spot.id} />}</p>
+  return <div ref={frame} className={styles.at}>
+    <p><button type="button" aria-expanded={!!told} title={whole(spot)} onClick={(e) => tell(told ? null : e.currentTarget)}><Mark drive={spot.drive} size={14} /><span>{spot.drive ? cloudName(spot.drive) : "폴더"}</span></button>{spot.copy && <small>복사본</small>}{!spot.drive ? <small data-keep>{pcNameOf(spot.pc)}</small> : open && hasAccount(spot.drive) && <Account className={styles.account} unknown={UNKNOWN} job={job.id} pc={spot.pc} place={spot.id} />}</p>
     {title !== (spot.drive ? cloudName(spot.drive) : "폴더") && <span>{title}</span>}
+    {open && told && <SpotAbout {...way} job={job} spot={spot} title={title} path={whole(spot)} account={spotAccount(job.id, spot)} frame={frame} on={told} onClose={() => tell(null)} />}
   </div>;
 }
 
@@ -186,18 +193,14 @@ function Stage({ egg, live, pc, open, onTurn, onCarry, onGone }: { egg: Egg; ope
   const web = (s: Spot) => (s.drive?.folder.startsWith("https://") ? s.drive.folder : "");
   const canOpen = (s: Spot) => !s.drive && s.pc === (job.pc ?? "") && opens(job) && may("edit");
   const denied = (s: Spot) => !web(s) && !may("edit") && "권한 없음";
-  const show = async (s: Spot, button: HTMLButtonElement) => {
-    if (web(s)) return void window.open(web(s), "_blank", "noopener,noreferrer");
-    if (!canOpen(s)) return copyPath(button, whole(s), pcNameOf(s.pc), !!s.drive);
-    return openPath(button, whole(s), job);
-  };
   const facts: [string, React.ReactNode, string?][] = [
     ["파일 이름", calledIn(egg.name, liesOf(egg)).replace("~ ", "~\u00a0"), calledIn(egg.name, liesOf(egg))],
     ["백업 날짜", egg.at && time(egg.at)],
     ["용량", size === undefined ? "" : bytes(size)],
     ["파일 종류", <Kinds key="kind" lies={liesOf(egg)} />],
-    ["저장 위치", egg.spots.map((s) => <LiesAt key={`${s.pc} ${s.id} ${s.file.name}`} job={job} spot={s} open={open}><button type="button" title={`${whole(s)} (${web(s) || canOpen(s) ? "열기" : "주소 복사"})`} {...buttonState(denied(s), "unavailable")} onClick={(e) => void show(s, e.currentTarget)}><Mark drive={s.drive} size={14} /><span>{s.drive ? cloudName(s.drive) : "폴더"}</span></button></LiesAt>)],
+    ["저장 위치", egg.spots.map((s) => <LiesAt key={`${s.pc} ${s.id} ${s.file.name}`} job={job} spot={s} open={open} web={web(s)} opens={canOpen(s)} no={denied(s)} />)],
     ["파일 경로", egg.spots.map((s) => <FileRoad key={`${s.pc} ${s.id} ${s.file.name}`} job={job} spot={s} web={web(s)} />)],
+    ...(isPre(spot.file.name) ? [["구분", PRE_NAME] as [string, string]] : []), ...(spot.file.note && !(isPre(spot.file.name) && spot.file.note === PRE_NAME) ? [["메모", spot.file.note, spot.file.note] as [string, string, string]] : []), ...(spot.file.lock ? [["잠금", "잠김"] as [string, string]] : []),
     ["복원 테스트", egg.drill && <em key="drill" data-r={egg.drill}>{DRILL[egg.drill]}</em>],
   ];
   return (
@@ -231,16 +234,17 @@ export function TimelineDetails({ bare, singlePlace, egg, onDeleted, onCarry, st
   if (gone) return null;
   const spots = visible.map((s) => {
     const web = s.drive?.folder.startsWith("https://") ? s.drive.folder : "";
-    return { id: s.id, pc: s.pc, copy: s.copy, named: s.copy ? s.name : namedAt(job, s.id), bucket: bucketOf(s.drive), called: s.copy ? undefined : s.file.name, no: s.file.no || (bare && s.file.last ? "마지막 성공 백업은 삭제 불가" : undefined), form: s.form, drive: s.drive, actionName: s.copy ? s.name : undefined, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
+    return { id: s.id, pc: s.pc, copy: s.copy, named: s.copy ? s.name : namedAt(job, s.id), bucket: bucketOf(s.drive), called: s.copy ? undefined : s.file.name, no: whyKept({ no: s.file.no || (bare && s.file.last ? "마지막 성공 백업은 삭제 불가" : undefined), lock: s.file.lock }), form: s.form, drive: s.drive, actionName: s.copy ? s.name : undefined, title: s.copy ? "복사본" : titleOf(job, s.id), word: s.drive ? cloudName(s.drive) : s.dir || s.name,
       web, dest: s.drive || s.pc !== (job.pc ?? "") ? "" : s.dir, at: web || (s.drive ? [s.drive.folder, firstIn(s.file.name, s.form)].filter(Boolean).join("/") : whole(s)) };
   });
   const { sync } = egg, no = holds(egg, job), fixed = whyFixed(egg, job);
   const main = !sync && egg.spots.some((s) => !s.copy) ? egg.main : undefined;
   const first = visible[0];
   const copySource = !sync && visible.every((s) => s.copy) ? { place: first.id, name: first.file.name, copyPc: first.pc } : undefined;
+  const mark = !sync && visible.length === 1 ? { pc: first.pc, job: first.file.job, place: first.file.place, name: first.file.name, note: first.file.note, lock: first.file.lock, no: first.pc.startsWith(OURS) || first.file.job.startsWith(OURS) ? VIRTUAL : undefined } : undefined;
   const allowDelete = !stored || !egg.spots.some((s) => s.file.no && s.file.no !== "마지막 성공 백업은 삭제 불가");
   return (
-    <EggDetails bare={bare} also={egg.also} singlePlace={singlePlace} copySource={copySource} transfers={transfersOf(no, fixed, (way) => onCarry(egg, way), shell.unavailable)} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
+    <EggDetails bare={bare} mark={mark} also={egg.also} singlePlace={singlePlace} copySource={copySource} transfers={transfersOf(no, fixed, (way) => onCarry(egg, way), shell.unavailable)} allowDelete={allowDelete} job={job} i={egg.nth - 1} many={spots.length > 1} drive={egg.spots[0]?.drive} spots={spots}
       name={sync ? "동기화" : egg.name} main={main} sync={sync}
       size={sizeOf(egg)} at={egg.at} durationMs={egg.durationMs} onDeleted={onDeleted} />
   );
@@ -270,13 +274,13 @@ function useLane({ at, view, turn, lost }: Looks, rowId: string, many: number, l
 type Lane = ReturnType<typeof useLane>;
 // How many shelves there are under each other, and whether the numbers of the pages stand below.
 const bandsOf = (many: number, line: number) => { const all = Math.max(1, Math.ceil(many / line)); return { bands: Math.min(all, ROWS_PER_PAGE), paged: all > ROWS_PER_PAGE }; };
-const highOf = ({ bands, paged }: ReturnType<typeof bandsOf>) => 72 + (bands - 1) * 84 + (paged ? 48 : 0);
+const highOf = ({ bands, paged }: ReturnType<typeof bandsOf>, first = BOARD) => first + (bands - 1) * (BOARD + 12) + (paged ? 48 : 0);
 // start, end: what stands before and after its first shelf, also when the eggs are folded away.
 function LaneEggs({ lane: { line, page, pages, setPage, bands, count, shown }, open = true, start, end, single, picked, onPick, onGone, onCarry }: { lane: Lane; open?: boolean; start: React.ReactNode; end?: React.ReactNode; single?: boolean; picked?: string; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const rest = () => Array.from({ length: Math.ceil(count / line) - 1 }, (_, i) => shown.slice(line * (i + 1), line * (i + 2)));
   const frame = useRef<HTMLElement>(null), [menu, setMenu] = useState<MenuAt>();
   const selected = open && picked && shown.find((egg) => egg.id === picked);
-  const board = (its: Egg[]) => <div className={styles.board} style={{ gridTemplateColumns: `repeat(${line}, minmax(0, ${EACH}px))` }}>{its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={(menu) => { setMenu(menu); onPick(egg); }} /><figcaption>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}</div>;
+  const board = (its: Egg[]) => <div className={styles.board} style={{ gridTemplateColumns: `repeat(${line}, minmax(0, ${EACH}px))` }}>{its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={44} picked={egg.id === picked} onPick={(menu) => { setMenu(menu); onPick(egg); }} /></figure>)}</div>;
   return <>
     <div className={styles.first}>
       {start}
@@ -353,7 +357,7 @@ const Shelf = memo(function Shelf({ looks, row: { id: rowId, job: jobId, lanes =
   const { at, view } = looks, files = full.reduce((all, lane) => all + lane.n, 0), size = full.reduce((all, lane) => all + lane.bytes, 0), bands = full.map((lane) => bandsOf(lane.n, line));
   // Once the eggs are there it opens with them.
   const unfold = () => { if (open) return onOpen(rowId); setPages({}); void Promise.all(full.map((lane) => readEggs(at, view, rowId, 0, seenOn(line, lane.n), lane.key).catch(() => {}))).then(() => onOpen(rowId)); };
-  const high = !open ? HEAD : bands.reduce((all, one) => all + LANES + highOf(one) + (one.bands > 1 ? APART : 0), HEAD + (lanes.length - full.length) * LOW);
+  const high = !open ? HEAD : bands.reduce((all, one) => all + LANES + highOf(one, SIDE), HEAD + (lanes.length - full.length) * LOW + Math.max(0, lanes.length - 1) * PART);
   return (
     <li className={styles.shelf}>
       <Near stable like={open ? `card ${line} ${lanes.length} ${bands.map((one) => `${one.bands} ${one.paged}`).join(" ")}` : "card folded"} first={high} keep={!!picked}>{() => <>
@@ -395,14 +399,14 @@ function PcShelves({ asked, page, pages, folds, onPage, children }: { asked: num
 }
 
 // Only the eggs, next to each other: as many lines as the window has room for, and always as high, so that the numbers below stay where they are.
-const TILE = { wide: 92, high: 116 }, PAGER = 64; // px, the same as in the styles
+const TILE = { wide: 92, high: 100 }, PAGER = 64; // px, the same as in the styles
 const BOX = 62, TALL_BOX = 70, GAP = 10, NARROW = 760; // px: a file by itself that is folded, also in a narrow window
 function Eggs({ eggs, still, each, lines, picked, onPick, onGone, onCarry }: { eggs: Egg[]; still: string; each: number; lines: number; picked: string; onPick: (egg: Egg | null) => void; onGone: () => void; onCarry: (egg: Egg, way: Way) => void }) {
   const frame = useRef<HTMLElement>(null), [menu, setMenu] = useState<MenuAt>(), its = eggs.slice(0, each * lines).filter((egg) => egg.job), selected = its.find((egg) => egg.id === picked);
   return (
     <EggFlow className={styles.eggs} still={still} ids={eggs.map(egg => egg.id)}>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${each}, minmax(0, 1fr))`, gridAutoRows: TILE.high, height: lines * TILE.high }}>
-        {its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={52} picked={egg === selected} onPick={(menu) => { setMenu(menu); onPick(egg); }} /><figcaption><b title={nameOf(egg.job)}>{nameOf(egg.job)}</b>{egg.at ? short(egg.at) : NONE}</figcaption></figure>)}
+        {its.map((egg) => <figure key={egg.id} data-lies={egg.id} ref={egg === selected ? frame : undefined}><OneEgg egg={egg} wide={52} picked={egg === selected} onPick={(menu) => { setMenu(menu); onPick(egg); }} /><figcaption><b title={nameOf(egg.job)}>{nameOf(egg.job)}</b></figcaption></figure>)}
         {selected && <div className={shell.eggs} style={{ display: "contents" }}>
           <EggBubble key={selected.id} frame={frame} menu={menu} onClose={() => onPick(null)}>
             <TimelineDetails stored singlePlace egg={selected} onCarry={onCarry} onDeleted={() => { onPick(null); onGone(); }} />
@@ -546,7 +550,7 @@ function Dock({ targets, over, several }: { targets: () => Target[]; over?: stri
   );
 }
 
-const SHELF = 86, CARD = 14 + HEAD + 72 + LANES + LOW; // px, about as high as one that is folded: of a store, and of a card
+const SHELF = 92, CARD = 14 + HEAD + SIDE + LANES + PART + LOW; // px, about as high as one that is folded: of a store, and of a card
 // Some shelves of one PC, or all in one store. They are asked for once they are to be seen. children: also told from which one on they are.
 function Shelves({ looks: { at, view, turn, lost }, of, from = 0, count, load, children }: { looks: Looks; of: string; from?: number; count: number; load: (of: string, from: number, count: number) => Promise<RowsView>; children: (rows: RowView[], from: number) => React.ReactNode }) {
   const [near, setNear] = useState(false), [wanted, want] = useState(false), had = hadRows(at, of, from, count, view);
@@ -761,7 +765,7 @@ export default function Files({ management, bar, summary, filtering, filterPane,
   const refuses = (egg: Egg, id: string, over = false) => { // over: one with its name there can be overwritten
     if (id === CHOOSE_STORE) return "";
     const line = onLine(id), only = line && privateOf(line, egg);
-    const box = boxOf(id), to = registered.find((one) => one.id === box), its = lying(egg, (spot) => (line && (only || !line.copy) ? line.card === egg.job.id && laneOf(spot) === line.key : !!spot.file.depot && storeKey(spot.pc, spot.file.depot) === box), line ? line.copy : !!to && isCopy(to.store));
+    const box = boxOf(id), to = registered.find((one) => one.id === box), inBox = ({ pc, file: { depot } }: Spot) => !!depot && (storeKey(pc, depot) === box || (pc === to?.pc.id && !!to.store.same?.includes(depot))), its = lying(egg, (spot) => (line && (only || !line.copy) ? line.card === egg.job.id && laneOf(spot) === line.key || (line.copy && inBox(spot)) : inBox(spot)), line ? line.copy : !!to && isCopy(to.store));
     if (its && !(over && its === HAS)) return its;
     if (line && only) return !list.find((pc) => pc.id === line.pc)?.online ? "연결 끊김" : only.dest ? "" : "설정 필요";
     if (!to || !isCopy(to.store) || (owners.has(to.store.id) && owners.get(to.store.id) !== egg.job.id)) return ONLY_KEPT;

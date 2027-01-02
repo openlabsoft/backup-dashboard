@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { chained } from "./chain";
 import { FIXED } from "./fixed";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -9,6 +10,7 @@ import { ask, json } from "./drive";
 import { connection, DRIVE } from "./google";
 import { placesOf, spread } from "./places";
 import { diskOf } from "./platform";
+import { preJob } from "./pre";
 import { alsoOf, locks, needsTemp, packsTwice, signsIn } from "./steps";
 import { read, shared, tempOf } from "./store";
 import type { Hold, Job, Room, RoomView, RunState } from "./types";
@@ -16,12 +18,12 @@ import { isAway } from "./held";
 import { walk } from "./zip";
 
 // How much room there is where a backup goes and where it is made, and whether that is enough for the next ones.
-const DISK = FIXED.disk, CLOUD = FIXED.cloud, SIZE = FIXED.original; // looked at again after this long
+const DISK = FIXED.disk, CLOUD = FIXED.cloud, SIZE = FIXED.original, FAILED = FIXED.originalFailed; // looked at again after this long
 const SPARE = 1 + FIXED.spare; // a backup can be bigger than the last one
 const HELD = 3; // while nothing older is deleted: it is told that room is getting short before there is none for so many
 const LITTLE = FIXED.little; // of all there is, as long as no backup tells how much is needed
 
-type Found = Room & { on?: string; unavailable?: boolean; pathFault?: RoomView["pathFault"] }; // on: which disk or account it is, the same for all that share it
+type Found = Room & { files?: number; on?: string; unavailable?: boolean; pathFault?: RoomView["pathFault"] }; // on: which disk or account it is, the same for all that share it
 type Reading = { at: number; pending?: Promise<void>; error?: unknown; value?: Found | null };
 const rooms = new Map<string, Reading>(); // null: it cannot be known
 
@@ -60,15 +62,15 @@ export async function settlingRooms() {
 }
 
 // How big the original is, without what is left out. Only looks at the files, one folder after the other, which takes a while for a big one.
-async function sizeOf(root: string, skip: string[]): Promise<Room> {
-  let size = 0, files: string[] = [];
+async function sizeOf(root: string, skip: string[]): Promise<Found> {
+  let size = 0, count = 0, files: string[] = [];
   const flush = async () => {
-    for (const s of await Promise.all(files.map((f) => fs.stat(path.join(root, f)).catch(() => null)))) size += s?.size ?? 0;
+    for (const s of await Promise.all(files.map((f) => fs.stat(path.join(root, f)).catch(() => null)))) if (s) { size += s.size; count++; }
     files = [];
   };
   for await (const { name, folder } of walk(root, skip)) if (!folder && files.push(name) === 32) await flush();
   await flush();
-  return { total: size, free: null };
+  return { total: size, free: null, files: count };
 }
 
 export async function storeRoom(dir: string): Promise<RoomView> {
@@ -188,14 +190,15 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
   const all: Rooms = {};
   if (full.draft) return all;
   // While nothing older is deleted the next ones can be as big as they used to be, and each needs room of its own.
-  const size = hold ? Math.max(hold.usual, state?.size ?? 0) : state?.size ?? null;
+  const last = chained(full) ? Math.max(state?.full ?? 0, state?.size ?? 0) || null : state?.size ?? null; // the next one can be a full one
+  const size = hold ? Math.max(hold.usual, last ?? 0) : last;
   const each = spread(full);
   // The original: only to be seen.
   if (!isAway(full) && full.source) {
     const { skip = [] } = full;
     [full.source, ...alsoOf(full)].forEach((at, i) => {
-      const disk = diskRoom(at, full.enabled), its = known(`size ${at}|${skip.join()}`, SIZE, () => sizeOf(at, skip));
-      if (disk !== undefined) all[i ? `also${i}` : "source"] = { ...view(disk), short: 0, ...(its && { size: its.total! }) };
+      const disk = diskRoom(at, full.enabled), id = `size ${at}|${skip.join()}`, its = known(id, rooms.get(id)?.value === null ? FAILED : SIZE, () => sizeOf(at, skip));
+      if (disk !== undefined) all[i ? `also${i}` : "source"] = { ...view(disk), short: 0, ...(its ? { size: its.total!, files: its.files } : its === null && { unsized: true as const }) };
     });
   }
   const add = (id: string, room: Found | null | undefined, next: number, stay: number, pass: number) => {
@@ -211,6 +214,8 @@ export function roomsOf(full: Job, state: RunState | undefined, counts: (number 
     const dir = tempOf(full), has = (of: (p: Job) => boolean) => Number(each.some((p) => !p.placeOff && of(p))), times = (1 + Math.max(has(packsTwice), has(locks))) * SPARE; // the folder is gone before the zip gets its password
     add("temp", diskRoom(dir, full.enabled), times, 0, times);
   }
+  // Where the backup before a restore is made, when that is another folder: only to be seen.
+  if (needsTemp(preJob(full)) && (full.preTemp || !needsTemp(full))) { const disk = diskRoom(tempOf(preJob(full)), full.enabled); if (disk !== undefined) all.preTemp = { ...view(disk), short: 0 }; }
   placesOf(full).forEach(({ id }, i) => {
     const job = each[i], { method, keep } = job, count = counts[i] ?? 0;
     if (job.placeOff) {

@@ -6,26 +6,31 @@ import { allStores, titled } from "./depot-place";
 import { copiedFrom, inStore, madeBy, onDisk, pastOf, seen, type Kept } from "./disk-files";
 import { markOf, recentLook } from "./file-eggs";
 import { formAt, type Form } from "./file-kind";
+import { looksIn } from "./file-marks";
 import { guestAt, guestsNow, GUEST } from "./guests";
 import { osLanguage } from "./languages";
 import { mask } from "./log";
-import { STORE_PLACE, only, placesOf, titleOf, type Place } from "./places";
+import { isListed, STORE_PLACE, only, placesOf, titleOf, type Place } from "./places";
+import { isPre } from "./pre";
 import { ownSubs } from "./store-fault";
 import { recentEggs, type RecentRow } from "./recent-eggs";
 import { virtualEggs } from "./virtual/disks";
 import { mailOn } from "./virtual-id";
-import { runningStart, runsOf } from "./run-sums";
+import { storedNow } from "./plans";
+import { addOut, addRun, noSum, runningStart, runsOf, type Sum as RunSum } from "./run-sums";
+import { joinStored, type Stored } from "./stored-log";
 import { QUEUED } from "./status";
 import { type KeptThere, withArchive } from "./relay-archive";
 import { type CardFiles, fileEgg, kindOf, listOf, MOST_FILES, type EggLook } from "./relay-eggs";
 import { virtualId, virtualPart, virtualPcs, type VirtualPart } from "./relay-virtual";
 import { copiesOf, depotsOf, visitors } from "./virtual/stores";
 import { recordsOn } from "./virtual/others";
-import { isLost, keptOf, logOf, subOf } from "./virtual/world";
+import { addCopies, noCopies } from "./virtual/copied";
+import { copiedOf, isLost, keptOf, logOf, subOf } from "./virtual/world";
 import { bucketOf, fileOf, stepText } from "./steps";
 import { readActs, readHistory, shared, type Data } from "./store";
 import { GONE } from "./sync";
-import type { Act, Depot, DepotView, Job, JobView, LogEntry } from "./types";
+import type { Act, Depot, DepotView, Job, JobView, LogEntry, Look } from "./types";
 import { restoreText } from "./words";
 
 export const safe = (text: string, fallback: string) => /[\\/@]|\b\d+(?:\.\d+){3}\b|\b(?:[\w-]+\.)+[a-z]{2,}\b/i.test(text) ? fallback : mask(text);
@@ -48,18 +53,18 @@ function generation(key: object) {
   return generations.get(key)!;
 }
 export type SourceFile = { fid: string; id: string; from: string; name: string; at?: string; bytes: number | null; virtual: boolean; other?: true; depot?: string };
-export type EggSource = SourceFile & { dir?: string; permanent: boolean; kind: string; title: string; form: Form; durationMs?: number; sync: boolean; account?: string; bucket?: string }; // account: whose the cloud is, where that is known; bucket: of a cloud without an account
-type FileRow = EggLook & { fid: string; cardId: string; name: string; at: string | null; size: number | null; place: string; card: string; permanent: boolean;
+export type EggSource = SourceFile & { dir?: string; permanent: boolean; kind: string; title: string; form: Form; durationMs?: number; sync: boolean; account?: string; bucket?: string } & Look; // account: whose the cloud is, where that is known; bucket: of a cloud without an account
+type FileRow = EggLook & Look & { fid: string; cardId: string; name: string; at: string | null; size: number | null; place: string; card: string; permanent: boolean;
   own: string; store: string; nth?: number }; // own, store: the kind and the id of the one place where this file lies; nth: the number of its backup, the same for each of its files
 type Group = { id: string; name: string; kind: string; permanent?: boolean; rows: FileRow[] };
 // The files of the backup stores and those of the permanent stores.
 export type Side = "backup" | "permanent";
 type Sum = { count: number; size: number; stores?: number };
 export type Sides = Record<Side, Sum>;
-type LineEgg = { at: string | null; size: number | null; places: string[]; tone: EggLook["tone"]; files: { fid: string; name: string; size: number | null; own: string; store: string }[]; own?: string; nth?: number }; // own: when they all lie in the one store
-// One store that a card uses. Without count and size: a cloud that is not known now.
-type StoreLine = { id: string; name: string; kind: string; permanent: boolean; count?: number; size?: number; eggs: LineEgg[]; archive?: KeptThere };
-// rows: how many files the phone wants on a page of one list.
+type LineEgg = { at: string | null; size: number | null; places: string[]; tone: EggLook["tone"]; files: ({ fid: string; name: string; size: number | null; own: string; store: string } & Look)[]; own?: string; nth?: number }; // own: when they all lie in the one store
+// One store that a card uses. Without count and size: a cloud that is not known now. locked: how many of its files are, see file-marks.ts. pre: how many of count are from before a restore, see pre.ts.
+type StoreLine = { id: string; name: string; kind: string; permanent: boolean; count?: number; size?: number; locked?: number; pre?: number; eggs: LineEgg[]; archive?: KeptThere };
+// rows: how many the phone wants on a page, see rowsIn().
 // side: only the files or the stores of one side. lines: each card, or the one that is asked for, with the newest eggs of both sides, or of each store that it uses.
 type Filter = { page: number; by?: unknown; card?: unknown; store?: unknown; rows?: unknown; side?: unknown; lines?: unknown };
 export function sideIn(side: unknown): Side | undefined {
@@ -69,11 +74,12 @@ export function sideIn(side: unknown): Side | undefined {
 const NEWEST = 5; // eggs in a line of a card
 const MOST = 100; // eggs in one answer
 
-// The same number for each line, as many as an answer may have.
-export function fewer<T extends object>(cards: T[]): T[] {
+// The same number for each line, as many as an answer may have. rows: how many cards the phone asked for, more of them can have more.
+export function fewer<T extends object>(cards: T[], rows?: number): T[] {
+  const most = Math.max(MOST, 20 * (rows ?? 0));
   const lines = cards.flatMap(card => "stores" in card && Array.isArray(card.stores) ? card.stores as StoreLine[] : []);
   let each = NEWEST;
-  while (each && lines.reduce((n, l) => n + Math.min(each, l.eggs.length), 0) > MOST) each--;
+  while (each && lines.reduce((n, l) => n + Math.min(each, l.eggs.length), 0) > most) each--;
   if (each < NEWEST) for (const line of lines) line.eggs = line.eggs.slice(0, each);
   return cards;
 }
@@ -83,14 +89,21 @@ export function rowsIn(rows: unknown) {
   return rows;
 }
 
+// The same rows without the files of each and with only the newest egg of a line, for an answer that would be too long.
+export function lighter<T extends object>(result: T): T {
+  if (!("data" in result) || !Array.isArray(result.data)) return result;
+  return { ...result, data: result.data.map((row: object) => ({ ...row, ...("files" in row && { files: undefined }),
+    ...("stores" in row && Array.isArray(row.stores) && { stores: (row.stores as StoreLine[]).map(line => ({ ...line, eggs: line.eggs.slice(0, 1) })) }) })) };
+}
+
 export function fileTotals(rows: { size: number | null; count?: number }[]) {
   return { count: rows.reduce((n, r) => n + (r.count ?? 1), 0),
     size: rows.reduce((n, r) => n + (r.size ?? 0), 0) };
 }
 
-function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => void, describe?: (file: EggSource) => void) {
+function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => void, describe?: (file: EggSource) => void, looked: ReturnType<typeof looksIn> = () => ({})) { // looked: what somebody put on a file, see file-marks.ts
   const cards = new Map<string, Group>(), stores = new Map<string, Group>(), all: FileRow[] = [], marks = new Map<FileRow, Record<Side, string[]>>();
-  const lies = new Map<FileRow, string>(), more = new Map<FileRow, { from: string; shape: EggLook["tone"][number] }>(), waits = new Set<string>(), used = new Map<string, Map<string, StoreLine & { rows: FileRow[]; unknown?: boolean }>>();
+  const lies = new Map<FileRow, string>(), more = new Map<FileRow, { from: string; shape: EggLook["tone"][number]; look: Look }>(), waits = new Set<string>(), used = new Map<string, Map<string, StoreLine & { rows: FileRow[]; unknown?: boolean }>>();
   const group = (map: Map<string, Group>, id: string, name: string, kind: string, permanent = false) => {
     if (!map.has(id)) map.set(id, { id, name, kind, permanent, rows: [] });
     return map.get(id)!;
@@ -132,18 +145,19 @@ function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => voi
     const { shape } = formAt(job, entry ?? { message: k.name }, place ?? { id: "" }, { parts: k.parts, copy: permanent && !k.parts });
     if ((!permanent || !look.original) && !tone.includes(shape)) tone.push(shape);
     const from = source?.from ?? place?.id ?? id;
+    const put = looked(job.id, from, k.name);
     const fid = fileTag([pc, job.id, from, k.name, at, source?.folder ? "folder" : k.bytes, source?.binding]);
     if (source && (collect || describe)) {
       const file = { fid, id: job.id, from, name: k.name, at, bytes: k.bytes, virtual: !!source.virtual, depot: id, ...(k.other && { other: k.other }) };
       collect?.(file);
       if (describe) {
         const form = formAt(job, entry ?? { message: k.name }, place ?? { id: "" }, { parts: k.parts, copy: permanent && !k.parts });
-        describe({ ...file, dir: source.dir ?? place?.drive?.folder ?? place?.dest, permanent, kind, title: store.name,
+        describe({ ...file, ...put, dir: source.dir ?? place?.drive?.folder ?? place?.dest, permanent, kind, title: store.name,
           form, durationMs: (entry ?? source.made)?.durationMs, sync: job.method === "sync" && !permanent, account: source.account, bucket: source.bucket ?? bucketOf(place?.drive) });
       }
     }
-    const row = { fid, cardId: job.id, places, tone, name: nameOf(k.name), at: at ?? null, size: k.bytes, place: store.name, card: card.name, permanent, own: kind, store: id };
-    more.set(row, { from, shape });
+    const row = { fid, cardId: job.id, places, tone, name: nameOf(k.name), at: at ?? null, size: k.bytes, place: store.name, card: card.name, permanent, own: kind, store: id, ...put };
+    more.set(row, { from, shape, look: put });
     card.rows.push(row);
     store.rows.push(row);
     all.push(row);
@@ -170,7 +184,7 @@ function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => voi
     number();
     return new Map([...new Set([...used.keys(), ...cards.keys()])].map(id => [id, {
       files: newest(cards.get(id)?.rows ?? []).map(row => ({ fid: row.fid, name: row.name, ...(row.at !== null && { at: row.at }), ...(row.size !== null && { size: row.size }), kind: row.own,
-        tone: [more.get(row)!.shape], ...(row.permanent && { permanent: true as const }), nth: row.nth!, from: more.get(row)!.from, store: row.store })),
+        tone: [more.get(row)!.shape], ...(row.permanent && { permanent: true as const }), nth: row.nth!, from: more.get(row)!.from, store: row.store, ...more.get(row)!.look })),
       stores: [...used.get(id)?.values() ?? []].map(({ id, name, kind, permanent }) => ({ id, name, kind, permanent })), ...(waits.has(id) && { waits: true as const }),
     }]));
   }
@@ -182,12 +196,12 @@ function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => voi
   }
   function eggsOf(mine: FileRow[], places: (row: FileRow) => string[]) {
     const eggs = new Map<string, LineEgg>();
-    for (const { fid, name, at, size, tone, own, store, nth } of newest(mine)) {
+    for (const { fid, name, at, size, tone, own, store, nth, note, lock } of newest(mine)) {
       const key = at ?? name;
       if (!eggs.has(key) && eggs.size === NEWEST) break;
       if (!eggs.has(key)) eggs.set(key, { at, size, places: [], tone, files: [], own, nth });
       const egg = eggs.get(key)!;
-      egg.files.push({ fid, name, size, own, store });
+      egg.files.push({ fid, name, size, own, store, ...(note && { note }), ...(lock && { lock }) });
       if (egg.files[0].store !== store) egg.own = undefined;
     }
     for (const r of mine) {
@@ -197,7 +211,7 @@ function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => voi
     return [...eggs.values()];
   }
   const storesIn = (card: string): StoreLine[] => [...used.get(card)?.values() ?? []].sort((a, b) => Number(a.permanent) - Number(b.permanent))
-    .map(({ rows, unknown, ...info }) => ({ ...info, ...(!unknown && fileTotals(rows)), eggs: eggsOf(rows, () => [info.kind]) }));
+    .map(({ rows, unknown, ...info }) => { const locked = rows.filter(r => r.lock).length, pre = rows.filter(r => isPre(r.name)).length; return { ...info, ...(!unknown && fileTotals(rows)), ...(locked && { locked }), ...(pre && { pre }), eggs: eggsOf(rows, () => [info.kind]) }; });
   function result({ page, by = "card", card, store, rows: size, side: wanted, lines }: Filter) {
     const side = sideIn(wanted);
     number();
@@ -221,11 +235,11 @@ function files(depots: Depot[], pc?: string, collect?: (file: SourceFile) => voi
       return { ...one, ...fileTotals(rows), ...(account && { account }), ...(side && { sides: sums(rows), data: one.data.map(r => ({ ...r, places: marks.get(r)![side] })) }) };
     }
     const kinds = [...groups.values()].filter(g => one === undefined || g.id === one), sideGroups = side && by === "store" ? kinds.filter(g => g.permanent === (side === "permanent")) : kinds;
-    const selected = part(sideGroups, page), sides = side || lines ? sums(all) : undefined;
+    const selected = part(sideGroups, page, rowsIn(size)), sides = side || lines ? sums(all) : undefined;
     if (sides && by === "store") for (const one of ["backup", "permanent"] as const) sides[one].stores = kinds.filter(g => g.permanent === (one === "permanent")).length;
     return { ...selected, ...fileTotals(all), ...(sides && { sides }), data: fewer(selected.data.map(({ rows, id, name, kind }) => ({
       id, name, kind, ...fileTotals(rows), ...(lines === true && { lines: { backup: line(rows, "backup"), permanent: line(rows, "permanent") } }), ...(lines === "stores" && { stores: storesIn(id) }), last: rows.reduce<string | null>((at, r) => r.at && (!at || r.at > at) ? r.at : at, null),
-    }))) };
+    })), size === undefined ? undefined : rowsIn(size)) };
   }
   return { add, uses, result, lists, waits };
 }
@@ -290,7 +304,7 @@ export async function inventory(d: Data, filter: Filter, part?: VirtualPart, col
   const alone = describe || filter.lines ? filter.card : undefined; // nothing of another card is looked at
   const onlyVirtual = count === "virtual" || part?.pc || virtualId(filter.card) || virtualId(filter.store);
   const depots = part ? depotsIn(part) : [];
-  const sink = files(onlyVirtual ? shown(depots) : allStores(d), part?.pc || selfId(d), collect, describe);
+  const sink = files(onlyVirtual ? shown(depots) : allStores(d), part?.pc || selfId(d), collect, describe, looksIn(d));
   const { add, uses, result, waits } = sink, done = () => {
     told?.(sink.lists());
     const answer = result(filter);
@@ -311,7 +325,7 @@ export async function inventory(d: Data, filter: Filter, part?: VirtualPart, col
     for (const place of places) {
       const { id, depot, drive } = place;
       const cached = drive && seen.get(job.id + " " + id)?.value;
-      if (!place.placeOff) uses(job.id, depot?.id ?? job.id + ":" + id, titleOf(job, id), false, kindOf(drive), !!drive && (!cached || !!cached.problem), job.called?.[id]);
+      if (isListed(place)) uses(job.id, depot?.id ?? job.id + ":" + id, titleOf(job, id), false, kindOf(drive), !!drive && (!cached || !!cached.problem), job.called?.[id]);
       if (drive && !cached) waits.add(job.id);
       if (cached?.problem) continue;
       const kept = drive ? cached?.kept
@@ -349,7 +363,7 @@ export async function olderFiles(jobs: Job[], depots: DepotView[], filter: Filte
   const { add, uses, result } = files(depots.map(d => ({ ...d, name: d.title, copy: d.copy || undefined })));
   for (const job of jobs) {
     if (job.draft || filter.lines && filter.card !== undefined && job.id !== filter.card) continue;
-    for (const place of placesOf(job)) if (!place.placeOff) uses(job.id, place.depot?.id ?? job.id + ":" + place.id, titleOf(job, place.id), false, kindOf(place.drive), false, job.called?.[place.id]);
+    for (const place of placesOf(job)) if (isListed(place)) uses(job.id, place.depot?.id ?? job.id + ":" + place.id, titleOf(job, place.id), false, kindOf(place.drive), false, job.called?.[place.id]);
     for (const store of storesOf(job.stores ?? [])) uses(job.id, store.depot?.id ?? job.id + ":store:" + store.id, store.title, true, "folder", false, store.name && store.title);
     let after: string | undefined;
     do {
@@ -372,7 +386,18 @@ function localDay(date: Date) {
   return `${date.getFullYear().toString().padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export async function phoneStats(jobs: Job[], page: number, span: unknown = "week", history: (id: string, from: number, to: number) => Promise<LogEntry[] | { entries: LogEntry[]; more: boolean }> = readHistory, language = osLanguage(), running = false, away: unknown = 0) {
+// One bar of the charts, as on the page. What is 0 or not known is left out. ms: of the `timed` ones together; stored: what lay in the permanent stores at its end, with n: 0 where it is known that nothing did.
+export type PhoneBar = { from: string; ok: number; failed: number; size?: number; ms?: number; timed?: number; out?: number; outSize?: number; stored?: Stored };
+// From when on both are written down: none where they always were. Without all of this, the PC cannot tell it.
+type Beside = { stored: (Stored | null)[]; storedSince?: number; outSince?: number };
+const withSums = (bar: PhoneBar, sum: Partial<RunSum>): PhoneBar => {
+  const { ok = 0, n = 0, size, ms, timed, out, outSize } = sum;
+  return { ...bar, ok, failed: n - ok, ...(size && { size }), ...(ms && timed && { ms, timed }), ...(out && { out }), ...(outSize && { outSize }) };
+};
+// Whoever holds these PCs together counts those that cannot tell it, as the page does.
+type Charts = { charts: true; outSince?: string; storedSince?: string; outWithout?: number; storedWithout?: number };
+
+export async function phoneStats(jobs: Job[], page: number, span: unknown = "week", history: (id: string, from: number, to: number) => Promise<LogEntry[] | { entries: LogEntry[]; more: boolean }> = readHistory, language = osLanguage(), running = false, away: unknown = 0, beside?: (edges: number[]) => Promise<Beside>, rows?: unknown) {
   if (span !== "week" && span !== "month" && span !== "year") throw Error();
   const now = new Date(), y = now.getFullYear(), m = now.getMonth(), day = now.getDate();
   const locale = new Intl.Locale(language).maximize() as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
@@ -386,10 +411,10 @@ export async function phoneStats(jobs: Job[], page: number, span: unknown = "wee
   if (!(previous < start && start < end) || start.getFullYear() < 1) throw Error();
   let more = false;
   const sum = () => ({ ok: 0, failed: 0 });
-  const bars = [], starts: number[] = [];
+  const sums: RunSum[] = [], starts: number[] = [];
   for (const date = new Date(start); date < end;) {
     starts.push(+date);
-    bars.push({ from: date.toISOString(), ...sum() });
+    sums.push(noSum());
     if (span === "year") date.setMonth(date.getMonth() + 1);
     else date.setDate(date.getDate() + 1);
   }
@@ -401,14 +426,18 @@ export async function phoneStats(jobs: Job[], page: number, span: unknown = "wee
     cards.push(card);
     const log = await history(job.id, +previous, +end);
     if (!Array.isArray(log)) more ||= log.more;
-    for (const run of runsOf(job, Array.isArray(log) ? log : log.entries)) {
+    const entries = Array.isArray(log) ? log : log.entries;
+    for (const { at, out } of entries) {
+      const time = Date.parse(at);
+      if (out && time >= +start && time < +end) addOut(sums[starts.findLastIndex(from => from <= time)], out);
+    }
+    for (const run of runsOf(job, entries)) {
       if (run.at >= +end || !Number.isFinite(run.at)) continue;
       if (run.at < +start) more = true;
       if (run.at < +previous) continue;
       const key = run.ok ? "ok" : "failed";
       if (run.at < +start) { before[key]++; continue; }
-      const index = starts.findLastIndex(from => from <= run.at);
-      bars[index][key]++;
+      addRun(sums[starts.findLastIndex(from => from <= run.at)], run);
       total[key]++;
       card[key]++;
       size += run.size;
@@ -419,13 +448,16 @@ export async function phoneStats(jobs: Job[], page: number, span: unknown = "wee
       else failures.set(reason, { count: 1, text: safe((run.step ? run.step + "에서 멈춤 " : "") + run.message, "백업 실패") });
     }
   }
-  const result = part(cards.sort((a, b) => b.failed - a.failed), page);
+  const result = part(cards.sort((a, b) => b.failed - a.failed), page, rowsIn(rows));
   const reasons = [...failures.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  const told = await beside?.([...starts, +end]).catch((e) => { console.error("stored files not told", e); return undefined; });
+  const bars = sums.map((one, i) => { const stored = told?.stored[i]; return { ...withSums({ from: new Date(starts[i]).toISOString(), ok: 0, failed: 0 }, one), ...(stored && { stored }) }; });
+  const charts: Charts = { charts: true, ...(told ? { ...(told.outSince && { outSince: localDay(new Date(told.outSince)) }), ...(told.storedSince && { storedSince: localDay(new Date(told.storedSince)) }) } : { outWithout: 1, storedWithout: 1 }) };
   const range = running && { from: localDay(start), to: localDay(back ? new Date(+end - 1) : now), more };
-  return { ...result, data: { ...range, ...total, before, size, bars, cards: result.data, reasons, reasonsTotal: failures.size } };
+  return { ...result, data: { ...range, ...charts, ...total, before, size, bars, cards: result.data, reasons, reasonsTotal: failures.size } };
 }
 
-async function recentBackups(d: Data, page: number, virtual?: VirtualPart) {
+async function recentBackups(d: Data, page: number, virtual: VirtualPart | undefined, size: number) {
   const running = [], finished = [];
   let omitted = 0;
   for (const job of virtual?.jobs ?? []) {
@@ -434,7 +466,7 @@ async function recentBackups(d: Data, page: number, virtual?: VirtualPart) {
     }
     const log = virtual!.world.run(() => logOf(job.id));
     if (!log) continue;
-    const limit = Math.min(log.length, page * 10 + log.added.filter(e => e.cancelled).length);
+    const limit = Math.min(log.length, page * size + log.added.filter(e => e.cancelled).length);
     omitted += log.length - limit;
     let next = Infinity;
     for (const entry of log.slice(0, limit)) {
@@ -455,7 +487,7 @@ async function recentBackups(d: Data, page: number, virtual?: VirtualPart) {
     }
   }
   const newest = (a: { at: string }, b: { at: string }) => Date.parse(b.at) - Date.parse(a.at);
-  const selected = part([...running.sort(newest), ...finished.sort(newest)], page);
+  const selected = part([...running.sort(newest), ...finished.sort(newest)], page, size);
   const rows: RecentRow[] = selected.data.flatMap(r => "entry" in r && r.entry.ok ? [{ job: r.job.id, entry: r.entry, at: r.at }] : []);
   if (virtual) virtual.world.run(() => virtualEggs(rows.filter(r => virtualId(r.job))));
   await recentEggs(rows.filter(r => !virtualId(r.job))).catch(() => { /* The history stays readable without the disks. */ });
@@ -486,7 +518,7 @@ async function recentBackups(d: Data, page: number, virtual?: VirtualPart) {
       ...(error !== undefined && { error: safe(error, "백업 실패") }) };
   });
   const total = selected.total + omitted;
-  return { ...selected, data, total, pages: Math.max(1, Math.ceil(total / 10)) };
+  return { ...selected, data, total, pages: Math.max(1, Math.ceil(total / size)) };
 }
 
 // What was done in the virtual part, beside what was really done.
@@ -496,13 +528,26 @@ export function virtualActs(virtual: VirtualPart) {
   return rows.map(row => row.act).filter(act => !act.job || ids.has(act.job));
 }
 
-export async function phoneRead(d: Data, { what, page, card, span, running, away, by, store, rows, side, lines }: Record<string, unknown>, virtual?: VirtualPart) {
+// With `rows` the answer says how many it had on a page. A version that does not know that says nothing.
+export async function phoneRead(d: Data, request: Record<string, unknown>, virtual?: VirtualPart) {
+  const answer = await readPage(d, request, virtual);
+  return { ...answer, ...(request.rows !== undefined && { rows: rowsIn(request.rows) }) };
+}
+async function readPage(d: Data, { what, page, card, span, running, away, by, store, rows, side, lines }: Record<string, unknown>, virtual?: VirtualPart) {
   if (typeof page !== "number" || !Number.isSafeInteger(page) || page < 1) throw Error();
   if (what === "files") return inventory(d, { page, card, by, store, rows, side, lines }, virtual);
   if (card !== undefined || by !== undefined || store !== undefined) throw Error();
-  if (what === "recent") return recentBackups(d, page, virtual);
+  if (what === "recent") return recentBackups(d, page, virtual, rowsIn(rows));
   if (what === "stats") {
-    if (!virtual) return phoneStats(d.jobs, page, span, readHistory, d.notify?.language, running === true, away);
+    const own = async (edges: number[]) => ({ ...await storedNow(edges), outSince: d.outSince ? Date.parse(d.outSince) : Date.now() });
+    // Of what is virtual all is known since ever.
+    const all = async (edges: number[]): Promise<Beside> => {
+      const made = noCopies(edges), its = virtual!.pc ? undefined : await own(edges);
+      virtual!.world.run(() => { for (const { id } of virtual!.jobs) addCopies(made, copiedOf(id), edges); });
+      if (!its) return { stored: made };
+      return { ...its, stored: its.stored.map((one, i) => joinStored(one, virtual!.jobs.length ? made[i] : null)) };
+    };
+    if (!virtual) return phoneStats(d.jobs, page, span, readHistory, d.notify?.language, running === true, away, own, rows);
     const jobs = virtual.pc ? virtual.jobs : [...d.jobs, ...virtual.jobs];
     return phoneStats(jobs, page, span, async (id, from, to) => {
       if (!virtualId(id)) return readHistory(id);
@@ -518,19 +563,19 @@ export async function phoneRead(d: Data, { what, page, card, span, running, away
         }
         return entries;
       });
-    }, d.notify?.language, running === true, away);
+    }, d.notify?.language, running === true, away, all, rows);
   }
   if (what !== "activity") throw Error();
   const acts = virtual?.pc ? [] : await readActs();
   if (virtual) {
     const extra = virtualActs(virtual);
-    if (extra.length) return activity([...acts, ...extra].sort((a, b) => b.at.localeCompare(a.at)), page);
+    if (extra.length) return activity([...acts, ...extra].sort((a, b) => b.at.localeCompare(a.at)), page, rowsIn(rows));
   }
-  return activity(acts, page);
+  return activity(acts, page, rowsIn(rows));
 }
 
-function activity(acts: Act[], page: number) {
-  const result = part(acts, page);
+function activity(acts: Act[], page: number, size: number) {
+  const result = part(acts, page, size);
   return { ...result, data: result.data.map(({ name, text, by, at, tone }) => ({
     name: safe(name, "Backup"), text: safe(restoreText(text), "…"), who: safe(by ?? "", "…") || "자동", at, tone,
   })) };

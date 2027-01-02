@@ -6,17 +6,21 @@ import { cloudsFor, shown } from "./depots";
 import { ready, seen as files } from "./disk-files";
 import { sitsOf } from "./disk-hardware";
 import { drillHome, drillView } from "./drill";
+import { keptOf } from "./drill-kept";
+import { dockerDrill } from "./drill-kinds";
 import { starts } from "./filename";
 import { isHeld } from "./held";
 import { isOver } from "./odd";
 import { isMany, placesOf, spread } from "./places";
+import { preJob } from "./pre";
 import { roomsOf, together } from "./room";
 import { nextDrill, nextTime, quietUntil } from "./schedule";
 import { judge, probe } from "./status";
 import { storeNotes } from "./store-fault";
 import { cloudName, steps } from "./steps";
 import { read, shared, tempOf } from "./store";
-import type { Drive, During, In, Job, JobView, RoomView, RunState } from "./types";
+import { sameFolder } from "./validate";
+import type { Depot, Drive, During, In, Job, JobView, RoomView, RunState } from "./types";
 import { wayOf } from "./ways";
 
 // How all backups stand, as the page and the other PCs are told.
@@ -40,7 +44,8 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
   const { jobs, state, logs, trials, ways, depots = [] } = data;
   if (Date.now() < quietUntil()) lookAt(quietUntil() + 1);
   const forPage = (drive: Drive) => shown(drive, wayOf({ ways }, drive));
-  const called = (link: In): In => { const depot = depots.find((d) => d.id === link.id); return { ...link, ...(depot && { name: titled(depots, depot) }) }; };
+  const twins = (all: Depot[]) => all.length > 0 && { same: all.map((d) => d.id) };
+  const called = (link: In): In => { const depot = depots.find((d) => d.id === link.id); return { ...link, ...(depot && { name: titled(depots, depot), ...twins(sameFolder(depots, depot)) }) }; };
   const names = starts(jobs);
   const current = new Map<string, number>();
   const looked = jobs.map((full) => {
@@ -93,11 +98,13 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       calm: !job.draft && !run?.begun && Date.now() < quietUntil() ? new Date(quietUntil()).toISOString() : null,
       lastSuccess: s?.lastSuccess ?? null,
       count: job.drive ? s?.count ?? null : seen?.destOk ? seen.count : null,
-      ...(isMany(full) && { counts: Object.fromEntries(placesOf(full).map(({ id, drive }, i) => [id, drive || each[i]?.destOk ? counts[i] : null])) }),
+      ...(!!full.more?.length && { counts: Object.fromEntries(placesOf(full).map(({ id, drive }, i) => [id, drive || each[i]?.destOk ? counts[i] : null])) }),
       size: s?.size ?? null,
       durationMs: s?.durationMs ?? null,
       progress: run?.begun && (run.trial || s?.status === "running") ? run.progress : null,
-      ...(s?.status === "running" && s.ran && { during: duringOf(s.ran) }),
+      ...(s?.status === "running" && (s.ran || run?.pre) && { during: duringOf(run?.pre ? preJob(s.ran ?? full) : s.ran!) }),
+      prePlaces: true as const,
+      preTemps: true as const,
       trying: !!run?.trial,
       trial: trials?.[job.id] ?? null,
       stopped: s?.status === "failed" || s?.status === "cancelled" ? s.step ?? null : null,
@@ -109,6 +116,7 @@ export async function list(known?: Awaited<ReturnType<typeof read>>): Promise<Jo
       drilled: s?.drill ?? null,
       drilling: drillView(job.id),
       drillHome,
+      ...(dockerDrill(job) && { drillDocker: true as const, drillKept: keptOf(data, job.id) }),
       copying: copyView(job.id),
       rooms,
       log: logs?.[job.id] ?? [],

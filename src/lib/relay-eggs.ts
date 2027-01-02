@@ -1,12 +1,14 @@
 import { formAt, type Shape } from "./file-kind";
+import { NOTE_MOST } from "./file-marks";
 import { foundLog } from "./found-log";
 import { calledAt, countAt, keptOf, made } from "./kept-log";
 import { counting } from "./odd";
 import { only, placesOf } from "./places";
+import { isPre } from "./pre";
 import { probePlace } from "./status";
 import { fileOf } from "./steps";
 import { eggLog, readHistory, shared, type Data } from "./store";
-import type { Drive, Job, JobView, LogEntry } from "./types";
+import type { Drive, Job, JobView, LogEntry, Look } from "./types";
 import { digest } from "./retention";
 import { storesFor } from "./virtual/stores";
 import { keptOf as filesOf, keptSize, logOf } from "./virtual/world";
@@ -15,22 +17,22 @@ export const kindOf = (drive?: Pick<Drive, "s3">) => drive ? drive.s3?.kind ?? "
 export type EggLook = { places: string[]; tone: Shape[] };
 type EggRow = EggLook & { at: string; size?: number; permanent?: true }; // permanent: that backup lies in a permanent store, or there as well. Missing: it does not, or that is not known
 
-// eggKeep: how many are kept at most, 0 when only their number is told; eggSum: how big all of them are together; eggOver: it is more, as the size of an older one is not known.
-export type EggState = { eggCount?: number; eggKeep?: number; eggSum?: number; eggOver?: true; eggs?: EggRow[]; files?: FileEgg[]; fileCount?: number; fileSum?: number; fileOver?: true };
+// eggKeep: how many are kept at most, 0 when only their number is told; eggSum: how big all of them are together; eggOver: it is more, as the size of an older one is not known. eggPre, filePre: how many of eggCount and of fileCount are from before a restore, see pre.ts; missing: none.
+export type EggState = { eggCount?: number; eggKeep?: number; eggSum?: number; eggOver?: true; eggPre?: number; eggs?: EggRow[]; files?: FileEgg[]; fileCount?: number; filePre?: number; fileSum?: number; fileOver?: true };
 
 // Every file by itself, as the page shows them: the same backup in two stores are two files with the same number. Without them it was not counted yet.
 // kind: of the one place where it lies; nth: the number of its backup, 1 is the newest; fresh: NEW.
-export type FileEgg = { fid: string; name: string; at?: string; size?: number; kind: string; tone: Shape[]; permanent?: true; nth: number; fresh?: true };
+export type FileEgg = { fid: string; name: string; at?: string; size?: number; kind: string; tone: Shape[]; permanent?: true; nth: number; fresh?: true } & Look; // note, lock: see file-marks.ts
 // from: how its place is called in the card; store: as the store is called in the lines of a card.
 export type FileLine = Omit<FileEgg, "fresh"> & { from: string; store: string };
 export type CardFiles = { files: FileLine[]; stores: { id: string; name: string; kind: string; permanent: boolean }[]; waits?: true }; // waits: a cloud was not looked at yet
 export const MOST_FILES = 10; // in the state of a card, and of one backup
 const DAY = 24 * 60 * 60 * 1000;
-export const fileEgg = ({ fid, name, at, size, kind, tone, permanent, nth }: FileLine): FileEgg => ({ fid, name, at, size, kind, tone, permanent, nth, ...(nth === 1 && at && Date.now() - Date.parse(at) < DAY && { fresh: true as const }) });
+export const fileEgg = ({ fid, name, at, size, kind, tone, permanent, nth, note, lock }: FileLine): FileEgg => ({ fid, name, at, size, kind, tone, permanent, nth, ...(note && { note }), ...(lock && { lock }), ...(nth === 1 && at && Date.now() - Date.parse(at) < DAY && { fresh: true as const }) });
 export function filesState(its?: CardFiles): EggState {
   if (!its || its.waits) return {};
-  const { files } = its;
-  return { files: files.slice(0, MOST_FILES).map(fileEgg), fileCount: files.length, fileSum: files.reduce((n, one) => n + (one.size ?? 0), 0), ...(files.some((one) => one.size === undefined) && { fileOver: true as const }) };
+  const { files } = its, pre = files.filter((one) => isPre(one.name)).length;
+  return { files: files.slice(0, MOST_FILES).map(fileEgg), fileCount: files.length, ...(pre && { filePre: pre }), fileSum: files.reduce((n, one) => n + (one.size ?? 0), 0), ...(files.some((one) => one.size === undefined) && { fileOver: true as const }) };
 }
 // Of the cards of this PC, from when its files were last counted, see relay-counts.ts.
 let listed = new Map<string, CardFiles>(), listedAs = "";
@@ -47,12 +49,13 @@ export const cleanFile = (e?: Partial<FileEgg>): Partial<FileEgg> => ({
   ...(typeof e?.fid === "string" && /^[\w-]{43}$/.test(e.fid) && { fid: e.fid }), ...(typeof e?.name === "string" && { name: e.name.slice(0, 400) }),
   ...(typeof e?.nth === "number" && Number.isSafeInteger(e.nth) && e.nth > 0 && { nth: e.nth }),
 });
+export const cleanMark = ({ note, lock }: Look): Look => ({ ...(typeof note === "string" && note && { note: [...note].slice(0, NOTE_MOST).join("") }), ...(lock === true && { lock }) });
 function cleanEgg(e?: FileEgg): FileEgg[] {
   const { fid, name, nth } = cleanFile(e);
   if (!e || fid === undefined || name === undefined || nth === undefined || !KINDS.includes(e.kind) || !Array.isArray(e.tone)) return [];
   const at = Date.parse(e.at ?? "");
   return [{ fid, name, nth, kind: e.kind, tone: e.tone.filter(t => t === "whole" || t === "split" || t === "folder"), ...(Number.isFinite(at) && { at: new Date(at).toISOString() }),
-    ...(typeof e.size === "number" && { size: e.size }), ...(e.permanent === true && { permanent: true as const }), ...(e.fresh === true && { fresh: true as const }) }];
+    ...(typeof e.size === "number" && { size: e.size }), ...(e.permanent === true && { permanent: true as const }), ...(e.fresh === true && { fresh: true as const }), ...cleanMark(e) }];
 }
 
 export const cleanLook = (e?: EggRow) => !e || !Number.isFinite(Date.parse(e.at)) || !Array.isArray(e.places) || !Array.isArray(e.tone) ? undefined : {
@@ -79,20 +82,20 @@ export const peerEggs = (state?: EggState): EggState => ({ ...peerCount(state), 
 function peerFiles(state?: EggState): EggState {
   const whole = (n?: number): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
   if (!Array.isArray(state?.files) || !whole(state.fileCount) || !whole(state.fileSum)) return {};
-  return { files: state.files.slice(0, MOST_FILES).flatMap(cleanEgg), fileCount: state.fileCount, fileSum: state.fileSum, ...(state.fileOver === true && { fileOver: true as const }) };
+  return { files: state.files.slice(0, MOST_FILES).flatMap(cleanEgg), fileCount: state.fileCount, ...(whole(state.filePre) && state.filePre && { filePre: state.filePre }), fileSum: state.fileSum, ...(state.fileOver === true && { fileOver: true as const }) };
 }
 function peerCount(state?: EggState): EggState {
   if (typeof state?.eggCount !== "number" || !Number.isSafeInteger(state.eggCount) || state.eggCount < 0) return {};
   const eggs = Array.isArray(state.eggs) ? state.eggs.slice(0, 5).flatMap(e => cleanLook(e) ?? []) : undefined;
   const whole = (n?: number) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : undefined;
-  return { eggCount: state.eggCount, eggKeep: whole(state.eggKeep), eggSum: whole(state.eggSum), eggOver: state.eggOver === true || undefined, eggs };
+  return { eggCount: state.eggCount, eggKeep: whole(state.eggKeep), eggSum: whole(state.eggSum), eggOver: state.eggOver === true || undefined, eggPre: whole(state.eggPre) || undefined, eggs };
 }
 
 // The card uses the largest known count, not the sum of its destinations.
 function eggs(job: Job, log: LogEntry[], counts: (number | null | undefined)[], sum?: Sum, virtual?: JobView): EggState {
   const known = counts.filter(n => n != null);
   if (job.draft || !known.length) return {};
-  const total = { eggKeep: job.method === "sync" ? 0 : job.keep, ...(sum && { eggSum: sum.size, eggOver: sum.over }) };
+  const total = { eggKeep: job.method === "sync" ? 0 : job.keep, ...(sum && { eggSum: sum.size, eggOver: sum.over, ...(sum.pre && { eggPre: sum.pre }) }) };
   const eggCount = Math.max(...known), limit = Math.min(eggCount, job.method === "sync" ? 1 : 5);
   if (!limit) return { eggCount, ...total, eggs: [] };
   const entries = virtual ? logOf(job.id)?.keptPart(eggCount, 0, limit) : made(job, log).slice(0, limit);
@@ -124,11 +127,15 @@ export function knownEggs(d: Data, job: Job) {
 }
 
 // How big all kept files of a card are together, as its line on the page tells. Only the log knows that, so it is read again when a file came or went, and never in between.
-type Sum = { size: number; over?: true; names?: Map<string, LogEntry["names"]> }; // names: where the files of older backups were found, by their time
+type Sum = { size: number; over?: true; pre?: number; names?: Map<string, LogEntry["names"]> }; // names: where the files of older backups were found, by their time
 type Counts = ReturnType<typeof countsOf>;
 const sums = new Map<string, Sum & { of: string }>();
 const stateOf = (d: Data, job: Job, counts: Counts) => JSON.stringify([d.logs?.[job.id]?.[0]?.at, job.method, job.keep, placesOf(job).map(({ id }, i) => [id, counts[i]])]);
-const together = (kept: { sum: number; exact: boolean }[]): Sum => ({ size: kept.reduce((n, one) => n + one.sum, 0), ...(kept.some((one) => !one.exact) && { over: true as const }) });
+// pre: at the place with the most, as eggCount is that of this place.
+function together(kept: { sum: number; exact: boolean; count: number | null; pre: number }[]): Sum {
+  const { pre } = kept.reduce((a, b) => ((b.count ?? -1) > (a.count ?? -1) ? b : a));
+  return { size: kept.reduce((n, one) => n + one.sum, 0), ...(kept.some((one) => !one.exact) && { over: true as const }), ...(pre && { pre }) };
+}
 export async function readSums(d: Data) {
   const there = new Set(d.jobs.map(({ id }) => id));
   for (const id of sums.keys()) if (!there.has(id)) sums.delete(id);

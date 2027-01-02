@@ -27,7 +27,8 @@ function Many({ at, on, onClose, its: { count, no, carry } }: MenuAt & { onClose
   const go = (way: Way, text: string): Item => ({ id: way, text, sign: <Sign of={way === "move" ? "open" : "copy"} />, no: no(way), act: () => carry(way) });
   return over(on, <Menu at={at} label="파일 메뉴" onClose={onClose} items={[
     go("move", `${count}개 영구 저장소로 이동`), go("copy", `${count}개 영구 저장소에 복사`), "line",
-    { id: "see", text: "파일 탐색기에서 보기", sign: <Sign of="folder" />, no: ONE }, { id: "address", text: "경로 복사", sign: <Sign of="link" />, no: ONE }, { id: "test", text: "복원 테스트", sign: <Sign of="restore" />, no: ONE }, { id: "fetch", text: "내려받기", sign: <Sign of="down" />, no: ONE }, "line",
+    { id: "see", text: "파일 탐색기에서 보기", sign: <Sign of="folder" />, no: ONE }, { id: "list", text: "파일 목록 보기", sign: <Sign of="lines" />, no: ONE }, { id: "address", text: "경로 복사", sign: <Sign of="link" />, no: ONE }, { id: "test", text: "복원 테스트", sign: <Sign of="restore" />, no: ONE }, { id: "fetch", text: "내려받기", sign: <Sign of="down" />, no: ONE }, "line",
+    { id: "note", text: "메모", sign: <Sign of="note" />, no: ONE }, { id: "lock", text: "잠그기", sign: <Sign of="lock" />, no: ONE }, "line",
     { id: "drop", text: "백업 파일 삭제", sign: <Sign of="remove" />, bad: true, no: ONE },
   ]} />);
 }

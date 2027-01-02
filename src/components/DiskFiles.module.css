@@ -1,0 +1,58 @@
+/* The files of one card at one place, in the box of its disk. One line for a month, one low line for a file. */
+.files { border-top: 1px solid var(--line); background: var(--well); font-size: 0.84rem; }
+.files ul { margin: 0; padding: 0; border: 0; background: none; list-style: none; }
+
+.chosen { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 14px 4px 20px; border-bottom: 1px solid var(--line); color: var(--soft); transition: background-color 0.15s; }
+.chosen[data-some] { background: color-mix(in srgb, var(--accent) 9%, var(--solid)); color: var(--ink); }
+.chosen > [role="status"] { display: flex; flex: 1; flex-wrap: wrap; gap: 0 12px; min-width: 0; font-variant-numeric: tabular-nums; }
+.chosen > [role="status"] > * { white-space: nowrap; }
+.chosen > [role="status"] b { font-weight: 700; }
+.files .clear { min-height: 32px; padding: 4px 10px; border: 0; background: none; box-shadow: none; color: var(--accent-strong); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.files .clear:disabled { visibility: hidden; }
+.files .clear:hover { background: var(--tint); }
+
+.month + .month { border-top: 1px solid var(--line); }
+.files .month > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 14px 4px 16px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); font: inherit; text-align: start; transition: background-color 0.15s; }
+.files .month > button:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.files .month > button:focus-visible { outline-offset: -3px; }
+.month > button b { min-width: 7.4em; color: var(--accent-strong); font-size: 0.88rem; font-weight: 700; }
+.month > button > span { color: var(--soft); font-variant-numeric: tabular-nums; }
+.month > button > .size { margin-inline-start: auto; color: var(--ink); }
+
+.file { display: grid; grid-template-columns: 22px 32px auto minmax(0, 1fr) minmax(4.6em, auto) auto; grid-auto-flow: column; align-items: center; gap: 10px; min-height: 46px; padding: 3px 14px 3px 20px; border-top: 1px solid color-mix(in srgb, var(--line) 62%, transparent); background: var(--solid); transition: background-color 0.15s; }
+.file:not(:has(.tick)) { grid-template-columns: 32px auto minmax(0, 1fr) minmax(4.6em, auto) auto; }
+.file[data-picked] { background: color-mix(in srgb, var(--accent) 9%, var(--solid)); }
+.tick { display: grid; place-items: center; width: 30px; height: 36px; margin: 0 -4px; cursor: pointer; }
+.tick input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.tick[data-off] { opacity: 0.4; }
+.egg { display: grid; place-items: center; width: 32px; height: 38px; }
+.file time { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.called { display: flex; align-items: center; gap: 4px 6px; min-width: 0; }
+.called small { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--soft); font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; }
+.called em { --tone: var(--ok); flex: none; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); border-radius: 99px; color: var(--tone); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 1.55; white-space: nowrap; }
+.called [data-state="last"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.called [data-state="other"] { --tone: var(--failed); }
+.called [data-state="unknown"] { --tone: var(--soft); }
+.size { font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.files .drop { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: none; box-shadow: none; color: var(--accent-strong); font-size: 0.8rem; white-space: nowrap; }
+.files .drop:hover:enabled { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.drop svg { width: 14px; height: 14px; }
+.pages { padding: 6px 14px 10px; background: var(--solid); }
+.files .sure { display: grid; gap: 6px; width: min(300px, calc(100vw - 68px)); }
+.files .sure p { justify-content: flex-start; margin: 0; }
+.sure > div { margin-top: 6px; }
+
+/* Too narrow for one line: the name and the marks go below the day. */
+@media (max-width: 720px) {
+  .file { grid-template: "tick egg when size drop" auto "tick egg called called drop" auto / 22px 32px minmax(0, 1fr) auto auto; gap: 1px 8px; padding: 6px 12px; }
+  .file:not(:has(.tick)) { grid-template: "egg when size drop" auto "egg called called drop" auto / 32px minmax(0, 1fr) auto auto; }
+  .tick { grid-area: tick; }
+  .egg { grid-area: egg; }
+  .file time { grid-area: when; overflow: hidden; text-overflow: ellipsis; }
+  .called { grid-area: called; flex-wrap: wrap; }
+  .file .size { grid-area: size; }
+  .file .drop { grid-area: drop; width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .file .drop span { display: none; }
+  .chosen { gap: 4px; padding-inline: 12px; }
+  .files .chosen > button { padding-inline: 7px; }
+}

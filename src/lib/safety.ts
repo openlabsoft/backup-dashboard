@@ -12,9 +12,9 @@ export type Level = "safe" | "fair" | "danger" | "unknown";
 export type Safety = { level: Level; rows: Record<Kind, Row>; files: boolean };
 
 // Of what a store holds only what can be restored counts.
-export const isGood = ({ state, drill }: { state?: string; drill?: string }) => state !== "other" && drill !== "failed";
+export const isGood = ({ state, drill, lost }: { state?: string; drill?: string; lost?: boolean }) => state !== "other" && drill !== "failed" && !lost;
 
-export const newestGood = <T extends { spots: { file: { state?: string; drill?: string } }[] }>(eggs: T[]) => eggs.find((egg) => isGood(egg.spots[0].file));
+export const newestGood = <T extends { spots: { file: { state?: string; drill?: string; lost?: boolean } }[] }>(eggs: T[]) => eggs.find((egg) => isGood(egg.spots[0].file));
 
 // What the PC of a card knows by itself. good: the newest good file in one of its lines, see lying.ts.
 export function liesOf(job: JobView, good: (line: string) => { at?: string } | undefined): { found: Lies[]; gaps: Kind[] } {

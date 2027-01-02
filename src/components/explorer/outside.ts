@@ -6,7 +6,7 @@ import { drawDeletion, drawMany } from "../transfers";
 import { COPIED, DELETED, during, nameIn, parentOf, shut, trace } from "./steps";
 
 // Files and folders outside of the stores, while the check at the top is on. Every request says so: without it the program refuses, see server/explore-free.controller.ts.
-export const askFree = <T>(pc: string, what: "check" | "begin", body: object) => ask<T>(`/api/explore/free/${what}`, "POST", { ...body, edit: true }, pc);
+export const askFree = <T>(pc: string, what: "check" | "begin" | `put/${"check" | "begin" | "part" | "end"}`, body: object) => ask<T>(`/api/explore/free/${what}`, "POST", { ...body, edit: true }, pc);
 export const checkFree = (pc: string, paths: string[], to?: string) => askFree<FreeCheck>(pc, "check", { paths, ...(to !== undefined && { to }) });
 
 let turns = 0;

@@ -1,5 +1,7 @@
 import { filesIn, type Form, type Shape, wordOf } from "@/lib/file-kind";
 import styles from "./Eggs.module.css";
+import { PRE_NAME } from "@/lib/pre";
+import type { Look } from "@/lib/types";
 import Mark from "./Mark";
 
 // What every egg on the page is drawn with. An egg stands for one backup file.
@@ -37,8 +39,8 @@ export const Broken = () => (
 );
 
 // At the left, above the age: it can be neither moved nor copied now.
-export const Lock = () => (
-  <g className={styles.lock} transform="translate(-13.2 -4)">
+export const Lock = ({ over }: { over?: Look }) => ( // over: what stands below it, which needs a little room
+  <g className={styles.lock} transform={over?.lock || over?.note ? "translate(-12.6 -7)" : "translate(-13.2 -4)"}>
     <circle r="4.9" />
     <path d="M-1.35-0.5V-1.4a1.35 1.35 0 0 1 2.7 0V-0.5" />
     <rect x="-2.3" y="-0.6" width="4.6" height="3.3" rx="0.8" />
@@ -54,6 +56,15 @@ export const Stored = () => (
     <path d="M-2.6-0.4H2.6V2.2a0.6 0.6 0 0 1-0.6 0.6H-2A0.6 0.6 0 0 1-2.6 2.2ZM-0.9 0.5V1.2H0.9V0.5Z" fillRule="evenodd" />
   </g>
 );
+
+// At the left, between the sign for what cannot be moved and the age: somebody locked it, or else wrote a note on it.
+// One from before a restore has a sign of its own, an arrow back.
+export const Marked = ({ lock, note }: Look) => (note === PRE_NAME
+  ? <g className={styles.before} data-mark="before" transform="translate(-13.4 2.500) scale(0.9)"><circle r="5.300" /><path d="M-2.400-1.600A2.700 2.700 0 1 1-2.500 1.300M-2.900-3.100V-1.200H-1" /></g>
+  : lock
+  ? <g className={styles.locked} data-mark="lock" transform="translate(-13.4 2.500) scale(0.9)"><circle r="4.900" /><path d="M-1.400-0.500V-1.500a1.400 1.400 0 0 1 2.800 0V-0.500" /><rect x="-2.400" y="-0.600" width="4.800" height="3.400" rx="0.800" /></g>
+  : note ? <g className={styles.noted} data-mark="note" transform="translate(-13.4 2.500) scale(0.9)"><path d="M-4.200-4.200H4.200V1.500L1.500 4.200H-4.200Z" /><path data-line d="M-2.300-1.700H2.300M-2.300 0.700H0.500" /></g> : null);
+export const LOCK = "잠긴 백업 파일";
 
 // Small ones, for the words that say what a colour or a shape means.
 export const Tiny = ({ of, broken }: { of?: Shape; broken?: boolean }) => <svg className={styles.tiny} viewBox="-15 -21.5 31 39.5" width="15" height="19" aria-hidden="true">{broken ? <Broken /> : <Shell of={[of ?? "whole"]} />}</svg>;

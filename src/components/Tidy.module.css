@@ -5,7 +5,7 @@
 .pane footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; min-height: 36px; }
 .pane footer p { flex: 1 1 0; min-width: 0; margin: 0; color: var(--failed); font-size: 0.82rem; overflow-wrap: anywhere; }
 .group { display: grid; gap: 8px; padding-block: 12px; grid-template-columns: minmax(0, 1fr); }
-.group.manage { width: min(22rem, calc(100vw - 60px)); max-height: calc(100dvh - 60px); padding: 0; overflow: auto; overscroll-behavior: contain; font-size: .94rem; }
+.group.manage { width: min(24rem, calc(100vw - 60px)); gap: 12px; max-height: calc(100dvh - 60px); padding: 0; overflow: auto; overscroll-behavior: contain; font-size: .94rem; }
 .manage .line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .manage .action { width: 100%; padding-inline: 10px; text-align: center; }
 .manage .action:has(button[aria-expanded="true"]) > button { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -20,24 +20,47 @@
 .storeName > span:not([data-role]) { display: inline-block; min-width: 6ch; vertical-align: top; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .group > p, .line > span { margin: 0; color: var(--soft); font-size: .86rem; overflow-wrap: anywhere; }
 .group:has(> .measured) { container-type: inline-size; grid-template-rows: auto repeat(3, 1fr); }
-.measured { display: grid; grid-template-columns: 24em minmax(0, 1fr); grid-template-rows: 1fr; gap: 6px 14px; }
-@container (max-width: calc(24em + 22.36rem + 14px)) {
+.measured { display: grid; grid-template-columns: 20.5em minmax(0, 1fr); grid-template-rows: 1fr; gap: 6px 14px; }
+@container (max-width: calc(20.5em + 32.5rem + 14px)) {
   .measured { grid-template-columns: minmax(0, 1fr); }
 }
 .measured > .line { width: min(100%, 24em); align-items: stretch; }
 .measured .action { align-content: center; }
-.counts { align-self: center; max-width: 32em; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1em; min-height: 1.5em; font-size: .86rem; line-height: 1.5; color: var(--soft); font-variant-numeric: tabular-nums; }
-.counts > span { display: flex; justify-content: space-between; column-gap: 4px; }
-.counts b { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
-@container (max-width: 30em) {
-  .counts { min-height: 3em; gap: 4px; }
-  .counts > span { flex-direction: column; align-items: center; }
-}
+/* A name stands right before its number. Between two of them is a line, which the first of each row has beyond the edge. Each is wide enough for millions, so that the others stay where they are. */
+.counts { align-self: center; display: flex; flex-wrap: wrap; column-gap: 1.7em; min-width: 0; min-height: 1.5em; overflow: clip; font-size: .86rem; line-height: 1.5; color: var(--soft); font-variant-numeric: tabular-nums; }
+.counts > span { box-sizing: content-box; min-width: 8.7em; margin-inline-start: calc(-.85em - 1px); padding-inline-start: .85em; border-inline-start: 1px solid var(--line); white-space: nowrap; }
+.counts > span[data-room] { min-width: 6em; }
+.counts > [data-room="some"] b { color: var(--accent-strong); }
+.counts > [data-room="none"] b { color: var(--soft); font-weight: 500; }
+.confirm[data-all] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(22rem, calc(100vw - 72px)); }
+.manage .confirm[data-all] { width: 100%; padding-block: 4px; }
+.confirm[data-all] p { flex-wrap: wrap; gap: 2px 14px; margin: 0; }
+.admin { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.admin label { display: grid; gap: 4px; margin: 0; color: var(--soft); font-size: .8rem; font-weight: 600; text-align: start; }
+.admin input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 7px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--solid); color: var(--ink); font: inherit; font-size: .94rem; font-weight: 500; }
+.admin input:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+.confirm .warns { color: var(--failed); font-weight: 700; }
+.confirm .notes { color: var(--accent-strong); font-size: .84rem; font-weight: 600; }
+.counts b { margin-inline-start: .1em; color: var(--ink); font-weight: 700; }
+@container (max-width: 36em) { .counts { min-height: 3em; } }
+/* In the speech bubble of one disk or card: what it is for, and each rule with its numbers. */
+.target { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 9px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.target > svg { width: 20px; height: 20px; color: var(--accent-strong); }
+.target div { display: grid; min-width: 0; }
+.target b { font-size: .96rem; font-weight: 700; overflow-wrap: anywhere; }
+.target small { color: var(--soft); font-size: .8rem; line-height: 1.45; overflow-wrap: anywhere; }
+.told { display: grid; gap: 7px; }
+.told .counts { padding-inline: 2px; min-height: 1.5em; font-size: .82rem; }
+.told .counts > span, .told .counts > span[data-room] { min-width: 4.9em; }
+.told[data-by="all"] { padding-top: 10px; border-top: 1px solid var(--line); }
+.told[data-by="all"] .action > button:not(:hover, [aria-expanded="true"]) { background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); }
+.told[data-by="all"] .action { justify-self: start; width: auto; min-height: 0; padding: 4px 12px; border-radius: 8px; background: none; color: var(--soft); font-size: .84rem; font-weight: 500; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .line > span:empty { display: none; }
 .action { position: relative; width: min(100%, 24em); padding: 9px 14px; min-height: 44px; color: var(--accent-strong); font-weight: 600; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
 .action > button { position: absolute; inset: 0; width: 100%; height: 100%; }
-.action > span { position: relative; z-index: 1; pointer-events: none; }
+.action > span, .action > small { position: relative; z-index: 1; pointer-events: none; }
+.action > small { display: block; font-size: .76rem; font-weight: 500; line-height: 1.35; opacity: .85; }
 .action > span input[type="text"] { pointer-events: auto; cursor: text; }
 .action > span input[type="text"]:focus { background: var(--solid); }
 .confirm p { display: flex; justify-content: center; gap: 14px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }

@@ -70,7 +70,7 @@ function build(level: "view" | "edit", virtual = false) {
     const j = await find(backup);
     return {
       ...brief(say, j), source: j.source || j.host || j.container, saves: placesOf(j).map((p) => (p.drive ? say(cloudName(p.drive)) : p.dest)).join(", "), method: j.method, keep: j.keep, fileName: j.prefix, afterFailure: j.wait ? "wait" : "retry", retryMinutes: j.retryMinutes, stopsServer: !!offOf(j),
-      ...(j.type === "folder" && { skip: j.skip ?? [], updateFirst: !!j.latest }),
+      ...(j.type === "folder" && { skip: j.skip ?? [], updateFirst: !!j.latest, changedOnly: { enabled: !!j.chain, ...(j.chain && { fullEveryDays: j.chain.fullDays }) } }),
       schedule: { time: j.time, everyDays: j.days, weekdays: j.weekdays }, restoreTest: restoreTest(j, j.drillNext), steps: steps(j).map((s) => ({ name: say(s.name), about: say(s.about) })), latest: j.log.map((e) => entry(say, e)),
       lastTest: j.trial && tested(say, j, j.trial),
     };

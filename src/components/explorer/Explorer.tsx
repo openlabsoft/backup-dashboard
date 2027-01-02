@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { zipOf } from "@/lib/explore-path";
+import { inZip, zipOf } from "@/lib/explore-path";
 import type { ExploreFound, ExploreRoots } from "@/lib/explore-types";
 import type { JobView } from "@/lib/types";
 import { tr } from "@/i18n";
@@ -15,6 +15,7 @@ import { accountsOf, marked, settled } from "./clouds";
 import type { Cols } from "./Columns";
 import Details from "./Details";
 import Drives from "./Drives";
+import DropIn from "./DropIn";
 import Edge, { type Wide, widths } from "./Edge";
 import styles from "./Explorer.module.css";
 import { EditCheck, Editing } from "./EditCheck";
@@ -28,7 +29,7 @@ import { useMenus } from "./menus";
 import { isShut, useOwn } from "./own";
 import Own from "./OwnFolders";
 import { type First, type Order, usePane } from "./pane";
-import { type Explorer as Its, type Group, type Roots, Shared, useExplorer, type View } from "./state";
+import { type Explorer as Its, type Group, packWhy, type Roots, Shared, useExplorer, type View } from "./state";
 import Tools from "./Tools";
 import Tree from "./Tree";
 import Two from "./Two";
@@ -83,11 +84,11 @@ export default function Explorer() {
   useEffect(() => {
     if (!sought || !known) return;
     let gone = false;
-    const { pc, ...body } = sought;
+    const { pc, open, ...body } = sought;
     ask<ExploreFound>("/api/explore/find", "POST", body, pc).then(({ path, entry }) => {
       if (gone) return;
-      const spot: Spot = { kind: "folder", pc, path };
-      setFirst({ path, chosen: entry?.path });
+      const into = !open || !entry ? undefined : entry.file?.shape === "folder" ? entry.path : packWhy(entry) === "" ? inZip(entry.path) : undefined, spot: Spot = { kind: "folder", pc, path: into ?? path };
+      if (into === undefined) setFirst({ path, chosen: entry?.path });
       history.replaceState({ nth: 0, spot } satisfies At, "", spotLink(spot));
       setAt({ nth: 0, spot });
       setSought(undefined);
@@ -155,6 +156,7 @@ export default function Explorer() {
         {!two && <Foot pane={pane} />}
         {acts.shown}
         {menus.shown}
+        <DropIn />
       </main>
     </Shared.Provider>
   );

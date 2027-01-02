@@ -1,4 +1,10 @@
-/* Numbers that stand on the page by themselves: a box like the one where the PCs are chosen, as wide as the list. */
-.box { padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
+/* Numbers that stand on the page by themselves: a box in the same light shade as the one where the PCs are chosen (Pcs.module.css), as wide as the list. */
+.box { padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 16%, var(--solid)); box-shadow: var(--lift); }
 .box.box > div { padding-block: 0; }
+/* On that shade the numbers are raised keys, as the view buttons (Sift.module.css). Retro has raised buttons of its own. */
+html:not([data-theme="retro"]) .box.box.box button { border-radius: 10px; box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--solid) 84%, #fff), inset 0 -2px 0 color-mix(in srgb, var(--accent) 13%, transparent), 0 1px 2px rgb(8 40 34 / 0.18), 0 3px 6px rgb(8 40 34 / 0.13); }
+.box.box.box button:not([aria-current], :disabled) { background: var(--solid); color: var(--accent-strong); }
+.box.box.box button:not([aria-current], :disabled):hover { background: color-mix(in srgb, var(--accent) 30%, var(--solid)); }
+html:not([data-theme="retro"]) .box.box.box button[aria-current] { box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--accent) 66%, #fff), inset 0 -2px 0 color-mix(in srgb, var(--accent) 78%, #000), 0 1px 2px rgb(8 40 34 / 0.3), 0 3px 6px rgb(8 40 34 / 0.24); }
+html:not([data-theme="retro"]) .box.box.box button:disabled { background: color-mix(in srgb, var(--solid) 45%, transparent); box-shadow: none; }
 @media (max-width: 760px) { .box { padding-inline: 6px; } }

@@ -28,6 +28,22 @@ export function settle(bubble: HTMLElement | null, frame: HTMLElement | null, at
   bubble.style.setProperty("--tail", `${Math.max(18, Math.min(middle - left, width - 18))}px`);
 }
 
+// Beside the bubble in which something was pressed, so that its list stays in sight: on the side that has room, and over the list where neither has.
+function settleBeside(bubble: HTMLElement | null, list: HTMLElement | null, at: string) {
+  const row = list?.querySelector(at)?.getBoundingClientRect(), all = list?.closest("[popover]")?.getBoundingClientRect();
+  if (!bubble || !row || !all) return;
+  if (!bubble.matches(":popover-open")) bubble.showPopover();
+  const { offsetWidth: width, offsetHeight: height } = bubble, page = Math.min(document.documentElement.clientWidth, document.body.getBoundingClientRect().right);
+  const side = all.right + 14 + width + 8 <= page ? "right" : all.left - 14 - width >= 8 ? "left" : "";
+  if (!side) { delete bubble.dataset.side; settle(bubble, list, at); return; }
+  const middle = Math.max(all.top + 24, Math.min(row.top + row.height / 2, all.bottom - 24)), top = Math.max(8, Math.min(middle - height / 2, window.innerHeight - height - 8));
+  bubble.dataset.side = side;
+  bubble.removeAttribute("data-under");
+  bubble.style.left = `${(side === "right" ? all.right + 14 : all.left - 14 - width) + window.scrollX}px`;
+  bubble.style.top = `${top + window.scrollY}px`;
+  bubble.style.setProperty("--tail", `${Math.max(18, Math.min(middle - top, height - 18))}px`);
+}
+
 // Puts a card next to a box: under it, over it, or where there is room. Without a box in the middle.
 export function place(card: HTMLElement, box?: DOMRect) {
   const { offsetWidth: width, offsetHeight: height } = card;
@@ -53,35 +69,42 @@ export function useInformation(open: boolean, close: () => void) {
 }
 
 // What tells more about something small that was pressed. `frame` holds the things to press; the one that is open says so with aria-expanded.
-export default function Bubble({ info, frame, at = PRESSED, below, confirm, followSize, onClose, children }: { info?: boolean; followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
+// beside: the frame is a list in another bubble, and this one stands next to that. held: such a one is open beside it, and is closed first.
+export default function Bubble({ info, frame, at = PRESSED, below, beside, held, confirm, followSize, onClose, children }: { info?: boolean; beside?: boolean; held?: boolean; followSize?: boolean; at?: string; confirm?: string; frame: RefObject<HTMLElement | null>; below?: boolean; onClose: () => void; children: React.ReactNode }) {
   useInformation(!!info, onClose);
   const bubble = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   // After every drawing: the page can grow above it while a backup runs.
-  useLayoutEffect(() => { close.current = onClose; settle(bubble.current, frame.current, at, below); });
+  useLayoutEffect(() => { close.current = onClose; if (beside) settleBeside(bubble.current, frame.current, at); else settle(bubble.current, frame.current, at, below); });
   useEffect(() => {
-    const follow = () => settle(bubble.current, frame.current, at, below);
+    let later = 0;
+    const follow = () => {
+      if (!beside) return settle(bubble.current, frame.current, at, below);
+      cancelAnimationFrame(later);
+      later = requestAnimationFrame(() => settleBeside(bubble.current, frame.current, at)); // once the other one has its place
+    };
     const observer = followSize ? new ResizeObserver(follow) : undefined;
     if (bubble.current) observer?.observe(bubble.current);
-    // A modal above this bubble owns its clicks and Escape, even when it is a sibling.
+    // A modal above this bubble owns its clicks and Escape, even when it is a sibling. One that this very press closed does too.
     const covered = (e: Event) => {
-      const modal = e.target instanceof Element && e.target.closest("dialog:modal");
-      return modal && !modal.contains(bubble.current);
+      const modal = e.target instanceof Element && e.target.closest<HTMLDialogElement>("dialog");
+      return modal && (!modal.open || modal.matches(":modal")) && !modal.contains(bubble.current);
     };
-    const away = (e: PointerEvent) => { const to = e.target as Element; if (!confirm && !covered(e) && !bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
-    const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !confirm && !covered(e)) { e.preventDefault(); close.current(); } };
+    const away = (e: PointerEvent) => { const to = e.target as Element; if (!confirm && !held && !covered(e) && !bubble.current?.contains(to) && !(at === PRESSED && frame.current?.contains(to) && to.closest("[aria-expanded]"))) close.current(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !confirm && !held && !covered(e)) { e.preventDefault(); close.current(); } };
     window.addEventListener("resize", follow);
     document.addEventListener("scroll", follow, true);
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", escape);
     return () => {
       observer?.disconnect();
+      cancelAnimationFrame(later);
       window.removeEventListener("resize", follow);
       document.removeEventListener("scroll", follow, true);
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [frame, at, below, confirm, followSize]);
+  }, [frame, at, below, beside, held, confirm, followSize]);
   const attach = (node: HTMLElement | null) => { bubble.current = node; };
   if (confirm) return (
     <dialog ref={attach} className={styles.bubble} data-confirm aria-label={confirm}

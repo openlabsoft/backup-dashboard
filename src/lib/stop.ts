@@ -8,7 +8,9 @@ import { onSlept } from "./clock";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { stopDrill } from "./drill";
+import { closeWorks } from "./drill-dock";
 import { leaveRelay } from "./relay";
+import { stopRestore } from "./restore";
 import { addAct, dataDir, read, shared, update } from "./store";
 
 // Do not interrupt the final commit of a file. Wait for each worker's cleanup.
@@ -16,7 +18,7 @@ export async function closeFiles() {
   shared.updating = true;
   for (const run of shared.runs.values()) if (!run.final) run.abort.abort();
   closeCopies();
-  await Promise.allSettled([shared.queue, stopDrill(), closeDownloads(), closeShipments()]);
+  await Promise.allSettled([shared.queue, stopDrill(), stopRestore(), closeDownloads(), closeShipments(), closeWorks()]);
   await closeParcels();
 }
 
@@ -28,6 +30,7 @@ export async function stop(from = "the page") {
   try {
     // A service that a backup switched off would stay off.
     await stopDrill();
+    await closeWorks();
     if (shared.active.size || Object.values((await read()).state).some((s) => s.stoppedService)) throw new Error("백업 중에는 중지 불가. 끝난 뒤 가능");
     await update((d) => addAct(d, null, "대시보드 중지", "off"));
     log(`stop asked for, from ${from}`);

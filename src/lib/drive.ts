@@ -1,4 +1,5 @@
 import { foldersOf } from "./folder-history";
+import { lockedHere, lostHere } from "./file-marks";
 import { warn } from "./log";
 import { FIXED } from "./fixed";
 import { createHash, randomUUID } from "node:crypto";
@@ -7,6 +8,8 @@ import { always, Cancelled, check, commit, count, signal, sleep, slowed, wentAwa
 import { NoSpace } from "./exec";
 import { accessToken, connection, DRIVE, forget, logGoogleFailure, Refused, testDriveFolder } from "./google";
 import { hash } from "./gitea";
+import { isChanged } from "./chain";
+import { trim } from "./chain-trim";
 import { spared } from "./odd";
 import type { Job, StepId } from "./types";
 import { LONG, onward } from "./s3";
@@ -25,7 +28,7 @@ export const FOLDER = "application/vnd.google-apps.folder";
 type Phase = (step: StepId) => Promise<void>;
 type Stored = { id: string; name: string; createdTime: string; size?: string; sha256Checksum?: string; appProperties?: Record<string, string> };
 
-class Later extends Error {} // worth trying again
+export class Later extends Error {} // worth trying again
 class Denied extends Error {
   constructor(public status: number) {
     super(`구글 드라이브가 거절함. (${status})`);
@@ -59,8 +62,8 @@ export async function json<T>(r: Response): Promise<T> {
   })) as T;
 }
 
-export async function patiently<T>(work: () => Promise<T>): Promise<T> {
-  const until = Date.now() - slowed() + PATIENCE, left = () => until + slowed() - Date.now();
+export async function patiently<T>(work: () => Promise<T>, patience = PATIENCE): Promise<T> {
+  const until = Date.now() - slowed() + patience, left = () => until + slowed() - Date.now();
   for (let wait = 1000; ; wait = Math.min(wait * 2, 60000)) {
     try {
       return await work();
@@ -276,16 +279,29 @@ export async function removeOld(job: Job, folder: string, set: string, phase: Ph
     await phase("old");
     const all = await backups(job, folder);
     for (const at of foldersOf(job).slice(1)) all.push(...await backups(at, driveFolderId(at.drive!.folder)));
-    const others = all.filter((b) => b.done && !b.sync && b.set !== set).sort((a, b) => (a.at < b.at ? 1 : -1));
+    // Locked ones stay and are not counted for that.
+    const named = (b: (typeof all)[number]) => b.files[0].name.replace(b.files.length > 1 ? /\.\d{3}$/ : /$^/, ""), locked = await lockedHere(job);
+    const every = all.filter((b) => b.done && !b.sync && b.set !== set), others = every.filter((b) => !locked.has(named(b))).sort((a, b) => (a.at < b.at ? 1 : -1));
+    const own = all.find((b) => b.set === set);
+    if ((own && isChanged(named(own))) || every.some((b) => isChanged(named(b)))) {
+      const items = [...(own ? [{ name: named(own), good: true, b: own }] : []), ...every.sort((a, b) => (a.at < b.at ? 1 : -1)).map((b) => ({ name: named(b), good: b.whole, b }))];
+      const left = own ? await trim(job, items, async ({ name, b }) => {
+        for (const f of b.files) await remove(job, f.id);
+        wentAway(name, b.files.reduce((n, f) => n + Number(f.size ?? 0), 0));
+      }) : items;
+      return { note: "", count: left.filter((i) => i.good).length };
+    }
     const good = others.filter((b) => b.whole);
     const kept = good.slice(0, job.keep - 1);
     // One with a missing or changed file does not count, but goes only when it is older than all that are kept: the file may still be in the trash.
     const damaged = kept.length === job.keep - 1 ? others.filter((b) => !b.whole && (!kept.length || b.at < kept.at(-1)!.at)) : [];
     for (const b of [...good.slice(job.keep - 1), ...damaged]) {
+      if ((await lockedHere(job)).has(named(b))) continue;
       for (const f of b.files) await remove(job, f.id);
-      wentAway(b.files[0].name.replace(b.files.length > 1 ? /\.\d{3}$/ : /$^/, ""), b.folder ? undefined : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0));
+      await lostHere(job, named(b));
+      wentAway(named(b), b.folder ? undefined : b.files.reduce((n, f) => n + Number(f.size ?? 0), 0));
     }
-    return { note: "", count: 1 + kept.length };
+    return { note: "", count: 1 + kept.length + every.length - others.length };
   } catch (e) {
     console.error("old backups not removed", e);
     return { note: `오래된 백업은 지우지 못함. ${(e as Error).message}` };

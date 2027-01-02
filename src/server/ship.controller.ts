@@ -31,7 +31,7 @@ export class ShipController implements OnApplicationBootstrap {
 
   @Post("offer") @HttpCode(200)
   async offer(@Body() body: Sent = {}) {
-    return offer({ job: String(body.job ?? ""), from: String(body.from ?? ""), name: String(body.name ?? "") }, body.gone === true);
+    return offer({ job: String(body.job ?? ""), from: String(body.from ?? ""), name: String(body.name ?? ""), lock: body.lock === true }, body.gone === true);
   }
   @Post("names") @HttpCode(200) names(@Body() body: Sent = {}) { return namesOf(pass(body), Number(body.from), body.take === undefined); }
   @Post("read") @HttpCode(200)

@@ -1,18 +1,23 @@
 import { countsHere } from "../lib/tab-counts";
-import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, type OnApplicationBootstrap, type OnModuleDestroy, Param, Post, Query, Req } from "@nestjs/common";
+import type { Request } from "express";
+import { WRONG } from "../lib/keep";
+import { isAll, mayDeleteAll } from "./delete-all";
 import { carry, moveFiles, putBack, standing } from "../lib/disk-moves";
 import { settleSwaps } from "../lib/swap";
-import { drop, retention, stopTask, taskSums, taskView } from "../lib/disks";
+import { drop, dropMany, retention, stopTask, taskSums, taskView } from "../lib/disks";
 import { disksPage, filesPage, usesPage, withAccounts } from "../lib/disk-pages";
 import { accountAt, accountsHere, accountsOf, view } from "../lib/disk-view";
 import { storedCopies } from "../lib/copies";
 import { lodgersHere } from "../lib/lodgers";
 import { lyingOf } from "../lib/lying";
+import { markFile } from "../lib/mark-file";
 import { cardEggs } from "../lib/recent-eggs";
 import { numbersOf, pageById } from "../lib/pages";
 import { shelfPage } from "../lib/shelf-pages";
 import { guestsNow } from "../lib/guests";
-import { type Data, read, saved } from "../lib/store";
+import { type Data, read, readHistory, saved } from "../lib/store";
+import { makers } from "../lib/shelves";
 import { alarm } from "../lib/clock";
 import { dayBegin } from "../lib/daily";
 import { placesOf } from "../lib/places";
@@ -46,7 +51,12 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   private next = Infinity;
   private tries = 0;
   private wake(at: number) { this.timer(this.next = at); }
-  private readonly seen = ({ jobs, depots = [] }: Data) => {
+  // What lies in the permanent stores is written down whenever the disks are looked at, and that is done soon after something was copied, moved or deleted too.
+  private readonly lies = alarm(() => void view().catch((e) => console.error("disks not looked at", e)));
+  private last = "";
+  private readonly seen = ({ jobs, depots = [], acts, guests }: Data) => {
+    const last = JSON.stringify([acts?.[0]?.id, guests?.length]);
+    if (last !== this.last) { this.last = last; if (guests?.length || jobs.some((j) => j.stores?.length)) this.lies(Date.now() + 60_000); }
     const places = JSON.stringify([jobs.filter((j) => !j.draft).map((j) => [placesOf(j).map(({ dest, drive }) => drive?.folder ?? dest), j.stores?.map((s) => s.dest)]), depots.map((d) => d.drive?.folder ?? d.dest)]);
     if (places === this.places) return;
     this.places = places;
@@ -72,7 +82,7 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
     saved.add(this.seen);
     void read().then(this.seen, () => this.wake(Date.now() + HOUR));
   }
-  onModuleDestroy() { saved.delete(this.seen); this.timer(); }
+  onModuleDestroy() { saved.delete(this.seen); this.timer(); this.lies(); }
 
   // `open`: somebody has the files of a disk open, so each is looked at whether it is as the backup left it.
   @Get()
@@ -122,7 +132,11 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
   }
   @Get("files")
   async files(@Query() { after, open, ...of }: Record<string, string | undefined> = {}) {
-    return filesPage(await sameLook(open === "yes", after), of, after);
+    const page = filesPage(await sameLook(open === "yes", after), of, after);
+    if (!page.months || !of.card) return page;
+    // With what the log says of each, for the eggs in the lines.
+    const job = (await read()).jobs.find(({ id }) => id === of.card), make = job && makers({ places: placesOf(job).map(({ id }) => id), sync: job.method === "sync", log: await readHistory(job.id) });
+    return make ? { ...page, items: page.items.map((file) => ({ ...file, ...make(file) })) } : page;
   }
 
   @Get("copies/:id")
@@ -140,12 +154,18 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
     return pageById(copies, (one) => JSON.stringify([one.name, one.title, one.made, one.bytes]), after);
   }
 
-  // Deletes one backup file, at one place or at all.
+  // Deletes one backup file, at one place or at all, or several, each only where it is.
   @Post("drop")
   @HttpCode(200)
   drop(@Body() body: Record<string, unknown> = {}) {
+    if (body.files !== undefined) return dropMany(body.files);
     return drop(String(body.id ?? ""), String(body.place ?? ""), String(body.name ?? ""), body.every === true, body.single === true);
   }
+
+  // A note or a lock on one backup file where it lies, see file-marks.ts.
+  @Post("mark")
+  @HttpCode(200)
+  mark(@Body() body: Record<string, unknown> = {}) { return markFile(body); }
 
   // Copies one backup file to a copy store and then deletes the original. Copying alone takes less, see jobs.controller.ts.
   @Post("move")
@@ -175,7 +195,8 @@ export class DisksController implements OnApplicationBootstrap, OnModuleDestroy 
 
   @Post("retention/apply")
   @HttpCode(200)
-  async apply(@Body() body: Record<string, unknown> = {}) {
+  async apply(@Req() req: Request, @Body() body: Record<string, unknown> = {}) {
+    if (isAll(body) && !mayDeleteAll(req)) throw new Error(WRONG.none);
     const task = await retention(body, true);
     return body.sums === true && "id" in task ? taskSums(task.id) : task;
   }

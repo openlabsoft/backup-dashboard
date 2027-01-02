@@ -8,7 +8,7 @@ import { restoreText } from "@/lib/words";
 import { block, explain, buttonState } from "./explain";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { language } from "@/i18n";
-import { FIRST_PLACE, placesOf } from "@/lib/places";
+import { FIRST_PLACE, isMany, placesOf } from "@/lib/places";
 import { cloudName } from "@/lib/steps";
 import type { FileSource, DrillReady, DrillRecord, DrillStep, DrillStepId, JobView, PcView } from "@/lib/types";
 import CardPicker from "./CardPicker";
@@ -16,6 +16,8 @@ import { ask } from "./ask";
 import Arrow from "./Arrow";
 import styles from "./DrillLog.module.css";
 import { earlier, nextOf } from "./drill-date";
+import FilePicker, { fileKey, nameAt, type PickedFile } from "./FilePicker";
+import { placeCalled } from "./store-of-place";
 import { testPeriod } from "./Drills";
 import Fold from "./Fold";
 import { bytes, time, timestamp, took } from "./format";
@@ -24,6 +26,9 @@ import { nameOf } from "./kinds";
 import { filledOf, pathOf, wholeOf } from "./folder-names";
 import { at, may } from "./me";
 import Bubble from "./Bubble";
+import KeptTests from "./KeptTests";
+import { dockWhy, type DrillWay, onlyUnpacks } from "@/lib/drill-kinds";
+import DrillWays, { dockOf, factsOf, notDocked, pulled, useDocks, wayName } from "./DrillWays";
 import type { OwnTest } from "./own-test";
 import { ALL, OURS } from "@/lib/virtual-id";
 import { rowsOf, type Sort } from "./both";
@@ -36,11 +41,15 @@ type Result = DrillRecord["result"];
 const WORD: Record<Result, string> = { ok: "성공", failed: "실패", skipped: "건너뜀", stopped: "중단" };
 const DID: Record<Result, string> = { ok: "성공했음", failed: "실패했음", skipped: "건너뛰었음", stopped: "중단했음" };
 const RESULTS = Object.keys(WORD) as Result[];
-const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["clear", "테스트 파일 삭제"]];
+const STEPS: [DrillStepId, string][] = [["find", "백업 찾기"], ["dock", "프로그램 설치"], ["fetch", "내려받기"], ["room", "빈 용량 확인"], ["unpack", "압축 풀고 검사"], ["put", "백업 넣기"], ["boot", "켜기"], ["look", "내용 확인"], ["clear", "테스트 파일 삭제"]];
+const DOCKED: DrillStepId[] = ["dock", "put", "boot", "look"]; // only when it is put back in Docker
+const PLAINLY: DrillStepId[] = ["find", "dock", "unpack", "look", "clear"]; // any other kind is unpacked right into it
+const stepsOf = (type?: string, how?: string) => (how !== "docker" ? STEPS.filter(([id]) => !DOCKED.includes(id)) : type && onlyUnpacks(type, how) ? STEPS.filter(([id]) => PLAINLY.includes(id)).map(([id, name]): (typeof STEPS)[number] => [id, id === "dock" ? "도커 준비" : name]) : STEPS);
 const DOTS = 8; // the last ones on a card: as many as its column has room for
 const FEW = 5; // in a narrower window
 const LINES = 6;
 const NONE = "\u00a0";
+const NOTHING: DrillReady["files"] = [];
 
 const MARKS = { ok: "M5 12.5l4.5 4.5L19 7.5", failed: "M12 6v7M12 17.4v.2", skipped: "M6 12h12", stopped: "M9 7v10M15 7v10" };
 const Mark = ({ of }: { of: Result }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={MARKS[of]} /></svg>;
@@ -68,12 +77,12 @@ function told(r: DrillRecord): Told {
 
 const Drilled = ({ r, nth }: { r: DrillRecord; nth: number }) => <Tip {...told(r)} pin activateOnly className={styles.mark} data-r={r.result} data-long={Math.min(String(nth).length, 4)}><Mark of={r.result} /><b>{n(nth)}</b></Tip>;
 
-const Stepper = ({ steps, live }: { steps?: DrillStep[]; live?: JobView["drilling"] }) => {
+const Stepper = ({ type, steps, live, how }: { type?: string; steps?: DrillStep[]; live?: JobView["drilling"]; how?: string }) => {
   const last = live && steps?.at(-1);
   // eslint-disable-next-line react-hooks/purity -- a clock
   const now = Date.now();
   return (
-    <ol className={styles.steps}>{STEPS.map(([id, name]) => {
+    <ol className={styles.steps} data-many={stepsOf(type, how).length > 6 || undefined}>{stepsOf(type, how).map(([id, name]) => {
       const step = steps?.find((s) => s.id === id), here = !!step && step === last && step.result !== "none", bad = step && step.result !== "ok" && step.result !== "none" ? step.result : undefined;
       return (
         <li key={id} data-l={!step ? undefined : here ? "here" : step.result === "none" ? "none" : "done"} data-r={bad}>
@@ -97,17 +106,27 @@ const readyOf = async (pc: string | undefined, id: string, file = "", source?: F
   return ready;
 };
 // Why it cannot begin. One whose room is only reckoned may: it is looked at again on the way.
-const hinders = ({ problem, exact, free, need }: DrillReady) => restoreText(problem ?? "") || (exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
+const hinders = ({ problem, exact, free, need }: DrillReady, apart = false) => restoreText(problem ?? "") || (!apart && exact && free !== undefined && need !== undefined && free < need ? "테스트 폴더의 빈 용량이 모자람" : "");
 
 // A drill right now: what is chosen, how it goes and how it ended, all at one place that keeps its size.
-function Stage({ crowd, jobs, job, begun, first = "", source, pcOf, records, waits, onPick, onNow, onStop }: { crowd?: Crowd; jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: DrillRecord[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string }) => Promise<void>; onStop: () => Promise<void> }) {
-  const [file, setFile] = useState(first);
+// inside: it is a part of a restore, where the card and the file are chosen above it. no: why none can begin there.
+export function Stage({ inside, no = "", crowd, jobs, job, begun, first = "", source: given, pcOf, records, waits, onPick, onNow, onStop }: { inside?: boolean; no?: string; crowd?: Crowd; jobs: JobView[]; job?: JobView; begun?: string; first?: string; source?: FileSource; pcOf?: (job: { pc?: string }) => string; records: DrillRecord[]; waits: boolean; onPick: (id: string) => void; onNow: (pick: { at?: string; place?: string; stored?: string; how?: string; dock?: string; keep?: boolean; on?: boolean }) => Promise<void>; onStop: () => Promise<void> }) {
+  // given: the one file that this is about. Else the newest one is taken, until one is chosen with its store.
+  const [chosen, setChosen] = useState<PickedFile | null>(null), file = chosen?.at ?? first;
+  const source = useMemo((): FileSource | undefined => given ?? (chosen ? { place: chosen.place, name: chosen.name } : undefined), [given, chosen]);
+  const [turn, setTurn] = useState(0); // what was chosen already can be chosen again
+  const [list, setList] = useState<{ files: DrillReady["files"]; latest?: string }>();
   const [loaded, setReady] = useState<DrillReady | null>(null);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState("");
   const [before, setBefore] = useState<string | null>(begun ?? null); // the newest record when it was started: another one is its result
   const live = job?.drilling, id = job?.id, pc = job?.pc, why = job ? cannot(job) : "";
   const done = before !== null && !live && !waits && records[0] && records[0].id !== before ? records[0] : undefined;
   const idle = !live && !waits && !done;
+  const [wish, setWay] = useState<DrillWay>(); // until one is chosen, it is done as the card says
+  const mine: DrillWay = job?.drillDocker ? wish ?? job.drillWay ?? { how: "unzip" } : { how: "unzip" };
+  const shown = live ?? done, how = shown ? shown.how ?? "unzip" : mine.how;
+  const plain = !!job && onlyUnpacks(job.type, how), keeps = !!job?.drillKept; // plain: no folder of the PC is used
+  const docks = useDocks(job, !!job?.drillDocker && !why && mine.how === "docker", file), dock = mine.how === "docker" ? docks.looks[mine.pc ?? ""] : undefined;
   const button = useRef<HTMLButtonElement>(null), pressed = useRef(0);
   const stage = useRef<HTMLElement>(null);
   const began = live?.at ? Date.parse(live.at) : 0;
@@ -120,26 +139,40 @@ function Stage({ crowd, jobs, job, begun, first = "", source, pcOf, records, wai
   useEffect(() => {
     if (!id || why || !idle) return;
     let left = false;
-    readyOf(pc, id, file, source).then((r) => { if (!left) setReady(r); }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: restoreText(e.message) }); });
+    readyOf(pc, id, file, source).then((r) => {
+      if (left) return;
+      setReady(r);
+      if (given || !source) setList({ files: r.files, latest: file ? undefined : r.place });
+      else if (r.all) setList({ files: r.all, latest: r.auto });
+    }, (e: Error) => { if (!left) setReady({ files: [], dir: "", problem: restoreText(e.message) }); });
     return () => { left = true; };
-  }, [id, pc, why, idle, file, source]);
+  }, [id, pc, why, idle, file, source, given, turn]);
   const ready = why ? null : loaded;
-  const known = idle ? ready : null, where = live?.where ?? done?.where ?? (job && ready?.place ? titled(job, ready.place) : "");
+  const known = idle ? ready : null, where = live?.where ?? done?.where ?? "";
+  // Where it is, known by its id: a record has only the words of it.
+  const place = !job ? undefined : live ? placeCalled(job, live.where) : done ? done.place : chosen?.place ?? ready?.place;
+  const latest = why ? undefined : file ? list?.latest : place ?? (idle ? list?.latest : undefined);
   const share = live ? Math.min(99, Math.floor(live.share * 100)) : 0;
   const gone = began ? at - began : 0, left = remaining(gone);
   const go = (what: () => Promise<void>) => { setBusy(true); setSaid(""); what().catch((e: Error) => setSaid(restoreText(e.message))).finally(() => setBusy(false)); };
-  const picker = useMemo(() => (job?.id.startsWith(OURS) ? [...jobs, job] : jobs).map((j) => ({ id: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) })), [jobs, job, pcOf]);
-  const change = (what: () => void) => { setBefore(null); setSaid(""); setReady(null); what(); };
-  const problem = said || (!job && "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known) : "");
-  const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : idle && (why || (known && bubbleReason(hinders(known))));
+  const picker = useMemo(() => (job?.id.startsWith(OURS) ? [...jobs, job] : jobs).map((j) => ({ id: j.id, name: nameOf(j), type: j.type, pc: j.pc, pcName: pcOf?.(j) })), [jobs, job, pcOf]);
+  const docked = mine.how === "docker" && dock ? dockWhy(dock) : ""; // why Docker cannot be used
+  const change = (what: () => void) => { setTurn((n) => n + 1); setBefore(null); setSaid(""); setReady(null); what(); };
+  const problem = said || (!job && "등록된 백업 없음") || (idle && !may("edit") ? "권한 없음" : "") || (known ? hinders(known, plain) : "") || (idle ? restoreText(docked) : "");
+  const reason = !job ? "등록된 백업 없음" : !may("edit") ? "권한 없음" : (idle || done) && (no || why || (known && bubbleReason(hinders(known, plain))) || restoreText(docked));
   const active = live ? "테스트 중" : waits ? "차례 기다림" : "";
-  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!ready ? "확인 중" : !ready.files.length && (bubbleReason(ready.problem ?? "") || "테스트할 백업 파일 없음")));
+  const newest = !file && done?.file && done.file !== nameAt(list?.files[0], latest) ? undefined : list?.files[0]; // a test that is over may have been of an older one
+  const fileReason = active || (!job ? "등록된 백업 없음" : why || (!list ? ready ? bubbleReason(ready.problem ?? "") || "테스트할 백업 파일 없음" : "확인 중" : !list.files.length && (bubbleReason(ready?.problem ?? "") || "테스트할 백업 파일 없음")));
   const word = live ? "테스트 중단" : waits ? "대기 취소" : done ? "다시 테스트" : "테스트 시작";
   // At once. Only when it cannot be, the button says why.
   const start = async () => {
-    const last = records[0]?.id ?? "", hinder = hinders(known ?? await readyOf(pc, id!, file, source));
+    const last = records[0]?.id ?? "", hinder = hinders(known ?? await readyOf(pc, id!, file, source), onlyUnpacks(job!.type, mine.how));
     if (hinder) { if (button.current) explain(button.current, bubbleReason(hinder)); return; }
-    await onNow({ at: file || undefined, ...(source && { place: source.place, stored: source.name }) });
+    if (mine.how === "docker") {
+      const no = dockWhy(await dockOf(job!, mine.pc, file));
+      if (no) { docks.look(mine.pc ?? ""); if (button.current) explain(button.current, restoreText(no)); return; }
+    }
+    await onNow({ at: file || undefined, ...(job!.drillDocker && { how: mine.how, ...(mine.pc && { dock: mine.pc }), ...(keeps && { keep: !!mine.keep }), ...(mine.on && mine.how === "docker" && { on: true }) }), ...(source && { place: source.place, stored: source.name }) });
     setBefore(last);
   };
   const press = () => {
@@ -151,46 +184,41 @@ function Stage({ crowd, jobs, job, begun, first = "", source, pcOf, records, wai
     go(live || waits ? onStop : start);
   };
   const facts: [string, string][] = done
-    ? [["테스트에 쓴 공간", done.most ? bytes(done.most) : ""], ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], ["저장 위치", done.where ?? ""]]
+    ? [["테스트에 쓴 공간", done.most ? bytes(done.most) : ""], done.facts ? ["확인한 내용", factsOf(done.facts)[0] ?? ""] : ["푼 파일 개수", done.files === undefined ? "" : n(done.files)], ["걸린 시간", took(done.durationMs)], done.how ? ["도커를 쓴 PC", done.dock ?? ""] : ["저장 위치", done.where ?? ""]]
     : live
       ? [["백업 파일", live.packed ? bytes(live.packed) : ""], ["저장 위치", live.where ?? ""], ["지난 시간", gone > 0 ? took(gone) : ""], ["남은 시간", left ? `약 ${took(left)}` : ""]]
-      : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)]];
+      : [["백업 파일", known?.packed ? bytes(known.packed) : ""], ...(plain ? [["도커에 필요한 용량", dock?.room ? `약 ${bytes(dock.room)}` : ""]] as [string, string][] : [["필요한 용량", known?.need === undefined ? "" : known.exact ? bytes(known.need) : `약 ${bytes(known.need)}`], ["남은 용량", known?.free === undefined ? "" : bytes(known.free)]] as [string, string][]), ...(mine.how === "docker" ? [["프로그램 내려받기", pulled(dock)]] as [string, string][] : [])];
   return (
-    <section ref={stage} className={styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 테스트">
-      <header>
+    <section ref={stage} className={inside ? styles.inside : styles.stage} data-kind={job?.type} data-on={!!live || undefined} data-r={done?.result} aria-label="지금 테스트">
+      {!inside && <><header>
         <h2><Sign of="restore" />지금 테스트</h2>
       </header>
       <div className={styles.picks}>
         <label><small>백업 카드</small>
           <CardPicker quiet className={styles.target} value={id ?? ""} empty={job ? undefined : NONE}
             crowd={crowd} cards={picker}
-            onPick={(next) => change(() => { setFile(""); onPick(next); })} />
+            onPick={(next) => change(() => { setChosen(null); setWay(undefined); setList(undefined); onPick(next); })} />
         </label>
-        <label><small>백업 파일</small><select value={file}
-          onMouseDown={(e) => { if (fileReason) { e.preventDefault(); e.currentTarget.focus(); } }}
-          onClick={(e) => { if (fileReason) explain(e.currentTarget, fileReason); }}
-          onKeyDown={(e) => {
-            if (fileReason && ["Enter", " ", "ArrowDown", "ArrowUp", "Home", "End", "F4"].includes(e.key)) {
-              e.preventDefault();
-              explain(e.currentTarget, fileReason);
-            }
-          }}
-          onChange={(e) => { if (!fileReason) change(() => setFile(e.target.value)); }}>{!source && <option value="">{why ? NONE : "최신 백업"}</option>}{ready?.files.map((f) => <option key={f.at} value={f.at}>{[time(f.at), f.size ? bytes(f.size) : ""].filter(Boolean).join("\u2002")}</option>)}</select></label>
-        <div><small>저장 위치</small><p>{where || NONE}</p></div>
-      </div>
+        <FilePicker key={job?.id} className={styles.file} job={job} files={(!why && list?.files) || NOTHING} when={timestamp} any={given ? undefined : why ? NONE : newest ? `최신 백업 ${timestamp(newest.at)}` : "최신 백업"} latest={latest} where={where} only={given?.place} anyFile={why ? undefined : (!file && done?.file) || nameAt(list?.files[0], latest)} no={fileReason}
+          value={chosen ? fileKey(chosen) : first ? fileKey({ at: first, place: given?.place ?? ready?.place ?? "" }) : ""} onPick={(next) => change(() => setChosen(next))} />
+      </div></>}
+      {job && <div className={styles.ways}><small>테스트 방식</small>
+        <DrillWays live type={job.type} keeps={keeps} way={live ? { ...mine, how: live.how ?? "unzip" } : mine} docks={docks} box={{ job, on: !!live, kept: done?.box }} no={notDocked(job)} what={active || (!may("edit") ? "권한 없음" : no || why)} onPick={(way) => { setBefore(null); setSaid(""); setWay(way); }} />
+      </div>}
       <div className={styles.body}>
         {done
           ? <Tip {...told(done)} className={styles.ring} data-end={done.result} style={{ "--p": 100 } as React.CSSProperties}><b><Mark of={done.result} /></b><small>{WORD[done.result]}</small></Tip>
           : <div className={styles.ring} style={{ "--p": live ? share : 0 } as React.CSSProperties}><b>{live ? `${share}%` : job ? <Icon type={job.type} /> : null}</b><small>{live ? "테스트 중" : waits ? "대기" : problem || !known ? NONE : "준비"}</small></div>}
         <div>
-          <Stepper steps={live?.steps ?? done?.steps} live={live} />
+          <Stepper type={job?.type} steps={live?.steps ?? done?.steps} live={live} how={how} />
           <dl style={{ "--n": facts.length } as React.CSSProperties}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || NONE}</dd></div>)}</dl>
         </div>
         <div className={styles.press}>
           <button type="button" className={live || waits ? undefined : styles.big} ref={button} {...buttonState(busy ? "진행 중" : reason || active, busy || !reason ? "busy" : "unavailable", !busy && !reason)} onClick={press}><Sign of={live || waits ? "stop" : done ? "restore" : "run"} /><Steady of={["테스트 시작", "테스트 중단", "대기 취소", "다시 테스트"]} now={word} /></button>
         </div>
       </div>
-      <p className={styles.where}><small>테스트 폴더</small><span>{live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
+      <p className={styles.where}><small>{plain ? "푸는 곳" : "테스트 폴더"}</small><span>{plain ? "도커 컨테이너 안" : live?.dir ?? done?.dir ?? (ready?.dir || NONE)}</span></p>
+      {job && <KeptTests job={job} no={active} inside={inside} />}
       <p className={styles.said} role="status" data-bad>{problem || (done && done.result !== "ok" && done.message) || NONE}</p>
     </section>
   );
@@ -261,7 +289,7 @@ function Regular({ job, filling, leaving, onGone, pc, marks, picked, waits, left
       <span className={styles.storage}>
         <small>{locations}</small>
         <span className={styles.places}>{places.map((p) => {
-          const last = [marks?.places[p.id], places.length === 1 && p.id === FIRST_PLACE ? marks?.places[""] : undefined].filter((one) => !!one).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+          const last = [marks?.places[p.id], !isMany(job) && p.id === FIRST_PLACE ? marks?.places[""] : undefined].filter((one) => !!one).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
           const name = titled(job, p.id);
           // Without saved Google folder names only a shortened link is known.
           const path = p.drive && !p.drive.s3 && !p.drive.way ? undefined : pathOf(filledOf(p), p.drive?.way);
@@ -293,7 +321,12 @@ function notes(r: Rec, s: DrillStep): string[] {
   if (s.id === "fetch") return s.result === "none" ? ["저장 위치에서 바로 읽음"] : s.result === "ok" ? [`받은 용량 ${bytes(r.packed ?? 0)}`, "크기 일치"] : [...stuck, ...(s.result === "skipped" ? room : [])];
   if (s.id === "room") return [...stuck, ...room];
   if (s.id === "unpack") return s.result === "ok" ? [`파일 ${n(r.files ?? 0)}개`, r.folder ? "파일마다 크기 일치" : "파일마다 검사 값 일치"] : [...stuck, ...(r.last ? [`마지막으로 푼 파일 ${r.last}`] : [])];
-  return s.result === "ok" ? ["테스트 폴더 비움", ...(r.most ? [`비운 용량 ${bytes(r.most)}`] : [])] : stuck;
+  if (s.id === "dock") return s.result === "ok" ? [...(r.maker ? [`버전 ${r.maker}`] : []), r.dock ?? ""] : stuck;
+  if (s.id === "put") return s.result === "ok" ? ["컨테이너에 복사"] : stuck;
+  if (s.id === "boot") return s.result === "ok" ? ["정상 응답"] : stuck;
+  if (s.id === "look") return s.result === "ok" ? factsOf(r.facts ?? {}) : stuck;
+  if (s.result === "none") return ["삭제하지 않고 남김"];
+  return s.result === "ok" ? [onlyUnpacks(r.type, r.how) ? "컨테이너 삭제" : r.how ? "테스트 폴더와 컨테이너 삭제" : "테스트 폴더 비움", ...(r.most ? [`비운 용량 ${bytes(r.most)}`] : [])] : stuck;
 }
 
 function Detail({ r, pc }: { r: Rec; pc?: string }) {
@@ -302,13 +335,13 @@ function Detail({ r, pc }: { r: Rec; pc?: string }) {
   const rows: [string, string][] = [
     ["백업 파일", r.file ?? ""], ["저장 위치", r.where ?? ""], ...(pc ? [["PC", pc]] as [string, string][] : []), ["테스트 폴더", r.dir ?? ""],
     ["시작", `${day(r.at)} ${exact(r.at)}`], ["끝", r.durationMs ? `${day(r.at)} ${exact(new Date(Date.parse(r.at) + r.durationMs).toISOString())}` : ""],
-    ["푼 파일 개수", r.files === undefined ? "" : n(r.files)], ["시작한 사람", r.by ?? "자동"],
+    ["푼 파일 개수", r.files === undefined ? "" : n(r.files)], ["테스트 방식", wayName(r.type, r.how)], ...(r.how ? [["도커를 쓴 PC", r.dock ?? ""], ["프로그램 버전", r.maker ?? ""], ...(r.box ? [["이미지", r.box.image], ["테스트 컨테이너", r.box.name]] : [])] as [string, string][] : []), ["시작한 사람", r.by ?? "자동"],
   ];
   return (
     <div className={styles.detail}>
       <section>
         <h4>진행 단계</h4>
-        <ol className={styles.line}>{STEPS.map(([id, name]) => {
+        <ol className={styles.line}>{stepsOf(r.type, r.how).map(([id, name]) => {
           const s = r.steps.find((one) => one.id === id);
           return (
             <li key={id} data-r={s && s.result !== "none" ? s.result : undefined}>
@@ -337,7 +370,7 @@ function Row({ r, nth, name, pc, open, onOpen }: { r: Rec; nth: number; name: st
         <time dateTime={r.at}>{timestamp(r.at)}</time>
         <span className={styles.end}><Drilled r={r} nth={nth} /><em>{WORD[r.result]}</em></span>
         <Kind type={r.type} />
-        <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}<span>{r.where || NONE}</span></small></span>
+        <span className={styles.who}><b>{name}</b><small>{pc && <span>{pc}</span>}{r.how && <span>도커</span>}<span>{r.where || NONE}</span></small></span>
         <span className={styles.how}><span className={styles.bar}>{r.steps.filter((s) => s.ms).map((s) => <Tip key={s.id} pin activateOnly head={STEPS.find(([id]) => id === s.id)![1]} sub={time(s.at)} rows={[["걸린 시간", took(s.ms)], ...(s.result === "ok" || s.id === "clear" || !r.message ? [] : [["이유", r.message] as [string, string]])]} tone={s.result === "ok" ? undefined : s.result} data-of={s.id} data-r={s.result === "ok" ? undefined : s.result} style={{ flexGrow: Math.max(s.ms / whole, 0.03) }} />)}</span><small>{r.message || r.file || NONE}</small></span>
         <span className={styles.much}><b>{spent(r) || NONE}</b><small>테스트에 쓴 공간</small></span>
         <span className={styles.duration}><b>{r.durationMs ? took(r.durationMs) : NONE}</b></span>
@@ -510,7 +543,7 @@ export default function DrillLog({ list, jobs, crowd, pcOf, label, file, source,
   const [result, setResult] = useState<Result | "">("");
   const [open, setOpen] = useState<string[]>([]);
   const [testPage, setTestPage] = useState(1);
-  const [looked, setLooked] = useState<{ pc: string; card: string; name?: string } | null>(null); // the card whose records are listed
+  const [looked, setLooked] = useState<{ pc: string; card: string; name?: string; type?: JobView["type"] } | null>(null); // the card whose records are listed
   const [near, setNear] = useState<{ pc?: string; id: string }[]>([]);
   const { records, total, shownPage, cards, marks, sums, by, waits, left, loaded, again, current, discard, running, soon } = useRecords(list, jobs, { pc: looked?.pc, card: looked?.card ?? "", result }, near, testPage, crowd);
   const byJob = useMemo(() => new Map(cards.map((card) => [cardKey(card.pc, card.id), card])), [cards]);
@@ -547,10 +580,10 @@ export default function DrillLog({ list, jobs, crowd, pcOf, label, file, source,
   // Keep the selected PC separate from the raw card ID used by its deletion API.
   const nameFor = (r: Rec) => nameOf(known.get(recordKey(r)) ?? { ...NAMELESS, ...r });
   const choices = useMemo(() => [
-    ...jobs.filter((j) => byJob.has(jobKey(j))).map((j) => ({ id: jobKey(j), card: j.id, name: nameOf(j), pc: j.pc, pcName: pcOf?.(j) })),
-    ...[...byJob].flatMap(([id, card]) => known.has(id) ? [] : [{ id, card: card.id, name: restoreText(nameOf({ ...NAMELESS, ...card })), pc: card.pc, pcName: pcOf?.(card) }]),
+    ...jobs.filter((j) => byJob.has(jobKey(j))).map((j) => ({ id: jobKey(j), card: j.id, name: nameOf(j), type: j.type, pc: j.pc, pcName: pcOf?.(j) })),
+    ...[...byJob].flatMap(([id, card]) => known.has(id) ? [] : [{ id, card: card.id, name: restoreText(nameOf({ ...NAMELESS, ...card })), type: card.type, pc: card.pc, pcName: pcOf?.(card) }]),
   ], [jobs, byJob, known, pcOf]);
-  const choice = !looked ? undefined : looked.card.startsWith(OURS) && looked.name ? { id: looked.card, card: looked.card, name: looked.name, pc: looked.pc, pcName: pcOf?.(looked) } : choices.find(({ id }) => id === cardKey(looked.pc, looked.card));
+  const choice = !looked ? undefined : looked.card.startsWith(OURS) && looked.name ? { id: looked.card, card: looked.card, name: looked.name, type: looked.type, pc: looked.pc, pcName: pcOf?.(looked) } : choices.find(({ id }) => id === cardKey(looked.pc, looked.card));
   if (looked && loaded && !choice) setLooked(null);
   const chosen = choice?.id ?? "";
   const scope = choice ? list.filter((p) => p.id === (choice.pc ?? "")) : list;
@@ -574,7 +607,7 @@ export default function DrillLog({ list, jobs, crowd, pcOf, label, file, source,
     starting.current.add(job.id);
     try {
       if (!job.drilling && !waits.includes(job.id)) {
-        const last = byJob.get(jobKey(job))?.last ?? "", hinder = hinders(await readyOf(job.pc, job.id));
+        const last = byJob.get(jobKey(job))?.last ?? "", hinder = hinders(await readyOf(job.pc, job.id), onlyUnpacks(job.type, job.drillWay?.how)) || (job.drillDocker && job.drillWay?.how === "docker" ? dockWhy(await dockOf(job, job.drillWay.pc)) : "");
         if (hinder) return explain(button, bubbleReason(hinder));
         await post(job, "now", {});
         setBegun(({ n }) => ({ id: job.id, n: n + 1, last }));
@@ -609,7 +642,7 @@ export default function DrillLog({ list, jobs, crowd, pcOf, label, file, source,
       </div></>}
 
       <h2 className={styles.head}>테스트 기록
-        <CardPicker className={styles.filter} cards={looked?.name && choice ? [...choices, choice] : choices} value={chosen} empty="전체 백업 카드" crowd={crowd} onPick={(next, one) => pick(() => { const card = choices.find(({ id }) => id === next); setLooked(card ? { pc: card.pc ?? "", card: card.card } : one && next.startsWith(OURS) ? { pc: one.pc ?? "", card: next, name: one.name } : null); })} />
+        <CardPicker className={styles.filter} cards={looked?.name && choice ? [...choices, choice] : choices} value={chosen} empty="전체 백업 카드" crowd={crowd} onPick={(next, one) => pick(() => { const card = choices.find(({ id }) => id === next); setLooked(card ? { pc: card.pc ?? "", card: card.card } : one && next.startsWith(OURS) ? { pc: one.pc ?? "", card: next, name: one.name, type: one.type } : null); })} />
         {nextTest && <small className={styles.forecast}>다음 테스트 <b>{nextTest}</b></small>}
       </h2>
       <Summary sums={sums} loaded={loaded && !!sums} />

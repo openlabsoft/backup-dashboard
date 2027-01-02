@@ -16,8 +16,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Run } from "./cancel";
 import { isCopied } from "./places";
+import { markAside } from "./pre";
 import { fileOf, stepText } from "./steps";
-import type { Act, FileSource, Depot, CardCloud, Guest, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Trial, VersionView, Way, Usual } from "./types";
+import type { Act, FileMark, FileSource, Depot, CardCloud, Guest, Job, LogEntry, NotifySettings, Probe, RunState, TrashView, Trial, VersionView, Way, Usual } from "./types";
 
 export const dataDir = process.env.BACKUP_DATA_DIR || path.join(process.cwd(), "data");
 export const tempHome = path.resolve(dataDir, "temp"); // where backups are made first when nobody chose another folder
@@ -31,8 +32,8 @@ const file = path.join(dataDir, "backups.json");
 
 type Trashed = { job: Job; state?: RunState; log?: LogEntry[]; at: string };
 export type Reserve = { by: string; at: string }; // an update that begins when nothing runs any more: see reserve.ts
-export type Resume = { runs: { id: string; auto?: boolean; trial?: boolean; by?: string }[]; drills: { id: string; at?: string; by?: string; source?: FileSource }[] }; // what was waiting for its turn when an update began, and goes on after it
-export type Data = { outSince?: string; relay?: import("./relay").Relay; autoDrillsReset?: true; removedTests?: string[]; records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; devPhoneOff?: string[]; self?: { id: string; keep?: import("./self-keep").Keep; restored?: { at: string; made: string; from: import("./self-types").Origin; lacks: import("./self-types").Lack[]; off?: true } } ; jobs: Job[]; ways?: Record<string, Way>; state: Record<string, RunState>; usual?: Record<string, Usual>; archived?: Record<string, Record<string, import("./types").Archived>>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; speed?: Speed; depots?: Depot[]; cardClouds?: CardCloud[]; guests?: Guest[]; outs?: import("./outs").Out[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; reserve?: Reserve; resume?: Resume; told?: string; cuts?: Record<string, 1 | 2>; full?: string[] }; // outSince: from when on the log says which older backups were deleted; ways: the names of folders in Google Drive by their ids, see ways.ts; depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; outs: backup files that were put outside of the stores, see outs.ts; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); full: disks of which it was told that they will soon be full; depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
+export type Resume = { runs: { id: string; auto?: boolean; trial?: boolean; by?: string }[]; drills: { id: string; at?: string; by?: string; source?: FileSource; way?: import("./drill-kinds").DrillWay }[] }; // what was waiting for its turn when an update began, and goes on after it
+export type Data = { added?: { once: string; id: string; name: string; at: string }[]; outSince?: string; relay?: import("./relay").Relay; autoDrillsReset?: true; keptDrills?: (import("./drill-kinds").DrillKept & { job: string })[]; removedTests?: string[]; records?: Partial<Keeping> & { hidden?: string[] }; dev?: boolean; devPhoneOff?: string[]; self?: { id: string; keep?: import("./self-keep").Keep; restored?: { at: string; made: string; from: import("./self-types").Origin; lacks: import("./self-types").Lack[]; off?: true } } ; jobs: Job[]; ways?: Record<string, Way>; state: Record<string, RunState>; usual?: Record<string, Usual>; archived?: Record<string, Record<string, import("./types").Archived>>; logs?: Record<string, LogEntry[]>; acts?: Act[]; trash?: Trashed[]; trials?: Record<string, Trial>; notify?: NotifySettings; login?: Login; pcs?: Known; bosses?: Boss[]; limits?: Partial<Limits>; speed?: Speed; depots?: Depot[]; cardClouds?: CardCloud[]; guests?: Guest[]; outs?: import("./outs").Out[]; marks?: FileMark[]; stores?: { id: string; name: string; dest: string }[]; storesMoved?: true; depotsSplit?: true; reserve?: Reserve; resume?: Resume; told?: string; cuts?: Record<string, 1 | 2>; full?: string[] }; // added: backups made from a phone, by the mark of its order, see relay-add.ts; outSince: from when on the log says which older backups were deleted; ways: the names of folders in Google Drive by their ids, see ways.ts; depots: stores that all backups can use; stores: the copy stores up to version 403, which are among the depots since they were moved (storesMoved), and only stay for an update that is taken back; outs: backup files that were put outside of the stores, see outs.ts; marks: the notes and locks of backup files, see file-marks.ts; cuts: connections to a cloud of which it was told that they end soon (1) or are cut (2); full: disks of which it was told that they will soon be full; depotsSplit: those for places and those for copies are two lists, see depots.ts; told: the commit that was installed when a newer version was last announced
 
 const ACTS_KEEP = 50; // sent with every change; the file below has them all
 const LOG_KEEP = 3; // sent with every look at the list; the history file has them all
@@ -155,6 +156,8 @@ export async function readHistory(id: string): Promise<LogEntry[]> {
 
 // The files of one backup are gone. What was said about it stays in the log. The message has the name of the file in it, so it is the only one.
 export const forgetFile = (id: string, message: string) => rewrite(id, (e) => (e.ok && e.message === message ? { ...e, gone: true } : e));
+// The card gets more places than the one it had: what was kept until now lies at that one.
+export const placeFiles = (id: string, place: string) => rewrite(id, (e) => { const name = e.ok && !e.gone && !e.names && fileOf(e.message); return name ? { ...e, names: { [place]: name } } : e; });
 // Only its files at these places are, each by its name there: it is still somewhere else. Every run that names the file is told so.
 export const forgetAt = (id: string, went: Record<string, string>) => rewrite(id, (e) => {
   const at = e.ok && !e.gone ? Object.keys(went).filter((place) => !e.goneAt?.includes(place) && nameAt(e, place) === went[place]) : [];
@@ -177,7 +180,7 @@ const rewrite = (id: string, change: (e: LogEntry) => LogEntry) => update(async 
   rememberFiles(id, left);
 });
 
-export const removeHistory = (id: string) => { latestFiles.delete(id); return fs.rm(historyFile(id), { force: true }); };
+export const removeHistory = (id: string) => { latestFiles.delete(id); return Promise.all([fs.rm(historyFile(id), { force: true }), fs.rm(path.join(dataDir, "chains", id.replace(/[^\w-]/g, "_")), { recursive: true, force: true })]).then(() => {}); }; // with the notes of chain-log.ts
 
 const TRASH_KEEP = FIXED.trash;
 export const trashView = (trash: Trashed[] = []): TrashView[] => trash.map(({ job, at }) => ({ id: job.id, name: job.name, type: job.type, at }));
@@ -214,6 +217,7 @@ export async function read(): Promise<Data> {
     const { boss, ...data } = JSON.parse(text.replace(/^\uFEFF/, "")) as Data & { boss?: Boss }; // before version 172 there was only one
     // On until somebody switched them off: what was saved before there was such a switch does not have it.
     if (data.notify?.phone) data.notify.phone = { show: true, run: true, files: true, ...data.notify.phone };
+    for (const job of [...data.jobs, ...(data.trash ?? []).map((t) => t.job)]) markAside(job);
     setLimits(data.limits);
     setSpeed(data.speed);
     learn([data.jobs, data.trash, data.depots, data.cardClouds, data.relay, data.notify, data.login, data.pcs, data.bosses]);
@@ -224,13 +228,14 @@ export async function read(): Promise<Data> {
 }
 
 // Windows refuses to replace a file while anything has it open, even for the moment of a read: try again for a while.
+// The waits are uneven: what reads the file every 50 ms would else be at it each time, and the change would be lost.
 export async function replace(from: string, to: string) {
   for (let left = 100; ; left--) {
     try {
       return await fs.rename(from, to);
     } catch (e) {
       if (!left || !["EPERM", "EACCES", "EBUSY"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
-      await new Promise((done) => setTimeout(done, 50));
+      await new Promise((done) => setTimeout(done, 20 + Math.random() * 60));
     }
   }
 }

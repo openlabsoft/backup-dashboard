@@ -9,6 +9,10 @@
 .tiles [data-tone="change"] { border-color: var(--caution-line); background: var(--caution-back); color: var(--caution-ink); }
 .tiles [data-tone="change"] dt { color: inherit; }
 
+/* What a part is for, in a line. */
+.about.about { margin: -2px 0; color: var(--soft); font-size: 0.84rem; line-height: 1.5; text-wrap: pretty; }
+.make > .about { margin-top: -7px; }
+
 .make.make { display: grid; gap: 12px; margin: 0; }
 .make > label:first-child { justify-self: start; margin: 0; }
 .careful { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--caution-ink); font-size: 0.85rem; }

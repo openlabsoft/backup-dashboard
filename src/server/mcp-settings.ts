@@ -1,3 +1,4 @@
+import { noChain } from "../lib/chain";
 import { nextDrill } from "../lib/schedule";
 import * as z from "zod";
 import { HIGHEST, MOST, START } from "../lib/limits";
@@ -52,6 +53,7 @@ export const SETTINGS = z.object({
   retryMinutes: z.number().int().min(1).max(MOST.retryMinutes).optional(),
   skip: z.array(z.string()).optional().describe("folder only: names of folders to leave out"),
   alsoFolders: z.array(z.string()).optional().describe("gitea with copy or zip only: full paths of all folders outside of its own that it uses, such as the repositories. test_backup names one that is missing"),
+  changedOnly: z.object({ enabled: z.boolean(), fullEveryDays: z.number().int().min(1).max(MOST.chainDays).optional() }).optional().describe("folder with method zip only: save only the files that changed since the last backup, and everything again every fullEveryDays days (7 when left out). Earlier backups that a later one needs are kept as well. Off unless the person wants it"),
   updateFirst: z.boolean().optional().describe("folder only: bring the Git and SVN working copies in it up to date before each backup. Copies with work that was not pushed or committed are left alone. Off unless the person wants it"),
   container: z.string().max(128).optional().describe("Databases, jenkins, teamcity and docker only: the name of the container, one of those that find_servers told of. With ssh: one that is there; leave it out when it was installed there without Docker"),
   ...SSH,
@@ -101,6 +103,11 @@ async function merge(job: Job, w: Wanted) {
   else if (job.type === "folder" && w.source && !job.source && givenName(job.prefix) && folderName(w.source)) form.prefix = free(folderName(w.source), [...starts((await read()).jobs.filter((j) => j.id !== job.id)).values()]);
   if (w.skip) form.skip = w.skip.join(", ");
   if (w.alsoFolders) form.also = w.alsoFolders.join("\n");
+  if (w.changedOnly) {
+    const why = noChain({ type: job.type, method: form.method as Job["method"] });
+    if (w.changedOnly.enabled && why) throw new Error(why);
+    Object.assign(form, { chain: w.changedOnly.enabled ? "yes" : "no", ...(w.changedOnly.fullEveryDays && { chainDays: w.changedOnly.fullEveryDays }) });
+  }
   if (w.updateFirst !== undefined) form.latest = w.updateFirst ? "yes" : "no";
   if (w.deleted) form.gone = w.deleted;
   if (w.deletedDays) form.goneDays = w.deletedDays;

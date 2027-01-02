@@ -47,6 +47,7 @@ export function madeOf(job: JobView, e: LogEntry, original: boolean): Made {
   return own.gone ? { key: `removed ${own.at} ${fileOf(own.message)}` } : { key: `made ${own.at} ${own.message}`, entry: own };
 }
 const SIGHTS = 30; // PCs that are kept ready
+const HELD = 200_000; // files that are kept ready, of all PCs together
 // The disks of a PC and what each card has there, without every single file: there can be a hundred thousand.
 function sight(pc: string): DisksView {
   const its = pcOf(pc), rev = w.revs.get(pc) ?? 0, { sights } = w.tasks, known = sights.get(pc);
@@ -67,9 +68,16 @@ function look(pc: string, own = false): Look {
   if (known?.key === key) return known;
   const made = new Map<KeptView, Made>(), tell = (file: KeptView, its: Made) => { made.set(file, its); return file; };
   const found = { key, made, view: { ...(own ? viewOf(its!, all) : sight(pc)), kept: keptIn(its, all, tell) } };
-  w.tasks.looks.set(at, found);
+  const { looks } = w.tasks;
+  looks.delete(at);
+  let held = found.made.size;
+  for (const { made } of looks.values()) held += made.size;
+  for (const [id, { made }] of looks) { if (held <= HELD) break; looks.delete(id); held -= made.size; }
+  looks.set(at, found);
   return found;
 }
+// How many files the cards of a PC have in all their places, without making a list of them.
+export const filesOn = (pc: string) => sight(pc).cards.reduce((n, { places }) => n + places.reduce((m, p) => m + (p.problem ? 0 : p.count ?? 0), 0), 0);
 type Tell = (file: KeptView, its: Made) => KeptView;
 const quiet: Tell = (file) => file;
 // A backup where it was saved, and a copy of it. last: the newest one of its card.
@@ -201,9 +209,13 @@ function preview(pc: string, rule: Rule, copies: boolean, free: boolean, listed?
     return [{ ...its, ...(isLost(job) ? { reason: "저장 위치나 백업 파일 확인 불가. 정리 제외", files: [] } : { files: keptOf(job).map((e) => ({ name: fileOf(e.message)!, at: e.at, bytes: e.size ?? 0 })) }) }];
   });
   const shown = listed && new Map(listed.map((one) => [`${one.job} ${one.place}`, new Set(one.names)]));
+  const newest = new Map(spot ? [] : cards.map((card) => [card, card.files[0]]));
   if (shown) for (const card of cards) card.files = card.files.filter((f) => shown.get(`${card.id} ${f.place ?? FIRST_PLACE}`)?.has(f.name));
   const where = spot ? "spot" : copies ? "copies" : "main";
-  const plan: Preview = { token: counts ? "" : ("all" in rule ? allPrefix(where) : "days" in rule ? dayPrefix(where, rule.days) : where + ":") + `${OURS}plan-${++w.made.tasks}`, where, spot, ...(free && { free }), ...(listed && { listed: true }), cards: cards.filter(({ files }) => !listed || files.length).map(({ files, ...card }) => ({ ...card, keep: files.filter((f, i) => !goes(f.at, i, rule)), remove: files.filter((f, i) => goes(f.at, i, rule)) })) };
+  const plan: Preview = { token: counts ? "" : ("all" in rule ? allPrefix(where) : "days" in rule ? dayPrefix(where, rule.days) : where + ":") + `${OURS}plan-${++w.made.tasks}`, where, spot, ...(free && { free }), ...(listed && { listed: true }), cards: cards.filter(({ files }) => !listed || files.length).map((one) => {
+    const { files, ...card } = one, last = "days" in rule ? newest.get(one) ?? files[0] : undefined, spared = !!last && files.includes(last) && goes(last.at, 0, rule), goesNow = (f: (typeof files)[number], i: number) => f !== last && goes(f.at, i, rule);
+    return { ...card, ...(spared && { spared }), keep: files.filter((f, i) => !goesNow(f, i)), remove: files.filter(goesNow) };
+  }) };
   if (counts) return plan;
   const { plans } = w.tasks;
   if (plans.size >= 8) plans.delete(plans.keys().next().value!);
@@ -244,18 +256,30 @@ export function disksAnswer(pc: string, what: string, query: URLSearchParams, bo
   if (what === "lying") { const job = w.jobs.get(of.card ?? ""), eggs = job && cardEggs(job.id); return eggs ? lyingOf(job!, eggs, { at: of.at, start: numbersOf(of.start, 1)[0], count: numbersOf(of.count, 1)[0] }) : []; }
   if (what === "lodgers") return [...w.stores.guests].filter((one) => one.pc === pc && pcOf(pc)).map((one): Lodger => ({ job: one.id, title: depotsOf(pcOf(pc)!).find((d) => d.id === one.depot)?.title ?? "영구 저장소", at: one.at }));
   if (what === "uses") { const view = sight(pc); return usesPage(view, of.spot ?? "", after, manyIn(view)); }
-  if (what === "files") return of.card ? filesPage({ ...sight(pc), kept: keptIn(pcOf(pc), cardsOn(pc).filter((job) => job.id === of.card && !job.wrong)) }, of, after) : listed(pc, of.spot, after);
+  if (what === "files") {
+    if (!of.card) return listed(pc, of.spot, after);
+    const page = filesPage({ ...sight(pc), kept: keptIn(pcOf(pc), cardsOn(pc).filter((job) => job.id === of.card && !job.wrong)) }, of, after), log = logOf(of.card);
+    return page.months ? { ...page, items: page.items.map((file) => { const entry = log?.file(file.name); return entry && !entry.gone ? { ...file, key: `made ${entry.at} ${entry.message}`, entry } : file; }) } : page;
+  }
   const copies = /^copies\/([\w-]+)\/page$/.exec(what)?.[1];
   if (copies) { const job = w.jobs.get(copies); if (!job) throw new Error("없는 백업"); return pageById(copiesOn(job, pc), (one) => JSON.stringify([one.name, one.title, one.made, one.bytes]), after); }
   if (what === "drop") {
-    const { id, name, place } = body as { id: string; name: string; place: string };
+    const { id, name, place, files } = body as { id: string; name: string; place: string; files?: { id: string; name: string; place: string }[] };
+    if (files !== undefined) {
+      if (!Array.isArray(files) || !files.length) throw new Error("삭제할 백업 파일 선택 필요");
+      return sumsOf(begin(pc, files.map(({ id, name, place }): Row => ({ job: id, name, place, bytes: 0, state: "waits" })), gone));
+    }
     return structuredClone(begin(pc, [{ job: id, name, place, bytes: 0, state: "waits" }], (row) => {
       if (!place.startsWith(STORE_PLACE + OURS)) return gone(row);
       row.bytes = removeVisitor(pc, id, place, name);
       row.state = "gone";
     }));
   }
-  const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("base64url"), told = (plan: Preview) => (body.sums === true ? previewSums(plan, () => false, digest) : plan);
+  const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("base64url"), told = (plan: Preview) => {
+    if (body.sums !== true) return plan;
+    const its = previewSums(plan, () => false, digest), stores = new Set(plan.cards.flatMap(({ id, store, remove }) => (remove.length ? [store ?? diskOf(w.jobs.get(id)!)] : [])));
+    return { ...its, sums: { ...its.sums, stores: stores.size } };
+  };
   const retention = what === "retention/preview" || what === "retention/apply";
   const all = retention && allOf(body);
   if (retention && !all && (body.where === "main" || body.where === "copies") && body.days === undefined) {
@@ -266,8 +290,8 @@ export function disksAnswer(pc: string, what: string, query: URLSearchParams, bo
     const { n, where, free, listed, spot } = body as { n: number; where?: string; free?: boolean; listed?: Listed[]; spot?: string };
     if (whereOf(where) === "spot") {
       if (!spot || !pcOf(pc)?.disks.some((d) => d.id === spot) || !listed?.length || !free) throw new Error("디스크 확인 불가");
-      if (!days && (!Number.isSafeInteger(n) || n < 1)) throw new Error("1 이상의 정수 입력 필요");
-      return told(preview(pc, days ? byDays(days) : { n }, spot === COPIES, true, listed, spot));
+      if (!all && !days && (!Number.isSafeInteger(n) || n < 1)) throw new Error("1 이상의 정수 입력 필요");
+      return told(preview(pc, all ? { all: true } : days ? byDays(days) : { n }, spot === COPIES, true, listed, spot));
     }
     if (body.sums === true && !listed) return long(w, cleanPreview(pc, where === "copies" ? "copies" : "main", all ? { all: true } : days ? byDays(days) : { n }, !!free, !!free && body.counts === true));
     return told(preview(pc, all ? { all: true } : days ? byDays(days) : { n }, where === "copies", !!free, listed, undefined, !!free && body.counts === true && body.sums === true));

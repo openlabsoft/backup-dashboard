@@ -1,6 +1,8 @@
 import path from "node:path";
 import { ALREADY_TESTED, readDrills } from "./drill-log";
 import { filesIn, wordOf } from "./file-kind";
+import { LOCKED } from "./file-marks";
+import { isPre } from "./pre";
 import { mask } from "./log";
 import { folderIn } from "./places";
 import { inventory, type EggSource } from "./relay-read";
@@ -53,16 +55,16 @@ export async function eggDetails(d: Data, question: Record<string, unknown>, par
   const group = at ? own.filter(f => f.at === at) : [selected];
   if (new Set(group.map(f => f.fid)).size !== group.length) throw Error();
   const dates = [...new Set(own.flatMap(f => f.at ? [f.at] : []))].sort().reverse();
-  const latest = own.filter(f => !f.permanent && f.at).map(f => f.at!).sort().at(-1);
+  const latest = own.filter(f => !f.permanent && f.at && !isPre(f.name)).map(f => f.at!).sort().at(-1);
   const tests = selected.virtual ? [] : await readDrills().catch(() => []);
   const tested = selected.virtual ? part?.jobs.find(j => j.id === id)?.drilled : undefined;
   const places = group.map(file => {
     if (!file.name || /[\\/\0\r\n]/.test(file.name) || file.name === "." || file.name === "..") throw Error();
     const drill = tested?.file === file.name && !file.permanent ? tested.result :
       tests.find(t => t.job === id && t.place === file.from && t.file === file.name && t.result !== "stopped" && t.message !== ALREADY_TESTED)?.result;
-    const no = file.sync ? "동기화 백업은 삭제 불가" : !file.permanent && at && at === latest ? "마지막 성공 백업은 삭제 불가" : undefined;
+    const no = file.sync ? "동기화 백업은 삭제 불가" : !file.permanent && at && at === latest ? "마지막 성공 백업은 삭제 불가" : file.lock ? LOCKED : undefined; // a locked one can be moved and copied all the same
     return { fid: file.fid, kind: file.kind, title: file.title, name: mask(file.name), permanent: file.permanent,
-      shape: file.form.shape, parts: file.form.parts, word: wordOf(file.form), ...location(file), account: file.account, bucket: file.bucket, drill, no };
+      shape: file.form.shape, parts: file.form.parts, word: wordOf(file.form), ...location(file), account: file.account, bucket: file.bucket, drill, no, note: file.note, lock: file.lock };
   });
   const durationMs = group.find(f => f.durationMs && f.durationMs > 0)?.durationMs;
   return { card: id, at, nth: at ? dates.indexOf(at) + 1 : undefined, kind: wordOf(selected.form),

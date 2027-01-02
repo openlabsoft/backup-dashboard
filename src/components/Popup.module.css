@@ -2,6 +2,12 @@
 .popup { flex-direction: column; width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: 16px auto auto; padding: 0; border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); overflow: hidden; box-shadow: 0 24px 70px rgb(4 20 17 / 0.4); }
 .popup[open] { display: flex; animation: rise 0.24s cubic-bezier(0.3, 1.3, 0.6, 1); }
 .popup.wide { width: min(840px, calc(100vw - 32px)); }
+.popup.roomy { width: min(1000px, calc(100vw - 32px)); }
+/* Only the tabs count for the width: what is below them takes what there is. */
+.popup.fits { width: fit-content; min-width: min(840px, calc(100vw - 32px)); max-width: min(1280px, calc(100vw - 32px)); }
+.popup.tall { height: min(720px, calc(100dvh - 32px)); margin-block: auto; }
+.tall > .body { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
+.tall > .body > section { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .popup.sized { width: 80vw; height: 80dvh; min-width: min(420px, calc(100vw - 32px)); min-height: min(360px, calc(100dvh - 32px)); max-width: calc(100vw - 32px); margin: auto; }
 .sized > .body { display: flex; flex: 1; flex-direction: column; }
 .sized > .body > section { flex: 1; min-height: 0; }
@@ -16,22 +22,10 @@
 .edge[data-edge$="w"] { left: 0; } .edge[data-edge$="e"] { right: 0; }
 @media (max-width: 700px) { .popup.sized { width: calc(100vw - 32px); height: calc(100dvh - 32px); } .edge { display: none; } }
 .popup::backdrop { background: rgb(4 20 17 / 0.55); animation: dim 0.2s; }
+.popup:has([data-page-width])::backdrop { background: rgb(4 20 17 / 0.16); } /* how wide the page gets is seen behind it */
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 @keyframes dim { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .popup[open], .popup.sized { width: 80vw; height: 80dvh; min-width: min(420px, calc(100vw - 32px)); min-height: min(360px, calc(100dvh - 32px)); max-width: calc(100vw - 32px); margin: auto; }
-.sized > .body { display: flex; flex: 1; flex-direction: column; }
-.sized > .body > section { flex: 1; min-height: 0; }
-/* What is taken hold of to pull a side or a corner. */
-.edge { position: absolute; z-index: 2; touch-action: none; }
-.edge[data-edge="n"], .edge[data-edge="s"] { left: 14px; right: 14px; height: 8px; cursor: ns-resize; }
-.edge[data-edge="w"], .edge[data-edge="e"] { top: 14px; bottom: 14px; width: 8px; cursor: ew-resize; }
-.edge[data-edge="nw"], .edge[data-edge="ne"], .edge[data-edge="sw"], .edge[data-edge="se"] { width: 24px; height: 24px; }
-.edge[data-edge="nw"], .edge[data-edge="se"] { cursor: nwse-resize; }
-.edge[data-edge="ne"], .edge[data-edge="sw"] { cursor: nesw-resize; }
-.edge[data-edge^="n"] { top: 0; } .edge[data-edge^="s"] { bottom: 0; }
-.edge[data-edge$="w"] { left: 0; } .edge[data-edge$="e"] { right: 0; }
-@media (max-width: 700px) { .popup.sized { width: calc(100vw - 32px); height: calc(100dvh - 32px); } .edge { display: none; } }
-.popup::backdrop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .popup[open], .popup::backdrop { animation: none; } }
 
 .band { --tone: var(--accent); display: flex; flex: none; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 2px solid color-mix(in srgb, var(--tone) 55%, var(--panel)); background: color-mix(in srgb, var(--tone) 20%, var(--panel)); }
 @media (min-width: 701px) { .band { cursor: move; user-select: none; } }

@@ -1,8 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { chained } from "./chain";
 import { remark, type Run, thisRun } from "./cancel";
 import { partsOf } from "./extra";
 import { placesOf } from "./places";
+import { isPre } from "./pre";
 import { fileOf, isZip } from "./steps";
 import { addAct, type Data, read, readHistory, update } from "./store";
 import type { Hold, Job, LogEntry, Usual } from "./types";
@@ -21,15 +23,15 @@ export const isOdd = (size: number, usual: number) => size < usual * LESS && (us
 // What the size depends on. With other settings what is usual is learned anew.
 export function keyOf(job: Job) {
   const { type, method, source, skip, also, extras, host, container, via, remotePath, address, instance } = job, { drive } = placesOf(job)[0];
-  return JSON.stringify([type, method, source, skip ?? [], also ?? [], extras ?? [], host, container, via, remotePath, address, instance, drive ? !!drive.files : null]);
+  return JSON.stringify([type, method, source, skip ?? [], also ?? [], extras ?? [], host, container, via, remotePath, address, instance, drive ? !!drive.files : null, ...(chained(job) ? ["chain"] : [])]);
 }
 
 // log: the newest first. Runs that found nothing changed tell no size.
 export function usualOf(job: Job, log: LogEntry[], known?: Usual): number | undefined {
   if (known && known.key !== keyOf(job)) return undefined;
-  const since = known ? Date.parse(known.since) : 0, all = log.filter((e) => e.ok && e.size !== undefined && Date.parse(e.at) >= since);
+  const since = known ? Date.parse(known.since) : 0, all = log.filter((e) => e.ok && e.size !== undefined && Date.parse(e.at) >= since && !isPre(fileOf(e.message)));
   const form = (e: LogEntry) => isZip(fileOf(e.message));
-  return middle(all.filter((e) => form(e) === form(all[0])).slice(0, LAST).map((e) => e.size!)) ?? known?.size;
+  return middle(all.filter((e) => form(e) === form(all[0])).slice(0, LAST).map((e) => e.whole ?? e.size!)) ?? known?.size;
 }
 
 // How big what is going to be backed up is, without what is left out.
@@ -71,7 +73,9 @@ async function looksOdd(job: Job, size: number, sure: boolean) {
 type Size = number | (() => Promise<number>);
 export async function spared(job: Job, size: Size): Promise<Job> {
   const sync = job.method === "sync";
-  if (sync && job.gone === "keep") return job;
+  if (job.pre || (sync && job.gone === "keep")) return job;
+  const whole = thisRun()?.pack?.link.whole; // what changed says nothing about what is left of the original
+  if (whole !== undefined) size = whole;
   const all: Job = sync ? { ...job, gone: "keep" } : { ...job, keep: Infinity };
   try {
     return await looksOdd(job, typeof size === "number" ? size : await size(), true) ? all : job;
@@ -125,6 +129,6 @@ export const confirmUsual = (id: string, at: unknown) => update((d) => {
   addAct(d, job, "용량이 줄어든 백업을 정상으로 확인. 자동 삭제 다시 시작");
 });
 
-// More backups can be there than the settings keep: while nothing is deleted, and until the next one after that.
-export const isOver = (d: Pick<Data, "usual">, id: string) => !!(d.usual?.[id]?.hold || d.usual?.[id]?.over);
-export const counting = <T extends Job>(d: Pick<Data, "usual">, job: T): T => (isOver(d, job.id) ? { ...job, keep: Infinity } : job);
+// More backups can be there than the settings keep: while nothing is deleted, and until the next one after that. Locked files are not counted either.
+export const isOver = (d: Pick<Data, "usual" | "marks">, id: string) => !!(d.usual?.[id]?.hold || d.usual?.[id]?.over || d.marks?.some((one) => one.job === id && (one.lock || isPre(one.name))));
+export const counting = <T extends Job>(d: Pick<Data, "usual" | "marks">, job: T): T => (isOver(d, job.id) ? { ...job, keep: Infinity } : job);

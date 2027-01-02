@@ -1,7 +1,7 @@
 // Run after build with node --test scripts/cloud-lock.test.mjs. Only made-up files and passwords, and a cloud that this test plays itself.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import disk, { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -33,12 +33,14 @@ const require = createRequire(import.meta.url), lib = (name) => require(`../dist
 
 // What is backed up: one file that is longer than several pieces, so that the zip is too.
 const big = randomBytes(400_000);
-await Promise.all(["data", "source/in", "near", "keep"].map((name) => mkdir(at(name), { recursive: true })));
+await Promise.all(["data", "source/in", "near", "keep", "flat", "late"].map((name) => mkdir(at(name), { recursive: true })));
 await writeFile(at("source", "in", "big.bin"), big);
 await writeFile(at("source", "note.txt"), "made up");
 const drive = (prefix, more) => ({ clientId: "", s3: { kind: "wasabi", region: "eu-west-1", bucket: "fake", prefix, accessKey: "FAKEFAKE", secretKey: "madeupkey" }, folder: `fake/${prefix}`, ...more });
 const card = (id, more) => ({ id, name: id, type: "folder", method: "zip", prefix: id, source: at("source"), tempDir: at("temp"), address: "", program: "", dest: "", days: 1, keep: 9, time: "02:00", retryMinutes: 10, enabled: false, ...more });
-await writeFile(at("data", "backups.json"), JSON.stringify({ state: {}, depotsSplit: true, storesMoved: true, jobs: [
+const long = (id) => ({ id, name: id, copy: true, dest: "", drive: drive(id) });
+await writeFile(at("data", "backups.json"), JSON.stringify({ state: {}, depotsSplit: true, storesMoved: true, depots: [long("perm")], cardClouds: [{ ...long("auto"), id: "private_auto", owner: "late", key: "line", position: 0 }], jobs: [
+  card("flat", { dest: at("flat") }), card("late", { dest: at("late") }),
   card("one", { drive: drive("one"), stores: [{ id: "keep0001", name: "", dest: at("keep") }] }), card("cut", { drive: drive("cut", { split: true, splitGb: 1 }) }),
   card("many", { dest: at("near"), stores: [{ id: "keep0002", name: "", dest: at("keep") }], more: [{ id: "cloud001", dest: "", drive: drive("many") }, { id: "cloud002", dest: "", drive: drive("more") }] }), card("bare", { drive: drive("bare", { files: true }), method: "copy" })] }));
 
@@ -47,7 +49,7 @@ const { floor } = Math;
 Math.floor = (n) => (n === 1024 ** 3 ? 150_000 : floor(n));
 
 const { JobsController } = require("../dist/server/jobs.controller.js"), controller = new JobsController();
-const { read, readHistory, shared } = lib("store"), { start } = lib("engine"), { fetchIt } = lib("download"), { openLocked, lockZip } = lib("lock"), { mask } = lib("log"), { list } = lib("job-list"), { drillNow } = lib("drill"), { formOf } = lib("job-form");
+const { read, readHistory, shared, update } = lib("store"), { start } = lib("engine"), { fetchIt } = lib("download"), { openLocked, lockZip } = lib("lock"), { mask } = lib("log"), { list } = lib("job-list"), { drillNow } = lib("drill"), { formOf } = lib("job-form");
 const job = async (id) => (await read()).jobs.find((j) => j.id === id);
 const save = async (id, more) => controller.change(id, { ...formOf(await job(id)), loose: true, ...more });
 const back = async (id) => { assert.ok(await start(id)); while (shared.active.has(id)) await new Promise((done) => setTimeout(done, 30)); const [last] = await readHistory(id); assert.ok(last.ok, last.message); return last; };
@@ -159,6 +161,8 @@ test("the restore test, the explorer and the shape of the egg know it", async ()
   stale();
   const found = await find({ job: "one", place: "first", name: lib("steps").fileOf(last.message) }, true), page = await zipList({ path: inZip(found.entry.path) }, true);
   assert.deepEqual(page.entries.map((e) => e.name).sort(), ["in", "note.txt"]);
+  const { files: [picked] } = await lib("explore-zip").zipFile(inZip(found.entry.path, "note.txt")); // what the phone takes out
+  assert.equal(String(await all(await picked.bit.open())), "made up");
   await drillNow("cut", {});
   for (let i = 0; i < 200 && !(await read()).state.cut.drill; i++) await new Promise((done) => setTimeout(done, 100));
   const { drill } = (await read()).state.cut;
@@ -181,4 +185,136 @@ test("with another password the older ones still open here, and a new one goes u
   assert.match((await back("one")).message, /\.zip 파일을/); // off: without, and the locked ones stay
   assert.equal(sent("one/").length, 3);
   await inside((await fetched("one", old)).data);
+});
+// ---- On the way into a permanent cloud ----
+
+const { ship, shipBatch, shipThere, shipView } = lib("ship"), { fileOf } = lib("steps");
+const wish = (entry, more) => ({ id: "flat", from: "first", name: fileOf(entry.message), pc: "", to: "", depot: "perm", ...more });
+const ended = async (id) => { while (!shipView(id)?.ended) await new Promise((done) => setTimeout(done, 30)); await new Promise((done) => setTimeout(done, 50)); return shipView(id).ended; };
+const next = async (id) => { await writeFile(at("source", "new.txt"), randomBytes(8)); await new Promise((done) => setTimeout(done, 1100)); return back(id); };
+const unlockedOf = async (data, pass = FIRST) => all(await (await openLocked([bitOf(data)], [pass])).open());
+const clear = async () => { assert.deepEqual(await readdir(at("data", "parcels")).catch(() => []), []); assert.ok(!(await readdir(at("temp")).catch(() => [])).length); };
+const mine = async (id) => (await read()).guests.filter((g) => g.job.id === id);
+
+test("a copy from a folder goes into a permanent cloud with the password, and one that was there stays as it is", async () => {
+  const old = await back("flat"), before = fileOf(old.message), raw = await readFile(at("flat", before));
+  await ship(wish(old), "delete", false);
+  assert.equal((await ended("flat")).text, "백업 파일 복사 완료");
+  const [[plainKey, plain]] = sent("perm/");
+  assert.match(plainKey, /\d{6}\.zip$/); // no password yet
+  assert.deepEqual(plain, raw);
+  await save("flat", { lock: "yes", lockPass: FIRST, lockAgain: FIRST });
+  const entry = await next("flat"), name = fileOf(entry.message), zip = await readFile(at("flat", name));
+  assert.match(name, /\.zip$/);
+  await ship(wish(entry), "delete", false);
+  assert.deepEqual([(await ended("flat")).text, sent("perm/").length], ["백업 파일 복사 완료", 2]);
+  const [key, data] = sent("perm/").find(([k]) => k !== plainKey), guest = (await mine("flat")).find((g) => g.name !== before);
+  assert.ok(key.endsWith(`/${name}.age`));
+  assert.deepEqual(await unlockedOf(data), zip);
+  assert.deepEqual([guest.name, guest.bytes, guest.made], [`${name}.age`, data.length, entry.at]);
+  assert.equal(data.length, lib("lock").lockedSize(zip.length));
+  assert.deepEqual(cloud.get(plainKey), plain);
+  await clear();
+  // It is known as that backup, and is given out as it was.
+  assert.equal((await lib("shelf-pages").madeBy("flat", [guest.name])).made[0].entry?.at, entry.at);
+  const { found } = await lib("disk-moves").downloadCopy("flat", `guest ${guest.id}`, guest.name), its = await lib("lock").given(found, "flat");
+  assert.deepEqual([its.name, await all(await its.files[0].bit.open())], [name, zip]);
+  // Once more: it is there. What is told of it can be compared with the one here.
+  await assert.rejects(ship(wish(entry), "delete", false), /이미 그 저장소에 있음/);
+  const look = await shipThere(wish(entry), "delete");
+  assert.deepEqual([look.there.bytes, look.sent.bytes, look.same], [zip.length, zip.length, undefined]);
+  // One that somebody locked there is not overwritten, and its note goes when it does.
+  const marks = lib("file-marks"), spot = { job: "flat", place: `guest ${guest.id}`, name: guest.name };
+  await marks.setMark(spot, { id: "flat", name: "flat" }, { note: "made up", lock: true });
+  await assert.rejects(ship(wish(entry, { over: look.there.mark }), "delete", false), new RegExp(marks.KEEPS.slice(0, 6)));
+  await marks.setMark(spot, { id: "flat", name: "flat" }, { lock: false });
+  // Overwritten only when it is asked for.
+  await ship(wish(entry, { over: look.there.mark }), "delete", false);
+  assert.ok((await ended("flat")).good);
+  const [now, ...more] = sent("perm/").filter(([k]) => k.endsWith(`${name}.age`));
+  assert.equal(more.length, 0);
+  assert.notDeepEqual(now[1], data);
+  assert.deepEqual(await unlockedOf(now[1]), zip);
+  assert.equal((await mine("flat")).length, 2);
+  assert.deepEqual((await read()).marks ?? [], []);
+  await marks.setMark({ job: "flat", place: "first", name }, { id: "flat", name: "flat" }, { note: "goes along" });
+  // Moving what is there already: compared without its password, also one from before it had any.
+  for (const one of [entry, old]) {
+    await ship(wish(one), "delete", true);
+    assert.equal((await ended("flat")).text, "이미 있어 원본만 삭제");
+  }
+  assert.deepEqual([sent("perm/").length, cloud.get(plainKey)], [2, plain]);
+  assert.deepEqual((await read()).marks.map((m) => [m.name, m.note]), [[`${name}.age`, "goes along"]]);
+  assert.deepEqual((await readdir(at("flat"))).filter((n) => n.endsWith(".zip")), []);
+  await clear();
+});
+
+test("moving several, a password that is not there, and one that does not fit", async () => {
+  const a = await next("flat"), b = await next("flat"), raw = await readFile(at("flat", fileOf(a.message))), count = sent("perm/").length;
+  await shipBatch(wish(a), [a, b].map((e) => ({ name: fileOf(e.message), from: "first" })), "delete", true, false);
+  assert.equal((await ended("flat")).text, "2개 이동");
+  assert.equal(sent("perm/").length, count + 2);
+  assert.deepEqual(await unlockedOf(sent("perm/").find(([k]) => k.endsWith(`${fileOf(a.message)}.age`))[1]), raw);
+  assert.deepEqual((await readdir(at("flat"))).filter((n) => n.endsWith(".zip")), []);
+  // The one there is another one: the original stays.
+  const c = await next("flat"), name = fileOf(c.message);
+  await ship(wish(c), "delete", false); await ended("flat");
+  await update((d) => { d.jobs.find((j) => j.id === "flat").lock.passes = []; });
+  const d = await next("flat");
+  await assert.rejects(ship(wish(d), "delete", false), /클라우드 백업 암호 필요/);
+  await update((d) => { d.jobs.find((j) => j.id === "flat").lock.passes = [FIRST]; });
+  const file = at("flat", name), { mtime, atime } = await stat(file), other = await readFile(file); other[other.length >> 1] ^= 1;
+  await writeFile(file, other); await utimes(file, atime, mtime);
+  await ship(wish(c), "delete", true).then(() => ended("flat"), (e) => ({ good: false, text: e.message })).then((end) => assert.equal(end.good, false, end.text));
+  assert.ok((await readdir(at("flat"))).includes(name));
+  assert.ok(!JSON.stringify((await read()).acts ?? []).includes(FIRST));
+  await clear();
+});
+
+test("what is kept by itself goes up locked, counts, and goes away again", async () => {
+  await save("late", { lock: "yes", lockPass: SECOND, lockAgain: SECOND });
+  const since = new Date(Date.now() - 400 * 86_400_000).toISOString(), { archiveDue } = lib("archive");
+  await update((d) => { d.jobs.find((j) => j.id === "late").archive = { line: { every: "week", keep: 1, since } }; });
+  const first = await back("late"), state = async () => (await read()).archived?.late?.line;
+  const until = async (fits) => { for (let i = 0; i < 300; i++) { const one = await state(); if (one && fits(one)) return one; await archiveDue(); await new Promise((done) => setTimeout(done, 50)); } assert.fail(JSON.stringify(await state())); };
+  const one = await until((s) => s.files.length === 1);
+  assert.equal(one.files[0].name, `${fileOf(first.message)}.age`);
+  assert.deepEqual(await unlockedOf(sent("auto/")[0][1], SECOND), await readFile(at("late", fileOf(first.message))));
+  // A week later: the next one comes, and only as many stay as are wanted.
+  const Real = Date;
+  globalThis.Date = class extends Real { constructor(...of) { if (of.length) super(...of); else super(Real.now() + 7 * 86_400_000); } static now() { return Real.now() + 7 * 86_400_000; } };
+  try {
+    const second = await next("late"), now = await until((s) => s.last.name === fileOf(second.message) && s.files.length === 1);
+    assert.equal(now.files[0].name, `${fileOf(second.message)}.age`);
+    for (let i = 0; i < 100 && sent("auto/").length > 1; i++) await new Promise((done) => setTimeout(done, 30));
+    const [[key, data], ...others] = sent("auto/");
+    assert.ok(key.endsWith(now.files[0].name) && !others.length);
+    assert.deepEqual(await unlockedOf(data, SECOND), await readFile(at("late", fileOf(second.message))));
+    assert.deepEqual((await mine("late")).map((g) => g.name), [now.files[0].name]);
+  } finally { globalThis.Date = Real; }
+});
+
+test("when what happened cannot be written down, the next try puts that right", async () => {
+  const Real = Date, { archiveAfter } = lib("archive"), line = async () => (await read()).archived?.late?.line, { rename } = disk;
+  let ahead = 7, nth = -1, hit;
+  globalThis.Date = class extends Real { constructor(...of) { if (of.length) super(...of); else super(Real.now() + ahead * 86_400_000); } static now() { return Real.now() + ahead * 86_400_000; } };
+  // The settings cannot be replaced once: at the first change after the upload began, at the second, and so on.
+  disk.rename = async (from, to) => { if (nth >= 0 && String(to).endsWith("backups.json") && nth-- === 0) { hit = true; throw Object.assign(new Error("made up"), { code: "EIO" }); } return rename(from, to); };
+  try {
+    for (let k = 0; k < 3; k++) {
+      ahead += 7;
+      hit = false;
+      await update((d) => { delete d.jobs.find((j) => j.id === "late").archive; });
+      const entry = await next("late"), name = fileOf(entry.message);
+      await new Promise((done) => setTimeout(done, 300));
+      await update((d) => { d.jobs.find((j) => j.id === "late").archive = { line: { every: "week", keep: 1, since: new Real(0).toISOString() } }; });
+      nth = k;
+      for (let i = 0; i < 200 && (await line())?.last?.name !== name; i++) { await archiveAfter("late").catch(() => {}); await new Promise((done) => setTimeout(done, 100)); }
+      nth = -1;
+      const its = sent("auto/").filter(([key]) => key.endsWith(`/${name}.age`)), known = (await mine("late")).filter((g) => g.name === `${name}.age`);
+      assert.ok(hit);
+      assert.deepEqual([(await line())?.last?.name, its.length, known.length], [name, 1, 1], `change ${k}`);
+      assert.deepEqual(await unlockedOf(its[0][1], SECOND), await readFile(at("late", name)));
+    }
+  } finally { globalThis.Date = Real; disk.rename = rename; }
 });

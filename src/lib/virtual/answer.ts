@@ -1,5 +1,5 @@
 import { numbersOf, pageById, PAGE } from "../pages";
-import type { Asked as Plan, Span } from "../plan-sums";
+import { type Asked as Plan, offOf, type Span } from "../plan-sums";
 import type { Say } from "../record-text";
 import type { JobType, JobView } from "../types";
 import { HERE, OURS } from "../virtual-id";
@@ -172,7 +172,7 @@ export async function answer({ url, method, body }: Asked, say: (query: URLSearc
     if (path === "/api/jobs/statistics") return lists.statistics(mine, { rows: of.rows, edges: numbersOf(of.days, 100), since: numbersOf(of.since, 100), of: of.of, after });
     if (path === "/api/jobs/statistics/reasons") return lists.reasons(mine, number(of.from), number(of.to), of.of, after);
     if (path === "/api/jobs/past") { const { day } = await say(query); return world.run(() => lists.pastDays(mine, day, of.of, after)); }
-    if (path === "/api/jobs/past/day") return lists.past(mine, number(of.from), number(of.to), of.off === "yes", of.of, after, of);
+    if (path === "/api/jobs/past/day") return lists.past(mine, number(of.from), number(of.to), offOf(of.off), of.of, after, of);
   }
   if (path.startsWith("/api/explore/")) return exploreAnswer(mine, path.slice("/api/explore/".length), body);
   const said = path.startsWith("/api/disks/") ? disksAnswer(mine, path.slice("/api/disks/".length), query, body) : undefined;

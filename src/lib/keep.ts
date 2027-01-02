@@ -1,4 +1,4 @@
-// What goes when old backups are deleted on the page for the disks: exactly what was chosen there, without exceptions. The page counts with it and the server deletes by it.
+// What goes when old backups are deleted on the page for the disks: exactly what was chosen there. Only by the age the newest one at each place always stays, see marked in retention.ts. The page counts with it and the server deletes by it.
 export type Where = "main" | "copies" | "spot";
 export function whereOf(value: unknown): Where {
   if (value !== "main" && value !== "copies" && value !== "spot") throw new Error("저장소 선택 필요");
@@ -16,10 +16,14 @@ export type Cleanup = { n: number } | { days: number } | { all: true };
 
 export function allOf(body: Record<string, unknown>) {
   if (!("all" in body)) return false;
-  if (body.all !== true || body.free !== true || (body.where !== "main" && body.where !== "copies") ||
-      "n" in body || "days" in body || "spot" in body || "listed" in body) throw new Error("저장소 선택 필요");
+  const spot = body.where === "spot"; // on one disk only what the page listed there goes
+  if (body.all !== true || body.free !== true || (body.where !== "main" && body.where !== "copies" && !spot) ||
+      "n" in body || "days" in body || (spot ? !body.spot : "spot" in body) || ((spot || body.listed !== undefined) && (!Array.isArray(body.listed) || !body.listed.length))) throw new Error("저장소 선택 필요");
   return true;
 }
+// What the server says when the administrator was not the right one: nothing was deleted then, and it can be tried again.
+export const WRONG = { none: "관리자 아이디와 비밀번호 필요", not: "관리자 아이디나 비밀번호가 맞지 않음", nobody: "관리자 계정 없음", often: "시도 횟수 초과" };
+export const isWrong = (message: string) => Object.values(WRONG).some((one) => message.startsWith(one));
 export const allPrefix = (where: Where) => where + ":all:";
 
 // Only the PC holding the files decides the cutoff. Never accept a date or an old unit from a client.

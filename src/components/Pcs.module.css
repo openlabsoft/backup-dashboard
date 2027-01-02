@@ -2,6 +2,10 @@
 .top > :first-child { flex: 1 1 auto; }
 /* Keep the groups together and leave room above the buttons for TabMark. */
 .top .views { flex-wrap: nowrap; min-width: 0; gap: 11px; margin: 0; padding-top: 11px; overflow-x: auto; scrollbar-width: thin; }
+/* Raised a little, as the view buttons below (Sift.module.css): the box, more so the chosen tab, and the one under the mouse. Retro has raised buttons of its own. */
+.top .views { box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--solid) 84%, #fff), inset 0 -2px 0 color-mix(in srgb, var(--accent) 9%, transparent), 0 1px 2px rgb(8 40 34 / 0.14), 0 4px 10px rgb(8 40 34 / 0.12); }
+html:not([data-theme="retro"]) .top .views.views.views button[aria-pressed="true"]:not([data-held]) { box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--accent) 66%, #fff), inset 0 -2px 0 color-mix(in srgb, var(--accent) 78%, #000), 0 1px 2px rgb(8 40 34 / 0.3), 0 3px 6px rgb(8 40 34 / 0.24); }
+html:not([data-theme="retro"]) .top .views.views:not([data-arranging]) button[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--solid) 87%, #fff); color: var(--ink); box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--solid) 84%, #fff), inset 0 -2px 0 color-mix(in srgb, var(--accent) 13%, transparent), 0 1px 2px rgb(8 40 34 / 0.18), 0 3px 6px rgb(8 40 34 / 0.14); }
 .views > span { position: relative; display: flex; flex: 1 0 auto; gap: 2px; }
 .views > span + span::before { content: ""; position: absolute; inset-block: 7px; inset-inline-start: -6px; width: 1px; background: var(--line); }
 .top .views button { position: relative; display: inline-flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 4px; padding: 6px 6px 17px; font-size: 0.9375rem; }
@@ -47,8 +51,14 @@ html[data-theme="retro"]:lang(ko) .top .views button { padding-inline: 3px; }
 .all .pc:hover { border-color: var(--field); }
 /* Which PCs, and which of their backup cards: one box, a line for each. */
 .pane { display: grid; margin-bottom: var(--apart); padding: 10px; border-radius: 16px; background: var(--solid); box-shadow: var(--lift); }
-.pick { container: pc-panel / inline-size; grid-template-columns: minmax(0, 1fr); }
+/* In a light shade of the theme, so that the white controls stand out on it. */
+.pick { container: pc-panel / inline-size; grid-template-columns: minmax(0, 1fr); background: color-mix(in srgb, var(--accent) 16%, var(--solid)); }
+.pick .list { background: var(--solid); }
+.pick .toolbar select { background-color: var(--solid); }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+/* Without PCs to choose from, the view buttons stand alone: no box around them, and in the middle. */
+.alone { margin-bottom: var(--apart); }
+.alone .controls > * { margin-inline: auto; }
 /* Reserve only the compact PC controls before wrapping the view buttons. */
 .toolbar { container: picker / inline-size; display: flex; flex: 1 1 244px; min-width: 0; align-items: flex-start; gap: 8px; min-height: 38px; }
 .pick :is(label, .one) { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 38px; padding: 6px 13px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.88rem; font-weight: 600; }

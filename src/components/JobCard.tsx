@@ -1,6 +1,9 @@
-import { Component, createRef, memo, type ReactNode, useCallback, useRef } from "react";
+import Band from "./Band";
+import band from "./Band.module.css";
+import { Component, createRef, memo, type ReactNode, Suspense, useCallback, useRef } from "react";
 import { how, still } from "./slide";
 import { block, buttonState } from "./explain";
+import { useFold } from "./folds";
 import type { JobView } from "@/lib/types";
 import styles from "./Backups.module.css";
 import Arrow from "./Arrow";
@@ -20,11 +23,13 @@ import { nameOf } from "./kinds";
 import Log from "./Log";
 import { useLying } from "./Lying";
 import { may } from "./me";
+import ChainLost from "./ChainLost";
 import Odd from "./Odd";
 import Returned from "./Returned";
 import Progress, { Brief, News } from "./Progress";
 import Remove from "./Remove";
 import { useShow } from "./show";
+import { Garden, useGardener } from "./gardener";
 import Steady from "./Steady";
 import { trouble } from "./trouble";
 import Where, { type Place } from "./Where";
@@ -151,6 +156,7 @@ export default class JobCard extends Component<Props> {
 
 const Card = memo(function Card({ job, pc, online, checked, hint, form, open, short, added, popping, leaving, hidden, onAct, onChecked, onSettings, onFold, onPlace, onTell, onRemove }: Props) {
   const [show] = useShow(job.id), { box, ...lying } = useLying(job, short);
+  const gardener = useGardener();
   const home = useRef<HTMLElement | null>(null), lines = linesOf(job), marks = useMarks(home, !short && may("edit") && lines.some((one) => one.to), job.id, true);
   const { frame, held, row, several, shown } = useDragged(job, lying, lines, { folded: short, partyOf: (id) => (marks.ids.includes(id) ? marks.ids : [id]), onBegin: () => marks.mark([]) });
   const place = useCallback((el: HTMLElement | null) => { home.current = el; box(el); frame(el); }, [box, frame]); // eggs are dragged from the head of a folded card too
@@ -166,6 +172,9 @@ const Card = memo(function Card({ job, pc, online, checked, hint, form, open, sh
   const fresh = job.draft && !job.log.length;
   const card = `${styles.job} ${bad ? styles.wrong : job.draft ? styles.unset : ""} ${trouble(job) ? styles.trouble : ""} ${popping ? styles.pop : ""} ${leaving ? styles.leaving : ""}`;
   const cancel = job.cancel && may("edit") && <button {...buttonState(job.cancel === "going" ? "취소 중" : activity, "busy", job.cancel !== "going")} onClick={() => onAct("POST", "/cancel")}><Sign of="stop" /><Steady of={["지금 백업", "취소", "취소 중"]} now={job.cancel === "going" ? "취소 중" : "취소"} /></button>;
+  const [known, setKnown] = useFold(`spots ${job.id}`, true);
+  // Open settings ask before they close, as with their own button.
+  const turnSettings = () => (open ? home.current!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings());
   return (
     <Together value={several}><li ref={place} id={job.id} data-kind={job.type} data-line={short || undefined} className={card} inert={leaving} hidden={hidden}>
       <div className={styles.badges}>
@@ -191,7 +200,7 @@ const Card = memo(function Card({ job, pc, online, checked, hint, form, open, sh
         {short && <Brief job={job} wrong={problems} />}
         {short && (cancel || (may("edit") && !job.draft && <button className={styles.once} {...run} onClick={() => onAct("POST", "/run")}><Sign of="run" />지금 백업</button>))}
         {!short && <Switch job={job} off={!may("edit")} onChange={(enabled) => onAct("PUT", "", { enabled })} />}
-        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={job.draft || bad ? styles.point : undefined} onClick={(e) => (open ? e.currentTarget.closest("li")!.querySelector<HTMLButtonElement>("[data-close]")!.click() : onSettings())}><span><Sign of="settings" />설정</span></button>}
+        {!short && may("edit") && <button data-settings data-tour="settings" {...settings} aria-expanded={open} className={job.draft || bad ? styles.point : undefined} onClick={turnSettings}><span><Sign of="settings" />설정</span></button>}
         <Arrow open={!short} onTurn={onFold} />
       </CardHead>
       {/* Open settings stay in the page when the card is folded, and keep what was typed. */}
@@ -219,16 +228,23 @@ const Card = memo(function Card({ job, pc, online, checked, hint, form, open, sh
       </div>
       <Returned job={job} />
       <Odd job={job} onAct={onAct} />
+      <ChainLost job={job} />
       <Info job={job} />
-      <Fold open={show.folders}><Where job={job} lying={lying} held={held} row={row} onOpen={onPlace} unreadable={checked?.unreadable} /></Fold>
+      <Fold open={show.folders}><section className={`${styles.slab} ${styles.spots} ${band.box}`}>
+        <Band name="백업 정보" open={known} onOpen={setKnown}><h3>백업 정보</h3></Band>
+        <Fold open={known}><Where job={job} lying={lying} held={held} row={row} onOpen={onPlace} unreadable={checked?.unreadable} /></Fold>
+      </section></Fold>
       {bad && <Faults problems={problems} onOpen={open ? undefined : onSettings} />}
       <Progress job={job} />
-      {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Fold open={show.log}><Log job={job} onAll={() => onTell("log")} /></Fold>}
+      {fresh ? <Todo job={job} onOpen={may("edit") ? onSettings : undefined} /> : <Fold open={show.log}><Log job={job} /></Fold>}
+      {/* Always there, below the log: the settings open right under it. */}
+      {may("edit") && <section className={`${styles.slab} ${styles.setting} ${band.box}`}><Band name="설정" open={open} onOpen={turnSettings}><h3>설정</h3></Band></section>}
       {form && <Fold open={open} enter><div className={styles.settings} data-form>{form}</div></Fold>}
       {may("delete") && <Remove name={nameOf(job)} activity={activity} onRemove={onRemove} />}
       </div></Fold>
       {shown}
       {marks.shown}
+      {gardener && <Suspense><Garden job={job.id} /></Suspense>}
     </li></Together>
   );
 }, (before, after) => (Object.keys(after) as (keyof Props)[]).every((key) =>

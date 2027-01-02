@@ -4,6 +4,24 @@
 
 **Designed to manage backups for a single PC or hundreds of PCs.**
 
+## Full-course service: from backup to restore
+
+**A backup file is only the start. This dashboard also shows whether the backup really comes back.**
+
+![1 Back up, 2 Restore test, 3 Look inside, 4 Restore, 5 Regular checks](docs/full-course.svg)
+
+| Backup of | Restore test in Docker | Look inside | Restore in the dashboard | Regular checks |
+| --- | --- | --- | --- | --- |
+| **Gitea** (SQLite) | Runs as a real server | In the browser | Yes | Yes |
+| **Perforce** (Helix Core) | Runs as a real server | In P4V | Yes | Yes |
+| **Folders, SVN** | Unpacked, every file checked | Its files, by command | Yes (no SVN dumps) | Yes |
+| **Databases and all other kinds** | Unpacked, every file checked | Its files, by command | Step-by-step guide | Yes |
+
+- **Your data stays safe:** tests run apart from the original, and a restore keeps the old folder next to the new one
+- **Regular checks:** the newest backup is tested every few days or on chosen weekdays, and a failed test is told by e-mail or messenger
+- **Docker is optional:** without it, a backup is unpacked into a test folder and checked there
+- **Not for synced backups:** a folder that is only kept in sync has no backup file to test or restore
+
 ## Supported features
 
 - **Backup dashboards of several PCs managed on one page:** remote settings, remote start, connection with one copied text

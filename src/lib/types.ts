@@ -1,3 +1,4 @@
+import type { BoxKept, DockFacts, DrillKept, DrillWay } from "./drill-kinds";
 import type { DailyKept, DailySettings } from "./daily";
 import type { WeeklyKept, WeeklySettings } from "./weekly";
 import type { Extra, Held } from "./held";
@@ -41,7 +42,7 @@ export type Drive = {
 export type Way = { mine?: true; names: string[]; at: string };
 
 // A place that lies in a store all backups can use, see depots.ts. sub: the folder of this backup in it; name: what the store is called, only in what the page gets.
-export type In = { id: string; sub: string; name?: string; manual?: true; previous?: { sub: string; address?: string }[] };
+export type In = { id: string; sub: string; name?: string; same?: string[]; manual?: true; previous?: { sub: string; address?: string }[] };
 // Such a store: a folder or a cloud that was set up once. A backup that uses it keeps the whole place itself, too.
 // copy: for the copies that are made by hand, and only for those. The others are only for places. The two never mix.
 export type Depot = { pending?: true; id: string; name: string; dest: string; drive?: Drive; copy?: true };
@@ -49,7 +50,7 @@ export type Depot = { pending?: true; id: string; name: string; dest: string; dr
 export type CardCloud = Depot & { owner: string; key: string; position: number; link?: string; called?: string; tail?: In & { address?: string } }; // called: what this card alone calls a store for all
 export type CloudView = DepotView & Pick<CardCloud, "key" | "position" | "link" | "tail">;
 // forCards: a cloud for copies that a card can be linked to; none from an older version
-export type DepotView = Omit<Depot, "copy"> & { forCards?: true; pc?: string; copy?: boolean; title: string; lacks: string; room?: RoomView; uses: { job: string; name: string; type: JobType; copy: boolean; at: string; sub?: string }[] };
+export type DepotView = Omit<Depot, "copy"> & { forCards?: true; pc?: string; copy?: boolean; title: string; lacks: string; same?: string[]; room?: RoomView; uses: { job: string; name: string; type: JobType; copy: boolean; at: string; sub?: string }[] };
 
 // A password for what goes to a cloud as one file, see lock.ts. id: another one with every password; passes: the one now and those before, never sent to the page; has: only in what the page gets.
 export type Lock = { on: boolean; id?: string; passes?: string[]; has?: boolean };
@@ -67,9 +68,13 @@ export type JobInput = {
   dest: string; // empty when drive is set
   drive?: Drive;
   depot?: In; // of the first place
+  spot?: string; // the place that it is looked at for alone, see only() in places.ts; never saved
+  pre?: true; // only for this run: it is the backup before a restore, see pre.ts; never saved
+  preTo?: { place: string; of: "depot" | "copy" | "own"; depot?: string }; // the place that the backup before a restore goes to, and nothing else when it is switched off; none: to those of the card. See pre-place.ts
+  preTemp?: string; // where that backup is made first, when it is not where the others of the card are
   placeId?: string; // A promoted place keeps its id in past and future records.
   placeOff?: true;
-  more?: { id: string; placeOff?: true; dest: string; drive?: Drive; depot?: In }[]; // where it goes as well; see places.ts
+  more?: { id: string; placeOff?: true; aside?: true; dest: string; drive?: Drive; depot?: In }[]; // where it goes as well; see places.ts
   // Forgejo, GitLab, and what is in held.ts.
   via?: "local" | "docker" | "ssh"; // installed on this PC, in Docker on this PC, or on another computer over SSH
   container?: string; // may be empty with ssh: installed there without Docker
@@ -91,6 +96,7 @@ export type JobInput = {
   configFile?: string; // full path of app.ini
   healthUrl?: string;
   service?: string; // Windows service name; Gitea and Perforce
+  chain?: { fullDays: number }; // a zip of a folder only: a backup holds only what changed, and every so many days there is a full one; see work/changed-only.md
   latest?: true; // folder only: Git and SVN copies in it are brought up to date first; see latest.ts
   prefix?: string; // start of the names of the backup files; see filename.ts for what is used when it was never set
   time?: string; // HH:MM
@@ -103,6 +109,7 @@ export type JobInput = {
   stores?: Store[]; // folders that kept backups can be copied to by hand
   archive?: Record<string, Archive>; // the stores for copies, by the ids of their lines, that get one backup of every week, month or year by themselves; see archive.ts
   drillDir?: string; // saved test folder while automatic tests are off
+  drillWay?: DrillWay; // how this backup is tried out, by itself or by hand; none: only unpacked, and deleted afterwards
   drill?: { days: number; skipTested?: boolean; dir: string; since?: string; time?: string; weekdays?: number[]; from?: string }; // the restore drill is on: how often, and where; see drill.ts
 };
 
@@ -142,6 +149,8 @@ export type RunState = {
   noSpace?: boolean;
   short?: Record<string, 1 | 2>; // where it was told that room is getting short: see room.ts
   size?: number; // bytes, newest backup
+  whole?: number; // of a card that keeps only what changed: how big the original was for it
+  full?: number; // and how big the last full backup is: the next one can be one
   count?: number; // backups in Google Drive after the last successful run
   same?: { print: string; set: string }; // what the original looked like for the newest backup in Google Drive
   saved?: Record<string, Saved>; // with several places: each by its id
@@ -161,7 +170,7 @@ export type Usual = { key: string; since: string; size?: number; over?: true; ho
 export type Drilled = { result: "ok" | "failed" | "skipped"; at: string; message: string; file?: string; files?: number; size?: number; durationMs: number; regular?: { at: string; result: string } | null }; // regular: this one was asked for by a person; the next regular one is counted from that one, or null: from none
 
 // One restore drill as it is kept for good, see drill-log.ts. Its steps, in order: the ones it came to.
-export type DrillStepId = "find" | "fetch" | "room" | "unpack" | "clear";
+export type DrillStepId = "find" | "dock" | "fetch" | "room" | "unpack" | "put" | "boot" | "look" | "clear"; // dock, put, boot, look: only of one that is put back in Docker
 export type DrillStep = { id: DrillStepId; at: string; ms: number; result: "ok" | "failed" | "skipped" | "stopped" | "none" }; // none: not needed this time
 export type DrillRecord = {
   id: string; job: string; name: string; type: JobType; // name and type: the backup can be gone later
@@ -172,17 +181,23 @@ export type DrillRecord = {
   file?: string; folder?: true; parts?: number; packed?: number; // folder: kept as a folder and not as a zip; packed: size of the backup
   files?: number; size?: number; most?: number; last?: string; // what was unpacked; most: the room taken at the end, before all was deleted; last: the last file unpacked, when it did not end well
   need?: number; free?: number; // in the drill folder, when it was last looked at
+  how?: "docker"; maker?: string; dock?: string; facts?: DockFacts; box?: BoxKept; // put back in Docker: which version, on which PC, and what was there. Without it only unpacked
   steps: DrillStep[];
 };
 // Before a drill right now: the kept backups there are, and the room one of them would take. exact: measured; else reckoned from the last one or from its size.
 export type FileSource = { place: string; name: string };
-export type DrillReady = { scoped?: boolean; files: { at: string; name: string; size?: number; places: string[] }[]; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
+// names: what it is called where that is not its name.
+export type KeptFile = { at: string; name: string; size?: number; places: string[]; names?: Record<string, string> };
+// all: every file there is, when only one was asked for; auto: the place whose turn it is for the newest one.
+export type DrillReady = { scoped?: boolean; files: KeptFile[]; all?: KeptFile[]; auto?: string; file?: string; place?: string; dir: string; packed?: number; need?: number; free?: number; exact?: boolean; problem?: string };
 
 // Kept backups on their way to a copy store, or to another place. share: of all of it. ended: how the last one went, until the program ends. away: it waits for a PC that is not connected.
 // file, from: the one that goes by itself, and the place it is taken from: others can have its name.
 export type Copying = { file?: string; from?: string; kind: "copy" | "move"; to: string; nth: number; of: number; share: number; waiting: boolean; away?: boolean; ended?: { good: boolean; text: string; at: string } };
 // A backup file in a copy store that came from another PC, or lies in a cloud. The backup it belongs to can be on another PC, so all that is known of it is kept with it.
 // root: which store, by what it is and not by its id; sub: the folder in it; address: of that folder in Google Drive; set: what the backup is marked with in a cloud; came: when it was complete there; made: when the backup was made.
+export type Look = { note?: string; lock?: true }; // what somebody put on a backup file, see file-marks.ts
+export type FileMark = Look & { job: string; place: string; name: string };
 export type Guest = { id: string; root: string; sub: string; address?: string; set?: string; job: { id: string; name: string; type: JobType; pc: string }; name: string; folder: boolean; parts?: number; bytes: number; made?: string; came: string };
 // since: from when on it is set like this; keep: how many of those that came like this stay there, all without it.
 export type Archive = { every: "week" | "month" | "year"; keep?: number; since: string };
@@ -205,7 +220,7 @@ export type FileKind = "zip" | "split" | "dump" | "folder" | "sync";
 
 // One finished backup, for the log on the card.
 export type Out = { n: number; size: number; blind?: number }; // size: of all of them together; blind: how many of them it does not hold, as their size is not known
-export type LogEntry = { ok: boolean; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; durationMs: number; names?: Record<string, string>; kinds?: Record<string, FileKind>; parts?: Record<string, number>; gone?: boolean; goneAt?: string[]; backAt?: Record<string, string>; out?: Out }; // out: the older backups that this run deleted, as there were more than are kept; names: what it is called at each of several places; kinds: what kind of file it is at each place, none in an older entry; gone: its files were deleted by hand; goneAt: the places where only its file there was, while it is still at another; backAt: when its file came back to a place, as moving it away was undone; at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
+export type LogEntry = { ok: boolean; maker?: string; cancelled?: boolean; at: string; message: string; step?: string; stepNo?: number; stepOf?: number; size?: number; whole?: number; durationMs: number; names?: Record<string, string>; kinds?: Record<string, FileKind>; parts?: Record<string, number>; gone?: boolean; goneAt?: string[]; backAt?: Record<string, string>; out?: Out }; // whole: of a card that keeps only what changed, how big the original was; out: the older backups that this run deleted, as there were more than are kept; maker: the version of the program it came from, see drill-pack.ts; names: what it is called at each of several places; kinds: what kind of file it is at each place, none in an older entry; gone: its files were deleted by hand; goneAt: the places where only its file there was, while it is still at another; backAt: when its file came back to a place, as moving it away was undone; at: when it began; step: where it failed, stepNo: which one that is; an older entry has only the name
 
 // One thing that happened, for the line of recent activity: what was done on the page, and how a backup ended.
 export type Act = { id: string; job: string; name: string; text: string; tone: "did" | "ok" | "failed" | "off"; by?: string; at: string }; // job: empty for the program itself; by: the member who did it, or empty when the program did it by itself. None from an older version
@@ -218,9 +233,11 @@ type HookWay = { on: boolean; url: string };
 export type TelegramWay = { on: boolean; token: string; chat: string };
 // key: from the file of the service account; list: the phones with the app, the newest first.
 export type PhoneKey = { project: string; email: string; keyId?: string; privateKey: string };
-export type Phone = { relay?: { uid: string; key: string }; running?: true; id: string; name: string; token: string; at: string };
-export type PhoneOptions = { files?: boolean; show?: boolean; run?: boolean; minutes?: number };
-export type PhoneWay = PhoneOptions & { on: boolean; key: PhoneKey; list: Phone[] };
+export type DomainLink = { state: "ok" | "unsure"; why?: string };
+export type Phone = { relay?: { uid: string; key: string }; ip?: true; web?: true; running?: true; mute?: true; cards?: true; id: string; name: string; token: string; at: string }; // cards: its app reads the cards page by page, see relay-cards.ts; mute: its token is dead, no message gets there until the app sends another one; ip: it comes to this PC itself, without Firebase, see relay-ip.ts; web: and was told the https address
+export type PhoneOptions = { add?: boolean; drill?: boolean; stores?: boolean; files?: boolean; show?: boolean; run?: boolean; minutes?: number };
+export type PhoneWay = PhoneOptions & { on: boolean; key?: PhoneKey; file?: string; ip?: { on: boolean; url?: string; own?: string; ownOn?: boolean }; web?: { on: boolean; url: string }; port?: number; list: Phone[] }; // own: an address and port that somebody wrote down instead, with its own switch, see phone-way.ts; web: they come by this https address; port: where both of these arrive, see phone-door.ts; file: the name of the key file, unknown for one from before; url: the address of this PC that a phone is told, none for the one that leads out
+export type PhoneLink = { state: "none" | "ok" | "bad" | "unknown"; why?: string }; // whether Google takes the key; unknown: it could not be asked
 export type HookName = "slack" | "discord" | "teams" | "webhook";
 // language: none to follow the operating system; chosen: picked by hand, also when it is the same one; os: the last one of the operating system that was found for sure.
 export type NotifySettings = { language?: string; chosen?: boolean; os?: string; kakao?: KakaoWay; mail?: MailWay; telegram?: TelegramWay; phone?: PhoneWay; daily?: DailyKept; weekly?: WeeklyKept } & Partial<Record<HookName, HookWay>>;
@@ -231,7 +248,7 @@ export type NotifyView = {
   os: string; // the language of the operating system
   chosen: boolean; // picked by hand, and not that of the operating system
   telegram: { on: boolean; hasToken: boolean; chat: string };
-  phone: PhoneOptions & { on: boolean; hasKey: boolean; list: (Pick<Phone, "id" | "name" | "at"> & { leaving?: boolean; pushOnly?: boolean; paired?: boolean })[] };
+  phone: PhoneOptions & { on: boolean; hasKey: boolean; file: string; ip: { on: boolean; url: string; own: string; ownOn: boolean; out: boolean; addresses: { url: string; kind: "wire" | "air" }[] }; web: { on: boolean; url: string }; port: number; door: "open" | "closed" | "taken"; list: (Pick<Phone, "id" | "name" | "at" | "ip" | "web"> & { leaving?: boolean; pushOnly?: boolean; paired?: boolean; mute?: boolean })[] };
   kakao: { on: boolean; restKey: string; hasSecret: boolean; connection: "none" | "ok" | "expired"; redirect: string };
   mail: { on: boolean; user: string; hasPassword: boolean; to: string; host: string };
 } & Record<HookName, { on: boolean; hasUrl: boolean }>;
@@ -259,7 +276,7 @@ export type Probe = { missing?: string; // the folder to be backed up that canno
 // How much room there is. No total: without a limit.
 export type Room = { total: number | null; free: number | null };
 // need: about that much for the next backups, more: what is missing for it. short: 1 when it will not do for all that are to be kept, 2 when not even for the next one.
-export type RoomView = Room & { pathFault?: { reason: "checking" | "drive" | "missing" | "read"; drive?: string; since: number }; known: boolean; need: number | null; more: number; short: 0 | 1 | 2; size?: number; cards?: number; disk?: string }; // size: of the original, once it was measured. need and more are of all backups on that disk or in that account together: cards says of how many, disk is the same for all of them
+export type RoomView = Room & { pathFault?: { reason: "checking" | "drive" | "missing" | "read"; drive?: string; since: number }; known: boolean; need: number | null; more: number; short: 0 | 1 | 2; size?: number; files?: number; unsized?: true; cards?: number; disk?: string }; // size, files: of the original, once it was measured; unsized: it could not be. need and more are of all backups on that disk or in that account together: cards says of how many, disk is the same for all of them
 
 // How much a member may do: only look; also change settings and start backups; also delete. The administrator also has the dashboard itself and the members.
 export type Level = "view" | "edit" | "delete" | "admin";
@@ -291,6 +308,8 @@ export type JobView = Job & {
   cloudStores?: CloudView[];
   archived?: Record<string, ArchivedView>; // by the ids of the lines; none from a PC with an older version, where nothing is kept by itself
   locks?: true; // what goes to a cloud can have a password; not told by an older version
+  preTemps?: true; // and the folder that it is made in
+  prePlaces?: true; // the place of the backup before a restore can be chosen; not told by an older version
   ownTails?: true; // the folder in a store of the card alone can be chosen; not told by an older version
   pc?: string; // the id of the PC it is on; none for the one that was asked
   status: JobStatus;
@@ -311,8 +330,10 @@ export type JobView = Job & {
   cancel: "can" | "going" | null; // can: a running backup that may be cancelled; going: it was, and is being tidied up
   saved: RunState["saved"] | null; // with several places
   drilled?: Drilled | null; // none from a PC with an older version
-  drilling?: ({ share: number } & Partial<Pick<DrillRecord, "at" | "where" | "dir" | "steps" | "packed"> & { done: number; total: number }>) | null; // while a restore drill runs
+  drilling?: ({ share: number } & Partial<Pick<DrillRecord, "at" | "where" | "dir" | "steps" | "packed" | "how" | "maker" | "dock"> & { done: number; total: number }>) | null; // while a restore drill runs
   copying?: Copying | null; // none from a PC with an older version
+  drillDocker?: true; // it can be tried out in Docker; absent on PCs without that
+  drillKept?: DrillKept[]; // what its tests left on purpose; absent on PCs without that option
   drillSkipTested?: boolean; // effective default, absent on PCs without this option
   drillNext?: number | null; // missing on PCs without timed restore tests
   drillHome?: string; // where one is held when no other folder was chosen

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cloudName } from "@/lib/steps";
 import type { DepotView, PcView } from "@/lib/types";
-import { language } from "@/i18n";
+import { language, tr } from "@/i18n";
 import Arrow from "./Arrow";
 import { ask } from "./ask";
 import { Says } from "./Bubble";
@@ -11,6 +11,7 @@ import Fold from "./Fold";
 import { bytes } from "./format";
 import { Sign } from "./Icon";
 import Mark from "./Mark";
+import { opensIn, Out } from "./OpensIn";
 import CloudAccount from "./CloudAccount";
 import { storeAccount } from "./accounts";
 import { may, opens } from "./me";
@@ -42,7 +43,7 @@ function Links({ pc, store }: { pc: PcView; store: DepotView }) {
   const [before, after] = aroundPc();
   return (
     <span ref={frame} className={styles.links}>
-      {(web || (!drive && opens({ pc: pc.id }) && may("edit"))) && <button type="button" data-said={said?.at === "go" ? "yes" : undefined} aria-label={`${store.title} 바로가기`} onClick={() => void go()}>바로가기</button>}
+      {(web || (!drive && opens({ pc: pc.id }) && may("edit"))) && <button type="button" data-said={said?.at === "go" ? "yes" : undefined} aria-label={[store.title, tr(opensIn(drive))].join(", ")} onClick={() => void go()}>{opensIn(drive)}{web && <Out />}</button>}
       {address && <button type="button" data-said={said?.at === "copy" ? "yes" : undefined} aria-label={web ? `${store.title} 링크 복사` : `${store.title} 경로 복사`} onClick={() => void take()}>{web ? "링크 복사" : "경로 복사"}</button>}
       <span className={styles.told} role="status">{said && (said.took === "pc" ? pathCopied(said.text) : said.text)}</span>
       {said && <Says frame={frame} at="[data-said]" away={said.away}><span className={styles.said} data-took={said.took}>{said.took && <Sign of="check" />}{said.took === "pc" ? <span>{before}<b>{said.text}</b>{after}</span> : <b>{said.text}</b>}</span></Says>}

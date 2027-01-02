@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { EVERY, EVERY_NAME, MOST_KEPT } from "@/lib/archive-plan";
+import { chained } from "@/lib/chain";
 import type { Archive as Rule, JobView } from "@/lib/types";
 import styles from "./Archive.module.css";
 import buttons from "./Backups.module.css";
@@ -45,7 +46,7 @@ export function ArchiveLine({ job, id }: { job: JobView; id: string }) {
     <p className={styles.line}>
       <b>자동 보관</b><span>{EVERY_NAME[rule.every]}</span>
       {now?.made && <><span title={now.name}>{`마지막 ${time(now.made)}`}</span><span>{rule.keep ? `${now.count} / ${rule.keep}개` : `${now.count}개`}</span></>}
-      {now?.why ? <span className={buttons.failed}>{now.why}</span> : !now?.made && <span>다음 백업부터</span>}
+      {now?.why ? <span className={buttons.failed}>{now.why}</span> : !now?.made && <span>{chained(job) ? "다음 전체 백업부터" : "다음 백업부터"}</span>}
     </p>
   );
 }

@@ -20,3 +20,6 @@ export const BUCKETS: Record<S3["kind"], Asks> = {
   onedrive: { access: "앱 ID", url: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade", guide: "https://learn.microsoft.com/entra/identity-platform/quickstart-register-app", get: ["마이크로소프트 Entra 관리 센터에 로그인 > 앱 등록(App registrations) > 새 등록(New registration)", "계정 종류는 회사 계정과 개인 계정을 모두 허용하는 것", "등록한 앱의 인증(Authentication) 화면에서 공용 클라이언트 흐름 허용(Allow public client flows) 켜기", "개요(Overview) 화면의 애플리케이션(클라이언트) ID를 앱 ID 칸에 입력"], tabs: [2, 1, 1], notes: [[2, "지운 백업은 원드라이브 휴지통으로 가고, 거기서도 용량을 차지할 수 있음"], [2, "회사용 원드라이브는 오피스 파일을 올리면 내용을 조금 고쳐서 실패할 수 있음. 해결 방법은 압축해서 올리기"]], open: "마이크로소프트 Entra 열기" },
   dropbox: { access: "앱 키", url: "https://www.dropbox.com/developers/apps", guide: "https://www.dropbox.com/developers/reference/getting-started", get: ["드롭박스 개발자 화면에 로그인 > Create app", "Scoped access 선택 후 앱 이름 입력", "Permissions에서 files.metadata.read, files.content.read, files.content.write 켜기 > Submit", "Settings의 App key를 앱 키 칸에 입력"], notes: [[3, "desktop.ini처럼 드롭박스가 받지 않는 파일이 있으면 실패. 해결 방법은 압축해서 올리기"]], open: "드롭박스 열기" },
 };
+
+// Where the key file for the app on a phone comes from.
+export const FIREBASE_KEYS = "https://console.firebase.google.com/project/_/settings/serviceaccounts/adminsdk";

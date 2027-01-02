@@ -14,7 +14,11 @@
 .edit:hover { border-color: var(--field); }
 .edit[data-on] { border-color: light-dark(#d9962a, #b98532); background: light-dark(#fff1d6, #3a2c10); color: light-dark(#7a4700, #ffd08a); }
 .edit[data-on] input { accent-color: light-dark(#a85f00, #ffb84d); }
-.editing { flex: none; margin: 0; padding: 7px 16px; border-block: 1px solid light-dark(#e6c58a, #7a5a20); background: light-dark(#fff6e3, #2f2614); color: light-dark(#7a4700, #ffd08a); font-size: 0.84rem; font-weight: 650; line-height: 1.4; }
+.editing { display: flex; align-items: center; gap: 10px; flex: none; padding: 7px 16px; border-block: 1px solid light-dark(#e6c58a, #7a5a20); background: light-dark(#fff6e3, #2f2614); color: light-dark(#7a4700, #ffd08a); font-size: 0.84rem; font-weight: 650; line-height: 1.4; }
+.editing p { flex: 1; min-width: 0; margin: 0; }
+.editing button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-block: -4px; margin-inline-end: -7px; padding: 0; border-radius: 8px; color: inherit; }
+.editing button:hover { background: light-dark(#fbe2b4, #4a3814); }
+.editing button svg { width: 16px; height: 16px; }
 .lost { color: var(--failed); font-weight: 600; }
 .soft { display: inline-flex; align-items: center; gap: 7px; box-sizing: border-box; height: 36px; padding: 0 16px; border-radius: 10px; background: var(--tint); color: var(--accent-strong); font-weight: 700; text-decoration: none; white-space: nowrap; }
 
@@ -193,6 +197,7 @@
   .head h1 { font-size: 1.1rem; white-space: nowrap; }
   .head .live { display: none; }
   .head { flex-wrap: wrap; }
+  .editing button { width: 36px; height: 36px; margin-block: -6px; margin-inline-end: -11px; }
   .head .edit { order: 1; flex: 1 0 100%; }
   .head .soft { padding: 0 11px; font-size: 0.82rem; }
   .address { flex-wrap: wrap; gap: 8px; padding: 9px 12px; }

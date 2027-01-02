@@ -3,10 +3,12 @@ import { foundLog } from "./found-log";
 import { list } from "./job-list";
 import { PAGE, pageOf } from "./pages";
 import { placesOf } from "./places";
-import { type Asked, calendarOf, monthIds, dayOf, type Part, pastDaysOf, pastOf, reasonsOf, statisticsOf, statsIds } from "./plan-sums";
+import { type Asked, calendarOf, monthIds, dayOf, type Off, type Part, pastDaysOf, pastOf, reasonsOf, statisticsOf, statsIds } from "./plan-sums";
 import { recentEggs } from "./recent-eggs";
 import { sayer } from "./say";
 import { read, readHistory } from "./store";
+import { view } from "./disk-view";
+import { isOld, storedIn } from "./stored-log";
 import type { JobView, LogEntry } from "./types";
 
 // The calendar, the statistics and the history of a card, worked out here so that a page never needs the whole log.
@@ -35,9 +37,17 @@ async function told<T>(name: string, make: () => Maker<T>, next: Next, of?: stri
 
 export const calendar = ({ first, after, ...asked }: Asked) => told(`calendar ${JSON.stringify(asked)}`, () => calendarOf(asked), { first, after }, undefined, monthIds(asked.rows));
 export const calendarDay = (from: number, to: number, until: number, after?: string, part?: Part) => told(`day ${from} ${to} ${until}`, () => dayOf(from, to, until), { after, part });
+const FRESH = 10 * 1000, WAITS = 2000; // ms
 export async function statistics({ of, after, ...asked }: Parameters<typeof statisticsOf>[0] & { of?: string; after?: string }) {
   const all = await told(`statistics ${of ?? ""} ${JSON.stringify(asked)}`, () => statisticsOf(asked), { after }, of, statsIds(asked.rows), true), { outSince } = await read();
-  return { ...all, outSince: outSince ? Date.parse(outSince) : Date.now() };
+  const since = { ...all, outSince: outSince ? Date.parse(outSince) : Date.now() };
+  if (after || statsIds(asked.rows)) return since;
+  return { ...since, ...await storedNow(asked.edges, of) };
+}
+// What lies in the permanent stores now, if the disks answer soon.
+export async function storedNow(edges: number[], of?: string) {
+  if (isOld(FRESH)) await Promise.race([view().catch((e) => console.error("disks not looked at", e)), new Promise((done) => setTimeout(done, WAITS).unref())]);
+  return storedIn(edges, of);
 }
 export const reasons = (from: number, to: number, of?: string, after?: string) => told(`reasons ${of ?? ""} ${from} ${to}`, () => reasonsOf(from, to), { after }, of);
 
@@ -45,9 +55,9 @@ export async function pastDays(zone?: string, of?: string, after?: string) {
   const { day } = await sayer("ko", zone);
   return told(`past days ${of ?? ""} ${zone}`, () => pastDaysOf(day), { after }, of);
 }
-export async function past(from: number, to: number, off: boolean, of?: string, after?: string, part?: Part) {
+export async function past(from: number, to: number, off: Off, of?: string, after?: string, part?: Part) {
   const page = await told(`past ${of ?? ""} ${from} ${to} ${off}`, () => pastOf(from, to, off), { after, part }, of);
-  if (!off && part?.start !== undefined && page.items.length) {
+  if (off !== true && part?.start !== undefined && page.items.length) {
     page.items = page.items.map(row => ({ ...row }));
     await recentEggs(page.items).catch(() => { /* The history stays readable without the disks. */ });
   }

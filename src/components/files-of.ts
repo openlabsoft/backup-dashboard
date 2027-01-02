@@ -213,6 +213,7 @@ export function useFiles(list: PcView[], jobs: JobView[], crowd = ""): { head: H
     return () => { left = true; timer?.(); };
   }, [key, turn]);
   const again = useCallback(() => setTurn((n) => n + 1), []);
+  useEffect(() => { window.addEventListener("files-marked", again); return () => window.removeEventListener("files-marked", again); }, [again]);
   return { head, loaded, wrong, again, lost: useCallback((now: boolean) => { if (now && gone.current < 2) setTurn((n) => n + 1); gone.current = Math.max(gone.current, now ? 2 : 1); }, []) };
 }
 

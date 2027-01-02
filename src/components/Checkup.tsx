@@ -1,7 +1,7 @@
 import { pollAfter } from "./poll";
 import { createContext, Fragment, useEffect, useState } from "react";
 import type { CheckUse, JobView } from "@/lib/types";
-import { placesOf } from "@/lib/places";
+import { ordinaryOf, placesOf } from "@/lib/places";
 import { isAway, isBuilder, isHeld } from "@/lib/held";
 import { alsoOf, cloudName, needsTemp } from "@/lib/steps";
 import { missing } from "./missing-settings";
@@ -36,7 +36,7 @@ export function combine(before: Checked | undefined, incoming: Checked) {
 }
 
 export function storeLabel(job: JobView, place: string) {
-  const places = placesOf(job);
+  const places = ordinaryOf(job);
   return places.length > 1 ? `저장 위치 ${places.findIndex((p) => p.id === place) + 1} 공용 저장소` : "공용 저장소";
 }
 
@@ -67,7 +67,7 @@ function settings(job: JobView): { text: string; use: CheckUse; value: string; p
     ["상태 확인 주소", "health", job.healthUrl],
   ];
   all.push(...(needsTemp(job) ? [["중간 저장 폴더", "save", job.tempDir]] as typeof all : []));
-  const places = placesOf(job);
+  const places = ordinaryOf(job);
   const many = places.length > 1;
   all.push(...places.flatMap(({ id, dest, drive, depot, placeOff }, i) => depot || placeOff ? [] : (drive?.s3
     ? [[`${cloudName(drive)} 연결`, "s3", drive.hasSecret ? JSON.stringify(drive.s3) : ""]] : drive

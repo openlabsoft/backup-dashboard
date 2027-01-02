@@ -3,8 +3,10 @@ import type { Drive, Job } from "@/lib/types";
 import { isHeld } from "@/lib/held";
 import { folderName, givenName, needsTemp, onlyFiles } from "@/lib/steps";
 import { OURS } from "@/lib/virtual-id";
+import { noChain } from "@/lib/chain";
 import Also from "./Also";
 import styles from "./Backups.module.css";
+import Chain from "./Chain";
 import CheckField from "./CheckField";
 import { CopyStores } from "./Copies";
 import { check } from "./check";
@@ -21,7 +23,6 @@ import Fold from "./Fold";
 import { Numbered } from "./Part";
 import { Road } from "./Lies";
 import { cut } from "./folder-names";
-import { partOf } from "./parts";
 import Remote from "./Remote";
 import ServiceField from "./ServiceField";
 import Storage from "./Storage";
@@ -66,16 +67,17 @@ export default function Page({ job, kept, lender, method, untouched, begun, conn
   useEffect(() => () => clearTimeout(wait.current), []);
 
   // Used only while a backup runs.
-  const needed = needsTemp({ type, method: method as Job["method"], drive: first.store !== "folder" ? { files: onlyFiles({ type, method: method as Job["method"] }) } : undefined, more });
+  const needed = needsTemp({ type, method: method as Job["method"], drive: first.store !== "folder" ? { files: onlyFiles({ type, method: method as Job["method"] }) } : undefined, more: more.map(({ id }) => ({ aside: job.more?.find((p) => p.id === id)?.aside })) });
   const tempTitle = useId();
 
   return (
     <div className={styles.page} data-page ref={page}>
-      <Numbered lead still id={partOf(job, "form")} first={begun} must={begun} title="백업 파일 양식" brief={(value) => [formName({ type, method: method as Job["method"] }) ?? "", named && value("prefix")]}>
+      <Numbered lead still title="백업 파일 양식" brief={(value) => [formName({ type, method: method as Job["method"] }) ?? "", named && value("prefix")]}>
         {children}
         <Dim off={!named}><CheckField name="prefix" text="백업 파일 이름" defaultValue={job.prefix} maxLength={60} use="prefix" job={job.id} /></Dim>
+        <Chain saved={job.chain} no={noChain({ type, method: method as Job["method"] })} />
       </Numbered>
-      <Numbered id={partOf(job, "source")} first={begun} must={begun} title={type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>} brief={(value) => [value("source") || [value("host"), value("container"), value("remotePath")].filter(Boolean).join(" ")]}>
+      <Numbered title={type === "folder" ? "대상 폴더 위치" : <>{TYPE_NAME[type]} 위치 설정</>} brief={(value) => [value("source") || [value("host"), value("container"), value("remotePath")].filter(Boolean).join(" ")]}>
         {type === "perforce" || type === "gitea" || type === "svn" || (held && type !== "sqlite") ? <Finder type={type} now={untouched} onFilled={onFilled}>{all}</Finder> : <div className={styles.right}>{all}</div>}
         {held && <Held job={job} type={type} onSource={setFrom} />}
         {(type === "forgejo" || type === "gitlab") && <Remote job={job} type={type} />}
@@ -104,7 +106,7 @@ export default function Page({ job, kept, lender, method, untouched, begun, conn
       </Numbered>
       <div className={styles.stepped}>
         <Fold open={needed} className={styles.step}>
-          <Numbered data-temp id={partOf(job, "tempDir")} first={begun} must={begun} title={<span id={tempTitle}>중간 저장 폴더</span>} brief={(value) => [value("tempDir") && <Road key="at" path={cut(value("tempDir"))} />]}>
+          <Numbered data-temp title={<span id={tempTitle}>중간 저장 폴더</span>} brief={(value) => [value("tempDir") && <Road key="at" path={cut(value("tempDir"))} />]}>
             <CheckField name="tempDir" text="중간 저장 폴더" aria-labelledby={tempTitle} defaultValue={job.tempDir} use="save" />
           </Numbered>
         </Fold>

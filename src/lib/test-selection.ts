@@ -42,7 +42,7 @@ export function deletionPrompt(allowed: boolean, loaded: boolean, count: number)
 }
 
 // The time stored on a test is its start. An overlapping test can finish after confirmation.
-export const finishedAt = (r: DrillRecord) => Date.parse(r.at) + (r.durationMs || 0);
+export const finishedAt = (r: Pick<DrillRecord, "at" | "durationMs">) => Date.parse(r.at) + (r.durationMs || 0);
 
 export function testSelection(records: (DrillRecord & { pc: string })[]) {
   return [...Map.groupBy(records, (r) => r.pc)].map(([pc, items]) => ({

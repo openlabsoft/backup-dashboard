@@ -2,6 +2,7 @@ import { useState } from "react";
 import base from "../Backups.module.css";
 import carry from "../Carry.module.css";
 import { explain } from "../explain";
+import { Sign } from "../Icon";
 import { may } from "../me";
 import Popup from "../Popup";
 import acts from "./Acts.module.css";
@@ -23,6 +24,7 @@ export function EditCheck() {
         <div className={`${carry.carry} ${acts.put}`}>
           <ul className={acts.told}>
             <li><b>가능해지는 것</b><span>저장소가 아닌 폴더에서도 모든 파일과 폴더의 이동, 복사, 이름 바꾸기, 삭제</span></li>
+            <li><b>끌어다 넣기</b><span>바탕 화면이나 윈도우 탐색기의 파일과 폴더를 PC 폴더와 구글 드라이브에 넣기</span></li>
             <li><b>삭제한 파일</b><span>윈도우 휴지통으로 이동. 휴지통을 쓸 수 없는 곳이면 삭제 전에 &quot;되돌릴 수 없음&quot; 표시</span></li>
             <li><b>계속 막는 곳</b><span>시스템과 프로그램 폴더, 드라이브 맨 위, 백업 대시보드 폴더, 백업 카드의 원본, 중간 저장 폴더</span></li>
           </ul>
@@ -32,4 +34,15 @@ export function EditCheck() {
     </>
   );
 }
-export const Editing = () => useExplorer().edit && <p className={styles.editing} role="status">저장소 아닌 폴더도 편집 중. 이동, 복사, 이름 바꾸기, 삭제가 실제 파일에 적용됨</p>;
+
+// Below it, until it is closed. Turned off and on again it is there again.
+function Edits() {
+  const [closed, setClosed] = useState(false);
+  return !closed && (
+    <div className={styles.editing}>
+      <p role="status">저장소 아닌 폴더도 편집 중. 이동, 복사, 이름 바꾸기, 삭제가 실제 파일에 적용됨</p>
+      <button type="button" aria-label="닫기" title="닫기" onClick={() => setClosed(true)}><Sign of="close" /></button>
+    </div>
+  );
+}
+export const Editing = () => useExplorer().edit && <Edits />;

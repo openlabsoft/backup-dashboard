@@ -12,8 +12,9 @@ import { change, freeOf, isLost, keptOf, logOf, lostText, MAKES, one, pcOf, stir
 
 // Virtual restore drills: those there were, and one right now. Nothing is unpacked anywhere. Those from before the card was made are worked out by a rule, as its log is.
 type Result = DrillRecord["result"];
+type Step = Exclude<DrillStepId, "dock" | "put" | "boot" | "look">; // nothing virtual is put in Docker
 type End = { result: Result; message: string; at?: DrillStepId }; // at: the step it ends at
-const PACE: Record<DrillStepId, number> = { find: 700, fetch: 4000, room: 700, unpack: 6000, clear: 700 }; // ms for a step of one right now
+const PACE: Partial<Record<DrillStepId, number>> & Record<Step, number> = { find: 700, fetch: 4000, room: 700, unpack: 6000, clear: 700 }; // ms for a step of one right now
 export const HOME = `${MAKES}\\virtual\\drill`;
 const GROWS = 2.4, SPARE = 1.2; // how much bigger one is when it is unpacked, and what is wanted besides
 const OK: End = { result: "ok", message: "" };
@@ -27,7 +28,7 @@ export const BROKEN: End = { result: "failed", message: "압축 파일이 깨짐
 // All there is to tell about one, from its beginning to its end.
 function record(id: string, job: JobView, entry: LogEntry | undefined, began: number, { result, message, at: stop }: End, by?: string): DrillRecord {
   const packed = entry?.size ?? 0, size = Math.round(packed * GROWS), files = Math.max(1, Math.round(size / 2.5e6)), cloud = !!job.drive, need = Math.round(size * SPARE);
-  const took: Record<DrillStepId, number> = { find: 900, fetch: cloud ? packed / 4e4 : 0, room: 400, unpack: size / 2.5e5, clear: 1500 };
+  const took: Record<Step, number> = { find: 900, fetch: cloud ? packed / 4e4 : 0, room: 400, unpack: size / 2.5e5, clear: 1500 };
   const steps: DrillStep[] = [];
   let at = began, over = false;
   for (const id of ["find", "fetch", "room", "unpack", "clear"] as const) {
@@ -176,7 +177,7 @@ export class Drills {
     for (const [id, it] of [...this.live]) {
       const job = w.jobs.get(id), { plan } = it;
       if (!job) { this.live.delete(id); continue; }
-      const here = plan.steps[it.i], pace = here && (here.result === "none" ? 0 : PACE[here.id] * (here.id !== "clear" && here.result !== "ok" ? 0.4 : 1));
+      const here = plan.steps[it.i], pace = here && (here.result === "none" ? 0 : PACE[here.id]! * (here.id !== "clear" && here.result !== "ok" ? 0.4 : 1));
       if (!here || at - it.since >= pace) {
         const last = it.steps.at(-1);
         if (last && here.result !== "none") Object.assign(last, { ms: Math.max(1, at - it.since), result: here.result });
@@ -185,7 +186,7 @@ export class Drills {
         if (!next) { this.finish(job, { ...plan, durationMs: at - it.began, steps: it.steps }); continue; }
         it.steps.push({ id: next.id, at: new Date(at).toISOString(), ms: 0, result: next.result === "none" ? "none" : "ok" });
       }
-      const step = plan.steps[it.i], part = Math.min(1, (at - it.since) / PACE[step.id]), packed = plan.packed ?? 0, whole = packed * GROWS;
+      const step = plan.steps[it.i], part = Math.min(1, (at - it.since) / PACE[step.id]!), packed = plan.packed ?? 0, whole = packed * GROWS;
       const cloud = !!job.drive, from = cloud ? 0.5 : 0, moves = step.id === "fetch" && cloud ? packed : step.id === "unpack" ? whole : 0;
       const share = step.id === "find" ? 0 : step.id === "fetch" ? part * from : step.id === "room" ? from : step.id === "unpack" ? from + part * (1 - from) : 1;
       change(id, { drilling: { share, at: plan.at, where: plan.where, steps: structuredClone(it.steps), packed, done: moves * part, total: moves } });
@@ -303,6 +304,11 @@ export const drillMarks = (jobs: string[]): DrillMarks[] => jobs.flatMap((id): D
   }
   return [{ id, n: own.length, items, places }];
 });
+// All of one card, the newest first: each is only made when it is asked for.
+export function drillRows(id: string) {
+  const own = w.drills.ownOf(id), all = own ? [...own.shown()] : [];
+  return all.map((n, i) => ({ job: id, at: own!.timeAt(n), result: own!.result(n), row: (): Drill => ({ ...own!.at(n), nth: all.length - i }) }));
+}
 export const waiting = (pc: string) => [...w.drills.waits.keys()].filter((id) => (w.jobs.get(id)?.pc ?? "") === pc);
 
 // One drill of a card: looked at, begun or stopped.
@@ -313,7 +319,7 @@ export function drillAnswer(id: string, what: string, query: URLSearchParams, bo
   if (what === "ready") {
     const entry = pick(job, query.get("at") ?? undefined), scoped = query.has("place"), files = keptOf(job).map((e) => ({ at: e.at, name: fileOf(e.message)!, size: e.size, places: [FIRST_PLACE] }));
     if (!entry) return { files, dir: HOME, problem: "테스트할 백업 파일 없음" } satisfies DrillReady;
-    const ready: DrillReady = { scoped, files: scoped ? files.filter((f) => f.at === entry.at) : files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
+    const ready: DrillReady = { scoped, ...(scoped && { all: files, auto: FIRST_PLACE }), files: scoped ? files.filter((f) => f.at === entry.at) : files, file: entry.at, place: FIRST_PLACE, dir: HOME, free: roomOf(job) };
     return isLost(job) ? { ...ready, problem: lostText(job) } : { ...ready, packed: entry.size, need: needOf(job, entry), exact: !job.drive };
   }
   if (what === "remove") { w.drills.stop(id, "복원 테스트 제거로 중단"); change(id, { drill: undefined, drillRemoved: true }); }

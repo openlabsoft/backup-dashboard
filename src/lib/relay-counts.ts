@@ -22,8 +22,8 @@ export const peerCounts = (all?: Counts): Counts => ({ files: known(all?.files),
 // all: also when some places cannot be opened, as the tab of the page tells; from: where these files lie.
 let files: { mark: string; value?: number; all?: number; from?: Set<string>; work?: Promise<void> } = { mark: "" };
 function countFiles(d: Data, history: string) {
-  const { jobs, depots, guests } = d;
-  const mark = digest([history, jobs.map((job) => [job, countsOf(d, job)]), depots, guests, [...seen].map(([id, { value }]) => [id, value?.kept.length, value?.problem])]);
+  const { jobs, depots, guests, marks } = d;
+  const mark = digest([history, jobs.map((job) => [job, countsOf(d, job)]), depots, guests, marks, [...seen].map(([id, { value }]) => [id, value?.kept.length, value?.problem])]);
   if (files.mark === mark) return files.work;
   const from = new Set<string>(), stored = new Set<string>();
   let lost = false, lists = new Map<string, CardFiles>();

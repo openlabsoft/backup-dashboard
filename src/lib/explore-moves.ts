@@ -10,7 +10,7 @@ import { dropEmpty, FILLED, hollow } from "./explore-empty";
 import { folderName, folderPath } from "./folder-name";
 import { rootOf } from "./guests";
 import { OUT } from "./outs";
-import { placesOf, storeSub, storeSubs } from "./places";
+import { placesOf, STORE_PLACE, storeSub, storeSubs } from "./places";
 import { storePath } from "./store-path";
 import { addAct, type Data, read, shared, update } from "./store";
 import type { Job } from "./types";
@@ -162,7 +162,7 @@ async function foldersIn(top: string, files: string[]) {
 
 // Why a folder cannot get that path.
 function against(d: Data, at: string, to: string) {
-  if (d.jobs.some((j) => [j.source, ...j.also ?? [], j.tempDir, ...savesOf(j)].some((one) => one && (within(one, at) || within(one, to))))) return OVERLAPS;
+  if (d.jobs.some((j) => [j.source, ...j.also ?? [], j.tempDir, j.preTemp, ...savesOf(j)].some((one) => one && (within(one, at) || within(one, to))))) return OVERLAPS;
   return [...d.depots ?? [], ...d.jobs.flatMap((j) => j.stores ?? [])].some((s) => s.dest && under(s.dest, at)) ? "안에 저장소가 있는 폴더" : "";
 }
 // Gives a folder of a store for all another path in that store. Every card that has files in it goes on with them there.
@@ -187,10 +187,12 @@ async function settle(raw: string, wanted: string): Promise<string> {
         if (against(d, at, to)) throw new Error("그 사이에 저장소가 바뀜");
         for (const job of every(d)) {
           let changed = false;
-          for (const { dest, depot: link } of job.stores ?? []) {
+          for (const { id: store, dest, depot: link } of job.stores ?? []) {
             if (!link || !dest || !under(at, dest)) continue;
             const turn = (one: string) => (under(path.join(dest, one), at) ? slashed(path.relative(dest, moved(path.join(dest, one)))) : one);
             const now = turn(link.sub), before = link.previous?.map((p) => ({ ...p, sub: turn(p.sub) }));
+            const lay = `${STORE_PLACE}${store} `;
+            for (const mark of d.marks ?? []) if (mark.job === job.id && mark.place.startsWith(lay)) mark.place = lay + turn(mark.place.slice(lay.length));
             if (now !== link.sub) { link.sub = now; link.manual = true; changed = true; }
             if (before?.some((p, i) => p.sub !== link.previous![i].sub)) { link.previous = before; changed = true; }
             // Files that were only known to lie there by what the card was once called.

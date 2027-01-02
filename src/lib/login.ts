@@ -5,6 +5,7 @@ import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { addAct, dataDir, read, shared, update } from "./store";
+import { WRONG } from "./keep";
 import type { KeyView, Level, MemberView, ReachView } from "./types";
 
 // Everyone signs in. The first one to come, on the PC the dashboard runs on, becomes the administrator. Whoever signs up after that sees nothing
@@ -88,10 +89,11 @@ export function needs(method: string, url: string): Level {
   if (/^\/api\/jobs\/depot-/.test(url)) return "admin"; // a store that all backups can use, see depots.ts
   if (method === "POST" && url === "/api/jobs/phone-explore") return "view"; // what it asks for tells how much it takes, see relay-explore.ts
   if (/^\/api\/jobs(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
-  if (/^\/api\/drills(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
+  if (/^\/api\/(drills|restores)(\/|$)/.test(url)) return look ? "view" : method === "DELETE" ? "delete" : "edit";
+  if (method === "POST" && url === "/api/disks/mark") return "edit"; // a note or a lock on a file, see file-marks.ts
   if (/^\/api\/disks(\/|$)/.test(url)) return look ? "view" : "delete";
   if (look ? /^\/api\/files\/\w+$/.test(url) : method === "POST" && /^\/api\/files\/(head|groups|names|tallest|issues|recent)$/.test(url)) return "view";
-  if (look ? url === "/api/explore/roots" : method === "POST" && /^\/api\/explore\/(list|find|about|link|compare)$/.test(url)) return "view"; // below "edit" only the stores, see explore.controller.ts
+  if (look ? url === "/api/explore/roots" : method === "POST" && /^\/api\/explore\/(list|find|about|link|compare|inside)$/.test(url)) return "view"; // below "edit" only the stores, see explore.controller.ts
   if (method === "POST" && /^\/api\/explore\/(folder|check|carry|undo\/marks|out(\/(there|state|stop))?)$/.test(url)) return "edit"; // moving takes "delete", see explore-moves.controller.ts
   if (method === "POST" && /^\/api\/explore\/(rename|undo\/(folder|sweep))$/.test(url)) return "delete";
   if (/^\/api\/check(\/|$)/.test(url) || /^\/api\/depots\/[^/]+\/open$/.test(url)) return "edit";
@@ -110,7 +112,7 @@ export function slowDown(req: IncomingMessage, what: string) {
   for (const [who, t] of tries) if (now - t.at > REST) tries.delete(who);
   const who = `${what} ${at(req)}`;
   const before = tries.get(who);
-  if (before && before.count >= TRIES) throw new Error(`시도 횟수 초과. ${Math.ceil((before.at + REST - now) / 1000)}초 뒤 가능`);
+  if (before && before.count >= TRIES) throw new Error(`${WRONG.often}. ${Math.ceil((before.at + REST - now) / 1000)}초 뒤 가능`);
   tries.set(who, { count: (before?.count ?? 0) + 1, at: now }); // counted before the slow part, or many at once would get through
   return () => tries.delete(who);
 }
@@ -135,6 +137,17 @@ export async function signIn(req: IncomingMessage, name: unknown, password: unkn
   good();
   if (who.waits) throw new Error("관리자 수락 대기 중. 수락 후 로그인 가능");
   return cookieFor(who.id);
+}
+
+// Whether these are the name and the password of an administrator, whoever asks. It signs nobody in, and keeps nothing of it.
+export async function checkAdmin(req: IncomingMessage, its: unknown) {
+  const { name, password } = (its && typeof its === "object" ? its : {}) as Record<string, unknown>;
+  if (typeof name !== "string" || !name.trim() || typeof password !== "string" || !password) throw new Error(WRONG.none);
+  const admins = (login?.members ?? []).filter((m) => m.level === "admin" && !m.waits);
+  if (!admins.length) throw new Error(WRONG.nobody);
+  const good = slowDown(req, "in"), who = admins.find((m) => alike(m.name, name.trim())), { salt, hash } = who ?? NOBODY;
+  if (!same(await hashOf(password.slice(0, 200), salt), Buffer.from(hash, "base64")) || !who) throw new Error(WRONG.not);
+  good();
 }
 
 async function secret(password: unknown, again: unknown) {

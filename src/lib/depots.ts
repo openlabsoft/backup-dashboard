@@ -7,7 +7,7 @@ import { makeReady, openFolder } from "./folder";
 import { crossing } from "./store-fault";
 import { roomIn } from "./drive-folder";
 import { connection } from "./google";
-import { folderFor, placesOf, storeSub } from "./places";
+import { folderFor, overlaps, placesOf, storeSub } from "./places";
 import { diskThere } from "./platform";
 import { roomsOf } from "./room";
 import { onlyFiles, signsIn } from "./steps";
@@ -17,7 +17,7 @@ import { MOST } from "./limits";
 import type { CloudView, Depot, DepotView, Drive, Job, Way } from "./types";
 import { wayOf } from "./ways";
 import { permanentName } from "./words";
-import { checkPlace, driveFolderId, finishSetup, lacking, parseDepot, type Shared, text } from "./validate";
+import { checkPlace, driveFolderId, finishSetup, lacking, meets, parseDepot, sameFolder, type Shared, text } from "./validate";
 
 // Stores that all backups of this PC can use: a folder or a cloud that is set up once. Each backup gets a folder of its own in it.
 // A place that lies in one keeps its whole address itself, so a backup runs without asking anything here. What is changed at a store is carried to all its places.
@@ -79,7 +79,12 @@ export function cardStores(d: Data, owner: string, body: Record<string, unknown>
     } else if (one.share !== "yes" && one.cloud) {
       const id = old?.id ?? "private_" + crypto.randomUUID();
       let parsed: ReturnType<typeof parseDepot>;
-      try { parsed = parseDepot({ ...one.cloud, name: one.name, copy: true }, id, d.jobs, [...d.depots ?? [], ...keep.filter((s) => !s.link)], old); }
+      try {
+        const all = [...d.depots ?? [], ...keep.filter((s) => !s.link)];
+        parsed = parseDepot({ ...one.cloud, name: one.name, copy: true }, id, d.jobs, all, old);
+        const [twin] = sameFolder(all, parsed.depot);
+        if (twin) throw new Error(`이미 등록한 공용 저장소: "${titled(all, twin)}"`);
+      }
       catch (e) { back((e as Error).message); continue; }
       const { depot } = parsed;
       if (!depot.drive || old?.link) throw new Error("없는 영구 저장소");
@@ -111,7 +116,7 @@ export function cloudsFor(data: Data, owner: string): CloudView[] {
     const depot = s.link ? data.depots?.find((d) => d.id === s.link) : s;
     if (!depot?.drive) return [];
     return [{ id: depot.id, key: s.key, position: s.position, link: s.link, ...(s.link && { tail: linkedFolder(data, depot, owner) }), name: (s.link && s.called) || depot.name, dest: "", copy: true,
-      drive: shown(depot.drive, wayOf(data, depot.drive)), title: calledOn(data, s), lacks: lacking(depot), room: depotRoom(depot), uses: [] }];
+      drive: shown(depot.drive, wayOf(data, depot.drive)), title: calledOn(data, s), lacks: lacking(depot), same: sameFolder(data.depots ?? [], depot).map((d) => d.id), room: depotRoom(depot), uses: [] }];
   });
 }
 
@@ -119,7 +124,7 @@ export function cloudsFor(data: Data, owner: string): CloudView[] {
 const cardsOf = ({ jobs, cardClouds = [] }: Pick<Data, "jobs" | "cardClouds">, id: string) => cardClouds.flatMap((s) => { const job = s.link === id && jobs.find((j) => j.id === s.owner); return job ? [{ job, tail: s.tail }] : []; });
 
 export const depotViews = ({ depots = [], jobs, ways, cardClouds }: Data): DepotView[] => depots.map((depot) => ({
-  id: depot.id, name: depot.name, copy: !!depot.copy, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive, wayOf({ ways }, depot.drive)) }), title: titled(depots, depot), lacks: lacking(depot),
+  id: depot.id, name: depot.name, copy: !!depot.copy, dest: depot.dest, ...(depot.drive && { drive: shown(depot.drive, wayOf({ ways }, depot.drive)) }), title: titled(depots, depot), lacks: lacking(depot), same: sameFolder(depots, depot).map((d) => d.id),
   room: depot.dest || depot.drive ? depotRoom(depot) : undefined,
   ...(depot.copy && depot.drive && { forCards: true as const }),
   uses: [...usesOf(depot.id, jobs).map(({ job, place, store, sub }) => {
@@ -168,10 +173,11 @@ function free(uses: Use[]) {
 }
 
 // Saved as it was entered. While no backup uses it, it can have blanks. `lacks`: what is still to be done then. `failed`: backups that could not go along, which keep the old place for themselves alone.
-export async function saveDepot(id: string, body: Record<string, unknown>): Promise<{ wrong?: string[]; failed?: string[]; lacks?: string }> {
+export async function saveDepot(id: string, body: Record<string, unknown>): Promise<{ wrong?: string[]; failed?: string[]; lacks?: string; same?: true }> {
   if (!/^[a-z0-9-]{8,36}$/.test(id)) throw new Error("없는 공용 저장소");
   const d = await read(), old = d.depots?.find((one) => one.id === id), uses = usesOf(id, d.jobs);
   const { depot, wrong } = parseDepot(body, id, d.jobs, d.depots ?? [], old);
+  const same = sameFolder(d.depots ?? [], depot).length > 0 && { same: true as const }; // told, and saved even so
   if (old?.pending) depot.pending = true;
   if (old && (uses.length || (old.pending && d.cardClouds?.some((s) => s.link === id)))) {
     const lack = wrong[0] ?? (lacking(depot) === "연결 필요" ? "" : lacking(depot));
@@ -181,10 +187,12 @@ export async function saveDepot(id: string, body: Record<string, unknown>): Prom
     if (filling) {
       free(uses);
       if (depot.dest && !diskThere(depot.dest)) throw new Error("드라이브나 공유 폴더를 찾을 수 없음");
-    } else if (whereOf(old) !== whereOf(depot)) return relocate(depot, uses, body.files);
+    } else if (whereOf(old) !== whereOf(depot)) return { ...await relocate(depot, uses, body.files), ...same };
   }
   if (old && !old.pending && !old.drive !== !depot.drive && cardsOf(d, id).length) throw new Error("쓰는 백업이 있으면 종류 변경 불가");
+  const moved = !!old && rootOf(old) !== rootOf(depot);
   await update((d) => {
+    if (moved && depot.drive?.s3 && depot.copy) freeTails(d, depot);
     // The folders of the cards lay in the old one: they are made again in the new one.
     if (old && whereOf(old) !== whereOf(depot)) for (const s of d.cardClouds ?? []) if (s.link === id) delete s.tail?.address;
     const at = d.depots?.findIndex((one) => one.id === id) ?? -1, now = at < 0 ? depot : { ...depot, name: d.depots![at].name };
@@ -198,6 +206,7 @@ export async function saveDepot(id: string, body: Record<string, unknown>): Prom
         const next = inside(now, sub, filesOf(job), filling ? undefined : at.drive?.folder);
         if (filling && next.dest) checkPlace(job, place, next.dest, d.jobs.filter((j) => j.id !== job.id));
         putPlace(job, place, { ...next, depot: at.depot });
+        if (moved && depot.drive) apart(d, job);
       }
       if (filling && now.dest && store) {
         const its = job.stores!.find((s) => s.id === store)!, why = crossing(job, { ...its, dest: now.dest });
@@ -212,7 +221,22 @@ export async function saveDepot(id: string, body: Record<string, unknown>): Prom
     }
   });
   const why = !wrong.length && depot.dest ? await makeReady(depot.dest) : undefined;
-  return { ...(wrong.length ? { wrong } : (why || lacking(depot)) && { lacks: why || lacking(depot) }) };
+  return { ...(wrong.length ? { wrong } : (why || lacking(depot)) && { lacks: why || lacking(depot) }), ...same };
+}
+
+// The store can be the same folder as another one. What it is changed to must not lay two places of a card, or two cards, into one folder there.
+function apart(d: Data, job: Job) {
+  const why = meets(job, [...d.jobs, ...trashed(d)].filter((j) => j.id !== job.id));
+  if (why) throw new Error(`"${job.name}": ${why}`);
+}
+// The same for the folders that cards have in a cloud for copies.
+function freeTails(d: Data, depot: Depot) {
+  const root = rootOf(depot), kin = new Set(d.depots?.filter((s) => s.id !== depot.id && rootOf(s) === root).map((s) => s.id));
+  for (const { owner, tail } of d.cardClouds?.filter((s) => s.link === depot.id) ?? []) {
+    if (!tail) continue;
+    const other = d.cardClouds!.find((s) => s.owner !== owner && s.link && kin.has(s.link) && s.tail && overlaps(s.tail.sub, tail.sub))?.owner ?? d.guests?.find((g) => g.root === root && g.job.id !== owner && overlaps(g.sub, tail.sub))?.job.id;
+    if (other) throw new Error(`"${d.jobs.find((j) => j.id === other)?.name ?? other}" 카드가 사용 중인 폴더`);
+  }
 }
 
 // Another folder for a store and for all that lie in it. Until a backup has arrived there it keeps the old place for itself alone: whatever breaks off, it goes on as before.
@@ -240,6 +264,7 @@ async function relocate(depot: Depot, uses: Use[], how: unknown) {
       else if (!depot.drive) putPlace(job, place!, { ...placeAt(job, place!)!, depot: undefined });
       else {
         putPlace(job, place!, { ...inside(now, sub, filesOf(job), addresses.get(job.id)), depot: placeAt(job, place!)!.depot });
+        apart(d, job);
         startOver(d, job, place!);
         delete d.trials?.[job.id];
       }
@@ -305,7 +330,7 @@ export async function shareFrom(jobId: string, at: { place?: string; store?: str
       const shared: Depot = { id: crypto.randomUUID().slice(0, 8), name: name.slice(0, 40), copy: true, dest: "", drive: cloud.drive };
       const lack = lacking(shared);
       if (lack && lack !== "설정 필요" && lack !== "연결 필요") throw new Error(lack);
-      if (d.depots?.some((s) => s.copy && ((!!shared.drive?.folder && whereOf(s) === whereOf(shared)) || titled(d.depots!, s) === shared.name))) throw new Error(`이미 등록한 공용 저장소: "${shared.name}"`);
+      if (d.depots?.some((s) => s.copy && titled(d.depots!, s) === shared.name)) throw new Error(`이미 등록한 공용 저장소: "${shared.name}"`);
       if (lack) shared.pending = true;
       (d.depots ??= []).push(shared);
       cloud.link = shared.id;

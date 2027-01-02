@@ -1,4 +1,5 @@
 import { foldersOf } from "./folder-history";
+import { lockedHere, lostHere } from "./file-marks";
 import { warn } from "./log";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
@@ -9,6 +10,8 @@ import { hash } from "./gitea";
 import { talkOneDrive } from "./onedrive";
 import { bucketsS3, Denied, Later, onward, PATIENCE, talkS3, type Found, type Talk } from "./s3";
 import { cloudName } from "./steps";
+import { isChanged } from "./chain";
+import { trim } from "./chain-trim";
 import { spared } from "./odd";
 import type { Job, Room, S3, StepId } from "./types";
 
@@ -143,7 +146,7 @@ const ends = ({ parts = 1 }: Backup) => (parts > 1 ? Array.from({ length: parts 
 const thereOf = async (job: Job, b: Backup) => (b.folder ? await list(job.drive!.s3!, place(job, b)) : (await Promise.all(ends(b).map((end) => list(job.drive!.s3!, place(job, b) + end)))).flat());
 
 // Whether every file of it is still there as it was sent.
-async function whole(job: Job, b: Backup) {
+export async function whole(job: Job, b: Backup) {
   if (!b.done) return false;
   const there = new Map((await thereOf(job, b)).map((f) => [f.key, f]));
   return Object.entries(b.files).every(([at, [size, , etag]]) => { const f = there.get(place(job, b) + at); return f?.size === size && !unlike(etag, f.etag); });
@@ -178,14 +181,25 @@ export async function removeOldInBucket(job: Job, set: string, phase: Phase): Pr
     }
     if (job.depot?.previous?.length) others.sort((x, y) => y.b.at.localeCompare(x.b.at));
     else others.reverse();
+    const own = (await backups(job)).find((b) => b.set === set)!;
+    if (isChanged(own.name) || others.some(({ b }) => isChanged(b.name))) {
+      const items = [{ name: own.name, good: true, at: job, b: own }];
+      for (const { at, b } of others) items.push({ name: b.name, good: await whole(at, b), at, b });
+      const left = await trim(job, items, async ({ at, b }) => { await drop(at, b); wentAway(b.name, Object.values(b.files).reduce((n, [size]) => n + size, 0)); });
+      return { note: "", count: left.filter((i) => i.good).length };
+    }
+    // Locked ones stay and are not counted for that.
+    const locked = await lockedHere(job), free = others.filter(({ b }) => !locked.has(b.name));
     const kept: typeof others = [], damaged: typeof others = [], over: typeof others = [];
-    for (const item of others) (kept.length >= job.keep - 1 ? over : (await whole(item.at, item.b)) ? kept : damaged).push(item);
+    for (const item of free) (kept.length >= job.keep - 1 ? over : (await whole(item.at, item.b)) ? kept : damaged).push(item);
     // One with a missing file does not count, but goes only when there are enough others.
     for (const { at, b } of [...over, ...(kept.length >= job.keep - 1 ? damaged : [])]) {
+      if ((await lockedHere(job)).has(b.name)) continue;
       await drop(at, b);
+      await lostHere(job, b.name);
       wentAway(b.name, Object.values(b.files).reduce((n, [size]) => n + size, 0));
     }
-    return { note: "", count: 1 + kept.length };
+    return { note: "", count: 1 + kept.length + others.length - free.length };
   } catch (e) {
     console.error("old backups not removed", e);
     return { note: `오래된 백업은 지우지 못함. ${(e as Error).message}` };

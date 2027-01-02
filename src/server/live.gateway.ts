@@ -19,6 +19,7 @@ import { PAGE } from "../lib/pages";
 import { noticeFailures, notifyView } from "../lib/notify";
 import { eager, report, reportAt, wanted, wantsPhone } from "../lib/pc-link";
 import { watch } from "../lib/pcs";
+import { restoring } from "../lib/restore";
 import { read, shared, trashView } from "../lib/store";
 import type { Level, UpdateView } from "../lib/types";
 import { CardPages } from "./card-pages";
@@ -87,7 +88,7 @@ export class LiveGateway implements OnGatewayConnection, OnApplicationBootstrap,
     if (relayWatching()) relayState(data);
     const own = JSON.parse(JSON.stringify({ jobs, trash: trashView(trash), depots: depotViews(data) }));
     // Running backups, drills and copies already travel with the cards. Add only the missing reasons.
-    const removing = jobs.filter((j) => shared.active.has(j.id) && !shared.runs.has(j.id) && (!j.copying || j.copying.ended)).map((j) => j.id);
+    const removing = jobs.filter((j) => shared.active.has(j.id) && !shared.runs.has(j.id) && !restoring(j.id) && (!j.copying || j.copying.ended)).map((j) => j.id);
     if (!removing.length && deleting()) removing.push("");
     const stopped = Object.keys(data.state).filter((id) => data.state[id].stoppedService && !shared.runs.get(id)?.begun);
     const update: UpdateView = {

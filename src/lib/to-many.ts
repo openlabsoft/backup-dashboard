@@ -41,7 +41,7 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
   let todo = all.filter(({ id }) => !round.done.includes(id));
   const good: Done[] = [];
   const bad: { one: One; e: unknown }[] = [];
-  const now = () => new Date().toISOString();
+  const now = () => new Date().toISOString(), namesAt = (ids: string[]) => Object.fromEntries(ids.flatMap((id) => { const name = fileOf(saved[id].message); return name ? [[id, name]] : []; }));
 
   const failed = async (one: One, e: unknown) => {
     if (isCancel(e)) throw e;
@@ -76,7 +76,7 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
   // Whether each has it already, for those that can be compared: then nothing is made for it.
   const prints = new Map<string, string>();
   const compare = async () => {
-    if (job.type !== "folder" && job.type !== "svn") return;
+    if (job.pre || (job.type !== "folder" && job.type !== "svn")) return;
     if (job.type === "svn") checkSvn(job);
     await phase("same");
     const looks = await fingerprint(job.source, job.skip ?? []);
@@ -101,7 +101,7 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
     await inTemp(job, async (own) => {
       const zip = path.join(own, "backup.zip"), folder = path.join(own, "files");
       if (job.type === "forgejo" || job.method === "zip") {
-        await makeZip(job, zip, phase, mark);
+        await makeZip(job, zip, phase, mark, todo.map((one) => one.job));
         return store({ zip });
       }
       const how = await makeFolder(job, folder, phase, mark);
@@ -123,11 +123,12 @@ export async function runMany(job: Job, phase: Phase, mark: Mark, state: RunStat
   if (bad.length) {
     stopped(`to${bad[0].one.i}`);
     const why = bad.map(({ one, e }) => `${titleOf(job, one.id)} 저장 실패 (${one.job.drive ? one.job.drive.folder : one.job.dest}): ${(e as Error).message}`).join(". ");
-    throw Object.assign(new Error(round.done.length ? `${why}. 나머지 ${round.done.length}곳은 저장 완료` : why), bad.some(({ e }) => ranOut(e)) && { code: "ENOSPC" });
+    const [one] = good, kept: Done | undefined = job.pre && one && { ...one, names: namesAt(round.done) }; // what is there already has to be in the log, as it is not tried again
+    throw Object.assign(new Error(round.done.length ? `${why}. 나머지 ${round.done.length}곳은 저장 완료` : why), bad.some(({ e }) => ranOut(e)) && { code: "ENOSPC" }, kept && { kept });
   }
   await save({ round: undefined });
   const fresh = good.find((one) => one.message !== UNCHANGED && !one.message.startsWith("바뀐 것이 없어"));
   const { count, same } = saved[placesOf(job)[0].id] ?? {};
-  const names = Object.fromEntries(all.flatMap(({ id }) => { const name = fileOf(saved[id].message); return name ? [[id, name]] : []; }));
+  const names = namesAt(all.map(({ id }) => id));
   return { message: fresh ? `${fresh.message}. 저장 위치 ${all.length}곳 모두 저장 완료` : UNCHANGED, size: good.find((one) => one.size !== undefined)?.size, count, same, names };
 }

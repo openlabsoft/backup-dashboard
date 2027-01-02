@@ -1,4 +1,5 @@
 import { FIRST_PLACE, placesOf } from "./places";
+import { isPre } from "./pre";
 import { fileOf } from "./steps";
 import type { JobView, LogEntry } from "./types";
 
@@ -23,19 +24,23 @@ export const made = (job: Pick<JobView, "method">, log: LogEntry[], id?: string)
 export const countAt = (job: JobView, id: string) => (job.more?.length ? (job.counts ? job.counts[id] : id === (job.placeId ?? FIRST_PLACE) ? job.count : job.saved?.[id]?.count) : job.count) ?? null;
 export const mostOf = (job: Pick<JobView, "method" | "keep" | "over">) => (job.method === "sync" ? 1 : job.over ? Infinity : job.keep);
 
+// Those from before a restore lie there too, but are counted for themselves.
+const preIn = (kept: LogEntry[], id: string) => kept.filter((e) => isPre(calledAt(e, id) ?? fileOf(e.message))).length;
+export const ordinary = ({ count, pre = 0 }: { count: number | null; pre?: number }) => Math.max(0, (count ?? 0) - pre);
+
 // How many are kept at one place, and how big they are together. `exact`: not when the size of an older one was not written down.
 export const keptAt = (job: JobView, log: LogEntry[], id: string) => keptOf(job, log, id, countAt(job, id));
 export function keptOf(job: Pick<JobView, "method" | "keep" | "over">, log: LogEntry[], id: string, count: number | null) {
   const n = Math.min(mostOf(job), count ?? 0);
   const entries = made(job, log, id), kept = entries.slice(0, n);
-  return { count, last: entries[0], sum: kept.reduce((all, e) => all + (e.size ?? 0), 0), exact: kept.length === n && kept.every((e) => e.size !== undefined) };
+  return { count, last: entries[0], sum: kept.reduce((all, e) => all + (e.size ?? 0), 0), exact: kept.length === n && kept.every((e) => e.size !== undefined), pre: preIn(kept, id) };
 }
 
 // ---- The kept backups in parts, for the popup with all of them
 
 // nth: how many are newer, counted over all places; in: the places where it lies.
 export type Laid = LogEntry & { nth: number; in: string[] };
-type Sum = { count: number | null; bytes: number; exact: boolean };
+type Sum = { count: number | null; bytes: number; exact: boolean; pre?: number };
 // known: how many of this place the log tells of; all: of every place together; names: how many of those can be ticked.
 export type Shelf = { items: Laid[]; known: number; all: number; names: number; sums: Record<string, Sum> };
 // log: the newest first.
@@ -50,6 +55,6 @@ export function shelfOf(job: JobView, log: LogEntry[], place: string, start: num
   const all = laidOut(job, log), here = all.filter((e) => e.in.includes(place));
   return {
     items: here.slice(start, start + count), known: here.length, all: all.length, names: all.filter((e) => fileOf(e.message)).length,
-    sums: Object.fromEntries(placesOf(job).map(({ id }) => { const { count, sum: bytes, exact } = keptAt(job, log, id); return [id, { count, bytes, exact }]; })),
+    sums: Object.fromEntries(placesOf(job).map(({ id }) => { const { count, sum: bytes, exact, pre } = keptAt(job, log, id); return [id, { count, bytes, exact, ...(pre && { pre }) }]; })),
   };
 }

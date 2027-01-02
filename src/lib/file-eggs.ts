@@ -27,7 +27,7 @@ const pick = ({ key, entry }: Made): Made => ({ key, entry });
 
 // A file that came from another PC, or lies in a cloud, and where it is now.
 export type Lodger = { file: KeptView; pc: string; spot: SpotView };
-function stranger(id: string, { name, type, pc: home }: { name: string; type: JobType; pc: string }, pc: string): JobView {
+export function stranger(id: string, { name, type, pc: home }: { name: string; type: JobType; pc: string }, pc: string): JobView {
   return { id, pc: pc || undefined, type, name: home ? `${name} (${home})` : name, source: "", address: "", program: "", dest: "", days: 0, keep: 0, enabled: false, status: "off", detail: "", calm: null, next: null, lastSuccess: null, count: null, size: null, durationMs: null, progress: null, trying: false, trial: null, stopped: null, laps: null, cancel: null, saved: null, log: [] } satisfies JobView;
 }
 

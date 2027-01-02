@@ -14,9 +14,10 @@ import EggFlow from "./EggFlow";
 import { CardEgg, fitting, LARGE, showAll, useRoom, words } from "./Eggs";
 import styles from "./Eggs.module.css";
 import { sumText } from "./egg-log";
+import { Locks } from "./EggMark";
 import type { Egg } from "./files-of";
 import { TimelineDetails } from "./Files";
-import { time } from "./format";
+
 import Mark from "./Mark";
 import CloudAccount from "./CloudAccount";
 import { storeAccount } from "./accounts";
@@ -33,6 +34,15 @@ export const stateOf = (job: JobView) => JSON.stringify([job.log[0]?.at, job.cou
 export const eggOf = (job: JobView, file: Omit<Egg, "job">): Egg => ({ ...file, job });
 const CHANGED = "copies-changed";
 
+export function useChanged(job: string, again: () => void) {
+  const tell = useEffectEvent(again);
+  useEffect(() => {
+    const changed = (e: Event) => { if ((e as CustomEvent).detail === job) tell(); };
+    window.addEventListener(CHANGED, changed);
+    return () => window.removeEventListener(CHANGED, changed);
+  }, [job]);
+}
+
 // Only a card that is seen asks. A folded one shows no lines, only its eggs: with a single store its log knows them all, but only files that were found can be dragged to another card.
 export const hasStores = (job: JobView) => !!(job.stores?.length || job.cloudStores?.length);
 export const spreads = (job: JobView) => hasStores(job) || placesOf(job).length > 1 || (!job.draft && job.method !== "sync" && may("edit"));
@@ -46,11 +56,7 @@ export function useLying(job: JobView, folded: boolean) {
     return () => { watch.disconnect(); setSeen(false); };
   }, [box]);
   const again = useCallback(() => setTurn((n) => n + 1), []);
-  useEffect(() => {
-    const changed = (e: Event) => { if ((e as CustomEvent).detail === job.id) again(); };
-    window.addEventListener(CHANGED, changed);
-    return () => window.removeEventListener(CHANGED, changed);
-  }, [job.id, again]);
+  useChanged(job.id, again);
   const read = useEffectEvent(() => ask(job, { count: FIRST })), state = stateOf(job), wanted = seen && (!folded || !job.draft);
   useEffect(() => {
     if (!wanted) return;
@@ -64,6 +70,7 @@ export function useLying(job: JobView, folded: boolean) {
   return {
     box: setBox, all: lines ? all : undefined, by: new Map(places.map((one) => [one.id, one])), again,
     known: !!lines, whole: lines?.find((one) => one.id === WHOLE), // whole: none from a PC with an older version
+    locked: places.reduce((n, one) => n + (one.locked ?? 0), 0),
     files: { count: places.reduce((n, one) => n + one.total, 0), sum: places.reduce((n, one) => n + one.bytes, 0), exact: places.every((one) => one.exact) },
   };
 }
@@ -71,6 +78,7 @@ export function useLying(job: JobView, folded: boolean) {
 export function useEvery(job: JobView, revision: number) {
   const [lines, setLines] = useState<Lying[]>([]), [turn, setTurn] = useState(0), state = stateOf(job);
   const again = useCallback(() => setTurn((n) => n + 1), []);
+  useChanged(job.id, again);
   const read = useEffectEvent(async () => Promise.all((await ask(job, { count: MOST })).map(async (one) => {
     const eggs = [...one.eggs];
     while (one.id !== WHOLE && eggs.length < one.total) {
@@ -103,7 +111,7 @@ function Told({ job, file, menu, frame, reload, onClose }: { job: JobView; file?
 }
 
 export const One = ({ job, file, wide, arrived = true, line, lies, picked, onPress }: { job: JobView; file: Omit<Egg, "job">; wide?: number; arrived?: boolean; line?: boolean; lies?: string; picked: boolean; onPress: (menu?: MenuAt) => void }) => (
-  <CardEgg id={file.id} file={file.name} backup={line ? file.id : undefined} lies={lies} arrived={arrived} wide={wide} nth={file.nth} stamp={file.at} shapes={file.shapes} marks={file.spots} size={file.size ?? undefined} fresh={file.fresh} no={lockOf(file, job)} stored={file.spots.some((s) => s.copy)} picked={picked} onPress={onPress} />
+  <CardEgg id={file.id} file={file.name} backup={line ? file.id : undefined} lies={lies} arrived={arrived} wide={wide} nth={file.nth} stamp={file.at} shapes={file.shapes} marks={file.spots} size={file.size ?? undefined} fresh={file.fresh} no={lockOf(file, job)} look={file.spots[0]?.file} stored={file.spots.some((s) => s.copy)} picked={picked} onPress={onPress} />
 );
 
 // The newest of the whole card, beside the button with all of them or in the head of a folded one. before: a later backup than this is laid. They can be dragged to a store; held: which one is.
@@ -116,19 +124,19 @@ export function CardEggs({ job, files, wide, before, frame, reload, held }: { he
   </>;
 }
 
-// In the line of a place or a store, from where they can be dragged to another. held: which one is. count: how many there are, behind them.
-export function LineEggs({ job, id, held, count, lines: { by, whole, again } }: { job: JobView; id: string; held?: string; count: (total: number) => string; lines: Lines }) {
+// In the line of a place or a store, from where they can be dragged to another. held: which one is.
+export function LineEggs({ job, id, held, lines: { by, whole, again, known } }: { job: JobView; id: string; held?: string; lines: Lines }) {
   const [cell, room] = useRoom(), frame = useRef<HTMLDivElement>(null), [card, setCard] = useState<Element | null>(null), [picked, pick] = useState(""), [menu, setMenu] = useState<MenuAt>();
-  const its = by.get(id), { total = 0, eggs = [] } = its ?? {}, told = its ? count(total) : "", left = room - (told ? told.length * 8 + 10 : 0), shown = fitting(total, left, LARGE), files = eggs.slice(0, shown), chosen = files.find((f) => f.id === picked);
+  const its = by.get(id), { total = 0, eggs = [] } = its ?? {}, locked = its?.locked, left = room - (locked ? 27 + String(locked).length * 8 : 0), shown = fitting(total, left, LARGE), files = eggs.slice(0, shown), chosen = files.find((f) => f.id === picked);
   if (held && picked) pick("");
   // The details are not part of the list of places, or they would look like its lines.
   const place = useCallback((node: HTMLDivElement | null) => { frame.current = node; if (node) setCard(node.closest("li")); }, []);
   return (
-    <span ref={cell} className={styles.lies_here}>
+    <span ref={cell} className={styles.lies_here} data-bare={(known && !total) || undefined}>
       <div ref={place} className={`${styles.eggs} ${styles.small}`}>
         <EggFlow className={styles.few} ids={files.map((f) => f.id)}>{files.map((file) => <One key={file.id} job={job} line lies={liesAt(id, file.id)} file={file} picked={file.id === picked} onPress={(menu) => { setMenu(menu); pick(file.id); }} />)}</EggFlow>
         {total > shown && left >= words(total) && <button type="button" className={styles.rest} aria-haspopup="dialog" aria-label="모두 보기" onClick={() => { pick(""); showAll(job.id, id); }}>{`+${total - shown}`}</button>}
-        {told && <small className={styles.many}>{told}</small>}
+        <Locks n={locked} />
       </div>
       {card && createPortal(<div className={`${styles.eggs} ${styles.apart}`}><Told job={job} menu={menu} file={chosen && { ...chosen, also: chosen.also ?? elsewhere(whole, chosen) }} frame={frame} reload={again} onClose={() => pick("")} /></div>, card)}
     </span>
@@ -144,7 +152,7 @@ export function Stray({ job, place, file, held, reload }: { job: JobView; place:
   return (
     <figure ref={frame}>
       <One job={job} file={file} lies={liesAt(place, file.id)} picked={picked} onPress={(menu) => { setMenu(menu); pick(true); }} />
-      <figcaption>{file.at ? time(file.at) : "날짜 모름"}</figcaption>
+      {!file.at && <figcaption>날짜 모름</figcaption>}
       <Told job={job} menu={menu} file={picked ? file : undefined} frame={frame} reload={reload} onClose={() => pick(false)} />
     </figure>
   );
@@ -153,6 +161,7 @@ export function Stray({ job, place, file, held, reload }: { job: JobView; place:
 // The permanent stores with something in them, below the places. asked: only this one.
 export function StoreShelves({ job, size, asked, revision, held, row }: Moving & { job: JobView; size: number; asked: string; revision: number }) {
   const [sums, setSums] = useState<Lying[]>([]), [turn, setTurn] = useState(0), state = stateOf(job);
+  useChanged(job.id, () => setTurn((n) => n + 1));
   const read = useEffectEvent(() => ask(job, { count: size }));
   useEffect(() => {
     if (!size || job.method === "sync") return;
@@ -186,13 +195,13 @@ function StoreShelf({ job, id, title, drive, at, its, size, held, row, reload }:
       <header>
         <Mark drive={drive} size={22} />
         <h3>{title}<small>{drive ? cloudName(drive) : "폴더"}</small><CloudAccount pc={job.pc} drive={drive} of={storeAccount(id.slice(storeAt("").length))} /></h3>
-        <p className={styles.sum}><b>{`${its.total}개`}</b>{sumText({ sum: its.bytes, exact: its.exact })}</p>
+        <p className={styles.sum}><b>{`${its.total}개`}</b>{sumText({ sum: its.bytes, exact: its.exact })}<Locks n={its.locked} /></p>
         <ExploreStore className={styles.explore} to={{ pc: job.pc ?? "", job: job.id, place: id }} />
         {at && <p className={styles.at}>{at}</p>}
       </header>
       <div className={styles.all}>
-        {eggs.map((file) => <figure key={file.id}><One job={job} file={file} lies={liesAt(id, file.id)} picked={file.id === picked} onPress={(menu) => { setMenu(menu); pick(file.id); }} /><figcaption>{file.at ? time(file.at) : "\u00a0"}</figcaption></figure>)}
-        {Array.from({ length: Math.max(0, spare) }, (_, k) => <figure key={`spare ${k}`} className={styles.spare} aria-hidden="true"><i /><figcaption>{"\u00a0"}</figcaption></figure>)}
+        {eggs.map((file) => <figure key={file.id}><One job={job} file={file} lies={liesAt(id, file.id)} picked={file.id === picked} onPress={(menu) => { setMenu(menu); pick(file.id); }} /></figure>)}
+        {Array.from({ length: Math.max(0, spare) }, (_, k) => <figure key={`spare ${k}`} className={styles.spare} aria-hidden="true"><i /></figure>)}
       </div>
       {pages > 1 && <div className={styles.pages}><PageNumbers page={page} pages={pages} onPage={(next) => { pick(""); turn(next); }} /></div>}
       <Told job={job} menu={menu} file={eggs.find((f) => f.id === picked)} frame={frame} reload={reload} onClose={() => pick("")} />

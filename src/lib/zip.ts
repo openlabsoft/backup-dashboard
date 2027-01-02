@@ -1,10 +1,10 @@
 import { FIXED } from "./fixed";
 import { once } from "node:events";
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, type Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { finished, pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import yauzl from "yauzl";
@@ -66,7 +66,7 @@ export function zipInputs(zip: yazl.ZipFile) {
   const stop = () => { for (const stream of active) stream.destroy(); };
   zip.on("error", (error: Error) => out.destroy(error));
   out.once("close", stop);
-  function feed(open: () => Promise<Readable>, go: (error: never, stream: Readable) => void, seen?: (part: Buffer) => void) {
+  function feed(open: () => Promise<Readable>, go: (error: never, stream: Readable) => void, seen?: (part: Buffer) => void, ended?: () => void) {
     if (out.destroyed) return;
     const task = open().then(async (stream) => {
       active.add(stream);
@@ -78,6 +78,7 @@ export function zipInputs(zip: yazl.ZipFile) {
           go(null as never, stream);
         }
         await closed;
+        ended?.();
       } finally {
         stream.destroy();
         await closed.catch(() => {});
@@ -90,16 +91,19 @@ export function zipInputs(zip: yazl.ZipFile) {
   return { out, feed, close: async () => { stop(); await Promise.all(pending); } };
 }
 
+// For a backup that holds only what changed, see chain-zip.ts. skip: this file stays out; file: what was packed; tail: what is made at the end, once all the others are in it.
+export type Hook = { comment: string; folders: boolean; folder: (name: string) => void; skip: (name: string) => boolean; file: (name: string, stat: Stats, crc: number) => void; tail: [name: string, data: () => Buffer][] };
+
 // Windows' own tar cannot store every file name, Korean ones included, so the zip is made here.
 // Gives back how many files and folders are in it.
-export async function zipFolder(from: string | Part[], target: string, skip: Skip = [], compress = true): Promise<number> {
+export async function zipFolder(from: string | Part[], target: string, skip: Skip = [], compress = true, hook?: Hook): Promise<number> {
   const parts = typeof from === "string" ? [{ from, as: "" }] : from;
   const zip = new yazl.ZipFile();
   const { out, feed, close } = zipInputs(zip);
   const stop = signal();
   const written = pipeline(out, createWriteStream(target), { signal: stop });
   written.catch(() => {}); // looked at below, after the folders were read
-  let count = 0, total = 0, done = 0, all = false;
+  let count = 0, total = 0, done = 0, all = false, packing = 0;
   const seen = (part: Buffer) => {
     done += part.length;
     tell(done, all ? total : undefined);
@@ -119,10 +123,13 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
     }
   };
   const add = async ({ file, name }: { file: string; name: string }) => {
-    const { size, mtime, mode } = await fs.stat(file);
+    const stat = await fs.stat(file), { size, mtime, mode } = stat;
     total += size;
+    packing++;
+    let sum = 0;
+    const packed = hook && ((part: Buffer) => { seen(part); sum = crc32(part, sum); });
     // Fast rather than small: what takes the most room is mostly compressed already. The size makes sure that a file that changes meanwhile is noticed.
-    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => feed(() => free(file), go, seen));
+    zip.addReadStreamLazy(name, { size, mtime, mode, compressionLevel: compress ? 1 : 0 }, (go) => feed(() => free(file), go, packed ?? seen, () => { packing--; hook?.file(name, stat, sum); }));
   };
   try {
     let files: { file: string; name: string }[] = [];
@@ -135,7 +142,11 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
       if (as) { zip.addEmptyDirectory(as); count++; }
       for await (const { name, folder } of walk(root, skip)) {
         if (out.destroyed) await written;
-        if (folder) zip.addEmptyDirectory(top + name);
+        if (folder) {
+          hook?.folder(name);
+          if (hook && !hook.folders) continue;
+          zip.addEmptyDirectory(top + name);
+        } else if (hook?.skip(name)) continue;
         else if (files.push({ file: path.join(root, name), name: top + name }) === 32) await flush();
         count++;
       }
@@ -143,8 +154,9 @@ export async function zipFolder(from: string | Part[], target: string, skip: Ski
     const told = toldOf(parts);
     if (told) { zip.addBuffer(Buffer.from(told), TOLD); count++; }
     await flush();
+    for (const [name, data] of hook?.tail ?? []) { zip.addReadStreamLazy(name, { compressionLevel: 1 }, (go) => feed(async () => { while (packing) { if (out.destroyed) break; await new Promise((next) => setImmediate(next)); } return Readable.from([data()]); }, go)); count++; }
     all = true;
-    zip.end();
+    zip.end(hook && { comment: hook.comment, forceZip64Format: false });
     await written;
   } catch (e) {
     out.destroy();
@@ -201,7 +213,7 @@ export async function sizeInZip(file: string) {
 
 // Unpacks everything to nowhere, or `into` a folder, and compares every file with its checksum. seen: told how much of it is done, from 0 to 1.
 // `right`: how many files and folders have to be in it, or which ones.
-export async function readZip(file: string, right: { count: number } | { needs: string[] }, into?: string, seen?: (part: number) => void) {
+export async function readZip(file: string, right: { count: number } | { needs: string[] }, into?: string, seen?: (part: number) => void, dates = false) { // dates: each file gets the time it was changed last
   const zip = await open(file).catch(() => { throw broken(); });
   try {
     let all = 0, done = 0; // done: bytes of the zip
@@ -238,6 +250,7 @@ export async function readZip(file: string, right: { count: number } | { needs: 
       }
       if (to && (await fs.stat(to)).size !== entry.uncompressedSize) throw broken();
       if (sum !== entry.crc32) throw broken();
+      if (to && dates) await fs.utimes(to, new Date(), entry.getLastModDate());
     }
     if ("count" in right && all !== right.count) throw broken();
     if (missing.size) throw new Error(`압축 파일에 있어야 할 것이 없음: ${[...missing].join(", ")}`);

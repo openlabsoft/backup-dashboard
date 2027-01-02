@@ -8,7 +8,10 @@ import { type How, saveFolderToDrive } from "./drive-folder";
 import { type Done, fillForgejo, fillGitlab, fillHeld, fillPerforce, fillServer, type Mark, type Phase, svnOff, whileOff, zipStamp } from "./fill";
 import { cloudStart } from "./filename";
 import { backupGitea, inTemp } from "./gitea";
+import { chained } from "./chain";
+import { markOf, nameIt, zipChanged } from "./chain-zip";
 import { isHeld } from "./held";
+import { PRE } from "./pre";
 import { lockZip } from "./lock";
 import { cloudName, locks, needsTemp, packsTwice } from "./steps";
 import { checkSvn, dump, findRepos, hotcopy } from "./svn";
@@ -34,7 +37,7 @@ export const isThere = async (job: Job, print: string, last: Last) =>
 export async function sendFolder(job: Job, from: string, phase: Phase, print?: string, how?: How): Promise<Done> {
   const { s3 } = job.drive!;
   const sync = job.method === "sync";
-  const fresh = `${cloudStart(job)}-${sync ? MIRROR : zipStamp()}`;
+  const fresh = `${cloudStart(job)}${job.pre ? PRE : ""}-${sync ? MIRROR : zipStamp()}`;
   const { note, count, size, changed, gone, set, name = fresh } = await (s3 ? saveFolderToBucket : saveFolderToDrive)(job, from, fresh, phase, how);
   const left = gone ? `, ${job.gone === "delete" ? "지운" : s3 ? "따로 옮긴" : "휴지통으로 옮긴"} 파일 ${gone.toLocaleString("ko-KR")}개` : "";
   return { message: `${name} ${sync ? "폴더를 원본과 같게 맞춤" : `폴더로 ${cloudName(job.drive)}에 저장 완료`} (올린 파일 ${changed.toLocaleString("ko-KR")}개${left})${also(note)}`, size, count, same: print ? { print, set } : undefined };
@@ -50,7 +53,8 @@ export async function sendZip(job: Job, zip: string, phase: Phase, print?: strin
     await phase("lock");
     await lockZip(zip, file, pass);
   }
-  const name = `${cloudStart(job)}-${zipStamp()}.zip${locked ? ".age" : ""}`;
+  const name = `${cloudStart(job)}${markOf(job)}-${zipStamp()}.zip${locked ? ".age" : ""}`;
+  await nameIt(job, name);
   const { note, count, parts, set } = await (job.drive!.s3 ? saveZipToBucket : saveToDrive)(job, file, name, phase);
   return { message: parts > 1 ? `${name} 파일을 ${parts}개로 나눠 ${cloud}에 저장 완료${also(note)}` : `${name} 파일을 ${cloud}에 저장 완료${also(note)}`, size: (await fs.stat(file)).size, count, same: print ? { print, set } : undefined };
 }
@@ -80,12 +84,13 @@ export async function pack(job: Job, work: string, zip: string, phase: Phase) {
 }
 
 // The original in one file. Gitea has a way of its own: see gitea.ts.
-export async function makeZip(job: Job, zip: string, phase: Phase, mark: Mark) {
+// spots: the places that get it, each as a job of its own.
+export async function makeZip(job: Job, zip: string, phase: Phase, mark: Mark, spots = [job]) {
   if (job.type === "forgejo") return fillForgejo(job, zip, phase, mark);
   let count = 0;
   const make = async () => {
     await phase("zip");
-    count = await zipFolder(job.source, zip, job.skip, job.method === "zip");
+    count = chained(job) ? await zipChanged(job, zip, spots) : await zipFolder(job.source, zip, job.skip, job.method === "zip");
   };
   await (job.type === "perforce" ? whileOff(job, phase, mark, make) : make());
   await phase("verify");
@@ -102,7 +107,7 @@ export async function runDrive(job: Job, phase: Phase, mark: Mark, last: Last): 
     if (type === "svn") checkSvn(job);
     await phase("same");
     print = printOf(job, await fingerprint(job.source, job.skip ?? []));
-    if (await isThere(job, print, last)) return { message: "바뀐 것이 없어 새로 올리지 않음", count: last!.count, same: last!.same };
+    if (!job.pre && (await isThere(job, print, last))) return { message: "바뀐 것이 없어 새로 올리지 않음", count: last!.count, same: last!.same };
   }
   if (type === "folder" && files) return sendFolder(job, job.source, phase, print, { skip: job.skip, live: true });
   if (type === "gitea" && !files) return backupGitea(job, phase, mark, (zip) => sendZip(job, zip, phase));

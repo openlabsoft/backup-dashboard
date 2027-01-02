@@ -1,7 +1,6 @@
 /* One line, however narrow the place is: what the backups need gives way first, and a press tells all of it. */
 .meter { display: block; container-type: inline-size; margin: 1px 0 3px; color: var(--soft); font-size: 0.8rem; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .line { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 3px 10px; }
-.line[data-original] { grid-template-columns: 110px minmax(200px, auto) minmax(0, 1fr); }
 .bar { height: 8px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--soft) 22%, transparent); }
 .bar[data-none] { opacity: 0.4; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
@@ -9,12 +8,16 @@
 .bar[data-never] { visibility: hidden; }
 .words { display: flex; align-items: center; gap: 0 7px; min-width: 0; white-space: nowrap; }
 .left { min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; }
-.need { flex: 0 9999 auto; min-width: 2em; overflow: hidden; color: var(--soft); text-overflow: ellipsis; }
+.need { flex: 0 9999 auto; color: var(--soft); }
+.brackets { display: inline-grid; max-width: 100%; vertical-align: top; }
+.gives { overflow: hidden; text-overflow: ellipsis; }
+.gives[data-gap] { margin-inline-end: 0.3em; }
+.gives[data-apart] { margin-inline-start: 0.3em; }
 .meter[data-short] :is(.need, .left) { font-weight: 700; }
 .meter .words b { flex: none; margin: 0; padding: 1px 9px; border-radius: 99px; background: #a34a00; color: #fff; font-size: 0.76rem; }
 .meter[data-short="1"] .bar i { background: #d97a00; }
 .meter[data-short="2"] .bar i { background: var(--failed); }
 .meter[data-short="2"] :is(.need, .left) { color: var(--failed); }
 .meter[data-short="2"] .words b { background: #c62f27; }
-@container (max-width: 540px) { .line { grid-template-columns: 90px minmax(0, 1fr); } .line[data-original] { grid-template-columns: 90px minmax(0, 1fr); } .original { grid-column: 1 / -1; } }
-@container (max-width: 360px) { .line, .line[data-original] { grid-template-columns: 64px minmax(0, 1fr); } .words { gap: 0 4px; } .need { min-width: 1.6em; } }
+@container (max-width: 540px) { .line { grid-template-columns: 90px minmax(0, 1fr); } }
+@container (max-width: 360px) { .line { grid-template-columns: 64px minmax(0, 1fr); } .words { flex-wrap: wrap; gap: 0 4px; } .need { max-width: 100%; } } /* no room for both in one line */

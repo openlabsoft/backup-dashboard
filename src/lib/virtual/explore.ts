@@ -7,7 +7,7 @@ import { STORE_PLACE } from "../places";
 import { cloudName, fileOf } from "../steps";
 import type { DepotView } from "../types";
 import { mailOn } from "../virtual-id";
-import { shelves } from "./disks";
+import { filesOn, shelves } from "./disks";
 import { depotsOf } from "./stores";
 import { freeOf, isBusy, type Pc, pcOf, subOf, w, type World } from "./world";
 
@@ -18,6 +18,8 @@ type Shop = { depot: DepotView; top: Node; role: "backup" | "permanent"; cloud?:
 type Account = { top: Node; cloud: ExploreCloud }; // a whole cloud, with its stores as folders in it
 type Tree = { mark: string; made: Set<string>; roots: Node[]; by: Map<string, Node>; shops: Shop[]; accounts: Account[] };
 const NOT = "가상 PC에서는 안 됨";
+// A scene can have millions of files, and here each of them is made: more would take all memory of the program. MOST: of one PC, HELD: of all that are kept ready.
+const MOST = 50_000, HELD = 100_000, TOO_MANY = "가상 백업 파일이 5만 개를 넘어 탐색기에서 볼 수 없음";
 const OTHERS: [string, number][] = [["C:\\Windows\\notepad.exe", 360_448], ["C:\\Users\\virtual\\Documents\\메모.txt", 1_204], ["C:\\Users\\virtual\\Pictures\\사진.jpg", 3_145_728], ["D:\\프로젝트\\기획서.docx", 482_112], ["E:\\copy\\메모.txt", 820]];
 const IN_CLOUD: [string, string, number][] = [["문서", "회의록.docx", 58_204], ["사진", "여행.jpg", 2_310_144]];
 
@@ -28,6 +30,7 @@ const madeOn = (pc: string) => { let its = made.get(w); if (!its) made.set(w, it
 function treeOf(pc: Pc): Tree {
   let known = trees.get(w);
   if (!known) trees.set(w, known = new Map());
+  if (filesOn(pc.id) > MOST) { known.delete(pc.id); throw new Error(TOO_MANY); }
   const shelf = shelves(pc.id), mark = `${shelf.mark} ${madeOn(pc.id).join("|")}`, was = known.get(pc.id);
   if (was?.mark === mark) return was;
   const by = new Map<string, Node>(), roots: Node[] = [];
@@ -74,7 +77,10 @@ function treeOf(pc: Pc): Tree {
     Object.assign(inside(up, file.name), { folder: false, bytes: file.bytes, at: file.at ?? null, no, file: { card, place: file.place, name: file.name, copy, shape: !copy && parts ? "split" : /폴더에 저장/.test(said) ? "folder" : "whole", ...(file.depot && { depot: file.depot }), ...(file.at && { at: file.at }), ...(!copy && { nth: n }), ...(!copy && parts && { parts }), ...(!copy && file.entry && { main: fileOf(said) }), ...(file.drill && { drill: file.drill }) } satisfies ExploreFile });
   }
   const tree = { mark, made: new Set(madeOn(pc.id)), roots, by, shops, accounts };
-  if (known.size > 30) known.clear();
+  known.delete(pc.id);
+  let held = by.size;
+  for (const one of known.values()) held += one.by.size;
+  for (const [id, one] of known) { if (held <= HELD && known.size < 30) break; known.delete(id); held -= one.by.size; }
   known.set(pc.id, tree);
   return tree;
 }
@@ -124,7 +130,7 @@ const lineOf = (node: Node): Line => ({ path: node.path, name: node.name, at: no
 function list(pc: Pc, body: Body): ExplorePage {
   const tree = treeOf(pc), node = nodeAt(tree, body.path), shop = shopOf(tree, node);
   if (!node.folder || node.file) throw new Error(node.file?.shape === "folder" ? WITHIN : "폴더가 아님");
-  const word = plain(text(body.word)), fits = (n: Node) => !word || plain(n.name).includes(word), eggs = body.eggs === true && !!shop, order = compare(sortOf(body.sort), body.down === true);
+  const word = plain(text(body.word)), fits = (n: Node) => (!word || plain(n.name).includes(word)) && (body.pick !== true || (n.folder && !n.file)), eggs = body.eggs === true && !!shop, order = compare(sortOf(body.sort), body.down === true);
   const lines = eggs ? [...node.kids.filter((n) => n.folder && fits(n)).map(lineOf).sort(compare("name", false)), ...under(node).flatMap((n) => (n.file && fits(n) ? [{ ...lineOf(n), file: n.file }] : [])).sort(byEgg)]
     : (body.deep === true && word ? under(node) : node.kids).filter(fits).map(lineOf).sort(order);
   const { items, next } = pageOf(lines, body.after), all = chain(node), account = shop ? undefined : accountIn(tree, node)?.cloud, way = all.map(({ path, name }): ExploreStep => ({ path, name }));
@@ -191,7 +197,7 @@ function carry(pc: Pc, body: Body) {
 }
 
 export function exploreAnswer(id: string, what: string, body: Body): unknown {
-  if (zipOf(body.path)) throw new Error("가상 백업 파일은 열어 보기 불가");
+  if (zipOf(body.path) || what === "inside") throw new Error("가상 백업 파일은 열어 보기 불가");
   if (what === "compare") throw new Error("가상 백업 파일은 비교 불가");
   const pc = pcOf(id), ways: Record<string, (pc: Pc, body: Body) => unknown> = { roots, list, find, about, link, folder, check, carry };
   if (!pc || !Object.hasOwn(ways, what)) throw new Error(NOT); // a virtual card that is on no PC has no disk either

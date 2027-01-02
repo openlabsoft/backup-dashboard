@@ -1,8 +1,24 @@
-.pane { display: grid; grid-template-columns: fit-content(44%) minmax(0, 1fr); column-gap: 16px; }
-.pane.pane > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.pane h4 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
-.pane.pane > div:last-of-type { border-bottom: none; }
-@media (max-width: 640px) {
-  .pane { column-gap: 8px; }
-  .pane h4 { font-size: .86rem; }
+.pane { container-type: inline-size; }
+.rows { display: grid; grid-template-columns: fit-content(22%) minmax(0, 19.2em) repeat(5, minmax(max-content, 1fr)); column-gap: 10px; }
+.rows > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rows h4 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; margin: 0; color: var(--accent-strong); font-size: 1rem; font-weight: 750; }
+.rows > div:last-of-type { border-bottom: none; }
+/* The numbers of all rows stand below each other. What no longer fits beside the button goes below it. */
+.counts.counts { display: grid; grid-column: 3 / -1; grid-template-columns: subgrid; overflow: visible; transition: opacity .15s; }
+.counts.counts > span { min-width: 0; margin-inline-start: 0; padding-inline-start: 10px; }
+.counts.counts > span:first-child { padding-inline-start: 4px; border-inline-start: none; }
+.counts > p { grid-column: 1 / -1; margin: 0; padding-inline-start: 14px; color: var(--failed); font-size: .76rem; }
+.counts[data-old] { opacity: .45; }
+@container (max-width: 54rem) {
+  .rows { grid-template-columns: fit-content(44%) minmax(0, 1fr); column-gap: 16px; }
+  .counts.counts { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(max-content, 1fr)); min-height: 1.5em; margin-top: 6px; }
+  .counts.counts > span:first-child { padding-inline-start: 0; }
 }
+@container (max-width: 36rem) {
+  .rows { column-gap: 8px; }
+  .rows h4 { font-size: .86rem; }
+  .counts.counts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 2px; min-height: 3em; }
+  .counts.counts > span { padding-inline-start: 10px; }
+  .counts.counts > span:nth-child(3n + 1) { padding-inline-start: 0; border-inline-start: none; }
+}
+@media (prefers-reduced-motion: reduce) { .counts.counts { transition: none; } }

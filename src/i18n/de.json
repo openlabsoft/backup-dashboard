@@ -2082,5 +2082,9 @@
  "자동 복원 테스트 꺼짐": "Automatische Wiederherstellungstests aus",
  "테스트 주기(일)": "Testintervall (Tage)",
  "공용 백업 저장소": "Gemeinsamer Sicherungsspeicher",
- "공용 영구 저장소": "Gemeinsamer Kopiespeicher"
+ "공용 영구 저장소": "Gemeinsamer Kopiespeicher",
+ "영구 저장소에 보관된 개수": "Anzahl der Dateien im Kopiespeicher",
+ "영구 저장소에 보관된 용량": "Größe der Dateien im Kopiespeicher",
+ "최대 개수 초과로 오래된 백업 파일 삭제한 개수": "Anzahl alter Sicherungsdateien, gelöscht wegen Überschreitung der Höchstzahl",
+ "총 {0}개, {1}": "Insgesamt {0} Dateien, {1}"
 }

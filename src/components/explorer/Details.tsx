@@ -35,5 +35,6 @@ type Rows = [name: string, value: string][];
 const zipRows = ({ files, folders, bytes: size, left }: NonNullable<ExplorePage["zip"]>): Rows => [["종류", "zip 파일"], ["안에 있는 것", `폴더 ${folders}개, 파일 ${files}개`], ["압축 푼 용량", bytes(size)], ["위험한 이름이라 제외", left ? `${left}개` : ""]];
 const rowsOf = (one: ExploreEntry): Rows => [
   ["종류", kindWord(one)], ["안에 있는 것", insideWord(one.inside)], [one.file ? "백업한 날짜" : "바뀐 날짜", one.file?.at ?? one.at ? time((one.file?.at ?? one.at)!) : ""],
+  ["메모", one.file?.note ?? ""], ["잠금", one.file?.lock ? "잠김" : ""],
   ["용량", sizeWord(one.bytes)], ["나눈 파일", one.file?.parts ? `${one.file.parts}개` : ""], ["복원 테스트", one.file?.drill ? { ok: "성공", failed: "실패", skipped: "건너뜀" }[one.file.drill] : ""], ["사용하는 카드", one.cards?.map((card) => card.name).join(", ") ?? ""],
 ].filter((row): row is [string, string] => !!row[1]);

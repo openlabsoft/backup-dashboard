@@ -1,5 +1,5 @@
 import { useOpeningChecks } from "./opening-check";
-import { buttonState } from "./explain";
+import { buttonState, notSaved } from "./explain";
 import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { DepotView, Drive, Job, JobView, Note } from "@/lib/types";
 import { TYPE_NAME } from "./kinds";
@@ -34,7 +34,7 @@ type Props = { job: Job; live?: Job; lender?: Drive; connections: Record<string,
 // `later`: a backup of it runs, with the settings it began with.
 export default function JobForm({ job, live, lender, connections, later, wrong, onClose, onSave, onKeep }: Props) {
   const { type } = job;
-  const begun = !!job.draft; // new, or with blanks: all its parts but the restore test are open. The others start folded, or as they were left
+  const begun = !!job.draft; // new, or with blanks: in its parts, which all start folded, each place and store is open
   const untouched = job.draft && job.time === undefined; // never saved from this form
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
@@ -88,12 +88,15 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
   const saveButton = useRef<HTMLButtonElement>(null);
   const [move, setMove] = useState("");
   const [folderError, setFolderError] = useState<{ id: string; why: string }>();
+  const pressed = useRef<HTMLElement>(null); // at the top, where it asks before it closes
+  const failed = (why: string) => notSaved(pressed.current ?? saveButton.current, why);
   async function submit(action?: "move" | "leave") {
     if (saving || fresh) return;
     const snapshot = filled(), sent = values(), [found] = Object.entries(sync ? {} : crossings(sent, live ?? job, depots));
     if (found) {
       const at = form.current!.querySelector<HTMLElement>(`[data-store="${found[0]}"]`)!, field = at.querySelector<HTMLElement>("[aria-invalid]") ?? at;
       setError(crossing(found[1]));
+      failed(crossing(found[1]));
       unfold(field);
       setTimeout(() => field.scrollIntoView({ block: "center", behavior: "smooth" }), field.offsetParent ? 0 : TIME * 1.5);
       return;
@@ -105,7 +108,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
     try {
       const { wrong = [], notes = [] } = await onSave({ ...sent, ...(action && move === snapshot && { tailAction: action }) });
       if (!form.current) return;
-      if (!wrong.length && !notes.length && !markBlanks(form.current, type).length) return onClose();
+      if (!wrong.length && !notes.length && !dockFault && !markBlanks(form.current, type).length) return onClose();
       setTold(notes);
       setFresh(stay(snapshot));
       setSaving(false);
@@ -123,11 +126,13 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
         if (field) {
           unfold(field);
           setFolderError({ id: failure[1], why: failure[2] });
+          failed(failure[2]);
           setSaving(false);
           return;
         }
       }
       setError((problem as Error).message);
+      failed((problem as Error).message);
       const at = about(form.current!, (problem as Error).message);
       if (at) unfold(at);
       setSaving(false);
@@ -142,10 +147,13 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
   // Looks over the form after every change: what is blank, which folders are in the way, and whether it is still as it was saved.
   const depots = useContext(Depots)[(job as JobView).pc ?? ""] ?? NONE;
   const [crossed, setCrossed] = useState<Record<string, string>>({});
+  const opened = useRef(0);
   const survey = useEffectEvent(() => {
     const at = form.current;
     if (!at) return;
     const left = markBlanks(at, type), stops = left.some((field) => !field.closest("[data-store]"));
+    const age = Date.now() - opened.current; // as the window opens, and never again, the boxes with blanks call
+    for (const box of at.querySelectorAll(age < 1000 ? "[data-numbered][data-blank]" : "[data-call]")) box.toggleAttribute("data-call", age < 3500);
     setBlanks((had) => (had.count === left.length && had.stops === stops ? had : { count: left.length, stops }));
     const next = sync ? {} : crossings(values(), live ?? job, depots);
     setCrossed((had) => (JSON.stringify(had) === JSON.stringify(next) ? had : next));
@@ -155,6 +163,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
   useEffect(() => {
     const at = form.current!;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    opened.current = Date.now();
     const soon = () => { clearTimeout(timer); timer = setTimeout(() => survey()); };
     for (const what of ["input", "change", "click"]) at.addEventListener(what, soon);
     const watcher = new MutationObserver(soon);
@@ -179,16 +188,17 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
   // At the top as long as nothing was saved, and then beside the button that was pressed.
   // Folders of this card alone that are the top of a drive already: it goes on with them.
   const kin = live ?? job, tops = [...placesOf(kin).flatMap((p) => (!p.depot && topOf(p.dest) ? [titleOf(kin, p.id)] : [])), ...(sync ? [] : kin.stores ?? []).flatMap((s, i) => (!s.depot && topOf(s.dest) ? [permanentName(s.name) || `영구 저장소 ${i + 1}`] : []))];
-  const notes = [...new Map([...tops.map((title) => ({ text: `${title}: ${TOP_NOW}` })), ...(live as JobView | undefined)?.notes ?? [], ...told].map((n) => [n.text, n])).values()];
-  const warning = (wrong.length > 0 || notes.length > 0 || (fresh && blanks.count > 0)) && <Wrong form={form} problems={wrong} notes={notes} blanks={fresh ? blanks : undefined} />;
+  const [dockFault, setDockFault] = useState(""); // the restore test is set to be held in Docker, and that cannot be used now
+  const notes = [...new Map([...(dockFault ? [{ text: `복원 테스트: ${dockFault}` }] : []), ...tops.map((title) => ({ text: `${title}: ${TOP_NOW}` })), ...(live as JobView | undefined)?.notes ?? [], ...told].map((n) => [n.text, n])).values()];
+  const warning = (wrong.length > 0 || notes.length > 0 || (fresh && blanks.count > 0)) && <Wrong form={form} problems={wrong} notes={notes} blanks={fresh ? blanks : undefined} show={kept} />;
 
   return (
     <section className={styles.form} aria-labelledby="form-title">
       {/* Enter in a field does not save and close: only the button does. */}
-      <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }} onChange={() => { setMove(""); setFolderError(undefined); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }} ref={form}>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); void submit().finally(() => { pressed.current = null; }); }} onChange={() => { setMove(""); setFolderError(undefined); }} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }} ref={form}>
         <header ref={top} className={styles.cap}>
           <Sign of="settings" />
-          <h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2>
+          <div><h2 id="form-title">{TYPE_NAME[type]} 백업 설정</h2><p>클로드나 코덱스에 부탁해 편리하게 설정 가능</p></div>
           <FoldSections />
           <button type="button" data-close aria-expanded={asks} onClick={leave}><Sign of="close" />닫기</button>
         </header>
@@ -199,7 +209,7 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
               <p>저장하지 않은 내용 있음</p>
               <div>
                 <button type="button" onClick={onClose}>저장 안 함</button>
-                <button type="button" className={styles.primary} onClick={() => { setAsks(false); form.current!.requestSubmit(); }}>저장</button>
+                <button type="button" className={styles.primary} onClick={() => { setAsks(false); pressed.current = top.current!.querySelector("[data-close]"); form.current!.requestSubmit(); }}>저장</button>
               </div>
             </div>
           </Bubble>
@@ -207,12 +217,12 @@ export default function JobForm({ job, live, lender, connections, later, wrong, 
         {!kept && warning}
         <Crossings.Provider value={crossed}><FolderError value={folderError}><Keep value={keep}><fieldset className={styles.lock}>
         {/* The same four parts in the same order for every kind: when and how many, what the files are like, what is backed up, where it goes. When and how many come first: they are what is changed most. Kept in the page for a synced one too, which always has exactly one. */}
-        <Schedule begun={begun} job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={places.every((p) => p.store === "drive")} />
+        <Schedule job={job} untouched={!!untouched} sync={sync} onSync={setSync} drive={places.every((p) => p.store === "drive")} />
         <Page begun={begun} kept={kept} job={job} lender={lender} method={method} untouched={!!untouched} connections={connections} places={places} onStore={(id, store) => setPlaces((all) => all.map((p) => (p.id === id ? { ...p, store } : p)))} onAdd={add} onRemove={(id) => setPlaces((all) => all.filter((p) => p.id !== id))} onAll={() => testAll(true)} onFilled={tested}>
           <Form type={type} form={shape} one={sync} onForm={(way) => { setShape(way); setTimeout(() => testAll(false, true)); }} />
           <input type="hidden" name="method" value={method ?? ""} />
         </Page>
-        {!sync && <Drill job={job} />}
+        {!sync && <Drill job={job} onDock={setDockFault} />}
         </fieldset></Keep></FolderError></Crossings.Provider>
         {kept && warning}
         {error && <p className={styles.alert} role="alert">{error}</p>}

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { language, tr } from "@/i18n";
 import type { Page } from "@/lib/pages";
 import { reasonsOf, STATS_ROWS, type CardSums, type Room, type Statistics, statisticsOf } from "@/lib/plan-sums";
+import type { Stored } from "@/lib/stored-log";
 import { joinSum, noSum, runningStart, type Sum, type Why as Reason } from "@/lib/run-sums";
 import type { JobView, PcView } from "@/lib/types";
 import CardPicker from "./CardPicker";
@@ -69,7 +70,8 @@ const readWhy = async (jobs: JobView[], from: number, to: number, of?: string, c
 // What is asked for: where the days or weeks begin that are drawn, and since when each tile at the top counts. unit, away, of: what is drawn of it.
 type Wanted = { unit: Unit; away: number; of?: string; edges: number[]; since: number[] };
 // outSince: from when on it is known what was deleted, where that is not always; without: how many PCs do not tell it, as they have an older version or cannot be asked.
-type Known = { outSince?: number; without: number; of: Wanted; spans: Sum[]; since: Sum[]; first: number; size: number; room: Room; why: Reason[]; ordered: JobView[]; part: JobView[]; crowd?: Crowd; groups: Sort<Did>[]; keys: Map<string, Did> };
+// stored, storedSince, storedWithout: the same of what lay in the permanent stores.
+type Known = { stored: (Stored | null)[]; storedSince?: number; storedWithout: number; outSince?: number; without: number; of: Wanted; spans: Sum[]; since: Sum[]; first: number; size: number; room: Room; why: Reason[]; ordered: JobView[]; part: JobView[]; crowd?: Crowd; groups: Sort<Did>[]; keys: Map<string, Did> };
 // The table: the ones that fail the most stand first. Of the virtual cards only is known how many did as much.
 type Did = { n: number; bad: number };
 type Told = Statistics & { groups?: [n: number, bad: number, many: number][]; away?: { total: number; items: JobView[] } };
@@ -87,8 +89,10 @@ async function read(jobs: JobView[], wanted: Wanted, crowd?: Crowd): Promise<Kno
     return worse(keys.get(left.id)!, keys.get(right.id)!);
   });
   const groups = all.flatMap((one) => one.groups ?? []).map(([n, bad, many]) => ({ key: { n, bad }, many }));
-  const told1 = all.flatMap((one) => one.outSince || []);
+  const told1 = all.flatMap((one) => one.outSince || []), told2 = all.flatMap((one) => one.storedSince || []);
   return {
+    stored: edges.slice(1).map((_, i) => all.flatMap((one) => one.stored?.[i] ?? []).reduce<Stored | null>((a, b) => ({ n: (a?.n ?? 0) + b.n, size: (a?.size ?? 0) + b.size, sure: (a?.sure ?? true) && b.sure }), null)),
+    storedSince: told2.length ? Math.min(...told2) : undefined, storedWithout: all.filter((one) => !one.stored).length,
     outSince: told1.length ? Math.min(...told1) : undefined, without: all.filter((one) => one.outSince === undefined).length,
     of: wanted, part, spans: edges.slice(1).map((_, i) => join(all.map((one) => one.spans[i]))), since: since.map((_, i) => join(all.map((one) => one.since[i]))),
     first: Math.min(...all.map((one) => one.first ?? Infinity)), size: all.reduce((n, one) => n + one.size, 0), room: { size: all.reduce((n, one) => n + one.room.size, 0), sure: all.every((one) => one.room.sure) },
@@ -184,36 +188,45 @@ function useTicks(labels: string[], every: number) {
 // The numbers on the bars. Too many for the room are written a little smaller, and if that is not enough only every second one, third one and so on, counted from the newest.
 const SIZES = [0.72, 0.66, 0.6]; // rem
 const APART = 3; // px
-type Number = { shift: number; inside: boolean };
+const THICK: [number, number] = [0.78, 64]; // the bars of what was deleted, with its size in them
+type Number = { shift: number; inside: boolean | "up"; off?: boolean; lone?: boolean };
 // texts: of each bar, none for one without a value. high: how much of the plot the part has that the first text goes into.
-function useNumbers(texts: string[][], high?: number[]) {
+// thick: how wide such a bar is, as a share of its room and at most in px. The first text then goes into it lying or else standing, and only where neither fits above the second one, if the bars beside it leave room for that (else lone: a press on the bar tells it).
+function useNumbers(texts: string[][], high?: number[], thick?: [share: number, most: number]) {
   const plot = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<{ key: string; size: number; at: (Number | undefined)[] }>();
-  const key = JSON.stringify([texts, high]);
+  const key = JSON.stringify([texts, high, thick]);
   useLayoutEffect(() => {
-    const box = plot.current!, measure = ruler.current!, [texts, high] = JSON.parse(key) as [string[][], number[] | null];
+    const box = plot.current!, measure = ruler.current!, [texts, high, thick] = JSON.parse(key) as [string[][], number[] | null, [number, number] | null];
     const look = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), room = box.clientWidth, slot = room / texts.length;
       const wide = Array.from(measure.children, (one) => Array.from(one.children, (text) => text.getBoundingClientRect().width / SIZES[0]));
       const some = texts.flatMap((its, i) => (its.length ? [i] : [])).reverse();
       const lay = (size: number, step: number) => {
         const at: (Number | undefined)[] = texts.map(() => undefined);
-        let edge = Infinity, fits = true, cramped = false;
+        let edge = Infinity, fits = true, cramped = 0;
+        const line = size * rem * 1.25, bar = thick ? Math.min(slot * thick[0], thick[1]) : 0;
+        const within = (i: number) => {
+          const its = wide[i][0] * size, tall = high![i] * box.clientHeight;
+          return !texts[i][0] ? false : its + 6 <= bar && line + 6 <= tall ? true : line + 2 <= bar && its + 9 <= tall && "up";
+        };
         some.forEach((i, n) => {
-          if (n % step) return;
-          const width = Math.max(...wide[i]) * size, middle = (i + 0.5) * slot;
+          const held = !!thick && within(i), lone = !!thick && !held && wide[i][0] * size > slot;
+          if (thick && !held && texts[i][0]) cramped += lone ? 2 : 1;
+          if (n % step) { if (held) at[i] = { shift: 0, inside: held, off: true }; return; }
+          const width = (held || lone ? wide[i][1] : Math.max(...wide[i])) * size, middle = (i + 0.5) * slot;
           // Those at the ends stay beside the scale and in the box.
           const x = Math.max(width / 2 - 3, Math.min(middle, room + 9 - width / 2));
           if (x + width / 2 + APART > edge) fits = false;
           edge = x - width / 2;
-          const tall = !!high && high[i] * box.clientHeight >= size * rem * 1.3 + 5, inside = tall && wide[i][0] * size + 4 <= slot;
-          if (tall && !inside) cramped = true;
-          at[i] = { shift: Math.round((x - middle) * 10) / 10, inside };
+          const tall = !thick && !!high && high[i] * box.clientHeight >= size * rem * 1.3 + 5, inside = tall && wide[i][0] * size + 4 <= slot;
+          if (tall && !inside) cramped++;
+          at[i] = { shift: Math.round((x - middle) * 10) / 10, inside: held || inside, lone };
         });
         return { size, at, fits, cramped };
       };
       const whole = SIZES.map((size) => lay(size, 1)).filter((one) => one.fits);
-      let best = whole.find((one) => !one.cramped) ?? whole[0];
+      let best = whole.find((one) => !one.cramped) ?? (thick ? whole.toSorted((a, b) => a.cramped - b.cramped)[0] : whole[0]);
       for (let step = 2; !best; step++) { const one = lay(SIZES[SIZES.length - 1], step); if (one.fits) best = one; }
       setPlaced({ key, size: best.size, at: best.at });
     };
@@ -226,7 +239,8 @@ function useNumbers(texts: string[][], high?: number[]) {
   const now = placed?.key === key ? placed : undefined;
   const text = (i: number, n: number, className: string) => {
     const its = now?.at[i];
-    return its && texts[i][n] && <span key={className} className={`${styles.number} ${className}`} style={{ fontSize: `${now.size}rem`, ...(its.shift && { insetInlineStart: its.shift }) }}>{texts[i][n]}</span>;
+    const own = !!thick && !n && !!its?.inside; // in its bar, so nothing beside it can be in the way
+    return its && texts[i][n] && (own || (!its.off && (n > 0 || !its.lone))) && <span key={className} className={`${styles.number} ${className}`} data-up={(own && its.inside === "up") || undefined} style={{ fontSize: `${now.size}rem`, ...(!own && its.shift && { insetInlineStart: its.shift }) }}>{texts[i][n]}</span>;
   };
   return { plot, text, inside: (i: number) => !!now?.at[i]?.inside, ruler: <div ref={ruler} className={styles.widths} style={{ fontSize: `${SIZES[0]}rem` }} aria-hidden="true">{texts.map((its, i) => <span key={i}>{its.map((one, n) => <span key={n} className={styles.number}>{one}</span>)}</span>)}</div> };
 }
@@ -235,7 +249,8 @@ const told = (sum: Sum) => ({ ...sum, bad: sum.n - sum.ok, ms: sum.timed ? sum.m
 const no = (n: number) => n.toLocaleString(language); // 1,662
 const compact = new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 });
 const few = (n: number) => (n < (/^(ko|ja|zh)/.test(language) ? 10_000 : 1000) ? no(n) : compact.format(n)); // 26만, 120K
-const outText = (sum: Sum) => (!sum.out ? NONE : sum.outSize ? `${bytes(sum.outSize)}, ${no(sum.out)}개` : `${no(sum.out)}개`);
+const manyText = (n: number, size: number) => (!n ? NONE : size ? `${no(n)}개, ${bytes(size)}` : `${no(n)}개`);
+const roomText = ({ size, sure }: Room) => (!size ? sure ? NONE : "일부 용량 미확인" : sure ? bytes(size) : `${bytes(size)} 이상`);
 // Never 100% with a failure in it.
 const rate = ({ n, ok }: { n: number; ok: number }) => (n ? `${ok === n ? 100 : Math.min(99.9, Math.floor((ok / n) * 1000) / 10).toLocaleString(language)}%` : NONE);
 
@@ -314,7 +329,7 @@ export default function Stats({ jobs, pcOf, label, crowd: far }: { list: PcView[
 
   const picked = useVirtual().held.get(of), one = jobs.find((job) => job.id === of) ?? picked, crowd = one ? undefined : far;
   useHold([of]);
-  const choices = useMemo(() => jobs.map((job) => ({ id: job.id, name: nameOf(job), pc: job.pc, pcName: pcOf?.(job) })), [jobs, pcOf]);
+  const choices = useMemo(() => jobs.map((job) => ({ id: job.id, name: nameOf(job), type: job.type, pc: job.pc, pcName: pcOf?.(job) })), [jobs, pcOf]);
   const seen = one ? [one] : jobs, wide = UNITS.find(([id]) => id === unit)![2];
   const edges = Array.from({ length: wide + 1 }, (_, i) => begin(unit, now, i - wide + 1 - away * wide));
   const [back, setBack] = useState([0, 0, 0]);
@@ -336,6 +351,7 @@ export default function Stats({ jobs, pcOf, label, crowd: far }: { list: PcView[
   }, [read]);
   const spans: Span[] = view.edges.slice(1).map((to, i) => ({ from: view.edges[i], to }));
   const none = noSum(), sums = spans.map((_, i) => told(known?.spans[i] ?? none));
+  const stored = spans.map((_, i) => known?.stored[i] ?? null), lay = stored.map((one) => one?.n ?? 0);
   const earliest = (known?.first ?? Infinity) >= spans[0].from;
   const labels = labelsFor(view.unit, spans, now);
   const { names, ruler, ticks } = useTicks(labels, EVERY[view.unit]);
@@ -364,22 +380,25 @@ export default function Stats({ jobs, pcOf, label, crowd: far }: { list: PcView[
 
   const go = (to: number) => { setOpen(null); setAway(to); setPage(1); setReasonPage(1); };
   const turn = (next: Unit) => { go(0); setUnit(next); try { localStorage.setItem(UNIT, next); } catch { /* until the page closes */ } };
-  const shown = open && { span: spans[open.at], sum: sums[open.at], why: failed && bar?.from === failed.from ? bar.why : [] };
+  const shown = open && { span: spans[open.at], sum: sums[open.at], stored: stored[open.at], why: failed && bar?.from === failed.from ? bar.why : [] };
   // With room over the highest one for the numbers on it.
-  const most = { count: topCount(Math.max(...sums.map((s) => s.n)) * 1.2), size: topBytes(Math.max(...sums.map((s) => s.size)) * 1.16), out: 0, time: topTime(Math.max(...sums.map((s) => s.ms)) * 1.22) };
-  // Both on the same scale, so that they can be held against each other. There are two lines on the bars of what was deleted.
-  most.out = most.size = Math.max(most.size, topBytes(Math.max(...sums.map((s) => s.outSize)) * 1.38));
-  const gone = join(sums), blank = known?.outSince !== undefined && known.outSince > spans[0].from ? known.outSince : undefined;
+  const most = { count: topCount(Math.max(...sums.map((s) => s.n)) * 1.2), size: topBytes(Math.max(...sums.map((s) => s.size)) * 1.16), out: topCount(Math.max(...sums.map((s) => s.out)) * 1.26), stored: topCount(Math.max(...lay) * 1.26), time: topTime(Math.max(...sums.map((s) => s.ms)) * 1.22) };
+  const gone = join(sums);
+  const rest = (from?: number, without = 0) => {
+    const blank = from !== undefined && from > spans[0].from ? from : undefined;
+    return (blank !== undefined || without > 0) && <span className={styles.rest}>{blank !== undefined && <span>{`기록 시작: ${say(blank, { month: "long", day: "numeric" })}`}</span>}{without > 0 && <span>{`PC ${no(without)}대 제외`}</span>}</span>;
+  };
   const numbers = {
     count: useNumbers(sums.map((s) => (s.n ? [s.ok ? few(s.ok) : "", s.bad ? few(s.bad) : ""] : [])), sums.map((s) => s.ok / most.count)),
     size: useNumbers(sums.map((s) => (s.size ? [bytes(s.size)] : []))),
-    out: useNumbers(sums.map((s) => (s.out ? [s.outSize ? bytes(s.outSize) : "", `${few(s.out)}개`] : []))),
+    out: useNumbers(sums.map((s) => (s.out ? [s.outSize ? bytes(s.outSize) : "", `${few(s.out)}개`] : [])), sums.map((s) => s.out / most.out), THICK),
+    stored: useNumbers(stored.map((s) => (s?.n ? [s.size && s.sure ? bytes(s.size) : "", `${few(s.n)}개`] : [])), lay.map((n) => n / most.stored), THICK),
     time: useNumbers(sums.map((s) => (s.ms ? [took(s.ms)] : []))),
   };
   const timed = sums.flatMap(({ ms }, i) => (ms ? [{ x: ((i + 0.5) / many) * 100, y: 100 - (ms / most.time) * 100 }] : []));
 
-  type Row = "count" | "size" | "out" | "time";
-  const any = (row: Row) => sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : row === "out" ? s.outSize : s.ms)); // without anything drawn there is no scale
+  type Row = "count" | "size" | "out" | "stored" | "time";
+  const any = (row: Row) => (row === "stored" ? lay.some((n) => n) : sums.some((s) => (row === "count" ? s.n : row === "size" ? s.size : row === "out" ? s.out : s.ms))); // without anything drawn there is no scale
   const chart = (row: Row, title: string, top: number, name: (n: number) => string, tells: (i: number) => string, drawn: (i: number) => React.ReactNode, behind?: React.ReactNode, beside?: React.ReactNode) => (
     <figure className={styles.chart} data-row={row}>
       <figcaption className={styles.title}><b>{title}</b>{row === "count" && <span className={styles.legend}><i className={styles.ok} /><span>성공</span><i className={styles.failed} /><span>실패</span></span>}{beside}</figcaption>
@@ -388,13 +407,15 @@ export default function Stats({ jobs, pcOf, label, crowd: far }: { list: PcView[
       <div ref={numbers[row].plot} className={styles.plot}>
         {behind}
         {spans.map((span, i) => (
-          <button key={span.from} type="button" className={styles.bar} aria-label={`${whole(view.unit, span, now)}: ${tells(i)}`} title={row === "out" && sums[i].out ? tells(i) : undefined} aria-expanded={open?.row === row && open.at === i}
+          <button key={span.from} type="button" className={styles.bar} aria-label={`${whole(view.unit, span, now)}: ${tells(i)}`} title={(row === "out" && sums[i].out) || (row === "stored" && lay[i]) ? tells(i) : undefined} aria-expanded={open?.row === row && open.at === i}
             onClick={() => setOpen(open?.row === row && open.at === i ? null : { row, at: i })}>{drawn(i)}</button>
         ))}
       </div>
       <div ref={row === "count" ? names : undefined} className={styles.names} aria-hidden="true">{spans.map((span, i) => <span key={span.from}>{(i === 0 || i === many - 1 || ticks.includes(i)) && <i>{labels[i]}</i>}</span>)}</div>
     </figure>
   );
+  // So many files, with their size in the bar.
+  const pieces = (row: "out" | "stored", n: number, i: number) => n > 0 && <>{!numbers[row].inside(i) && numbers[row].text(i, 0, styles.pieces)}{numbers[row].text(i, 1, styles.away)}<i className={styles.out} style={{ width: `min(${THICK[0] * 100}%, ${THICK[1]}px)`, height: `${(n / most[row]) * 100}%` }}>{numbers[row].inside(i) && numbers[row].text(i, 0, styles.within)}</i></>;
   const tile = (name: string, i: number) => {
     const start = known?.since[3 * i] ?? none, end = known?.since[3 * i + 1] ?? none;
     const sum = told({ ...none, n: start.n - end.n, ok: start.ok - end.ok });
@@ -464,12 +485,13 @@ export default function Stats({ jobs, pcOf, label, crowd: far }: { list: PcView[
           {sums[i].ok > 0 && <i className={styles.ok} style={{ height: `${(sums[i].ok / most.count) * 100}%` }}>{numbers.count.inside(i) && numbers.count.text(i, 0, styles.within)}</i>}
         </>)}
         {chart("size", "백업한 용량", most.size, bytes, (i) => bytes(sums[i].size), (i) => sums[i].size > 0 && <>{numbers.size.text(i, 0, styles.much)}<i className={styles.size} style={{ height: `${(sums[i].size / most.size) * 100}%` }} /></>)}
-        {chart("out", "최대 개수 초과로 오래된 파일 삭제한 용량", most.out, bytes, (i) => outText(sums[i]), (i) => sums[i].out > 0 && <>{numbers.out.text(i, 0, styles.away)}{numbers.out.text(i, 1, styles.pieces)}<i className={styles.out} style={{ height: `${(sums[i].outSize / most.out) * 100}%` }} /></>, undefined, <>
-          {gone.out > 0 && <span className={styles.total}>{gone.outSize ? `총 ${bytes(gone.outSize)}, ${no(gone.out)}개` : `총 ${no(gone.out)}개`}</span>}
-          {(blank !== undefined || !!known?.without) && <span className={styles.rest}>{blank !== undefined && <span>{`기록 시작: ${say(blank, { month: "long", day: "numeric" })}`}</span>}{!!known?.without && <span>{`PC ${no(known.without)}대 제외`}</span>}</span>}
-        </>)}
         {chart("time", "평균 걸린 시간", most.time, roughly, (i) => (sums[i].ms ? took(sums[i].ms) : NONE), (i) => sums[i].ms > 0 && <><em style={{ bottom: `${(sums[i].ms / most.time) * 100}%` }} /><span className={styles.over} style={{ bottom: `${(sums[i].ms / most.time) * 100}%` }}>{numbers.time.text(i, 0, styles.much)}</span></>,
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={timed.map(({ x, y }) => `${x},${y}`).join(" ")} /></svg>)}
+        {chart("stored", "영구 저장소에 보관된 개수", most.stored, no, (i) => manyText(lay[i], stored[i]?.size ?? 0), (i) => pieces("stored", lay[i], i), undefined, rest(known?.storedSince, known?.storedWithout))}
+        {chart("out", "최대 개수 초과로 오래된 백업 파일 삭제한 개수", most.out, no, (i) => manyText(sums[i].out, sums[i].outSize), (i) => pieces("out", sums[i].out, i), undefined, <>
+          {gone.out > 0 && <span className={styles.total}>{gone.outSize ? `총 ${no(gone.out)}개, ${bytes(gone.outSize)}` : `총 ${no(gone.out)}개`}</span>}
+          {rest(known?.outSince, known?.without)}
+        </>)}
       </div>
 
         <section className={`${styles.box} ${styles.cards}`}>
@@ -505,6 +527,8 @@ export default function Stats({ jobs, pcOf, label, crowd: far }: { list: PcView[
             <dt>최대 개수 초과로 오래된 파일 삭제</dt><dd>{shown.sum.out ? `${no(shown.sum.out)}개` : NONE}</dd>
             <dt>최대 개수 초과로 오래된 파일 삭제한 용량</dt><dd>{shown.sum.outSize ? bytes(shown.sum.outSize) : NONE}</dd>
             {shown.sum.outBlind > 0 && <><dt>용량 미확인</dt><dd>{`${no(shown.sum.outBlind)}개`}</dd></>}
+            <dt>영구 저장소에 보관된 개수</dt><dd>{shown.stored ? `${no(shown.stored.n)}개` : NONE}</dd>
+            <dt>영구 저장소에 보관된 용량</dt><dd>{shown.stored ? roomText(shown.stored) : NONE}</dd>
             <dt>평균 걸린 시간</dt><dd>{shown.sum.ms ? took(shown.sum.ms) : NONE}</dd>
           </dl>
           {shown.why.length > 0 && <><h4>실패 이유</h4><ul>{shown.why.slice(0, TOLD).map((w) => <li key={w.key}><b>{`${no(w.n)}번`}</b><span><Why {...w} /></span></li>)}</ul></>}

@@ -1,4 +1,4 @@
-import { createPrivateKey, createSign, randomBytes, randomUUID } from "node:crypto";
+import { createPrivateKey, createPublicKey, createSign, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject, randomBytes, randomUUID } from "node:crypto";
 import dgram from "node:dgram";
 import type { IncomingMessage } from "node:http";
 import os from "node:os";
@@ -7,10 +7,13 @@ import { learn } from "./log";
 import { addresses, isOpen, slowDown } from "./login";
 import { Final, refused } from "./notify-base";
 import type { Words } from "./notify-words";
+import { keepNotice } from "./phone-box";
+import { isFar, isHome, ownOn, type PhoneRoad, selfOn } from "./phone-way";
 import { relayOf, release, type Relay } from "./relay";
 import { cloud, seal, unseal } from "./relay-cloud";
-import { addAct, read, update } from "./store";
-import type { Phone, PhoneKey, PhoneWay } from "./types";
+import { triedBy } from "./relay-download";
+import { addAct, type Data, read, update } from "./store";
+import type { Phone, PhoneKey, PhoneLink, PhoneWay } from "./types";
 import { text } from "./validate";
 
 // The Android app: its messages go through Firebase Cloud Messaging. Whoever sends them needs the key file of a service account; a phone gives its token when it reads the code on the page.
@@ -58,6 +61,14 @@ async function signIn({ email, keyId, privateKey }: PhoneKey) {
   return { token: answer.access_token, until: Date.now() + ((answer.expires_in ?? 3600) - 60) * 1000 };
 }
 
+// Whether Google takes the key now. It only signs in: nothing goes to a phone.
+export async function checkPhoneKey(of?: PhoneKey): Promise<PhoneLink> {
+  const key = of ?? (await read()).notify?.phone?.key;
+  if (!key) return { state: "none" };
+  if (pass && pass.until !== Infinity) pass = undefined; // one from before says nothing about now
+  try { await access(key); return { state: "ok" }; } catch (e) { return { state: e instanceof Final ? "bad" : "unknown", why: (e as Error).message }; }
+}
+
 // ---- Sending
 
 const cut = (s: string, most: number) => { const all = Buffer.from(s); return all.length > most ? `${all.subarray(0, most - 3).toString().replace(/\uFFFD+$/, "")}…` : s; };
@@ -66,11 +77,13 @@ const dataOf = ({ kind, about, title, long, card, pc, at }: Words) => ({
   kind, ...(about && { about }), title: cut(title, 300), text: cut(long.startsWith(`${title}\n`) ? long.slice(title.length + 1) : long, LONGEST), pc: cut(pc ?? os.hostname(), 100), card: cut(card ?? "", 200), at: new Date(at).toISOString(),
 });
 
-// False: the app is no longer on that phone.
+// False: nothing gets to the phone with this token any more. The app may still be there, with another one.
 type Android = { priority: "HIGH" | "NORMAL"; collapse_key?: string; ttl?: string };
-export async function pushTo(key: PhoneKey, phone: Phone, data: Record<string, string>, android: Android = { priority: "HIGH" }, again = true): Promise<boolean> {
+export async function pushTo(key: PhoneKey | undefined, phone: Phone, data: Record<string, string>, android: Android = { priority: "HIGH" }, again = true): Promise<boolean> {
+  if (phone.ip) { await keepNotice(phone, data); return true; } // it comes for them
+  if (!key) throw new Final(NO_KEY);
   const way = access(key), token = await way;
-  if (!(await read()).notify?.phone?.list.some(p => p.id === phone.id && p.token === phone.token && p.at === phone.at)) return true;
+  if (!(await read()).notify?.phone?.list.some(p => p.id === phone.id && p.token === phone.token && p.at === phone.at && !p.mute)) return true;
   const r = await ask(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(key.project)}/messages:send`, {
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
     body: JSON.stringify({ message: { token: phone.token, data, android } }),
@@ -86,66 +99,98 @@ export async function pushTo(key: PhoneKey, phone: Phone, data: Record<string, s
 }
 
 const went = new WeakMap<Words, Set<string>>(); // a message that is tried again does not come twice to the phones that have it
-export async function sendPhone({ key, list, run }: PhoneWay, words: Words) {
+export async function sendPhone({ key, ip, web, list: all1, run }: PhoneWay, words: Words) {
+  const list = all1.filter((p) => !p.ip || selfOn({ ip, web }));
+  if (!list.length) throw new Final(NO_PHONE);
   const has = went.get(words) ?? new Set();
   went.set(words, has);
   const data = dataOf(words), gone: Phone[] = [], pc = words.job && (await read()).relay?.pc;
   // run: the backup may be started again from the notice, over the relay.
   const more = words.job && pc && { cardId: words.job, pcId: pc, root: pc, ...(run && { run: "1" }) };
-  const all = await Promise.allSettled(list.filter(({ id }) => !has.has(id)).map(async (phone) => { if (await pushTo(key, phone, { ...data, ...(phone.relay && more) })) has.add(phone.id); else gone.push(phone); }));
+  const all = await Promise.allSettled(list.filter(({ id, mute }) => !mute && !has.has(id)).map(async (phone) => { if (await pushTo(key, phone, { ...data, ...(phone.relay && more) })) has.add(phone.id); else gone.push(phone); }));
   if (gone.length) await update((d) => {
     const its = d.notify?.phone;
     if (!its) return;
+    // Only the messages stop: what the app sees and does goes another way, and stays.
     for (const { id, name, token, at } of gone) {
-      if (!its.list.some((one) => one.id === id && one.token === token && one.at === at)) continue; // it has a new one already
-      release(d, its.list.find(one => one.id === id)!);
-      its.list = its.list.filter((one) => one.id !== id);
-      addAct(d, null, `${name} 폰 연결 끊김 (앱 없음)`, "off", "");
+      const its1 = its.list.find((one) => one.id === id && one.token === token && one.at === at);
+      if (!its1 || its1.mute) continue; // it has a new one already
+      its1.mute = true;
+      addAct(d, null, `${name} 폰 알림 안 됨`, "off", "");
     }
   });
   const bad = all.filter((one) => one.status === "rejected").map((one) => one.reason as Error);
   if (bad.length) throw bad.find((e) => !(e instanceof Final)) ?? bad[0];
-  if (!has.size) throw new Final(NO_PHONE);
+  if (!has.size) throw new Final(NO_PUSH);
 }
+const NO_KEY = "파이어베이스 계정 키 파일 필요";
 export const NO_PHONE = "연결된 폰 없음";
+const NO_PUSH = "폰 알림 안 됨. 폰에서 앱 열기 또는 다시 연결 필요";
+
+// The app tells its token when it starts and when it has another one. The same one that is dead: it has to get a new one first.
+const isToken = (token: string) => /^[\w:.-]{20,4096}$/.test(token);
+export function renewToken(d: Data, phone: Phone, given: unknown): { ok: boolean; why?: string } {
+  const token = text(given);
+  if (!isToken(token)) return { ok: false };
+  learn(token, true);
+  if (token === phone.token) return phone.mute ? { ok: false, why: DEAD } : { ok: true };
+  phone.token = token;
+  if (phone.mute) addAct(d, null, `${phone.name} 폰 알림 다시 됨`, "did", "");
+  delete phone.mute;
+  return { ok: true };
+}
+const DEAD = "새 알림 토큰 필요";
 
 // ---- Connecting a phone
 
-const codes = new Map<string, { until: number; key: string }>(); // until when each is good. Only here: a new start of the program ends them all
+const codes = new Map<string, { until: number; key: string; way: PhoneRoad }>(); // until when each is good. Only here: a new start of the program ends them all
 const live = () => { for (const [code, { until }] of codes) if (until <= Date.now()) codes.delete(code); };
 
 // Where this PC is found at home: by the address the page was opened with, or that of the network card that leads out. Nothing is sent to find that one.
-const HOME = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const outside = () => new Promise<string>((done) => {
   const socket = dgram.createSocket("udp4");
   const end = (address = "") => { socket.close(); done(address); };
   socket.once("error", () => end());
   socket.connect(53, "192.0.2.1", () => end(socket.address().address));
 });
-async function home(host = ""): Promise<string> {
-  const all = addresses().filter(one => HOME.test(new URL(one).hostname)), out = await outside();
-  const found = all.find((one) => one === `http://${host}`) ?? all.find((one) => new URL(one).hostname === out) ?? all[0];
+const hostOf = (url: string) => url.replace(/^https?:\/\/|:\w+$/g, "");
+const atHome = () => addresses().filter(one => isHome(hostOf(one)));
+// Those that a phone in the same network can be told, and whether each is a cable or the air.
+export const phoneAddresses = () => {
+  const air = new Set(Object.entries(os.networkInterfaces()).flatMap(([name, list]) => (/wi-?fi|wlan|wireless|무선/i.test(name) ? (list ?? []).map((a) => a.address) : [])));
+  return atHome().map((url) => ({ url, kind: air.has(hostOf(url)) ? "air" as const : "wire" as const }));
+};
+async function home(host = "", chosen = ""): Promise<string> {
+  const all = atHome(), out = await outside();
+  const found = all.find((one) => one === chosen) ?? all.find((one) => one === `http://${host}`) ?? all.find((one) => new URL(one).hostname === out) ?? all[0];
   if (!found) throw new Error("이 PC의 네트워크 주소를 찾지 못함");
   return found;
 }
 
-export async function invitePhone(host?: string, manual = false) {
+// One code for both: what the picture says, and the same to be typed or pasted.
+// `again`: what was made before is no longer good.
+// by: without Firebase the phone comes to this PC itself. An older app does not know that picture and says so.
+export async function invitePhone(host?: string, again = false, by: PhoneRoad = "cloud") {
   if (!isOpen()) throw new Error("\"다른 기기에서 열기\"가 꺼져 있어 연결 불가. 대시보드 설정 > 로그인");
-  if (!(await read()).notify?.phone) throw new Error("저장 후 사용 가능");
-  const url = await home(host);
+  const way = (await read()).notify?.phone;
+  if (!isOn(by, way)) throw new Error({ cloud: NO_KEY, ip: "내부 IP 연결 꺼짐", own: "커스텀 IP 연결 필요", web: "도메인 연결 필요" }[by]);
+  const self = by !== "cloud", far = by === "web" || by === "own" && isFar(way!.ip!.own);
+  const url = by === "web" ? way!.web!.url : by === "own" ? "http://" + way!.ip!.own : await home(host, self ? way?.ip?.url : undefined);
   const bytes = randomBytes(64);
   const code = bytes.subarray(0, 32).toString("base64url"), key = bytes.subarray(32).toString("base64url");
   learn(code, true);
   learn(key, true);
+  if (again) codes.clear();
   live();
-  codes.set(code, { until: Date.now() + FIXED.pairCode, key });
+  codes.set(code, { until: Date.now() + FIXED.pairCode, key, way: by });
   setTimeout(() => codes.delete(code), FIXED.pairCode).unref();
-  const json = JSON.stringify({ v: 2, url, code, key, pc: os.hostname() });
-  if (!manual) return { text: json, url, left: FIXED.pairCode };
-  const text = "bd1." + Buffer.from(json).toString("base64url");
-  learn(text, true);
-  return { text, left: FIXED.pairCode };
+  const json = JSON.stringify({ v: self ? 3 : 2, ...(self && { way: by === "web" ? "domain" : "ip" }), ...(far && { far }), url, code, key, pc: os.hostname() });
+  const typed = "bd1." + Buffer.from(json).toString("base64url");
+  learn(typed, true);
+  return { text: json, typed, url, left: FIXED.pairCode };
 }
+
+const isOn = (by: PhoneRoad, way?: PhoneWay) => !!{ cloud: way?.key, ip: way?.ip?.on, own: ownOn(way), web: way?.web?.on }[by];
 
 // The app comes without a member: the code is all that lets it in.
 export async function pairPhone(req: IncomingMessage, body: Record<string, unknown>) {
@@ -154,22 +199,22 @@ export async function pairPhone(req: IncomingMessage, body: Record<string, unkno
   try { good = slowDown(req, "phone"); } catch (e) { throw new Told(429, (e as Error).message); }
   live();
   const qr = codes.get(code);
-  if (!qr) throw new Told(403, "연결 코드가 맞지 않거나 시간이 지남");
+  if (!qr || qr.way !== "cloud") throw new Told(403, "연결 코드가 맞지 않거나 시간이 지남");
   const request = unseal(qr.key, "pair-request:" + code, body.box);
   const token = text(request?.token), name = text(request?.name).replace(/\p{C}+/gu, " ").trim().slice(0, 60);
-  if (!/^[\w:.-]{20,4096}$/.test(token) || !name) throw new Told(400, "폰 토큰과 이름 필요");
+  if (!isToken(token) || !name) throw new Told(400, "폰 토큰과 이름 필요");
   codes.delete(code); // before anything that takes time
   learn(token, true);
   good();
-  const way = (await read()).notify?.phone;
-  if (!way) throw new Told(403, "백업 대시보드 앱 알림 설정 없음");
+  const way = (await read()).notify?.phone, account = way?.key;
+  if (!way || !account) throw new Told(403, "백업 대시보드 앱 알림 설정 없음");
   const phone: Phone = { id: randomUUID(), name, token, at: new Date().toISOString() };
   let relay: string | undefined;
   try {
     if (way.show || way.run) {
       const pcId = await update(d => relayOf(d).pc);
       const uid = randomUUID();
-      const c = await cloud(way.key, pcId);
+      const c = await cloud(account, pcId);
       const custom = await c.auth.createCustomToken(uid, { pc: pcId });
       const key = request?.rekey === true ? randomBytes(32).toString("base64url") : undefined;
       if (key) learn(key, true);
@@ -179,8 +224,8 @@ export async function pairPhone(req: IncomingMessage, body: Record<string, unkno
     }
     await update(d => {
       const its = d.notify?.phone;
-      if (!its || its.key.project !== way.key.project || its.key.privateKey !== way.key.privateKey || its.show !== way.show || its.run !== way.run) throw Error();
-      const old = its.list.find(one => one.token === token);
+      if (!its || its.key?.project !== account.project || its.key.privateKey !== account.privateKey || its.show !== way.show || its.run !== way.run) throw Error();
+      const old = its.list.find(one => !one.ip && one.token === token);
       if (old) {
         phone.id = old.id;
         if (old.running) phone.running = true;
@@ -191,10 +236,42 @@ export async function pairPhone(req: IncomingMessage, body: Record<string, unkno
     });
   } catch {
     const uid = phone.relay?.uid;
-    if (uid) await update(d => relayOf(d).leaving.push({ uid, key: way.key, name, at: phone.at }));
+    if (uid) await update(d => relayOf(d).leaving.push({ uid, key: account, name, at: phone.at }));
     throw new Told(503, "폰 연결 실패");
   }
   return { ok: true, pc: os.hostname(), relay };
+}
+
+// The same for a phone that comes to this PC itself. Both make half of its key, which is never sent: whoever heard all of it, and even sees the picture later, cannot read what follows.
+export async function pairIp(req: IncomingMessage, body: Record<string, unknown>) {
+  const code = text(body.code);
+  let good: () => void;
+  try { good = slowDown(req, "phone" + triedBy(req)); } catch (e) { throw new Told(429, (e as Error).message); }
+  live();
+  const qr = codes.get(code), request = qr && qr.way !== "cloud" ? unseal(qr.key, "ip-pair-request:" + code, body.box) : undefined;
+  if (!qr || !request) throw new Told(403, "");
+  const name = text(request.name).replace(/\p{C}+/gu, " ").trim().slice(0, 60);
+  let theirs: KeyObject;
+  try {
+    theirs = createPublicKey({ key: Buffer.from(text(request.pub), "base64url"), format: "der", type: "spki" });
+    if (theirs.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw Error();
+  } catch { throw new Told(400, ""); }
+  if (!name) throw new Told(400, "");
+  codes.delete(code);
+  good();
+  const ours = generateKeyPairSync("ec", { namedCurve: "prime256v1" }), uid = randomUUID();
+  const key = Buffer.from(hkdfSync("sha256", diffieHellman({ privateKey: ours.privateKey, publicKey: theirs }), Buffer.from(qr.key, "base64url"), `backup-dashboard ip ${code} ${uid}`, 32)).toString("base64url");
+  learn(key, true);
+  const pcId = await update((d) => {
+    const its = d.notify?.phone;
+    if (!its || !isOn(qr.way, its)) throw new Told(403, "");
+    const old = its.list.find((one) => one.ip && one.relay?.uid === request.was); // the same phone once more
+    if (old) release(d, old);
+    its.list = [{ id: old?.id ?? randomUUID(), name, token: "", at: new Date().toISOString(), ip: true, ...(qr.way === "web" && { web: true as const }), relay: { uid, key }, ...(old?.running && { running: true as const }) }, ...its.list.filter((one) => one !== old)];
+    addAct(d, null, name + " 폰 연결", "did", "");
+    return relayOf(d).pc;
+  });
+  return { box: seal(qr.key, "ip-pair:" + code, { v: 1, pcId, uid, pub: ours.publicKey.export({ type: "spki", format: "der" }).toString("base64url"), pc: os.hostname() }) };
 }
 
 export const forgetPhone = (id: string) => update((d) => {
@@ -206,6 +283,6 @@ export const forgetPhone = (id: string) => update((d) => {
 });
 
 export const phonesView = (its?: PhoneWay, relay?: Relay) => [
-  ...(its?.list ?? []).map(({ id, name, at, relay }) => ({ id, name, at, paired: !!relay, pushOnly: !relay && !!(its?.show || its?.run) })),
+  ...(its?.list ?? []).map(({ id, name, at, relay, mute, ip, web }) => ({ id, name, at, ...(ip && { ip }), ...(web && { web }), ...(mute && { mute }), paired: !!relay, pushOnly: !relay && !!(its?.show || its?.run) })),
   ...(relay?.leaving ?? []).map(({ uid, name, at }) => ({ id: uid, name, at, leaving: true })),
 ];

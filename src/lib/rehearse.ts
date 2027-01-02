@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { unlocked } from "./file-marks";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -38,7 +39,7 @@ function nearest(dir: string): string {
 }
 
 // Really makes a folder with a file in it, and takes it away at once.
-async function writable(dir: string, what: string) {
+export async function writable(dir: string, what: string) {
   const probe = path.join(nearest(dir), `.backup-dashboard-test-${randomUUID().slice(0, 8)}`);
   try {
     await fs.mkdir(probe);
@@ -98,9 +99,9 @@ export async function rehearse(job: Job, known: Known, checkPlace: () => Promise
   const place = async (one: Job, first: boolean) => {
     if (first && job.type === "folder" && job.method !== "zip") await whole(false);
     if (one.drive) return cloud(one);
-    const { snapshots, synced } = await readDest(one);
+    const { snapshots, synced } = await readDest(one), loose = await unlocked(one, snapshots);
     await writable(one.dest, "백업 파일 폴더");
-    if (one.method === "sync" ? synced : snapshots.length >= one.keep && !snapshots[0].endsWith(".zip")) return; // it goes into an older one
+    if (one.method === "sync" ? synced : loose.length >= one.keep && !loose[0].endsWith(".zip")) return; // it goes into an older one
     const need = known.size ?? original, free = await freeAt(one.dest);
     if (need !== undefined && free < need) notes.push(`${one.dest}에 남은 용량(${gb(free)})이 백업 용량(${gb(need)})보다 작아서 모자랄 수 있음`);
   };

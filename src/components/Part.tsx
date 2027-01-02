@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Arrow from "./Arrow";
 import styles from "./Backups.module.css";
 import Fold from "./Fold";
-import { useFold, useUnfold } from "./folds";
+import { useUnfold } from "./folds";
 import look from "./Part.module.css";
 
 const PRESSED = "button, input, select, a, label, [popover]";
@@ -62,12 +62,12 @@ export function FoldSections({ show }: { show?: () => void }) {
   );
 }
 
-// One of the numbered parts of the settings. `id`: under which it is remembered; first: whether it starts open; must: it is open whatever was left; brief: what is in it, read from its fields as they are now.
-type Big = { id: string; first: boolean; must?: boolean; title: React.ReactNode; brief: (value: (name: string) => string) => React.ReactNode[]; tools?: React.ReactNode; lead?: boolean; still?: boolean; children: React.ReactNode } & { [data: `data-${string}`]: string | boolean | undefined };
-export function Numbered({ id, first, must, title, brief, tools, lead, still, children, ...its }: Big) {
+// One of the numbered parts of the settings. They start folded each time. As long as something in it has to be filled in it says so, see survey.ts. brief: what is in it, read from its fields as they are now.
+type Big = { title: React.ReactNode; brief: (value: (name: string) => string) => React.ReactNode[]; tools?: React.ReactNode; lead?: boolean; still?: boolean; children: React.ReactNode } & { [data: `data-${string}`]: string | boolean | undefined };
+export function Numbered({ title, brief, tools, lead, still, children, ...its }: Big) {
   const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useFold(id, first, must);
-  useUnfold(box, () => { if (!open) setOpen(true, false); });
+  const [open, setOpen] = useState(false);
+  useUnfold(box, () => setOpen(true));
   const [looks, look_] = useState(0); // what is typed is read when it is shown, so it is drawn anew then
   useEffect(() => { const first = requestAnimationFrame(() => look_((n) => n + 1)); return () => cancelAnimationFrame(first); }, []);
   // eslint-disable-next-line react-hooks/refs -- the fields keep what is typed themselves
@@ -76,6 +76,7 @@ export function Numbered({ id, first, must, title, brief, tools, lead, still, ch
     <div ref={box} {...its} data-numbered className={`${styles.group} ${look.big} ${lead ? styles.lead : ""}`} data-shut={!open || undefined} onInput={() => setTimeout(() => look_((n) => n + 1))}>
       <div className={styles.heading} onClick={press(open, setOpen)}>
         <h3>{title}</h3>
+        <div className={look.needs}><em>설정 필요</em></div>
         <div className={look.brief} aria-hidden={open}>{said.map((one, i) => <span key={i} data-keep>{one}</span>)}</div>
         {(its["data-storage"] || its["data-copies"]) && <FoldSections show={() => { if (!open) setOpen(true); }} />}
         {tools}

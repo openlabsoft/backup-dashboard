@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { written, zipOf } from "@/lib/explore-path";
+import { isPre, PRE_NAME } from "@/lib/pre";
 import type { ExploreEntry, ExploreSort } from "@/lib/explore-types";
 import { date, time } from "../format";
 import { Sign } from "../Icon";
@@ -111,5 +112,5 @@ export function What({ of }: { of: ExploreEntry }) {
   if (isOwn(path) || zipOf(path)) return null;
   if (!file) return folder ? <span data-mixed={(typeof inside === "object" && inside.others > 0 && inside.backups > 0) || undefined}>{insideWord(inside)}</span> : onlyLooks(of, edit) && <em>보기만 가능</em>;
   const drill = file.drill && drillWord[file.drill];
-  return <><span data-keep>{file.card.name}</span>{drill && <em data-drill={file.drill}>{drill}</em>}</>;
+  return <><span data-keep>{file.card.name}</span>{drill && <em data-drill={file.drill}>{drill}</em>}{isPre(of.name) && <em>{PRE_NAME}</em>}{file.lock && <em>잠김</em>}</>;
 }

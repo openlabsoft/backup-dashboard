@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Transform } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import { key } from "./depot-place";
-import { packAt, stale } from "./explore";
+import type { Bit, Located } from "./download";
+import { packAt, sideAt, stale } from "./explore";
 import { beginTask, goalOf, guard, lie, type One, one, settle, type Task } from "./explore-free";
-import { all, compare, ONLY_ZIP, pageOf, plain, sortOf, type Sorted } from "./explore-lines";
+import { all, compare, NOT_OURS, ONLY_ZIP, pageOf, plain, sortOf, type Sorted } from "./explore-lines";
 import { inZip, written, zipOf } from "./explore-path";
 import type { ExploreAbout, ExploreEntry, ExplorePage, FreeCheck, FreeTask } from "./explore-types";
 import { windows } from "./platform";
@@ -37,7 +38,7 @@ const under = (way: string, name: string) => (way ? `${way}/${name}` : name);
 // The two answers to "why not": without and with the check at the top of the page, see ExploreEntry.
 function entryOf(zip: string, way: string, name: string, its: Shelf | Packed): ExploreEntry {
   const folder = isShelf(its), no = { ...all(ONLY_ZIP), ...(!folder && its.no && { copy: its.no }) }, free = { move: ONLY_ZIP, rename: ONLY_ZIP, delete: ONLY_ZIP, ...(!folder && its.no && { copy: its.no }) };
-  return { path: inZip(zip, way), name, folder, bytes: its.size, at: folder ? null : new Date(its.at).toISOString(), no, free, ...(folder && { drop: ONLY_ZIP }) };
+  return { path: inZip(zip, way), name, folder, bytes: its.size, at: folder ? null : new Date(its.at).toISOString(), no, free, ...(folder && { files: its.files, drop: ONLY_ZIP }) };
 }
 
 export async function zipList(body: Body, whole: boolean): Promise<ExplorePage> {
@@ -164,5 +165,32 @@ async function out(from: Zip, its: Packed, to: One, task: Task): Promise<boolean
     if (there) { await swap(work, to.at, mark); task.replaced++; } else await settle(work, to.at);
     return true;
   } finally { await fs.rm(work, { force: true, maxRetries: 3 }).catch(console.error); }
+}
+
+// ---- For the phone, see relay-explore.ts and relay-download.ts ----
+
+// The phone opens only the zips that are backups, and gets one file at a time.
+export async function sureBackup(zip: string, whole: boolean) { if (!(await sideAt(zip, whole)).entry.file) throw new Error(NOT_OURS); }
+export async function zipFile(raw: unknown): Promise<Located> {
+  const { zip, way, pack, index } = await opened(raw, true), its = at(index, way);
+  await sureBackup(zip, true);
+  if (isShelf(its)) throw new Error(NONE);
+  if (its.no) throw new Error(its.no);
+  return { name: way.split("/").at(-1)!.replace(/[\x00-\x1f\x7f-\x9f:\\]/g, "_"), folder: false, files: [{ name: pack.name, bit: { size: its.size, open: async () => Readable.from(whole(pack.bits, its), { objectMode: false }) } }] };
+}
+// Its last piece is held back until all of it is known to be right: of a broken one the phone never gets everything, and so keeps nothing.
+async function* whole(bits: Bit[], its: Packed) {
+  const from = await openZip(bits);
+  let sum = 0, size = 0, last: Buffer | undefined;
+  try {
+    for await (const chunk of (await readOne(from, its)) as AsyncIterable<Buffer>) {
+      sum = crc32(chunk, sum);
+      size += chunk.length;
+      if (last) yield last;
+      last = chunk;
+    }
+    if (sum !== its.crc || size !== its.size) throw new Error(BROKEN_ZIP);
+    if (last) yield last;
+  } finally { from.zip.close(); }
 }
 export const isZip = ({ paths }: Body) => Array.isArray(paths) && paths.some((one) => zipOf(one));

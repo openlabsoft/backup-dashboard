@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { restoreGuides } from "./RestoreLinks";
+import { inDocker } from "@/lib/drill-kinds";
 import type { Sign } from "./Icon";
 
 type Icon = ComponentProps<typeof Sign>["of"];
@@ -18,7 +19,16 @@ const PAGES: Record<string, string> = {
   azure: "https://portal.azure.com",
 };
 const restore = {
-  procedure: "저장한 곳에서 백업 파일을 내려받은 뒤, 아래의 알맞은 방법으로 복원해야 합니다.",
+  docker: {
+    title: "도커 복원",
+    about: "\"도커 복원 지원\"이 붙은 종류는 \"복원 테스트\" 탭에서 도커로 바로 복원해 볼 수 있습니다.",
+    kinds: [databases, repositories, builds, docker].flatMap(({ links }) => links).filter(({ key }) => inDocker(key)).map(({ key, name }) => ({ key, name })),
+    needs: "도커가 켜져 있는 PC가 필요합니다.",
+    order: ["\"복원 테스트\" 탭 열기", "\"백업 카드\" 고르기", "\"도커에 설치하고 직접 복원\" 고르기", "\"테스트 시작\" 누르기"],
+    after: "도커에 만든 것은 테스트가 끝나면 모두 삭제합니다.",
+  },
+  title: "수동 복원 방법",
+  procedure: "저장한 곳에서 백업 파일을 내려받은 뒤, 아래의 알맞은 방법으로 복원합니다.",
   steps: [
     { number: 1, heading: "백업 파일 내려받는 곳", groups: [{ ...downloads, links: downloads.links.map((one) => ({ ...one, href: PAGES[one.key] })) }] },
     { number: 2, heading: "백업 종류별 복원 방법", groups: [databases, repositories, builds, docker] },

@@ -1,3 +1,5 @@
+import { WRONG } from "../lib/keep";
+import { isAll, mayDeleteAll } from "./delete-all";
 import { listMessages } from "../lib/list-parts";
 import { Body, Controller, Get, HttpCode, Post, Req } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
@@ -140,6 +142,7 @@ export async function virtualAnswer(req: Request, res: Response, next: NextFunct
     const who = member(req);
     // Who has no developer mode has nothing virtual either.
     if (who?.level !== "admin" || !(await mayOwn(who.id))) return void res.status(404).json({ error: "가상 자료 없음" });
+    if (isAll(req.body) && !mayDeleteAll(req) && /\/retention\/apply\/*$/i.test(new URL(url, "http://x").pathname)) throw new Error(WRONG.none);
     const { world } = ownerOf(who);
     res.json(await world.run(() => answer(asked, (query) => sayer(query.get("lang") ?? undefined, query.get("zone") ?? undefined))));
   } catch (e) {

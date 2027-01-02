@@ -2,7 +2,7 @@ import { PAGE } from "@/lib/pages";
 import { PcPicker } from "./CardPicker";
 import PageNumbers from "./PageNumbers";
 import { oldWords, recordLine } from "@/lib/record-text";
-import { block, buttonState, explain } from "./explain";
+import { block, buttonState, explain, notSaved } from "./explain";
 import { language, tr } from "@/i18n";
 import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Kind, KINDS, MAXES, YEARS, yearsAgo } from "@/lib/records";
@@ -526,7 +526,8 @@ function Keep({ frame, of, round, was, maxes, saving, onClose }: {
   const [set] = useState(() => [...new Set([...maxes.values()].filter((one) => one !== undefined))]); // as it was when this was opened
   const had = set.length === 1 ? set[0] : null, [max, setMax] = useState(had);
   const limited = useRef<HTMLInputElement>(null);
-  const { busy, wrong, go } = saving;
+  const { busy, wrong, go } = saving, button = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (wrong) notSaved(button.current, wrong); }, [wrong]);
   const choice = useRef<HTMLInputElement>(null), field = useRef<HTMLInputElement>(null);
   const n = some === false ? 0 : some ? wholeNumber(years, YEARS) : null;
   const invalid = some === null ? "설정 필요" : !years ? "빈칸" : `햇수는 1에서 ${YEARS} 사이`;
@@ -535,12 +536,12 @@ function Keep({ frame, of, round, was, maxes, saving, onClose }: {
     if (n === null) {
       const target = some === null ? choice.current : field.current;
       target?.focus();
-      if (target) explain(target, invalid);
+      notSaved(target, invalid);
       return;
     }
     if (max === null && set.length) {
       limited.current?.focus();
-      if (limited.current) explain(limited.current, "설정 필요");
+      notSaved(limited.current, "설정 필요");
       return;
     }
     void go(async (id) => {
@@ -582,7 +583,7 @@ function Keep({ frame, of, round, was, maxes, saving, onClose }: {
           </div>
         </div>
         {wrong && <p className={styles.bad} role="alert">{wrong}</p>}
-        <div className={styles.act} data-keep><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button type="button" className={gone ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone ? `저장하고 ${many(gone)} 지우기` : "저장"}</button></div>
+        <div className={styles.act} data-keep><button type="button" {...buttonState(busy && "저장하는 중", "busy")} onClick={onClose}>취소</button><button ref={button} type="button" className={gone ? form.danger : form.primary} {...buttonState(busy && "저장하는 중", "busy")} onClick={save}>{gone ? `저장하고 ${many(gone)} 지우기` : "저장"}</button></div>
       </div>
     </Bubble>
   );

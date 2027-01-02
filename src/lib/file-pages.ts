@@ -460,7 +460,7 @@ export async function filesTallest(viewer: Viewer, wanted: Wanted, { of, line, p
   all.map((one) => (isRow(one) ? { id: one.id, n: one.eggs.length } : { id: JSON.stringify([of.slice(6), `${OURS}${one.n + 1}`]), n: one.many })).forEach(({ id, n }, index) => {
     height = index % (per as number) === 0 ? 0 : height + 9;
     const shown = (open === true) !== others.has(id), bands = Math.ceil(n / (line as number));
-    height += !shown ? 14 + (header || 56) : header + 14 + 72 + (Math.min(bands, BANDS) - 1) * 84 + (bands > BANDS ? 48 : 0);
+    height += !shown ? 14 + (header || 56) : header + 14 + 62 + (Math.min(bands, BANDS) - 1) * 74 + (bands > BANDS ? 48 : 0);
     tallest = Math.max(tallest, height);
   });
   return { tallest };
@@ -510,8 +510,8 @@ export async function filesList(viewer: Viewer, wanted: Wanted): Promise<EggsVie
 }
 
 // What can be tidied up of what is shown: at each place of each card by itself. Then the names, only when they are asked for.
-// whole: all that a virtual PC has, of all its cards: these are tidied up without a name of any. n is then the most that one card has there.
-export type GroupView = { pc: string; job: string; place: string; copy: boolean; store?: string; n: number; whole?: true };
+// whole: all that a virtual PC has, of all its cards: these are tidied up without a name of any. n is then the most that one card has there, and stores how many of them there are.
+export type GroupView = { pc: string; job: string; place: string; copy: boolean; store?: string; n: number; whole?: true; stores?: number };
 type Group = GroupView & { names: string[]; far?: { n: number; which: Which } };
 function groupsOf(round: Round, wanted: Wanted, scope: Scope) {
   return once(round, `groups ${JSON.stringify([wanted.view === "stores", scope.size, scope.page, scope.pcs])} ${filterOf(wanted)}`, async () => {
@@ -525,7 +525,7 @@ function groupsOf(round: Round, wanted: Wanted, scope: Scope) {
         if (egg.sync) continue;
         for (const spot of egg.spots) {
           const { file } = spot;
-          if (file.guest || file.no || (view === "stores" && !file.depot) || (place && placeOf(spot) !== place) || (all && spot.pc.startsWith(OURS))) continue;
+          if (file.guest || file.no || file.lock || (view === "stores" && !file.depot) || (place && placeOf(spot) !== place) || (all && spot.pc.startsWith(OURS))) continue;
           // What is only drawn on a real PC is unknown there.
           if (!spot.pc.startsWith(OURS) && job.id.startsWith(OURS)) continue;
           const key = JSON.stringify([spot.pc, spot.id]);

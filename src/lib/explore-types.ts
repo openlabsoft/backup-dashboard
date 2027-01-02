@@ -1,4 +1,4 @@
-import type { JobType, S3 } from "./types";
+import type { JobType, Look, S3 } from "./types";
 
 // What the backup file explorer and the program tell each other, see server/explore.controller.ts and components/explorer. Everything is of one PC; another one is asked through /api/pc/<id>.
 // path: where something is, as the program of that PC calls it. The page only keeps it, hands it back and never takes it apart: in a cloud it is no path of a disk.
@@ -12,7 +12,7 @@ export type ExploreStore = { path: string; id: string; name: string; role: Explo
 export type ExploreRoots = { whole: boolean; drives: ExploreDrive[]; stores: ExploreStore[] }; // whole: this member may look at the whole PC, not only at the stores
 
 // A backup file: what the addresses that move, copy and delete take. copy: it lies in a permanent store. nth: 1 is the newest of its card. main: what the log calls the backup, by which it is downloaded; none when the log does not know it, or for a copy.
-export type ExploreFile = { card: ExploreCard; place: string; name: string; depot?: string; copy: boolean; guest?: string; at?: string; nth?: number; parts?: number; main?: string; sync?: true; shape: "whole" | "split" | "folder"; drill?: "ok" | "failed" | "skipped" };
+export type ExploreFile = { card: ExploreCard; place: string; name: string; depot?: string; copy: boolean; guest?: string; at?: string; nth?: number; parts?: number; main?: string; sync?: true; shape: "whole" | "split" | "folder"; drill?: "ok" | "failed" | "skipped" } & Look;
 export type ExploreDo = "move" | "copy" | "rename" | "delete";
 
 // One line. A backup that is a folder is a file here (`file`, and `folder` false).
@@ -25,6 +25,7 @@ export type ExploreEntry = {
   cards?: ExploreCard[]; // that keep their backups in this folder
   inside?: { backups: number; others: number } | "looks"; // of a folder in a store: how many backup files, and how many other things. looks: still counted
   no?: Partial<Record<ExploreDo, string>>; // what cannot be done with it, and why. Of what is no backup file: all four, but a folder with nothing in it can be deleted
+  files?: number; // of a folder in a zip: all files below it
   drop?: string; // of a folder: why nothing can be put into it; empty when it can; none when that is to be asked first
   // Only of what lies outside of the stores, on a PC that can do this. free: the same as `no` for an administrator who turned the editing there on; take: why no backup file can be put into this folder.
   free?: Partial<Record<ExploreDo, string>>; take?: string;
@@ -39,6 +40,7 @@ export type ExplorePage = {
   entries: ExploreEntry[]; next?: string; total: number;
   make?: string; // why no folder can be made here; empty when it can
   drop?: string; // why nothing can be put here; empty when it can
+  send?: string; // why a phone can send no file of its own here; empty when it can; none in a cloud
   take?: string; // of a folder outside of the stores: why no backup file can be put here; empty when it can
   into?: string; // why this folder cannot be set as a store; empty when it can
   zip?: { path: string; name: string; files: number; folders: number; bytes: number; left: number }; // it is in this zip, which can be looked at and taken from, see explore-zip.ts. The sums are of all in it, unpacked; left: files that are not shown, as their names lead out of every folder
@@ -79,6 +81,12 @@ export type FreeAct = "move" | "copy" | "delete";
 export type FreeItem = { path: string; name: string; folder: boolean; bytes: number | null; files: number | null; no?: string; here?: true; there?: { folder: boolean; bytes: number | null; at: string } };
 export type FreeCheck = { items: FreeItem[]; goal?: { no: string; title: string; free: number | null }; bin?: boolean };
 export type FreeWish = { act: FreeAct; paths: string[]; to?: string; over?: boolean; forever?: boolean };
+// Files and folders that are dropped on the page from outside of the browser: the bodies of POST /api/explore/free/put/check and begin, see lib/explore-put.ts. dirs: the folders below `to`, each after the one it lies in, and "" first; files: the number of the folder, the name, the size and when it was changed.
+// there, no: the numbers of the files that have another one of their name there, and of those that cannot go there.
+export type PutWish = { to: string; dirs: string[]; files: [dir: number, name: string, size: number, at: number][] };
+export type PutCheck = { goal: { no: string; title: string; free: number | null }; there: number[]; no: [n: number, why: string][] };
+export type PutState = { has: number; busy?: true; now?: "done" | "replaced" | "skipped" | "failed"; why?: string }; // has: bytes that were taken; now: how it ended
+export type PutEnd = { done: number; replaced: number; skipped: number; folders: number; whys: string[] };
 export type FreeTask = { id: string; ended?: true; stopped?: true; share: number; of: number; done: number; skipped: number; replaced: number; failed: number; whys: string[] };
 
 // The body of POST /api/explore/compare, see lib/explore-compare.ts: two backup files of one PC, the older one first. after: the number that came with `next`. While it is still at work it answers with { seen }, the files it has gone through: then it is asked again.
@@ -87,5 +95,7 @@ export type CompareAsk = { old: string; now: string; kind?: CompareKind; sort?: 
 export type CompareSum = { files: number; bytes: number }; // bytes: of what changed by how much it grew, below 0 when it shrank; of what went always below 0
 export type CompareLine = { way: string; kind: CompareKind; before?: { bytes: number; at?: string }; after?: { bytes: number; at?: string }; by?: "date" }; // by: of the same size, and only its date tells that it changed
 export type CompareSide = { entry: ExploreEntry; files: number; bytes: number };
+// What is in a backup file. kinds: the endings of the names, the most frequent first; more: there are others.
+export type ExploreInside = { files: number; kinds: string[]; more?: true };
 // shut: folders and files that could not be read, which are in none of the lists; sizes: one of them is a folder in a cloud, where nothing but the sizes can be compared.
 export type Compared = { old: CompareSide; now: CompareSide; sums: Record<CompareKind | "same", CompareSum>; shut?: number; sizes?: true; lines: CompareLine[]; total: number; next?: number };

@@ -1,0 +1,16 @@
+/* Over the folder that is open, while files from outside of the browser are held above it. Nothing below it moves. */
+.over { position: fixed; z-index: 45; display: grid; place-items: center; box-sizing: border-box; padding: 12px; pointer-events: none; background: color-mix(in srgb, var(--solid) 62%, transparent); animation: come 0.12s ease-out; }
+.over::before { content: ""; position: absolute; inset: 10px; border: 2.5px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.over > div { position: relative; display: grid; justify-items: center; gap: 7px; box-sizing: border-box; max-width: min(400px, 100%); padding: 22px 30px 20px; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line)); border-radius: 18px; background: var(--solid); box-shadow: 0 2px 4px rgb(8 40 34 / 0.08), 0 16px 40px rgb(8 40 34 / 0.2); text-align: center; }
+.over i { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 3px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.over i svg { width: 29px; height: 29px; }
+.over b { color: var(--ink); font-size: 1.1rem; font-weight: 800; letter-spacing: -0.01em; }
+.over span { color: var(--soft); font-size: 0.9rem; font-weight: 600; line-height: 1.45; }
+.over .to { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; color: var(--accent-strong); }
+.to em { overflow: hidden; font-style: normal; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.to small { flex: none; padding: 1px 9px; border-radius: 99px; background: var(--tint); font-size: 0.8rem; font-weight: 750; }
+.over[data-no]::before { border-color: color-mix(in srgb, var(--soft) 70%, var(--line)); background: color-mix(in srgb, var(--soft) 7%, transparent); }
+.over[data-no] > div { border-color: var(--line); }
+.over[data-no] i { background: color-mix(in srgb, var(--soft) 18%, var(--solid)); color: var(--soft); }
+@keyframes come { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .over { animation: none; } }

@@ -27,6 +27,7 @@ type Props = {
   children?: React.ReactNode; // more buttons
   onRoom?: (room?: RoomView) => void;
   store?: string; // of a folder for backups, which the top of a drive cannot be: the one that is saved now, or an empty text
+  inside?: boolean; // its buttons stand in the field, at the end
   problem?: string; // why it cannot be saved like this
   onTested?: (good: boolean | null) => void; // how the test of what is typed went; null: it was not tested yet
 } & React.InputHTMLAttributes<HTMLInputElement>;
@@ -36,7 +37,7 @@ const FILES: CheckUse[] = ["folder", "gitea", "perforce", "svn", "save", "progra
 const EMPTY = "폴더가 비어 있음", TO_COME = "새로 만들 예정"; // as the program says it: neither is a fault
 
 // A field with a button that tests what is typed now, saved or not. Folders and files can be opened too.
-export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, store, problem, onChange, onTested, onRoom, ...input }: Props) {
+export default function CheckField({ text, example, use, job, type, stamp, connect, browse, children, store, inside, problem, onChange, onTested, onRoom, ...input }: Props) {
   const id = useId(), pc = useContext(Pc);
   const box = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; tone?: string; preview?: boolean; stamp?: string } | null>(null);
@@ -125,20 +126,24 @@ export default function CheckField({ text, example, use, job, type, stamp, conne
     return () => clearTimeout(timer);
   }, [connected]);
 
+  const keys = <>
+    {(browse || FILES.includes(use)) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
+    {opens(pc) && FILES.includes(use) && <button type="button" {...buttonState(busy && "확인 중", "busy")} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
+    <button type="button" data-test {...buttonState(busy && "확인 중", "busy")} aria-label={`${text} 테스트`} className={result === false ? soft && now?.text !== TOP ? styles.unsure : styles.bad : undefined} onClick={(e) => void test(e.nativeEvent.isTrusted)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
+  </>;
+  const entry = <input id={id} ref={box} {...input} aria-invalid={!!problem || now?.text === TOP || undefined} onChange={(e) => { setSaid(coming && e.target.value.trim() ? said : null); clearTimeout(wait.current); if (soft) wait.current = setTimeout(() => void look(), 600); setPassed(null); onTested?.(null); onChange?.(e); }} />;
   return (
-    <div className={styles.field}>
+    <div className={styles.field} data-inside={inside || undefined}>
       <div className={styles.head}>
         {!input["aria-labelledby"] && <label htmlFor={id}><Caption text={text} example={example} /></label>}
         {coming && <span className={styles.coming} role="status">{TO_COME}</span>}
         {children}
-        {(browse || FILES.includes(use)) && <button type="button" aria-label={`${text} 찾아보기`} aria-haspopup="dialog" onClick={() => setPicking(box.current!.value.trim())}>찾아보기</button>}
-        {opens(pc) && FILES.includes(use) && <button type="button" {...buttonState(busy && "확인 중", "busy")} aria-label={`${text} 폴더 열기`} onClick={() => ask(true)}>폴더 열기</button>}
-        <button type="button" data-test {...buttonState(busy && "확인 중", "busy")} aria-label={`${text} 테스트`} className={result === false ? soft && now?.text !== TOP ? styles.unsure : styles.bad : undefined} onClick={(e) => void test(e.nativeEvent.isTrusted)}><Steady of={["테스트", "✓ 테스트"]} now={result ? "✓ 테스트" : "테스트"} /></button>
-        {problem ? <p className={`${styles.failed} ${styles.below}`} title={problem} role="alert">{problem}</p>
-          : <p data-preview={now?.preview || undefined} className={now?.tone === styles.failed || (now?.tone === styles.mild && now.text !== EMPTY) ? `${now.tone} ${styles.below}` : now?.tone} title={now?.text} role="status">{coming ? "" : now?.text}</p>}
+        {!inside && keys}
+        {problem ? <p className={`${styles.failed} ${inside ? "" : styles.below}`} title={problem} role="alert">{problem}</p>
+          : <p data-preview={now?.preview || undefined} className={now?.tone === styles.failed || (now?.tone === styles.mild && now.text !== EMPTY) ? `${now.tone} ${inside ? "" : styles.below}` : now?.tone} title={now?.text} role="status">{coming ? "" : now?.text}</p>}
       </div>
       {picking !== null && <Browse title={text} start={wantsFile ? picking.replace(/[\\/][^\\/]*$/, "") : picking} files={wantsFile} make={use === "save"} store={store !== undefined} onClose={() => setPicking(null)} onPick={(path) => { fill(box.current!, path); setPicking(null); void test(false); }} />}
-      <input id={id} ref={box} {...input} aria-invalid={!!problem || now?.text === TOP || undefined} onChange={(e) => { setSaid(coming && e.target.value.trim() ? said : null); clearTimeout(wait.current); if (soft) wait.current = setTimeout(() => void look(), 600); setPassed(null); onTested?.(null); onChange?.(e); }} />
+      {inside ? <div className={styles.keyed}>{entry}<span className={styles.keys}>{keys}</span></div> : entry}
     </div>
   );
 }

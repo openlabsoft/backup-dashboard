@@ -2,6 +2,7 @@ import { explain, buttonState } from "./explain";
 import { useEffect, useRef, useState } from "react";
 import type { PcsView, PcView } from "@/lib/types";
 import { language, tr } from "@/i18n";
+import { useArrange } from "./arrange";
 import { ask } from "./ask";
 import styles from "./Backups.module.css";
 import { copy } from "./copy";
@@ -26,12 +27,12 @@ const WHICH = "backup-pc-which";
 const FOLDED = "backup-pc-list-folded";
 // In the order they are shown, each with its picture. Those that belong together stand in one part.
 const PARTS = [
-  [["all", "백업 목록", "cards"], ["files", "백업 파일", "egg"], ["stores", "공용 저장소 설정", "folder"], ["connections", "PC 연결", "pc"]],
-  [["month", "월별 계획", "month"], ["drills", "복원 테스트", "restore"]],
+  [["all", "백업 목록", "cards"], ["stores", "공용 저장소 설정", "folder"], ["files", "백업 파일", "egg"], ["connections", "PC 연결", "pc"]],
+  [["restores", "복원", "bring"], ["drills", "복원 테스트", "restore"]],
   [["disks", "디스크 관리", "disk"]],
-  [["stats", "통계", "stats"], ["logs", "기록", "log"]],
+  [["month", "월별 계획", "month"], ["stats", "통계", "stats"], ["logs", "기록", "log"]],
 ] as const;
-const VIEWS = PARTS.flat();
+const VIEWS = PARTS.flat(), IDS = VIEWS.map(([id]) => id), partOf = (id: View) => PARTS.findIndex((part) => part.some(([one]) => one === id));
 export type View = (typeof VIEWS)[number][0];
 const SHORT: Partial<Record<View, string>> = { stores: "저장소", month: "월별", drills: "테스트", files: "파일" };
 const MAKING: View[] = []; // not finished: only in developer mode
@@ -64,9 +65,13 @@ function TabCount({ many }: { many?: number }) {
 export function Tabs({ view, dev, onView, news, full, counts }: { counts: Partial<Record<View, number>>; view: View; dev: boolean; onView: (view: View) => void; news: string[]; full: string[] }) {
   useWaves(news, full.length > 0);
   const short = language === "de" ? SHORT : undefined;
+  const { order, frame, on } = useArrange("backup-tabs-order", IDS, (id) => canView(id, dev), "button");
+  // Side by side those of one part stand together, with a line to the next ones.
+  const runs: (typeof VIEWS)[number][][] = [];
+  for (const id of order) { const tab = VIEWS.find(([one]) => one === id)!, last = runs.at(-1); if (last && partOf(last[0][0]) === partOf(id)) last.push(tab); else runs.push([tab]); }
   return (
     <div className={look.top}>
-      <div className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기">{PARTS.map((part) => part.filter(([id]) => canView(id, dev))).filter((part) => part.length).map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={counts[id] === undefined ? name : `${tr(name)} ${exact(counts[id])}`} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabText}><span className={look.tabName}>{short?.[id] ?? name}</span><TabCount many={counts[id]} /></span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
+      <div ref={frame} className={`${styles.tabs} ${look.views}`} role="group" aria-label="보기" {...on}>{runs.map((part) => <span key={part[0][0]}>{part.map(([id, name, sign]) => <button key={id} type="button" title={id === "connections" || (id === "disks" && full.length) || (view !== id && news.includes(id)) ? undefined : name} aria-label={counts[id] === undefined ? name : `${tr(name)} ${exact(counts[id])}`} aria-pressed={view === id} data-full={(id === "disks" && full.length > 0) || undefined} onClick={() => onView(id)}><Sign of={sign} /><span className={look.tabText}><span className={look.tabName}>{short?.[id] ?? name}</span><TabCount many={counts[id]} /></span><TabMark full={id === "disks" ? full : undefined} news={view !== id && news.includes(id)} /></button>)}</span>)}</div>
     </div>
   );
 }
@@ -88,8 +93,8 @@ function Rows({ list, row }: { list: PcView[]; row: (pc: PcView) => React.ReactN
 }
 
 // Keep the PC and view controls in one row, independent of the selected tab.
-type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; fixed: boolean; sift: React.ReactNode };
-export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Picking) {
+type Picking = { list: PcView[]; one: string | null; off: string[]; onOne: (one: string | null) => void; onOff: (off: string[]) => void; fixed: boolean; middle: boolean; sift: React.ReactNode };
+export function Pick({ list, one, off: chosen, onOne, onOff, fixed, middle, sift }: Picking) {
   const choose = !fixed && list.length > 1;
   // A tick shows at once. What it changes on the page follows after that was painted, the last one only. Not by morph.ts: while its pictures lie over the page, presses get lost.
   const [ticked, setTicked] = useState<string[] | null>(null), asked = useRef<string[]>(null), off = ticked ?? chosen;
@@ -101,7 +106,7 @@ export function Pick({ list, one, off: chosen, onOne, onOff, fixed, sift }: Pick
   const row = (pc: PcView) => <div key={pc.id} className={look.one} data-pc-row title={pc.name}><input type="checkbox" aria-label={pc.name} checked={!hidden.has(pc.id)} onChange={(e) => tick(e.target.checked ? off.filter((id) => id !== pc.id) : [...off, pc.id])} /><Machine pc={pc.id} name={pc.name} className={look.rest}><b>{pc.name}</b>{!pc.id && <span>(이 PC)</span>}<State online={pc.online} /></Machine></div>;
   const shown = listed ? list.filter((p) => !hidden.has(p.id)).length : 0;
   return (
-    <div className={`${look.pane} ${look.pick}`}>
+    <div className={middle && !choose ? look.alone : `${look.pane} ${look.pick}`}>
       <div className={look.controls}>
         {choose && (
           <div className={look.toolbar}>

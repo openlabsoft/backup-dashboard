@@ -1,3 +1,4 @@
+import { noChain } from "../chain";
 import { virtualTakes } from "./takes";
 import { folderName, folderPath } from "../folder-name";
 import { FIRST_PLACE, folderFor, overlaps, placesOf } from "../places";
@@ -286,7 +287,7 @@ function savedCard(job: JobView, values: Record<string, unknown>): JobView {
     }) }),
     ...(Array.isArray(values.stores) && { cloudStores: clouds.length ? clouds : undefined }),
     more: (values.more as Record<string, unknown>[]).map((v) => ({ id: String(v.id), ...place(v, false, job.more?.find((p) => p.id === v.id)), placeOff: v.placeOff === "yes" || undefined })),
-    method: values.method as JobView["method"], via: values.via as JobView["via"], gone: values.gone as JobView["gone"],
+    method: values.method as JobView["method"], chain: values.chain === "yes" && !noChain({ type: job.type, method: values.method as JobView["method"] }) ? { fullDays: Number(values.chainDays) || START.chainDays } : undefined, via: values.via as JobView["via"], gone: values.gone as JobView["gone"],
     goneDays: Number(values.goneDays) || undefined, time: text("time"), days: Number(values.days) || 0,
     weekdays: values.repeat === "weekdays" ? (values.weekdays as string[]).map(Number) : undefined,
     keep: Number(values.keep) || 0, retryMinutes: Number(values.retryMinutes) || 0,

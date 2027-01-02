@@ -6,7 +6,7 @@
 .label small { color: var(--soft); font-size: 0.76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* It counts as wide as one egg, and is measured to see how many go in. */
 .shelf { display: flex; flex: 1 1 0; align-items: center; gap: 4px; min-width: 0; contain: inline-size; }
-.shelf .few { flex: none; }
+.shelf .few { flex: none; padding-bottom: 6px; } /* the age hangs a little below */
 .label .total { color: var(--ink); font-variant-numeric: tabular-nums; }
 .eggs svg { display: block; overflow: visible; }
 /* Side by side: the number of each is above the age of the next one. */
@@ -36,13 +36,26 @@
 .stored circle { fill: var(--egg-stored); stroke: var(--solid); stroke-width: 1.3; }
 .stored rect, .stored path { fill: #fff; }
 
+/* Amber, so that it is not taken for the grey one of what cannot be moved now. */
+.locked circle { fill: #c97a06; stroke: var(--solid); stroke-width: 1.3; }
+.locked path { fill: none; stroke: #fff; stroke-width: 1.1; }
+.locked rect { fill: #fff; }
+.before circle { fill: #6b4fc4; stroke: var(--solid); stroke-width: 1.3; }
+.before path { fill: none; stroke: #fff; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.noted path { fill: #ffe27a; stroke: #8a6a10; stroke-width: 0.9; stroke-linejoin: round; }
+.noted [data-line] { fill: none; stroke: #6b500a; stroke-width: 1.1; stroke-linecap: round; }
+.locks { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-inline-start: 8px; color: var(--caution-sign); font-size: 0.88rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.locks svg { flex: none; }
+small > .locks { margin-inline-start: 6px; font-size: inherit; }
+small > .locks svg { width: 12px; height: 12px; }
+
 /* Which one it is: 1 is the newest. */
 .dot { fill: var(--accent); stroke: var(--solid); stroke-width: 1.5; }
 /* On a light shell in every theme. */
 .place [fill="var(--accent)"] { fill: var(--egg-mark); }
 .size { fill: var(--egg-ink); font-size: 7.6px; font-weight: 800; letter-spacing: -0.02em; text-anchor: middle; }
-.age rect { fill: var(--solid); stroke: color-mix(in srgb, var(--soft) 55%, var(--solid)); stroke-width: 0.6; }
-.age text { fill: var(--ink); font-weight: 750; letter-spacing: -0.02em; text-anchor: middle; }
+.age text { fill: var(--soft); font-weight: 600; letter-spacing: -0.03em; text-anchor: middle; }
+.age [data-number] { fill: var(--ink); font-weight: 800; }
 .number { fill: var(--on-accent); font-size: 8.5px; font-weight: 800; text-anchor: middle; }
 .fresh rect { fill: #e5484d; }
 .fresh text { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 0.03em; text-anchor: middle; }
@@ -77,6 +90,17 @@
 .told header time { margin-inline-start: auto; min-width: 0; color: var(--ink); font-size: .8rem; font-weight: 600; text-align: end; }
 .eggs .told dl { gap: 6px 18px; padding: 10px 16px 14px; font-size: 0.84rem; }
 .eggs .told dd { font-weight: 500; }
+/* One line, whatever is in it. The kinds take the room that is left. */
+.eggs .told .count { min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Opens the list of the files: as a text in the line, and a button once the mouse is on it. */
+.eggs.eggs .told .count button { display: flex; gap: 6px; box-sizing: border-box; width: calc(100% + 16px); min-width: 0; min-height: 0; margin: -3px -8px; padding: 3px 8px; border: 0; border-radius: 7px; background: none; box-shadow: none; transform: none; color: var(--accent-strong); font: inherit; text-align: start; white-space: nowrap; cursor: pointer; transition: background-color 0.15s; }
+.eggs.eggs .told .count button:hover { background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
+.eggs .told .count button:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.count button > span:first-child { text-decoration: underline transparent; text-underline-offset: 3px; transition: text-decoration-color 0.15s; }
+.count button:hover > span:first-child { text-decoration-color: currentColor; }
+.count button:hover .kinds { color: var(--ink); }
+.eggs.eggs .told .count[data-waits] button { color: var(--soft); }
+.kinds { flex: 1 1 0; min-width: 0; overflow: hidden; contain: inline-size; color: var(--soft); text-align: start; }
 .told footer { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: .82rem; }
 .told footer:not(:has(button, a)), .buttons:empty { display: none; }
 /* Glass cards override the page colours beneath the popover. */
@@ -133,16 +157,17 @@
 /* In the head of a folded card: beside its name, and it never makes the line higher. */
 .room { display: flex; align-items: center; align-self: center; min-width: 0; height: 0; margin-inline-start: 12px; }
 .eggs.small { flex: none; flex-wrap: nowrap; width: auto; gap: 7px; margin: 0; }
-.small .few { flex-wrap: nowrap; order: 0; flex: none; min-height: 0; }
+.small .few { flex-wrap: nowrap; order: 0; flex: none; min-height: 0; padding-bottom: 8px; }
 /* How many more there are: a press opens all of them. */
 .eggs .rest.rest.rest { position: relative; min-height: 26px; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 9px; background: var(--solid); color: var(--accent-strong); font-size: 0.79rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .eggs .rest.rest.rest:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--solid)); }
 /* Easier to press than it looks. */
 .rest::after { content: ""; position: absolute; inset: -8px -6px; }
-/* Below how much room there is at a place. The line is always there, so that nothing moves when they come. */
-.lies_here { display: flex; align-items: center; height: 50px; min-width: 0; margin-top: 2px; }
+/* Below how much room there is at a place. The line is there before they come, so that nothing moves then, and it goes where there are none. */
+.lies_here { display: flex; align-items: center; height: 58px; min-width: 0; margin-top: 2px; transition: height 0.2s, margin-top 0.2s; }
+.lies_here[data-bare] { height: 0; margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .lies_here { transition: none; } }
 .lies_here .eggs.small { margin-inline-start: -4px; line-height: 1.3; } /* the shell itself begins where the path does */
-.many { color: var(--soft); font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lies_here svg[data-lies] { border-radius: 11px; outline: 2px solid var(--mark-line, transparent); outline-offset: -2px; background: var(--mark-fill, transparent); } /* marked, as in the tab with the backup files */
 .lies_here .few:empty { display: none; }
 .lies_here .rest.rest.rest.rest { min-height: 34px; font-size: 0.88rem; } /* as much larger as the eggs are */
@@ -166,8 +191,11 @@
 :is(.all, .few) { user-select: none; -webkit-user-select: none; } /* they are dragged, and no text with them */
 .all [popover] { user-select: text; -webkit-user-select: text; }
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 18px 8px; padding: 16px 10px 14px; }
-.all figure { display: grid; min-width: 0; justify-items: center; gap: 6px; margin: 0; }
+.all figure { display: grid; min-width: 0; justify-items: center; gap: 12px; margin: 0; }
 .all figcaption { display: flex; align-items: center; gap: 3px; color: var(--soft); font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The sign of a copy beside the tick leaves it under the middle of its egg. */
+.all figcaption:has(input) { padding-inline-start: 16px; }
+.all figure:not(:has(figcaption)) { padding-bottom: 8px; }
 .all .spare { visibility: hidden; }
 .spare > i { height: 50px; }
 .places .pages { padding: 0 14px 12px; }

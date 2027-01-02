@@ -53,6 +53,7 @@ const virtualName = (type: JobType, own: Pick<JobView, "name" | "type">[]) => ca
 // A single card added from the dashboard starts without settings or history.
 export function blankCard(type: JobType, pc: string): JobView {
   const n = ++w.made.cards;
+  w.logs.set(OURS + n, Log.empty()); // what reads or writes it counts on one
   return {
     id: OURS + n, pc, drillSkipTested: true, drillNext: null, type, name: virtualName(type, cardsOn(pc)), prefix: `virtual-${type}-${n}`,
     source: "", address: "", program: "", dest: "", days: 0, keep: 0, draft: true, enabled: true,

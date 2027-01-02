@@ -1,5 +1,5 @@
 import type { DisksView, KeptView, SpotView } from "./disk-view";
-import { fileOf } from "./steps";
+import { fileOf, plainName } from "./steps";
 import type { LogEntry } from "./types";
 
 // Which files belong to one backup, wherever they lie: told by the log of their card. For the page and for the program.
@@ -28,9 +28,9 @@ export function makers({ places, sync, log }: Card): (file: Of) => Made {
   }
   return (file) => {
     if (sync && !file.state) return { key: "sync" };
-    const original = places.includes(file.place), entry = made.get(`${original ? file.place : ""} ${file.name}`) ?? made.get(` ${file.name}`);
+    const original = places.includes(file.place), entry = made.get(`${original ? file.place : ""} ${file.name}`) ?? made.get(` ${file.name}`) ?? (original ? undefined : made.get(` ${plainName(file.name)}`)); // locked on its way into a cloud
     if (entry) return { key: `made ${entry.at} ${entry.message}`, entry };
-    return { key: (!original ? removed.get(file.name) : undefined) ?? (file.guest ? `guest ${file.name}` : `${file.place} ${file.name}`) };
+    return { key: (!original ? removed.get(file.name) ?? removed.get(plainName(file.name)) : undefined) ?? (file.guest ? `guest ${file.name}` : `${file.place} ${file.name}`) };
   };
 }
 

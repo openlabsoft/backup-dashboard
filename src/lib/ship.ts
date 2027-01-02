@@ -48,10 +48,10 @@ class Away extends Error {} // no line to that PC now
 class Stopped extends Error { constructor() { super("취소됨"); } }
 
 // What is asked of a PC, here or there. `level`: whose; the pieces themselves are only for this program, see needs() in login.ts.
-type Into = { same?: boolean; replaced?: boolean; pass: string; cloud: boolean; title: string };
+type Into = { same?: boolean; replaced?: boolean; locked?: boolean; pass: string; cloud: boolean; title: string };
 type Side = { pc: string; ask: <T>(what: string, body: object, level?: Level) => Promise<T> };
 const here: Record<string, (b: never) => Promise<unknown>> = {
-  offer: (b: { job: string; from: string; name: string; gone: boolean }) => offer(b, b.gone),
+  offer: (b: { job: string; from: string; name: string; gone: boolean; lock?: boolean }) => offer(b, b.gone),
   names: async (b: { pass: string; from: number }) => namesOf(b.pass, b.from),
   read: (b: { pass: string; at: number }) => readPiece(b.pass, b.at),
   close: (b: { pass: string }) => closeOut(b.pass),
@@ -77,6 +77,12 @@ function side(pc: string, title: string, memberLevel: Level): Side {
   } };
 }
 
+// What is to be locked never goes into a cloud without: a PC with an older version would not do it.
+async function settled(target: Side, first: Offer, into: Into, title: string): Promise<Into> {
+  if (!first.lock || !into.cloud || into.locked) return into;
+  await target.ask("abort", { pass: into.pass }).catch(() => {});
+  throw new Error(`${title}: 프로그램 버전업 필요`);
+}
 // Whose PC it is stands there only when it goes to another one.
 const between = (cross: boolean, pc: string | undefined, title: string | undefined) => [cross && pc, title].filter(Boolean).join(" ");
 const cardOf = (jobs: Job[], pc: string, id: string) => (pc ? stateOf(pc)?.jobs : jobs)?.find((j) => j.id === id);
@@ -131,13 +137,13 @@ export async function shipBatch(wish: Wish, items: unknown[], level: Level, move
       if (one.stop.signal.aborted) { stopped = true; break; }
       Object.assign(one, { nth: ++nth, share: 0, final: false, waiting: false, away: undefined });
       try {
-        const first = await source.ask<Offer>("offer", { job: id, from, name, gone: move }, level);
+        const first = await source.ask<Offer>("offer", { job: id, from, name, gone: move, lock: true }, level);
         job = first.job;
         visible.set(id, { id, name: job.name, type: first.job.type, pc });
         let into: Into;
         try {
           if (one.stop.signal.aborted) throw new Stopped();
-          into = await target.ask<Into>("accept", { ...first, pass: undefined, depot, overwrite, same: move }, level);
+          into = await settled(target, first, await target.ask<Into>("accept", { ...first, pass: undefined, depot, overwrite, same: move }, level), named(to)!);
         } catch (e) {
           await source.ask("close", { pass: first.pass }).catch(() => {});
           if ((e as Error).message === "이미 그 저장소에 있음" && !overwrite) { result.present++; continue; }
@@ -173,11 +179,11 @@ async function start(wish: Wish, level: Level, move: boolean) {
   if (all.has(id) && !all.get(id)!.ended) throw new Error("백업 파일을 복사하거나 옮기는 중. 끝난 뒤 가능");
   const source = side(pc, named(pc)!, level), target = side(to, named(to)!, level), by = actor();
   // Said at once when it cannot be: the rights are looked at on each PC, as if it was asked there.
-  const first = await source.ask<Offer>("offer", { job: id, from, name, gone: move }, level);
+  const first = await source.ask<Offer>("offer", { job: id, from, name, gone: move, lock: true }, level);
   const what = { ...first, pass: undefined };
   let into: Into;
   try {
-    into = await target.ask<Into>("accept", { ...what, depot, same: move, ...(over && { over }) }, level);
+    into = await settled(target, first, await target.ask<Into>("accept", { ...what, depot, same: move, ...(over && { over }) }, level), named(to)!);
   } catch (e) {
     await source.ask("close", { pass: first.pass }).catch(() => {});
     throw e;

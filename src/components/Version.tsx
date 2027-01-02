@@ -172,7 +172,7 @@ export default function Version({ jobs, pc, update: told, updating, onUpdating }
               <span data-now={booked}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" /></svg>버전업 예약됨</span>
             </span>
           </button>
-          : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전 확인" {...buttonState(note === "확인 중" && note, "busy")} onClick={checkNow}><span>버전 {seen.number ?? "모름"}</span><span className={seen.error ? styles.off : styles.ok}>{seen.error ? "오류" : "최신"}</span></button>}
+          : <button className={`${styles.quiet} ${styles.chip}`} title="새 버전 확인" {...buttonState(note === "확인 중" && note, "busy")} onClick={checkNow}>{seen.number ? <span data-keep>{`v${seen.number}`}</span> : <span>버전 모름</span>}<span className={seen.error ? styles.off : styles.ok}>{seen.error ? "오류" : "최신"}</span></button>}
       {!!open && <Bubble key={open} frame={frame} onClose={() => setOpen(0)}>
         <div className={look.says}>
           <b>지금 버전업 못 함</b>

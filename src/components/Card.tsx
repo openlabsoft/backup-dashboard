@@ -73,7 +73,7 @@ export function Heading({ job, pc, online, wrong, short, lying, held, onSettings
     <>
       <div className={`${styles.name} ${online === undefined ? "" : styles.wide}`}>
         <div className={`${styles.soft} ${look.line} ${short && online === undefined ? look.tight : ""}`}><span>{TYPE_NAME[job.type]}</span><span className={look.pair}><Machine pc={job.pc} name={pc} className={online === undefined ? look.on : `${look.on} ${look.both}`}><Sign of="pc" /><span data-keep>{pc || "\u00a0"}</span>{online !== undefined && (short ? <Tip inside className={look.connection} head={online ? "연결됨" : "연결 끊김"}><State online={online} /></Tip> : <State online={online} />)}</Machine>{job.pc && <OpenPc id={job.pc} name={pc} brief={short && online === undefined} />}<Safety job={job} alone={online === undefined} lines={lying} onSettings={onSettings} /></span><Since job={job}><Mark job={job} /></Since>{job.more && placesOf(job).filter((p) => p.placeOff).map((p) => <span key={p.id}>{titleOf(job, p.id)} 꺼짐</span>)}</div>
-        <div className={styles.nameRow}>
+        <div className={styles.nameRow} data-name-line>
           <span className={styles.icon}>
             <Icon type={job.type} />
             <Around on={job.status === "running"} />

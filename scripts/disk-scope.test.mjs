@@ -42,11 +42,12 @@ test("disk cleanup binds confirmation to the disk and to the displayed files", a
   const year = 365 * 86400000;
   t.mock.timers.enable({ apis: ["Date"], now: now + 4 * year });
   const listed = (place, name) => ({ job: job.id, place, names: [name] });
-  const body = { ids: [job.id, another.id], where: "spot", free: true, days: 365, spot: first, listed: [listed("first", files[0])] };
+  const body = { ids: [job.id, another.id], where: "spot", free: true, days: 365, spot: first, listed: [{ job: job.id, place: "first", names: files }] };
   for (const age of [364, 365, 366]) {
     t.mock.timers.setTime(now + age * 86400000);
     const p = await retention(body, false);
     assert.deepEqual(p.cards.flatMap((card) => card.remove.map((file) => file.name)), age === 366 ? [files[0]] : []);
+    assert.equal(p.cards.some((card) => card.spared), age === 366); // the newest one is as old by then
   }
   t.mock.timers.setTime(now + 4 * year);
   for (const legacy of [{ years: 1 }, { before: "2001-01-01" }, { days: 0 }, { days: "" }]) {
@@ -74,6 +75,8 @@ test("disk cleanup binds confirmation to the disk and to the displayed files", a
   await assert.rejects(retention({ ...body, token: plan.token, confirmed: true, spot: "unknown" }, true), /디스크 확인 불가/);
   assert.equal(plan.spot, body.spot);
   assert.deepEqual(plan.cards.flatMap((card) => card.remove.map((f) => f.name)), [files[0]], JSON.stringify(plan));
+  assert.deepEqual(plan.cards.map((card) => card.spared), [true]); // old as well, but the newest one there
+  assert.deepEqual((await retention({ ...body, listed: [listed("store one sample", files[1])] }, false)).cards.flatMap((card) => card.remove), []);
   await assert.rejects(retention({ ...body, confirmed: true, token: plan.token, spot: other, listed: [listed("second", files[0])] }, true));
   const clear = async (request) => {
     const { token } = await retention(request, false);
@@ -89,10 +92,27 @@ test("disk cleanup binds confirmation to the disk and to the displayed files", a
   await assert.rejects(readFile(join(first, files[0])), { code: "ENOENT" });
   const stays = async (dir, name) => assert.equal(await readFile(join(dir, name), "utf8"), "fake");
   await stays(copy, files[0]);
-  await clear({ ...body, listed: [listed("store one sample", files[1])] });
+  const { days: year1, ...every } = body;
+  assert.equal(year1, 365);
+  await clear({ ...every, all: true, listed: [listed("store one sample", files[1])] });
   await assert.rejects(readFile(join(copy, files[1])), { code: "ENOENT" });
   await stays(first, files[1]);
   await stays(copy, files[0]);
   for (const name of files) await stays(other, name);
   for (const dir of [first, other, copy]) await stays(dir, extra);
+  // All of one card at one place: the newest, too, and nothing of another place, of another card, or that is not listed.
+  await writeFile(join(second, files[0]), "fake");
+  const whole = { ids: body.ids, where: "spot", free: true, spot: first, all: true, listed: [listed("first", files[1])] };
+  await assert.rejects(retention({ ...whole, listed: [] }, false));
+  await assert.rejects(retention({ ...whole, listed: undefined }, false));
+  await assert.rejects(retention({ ...whole, spot: undefined }, false));
+  await assert.rejects(retention({ ...whole, n: 1 }, false));
+  const some = await retention(whole, false);
+  assert.match(some.token, /^spot:all:/);
+  await assert.rejects(retention({ ...body, listed: whole.listed, token: some.token, confirmed: true }, true));
+  await clear(whole);
+  await assert.rejects(readFile(join(first, files[1])), { code: "ENOENT" });
+  await stays(copy, files[0]);
+  for (const name of files) { await stays(other, name); await stays(second, name); }
+  for (const dir of [first, other, copy, second]) await stays(dir, extra);
 });
